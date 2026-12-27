@@ -26,7 +26,7 @@ size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[index];
-        if (!tb_material_is_blended(draw->material))
+        if (!tb_material_is_transparent(draw->material))
         {
             continue;
         }
@@ -63,9 +63,11 @@ tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error
     desc.depth = TB_RENDERER_DEPTH_FORMAT;
     desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
     desc.colors[1] = TB_RENDERER_MOTION_FORMAT;
-    desc.color_count = 2;
+    desc.colors[2] = TB_RENDERER_SEEN_THROUGH_FORMAT;
+    desc.color_count = 3;
     desc.blend[0] = blend;
     desc.blend[1] = blend;
+    desc.blend[2] = blend;
     desc.cull = TB_RHI_CULL_BACK;
     desc.name = "transparent, near faces";
     result = tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
@@ -76,12 +78,22 @@ tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error
     }
     desc.cull = TB_RHI_CULL_FRONT;
     desc.name = "transparent, far faces";
-    return tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
-                                &renderer->transparent_back_pipeline, error);
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
+                                  &renderer->transparent_back_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc = (tb_rhi_graphics_pipeline_desc){.name = "scene behind", .color_count = 2};
+    desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
+    desc.colors[1] = TB_RENDERER_BEHIND_FORMAT;
+    return tb_renderer_pipeline(renderer, "/Engine/Private/SceneBehind.hlsl", NULL, &desc,
+                                &renderer->scene_behind_pipeline, error);
 }
 
 void tb_renderer_transparent_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_front_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_back_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->scene_behind_pipeline);
 }

@@ -6,6 +6,10 @@
 // weight that lets the light change. Shadows and reflections before are kept
 // to what the frame's neighbourhood allows, so that they follow what moves.
 //
+// The lit scene is accumulated so too, where an upscaler denoises it after glass
+// is drawn over it: glass enlarges and moves what is behind it, whose noise is
+// then nothing a denoiser knows.
+//
 // FilterCS then averages each pixel with eight about it, which each pass
 // spreads twice as far as the last, among those of the same surface whose
 // light is near its own by the noise there, and no farther than the signal
@@ -27,7 +31,7 @@ float MostFrames(int2 pixel)
     {
         return 16.0;
     }
-    if (Ray.Signal == SIGNAL_BOUNCE)
+    if (Ray.Signal == SIGNAL_BOUNCE || Ray.Signal == SIGNAL_BEHIND)
     {
         return 40.0;
     }
@@ -77,7 +81,7 @@ void AccumulateCS(uint3 thread : SV_DispatchThreadID)
                     (before.Weights[index] / before.Total);
         }
     }
-    if (Ray.Signal != SIGNAL_BOUNCE)
+    if (Ray.Signal != SIGNAL_BOUNCE && Ray.Signal != SIGNAL_BEHIND)
     {
         float4 sum = float4(0, 0, 0, 0);
         float4 squares = float4(0, 0, 0, 0);

@@ -25,9 +25,10 @@
 
 /* Extensions a file may require: those that change what a reader must do and
  * that this one does. */
-static const char *const tb_gltf_extensions[] = {"KHR_materials_unlit",
-                                                 "KHR_materials_emissive_strength",
-                                                 "KHR_texture_transform", "KHR_mesh_quantization"};
+static const char *const tb_gltf_extensions[] = {
+    "KHR_materials_unlit",   "KHR_materials_emissive_strength", "KHR_texture_transform",
+    "KHR_mesh_quantization", "KHR_materials_transmission",      "KHR_materials_ior",
+    "KHR_materials_volume"};
 
 /* ---------------------------------------------------------------------------
  * Members.

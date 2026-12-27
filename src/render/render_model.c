@@ -169,6 +169,11 @@ static tb_material *tb_render_model_material(tb_renderer *renderer, tb_render_mo
     desc.uv_offset = source->uv_offset;
     desc.alpha_cutoff = tb_render_model_cutoff(source);
     desc.blended = source->alpha == TB_MODEL_ALPHA_BLEND;
+    desc.transmission = source->transmission;
+    desc.index_of_refraction = source->index_of_refraction;
+    desc.thickness = source->thickness;
+    desc.attenuation_color = source->attenuation_color;
+    desc.attenuation_distance = source->attenuation_distance;
     desc.double_sided = source->double_sided;
     desc.unlit = source->unlit;
     desc.name = source->name;

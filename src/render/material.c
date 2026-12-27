@@ -17,6 +17,8 @@
 #define TB_MATERIAL_DEFAULT_ANISOTROPY 8u
 /* The most texels a sample blends along a slope. */
 #define TB_MATERIAL_MAX_ANISOTROPY 16u
+/* A plain material's index of refraction, whose reflection is 0.04. */
+#define TB_MATERIAL_INDEX_OF_REFRACTION 1.5f
 /* Texels a side of the group of threads that makes a level. */
 #define TB_MIP_GROUP 8u
 
@@ -53,6 +55,16 @@ struct tb_material
     bool double_sided;
     bool unlit;
     bool blended;
+    float transmission;
+    float index_of_refraction;
+    float thickness;
+    tb_vec3 attenuation_color;
+    float attenuation_distance;
+    uint32_t detail_normal; /* a bindless index, where there is one */
+    bool detailed;
+    float detail_normal_scale;
+    tb_vec2 detail_uv_scale;
+    tb_vec2 detail_uv_offset;
 };
 
 /* A draw's constants, as the material shader's MaterialConstants lays
@@ -67,13 +79,18 @@ typedef struct tb_material_constants
     uint32_t textures[4]; /* base color, normal, metallic-roughness, sampler */
     tb_vec4 emissive;     /* the emissive factor, and the alpha cutoff */
     tb_vec4 extra;        /* the occlusion's strength, and the jitter of `clip` */
-    uint32_t more[4];     /* occlusion, emissive, and the draw's flags */
+    uint32_t more[4];     /* occlusion, emissive, the draw's flags, and detail normals */
     tb_mat4 previous;     /* the mesh to the last frame's clip, unjittered */
+    tb_vec4 through;      /* transmission, index of refraction, thickness, attenuation's distance */
+    tb_vec4 attenuation;  /* its color, and the detail normals' scale */
+    tb_vec4 detail_uv;    /* the scale of the detail normals' coordinates, then their offset */
 } tb_material_constants;
 
 /* The flags of `more`, as the material shader's FLAG_ macros. */
 #define TB_MATERIAL_FLAG_TWO_SIDED 1u
 #define TB_MATERIAL_FLAG_MIRRORED 2u
+#define TB_MATERIAL_FLAG_DETAILED 4u
+#define TB_MATERIAL_FLAG_BLENDED 8u
 
 TB_STATIC_ASSERT(sizeof(tb_material_constants) <= 2u * TB_RHI_CONSTANT_ALIGNMENT,
                  "a draw's constants in two alignments");
@@ -510,7 +527,24 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     material->double_sided = desc->double_sided;
     material->unlit = desc->unlit;
     material->blended = desc->blended;
+    material->transmission = desc->transmission;
+    material->index_of_refraction = desc->index_of_refraction;
+    material->thickness = desc->thickness;
+    material->attenuation_color = desc->attenuation_color;
+    material->attenuation_distance = desc->attenuation_distance;
+    material->detail_normal = tb_material_index(desc->detail_normal, renderer->material_flat);
+    material->detailed = desc->detail_normal != NULL;
+    material->detail_normal_scale = desc->detail_normal_scale;
+    material->detail_uv_scale = desc->detail_uv_scale;
+    material->detail_uv_offset = desc->detail_uv_offset;
     return material;
+}
+
+void tb_material_set_offsets(tb_material *material, tb_vec2 uv_offset, tb_vec2 detail_uv_offset)
+{
+    TB_ASSERT(material != NULL);
+    material->uv_offset = uv_offset;
+    material->detail_uv_offset = detail_uv_offset;
 }
 
 void tb_material_destroy(tb_renderer *renderer, tb_material *material)
@@ -552,9 +586,14 @@ void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh *mesh, 
     tb_renderer_add_draw(renderer, &draw);
 }
 
-bool tb_material_is_blended(const tb_material *material)
+bool tb_material_is_transparent(const tb_material *material)
 {
-    return material != NULL && material->blended;
+    return material != NULL && (material->blended || material->transmission > 0.0f);
+}
+
+bool tb_material_is_transmissive(const tb_material *material)
+{
+    return material != NULL && material->transmission > 0.0f;
 }
 
 bool tb_material_is_cut_out(const tb_material *material)
@@ -644,6 +683,8 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
         /* A color is drawn as a material of it with no textures would be:
          * rough, and not metal. */
         constants.surface = (tb_vec4){1.0f, 0.0f, 1.0f, lit};
+        constants.more[3] = renderer->material_flat->index;
+        constants.through.y = TB_MATERIAL_INDEX_OF_REFRACTION;
         constants.uv = (tb_vec4){1.0f, 1.0f, 0.0f, 0.0f};
         constants.textures[0] = renderer->material_white->index;
         constants.textures[1] = renderer->material_flat->index;
@@ -664,6 +705,15 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
     {
         constants.more[2] |= TB_MATERIAL_FLAG_TWO_SIDED;
     }
+    constants.more[2] |= material->blended ? TB_MATERIAL_FLAG_BLENDED : 0u;
+    constants.more[2] |= material->detailed ? TB_MATERIAL_FLAG_DETAILED : 0u;
+    constants.more[3] = material->detail_normal;
+    constants.through = (tb_vec4){material->transmission, material->index_of_refraction,
+                                  material->thickness, material->attenuation_distance};
+    constants.attenuation = (tb_vec4){material->attenuation_color.x, material->attenuation_color.y,
+                                      material->attenuation_color.z, material->detail_normal_scale};
+    constants.detail_uv = (tb_vec4){material->detail_uv_scale.x, material->detail_uv_scale.y,
+                                    material->detail_uv_offset.x, material->detail_uv_offset.y};
     constants.textures[0] = material->base_color;
     constants.textures[1] = material->normal;
     constants.textures[2] = material->metallic_roughness;

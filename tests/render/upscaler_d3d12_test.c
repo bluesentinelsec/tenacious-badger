@@ -311,6 +311,10 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     tb_material *const matte = tb_material_create(renderer, &desc);
     desc.metallic = 1.0f;
     tb_material *const metal = tb_material_create(renderer, &desc);
+    desc.metallic = 0.0f;
+    desc.transmission = 1.0f;
+    desc.roughness = 0.25f;
+    tb_material *const glass = tb_material_create(renderer, &desc);
 
     read_guide(renderer, cube, matte, 0, numbers);
     TB_TEST_EXPECT(copies.noisy && copies.reflect);
@@ -327,6 +331,12 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     read_guide(renderer, cube, matte, 2, numbers);
     TB_TEST_EXPECT_FLOAT_NEAR(numbers[2], 1.0f, 0.01f);
     TB_TEST_EXPECT_FLOAT_NEAR(numbers[3], 0.75f, 0.01f);
+    /* Glass is told of by its own shape, and by no albedo to divide by. */
+    read_guide(renderer, cube, glass, 2, numbers);
+    TB_TEST_EXPECT_FLOAT_NEAR(numbers[2], 1.0f, 0.01f);
+    TB_TEST_EXPECT_FLOAT_NEAR(numbers[3], 0.25f, 0.01f);
+    read_guide(renderer, cube, glass, 0, numbers);
+    TB_TEST_EXPECT_FLOAT_NEAR(numbers[1], 1.0f, 0.01f);
 
     quality.ray_reflections = false;
     tb_renderer_set_quality(renderer, &quality);
@@ -353,6 +363,7 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     TB_TEST_EXPECT(!copies.noisy);
     tb_renderer_upscaler_status_of(renderer, &status);
     TB_TEST_EXPECT(!status.denoised);
+    tb_material_destroy(renderer, glass);
     tb_material_destroy(renderer, metal);
     tb_material_destroy(renderer, matte);
     tb_mesh_destroy(renderer, cube);

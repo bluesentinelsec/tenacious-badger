@@ -1378,7 +1378,9 @@ Rays are traced on D3D12: `badger/rhi_rays.h` makes and builds acceleration
 structures, which shaders find by index and trace through with `RayQuery`
 ([acceleration structures](rhi.md#acceleration-structures)). A device says it
 has them by `TB_RHI_FEATURE_RAY_QUERY`. `TB_RHI_STATE_GEOMETRY` is the state of
-vertices and indices that draws, shaders and builds all read.
+vertices and indices that draws, shaders and builds all read. A scene is built
+of one instance or more, since not every device survives the build of none:
+where there is nothing to trace, place one with a `mask` of 0.
 
 The hybrid lighting mode traces rays on D3D12: the lights' shadows, reflections
 of the scene, and the light that bounces between surfaces, each denoised and
@@ -1461,3 +1463,11 @@ are lit as solid ones are, and drawn over them from the farthest to the nearest.
 A model's materials that glTF marks `BLEND` are drawn so, where they were cut
 out at one half: a model that relied on that sets `blended` to false and
 `alpha_cutoff` to 0.5 in the options' `material` function.
+
+Glass and water: `transmission`, `index_of_refraction`, `thickness` and
+`attenuation_color` of `tb_material_desc` bend, blur and tint what is seen
+through a material, and glTF's `KHR_materials_transmission`,
+`KHR_materials_ior` and `KHR_materials_volume` are read into them. A material
+has a second layer of normals, `detail_normal`, and `tb_material_set_offsets()`
+moves its textures, for water that flows. The courtyard demo has a pool and
+three pieces of glass.

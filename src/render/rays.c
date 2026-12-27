@@ -148,6 +148,7 @@ static void tb_rays_destroy_histories(tb_renderer *renderer)
     {
         tb_rays_destroy_history(renderer, &rays->signals[effect]);
     }
+    tb_rays_destroy_history(renderer, &rays->behind);
     rays->history_width = 0;
     rays->history_height = 0;
     rays->history_effects = 0;
@@ -421,12 +422,38 @@ static void tb_rays_make_scratch(tb_renderer *renderer)
     rays->scratch_state = TB_RHI_STATE_COMMON;
 }
 
+/* Place a draw as the next of the frame's instances; false when its triangles
+ * did not fit in the frame's uploads. */
+static bool tb_rays_place(tb_renderer *renderer, const tb_renderer_draw *draw, uint64_t cpu_skinned,
+                          uint64_t records, size_t count, size_t *skins)
+{
+    tb_rays *const rays = &renderer->rays;
+    tb_rhi_ray_geometry geometry = {0};
+    tb_rhi_acceleration bottom = {0};
+    tb_ray_record record = {0};
+
+    if (!tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
+    {
+        return false;
+    }
+    bottom = draw->skinned ? tb_rays_bent(renderer, *skins, &geometry)
+                           : tb_rays_still(renderer, draw->mesh, &geometry);
+    *skins += draw->skinned ? 1u : 0u;
+    record = tb_renderer_material_record(renderer, draw);
+    record.vertices = tb_rhi_buffer_index(renderer->device, geometry.vertices);
+    record.vertex_offset = (uint32_t)geometry.vertex_offset;
+    record.indices = tb_rhi_buffer_index(renderer->device, geometry.indices);
+    tb_rhi_buffer_write(renderer->device, renderer->frames[renderer->slot].upload,
+                        records + count * sizeof(record), &record, sizeof(record));
+    rays->instances[count] = tb_rays_instance(draw, bottom, count);
+    return true;
+}
+
 /* Gather the frame's instances, their records written at `records`: how
  * many there are. */
 static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64_t records)
 {
     tb_rays *const rays = &renderer->rays;
-    const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
     size_t count = 0;
     size_t skins = 0;
 
@@ -441,27 +468,23 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[index];
-        tb_rhi_ray_geometry geometry = {0};
-        tb_rhi_acceleration bottom = {0};
-        tb_ray_record record = {0};
 
         /* What is seen through neither stops a ray nor shows in one. */
-        if (tb_material_is_blended(draw->material) ||
-            !tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
+        if (!tb_material_is_transparent(draw->material) &&
+            tb_rays_place(renderer, draw, cpu_skinned, records, count, &skins))
         {
-            continue;
+            count++;
         }
-        bottom = draw->skinned ? tb_rays_bent(renderer, skins, &geometry)
-                               : tb_rays_still(renderer, draw->mesh, &geometry);
-        skins += draw->skinned ? 1u : 0u;
-        record = tb_renderer_material_record(renderer, draw);
-        record.vertices = tb_rhi_buffer_index(renderer->device, geometry.vertices);
-        record.vertex_offset = (uint32_t)geometry.vertex_offset;
-        record.indices = tb_rhi_buffer_index(renderer->device, geometry.indices);
-        tb_rhi_buffer_write(renderer->device, uploads, records + count * sizeof(record), &record,
-                            sizeof(record));
-        rays->instances[count] = tb_rays_instance(draw, bottom, count);
-        count++;
+    }
+    /* With nothing else in view, one of those is placed where no ray meets it,
+     * since a scene is never of nothing. */
+    for (size_t index = 0; index < renderer->draw_count && count == 0; index++)
+    {
+        if (tb_rays_place(renderer, &renderer->draws[index], cpu_skinned, records, count, &skins))
+        {
+            rays->instances[count].mask = 0;
+            count++;
+        }
     }
     return count;
 }
@@ -470,29 +493,36 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
 static void tb_rays_size_histories(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
-    tb_ray_history *histories[TB_RAY_EFFECT_COUNT + 1u] = {&rays->geometry};
+    tb_ray_history *histories[TB_RAY_EFFECT_COUNT + 2u] = {&rays->geometry};
+    /* An upscaler that denoises keeps what it needs of the frames before. */
+    const uint32_t kept = (renderer->reconstructing ? 0u : rays->effects) |
+                          (rays->settles_behind ? 1u << TB_RAY_SIGNAL_BEHIND : 0u);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     size_t count = 1;
 
-    if (renderer->reconstructing)
+    if (kept == 0)
     {
-        /* The upscaler keeps what it needs of the frames before. */
         tb_rays_destroy_histories(renderer);
         return;
     }
     if (rays->history_width == renderer->render_width &&
-        rays->history_height == renderer->render_height && rays->history_effects == rays->effects)
+        rays->history_height == renderer->render_height && rays->history_effects == kept)
     {
         return;
     }
     tb_rays_destroy_histories(renderer);
     for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
-        if ((rays->effects & (1u << effect)) != 0)
+        if ((kept & (1u << effect)) != 0)
         {
             histories[count] = &rays->signals[effect];
             count++;
         }
+    }
+    if (rays->settles_behind)
+    {
+        histories[count] = &rays->behind;
+        count++;
     }
     for (size_t index = 0; index < count * 2u; index++)
     {
@@ -510,7 +540,7 @@ static void tb_rays_size_histories(tb_renderer *renderer)
     }
     rays->history_width = renderer->render_width;
     rays->history_height = renderer->render_height;
-    rays->history_effects = rays->effects;
+    rays->history_effects = kept;
 }
 
 /* The radians a pixel spans, down the middle of the view; for an
@@ -539,6 +569,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
 
     recording->renderer = renderer;
     recording->constants = UINT64_MAX;
+    rays->settles_behind = false;
     rays->effects = (quality->ray_shadows ? 1u << TB_RAY_SHADOWS : 0u) |
                     (quality->ray_reflections ? 1u << TB_RAY_REFLECTIONS : 0u) |
                     (quality->ray_bounce ? 1u << TB_RAY_BOUNCE : 0u);
@@ -560,6 +591,11 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
         return;
     }
     count = tb_rays_gather(renderer, cpu_skinned, records);
+    if (count == 0)
+    {
+        rays->effects = 0;
+        return;
+    }
     tb_rhi_ray_instances_write(renderer->device, uploads, instances, rays->instances, count);
     tb_rays_make_scene(renderer, (uint32_t)count);
     tb_rays_make_scratch(renderer);
@@ -573,6 +609,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
                                                     .instance_offset = instances,
                                                     .instance_count = (uint32_t)count,
                                                     .scratch = rays->scratch};
+    rays->settles_behind = renderer->reconstructing && renderer->transmissive_count > 0;
     tb_rays_size_histories(renderer);
     constants.to_previous = renderer->previous_clip;
     constants.scene[0] = tb_rhi_acceleration_index(renderer->device, rays->scene);
@@ -848,7 +885,7 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
         return; /* no lights to trace to, and nothing is lit */
     }
 
-    if (!renderer->reconstructing)
+    if (!renderer->reconstructing || rays->settles_behind)
     {
         tb_rays_record_geometry(renderer, recording);
     }
@@ -861,11 +898,49 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
     }
 }
 
+static void tb_rays_execute_settle(const tb_render_graph_pass_context *pass)
+{
+    const tb_ray_recording *const recording = pass->context;
+    tb_ray_indices indices = tb_rays_shared(recording, pass);
+
+    indices.signal = TB_RAY_SIGNAL_BEHIND;
+    indices.geometry = tb_rays_index(recording, pass, recording->geometry);
+    indices.input = tb_rays_index(recording, pass, recording->lit);
+    indices.history = tb_rays_index(recording, pass, recording->behind_before);
+    indices.output = tb_rays_storage(recording, pass, recording->behind);
+    tb_rays_dispatch(recording, pass->list, TB_RAY_PIPELINE_ACCUMULATE, &indices);
+}
+
+tb_render_graph_texture tb_renderer_rays_settle(tb_renderer *renderer, tb_ray_recording *recording,
+                                                tb_render_graph_texture scene)
+{
+    tb_rays *const rays = &renderer->rays;
+    tb_render_graph_pass pass = {
+        .name = "settle behind", .execute = tb_rays_execute_settle, .context = recording};
+
+    if (!rays->settles_behind)
+    {
+        return scene;
+    }
+    recording->lit = scene;
+    recording->behind_before =
+        tb_rays_import(renderer, &rays->behind, 1u - rays->history_written, "light behind before");
+    recording->behind =
+        tb_rays_import(renderer, &rays->behind, rays->history_written, "light behind now");
+    tb_rays_read_gbuffer(recording, &pass);
+    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->lit, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->behind_before, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->behind, TB_RHI_STATE_STORAGE);
+    tb_render_graph_add_pass(renderer->graph, &pass);
+    return recording->behind;
+}
+
 void tb_renderer_rays_end_frame(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
 
-    rays->history_valid = rays->effects != 0 && !renderer->reconstructing;
+    rays->history_valid = rays->effects != 0 && (!renderer->reconstructing || rays->settles_behind);
     rays->history_written = 1u - rays->history_written;
     rays->frame++;
     rays->effects = 0;

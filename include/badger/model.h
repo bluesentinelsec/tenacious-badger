@@ -66,7 +66,9 @@ typedef enum tb_model_left_out
     TB_MODEL_LEFT_OUT_TEXTURE_CLAMPING = 1u << 4, /**< A texture that does not repeat. */
     TB_MODEL_LEFT_OUT_TEXTURE_ROTATION = 1u << 5, /**< A texture turned by its transform. */
     TB_MODEL_LEFT_OUT_EXTENSIONS = 1u << 6,       /**< An optional extension not read. */
-    TB_MODEL_LEFT_OUT_MORE_JOINTS = 1u << 7       /**< More than four joints a vertex. */
+    TB_MODEL_LEFT_OUT_MORE_JOINTS = 1u << 7,      /**< More than four joints a vertex. */
+    /** A texture of how much light goes through, or how thick a material is. */
+    TB_MODEL_LEFT_OUT_TRANSMISSION_TEXTURES = 1u << 8
 } tb_model_left_out;
 
 /** @brief How a material's alpha is meant. */
@@ -105,9 +107,14 @@ typedef struct tb_model_material
     /** Multiplies the texture coordinates: the base color's transform, or
      * that of the first texture there is. */
     tb_vec2 uv_scale;
-    tb_vec2 uv_offset; /**< Added to the texture coordinates, after the scale. */
-    bool double_sided; /**< Seen from behind too. */
-    bool unlit;        /**< Its base color is what is seen, whatever the light. */
+    tb_vec2 uv_offset;          /**< Added to the texture coordinates, after the scale. */
+    bool double_sided;          /**< Seen from behind too. */
+    bool unlit;                 /**< Its base color is what is seen, whatever the light. */
+    float transmission;         /**< How much light goes through it, from 0 to 1. */
+    float index_of_refraction;  /**< How much light bends in it; 1.5 unless the file says. */
+    float thickness;            /**< How deep it is, in the mesh's own units; 0 for a thin wall. */
+    tb_vec3 attenuation_color;  /**< What white light is after `attenuation_distance`; linear. */
+    float attenuation_distance; /**< In meters; 0 for a material that takes no light. */
 } tb_model_material;
 
 /** @brief A part of a mesh: triangles of one material. Its arrays hold

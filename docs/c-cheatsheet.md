@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3205 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3206 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -965,6 +965,7 @@ Textures and materials for meshes: base color, normal, roughness and metallic, f
 - `void tb_texture_destroy(tb_renderer *renderer, tb_texture *texture)`: Destroy a texture, after the materials that use it and outside a frame that draws them
 - `void tb_texture_size(texture, width, height, mips)`: A texture's size
 - `tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *desc)`: Make a material
+- `void tb_material_set_offsets(tb_material *material, tb_vec2 uv_offset, tb_vec2 detail_uv_offset)`: Move a material's textures over its surface
 - `void tb_material_destroy(tb_renderer *renderer, tb_material *material)`: Destroy a material, outside a frame that draws it
 - `void tb_renderer_draw_mesh_material(renderer, mesh, transform, material)`: Draw a mesh with a material this frame
 - `void tb_renderer_set_anisotropy(tb_renderer *renderer, uint32_t anisotropy)`: Filter materials anisotropically from the next frame on

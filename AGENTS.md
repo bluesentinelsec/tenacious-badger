@@ -1219,6 +1219,8 @@ Tests and agents may run on the author's real devices.
 | Resting | Of a frame generator: kept and making nothing, as in a pause or while the window changes |
 | Interface opacity | How far the canvas covers each pixel of a frame, from 0 to 1, by which a frame generator keeps text and menus still |
 | Starved | Of a GPU: having nothing to do as a frame's work arrives |
+| Transmission | How much of the light a surface does not reflect goes through its material, bent, blurred and tinted: glass, water |
+| Detail normals | A second layer of a material's normals, with texture coordinates of their own |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 
 ## Open Questions

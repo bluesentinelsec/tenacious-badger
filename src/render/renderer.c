@@ -631,6 +631,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->masked_pipeline,
                                        &renderer->transparent_front_pipeline,
                                        &renderer->transparent_back_pipeline,
+                                       &renderer->scene_behind_pipeline,
                                        &renderer->sky_pipeline,
                                        &renderer->lighting_pipeline,
                                        &renderer->lighting_unshadowed_pipeline,
@@ -1255,7 +1256,8 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     tb_renderer_quality_begin_frame(renderer);
     tb_renderer_materials_begin_frame(renderer);
     renderer->draw_count = 0;
-    renderer->blended_count = 0;
+    renderer->transparent_count = 0;
+    renderer->transmissive_count = 0;
     renderer->custom_count = 0;
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
                           renderer->viewport.target_width, renderer->viewport.target_height);
@@ -1321,7 +1323,8 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
     renderer->draws[renderer->draw_count] = *draw;
     tb_renderer_motion_follow(renderer, &renderer->draws[renderer->draw_count]);
     renderer->draw_count++;
-    renderer->blended_count += tb_material_is_blended(draw->material) ? 1u : 0u;
+    renderer->transparent_count += tb_material_is_transparent(draw->material) ? 1u : 0u;
+    renderer->transmissive_count += tb_material_is_transmissive(draw->material) ? 1u : 0u;
 }
 
 void tb_renderer_draw_mesh_shaded(tb_renderer *renderer, const tb_mesh *mesh, tb_mat4 transform,
@@ -1376,8 +1379,10 @@ typedef struct tb_renderer_recording
     tb_ray_recording rays;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
-    tb_render_graph_texture scene; /* the scene's light, before tone mapping */
-    tb_upscale_recording upscale;  /* in the viewport render mode */
+    tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
+    tb_render_graph_texture settled;   /* it, or what the last frames had of it: what is copied */
+    tb_render_graph_texture behind[2]; /* a copy of it, and of depth, for what lets light through */
+    tb_upscale_recording upscale;      /* in the viewport render mode */
 } tb_renderer_recording;
 
 /* coverage-off: only a device without bindless resources draws this way, and no
@@ -1571,7 +1576,7 @@ static void tb_renderer_record_draws(tb_renderer_recording *recording,
         {
             continue; /* the frame's uploads ran out */
         }
-        if (renderer->deferred && tb_material_is_blended(draw->material))
+        if (renderer->deferred && tb_material_is_transparent(draw->material))
         {
             continue; /* the transparent pass's */
         }
@@ -1643,6 +1648,15 @@ static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
     tb_renderer_record_draws(recording, pass);
 }
 
+static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
+                                        tb_render_graph_texture texture)
+{
+    const tb_renderer_recording *const recording = pass->context;
+
+    return tb_rhi_texture_index(recording->renderer->device,
+                                tb_render_graph_rhi_texture(pass->graph, texture));
+}
+
 /* One draw of what is seen through, its far faces or its near ones. */
 static void tb_renderer_draw_faces(const tb_render_graph_pass_context *pass,
                                    const tb_renderer_draw *draw, tb_rhi_pipeline pipeline)
@@ -1658,14 +1672,20 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
     tb_renderer_recording *const recording = pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
-    tb_transparent_order *const order = tb_calloc(renderer->blended_count, sizeof(*order));
+    tb_transparent_order *const order = tb_calloc(renderer->transparent_count, sizeof(*order));
     const size_t count = tb_renderer_transparent_sort(renderer, order);
-    const uint32_t shadows =
-        recording->shadows.side != 0
-            ? tb_rhi_texture_index(renderer->device,
-                                   tb_render_graph_rhi_texture(pass->graph, recording->shadows.map))
-            : 0u;
+    tb_transparent_constants shared = {.world_to_clip = recording->clip,
+                                       .frame = renderer->jitter_frame % TB_TRANSPARENT_TURNS};
 
+    if (recording->shadows.side != 0)
+    {
+        shared.shadows = tb_renderer_graph_index(pass, recording->shadows.map);
+    }
+    if (renderer->transmissive_count > 0)
+    {
+        shared.light_behind = tb_renderer_graph_index(pass, recording->behind[0]);
+        shared.depth_behind = tb_renderer_graph_index(pass, recording->behind[1]);
+    }
     for (size_t index = 0; index < count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[order[index].draw];
@@ -1683,7 +1703,7 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         {
             continue;
         }
-        tb_rhi_cmd_push_constants(pass->list, &shadows, sizeof(shadows));
+        tb_rhi_cmd_push_constants(pass->list, &shared, sizeof(shared));
         tb_rhi_cmd_constant_buffer(pass->list, 0, uploads, draw->constants);
         tb_rhi_cmd_constant_buffer(pass->list, 1, uploads, recording->lighting);
         tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
@@ -1694,15 +1714,6 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         tb_renderer_draw_faces(pass, draw, toward);
     }
     tb_free(order);
-}
-
-static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
-                                        tb_render_graph_texture texture)
-{
-    const tb_renderer_recording *const recording = pass->context;
-
-    return tb_rhi_texture_index(recording->renderer->device,
-                                tb_render_graph_rhi_texture(pass->graph, texture));
 }
 
 static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass)
@@ -1846,6 +1857,41 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
+/* The lit scene and its depth, copied, since what lets light through reads both
+ * while it is drawn over them. */
+static void tb_renderer_record_scene_behind(const tb_render_graph_pass_context *pass)
+{
+    const tb_renderer_recording *const recording = pass->context;
+    const uint32_t indices[2] = {tb_renderer_graph_index(pass, recording->settled),
+                                 tb_renderer_graph_index(pass, recording->depth)};
+
+    tb_rhi_cmd_pipeline(pass->list, recording->renderer->scene_behind_pipeline);
+    tb_rhi_cmd_push_constants(pass->list, indices, sizeof(indices));
+    tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
+}
+
+static void tb_renderer_add_scene_behind_pass(tb_renderer *renderer,
+                                              tb_renderer_recording *recording)
+{
+    tb_render_graph_pass pass = {
+        .name = "scene behind", .execute = tb_renderer_record_scene_behind, .context = recording};
+
+    recording->settled = tb_renderer_rays_settle(renderer, &recording->rays, recording->scene);
+    recording->behind[0] = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "light behind");
+    recording->behind[1] = tb_renderer_target(renderer, TB_RENDERER_BEHIND_FORMAT, "depth behind");
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = recording->settled, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] =
+        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 2;
+    pass.colors[0] =
+        (tb_render_graph_color){.texture = recording->behind[0], .load = TB_RHI_LOAD_ANY};
+    pass.colors[1] =
+        (tb_render_graph_color){.texture = recording->behind[1], .load = TB_RHI_LOAD_ANY};
+    pass.color_count = 2;
+    tb_render_graph_add_pass(renderer->graph, &pass);
+}
+
 /* What is seen through, over the scene's light and into its motion. */
 static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
                                              tb_renderer_recording *recording)
@@ -1853,9 +1899,13 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
     tb_render_graph_pass pass = {
         .name = "transparent", .execute = tb_renderer_record_transparent, .context = recording};
 
-    if (renderer->blended_count == 0 || recording->lighting == UINT64_MAX)
+    if (renderer->transparent_count == 0 || recording->lighting == UINT64_MAX)
     {
         return;
+    }
+    if (renderer->transmissive_count > 0)
+    {
+        tb_renderer_add_scene_behind_pass(renderer, recording);
     }
     tb_renderer_access_skinned(recording, &pass);
     if (recording->shadows.side != 0)
@@ -1864,10 +1914,20 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
             .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
+    for (size_t copy = 0; copy < 2 && renderer->transmissive_count > 0; copy++)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->behind[copy], .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
+    }
     pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
     pass.colors[1] = (tb_render_graph_color){
         .texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION], .load = TB_RHI_LOAD_KEEP};
-    pass.color_count = 2;
+    recording->temporal.seen_through =
+        tb_renderer_target(renderer, TB_RENDERER_SEEN_THROUGH_FORMAT, "surfaces seen through");
+    pass.colors[2] = (tb_render_graph_color){.texture = recording->temporal.seen_through,
+                                             .load = TB_RHI_LOAD_CLEAR};
+    pass.color_count = 3;
     pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

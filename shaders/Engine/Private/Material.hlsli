@@ -19,9 +19,12 @@ struct MaterialConstants
 {
     float4x4 Clip; float4x4 Model; float4 Color; float4 Surface; float4 UV; uint4 Textures;
     float4 Emissive; float4 Extra; uint4 More; float4x4 Previous;
+    float4 Through; float4 Attenuation; float4 DetailUV;
 };
 #define FLAG_TWO_SIDED 1u
 #define FLAG_MIRRORED 2u
+#define FLAG_DETAILED 4u
+#define FLAG_BLENDED 8u
 ConstantBuffer<MaterialConstants> Draw : register(b1);
 struct VertexIn
 {
@@ -36,6 +39,7 @@ struct VertexOut
     float2 UV : TEXCOORD0;
     float3 Now : TEXCOORD2;
     float3 Before : TEXCOORD3;
+    float2 DetailUV : TEXCOORD4;
 };
 // What a material is at a pixel.
 struct SurfaceAt
@@ -62,6 +66,7 @@ VertexOut MainVS(VertexIn input)
                dot(cross(row0, row1), input.Normal));
     output.Normal = (Draw.More.z & FLAG_MIRRORED) != 0 ? -normal : normal;
     output.UV = input.UV * Draw.UV.xy + Draw.UV.zw;
+    output.DetailUV = input.UV * Draw.DetailUV.xy + Draw.DetailUV.zw;
     const float4 now = output.Position;
     const float4 before = mul(Draw.Previous, float4(input.Previous, 1));
     output.Now = float3(now.xy - Draw.Extra.yz * now.w, now.w);
@@ -97,6 +102,16 @@ float3 BendNormal(float3 normal, float3 position, float2 uv, float3 bent)
         tangent * (bent.x * scale) - bitangent * (bent.y * scale) + normal * bent.z;
     return normalize(bent_normal);
 }
+float2 EncodeNormal(float3 normal)
+{
+    const float2 folded = normal.xy / (abs(normal.x) + abs(normal.y) + abs(normal.z));
+    if (normal.z >= 0.0)
+    {
+        return folded;
+    }
+    const float2 sign_of = float2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
+    return (1.0 - abs(folded.yx)) * sign_of;
+}
 bool FacesAway(bool front)
 {
     const bool mirrored = (Draw.More.z & FLAG_MIRRORED) != 0;
@@ -117,6 +132,13 @@ SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
     SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
     float3 bent = normal_map.Sample(filter, input.UV).xyz * 2.0 - 1.0;
     bent.xy *= Draw.Surface.z;
+    if ((Draw.More.z & FLAG_DETAILED) != 0)
+    {
+        // Two bent normals together, as Whiteout blending adds them.
+        Texture2D<float4> detail_map = ResourceDescriptorHeap[Draw.More.w];
+        const float3 detail = detail_map.Sample(filter, input.DetailUV).xyz * 2.0 - 1.0;
+        bent = float3(bent.xy + detail.xy * Draw.Attenuation.w, bent.z * detail.z);
+    }
     float3 facing = normalize(input.Normal);
     if ((Draw.More.z & FLAG_TWO_SIDED) != 0 && FacesAway(front))
     {

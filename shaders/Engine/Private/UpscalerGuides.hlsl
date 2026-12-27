@@ -8,6 +8,8 @@ struct GuideIndices
     uint BaseColor; uint Normal; uint Surface; uint Depth;
     uint Reflections; // the traced ones
     uint Traced;      // 1 where there are any
+    uint SeenThrough; // what the transparent pass says of the surfaces it drew
+    uint Transparent; // 1 where it drew any
 };
 ConstantBuffer<GuideIndices> Guides : register(b0);
 #include "Lighting.hlsli"
@@ -41,6 +43,18 @@ PixelOut MainPS(VertexOut input)
     output.Specular = float4(0, 0, 0, 1);
     output.NormalRoughness = float4(-Lighting.Forward.xyz, 1);
     output.Distance = 0.0;
+    if (Guides.Transparent != 0)
+    {
+        Texture2D<float4> seen_through = ResourceDescriptorHeap[Guides.SeenThrough];
+        const float4 nearest = seen_through.Load(texel);
+        if (nearest.a >= 0.5)
+        {
+            // Its color is not one surface's, whose albedo could be taken out
+            // of it: only its shape is told, not that of what is behind.
+            output.NormalRoughness = float4(DecodeNormal(nearest.xy), max(nearest.z, 0.02));
+            return output;
+        }
+    }
     if (depth <= 0.0 || surface.a < 0.5)
     {
         return output;
