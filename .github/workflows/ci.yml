@@ -24,7 +24,7 @@ jobs:
     # Windows Debug spends several minutes on the signing contract, which
     # builds the engine three times, and the rest of the suite still has to
     # run. Release also packages the export and plays it on every backend.
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
