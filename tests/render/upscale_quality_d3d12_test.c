@@ -425,12 +425,12 @@ static void sharpening_takes_back_what_upscaling_softened_case(void)
     const size_t size = (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT;
     const instant still = {0.0f, 2.0f, false};
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
-    float *const pictures = tb_calloc(size * 5u, sizeof(float));
     float least[2] = {0};
     float most[2] = {0};
     stage opened = {0};
 
-    open_stage(&opened);
+    open_stage(&opened); /* or the case is skipped, with nothing to free */
+    float *const pictures = tb_calloc(size * 5u, sizeof(float));
     quality.shadow_size = 0;
     quality.render_scale = 2.0f / 3.0f;
     settle(&opened, &quality, &pictures[0]);
