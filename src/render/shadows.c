@@ -159,7 +159,8 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     recording->side = 0;
     recording->caster = tb_shadow_caster(renderer);
     if (renderer->quality.shadow_size == 0 || !renderer->deferred || renderer->draw_count == 0 ||
-        ((renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0 && renderer->blended_count == 0))
+        ((renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0 &&
+         renderer->transparent_count == 0))
     {
         return;
     }
@@ -172,7 +173,7 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     way = tb_vec3_normalize(light.direction);
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
-        if (tb_material_is_blended(renderer->draws[index].material))
+        if (tb_material_is_transparent(renderer->draws[index].material))
         {
             continue;
         }
@@ -258,7 +259,7 @@ static void tb_shadow_execute(const tb_render_graph_pass_context *pass)
         for (size_t draw = 0; draw < renderer->draw_count; draw++)
         {
             const tb_shadow_sphere bounds = tb_shadow_draw_bounds(&renderer->draws[draw]);
-            if (!tb_material_is_blended(renderer->draws[draw].material) &&
+            if (!tb_material_is_transparent(renderer->draws[draw].material) &&
                 tb_shadow_reaches(cascade, radius, &bounds))
             {
                 tb_shadow_draw(recording, pass, cascade, &renderer->draws[draw], &bound);

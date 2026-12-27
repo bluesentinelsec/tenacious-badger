@@ -35,6 +35,8 @@
 /Engine/Private/RayEffects.hlsl         compute   ReflectionsCS @d3d12
 /Engine/Private/RayEffects.hlsl         compute   ShadowsCS     @d3d12
 /Engine/Private/RayGeometry.hlsl        compute   MainCS        @d3d12
+/Engine/Private/SceneBehind.hlsl         vertex    MainVS
+/Engine/Private/SceneBehind.hlsl         pixel     MainPS
 /Engine/Private/Shadow.hlsl              vertex    MainVS
 /Engine/Private/Shadow.hlsl              pixel     MainPS
 /Engine/Private/Skinning.hlsl            compute   MainCS

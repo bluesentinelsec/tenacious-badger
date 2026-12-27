@@ -13,6 +13,7 @@
 #include "golden.h"
 #include "tb_test.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -805,5 +806,162 @@ TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
     }
     tb_material_destroy(opened.renderer, one);
     tb_material_destroy(opened.renderer, two);
+    close_screen(&opened);
+}
+
+/* A wall of a red left half and a green right half, one meter behind a pane or
+ * a block of glass that covers the view, seen straight on: the view's row
+ * across the middle, at 160 places however many pixels it has. */
+static void draw_through(screen *opened, const tb_material_desc *desc, float away,
+                         uint8_t row[160 * 4])
+{
+    tb_material *const red = make_color(opened->renderer, (tb_vec4){1, 0, 0, 1}, false);
+    tb_material *const green = make_color(opened->renderer, (tb_vec4){0, 1, 0, 1}, false);
+    tb_material *const glass = tb_material_create(opened->renderer, desc);
+    const tb_mat4 wide = tb_mat4_scaling((tb_vec3){2, 2, 1});
+    const tb_mat4 places[] = {tb_mat4_mul(tb_mat4_translation((tb_vec3){-2, 0, -away}), wide),
+                              tb_mat4_mul(tb_mat4_translation((tb_vec3){2, 0, -away}), wide), wide};
+    uint32_t width = 0;
+    uint32_t height = 0;
+    const uint8_t *const pixels = draw_quads(
+        opened, (const tb_material *const[]){red, green, glass}, places, 3, &width, &height);
+
+    for (uint32_t x = 0; x < 160u; x++)
+    {
+        const size_t at = (size_t)(height / 2u) * width + (2u * x + 1u) * width / 320u;
+        memcpy(&row[(size_t)x * 4u], &pixels[at * 4u], 4u);
+    }
+    tb_material_destroy(opened->renderer, red);
+    tb_material_destroy(opened->renderer, green);
+    tb_material_destroy(opened->renderer, glass);
+}
+
+/* Where along a row green begins to be more than red. */
+static uint32_t edge_of(const uint8_t row[160 * 4])
+{
+    uint32_t x = 0;
+
+    while (x < 160u && row[x * 4u + 1u] <= row[x * 4u + 2u])
+    {
+        x++;
+    }
+    return x;
+}
+
+/* Glass shows what is behind it: whole through a pane, moved the way light
+ * bends through a block that leans, blurred by a rough one, and tinted by how
+ * far light went through it, which what is behind makes less. */
+static void glass_bends_blurs_and_tints_case(void)
+{
+    screen opened = {0};
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    uint8_t clear[160 * 4] = {0};
+    uint8_t other[160 * 4] = {0};
+    uint8_t leaning[4] = {0};
+
+    open_screen(&opened);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0}, (tb_vec3){0, 0, 0});
+    const tb_light dark = {.kind = TB_LIGHT_POINT, .range = 0.01f, .position = {50, 50, 50}};
+    (void)tb_renderer_add_light(opened.renderer, &dark);
+    desc.roughness = 0.0f;
+    desc.transmission = 1.0f;
+    draw_through(&opened, &desc, 1.0f, clear);
+    TB_TEST_EXPECT_UINT(edge_of(clear), ==, 80u);
+    /* All but the 0.04 that glass reflects of what comes straight on. */
+    TB_TEST_EXPECT_INT(abs((int)clear[40 * 4 + 2] - display_channel(0.96f)), <=, 3);
+    TB_TEST_EXPECT_INT(clear[40 * 4 + 1], <=, 2);
+
+    /* Normals that lean right by 45 degrees: light that goes left to right at
+     * that angle to them bends toward them, to the left of straight on, by
+     * tan(45 - asin(sin(45) / 1.5)) of the meter it goes. */
+    leaning[0] = 218;
+    leaning[1] = 128;
+    leaning[2] = 218;
+    leaning[3] = 255;
+    tb_texture *const slope = tb_texture_create(
+        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_NORMAL},
+        leaning, 4);
+    desc.normal = slope;
+    desc.thickness = 10.0f;
+    draw_through(&opened, &desc, 1.0f, other);
+    const float bent = sinf(TB_PI / 4.0f - asinf(sinf(TB_PI / 4.0f) / 1.5f));
+    TB_TEST_EXPECT_INT(abs((int)edge_of(other) - (int)(80.0f + 60.0f * bent)), <=, 2);
+    /* The same slope as fine normals over a flat surface. */
+    desc.normal = NULL;
+    desc.detail_normal = slope;
+    draw_through(&opened, &desc, 1.0f, other);
+    TB_TEST_EXPECT_INT(abs((int)edge_of(other) - (int)(80.0f + 60.0f * bent)), <=, 2);
+    desc.detail_normal = NULL;
+
+    desc.thickness = 0.0f;
+    desc.roughness = 0.5f;
+    draw_through(&opened, &desc, 1.0f, other);
+    TB_TEST_EXPECT_INT(clear[77 * 4 + 1], <=, 2);
+    TB_TEST_EXPECT_INT(other[77 * 4 + 1], >, 20);
+
+    /* Half of the light is left after a meter, and the wall is one away. */
+    desc.roughness = 0.0f;
+    desc.thickness = 10.0f;
+    desc.attenuation_color = (tb_vec3){0.5f, 0.5f, 0.5f};
+    desc.attenuation_distance = 1.0f;
+    draw_through(&opened, &desc, 1.0f, other);
+    TB_TEST_EXPECT_INT(abs((int)other[40 * 4 + 2] - display_channel(0.48f)), <=, 3);
+    draw_through(&opened, &desc, 2.0f, other);
+    TB_TEST_EXPECT_INT(abs((int)other[40 * 4 + 2] - display_channel(0.24f)), <=, 3);
+    desc.thickness = 1.0f;
+    draw_through(&opened, &desc, 2.0f, other);
+    TB_TEST_EXPECT_INT(abs((int)other[40 * 4 + 2] - display_channel(0.48f)), <=, 3);
+    tb_texture_destroy(opened.renderer, slope);
+    close_screen(&opened);
+}
+
+TB_TEST(material_frame, glass_bends_blurs_and_tints_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    glass_bends_blurs_and_tints_case();
+}
+
+TB_TEST(material_frame, glass_bends_blurs_and_tints_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    glass_bends_blurs_and_tints_case();
+}
+
+TB_TEST(material_frame, glass_bends_blurs_and_tints_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    glass_bends_blurs_and_tints_case();
+}
+
+/* A material's texture moves over its surface: half a texture along, what was
+ * red is green. */
+TB_TEST(material_frame, a_texture_moves_over_its_surface)
+{
+    static const uint8_t halves[] = {255, 0, 0, 255, 0, 255, 0, 255};
+    const tb_mat4 place = tb_mat4_identity();
+    const int white = display_channel(1.0f);
+    screen opened = {0};
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    open_screen(&opened);
+    tb_texture *const texture = tb_texture_create(
+        opened.renderer, &(tb_texture_desc){.width = 2, .height = 1}, halves, sizeof(halves));
+    desc.base_color = texture;
+    desc.unlit = true;
+    tb_material *const material = tb_material_create(opened.renderer, &desc);
+    const tb_material *const drawn = material;
+    const uint8_t *pixels = draw_quads(&opened, &drawn, &place, 1, &width, &height);
+    TB_TEST_EXPECT(
+        pixel_near(pixels, width, width / 2u - height / 4u, height / 2u, white, 0, 0, 2));
+    tb_material_set_offsets(material, (tb_vec2){0.5f, 0.0f}, (tb_vec2){0.0f, 0.0f});
+    pixels = draw_quads(&opened, &drawn, &place, 1, &width, &height);
+    TB_TEST_EXPECT(
+        pixel_near(pixels, width, width / 2u - height / 4u, height / 2u, 0, white, 0, 2));
+    tb_material_destroy(opened.renderer, material);
+    tb_texture_destroy(opened.renderer, texture);
     close_screen(&opened);
 }

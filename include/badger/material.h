@@ -206,6 +206,29 @@ typedef struct tb_material_desc
      * middles of the meshes. It casts no shadow, and rays do not find it.
      * Smoke, screens, and what fades in or out. False draws it solid. */
     bool blended;
+    /** How much of the light that a surface does not reflect goes through it,
+     * from 0, none, to 1, all: glass, water, ice. What is behind is seen in its
+     * base color, blurred by its roughness, and its reflections stay whole. A
+     * material that has any is drawn as a `blended` one is, by its alpha only
+     * if it is `blended` too, and does not show what else is seen through. */
+    float transmission;
+    /** How much light bends as it enters, and how much it reflects: 1 for air,
+     * 1.33 for water, 1.5 for glass. At least 1. */
+    float index_of_refraction;
+    /** The most meters light goes through before it leaves, less where the
+     * scene behind is nearer: a solid's depth, or more than a pool's. 0 for a
+     * pane, which bends nothing. */
+    float thickness;
+    /** The color that white light has left after `attenuation_distance`. */
+    tb_vec3 attenuation_color;
+    float attenuation_distance; /**< In meters; 0 for a material that takes no light. */
+    /** More normals over `normal`'s, with texture coordinates of their own: a
+     * texture of #TB_TEXTURE_NORMAL, or NULL. Fine grain on a wide surface;
+     * ripples that cross others. */
+    const tb_texture *detail_normal;
+    float detail_normal_scale; /**< How strongly they bend the surface. */
+    tb_vec2 detail_uv_scale;   /**< Multiplies the mesh's texture coordinates for them. */
+    tb_vec2 detail_uv_offset;  /**< Added to those, after the scale. */
     /** Draw its base color alone, unlit, as #TB_MESH_FLAT draws a color:
      * screens, signs, and tests that read exact texels. */
     bool unlit;
@@ -219,6 +242,10 @@ typedef struct tb_material_desc
      .normal_scale = 1.0f,                                                                         \
      .roughness = 1.0f,                                                                            \
      .occlusion_strength = 1.0f,                                                                   \
+     .index_of_refraction = 1.5f,                                                                  \
+     .attenuation_color = {1.0f, 1.0f, 1.0f},                                                      \
+     .detail_normal_scale = 1.0f,                                                                  \
+     .detail_uv_scale = {1.0f, 1.0f},                                                              \
      .uv_scale = {1.0f, 1.0f}}
 
 /**
@@ -230,6 +257,16 @@ typedef struct tb_material_desc
  * @par Errors Running out of memory ends the process.
  */
 TB_API tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *desc);
+
+/**
+ * @brief Move a material's textures over its surface: water that flows, a belt
+ * that runs. It holds for the frame it is called in and those after.
+ * @param material Required; every draw of a frame shows the last offsets it is given.
+ * @param uv_offset In place of the description's `uv_offset`.
+ * @param detail_uv_offset In place of its `detail_uv_offset`.
+ */
+TB_API void tb_material_set_offsets(tb_material *material, tb_vec2 uv_offset,
+                                    tb_vec2 detail_uv_offset);
 
 /** @brief Destroy a material, outside a frame that draws it. NULL is
  * ignored.

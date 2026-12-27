@@ -24,6 +24,8 @@ typedef struct tb_upscaler_guide_indices
     uint32_t depth;
     uint32_t reflections;
     uint32_t traced; /* 1 where there are reflections */
+    uint32_t seen_through;
+    uint32_t transparent; /* 1 where there is something seen through */
 } tb_upscaler_guide_indices;
 
 static const tb_rhi_format tb_upscaler_guide_formats[TB_UPSCALER_GUIDES] = {
@@ -278,7 +280,9 @@ static void tb_upscaler_guides_execute(const tb_render_graph_pass_context *pass)
         .surface = tb_upscaler_index(pass, renderer, recording->surface),
         .depth = tb_upscaler_index(pass, renderer, recording->depth),
         .reflections = tb_upscaler_index(pass, renderer, recording->reflections),
-        .traced = recording->reflections.id != 0 ? 1u : 0u};
+        .traced = recording->reflections.id != 0 ? 1u : 0u,
+        .seen_through = tb_upscaler_index(pass, renderer, recording->seen_through),
+        .transparent = recording->seen_through.id != 0 ? 1u : 0u};
 
     tb_rhi_cmd_pipeline(pass->list, renderer->upscaler_guides_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &indices, sizeof(indices));
@@ -341,9 +345,9 @@ static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recordi
 {
     static const char *const names[TB_UPSCALER_GUIDES] = {
         "diffuse albedo", "specular albedo", "normal and roughness", "reflected distance"};
-    const tb_render_graph_texture read[] = {recording->base_color, recording->normal,
-                                            recording->surface, recording->depth,
-                                            recording->reflections};
+    const tb_render_graph_texture read[] = {recording->base_color,  recording->normal,
+                                            recording->surface,     recording->depth,
+                                            recording->reflections, recording->seen_through};
     tb_render_graph_pass pass = {
         .name = "upscaler guides", .execute = tb_upscaler_guides_execute, .context = recording};
 

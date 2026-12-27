@@ -1461,3 +1461,11 @@ are lit as solid ones are, and drawn over them from the farthest to the nearest.
 A model's materials that glTF marks `BLEND` are drawn so, where they were cut
 out at one half: a model that relied on that sets `blended` to false and
 `alpha_cutoff` to 0.5 in the options' `material` function.
+
+Glass and water: `transmission`, `index_of_refraction`, `thickness` and
+`attenuation_color` of `tb_material_desc` bend, blur and tint what is seen
+through a material, and glTF's `KHR_materials_transmission`,
+`KHR_materials_ior` and `KHR_materials_volume` are read into them. A material
+has a second layer of normals, `detail_normal`, and `tb_material_set_offsets()`
+moves its textures, for water that flows. The courtyard demo has a pool and
+three pieces of glass.

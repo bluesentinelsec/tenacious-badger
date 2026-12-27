@@ -933,11 +933,12 @@ their bytes.
 | Images | Every format the [bitmaps](#image-files) read |
 | Skins | Four joints a vertex |
 | Animations | Translation, rotation and scale, stepped, linear and cubic |
-| Extensions | `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_mesh_quantization`, and the scale and offset of `KHR_texture_transform` |
+| Extensions | `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_mesh_quantization`, the factors of `KHR_materials_transmission`, `KHR_materials_ior` and `KHR_materials_volume`, and the scale and offset of `KHR_texture_transform` |
 
 Left out, and said in `left_out`: morph targets, cameras, vertex colors,
 texture coordinates after the first set, samplers that clamp, rotated
-textures, more than four joints a vertex, and optional extensions. A file
+textures, textures of transmission and thickness, more than four joints a
+vertex, and optional extensions. A file
 that **requires** an extension the engine does not read is
 `TB_MODEL_UNSUPPORTED`, naming it, since drawing it would be wrong.
 

@@ -259,6 +259,40 @@ tb_material *const shield = tb_material_create(renderer, &desc);
   more; elsewhere temporal passes follow what is behind it. It writes no depth.
 - A device without bindless resources draws it solid.
 
+**Glass and water** let light through them, which bends, blurs and tints what
+is behind, and keep their reflections whole. That is `transmission`, with or
+without `blended`:
+
+```c
+tb_material_desc water = TB_MATERIAL_DESC_INIT;
+water.transmission = 1.0f;
+water.roughness = 0.03f;
+water.index_of_refraction = 1.33f;
+water.thickness = 10.0f; /* deeper than the pool: its bed says how deep it is */
+water.attenuation_color = (tb_vec3){0.18f, 0.62f, 0.66f};
+water.attenuation_distance = 0.6f;
+water.normal = ripples;
+water.detail_normal = ripples; /* the same again, finer and another way */
+water.detail_uv_scale = (tb_vec2){2.0f, 2.0f};
+tb_material *const pool = tb_material_create(renderer, &water);
+
+/* Each frame. */
+tb_material_set_offsets(pool, (tb_vec2){0.03f * t, 0.01f * t}, (tb_vec2){-0.02f * t, 0.04f * t});
+```
+
+| Field | What it does |
+| --- | --- |
+| `transmission` | How much of the light that is not reflected goes through, in the base color |
+| `index_of_refraction` | How much light bends, and how much is reflected: 1.33 for water, 1.5 for glass |
+| `thickness` | How far light goes before it leaves, at most: 0 for a pane, which bends nothing |
+| `attenuation_color`, `attenuation_distance` | What white light is after that many meters: deep water is darker than shallow |
+| `roughness` | Blurs what is behind, more the farther it is: frosted glass |
+
+What is behind is read from a copy of the solid scene. So light that bends past
+the view's edge finds the view mirrored there, what something nearer hides is
+not known, and one glass does not show another through it. The rough blur is 16
+taps a pixel, turned each frame: with no temporal pass its noise is seen.
+
 ## Models
 
 `badger/render_model.h` takes a model file to the screen: the productivity
@@ -580,7 +614,8 @@ frames to settle after a cut.
 | `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
-| `transparent` | the scene's light, and motion | blended materials, back to front; depth; the shadow map; lights and constants from the frame's uploads |
+| `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
+| `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
 | `debug lines` | the swap chain's image | depth |

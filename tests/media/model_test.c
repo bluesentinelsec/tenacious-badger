@@ -457,6 +457,34 @@ TB_TEST(model, a_material_names_its_images)
     tb_model_destroy(model);
 }
 
+/* Glass and water, by the three extensions that say how light goes through, and
+ * what a material is that has none of them. */
+TB_TEST(model, a_material_says_how_light_goes_through)
+{
+    static const char glass[] =
+        "{\"asset\":{\"version\":\"2.0\"},\"nodes\":[{}],"
+        "\"extensionsRequired\":[\"KHR_materials_transmission\",\"KHR_materials_ior\","
+        "\"KHR_materials_volume\"],\"materials\":[{\"extensions\":{"
+        "\"KHR_materials_transmission\":{\"transmissionFactor\":0.75,"
+        "\"transmissionTexture\":{\"index\":0}},"
+        "\"KHR_materials_ior\":{\"ior\":1.25},"
+        "\"KHR_materials_volume\":{\"thicknessFactor\":2,\"attenuationDistance\":0.5,"
+        "\"attenuationColor\":[0.25,0.5,1]}}},{}]}";
+    tb_model *const model = decode_well(glass);
+    const tb_model_contents *const contents = tb_model_contents_of(model);
+
+    TB_TEST_EXPECT_FLOAT(contents->materials[0].transmission, ==, 0.75f);
+    TB_TEST_EXPECT_FLOAT(contents->materials[0].index_of_refraction, ==, 1.25f);
+    TB_TEST_EXPECT_FLOAT(contents->materials[0].thickness, ==, 2.0f);
+    TB_TEST_EXPECT_FLOAT(contents->materials[0].attenuation_distance, ==, 0.5f);
+    expect_vec3(contents->materials[0].attenuation_color, 0.25f, 0.5f, 1.0f);
+    TB_TEST_EXPECT_FLOAT(contents->materials[1].transmission, ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(contents->materials[1].index_of_refraction, ==, 1.5f);
+    expect_vec3(contents->materials[1].attenuation_color, 1.0f, 1.0f, 1.0f);
+    TB_TEST_EXPECT_HEX(contents->left_out, ==, TB_MODEL_LEFT_OUT_TRANSMISSION_TEXTURES);
+    tb_model_destroy(model);
+}
+
 /* What is left out is said. */
 TB_TEST(model, what_is_left_out_is_said)
 {

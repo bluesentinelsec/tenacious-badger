@@ -6,23 +6,143 @@
 // Its motion is written where it covers half of what is behind it or more,
 // and what is behind keeps its own elsewhere: temporal passes follow one
 // motion a pixel, and the greater part of the color should be the one
-// followed. The second target blends by its own alpha, 0 or 1.
+// followed. The second target blends by its own alpha, 0 or 1. The third says
+// what surface that is, where it lets light through too, to an upscaler that
+// denoises: its normal, its roughness, and 1, where the last target was 0.
+//
+// A material that lets light through shows the scene behind it, from a copy made
+// before this pass, so that nothing else seen through shows in it. Light bends
+// where it enters, by Snell's law, and goes straight on until it leaves: after
+// the material's thickness, or at what is behind if that comes first, which is
+// how water is as deep as its bed is far. The scene is read where the light
+// left, by the taps of a disc that is wider the rougher the surface and the
+// farther what is behind it; a tap that falls on something in front of the
+// surface is left out. What the light has gone through takes its color, by
+// Beer's law. The model is glTF's: KHR_materials_transmission, _ior, _volume.
 //
 // Rays are traced from the solid surfaces of the G-buffer alone, so none of
 // what they found is for this one.
 #define LIGHTING_REGISTER b2
 #define SKY_SAMPLER Draw.Textures.w
 #include "Material.hlsli"
-struct TransparentIndices { uint Shadows; };
-ConstantBuffer<TransparentIndices> Inputs : register(b0);
+struct TransparentConstants
+{
+    float4x4 WorldToClip; uint Shadows; uint LightBehind; uint DepthBehind; uint Frame;
+};
+ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define SUN_SHADOW_MAP Inputs.Shadows
 #include "SunShadow.hlsli"
 struct Blended
 {
     float4 Color : SV_Target0;
     float4 Motion : SV_Target1;
+    float4 Surface : SV_Target2;
 };
-float3 LightSurface(SurfaceAt at, float3 world)
+// The taps of the disc that blurs what is behind a rough surface.
+#define BLUR_TAPS 16
+// The most a disc reaches, as a part of the view's height.
+#define BLUR_WIDEST 0.1
+// How far it is, in meters, to a scene that has nothing there.
+#define FARTHEST 1e6
+float2 PlaceOf(float3 world)
+{
+    const float4 clip = mul(Inputs.WorldToClip, float4(world, 1));
+    const float2 ndc = clip.xy / max(clip.w, 1e-6);
+    return float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+}
+// Meters from a point to what the scene shows at a place of the view.
+float ReachOf(float2 place, float depth, float3 world)
+{
+    if (depth <= 0.0)
+    {
+        return FARTHEST;
+    }
+    const float2 ndc = float2(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0);
+    const float4 behind = mul(Lighting.ClipToWorld, float4(ndc, depth, 1));
+    return length(behind.xyz / behind.w - world);
+}
+// A place past the view's edge is as far within it, where a copy of the edge
+// would streak.
+float2 Within(float2 place)
+{
+    return saturate(1.0 - abs(1.0 - abs(place)));
+}
+float DepthBehind(float2 place)
+{
+    Texture2D<float> depths = ResourceDescriptorHeap[Inputs.DepthBehind];
+    return depths.Load(int3(min(Within(place), 0.99999) * Lighting.Size.xy, 0));
+}
+float3 LightBehind(float2 place)
+{
+    Texture2D<float4> scene = ResourceDescriptorHeap[Inputs.LightBehind];
+    SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
+    // The materials' sampler repeats: half a texel in, nothing wraps.
+    const float2 inside = clamp(Within(place), 0.5 * Lighting.Size.zw, 1.0 - 0.5 * Lighting.Size.zw);
+    return scene.SampleLevel(filter, inside, 0).rgb;
+}
+float3 Transmitted(SurfaceAt at, float4 position, float3 world, float3 view)
+{
+    const float2 straight = position.xy * Lighting.Size.zw;
+    const float thickness = Draw.Through.z;
+    const float behind = ReachOf(straight, DepthBehind(straight), world);
+    const float3 facing = dot(at.Normal, view) < 0.0 ? -at.Normal : at.Normal;
+    // Snell's law, into what is never less dense than air.
+    const float slower = 1.0 / max(Draw.Through.y, 1.0);
+    const float across = saturate(dot(facing, view));
+    const float3 bent = (slower * across - sqrt(1.0 - slower * slower * (1.0 - across * across))) *
+                            facing - slower * view;
+    float2 place = straight;
+    if (thickness > 0.0)
+    {
+        place = PlaceOf(world + bent * min(thickness, behind));
+        if (DepthBehind(place) > position.z)
+        {
+            place = straight;
+        }
+    }
+    const float reach = ReachOf(place, DepthBehind(place), world);
+    // As wide as the lobe of the roughness is after a meter of what is behind,
+    // or less where that is nearer.
+    const float a = at.Roughness * at.Roughness;
+    const float3 side = normalize(cross(view, abs(view.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
+    const float aspect = Lighting.Size.x * Lighting.Size.w;
+    const float2 spread = (PlaceOf(world + side * (a * min(reach, 1.0))) - straight) *
+                          float2(aspect, 1);
+    const float radius = min(length(spread), BLUR_WIDEST);
+    float3 light = LightBehind(place);
+    if (radius > Lighting.Size.w)
+    {
+        // Each pixel turns the disc by its own angle (interleaved gradient
+        // noise), and each frame by another where a temporal pass will find their
+        // middle: 16 taps leave noise and no rings, and none is of the center,
+        // which would show through as a sharp picture.
+        const float along = dot(position.xy + 5.588238 * (float)Inputs.Frame,
+                                float2(0.06711056, 0.00583715));
+        const float noise = 52.9829189 * (along - floor(along));
+        const float turn = 6.2831853 * (noise - floor(noise));
+        float3 blurred = float3(0, 0, 0);
+        float weight = 0.0;
+        for (int tap = 0; tap < BLUR_TAPS; tap++)
+        {
+            const float angle = turn + 2.3999632 * (float)tap;
+            const float2 offset = sqrt(((float)tap + 0.5) / (float)BLUR_TAPS) * radius *
+                                  float2(cos(angle) / aspect, sin(angle));
+            if (DepthBehind(place + offset) <= position.z)
+            {
+                blurred += LightBehind(place + offset);
+                weight += 1.0;
+            }
+        }
+        light = weight > 0.0 ? blurred / weight : light;
+    }
+    if (Draw.Through.w > 0.0)
+    {
+        const float through = min(thickness, reach) / Draw.Through.w;
+        light *= pow(max(Draw.Attenuation.rgb, 1e-4), through);
+    }
+    return light;
+}
+float3 LightSurface(SurfaceAt at, float4 position, float3 world)
 {
     float3 view = -Lighting.Forward.xyz;
     if (Lighting.Eye.w != 0.0)
@@ -32,8 +152,13 @@ float3 LightSurface(SurfaceAt at, float3 world)
     const float n_dot_v = saturate(abs(dot(at.Normal, view)) + 1e-5);
     const float roughness = max(at.Roughness, 0.02);
     const float a = roughness * roughness;
-    const float3 diffuse = at.Base * (1.0 - at.Metallic);
-    const float3 specular = lerp(float3(0.04, 0.04, 0.04), at.Base, at.Metallic);
+    const float transmission = Draw.Through.x;
+    // How much a surface reflects seen straight on, by Fresnel: 0.04 at 1.5.
+    const float bend = (Draw.Through.y - 1.0) / (Draw.Through.y + 1.0);
+    const float dielectric = bend * bend;
+    const float3 body = at.Base * (1.0 - at.Metallic);
+    const float3 diffuse = body * (1.0 - transmission);
+    const float3 specular = lerp(float3(dielectric, dielectric, dielectric), at.Base, at.Metallic);
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
     float3 color = float3(0, 0, 0);
     for (uint index = 0; index < Lighting.Lights.z; index++)
@@ -53,8 +178,12 @@ float3 LightSurface(SurfaceAt at, float3 world)
     {
         reflection = SkyLight(reflect(-view, at.Normal), roughness);
     }
-    color += (ambient * diffuse + reflection * EnvironmentBRDF(specular, roughness, n_dot_v)) *
-             at.Occlusion;
+    const float3 reflected = EnvironmentBRDF(specular, roughness, n_dot_v);
+    color += (ambient * diffuse + reflection * reflected) * at.Occlusion;
+    if (transmission > 0.0)
+    {
+        color += Transmitted(at, position, world, view) * body * transmission * (1.0 - reflected);
+    }
     return color + at.Emissive;
 }
 Blended MainPS(VertexOut input, bool front : SV_IsFrontFace)
@@ -64,13 +193,16 @@ Blended MainPS(VertexOut input, bool front : SV_IsFrontFace)
     {
         discard;
     }
-    const SurfaceAt at = ReadSurface(input, front, base);
+    SurfaceAt at = ReadSurface(input, front, base);
+    at.Alpha = (Draw.More.z & FLAG_BLENDED) != 0 ? at.Alpha : 1.0;
     Blended output;
     output.Color = float4(at.Base, at.Alpha);
     if (at.Lit)
     {
-        output.Color.rgb = LightSurface(at, input.World);
+        output.Color.rgb = LightSurface(at, input.Position, input.World);
     }
-    output.Motion = float4(MotionOf(input.Now, input.Before), 0, at.Alpha >= 0.5 ? 1.0 : 0.0);
+    output.Motion = float4(MotionOf(input.Now, input.Before), 0,
+                           at.Alpha * (1.0 - Draw.Through.x) >= 0.5 ? 1.0 : 0.0);
+    output.Surface = float4(EncodeNormal(at.Normal), at.Roughness, at.Alpha >= 0.5 ? 1.0 : 0.0);
     return output;
 }

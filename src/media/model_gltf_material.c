@@ -201,6 +201,8 @@ static tb_model_material tb_gltf_default_material(void)
                                         .normal_scale = 1.0f,
                                         .occlusion_strength = 1.0f,
                                         .alpha_cutoff = 0.5f,
+                                        .index_of_refraction = 1.5f,
+                                        .attenuation_color = {1.0f, 1.0f, 1.0f},
                                         .uv_scale = {1.0f, 1.0f}};
     return material;
 }
@@ -233,6 +235,34 @@ static bool tb_gltf_read_factors(const tb_json_value *material, tb_model_materia
     return true;
 }
 
+/* How light goes through a material. Its textures are left out: the factors
+ * then hold for all of it. */
+static bool tb_gltf_read_transmission(tb_gltf *gltf, const tb_json_value *material,
+                                      tb_model_material *made)
+{
+    const tb_json_value *const extensions = tb_gltf_get(material, "extensions");
+    const tb_json_value *const through = tb_gltf_get(extensions, "KHR_materials_transmission");
+    const tb_json_value *const volume = tb_gltf_get(extensions, "KHR_materials_volume");
+    float color[3] = {1.0f, 1.0f, 1.0f};
+
+    if (!tb_gltf_floats(through, "transmissionFactor", &made->transmission, 1) ||
+        !tb_gltf_floats(tb_gltf_get(extensions, "KHR_materials_ior"), "ior",
+                        &made->index_of_refraction, 1) ||
+        !tb_gltf_floats(volume, "thicknessFactor", &made->thickness, 1) ||
+        !tb_gltf_floats(volume, "attenuationDistance", &made->attenuation_distance, 1) ||
+        !tb_gltf_floats(volume, "attenuationColor", color, 3))
+    {
+        return false;
+    }
+    made->attenuation_color = (tb_vec3){color[0], color[1], color[2]};
+    if (tb_gltf_get(through, "transmissionTexture") != NULL ||
+        tb_gltf_get(volume, "thicknessTexture") != NULL)
+    {
+        gltf->model->contents.left_out |= TB_MODEL_LEFT_OUT_TRANSMISSION_TEXTURES;
+    }
+    return true;
+}
+
 static tb_model_result tb_gltf_read_material(tb_gltf *gltf, const tb_json_value *material,
                                              size_t index, tb_model_material *made)
 {
@@ -245,7 +275,7 @@ static tb_model_result tb_gltf_read_material(tb_gltf *gltf, const tb_json_value 
     {
         return tb_gltf_no_memory(gltf);
     }
-    if (!tb_gltf_read_factors(material, made) ||
+    if (!tb_gltf_read_factors(material, made) || !tb_gltf_read_transmission(gltf, material, made) ||
         !tb_gltf_read_texture(gltf, surface, "baseColorTexture", &transform, &made->base_color) ||
         !tb_gltf_read_texture(gltf, surface, "metallicRoughnessTexture", &transform,
                               &made->metallic_roughness) ||

@@ -1,6 +1,7 @@
 /* What stands in the courtyard: a polished floor between colored walls, a
  * colonnade, shapes on and around a pedestal, blocks and plants of a level
- * kit, characters that walk, and lamps that move; and the skies over it.
+ * kit, characters that walk, a pool, panes and a ball of glass, and lamps that
+ * move; and the skies over it.
  *
  * The models are Kenney's Platformer Kit (CC0), in resources/. The skies and
  * the stone are drawn in code, unless tools/fetch_demo_assets.py has fetched
@@ -30,6 +31,18 @@
 /* The floor's texture: texels a side, and slabs a side. */
 #define FLOOR_SIDE 512u
 #define FLOOR_SLABS 4u
+
+/* The ripples' texture: texels a side. */
+#define RIPPLE_SIDE 256u
+#define RIPPLE_WAVES 7u
+
+/* The pool, before the characters' walk: its water within a rim. */
+#define YARD_POOL_MIDDLE 4.55f
+#define YARD_POOL_WIDTH 5.8f
+#define YARD_POOL_DEPTH 1.6f
+#define YARD_POOL_WATER 0.34f
+#define YARD_POOL_RIM 0.42f
+#define YARD_POOL_RIM_WIDTH 0.18f
 
 #define YARD_LAMPS 3
 #define YARD_LAMP_RADIUS 0.13f
@@ -64,7 +77,10 @@ typedef enum yard_material
     YARD_MIRROR,
     YARD_BLUE_GLOSS,
     YARD_ORANGE,
-    YARD_WHITE_GLOSS,
+    YARD_GLASS,
+    YARD_FROSTED,
+    YARD_AMBER,
+    YARD_WATER,
     YARD_LAMP_0, /* one for each lamp */
     YARD_LAMP_1,
     YARD_LAMP_2,
@@ -186,6 +202,7 @@ struct courtyard_world
     tb_renderer *renderer;
     tb_mesh *meshes[YARD_MESH_COUNT];
     tb_texture *slabs;
+    tb_texture *ripples;
     tb_material *materials[YARD_MATERIAL_COUNT];
     tb_render_model *models[YARD_MODEL_COUNT];
     tb_sky_image photograph; /* of the sky set, when it is one */
@@ -234,6 +251,90 @@ static tb_texture *yard_make_slabs(tb_renderer *renderer)
     return texture;
 }
 
+/* The normals of water that a little wind moves: waves of several lengths and
+ * ways, each a whole number of times across, so that the texture repeats. */
+static tb_texture *yard_make_ripples(tb_renderer *renderer)
+{
+    static const struct
+    {
+        float across;
+        float down;
+        float phase;
+        float slope;
+    } waves[RIPPLE_WAVES] = {{2, 1, 0.0f, 0.09f},  {-1, 3, 1.3f, 0.08f}, {4, -2, 2.1f, 0.07f},
+                             {3, 5, 4.0f, 0.06f},  {-6, 3, 0.7f, 0.05f}, {7, 4, 5.2f, 0.04f},
+                             {-5, -9, 3.3f, 0.04f}};
+    const size_t size = (size_t)RIPPLE_SIDE * RIPPLE_SIDE * 4u;
+    uint8_t *const pixels = tb_malloc(size);
+    tb_texture *texture = NULL;
+
+    for (uint32_t y = 0; y < RIPPLE_SIDE; y++)
+    {
+        for (uint32_t x = 0; x < RIPPLE_SIDE; x++)
+        {
+            tb_vec3 normal = {0.0f, 0.0f, 1.0f};
+            uint8_t *const texel = &pixels[((size_t)y * RIPPLE_SIDE + x) * 4u];
+            for (size_t wave = 0; wave < RIPPLE_WAVES; wave++)
+            {
+                const float along = (waves[wave].across * (float)x + waves[wave].down * (float)y) *
+                                    2.0f * TB_PI / (float)RIPPLE_SIDE;
+                const float length = hypotf(waves[wave].across, waves[wave].down);
+                const float slope = waves[wave].slope * cosf(along + waves[wave].phase) / length;
+                normal.x -= slope * waves[wave].across;
+                normal.y -= slope * waves[wave].down;
+            }
+            normal = tb_vec3_normalize(normal);
+            texel[0] = (uint8_t)(127.5f + 127.5f * normal.x);
+            texel[1] = (uint8_t)(127.5f + 127.5f * normal.y);
+            texel[2] = (uint8_t)(127.5f + 127.5f * normal.z);
+            texel[3] = 255u;
+        }
+    }
+    texture = tb_texture_create(renderer,
+                                &(tb_texture_desc){.width = RIPPLE_SIDE,
+                                                   .height = RIPPLE_SIDE,
+                                                   .content = TB_TEXTURE_NORMAL,
+                                                   .name = "courtyard ripples"},
+                                pixels, size);
+    tb_free(pixels);
+    return texture;
+}
+
+/* What light goes through: a clear ball, a frosted pane, an amber one, and the
+ * pool's water. */
+static void yard_make_glass(courtyard_world *world)
+{
+    tb_material_desc glass = TB_MATERIAL_DESC_INIT;
+    tb_material_desc water = TB_MATERIAL_DESC_INIT;
+
+    glass.transmission = 1.0f;
+    glass.roughness = 0.0f;
+    glass.thickness = 0.7f;
+    world->materials[YARD_GLASS] = tb_material_create(world->renderer, &glass);
+    glass.thickness = 0.0f;
+    glass.base_color_factor = (tb_vec4){0.95f, 0.55f, 0.15f, 1.0f};
+    world->materials[YARD_AMBER] = tb_material_create(world->renderer, &glass);
+    glass.base_color_factor = (tb_vec4){0.80f, 0.94f, 0.90f, 1.0f};
+    glass.roughness = 0.4f;
+    world->materials[YARD_FROSTED] = tb_material_create(world->renderer, &glass);
+
+    world->ripples = yard_make_ripples(world->renderer);
+    water.transmission = 1.0f;
+    water.roughness = 0.03f;
+    water.index_of_refraction = 1.33f;
+    water.thickness = 4.0f;
+    water.attenuation_color = (tb_vec3){0.18f, 0.62f, 0.66f};
+    water.attenuation_distance = 0.6f;
+    water.normal = world->ripples;
+    water.normal_scale = 0.6f;
+    water.detail_normal = world->ripples;
+    water.detail_normal_scale = 0.5f;
+    /* Tiles as wide as they are deep, on the pool's top. */
+    water.uv_scale = (tb_vec2){YARD_POOL_WIDTH / 1.6f, YARD_POOL_DEPTH / 1.6f};
+    water.detail_uv_scale = (tb_vec2){YARD_POOL_WIDTH / 0.9f, YARD_POOL_DEPTH / 0.9f};
+    world->materials[YARD_WATER] = tb_material_create(world->renderer, &water);
+}
+
 static tb_material *yard_surface(tb_renderer *renderer, tb_vec3 color, float roughness,
                                  float metallic)
 {
@@ -264,7 +365,6 @@ static void yard_make_materials(courtyard_world *world)
         {YARD_MIRROR, {0.92f, 0.94f, 0.95f}, 0.02f, 1.0f},
         {YARD_BLUE_GLOSS, {0.05f, 0.16f, 0.75f}, 0.12f, 0.0f},
         {YARD_ORANGE, {0.95f, 0.36f, 0.04f}, 0.5f, 0.0f},
-        {YARD_WHITE_GLOSS, {0.88f, 0.88f, 0.88f}, 0.1f, 0.0f},
     };
     tb_material_desc floor = TB_MATERIAL_DESC_INIT;
 
@@ -279,6 +379,7 @@ static void yard_make_materials(courtyard_world *world)
             yard_surface(world->renderer, surfaces[index].color, surfaces[index].roughness,
                          surfaces[index].metallic);
     }
+    yard_make_glass(world);
     for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
     {
         tb_material_desc desc = TB_MATERIAL_DESC_INIT;
@@ -339,6 +440,7 @@ void courtyard_world_destroy(courtyard_world *world)
         tb_material_destroy(world->renderer, world->materials[index]);
     }
     tb_texture_destroy(world->renderer, world->slabs);
+    tb_texture_destroy(world->renderer, world->ripples);
     for (size_t index = 0; index < YARD_MESH_COUNT; index++)
     {
         tb_mesh_destroy(world->renderer, world->meshes[index]);
@@ -509,8 +611,39 @@ static void yard_draw_shapes(yard_frame *frame, double seconds)
                (tb_vec3){0.9f, 1.2f, 0.9f});
     yard_shape(frame, YARD_CAPSULE, YARD_COPPER, (tb_vec3){-1.9f, 0.9f, 2.3f}, tumble,
                (tb_vec3){0.9f, 0.9f, 0.9f});
-    yard_still(frame, YARD_SPHERE, YARD_WHITE_GLOSS, (tb_vec3){0.4f, 0.35f, 2.7f},
-               (tb_vec3){0.7f, 0.7f, 0.7f});
+    yard_still(frame, YARD_SPHERE, YARD_GLASS, (tb_vec3){0.4f, 0.5f, 2.5f},
+               (tb_vec3){1.0f, 1.0f, 1.0f});
+}
+
+/* The pool within its rim, its two layers of ripples going their own ways, and
+ * a pane of glass at each end of it. */
+static void yard_draw_pool(yard_frame *frame, double seconds)
+{
+    const float across = YARD_POOL_WIDTH + 2.0f * YARD_POOL_RIM_WIDTH;
+    const float t = (float)fmod(seconds, 1000.0);
+    const tb_vec3 pane = {1.5f, 2.0f, 0.04f};
+
+    for (int side = -1; side <= 1; side += 2)
+    {
+        const float half = (float)side * 0.5f;
+        yard_still(frame, YARD_CUBE, YARD_STONE,
+                   (tb_vec3){0.0f, YARD_POOL_RIM * 0.5f,
+                             YARD_POOL_MIDDLE + half * (YARD_POOL_DEPTH + YARD_POOL_RIM_WIDTH)},
+                   (tb_vec3){across, YARD_POOL_RIM, YARD_POOL_RIM_WIDTH});
+        yard_still(frame, YARD_CUBE, YARD_STONE,
+                   (tb_vec3){half * (YARD_POOL_WIDTH + YARD_POOL_RIM_WIDTH), YARD_POOL_RIM * 0.5f,
+                             YARD_POOL_MIDDLE},
+                   (tb_vec3){YARD_POOL_RIM_WIDTH, YARD_POOL_RIM, YARD_POOL_DEPTH});
+        yard_shape(frame, YARD_CUBE, side < 0 ? YARD_AMBER : YARD_FROSTED,
+                   (tb_vec3){(float)side * 4.2f, 1.0f, 4.2f},
+                   tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, (float)side * -0.35f), pane);
+    }
+    /* Whole turns of the texture in the time that t takes to begin again. */
+    tb_material_set_offsets(frame->world->materials[YARD_WATER], (tb_vec2){0.031f * t, 0.012f * t},
+                            (tb_vec2){-0.023f * t, 0.042f * t});
+    yard_still(frame, YARD_CUBE, YARD_WATER,
+               (tb_vec3){0.0f, YARD_POOL_WATER * 0.5f, YARD_POOL_MIDDLE},
+               (tb_vec3){YARD_POOL_WIDTH, YARD_POOL_WATER, YARD_POOL_DEPTH});
 }
 
 static void yard_draw_characters(yard_frame *frame, double seconds)
@@ -538,6 +671,7 @@ void courtyard_world_draw(const courtyard_world *world, double seconds)
 
     yard_draw_walls(&frame);
     yard_draw_shapes(&frame, seconds);
+    yard_draw_pool(&frame, seconds);
     for (size_t index = 0; index < sizeof(yard_props) / sizeof(yard_props[0]); index++)
     {
         const yard_prop *const prop = &yard_props[index];
@@ -546,7 +680,8 @@ void courtyard_world_draw(const courtyard_world *world, double seconds)
     for (int coin = 0; coin < 5; coin++)
     {
         const tb_vec3 place = {-2.4f + 1.2f * (float)coin,
-                               0.5f + 0.1f * sinf((float)seconds * 2.0f + (float)coin), 4.4f};
+                               0.7f + 0.1f * sinf((float)seconds * 2.0f + (float)coin),
+                               YARD_POOL_MIDDLE};
         yard_draw_model(&frame, YARD_COIN, place, (float)seconds * 2.0f + (float)coin * 0.5f, 1.4f,
                         NULL, 0.0);
     }

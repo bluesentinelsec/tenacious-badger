@@ -16,16 +16,6 @@ struct GBuffer
     float4 Emissive : SV_Target3;
     float2 Motion : SV_Target4;
 };
-float2 EncodeNormal(float3 normal)
-{
-    const float2 folded = normal.xy / (abs(normal.x) + abs(normal.y) + abs(normal.z));
-    if (normal.z >= 0.0)
-    {
-        return folded;
-    }
-    const float2 sign_of = float2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
-    return (1.0 - abs(folded.yx)) * sign_of;
-}
 GBuffer WriteSurface(VertexOut input, bool front, float4 base)
 {
     const SurfaceAt at = ReadSurface(input, front, base);

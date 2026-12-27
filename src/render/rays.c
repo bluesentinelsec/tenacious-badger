@@ -446,7 +446,7 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
         tb_ray_record record = {0};
 
         /* What is seen through neither stops a ray nor shows in one. */
-        if (tb_material_is_blended(draw->material) ||
+        if (tb_material_is_transparent(draw->material) ||
             !tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
         {
             continue;

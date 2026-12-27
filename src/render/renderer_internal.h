@@ -45,6 +45,8 @@ struct tb_shader_library;
 #define TB_RENDERER_EMISSIVE_FORMAT TB_RHI_FORMAT_R11G11B10_FLOAT
 /* How far each pixel moved since the last frame, in the scene's texture
  * coordinates; TB_RENDERER_NO_MOTION where no mesh was drawn. */
+#define TB_RENDERER_BEHIND_FORMAT TB_RHI_FORMAT_R32_FLOAT /* depth, copied to be read */
+#define TB_RENDERER_SEEN_THROUGH_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 #define TB_RENDERER_MOTION_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_NO_MOTION 4.0f
 #define TB_RENDERER_GBUFFER_TARGETS 5u
@@ -358,7 +360,8 @@ struct tb_renderer
     tb_vec4 clear;
     tb_renderer_draw *draws;
     size_t draw_count;
-    size_t blended_count; /* of them, those the transparent pass draws */
+    size_t transparent_count;  /* of them, those the transparent pass draws */
+    size_t transmissive_count; /* and of those, the ones that let light through */
     size_t draw_capacity;
     tb_renderer_custom *customs;
     size_t custom_count;
@@ -375,6 +378,7 @@ struct tb_renderer
      * and those turned away. */
     tb_rhi_pipeline transparent_front_pipeline;
     tb_rhi_pipeline transparent_back_pipeline;
+    tb_rhi_pipeline scene_behind_pipeline;  /* what those that let light through read */
     tb_rhi_pipeline shadow_pipeline;        /* the sun's shadows (shadows.c) */
     tb_rhi_pipeline shadow_cutout_pipeline; /* of what a texture cuts out */
     tb_rhi_pipeline mip_pipeline;           /* none without bindless resources */
@@ -659,9 +663,13 @@ bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 
 
 bool tb_material_is_cut_out(const tb_material *material);
 
-/* Whether a material, or NULL, is blended over what is behind it, and so drawn
- * by the transparent pass and by no other. */
-bool tb_material_is_blended(const tb_material *material);
+/* Whether what is behind a material, or NULL, is seen through it: it is then
+ * drawn by the transparent pass and by no other. */
+bool tb_material_is_transparent(const tb_material *material);
+
+/* Whether a material, or NULL, lets light through, and so reads the scene that
+ * is behind it. */
+bool tb_material_is_transmissive(const tb_material *material);
 
 /* Whether a material, or NULL, is seen from behind too. */
 bool tb_material_is_double_sided(const tb_material *material);
@@ -703,6 +711,20 @@ bool tb_texture_is_cube(const tb_texture *texture);
 /* The sky's pipeline (sky.c). */
 tb_rhi_result tb_renderer_sky_create(tb_renderer *renderer, tb_rhi_error *error);
 
+/* The frames before the noise of rough glass repeats. */
+#define TB_TRANSPARENT_TURNS 64u
+
+/* What every draw of the transparent pass shares, as its shader's
+ * TransparentConstants lays them out. */
+typedef struct tb_transparent_constants
+{
+    tb_mat4 world_to_clip; /* jittered, as the scene is drawn */
+    uint32_t shadows;      /* bindless indices: the sun's map */
+    uint32_t light_behind; /* the scene without what is seen through */
+    uint32_t depth_behind;
+    uint32_t frame; /* turns the noise, where a temporal pass follows; else always 0 */
+} tb_transparent_constants;
+
 /* What is seen through: the frame's blended draws, the farthest first. */
 typedef struct tb_transparent_order
 {
@@ -712,7 +734,7 @@ typedef struct tb_transparent_order
 
 /* Write the frame's blended draws in the order they are drawn in, by where the
  * middles of their bounds are, those as far away in the order they came: how
- * many. `order` has room for the renderer's `blended_count`. */
+ * many. `order` has room for the renderer's `transparent_count`. */
 size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order);
 
 tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error);
@@ -849,7 +871,8 @@ typedef struct tb_temporal_recording
     tb_render_graph_texture base_color;
     tb_render_graph_texture normal;
     tb_render_graph_texture surface;
-    tb_render_graph_texture reflections; /* as traced; none where they are not */
+    tb_render_graph_texture reflections;  /* as traced; none where they are not */
+    tb_render_graph_texture seen_through; /* the surfaces of the transparent pass; none without */
     tb_render_graph_texture guides[TB_UPSCALER_GUIDES];
 } tb_temporal_recording;
 

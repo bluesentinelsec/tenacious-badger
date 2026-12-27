@@ -1573,6 +1573,7 @@ tb_mat4_translation
 tb_mat4_transpose
 tb_material_create
 tb_material_destroy
+tb_material_set_offsets
 tb_memory_allocation_count
 tb_memory_allocations_made
 tb_memory_debug_check
