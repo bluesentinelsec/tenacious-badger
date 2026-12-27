@@ -5,6 +5,7 @@
 #include "canvas_internal.h"
 #include "frame_pacer.h"
 #include "rays.h"
+#include "resolution_pacer.h"
 
 #include "badger/arena.h"
 #include "badger/font_catalog.h"
@@ -347,6 +348,7 @@ struct tb_renderer
     tb_renderer_quality quality; /* in effect, within the capabilities */
     uint32_t render_width;       /* the scene's, its rectangle's times the render scale */
     uint32_t render_height;
+    tb_resolution_pacer resolution; /* of dynamic resolution, while it runs */
 
     /* Temporal anti-aliasing (temporal.c). */
     tb_rhi_pipeline temporal_pipeline;
@@ -361,8 +363,6 @@ struct tb_renderer
     tb_mat4 previous_clip;    /* the last frame's clip, unjittered */
     bool previous_clip_known; /* there was one, and no cut since */
     tb_camera_projection previous_projection;
-    uint32_t previous_render_width; /* the last frame's render size */
-    uint32_t previous_render_height;
 
     /* The upscalers beside the engine's own (upscaler.c). */
     const tb_upscaler *upscalers[TB_RENDERER_MAX_UPSCALERS];

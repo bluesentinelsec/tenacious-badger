@@ -251,8 +251,6 @@ void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip)
     renderer->previous_clip = clip;
     renderer->previous_clip_known = true;
     renderer->previous_projection = renderer->camera.projection;
-    renderer->previous_render_width = renderer->render_width;
-    renderer->previous_render_height = renderer->render_height;
     if (!renderer->quality.temporal_aa)
     {
         return;

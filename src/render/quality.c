@@ -118,6 +118,8 @@ tb_renderer_capabilities tb_renderer_capabilities_for(const tb_rhi_device_info *
     tb_renderer_capabilities capabilities = tb_quality_raster_for(info, profile);
 
     tb_quality_check_rays(info, &capabilities);
+    capabilities.dynamic_resolution =
+        (info->features & TB_RHI_FEATURE_TIMESTAMPS) != 0 && capabilities.raster_lighting;
     return capabilities;
 }
 
@@ -127,6 +129,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     tb_renderer_quality quality = *asked;
 
     quality.render_scale = fminf(quality.render_scale, capabilities->max_render_scale);
+    quality.target_frame_rate = capabilities->dynamic_resolution ? quality.target_frame_rate : 0.0f;
     quality.temporal_aa = quality.temporal_aa && capabilities->temporal_aa;
     quality.max_lights = quality.max_lights < capabilities->max_lights ? quality.max_lights
                                                                        : capabilities->max_lights;
@@ -155,6 +158,10 @@ static void tb_quality_check(const tb_renderer_quality *quality)
     TB_ASSERT_MSG(quality->render_scale >= TB_RENDERER_MIN_RENDER_SCALE &&
                       quality->render_scale <= TB_RENDERER_MAX_RENDER_SCALE,
                   "a render scale from 0.25 to 2");
+    TB_ASSERT_MSG(quality->target_frame_rate >= 0.0f, "a frame rate to hold, or 0");
+    TB_ASSERT_MSG(quality->target_frame_rate <= 0.0f ||
+                      quality->lowest_render_scale >= TB_RENDERER_MIN_RENDER_SCALE,
+                  "a lowest render scale of 0.25 or more");
     TB_ASSERT_MSG(quality->sharpening >= 0.0f && quality->sharpening <= 1.0f,
                   "sharpening from 0 to 1");
     TB_ASSERT_MSG(quality->max_lights >= 1, "at least one light");
@@ -191,8 +198,27 @@ void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width, uint3
     *height = renderer->render_height;
 }
 
+/* The scale to draw at: the quality's, or under it while that holds the frame
+ * rate the quality asks for. */
+static float tb_quality_scale(tb_renderer *renderer)
+{
+    const tb_renderer_quality *const quality = &renderer->quality;
+
+    if (quality->target_frame_rate <= 0.0f)
+    {
+        renderer->resolution = (tb_resolution_pacer){0};
+        return quality->render_scale;
+    }
+    return tb_resolution_pacer_frame(
+        &renderer->resolution, fminf(quality->lowest_render_scale, quality->render_scale),
+        quality->render_scale, 1.0 / (double)quality->target_frame_rate,
+        tb_render_graph_gpu_seconds(renderer->graph));
+}
+
 void tb_renderer_quality_begin_frame(tb_renderer *renderer)
 {
+    const uint32_t last_width = renderer->render_width;
+    const uint32_t last_height = renderer->render_height;
     const bool was_temporal = renderer->quality.temporal_aa;
     const bool was_upscaling = renderer->upscaling;
     const bool was_reconstructing = renderer->reconstructing;
@@ -205,7 +231,7 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
     renderer->quality =
         tb_renderer_quality_within(&renderer->quality_asked, &renderer->capabilities);
     tb_render_size_of(renderer->scene_rect.width, renderer->scene_rect.height,
-                      renderer->quality.render_scale, renderer->info.max_texture_size,
+                      tb_quality_scale(renderer), renderer->info.max_texture_size,
                       &renderer->render_width, &renderer->render_height);
     if (!renderer->deferred)
     {
@@ -218,14 +244,16 @@ void tb_renderer_quality_begin_frame(tb_renderer *renderer)
     if (tb_renderer_upscaler_begin_frame(renderer))
     {
         renderer->quality.temporal_aa = true;
+        renderer->resolution = (tb_resolution_pacer){0};
     }
-    /* A history of another size, of a viewport of another size, of frames
-     * drawn another way, or seen through another kind of projection does
-     * not follow from this frame. */
+    /* A history of a viewport of another size, of frames drawn another way, or
+     * seen through another kind of projection does not follow from this frame.
+     * The engine's own is of the output's size whatever the scene is drawn at,
+     * and goes on; a vendor's may not. */
     if (!was_temporal || was_upscaling != renderer->upscaling ||
         was_reconstructing != renderer->reconstructing ||
-        renderer->render_width != renderer->previous_render_width ||
-        renderer->render_height != renderer->previous_render_height ||
+        (renderer->upscaling &&
+         (renderer->render_width != last_width || renderer->render_height != last_height)) ||
         renderer->scene_rect.width != renderer->history_width ||
         renderer->scene_rect.height != renderer->history_height ||
         renderer->camera.projection != renderer->previous_projection)
@@ -257,11 +285,12 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
                                 ? tb_quality_mode_scales[mode]
                                 : (float)tb_setting_number(engine->graphics.render_scale);
+    quality->target_frame_rate = (float)tb_setting_integer(engine->graphics.dynamic_resolution);
     /* The engine's own upscaler is its temporal anti-aliasing, as Unreal's
      * TAAU is; `graphics.anti_aliasing` says how edges are smoothed when
      * nothing upscales. A vendor's has modes and no scale of a player's
      * own, and the engine's stands in for one that cannot run. */
-    quality->temporal_aa = quality->render_scale < 1.0f || taa;
+    quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
     if (upscaler != 0 && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)

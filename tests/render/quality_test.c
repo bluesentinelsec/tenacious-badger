@@ -71,6 +71,20 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_FLOAT(quality.sharpening, ==, 0.25f);
 
+    /* Holding a frame rate draws smaller, which wants the temporal pass. */
+    TB_TEST_EXPECT_FLOAT(quality.target_frame_rate, ==, 0.0f);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_integer(engine.graphics.dynamic_resolution, 60), ==,
+                         TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler_mode, UPSCALER_NATIVE), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_FLOAT(quality.target_frame_rate, ==, 60.0f);
+    TB_TEST_EXPECT(quality.temporal_aa);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_integer(engine.graphics.dynamic_resolution, 0), ==,
+                         TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.upscaler_mode, UPSCALER_PERFORMANCE),
+                         ==, TB_SETTING_OK);
+
     /* A vendor's upscaler by its name and at the same mode, and the
      * engine's own where the scale is the player's. */
     TB_TEST_EXPECT(quality.upscaler == NULL);
@@ -226,6 +240,45 @@ TB_TEST(renderer_quality, the_full_profile_takes_the_quality_asked_for)
     tb_renderer_render_size(opened.renderer, &width, &height);
     TB_TEST_EXPECT_UINT(width, ==, (output_width + 1) / 2);
     TB_TEST_EXPECT_UINT(height, ==, (output_height + 1) / 2);
+    close_screen(&opened);
+}
+
+/* The null device's clock ticks a thousandth of a second a timestamp, so each
+ * frame takes it a few: a rate that leaves less is held by drawing smaller, down
+ * to the least allowed, and one that leaves more by nothing. */
+TB_TEST(renderer_quality, a_frame_rate_is_held_by_drawing_smaller)
+{
+    screen opened = {0};
+    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t output_width = 0;
+    uint32_t output_height = 0;
+
+    open_screen(&opened, TB_RENDERER_PROFILE_AUTOMATIC);
+    tb_renderer_capabilities_of(opened.renderer, &capabilities);
+    TB_TEST_EXPECT(capabilities.dynamic_resolution);
+    tb_renderer_size(opened.renderer, &output_width, &output_height);
+    quality.target_frame_rate = 1000.0f;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    for (int frame = 0; frame < 60; frame++)
+    {
+        draw_frame(&opened);
+    }
+    tb_renderer_render_size(opened.renderer, &width, &height);
+    TB_TEST_EXPECT_UINT(width, ==, (output_width + 1) / 2);
+    TB_TEST_EXPECT_UINT(height, ==, (output_height + 1) / 2);
+
+    quality.target_frame_rate = 5.0f;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    for (int frame = 0; frame < 600; frame++)
+    {
+        draw_frame(&opened);
+    }
+    tb_renderer_render_size(opened.renderer, &width, &height);
+    TB_TEST_EXPECT_UINT(width, ==, output_width);
+    TB_TEST_EXPECT_UINT(height, ==, output_height);
     close_screen(&opened);
 }
 

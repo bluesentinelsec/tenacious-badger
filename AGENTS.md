@@ -1216,6 +1216,7 @@ Tests and agents may run on the author's real devices.
 | Latency reducer | A vendor's library that decides when a frame begins, so that it shows newer input, in place of the engine's own pacing (`badger/latency.h`) |
 | Generated frame | A frame shown between two rendered ones, made from them on the GPU, with no input of its own |
 | Frame generator | What makes generated frames, a vendor's library behind a table of functions the renderer is given (`badger/frame_generator.h`) |
+| Dynamic resolution | Drawing the scene smaller while the GPU is too slow to hold a frame rate, and larger again once there is room |
 | Resting | Of a frame generator: kept and making nothing, as in a pause or while the window changes |
 | Interface opacity | How far the canvas covers each pixel of a frame, from 0 to 1, by which a frame generator keeps text and menus still |
 | High dynamic range | Of a frame shown: with highlights brighter than the white of the interface, on a display that can |

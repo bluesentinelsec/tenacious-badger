@@ -168,6 +168,17 @@ typedef struct tb_renderer_quality
      * Below 1, temporal anti-aliasing upsamples it, or, without, a bilinear
      * filter. The canvas is drawn at the output's. */
     float render_scale;
+    /** Dynamic resolution: the frames a second to hold, 0 for a fixed
+     * resolution. While the GPU takes longer over a frame than that leaves,
+     * the scene is drawn smaller than `render_scale`, by steps, down to
+     * `lowest_render_scale`; and larger again once there is room. It needs the
+     * GPU's clock (tb_renderer_capabilities::dynamic_resolution), and does
+     * nothing while an upscaler that is given (`upscaler`) runs, which draws
+     * at its mode's. */
+    float target_frame_rate;
+    /** The least dynamic resolution draws at, from 0.25; of no effect where
+     * it is over `render_scale`. */
+    float lowest_render_scale;
     /** The upscaler to draw with, by its name (badger/upscaler.h), a string
      * that outlives the renderer; NULL for the engine's own, which
      * `render_scale` and `temporal_aa` describe. Where the one named runs, it
@@ -216,6 +227,7 @@ typedef struct tb_renderer_quality
  * anti-aliasing, 256 lights, reflections, and the sun's shadows. */
 #define TB_RENDERER_QUALITY_INIT                                                                   \
     {.render_scale = 1.0f,                                                                         \
+     .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
@@ -237,6 +249,8 @@ typedef struct tb_renderer_capabilities
     bool reflections;       /**< Reflections of the sky can run. */
     bool shadows;           /**< The sun's shadows can be drawn. */
     bool ray_tracing;       /**< Rays can be traced. */
+    /** The GPU's time can be measured, which dynamic resolution goes by. */
+    bool dynamic_resolution;
     /** Why the profile is low, in UTF-8, for the console and an options
      * menu; empty for full. */
     char reason[128];

@@ -313,7 +313,7 @@ layer, so the options menu shows the change; the loop does not save it
 | --- | --- | --- | --- |
 | `graphics.renderer` | `auto`, `d3d12`, `d3d11`, `vulkan`, `opengl`, `metal`, `software`, `null` | `auto` | [the RHI](rhi.md#choosing-a-backend), through `tb_engine_settings_device_options()` |
 | `graphics.render_scale` | number, 0.25 to 2 | `1.0` | the renderer, when the upscaler's mode is `custom` (`tb_renderer_quality_from_settings()`) |
-| `graphics.dynamic_resolution` | integer, 0 to 1000 frames a second | `0`, a fixed resolution | the renderer, to come |
+| `graphics.dynamic_resolution` | integer, 0 to 1000 frames a second | `0`, a fixed resolution | the renderer |
 | `graphics.upscaler` | `native`, `dlss`, `fsr`, `xess`, `metalfx` | `native` | the renderer: [`dlss`](renderer.md#nvidia-dlss) where it can run; `native`, its temporal anti-aliasing, stands in where it cannot, and for the others until they are written |
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
@@ -358,7 +358,7 @@ The upscaler's mode sets the render scale as the vendors' modes do (`native`
 renders at the output's resolution, `ultra_performance` at a third of it),
 and `custom` uses `graphics.render_scale`. `graphics.dynamic_resolution`
 lowers the render resolution from there while frames are slower than it
-asks. `graphics.sharpening` takes back what the
+asks, where the GPU can be timed. `graphics.sharpening` takes back what the
 upscaler or temporal anti-aliasing softens, and does nothing without either.
 
 **Quality.** The eleven `graphics.*_quality` settings are quality groups, as

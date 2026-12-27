@@ -738,10 +738,25 @@ the sky, before tone mapping, into one of two history textures
   goes on the same way for a few frames, as a light's does, shortens it.
 - Colors are weighed in YCoCg over one plus luma (Karis 2014), which keeps bright
   pixels from flickering.
-- **The history is forgotten** when the viewport's size, the render scale,
-  the kind of projection or TAA itself changes, and on
-  `tb_renderer_camera_cut()`. A frame without a history takes the jittered
+- **The history is forgotten** when the viewport's size, the kind of projection
+  or TAA itself changes, and on `tb_renderer_camera_cut()`. A frame without a history takes the jittered
   frame filtered bilinearly.
+
+**Dynamic resolution** (`tb_renderer_quality::target_frame_rate`,
+`graphics.dynamic_resolution`) holds a frame rate by drawing the scene smaller
+than the render scale while the GPU takes too long, down to
+`lowest_render_scale`:
+
+- It goes by the time the GPU took, averaged over ten frames, and leaves a tenth
+  of each frame's time free. It goes down at once as far as is needed, and up a
+  step of a twentieth of the output at a time, once there has long been room.
+- The history is of the output's size and goes on through a change, so that
+  nothing is seen of it but a little more or less detail. The histories of what
+  rays trace are of the scene's size, and start again.
+- It needs the GPU's clock (`tb_renderer_capabilities::dynamic_resolution`),
+  which the D3D12 and Vulkan backends have; the resolution is fixed elsewhere,
+  and while an upscaler that was given runs.
+- `tb_renderer_render_size()` says what the scene is drawn at.
 
 **Sharpening** (`tb_renderer_quality::sharpening`, `graphics.sharpening`) takes
 back the softness that TAA or an upscaler leaves, as the scene is tone mapped:
@@ -1282,7 +1297,8 @@ the same way, but no library holds it.
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and high dynamic range on backends
   other than D3D12.
-- FXAA, dynamic resolution, and the
+- FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
+  runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, texture compression, and streaming of mip levels.
 - Debug drawing that lasts more than one frame.

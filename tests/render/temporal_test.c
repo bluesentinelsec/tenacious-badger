@@ -116,12 +116,18 @@ TB_TEST(render_temporal, a_viewport_of_another_size_starts_the_history_again)
     renderer.scene_rect = (tb_rhi_rect){.width = 101, .height = 100};
     renderer.history_width = 101;
     renderer.history_height = 100;
-    renderer.previous_render_width = 51;
-    renderer.previous_render_height = 50;
     renderer.history_valid = true;
     tb_renderer_quality_begin_frame(&renderer);
     TB_TEST_EXPECT(renderer.history_valid);
     TB_TEST_EXPECT_UINT(renderer.render_width, ==, 51u);
+
+    /* The scene drawn smaller, as dynamic resolution does: the history is of
+     * the viewport's size still, and goes on. */
+    renderer.quality_asked.render_scale = 0.4f;
+    tb_renderer_quality_begin_frame(&renderer);
+    TB_TEST_EXPECT_UINT(renderer.render_width, ==, 40u);
+    TB_TEST_EXPECT(renderer.history_valid);
+    renderer.quality_asked.render_scale = 0.5f;
 
     /* One pixel wider: the same render size, but another viewport. */
     renderer.scene_rect.width = 102;
