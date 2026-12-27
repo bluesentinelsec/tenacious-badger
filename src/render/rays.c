@@ -423,12 +423,38 @@ static void tb_rays_make_scratch(tb_renderer *renderer)
     rays->scratch_state = TB_RHI_STATE_COMMON;
 }
 
+/* Place a draw as the next of the frame's instances; false when its triangles
+ * did not fit in the frame's uploads. */
+static bool tb_rays_place(tb_renderer *renderer, const tb_renderer_draw *draw, uint64_t cpu_skinned,
+                          uint64_t records, size_t count, size_t *skins)
+{
+    tb_rays *const rays = &renderer->rays;
+    tb_rhi_ray_geometry geometry = {0};
+    tb_rhi_acceleration bottom = {0};
+    tb_ray_record record = {0};
+
+    if (!tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
+    {
+        return false;
+    }
+    bottom = draw->skinned ? tb_rays_bent(renderer, *skins, &geometry)
+                           : tb_rays_still(renderer, draw->mesh, &geometry);
+    *skins += draw->skinned ? 1u : 0u;
+    record = tb_renderer_material_record(renderer, draw);
+    record.vertices = tb_rhi_buffer_index(renderer->device, geometry.vertices);
+    record.vertex_offset = (uint32_t)geometry.vertex_offset;
+    record.indices = tb_rhi_buffer_index(renderer->device, geometry.indices);
+    tb_rhi_buffer_write(renderer->device, renderer->frames[renderer->slot].upload,
+                        records + count * sizeof(record), &record, sizeof(record));
+    rays->instances[count] = tb_rays_instance(draw, bottom, count);
+    return true;
+}
+
 /* Gather the frame's instances, their records written at `records`: how
  * many there are. */
 static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64_t records)
 {
     tb_rays *const rays = &renderer->rays;
-    const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
     size_t count = 0;
     size_t skins = 0;
 
@@ -443,27 +469,23 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[index];
-        tb_rhi_ray_geometry geometry = {0};
-        tb_rhi_acceleration bottom = {0};
-        tb_ray_record record = {0};
 
         /* What is seen through neither stops a ray nor shows in one. */
-        if (tb_material_is_transparent(draw->material) ||
-            !tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
+        if (!tb_material_is_transparent(draw->material) &&
+            tb_rays_place(renderer, draw, cpu_skinned, records, count, &skins))
         {
-            continue;
+            count++;
         }
-        bottom = draw->skinned ? tb_rays_bent(renderer, skins, &geometry)
-                               : tb_rays_still(renderer, draw->mesh, &geometry);
-        skins += draw->skinned ? 1u : 0u;
-        record = tb_renderer_material_record(renderer, draw);
-        record.vertices = tb_rhi_buffer_index(renderer->device, geometry.vertices);
-        record.vertex_offset = (uint32_t)geometry.vertex_offset;
-        record.indices = tb_rhi_buffer_index(renderer->device, geometry.indices);
-        tb_rhi_buffer_write(renderer->device, uploads, records + count * sizeof(record), &record,
-                            sizeof(record));
-        rays->instances[count] = tb_rays_instance(draw, bottom, count);
-        count++;
+    }
+    /* With nothing else in view, one of those is placed where no ray meets it,
+     * since a scene is never of nothing. */
+    for (size_t index = 0; index < renderer->draw_count && count == 0; index++)
+    {
+        if (tb_rays_place(renderer, &renderer->draws[index], cpu_skinned, records, count, &skins))
+        {
+            rays->instances[count].mask = 0;
+            count++;
+        }
     }
     return count;
 }
@@ -572,6 +594,11 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
         return;
     }
     count = tb_rays_gather(renderer, cpu_skinned, records);
+    if (count == 0)
+    {
+        rays->effects = 0;
+        return;
+    }
     tb_rhi_ray_instances_write(renderer->device, uploads, instances, rays->instances, count);
     tb_rays_make_scene(renderer, (uint32_t)count);
     tb_rays_make_scratch(renderer);

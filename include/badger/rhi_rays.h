@@ -148,7 +148,10 @@ typedef struct tb_rhi_acceleration_build
      * memory, or in #TB_RHI_STATE_SHADER_READ. */
     tb_rhi_buffer instances;
     uint64_t instance_offset; /**< Bytes; a multiple of #TB_RHI_RAY_INSTANCE_ALIGNMENT. */
-    uint32_t instance_count;  /**< Up to the most it was made for; may be 0. */
+    /** At least 1, and up to the most it was made for. A scene of nothing is
+     * one instance of a mask of 0, which no ray meets: not every device
+     * survives the build of none. */
+    uint32_t instance_count;
     /** GPU memory of #TB_RHI_BUFFER_STORAGE in #TB_RHI_STATE_STORAGE. Builds
      * with no barrier between them take parts of it that do not overlap. */
     tb_rhi_buffer scratch;
