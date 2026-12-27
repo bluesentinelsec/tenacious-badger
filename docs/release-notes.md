@@ -1454,3 +1454,10 @@ on its Graphics tab, and offers only what can run on the player's machine
 your own that has an `upscaler` list binds it to `upscaler_position`, a second
 variable, in place of `upscaler`. `tb_renderer_latency_reducer_available()` and
 `tb_renderer_frame_generation_most()` answer the same for a menu of your own.
+
+Materials can be seen through: `blended` of `tb_material_desc`, by the base
+color's alpha ([what is seen through](renderer.md#what-is-seen-through)). They
+are lit as solid ones are, and drawn over them from the farthest to the nearest.
+A model's materials that glTF marks `BLEND` are drawn so, where they were cut
+out at one half: a model that relied on that sets `blended` to false and
+`alpha_cutoff` to 0.5 in the options' `material` function.

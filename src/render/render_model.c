@@ -15,8 +15,6 @@
 
 /* The ways an image is read: tb_texture_content's values. */
 #define TB_RENDER_MODEL_READINGS 3u
-/* Where a blended surface is cut out until it can be blended. */
-#define TB_RENDER_MODEL_BLEND_CUTOFF 0.5f
 
 /* A part of a mesh, made for how the nodes that show it place it. */
 typedef struct tb_render_model_part
@@ -142,7 +140,6 @@ static float tb_render_model_cutoff(const tb_model_material *source)
     case TB_MODEL_ALPHA_MASK:
         return source->alpha_cutoff;
     case TB_MODEL_ALPHA_BLEND:
-        return TB_RENDER_MODEL_BLEND_CUTOFF;
     case TB_MODEL_ALPHA_OPAQUE:
         break;
     }
@@ -171,6 +168,7 @@ static tb_material *tb_render_model_material(tb_renderer *renderer, tb_render_mo
     desc.uv_scale = source->uv_scale;
     desc.uv_offset = source->uv_offset;
     desc.alpha_cutoff = tb_render_model_cutoff(source);
+    desc.blended = source->alpha == TB_MODEL_ALPHA_BLEND;
     desc.double_sided = source->double_sided;
     desc.unlit = source->unlit;
     desc.name = source->name;

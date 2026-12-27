@@ -21,7 +21,16 @@ struct LightingConstants
     float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
     uint4 Shadows;
 };
-ConstantBuffer<LightingConstants> Lighting : register(b1);
+// A shader whose first constant buffer is another says where this one is.
+#ifndef LIGHTING_REGISTER
+#define LIGHTING_REGISTER b1
+#endif
+// The sky is read through the materials' sampler. A shader that reads materials
+// too names it as it does for them, since GLSL 4.10 has one sampler a stage.
+#ifndef SKY_SAMPLER
+#define SKY_SAMPLER Lighting.Sky.z
+#endif
+ConstantBuffer<LightingConstants> Lighting : register(LIGHTING_REGISTER);
 float3 DecodeNormal(float2 encoded)
 {
     float3 normal = float3(encoded.x, encoded.y, 1.0 - abs(encoded.x) - abs(encoded.y));
@@ -66,7 +75,7 @@ float3 SkyLight(float3 direction, float blur)
     if (Lighting.Sky.x != 0)
     {
         TextureCube<float4> cube = ResourceDescriptorHeap[Lighting.Sky.y];
-        SamplerState filter = SamplerDescriptorHeap[Lighting.Sky.z];
+        SamplerState filter = SamplerDescriptorHeap[SKY_SAMPLER];
         const float level = blur * (float)(Lighting.Sky.w - 1);
         return cube.SampleLevel(filter, direction, level).rgb;
     }

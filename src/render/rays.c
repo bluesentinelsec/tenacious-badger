@@ -445,7 +445,9 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
         tb_rhi_acceleration bottom = {0};
         tb_ray_record record = {0};
 
-        if (!tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
+        /* What is seen through neither stops a ray nor shows in one. */
+        if (tb_material_is_blended(draw->material) ||
+            !tb_rays_geometry_of(renderer, draw, cpu_skinned, &geometry))
         {
             continue;
         }

@@ -358,6 +358,7 @@ struct tb_renderer
     tb_vec4 clear;
     tb_renderer_draw *draws;
     size_t draw_count;
+    size_t blended_count; /* of them, those the transparent pass draws */
     size_t draw_capacity;
     tb_renderer_custom *customs;
     size_t custom_count;
@@ -370,6 +371,10 @@ struct tb_renderer
      * its alpha or of a mesh that is mirrored. */
     tb_rhi_pipeline two_sided_pipeline;
     tb_rhi_pipeline masked_pipeline;
+    /* What is seen through (transparent.c): the faces turned toward the camera
+     * and those turned away. */
+    tb_rhi_pipeline transparent_front_pipeline;
+    tb_rhi_pipeline transparent_back_pipeline;
     tb_rhi_pipeline shadow_pipeline;        /* the sun's shadows (shadows.c) */
     tb_rhi_pipeline shadow_cutout_pipeline; /* of what a texture cuts out */
     tb_rhi_pipeline mip_pipeline;           /* none without bindless resources */
@@ -654,6 +659,19 @@ bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 
 
 bool tb_material_is_cut_out(const tb_material *material);
 
+/* Whether a material, or NULL, is blended over what is behind it, and so drawn
+ * by the transparent pass and by no other. */
+bool tb_material_is_blended(const tb_material *material);
+
+/* Whether a material, or NULL, is seen from behind too. */
+bool tb_material_is_double_sided(const tb_material *material);
+
+/* Whether a transform mirrors what it places, which turns its triangles over. */
+bool tb_transform_mirrors(const tb_mat4 *transform);
+
+/* The vertices the material shaders take, as a pipeline's. */
+void tb_material_vertex_layout(tb_rhi_graphics_pipeline_desc *desc);
+
 /* An instance of the scene rays are traced through, as the rays' shaders'
  * Instance: where its triangles are, and what its surface is. */
 typedef struct tb_ray_record
@@ -684,6 +702,21 @@ bool tb_texture_is_cube(const tb_texture *texture);
 
 /* The sky's pipeline (sky.c). */
 tb_rhi_result tb_renderer_sky_create(tb_renderer *renderer, tb_rhi_error *error);
+
+/* What is seen through: the frame's blended draws, the farthest first. */
+typedef struct tb_transparent_order
+{
+    uint32_t draw; /* its index in the frame's draws */
+    float away;    /* meters from the camera to its middle, straight ahead */
+} tb_transparent_order;
+
+/* Write the frame's blended draws in the order they are drawn in, by where the
+ * middles of their bounds are, those as far away in the order they came: how
+ * many. `order` has room for the renderer's `blended_count`. */
+size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order);
+
+tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_transparent_destroy(tb_renderer *renderer);
 void tb_renderer_sky_destroy(tb_renderer *renderer);
 
 /* Write the sky's constants for the frame's camera, seen through the

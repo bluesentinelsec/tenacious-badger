@@ -22,8 +22,8 @@ static const sample_binary binary = {
     .times = {0, 2},
     .moves = {{0.7f, 0, 0}, {0.7f, 40, 0}}};
 
-/* The hidden node's mesh is never made; the blended material is cut out at
- * one half, which its alpha passes. */
+/* The hidden node's mesh is never made; the blended material is seen
+ * through by a quarter. */
 static const char document[] =
     "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,1,2]}],"
     "\"nodes\":[{\"mesh\":0,\"translation\":[-0.7,0,0],\"scale\":[0.3,0.3,1]},"

@@ -230,6 +230,35 @@ discards nothing, so that depth is tested before it runs; cutouts have a
 pipeline of their own. A transform that mirrors a mesh turns its triangles
 over, which the renderer allows for: its front stays its front.
 
+### What is seen through
+
+A `blended` material shows what is behind it as its base color's alpha says:
+0 all of it, 1 none. It is for smoke, screens, and what fades in or out.
+
+```c
+tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+desc.base_color_factor = (tb_vec4){0.2f, 0.4f, 1.0f, 0.5f};
+desc.blended = true;
+desc.double_sided = true;
+tb_material *const shield = tb_material_create(renderer, &desc);
+```
+
+- **Drawn after the rest of the scene is lit**, over its light, the farthest
+  first by the middles of the meshes' bounds, whatever order the draws came in.
+  Meshes are sorted whole, so two that pass through each other, or one that
+  folds over itself, may show in the wrong order. Of a material with two sides,
+  the far faces are drawn before the near ones, which is right for any mesh
+  that is convex.
+- **Lit as a solid surface is**, by every light, the sun's shadow map and the
+  sky. Only the sun's shadow falls on it: rays are traced from solid surfaces,
+  so in the [hybrid mode](#ray-tracing) it takes the shadow map's, which is
+  then drawn beside the rays', and the sky's light and reflections.
+- **It casts no shadow, and rays do not find it**: it does not show in what they
+  reflect (#813).
+- **Followed by its own motion** where it covers half of what is behind it or
+  more; elsewhere temporal passes follow what is behind it. It writes no depth.
+- A device without bindless resources draws it solid.
+
 ## Models
 
 `badger/render_model.h` takes a model file to the screen: the productivity
@@ -262,8 +291,7 @@ tb_renderer_draw_model(renderer, &(tb_render_model_draw){
 - **Read on another thread.** `tb_model_load()` may run on any thread, and
   `tb_render_model_create()` makes what it read ready to draw, on the thread
   that renders.
-- **A blended surface is cut out** at one half, until the renderer draws what
-  is seen through (#799).
+- **A blended surface is [seen through](#what-is-seen-through)**, by its alpha.
 
 ## Skinned meshes
 
@@ -552,6 +580,7 @@ frames to settle after a cut.
 | `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
+| `transparent` | the scene's light, and motion | blended materials, back to front; depth; the shadow map; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
 | `debug lines` | the swap chain's image | depth |
