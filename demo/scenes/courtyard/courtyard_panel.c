@@ -196,6 +196,9 @@ static void panel_build(courtyard_panel *panel)
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
     panel->tour = tb_var_bool(panel->gui, false);
+    panel_place(tb_label(form, &(tb_label_desc){.text = "H hides this panel, and shows it again",
+                                                .anchor = TB_GUI_ANCHOR_W}),
+                row++, 0, 2);
     panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
     panel_place(panel->preset, row++, 0, 2);
     panel_add_choice(panel, form, row++, "Ray tracing (R, Shift+R)", levels, panel->ray_tracing);
