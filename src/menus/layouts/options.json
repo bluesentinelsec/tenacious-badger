@@ -39,6 +39,52 @@
       "deferred": true
     },
     {
+      "name": "lighting",
+      "type": "int",
+      "setting": "graphics.lighting",
+      "deferred": true
+    },
+    {
+      "name": "lighting_position",
+      "type": "int"
+    },
+    {
+      "name": "upscaler",
+      "type": "int",
+      "setting": "graphics.upscaler",
+      "deferred": true
+    },
+    {
+      "name": "upscaler_position",
+      "type": "int"
+    },
+    {
+      "name": "frame_generation",
+      "type": "int",
+      "setting": "graphics.frame_generation",
+      "deferred": true
+    },
+    {
+      "name": "frame_generation_position",
+      "type": "int"
+    },
+    {
+      "name": "low_latency",
+      "type": "int",
+      "setting": "graphics.low_latency",
+      "deferred": true
+    },
+    {
+      "name": "low_latency_position",
+      "type": "int"
+    },
+    {
+      "name": "ray_reconstruction",
+      "type": "bool",
+      "setting": "graphics.ray_reconstruction",
+      "deferred": true
+    },
+    {
       "name": "upscaler_mode",
       "type": "int",
       "setting": "graphics.upscaler_mode",
@@ -544,12 +590,31 @@
                 "children": [
                   {
                     "kind": "label",
+                    "name": "note",
+                    "properties": {
+                      "text": "",
+                      "wrap_length": 460
+                    },
+                    "grid": {
+                      "row": 0,
+                      "column_span": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        6,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
                     "name": "field_of_view_label",
                     "properties": {
                       "text": "Field of view"
                     },
                     "grid": {
-                      "row": 0,
+                      "row": 1,
                       "sticky": [
                         "w"
                       ],
@@ -576,7 +641,89 @@
                       "variable": "field_of_view"
                     },
                     "grid": {
-                      "row": 0,
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "lighting_label",
+                    "properties": {
+                      "text": "Ray tracing"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "lighting",
+                    "properties": {
+                      "values": "Off\nOn\nPath tracing",
+                      "width": 18,
+                      "variable": "lighting_position"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "upscaler_label",
+                    "properties": {
+                      "text": "Upscaler"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "upscaler",
+                    "properties": {
+                      "values": "Built-in\nNVIDIA DLSS\nAMD FSR\nIntel XeSS\nApple MetalFX",
+                      "width": 18,
+                      "variable": "upscaler_position"
+                    },
+                    "grid": {
+                      "row": 3,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -594,7 +741,7 @@
                       "text": "Upscaler quality"
                     },
                     "grid": {
-                      "row": 1,
+                      "row": 4,
                       "sticky": [
                         "w"
                       ],
@@ -617,7 +764,26 @@
                       "variable": "upscaler_mode"
                     },
                     "grid": {
-                      "row": 1,
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "ray_reconstruction",
+                    "properties": {
+                      "text": "The upscaler denoises rays",
+                      "variable": "ray_reconstruction"
+                    },
+                    "grid": {
+                      "row": 5,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -635,7 +801,7 @@
                       "text": "Render scale"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 6,
                       "sticky": [
                         "w"
                       ],
@@ -662,7 +828,7 @@
                       "variable": "render_scale"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 6,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -680,7 +846,7 @@
                       "text": "Sharpening"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 7,
                       "sticky": [
                         "w"
                       ],
@@ -707,7 +873,7 @@
                       "variable": "sharpening"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 7,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -725,7 +891,7 @@
                       "text": "Anti-aliasing"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 8,
                       "sticky": [
                         "w"
                       ],
@@ -748,7 +914,89 @@
                       "variable": "anti_aliasing"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 8,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "frame_generation_label",
+                    "properties": {
+                      "text": "Frame generation"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "frame_generation",
+                    "properties": {
+                      "values": "Off\n2\u00d7\n3\u00d7\n4\u00d7\n5\u00d7\n6\u00d7\nAutomatic",
+                      "width": 18,
+                      "variable": "frame_generation_position"
+                    },
+                    "grid": {
+                      "row": 9,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "low_latency_label",
+                    "properties": {
+                      "text": "Low latency"
+                    },
+                    "grid": {
+                      "row": 10,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "low_latency",
+                    "properties": {
+                      "values": "Off\nOn\nOn, with boost",
+                      "width": 18,
+                      "variable": "low_latency_position"
+                    },
+                    "grid": {
+                      "row": 10,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -766,7 +1014,7 @@
                       "text": "Texture filtering"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 11,
                       "sticky": [
                         "w"
                       ],
@@ -789,7 +1037,7 @@
                       "variable": "anisotropic_filtering"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 11,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -807,7 +1055,7 @@
                       "text": "Motion blur"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 12,
                       "sticky": [
                         "w"
                       ],
@@ -830,7 +1078,7 @@
                       "variable": "motion_blur"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 12,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -849,7 +1097,7 @@
                       "command": "switch_renderer"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 13,
                       "column": 1,
                       "sticky": [
                         "w"

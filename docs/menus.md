@@ -102,7 +102,8 @@ are the game's `load` and `save`, since only the game knows its state.
   display, graphics, audio, controls and interface settings; Defaults,
   Revert and Apply; Back, which asks about changes not applied. The
   controls list the bindings of the game's own contexts, each rebound by
-  choosing it and pressing a key.
+  choosing it and pressing a key. Ray tracing, upscalers, frame generation and
+  low latency offer only [what can run](#what-the-machine-can-do).
 - **Loading.** The store's slots, the newest first, each with its
   description and when it was written, in UTC; a save that cannot be read
   is marked. A load that fails says why, in the result's words and the
@@ -180,7 +181,7 @@ The file's root has a `grid`, as every widget a file shows has.
 | --- | --- | --- |
 | Main | `menu_new_game`, `menu_continue`, `menu_load`, `menu_options`, `menu_quit` | `panel/title`; `panel/items` and in it `new_game`, `continue`, `load`, `options`, `quit` |
 | Pause | `menu_resume`, `menu_options`, `menu_save`, `menu_return_to_title`, `menu_quit` | `panel/title`; `panel/items` and in it `resume`, `options`, `save`, `return_to_title`, `quit` |
-| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/switch_renderer`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
+| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/` and in it `switch_renderer`, `note`, `ray_reconstruction`, and `lighting`, `upscaler`, `frame_generation` and `low_latency`, each with its `_label`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
 | Load, Save | `menu_back` | `panel/title`; `panel/slots`, filled with a button for each slot, named by its slot; `panel/empty`; `panel/back` |
 | Reconnect | | `panel/title`; `panel/text` |
 
@@ -193,6 +194,30 @@ With `watch`, a screen's file is loaded again whenever it changes
 (`tb_gui_watch()`), and the screen stays shown. `tb_game_menus_reload()`
 does the same when asked. A file that is wrong leaves the screen as it was,
 and the error says where.
+
+### What the machine can do
+
+The Graphics tab's lists of ray tracing, upscalers, frame generation and low
+latency are filled from the renderer: a choice that cannot run here is left
+out, and a list with nothing to choose is hidden with its label. The choice
+that is set stays in its list even where it cannot run, as with settings
+brought from another machine, and `note` says why it does not. The lists are
+filled again when the renderer moves to another backend. How many frames can be
+generated is known only once a generator has run, so until then `2×` and
+`Automatic` are offered.
+
+A layout file gives each of them the text of every choice of its setting, in
+the setting's order, and two variables:
+
+```json
+{"name": "upscaler", "type": "int", "setting": "graphics.upscaler", "deferred": true},
+{"name": "upscaler_position", "type": "int"}
+```
+
+The combobox's `variable` is `upscaler_position`, the line it shows; the menu
+keeps it and the setting's choice together. A combobox bound to `upscaler`
+itself would take a line's number for a choice, so a file with the lists of an
+earlier version needs the second variable.
 
 ## An application on the runner
 

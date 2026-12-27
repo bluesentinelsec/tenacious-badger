@@ -55,6 +55,41 @@ tb_frame_generation tb_renderer_frame_generation_from_settings(
     return (tb_frame_generation)tb_setting_choice(engine->graphics.frame_generation);
 }
 
+uint32_t tb_renderer_frame_generation_most(const tb_renderer *renderer,
+                                           tb_frame_generator_error *error)
+{
+    tb_frame_generator_error ignored = {0};
+    tb_frame_generator_error *const why = error != NULL ? error : &ignored;
+
+    TB_ASSERT(renderer != NULL);
+    const tb_renderer_generation *const generation = &renderer->generation;
+    *why = (tb_frame_generator_error){0};
+    if (generation->most > 0)
+    {
+        return generation->most;
+    }
+    if (!renderer->deferred || !renderer->capabilities.temporal_aa)
+    {
+        (void)tb_fmt_buffer(why->message, sizeof(why->message),
+                            "frame generation needs the full profile: %s",
+                            renderer->capabilities.reason);
+        return 0;
+    }
+    if (generation->generator_count == 0)
+    {
+        (void)tb_fmt_buffer(why->message, sizeof(why->message), "there is no frame generator");
+    }
+    for (size_t index = 0; index < generation->generator_count; index++)
+    {
+        if (generation->generators[index]->available(renderer->device, why))
+        {
+            *why = (tb_frame_generator_error){0};
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void tb_renderer_hold_frame_generation(tb_renderer *renderer)
 {
     TB_ASSERT(renderer != NULL);
@@ -287,6 +322,7 @@ bool tb_renderer_generation_begin(tb_renderer *renderer)
         tb_generation_tell(renderer, 0, false);
         return false;
     }
+    generation->most = most;
     const uint32_t asked = automatic ? most : (uint32_t)generation->mode;
     tb_generation_tell(renderer, asked < most ? asked : most, automatic);
     return true;

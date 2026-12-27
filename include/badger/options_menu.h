@@ -40,6 +40,14 @@
  *   screen it came from.
  * - **What code fills in**: the displays' names in the monitor's list, the
  *   switch button's text, and a status line while changes wait.
+ * - **What the machine can do**, where the menu is given a renderer: the lists
+ *   of ray tracing, upscalers, frame generation and low latency offer the
+ *   choices that can run, and the one that is set; a list with nothing to
+ *   choose is hidden with its label; and a note says why what was asked for
+ *   does not run. The file gives such a list the text of every choice of its
+ *   setting, a line each, and names two variables: one bound to the setting,
+ *   and the widget's own, the same name and `_position`, an integer bound to
+ *   none.
  * - **Bindings**, where the menu is given an input (`badger/input.h`): a
  *   row for each mapping of the game's contexts, with the key it is bound
  *   to. Choosing a row listens for the next key of the row's kind of device
@@ -53,7 +61,9 @@
  *
  * The widgets are found by their paths under the screen, as the engine's
  * options file names them: `panel/tabs/display/monitor`,
- * `panel/tabs/graphics/switch_renderer`, `panel/bar/status`, and
+ * `panel/tabs/graphics/switch_renderer`, `lighting`, `upscaler`,
+ * `frame_generation` and `low_latency` beside it, each with a label of its name
+ * and `_label`, `ray_reconstruction` and `note` there too, `panel/bar/status`, and
  * `panel/tabs/controls/bindings` with its `bindings_heading` beside it. A
  * screen without one goes without it.
  *
@@ -127,8 +137,9 @@ typedef struct tb_options_menu_desc
     tb_widget screen;
     tb_settings *settings;            /**< Required: the registry the screen's variables bind. */
     const tb_engine_settings *engine; /**< Required: the same, by field. */
-    /** Optional: the renderer `switch_renderer` moves; NULL hides the
-     * switch. */
+    /** Optional: the renderer `switch_renderer` moves and the Graphics tab's
+     * lists ask what can run; NULL hides the switch, and the lists offer only
+     * what is set and what every machine has. */
     tb_renderer *renderer;
     tb_rhi_adapter_preference adapter; /**< The adapter a switched device asks for. */
     /** Where the shader libraries are, for the switched device's shaders;

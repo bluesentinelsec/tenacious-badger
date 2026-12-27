@@ -26,6 +26,7 @@ set(TB_MENUS_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/game_menus_app.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/game_menus_slots.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/menus_text.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/options_graphics.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/options_menu.c"
     CACHE INTERNAL "Menus sources")
 unset(TB_MENUS_LAYOUT_SOURCES)

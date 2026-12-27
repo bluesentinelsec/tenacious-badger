@@ -673,6 +673,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
     tb_renderer_generation_stop(renderer);
+    renderer->generation.most = 0;
     result = attach_chain(&destination, attach, error);
     if (result != TB_RHI_OK)
     {
@@ -758,6 +759,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
     tb_renderer_generation_stop(renderer);
+    renderer->generation.most = 0;
     tb_render_graph_discard_pool(renderer->graph);
     tb_rhi_buffer_destroy(renderer->device, renderer->capture);
     renderer->capture = (tb_rhi_buffer){0};

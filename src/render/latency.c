@@ -38,6 +38,28 @@ bool tb_renderer_add_latency_reducer(tb_renderer *renderer, const tb_latency_red
     return true;
 }
 
+bool tb_renderer_latency_reducer_available(const tb_renderer *renderer, tb_latency_error *error)
+{
+    tb_latency_error ignored = {0};
+    tb_latency_error *const why = error != NULL ? error : &ignored;
+
+    TB_ASSERT(renderer != NULL);
+    *why = (tb_latency_error){0};
+    if (renderer->latency.reducer_count == 0)
+    {
+        (void)tb_fmt_buffer(why->message, sizeof(why->message), "there is no latency reducer");
+    }
+    for (size_t index = 0; index < renderer->latency.reducer_count; index++)
+    {
+        if (renderer->latency.reducers[index]->available(renderer->device, why))
+        {
+            *why = (tb_latency_error){0};
+            return true;
+        }
+    }
+    return false;
+}
+
 void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode)
 {
     TB_ASSERT(renderer != NULL);
