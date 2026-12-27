@@ -213,13 +213,16 @@ static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
         return tb_fmt_string(&w->allocator, "texelFetch(%s, ivec2(%s.xy), int(%s.z))%s", object,
                              coordinate, coordinate, suffix);
     }
-    if (w->glsl && (id == TB_SHADER_METHOD_SAMPLE || id == TB_SHADER_METHOD_SAMPLE_LEVEL))
+    const bool samples = id == TB_SHADER_METHOD_SAMPLE || id == TB_SHADER_METHOD_SAMPLE_BIAS ||
+                         id == TB_SHADER_METHOD_SAMPLE_LEVEL;
+    if (w->glsl && samples)
     {
         return id == TB_SHADER_METHOD_SAMPLE
                    ? tb_fmt_string(&w->allocator, "texture(%s,%s)%s", object,
                                    arg_value(w, first, 2), suffix)
-                   : tb_fmt_string(&w->allocator, "textureLod(%s,%s,%s)%s", object,
-                                   arg_value(w, first, 2), arg_value(w, first, 3), suffix);
+                   : tb_fmt_string(&w->allocator, "%s(%s,%s,%s)%s",
+                                   id == TB_SHADER_METHOD_SAMPLE_BIAS ? "texture" : "textureLod",
+                                   object, arg_value(w, first, 2), arg_value(w, first, 3), suffix);
     }
     if (id == TB_SHADER_METHOD_LOAD_BYTES && expr->operand_count == 2)
     {
@@ -239,13 +242,14 @@ static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
         return tb_fmt_string(&w->allocator, "%s.read(uint2(%s.xy),uint(%s.z))%s", object,
                              coordinate, coordinate, suffix);
     }
-    if ((id == TB_SHADER_METHOD_SAMPLE || id == TB_SHADER_METHOD_SAMPLE_LEVEL) &&
-        (expr->operand_count == 3 || expr->operand_count == 4))
+    if (samples && (expr->operand_count == 3 || expr->operand_count == 4))
     {
         const char *const sampler = resource(w, arg(w, first, 1), coordinate);
         const char *const level =
             expr->operand_count == 4
-                ? tb_fmt_string(&w->allocator, ",level(%s)", arg_value(w, first, 3))
+                ? tb_fmt_string(&w->allocator, ",%s(%s)",
+                                id == TB_SHADER_METHOD_SAMPLE_BIAS ? "bias" : "level",
+                                arg_value(w, first, 3))
                 : "";
         return tb_fmt_string(&w->allocator, "%s.sample(%s,%s%s)%s", object, sampler,
                              arg_value(w, first, 2), level, suffix);
