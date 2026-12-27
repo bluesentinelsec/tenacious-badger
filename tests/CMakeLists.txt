@@ -510,7 +510,7 @@ if(WIN32)
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
-        render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/upscale_quality_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)

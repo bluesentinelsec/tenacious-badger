@@ -1,8 +1,8 @@
 /* Temporal anti-aliasing, and the render scale it upsamples from: each
  * frame's projection is jittered by a fraction of a pixel along Halton's
  * sequence, and a full-screen pass at the size of the scene's rectangle blends the frame
- * with the last, reprojected by each pixel's motion and clamped to the
- * frame's neighbourhood, into a history that is the next frame's last. */
+ * with the last, found by each pixel's motion and kept for as long as it
+ * shows the same thing, into a history that is the next frame's last. */
 #include "renderer_internal.h"
 
 #include "badger/assert.h"
@@ -10,9 +10,8 @@
 
 #include <math.h>
 
-/* How much of each frame's own color the history takes. */
-#define TB_TEMPORAL_CURRENT_WEIGHT 0.1f
 #define TB_TEMPORAL_HISTORY_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
+#define TB_TEMPORAL_SURFACE_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 
 /* What the temporal pass reads, as its TemporalConstants lays it out. */
 typedef struct tb_temporal_constants
@@ -21,9 +20,7 @@ typedef struct tb_temporal_constants
     tb_vec4 jitter;           /* in the render's pixels, x right and y down */
     tb_vec4 render_size;      /* the render's pixels, and one over each */
     tb_vec4 output_size;      /* the output's pixels, and one over each */
-    /* the current frame's weight, 1 when there is a history, and the
-     * output's pixels in one of the render's */
-    tb_vec4 blend;
+    tb_vec4 blend; /* 1 where there is a history, and the output's pixels to one of the render's */
 } tb_temporal_constants;
 
 TB_STATIC_ASSERT(sizeof(tb_temporal_constants) <= 256u, "the temporal constants in 256 bytes");
@@ -36,6 +33,7 @@ typedef struct tb_temporal_indices
     uint32_t history;
     uint32_t sampler;
     uint32_t motion;
+    uint32_t history_surface;
 } tb_temporal_indices;
 
 /* ---------------------------------------------------------------------------
@@ -93,16 +91,37 @@ static void tb_temporal_destroy_history(tb_renderer *renderer)
     {
         tb_rhi_texture_destroy(renderer->device, renderer->history[index]);
         renderer->history[index] = (tb_rhi_texture){0};
+        tb_rhi_texture_destroy(renderer->device, renderer->history_surface[index]);
+        renderer->history_surface[index] = (tb_rhi_texture){0};
     }
     renderer->history_width = 0;
     renderer->history_height = 0;
+}
+
+/* A texture of the history, of the size of the scene's rectangle. */
+static tb_rhi_texture tb_temporal_target(tb_renderer *renderer, tb_rhi_format format,
+                                         const char *name)
+{
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_rhi_texture made = {0};
+    const tb_rhi_texture_desc desc = {.format = format,
+                                      .width = renderer->scene_rect.width,
+                                      .height = renderer->scene_rect.height,
+                                      .usage =
+                                          TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_RENDER_TARGET,
+                                      .name = name};
+
+    if (tb_rhi_texture_create(renderer->device, &desc, &made, &error) != TB_RHI_OK)
+    {
+        tb_fatal("renderer: no memory for the %s: %s", name, error.message);
+    }
+    return made;
 }
 
 /* Make the history textures at the size of the scene's rectangle, when they are not: a
  * rectangle of another size starts the history again. */
 static void tb_temporal_size_history(tb_renderer *renderer)
 {
-    tb_rhi_error error = TB_RHI_ERROR_INIT;
     const uint32_t width = renderer->scene_rect.width;
     const uint32_t height = renderer->scene_rect.height;
 
@@ -117,17 +136,10 @@ static void tb_temporal_size_history(tb_renderer *renderer)
     tb_temporal_destroy_history(renderer);
     for (int index = 0; index < 2 && !renderer->upscaling; index++)
     {
-        if (tb_rhi_texture_create(renderer->device,
-                                  &(tb_rhi_texture_desc){.format = TB_TEMPORAL_HISTORY_FORMAT,
-                                                         .width = width,
-                                                         .height = height,
-                                                         .usage = TB_RHI_TEXTURE_SAMPLED |
-                                                                  TB_RHI_TEXTURE_RENDER_TARGET,
-                                                         .name = "temporal history"},
-                                  &renderer->history[index], &error) != TB_RHI_OK)
-        {
-            tb_fatal("renderer: no memory for the temporal history: %s", error.message);
-        }
+        renderer->history[index] =
+            tb_temporal_target(renderer, TB_TEMPORAL_HISTORY_FORMAT, "temporal history");
+        renderer->history_surface[index] =
+            tb_temporal_target(renderer, TB_TEMPORAL_SURFACE_FORMAT, "temporal history's surfaces");
         renderer->history_state[index] = TB_RHI_STATE_COMMON;
     }
     renderer->history_width = width;
@@ -152,7 +164,7 @@ void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 
     if (renderer->history_valid && tb_mat4_inverse(clip, &to_world))
     {
         constants.clip_to_previous = tb_mat4_mul(renderer->previous_clip, to_world);
-        constants.blend.y = 1.0f;
+        constants.blend.x = 1.0f;
         recording->clip_to_previous = constants.clip_to_previous;
         recording->follows = true;
     }
@@ -163,8 +175,7 @@ void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 
     constants.output_size = (tb_vec4){
         (float)renderer->scene_rect.width, (float)renderer->scene_rect.height,
         1.0f / (float)renderer->scene_rect.width, 1.0f / (float)renderer->scene_rect.height};
-    constants.blend.x = TB_TEMPORAL_CURRENT_WEIGHT;
-    constants.blend.z = (float)renderer->scene_rect.width / (float)renderer->render_width;
+    constants.blend.y = (float)renderer->scene_rect.width / (float)renderer->render_width;
     recording->constants =
         tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);
 }
@@ -187,6 +198,7 @@ static void tb_temporal_execute(const tb_render_graph_pass_context *pass)
         .depth = tb_temporal_index(pass, recording->depth),
         .history = tb_temporal_index(pass, recording->history),
         .motion = tb_temporal_index(pass, recording->motion),
+        .history_surface = tb_temporal_index(pass, recording->history_surface),
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0])};
 
     tb_rhi_cmd_pipeline(pass->list, renderer->temporal_pipeline);
@@ -210,6 +222,12 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
     recording->output = tb_render_graph_import_texture(renderer->graph, renderer->history[written],
                                                        renderer->history_state[written],
                                                        TB_RHI_STATE_SHADER_READ, "history written");
+    recording->history_surface = tb_render_graph_import_texture(
+        renderer->graph, renderer->history_surface[read], renderer->history_state[read],
+        TB_RHI_STATE_SHADER_READ, "history's surfaces");
+    recording->output_surface = tb_render_graph_import_texture(
+        renderer->graph, renderer->history_surface[written], renderer->history_state[written],
+        TB_RHI_STATE_SHADER_READ, "history's surfaces written");
     pass.accesses[0] =
         (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[1] =
@@ -218,9 +236,13 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
         (tb_render_graph_access){.texture = recording->history, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[3] =
         (tb_render_graph_access){.texture = recording->motion, .state = TB_RHI_STATE_SHADER_READ};
-    pass.access_count = 4;
+    pass.accesses[4] = (tb_render_graph_access){.texture = recording->history_surface,
+                                                .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 5;
     pass.colors[0] = (tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
-    pass.color_count = 1;
+    pass.colors[1] =
+        (tb_render_graph_color){.texture = recording->output_surface, .load = TB_RHI_LOAD_ANY};
+    pass.color_count = 2;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -259,7 +281,8 @@ tb_rhi_result tb_renderer_temporal_create(tb_renderer *renderer, tb_rhi_error *e
         return TB_RHI_OK;
     }
     desc.colors[0] = TB_TEMPORAL_HISTORY_FORMAT;
-    desc.color_count = 1;
+    desc.colors[1] = TB_TEMPORAL_SURFACE_FORMAT;
+    desc.color_count = 2;
     desc.name = "temporal anti-aliasing";
     return tb_renderer_pipeline(renderer, "/Engine/Private/TemporalAA.hlsl", NULL, &desc,
                                 &renderer->temporal_pipeline, error);

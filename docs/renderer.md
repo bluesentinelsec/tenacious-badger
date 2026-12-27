@@ -707,12 +707,12 @@ the meshes; the lines are drawn without it.
 the sky, before tone mapping, into one of two history textures
 (`R16G16B16A16_FLOAT`), which the next frame reads:
 
-- Each output pixel finds where its middle falls in the jittered frame,
-  and takes the frame's sample nearest it, weighed by its distance in
-  output pixels (a Gaussian fit of the Blackman-Harris window, Unreal's).
-  Over a cycle each pixel gathers samples from all over its area, which
-  smooths its edges and, from a frame rendered smaller, makes up the
-  output's detail.
+- Each output pixel finds where its middle falls in the jittered frame, and
+  weighs the 3x3 samples around it by their distance, in output pixels. Over a
+  cycle each pixel gathers samples from all over its area, which smooths its
+  edges and, from a frame rendered smaller, makes up the output's detail. The
+  cycle is longer the fewer pixels are drawn: eight samples of each of the
+  output's.
 - **Motion** says where each pixel was in the last frame. The G-buffer pass
   writes it for every mesh, from where its object was, its vertices as they
   were skinned then, and the last frame's camera; the pass takes the motion
@@ -723,10 +723,21 @@ the sky, before tone mapping, into one of two history textures
   caller says which draws are the same object from frame to frame, with
   `tb_renderer_set_object()`. A draw of no object is taken to have stood
   still; its history is held in check by the clamp below.
-- The history there is **clamped** to the box of the 3x3 neighbourhood's
-  colors in YCoCg (Karis 2014), which rejects what is not there any more,
-  and blended with the sample by weights over one plus luma, the sample's
-  weight 0.1 at most, which keeps bright pixels from flickering.
+- **The history counts what it has gathered**, and a frame's share follows: a
+  pixel just uncovered is filled at once, and one that has stood still changes
+  little. What moves keeps a shorter history, since it is resampled every frame.
+  It is read by Catmull and Rom's cubic, which blurs less than a bilinear sample,
+  held to the samples beside it.
+- **What was uncovered starts again.** A second texture keeps the depth and the
+  motion of what each pixel showed: where that was nearer than expected, and
+  moved otherwise, it covered what is seen now.
+- **Detail that a frame's samples missed is kept**, such as a wire thinner than a
+  pixel drawn. The averages around the pixel, in the frame and in the history,
+  say whether anything changed: while they agree, the history stands; where they
+  do not, it is **clamped** to the colors of the 3x3 neighborhood. A change that
+  goes on the same way for a few frames, as a light's does, shortens it.
+- Colors are weighed in YCoCg over one plus luma (Karis 2014), which keeps bright
+  pixels from flickering.
 - **The history is forgotten** when the viewport's size, the render scale,
   the kind of projection or TAA itself changes, and on
   `tb_renderer_camera_cut()`. A frame without a history takes the jittered

@@ -1489,5 +1489,11 @@ In the hybrid mode, glass, water and blended surfaces reflect the scene, where
 they reflected the sky alone, and every light's shadow falls on them, where only
 the sun's did ([what is seen through](renderer.md#what-is-seen-through)).
 
+The engine's own upscaler, which every backend has, is much sharper, above all in
+motion. It fills in what was just uncovered at once, keeps detail thinner than a
+pixel, and leaves less of a trail. It takes a program nothing to have it; frames
+upscaled look different, so golden images of them are taken again. It keeps a
+second texture of the output's size, and costs more of the GPU's time than before.
+
 The Vulkan backend times the GPU, as D3D12's does: it has
 `TB_RHI_FEATURE_TIMESTAMPS`, and the render graph gives each pass's time.
