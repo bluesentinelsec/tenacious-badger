@@ -414,7 +414,6 @@ struct tb_renderer
     tb_rhi_sampler material_sampler;        /* trilinear, repeating, anisotropic */
     uint32_t anisotropy;                    /* of material_sampler */
     uint32_t anisotropy_wanted;             /* from the next frame on */
-    float material_mip_bias;                /* of material_sampler */
     tb_texture *material_white;             /* what a material without a texture samples */
     tb_texture *material_flat;              /* the normal map of a material without one */
 

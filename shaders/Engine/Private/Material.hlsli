@@ -13,6 +13,10 @@
 // square to a surface that is scaled more one way than another. A mesh that
 // is mirrored has its triangles turned over, so what the rasterizer calls
 // their front is their back.
+//
+// Where a temporal pass draws the output from a smaller frame, textures are
+// read at the levels the output wants. The shader adds that to the level
+// itself, since not every backend's samplers can.
 #ifndef TB_MATERIAL_HLSLI
 #define TB_MATERIAL_HLSLI
 struct MaterialConstants
@@ -121,7 +125,7 @@ float4 BaseColor(VertexOut input)
 {
     Texture2D<float4> base_map = ResourceDescriptorHeap[Draw.Textures.x];
     SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
-    return base_map.Sample(filter, input.UV) * Draw.Color;
+    return base_map.SampleBias(filter, input.UV, Draw.Extra.w) * Draw.Color;
 }
 SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
 {
@@ -130,13 +134,13 @@ SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
     Texture2D<float4> occlusion_map = ResourceDescriptorHeap[Draw.More.x];
     Texture2D<float4> emissive_map = ResourceDescriptorHeap[Draw.More.y];
     SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
-    float3 bent = normal_map.Sample(filter, input.UV).xyz * 2.0 - 1.0;
+    float3 bent = normal_map.SampleBias(filter, input.UV, Draw.Extra.w).xyz * 2.0 - 1.0;
     bent.xy *= Draw.Surface.z;
     if ((Draw.More.z & FLAG_DETAILED) != 0)
     {
         // Two bent normals together, as Whiteout blending adds them.
         Texture2D<float4> detail_map = ResourceDescriptorHeap[Draw.More.w];
-        const float3 detail = detail_map.Sample(filter, input.DetailUV).xyz * 2.0 - 1.0;
+        const float3 detail = detail_map.SampleBias(filter, input.DetailUV, Draw.Extra.w).xyz * 2.0 - 1.0;
         bent = float3(bent.xy + detail.xy * Draw.Attenuation.w, bent.z * detail.z);
     }
     float3 facing = normalize(input.Normal);
@@ -144,7 +148,7 @@ SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
     {
         facing = -facing;
     }
-    const float4 surface = surface_map.Sample(filter, input.UV);
+    const float4 surface = surface_map.SampleBias(filter, input.UV, Draw.Extra.w);
     SurfaceAt at;
     at.Base = saturate(base.rgb);
     at.Alpha = saturate(base.a);
@@ -152,8 +156,8 @@ SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
     at.Metallic = saturate(surface.b * Draw.Surface.y);
     at.Roughness = saturate(surface.g * Draw.Surface.x);
     at.Occlusion =
-        saturate(1.0 + Draw.Extra.x * (occlusion_map.Sample(filter, input.UV).r - 1.0));
-    at.Emissive = emissive_map.Sample(filter, input.UV).rgb * Draw.Emissive.rgb;
+        saturate(1.0 + Draw.Extra.x * (occlusion_map.SampleBias(filter, input.UV, Draw.Extra.w).r - 1.0));
+    at.Emissive = emissive_map.SampleBias(filter, input.UV, Draw.Extra.w).rgb * Draw.Emissive.rgb;
     at.Lit = Draw.Surface.w > 0.5;
     return at;
 }
