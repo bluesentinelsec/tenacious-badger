@@ -316,7 +316,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
 | `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer, to come |
-| `graphics.frame_generation` | boolean | `false` | the renderer, to come |
+| `graphics.frame_generation` | `off`, `2x`, `3x`, `4x`, `5x`, `6x`, `auto` | `off` | [the renderer](renderer.md#frame-generation): how many frames are shown for each rendered one |
 | `graphics.low_latency` | `off`, `on`, `boost` | `on` | [the renderer](renderer.md#low-latency): how soon a frame shows its input |
 | `graphics.lighting` | `raster`, `hybrid`, `path_tracing` | `raster` | [the renderer](renderer.md#ray-tracing): `hybrid` traces the effects below; `path_tracing` traces all of them, following light from surface to surface |
 | `graphics.ray_traced_shadows` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the lights' shadows, where `graphics.shadows` is on |

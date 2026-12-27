@@ -638,6 +638,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->upscaler_guides_pipeline,
                                        &renderer->temporal_pipeline,
                                        &renderer->canvas_pipeline,
+                                       &renderer->canvas_opacity_pipeline,
                                        &renderer->shadow_pipeline,
                                        &renderer->shadow_cutout_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
@@ -670,6 +671,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
+    tb_renderer_generation_stop(renderer);
     result = attach_chain(&destination, attach, error);
     if (result != TB_RHI_OK)
     {
@@ -754,6 +756,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     tb_renderer_rays_forget(renderer);
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
+    tb_renderer_generation_stop(renderer);
     tb_render_graph_discard_pool(renderer->graph);
     tb_rhi_buffer_destroy(renderer->device, renderer->capture);
     renderer->capture = (tb_rhi_buffer){0};
@@ -932,6 +935,8 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_rhi_pipeline_destroy(renderer->device, renderer->line_top_pipeline);
     }
     tb_rhi_swap_chain_destroy(renderer->chain);
+    renderer->chain = NULL;
+    tb_renderer_generation_stop(renderer);
     tb_rhi_device_destroy(renderer->device);
     tb_dxc_close(renderer->dxc);
     tb_d3dcompiler_close(renderer->d3dcompiler);
@@ -1118,11 +1123,17 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     tb_window_state_of(renderer->window, &state);
     if (state.minimized || state.pixel_width == 0 || state.pixel_height == 0)
     {
+        tb_renderer_generation_unsteady(renderer);
         return false;
     }
     if (renderer->chain == NULL)
     {
-        return tb_renderer_open_chain(renderer, &error) == TB_RHI_OK;
+        if (tb_renderer_open_chain(renderer, &error) != TB_RHI_OK)
+        {
+            tb_renderer_generation_chain_failed(renderer, error.message);
+            return false;
+        }
+        return true;
     }
     if (state.pixel_width == renderer->width && state.pixel_height == renderer->height &&
         !renderer->vsync_changed)
@@ -1131,6 +1142,7 @@ static bool tb_renderer_follow_window(tb_renderer *renderer)
     }
     renderer->vsync = renderer->vsync_changed ? renderer->vsync_wanted : renderer->vsync;
     renderer->vsync_changed = false;
+    tb_renderer_generation_unsteady(renderer);
     if (tb_rhi_swap_chain_resize(renderer->chain, state.pixel_width, state.pixel_height,
                                  renderer->vsync, &error) != TB_RHI_OK)
     {
@@ -1210,6 +1222,7 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
 
     TB_ASSERT(renderer != NULL && camera != NULL);
     TB_ASSERT_MSG(!renderer->in_frame, "a frame begun inside a frame");
+    tb_renderer_generation_prepare(renderer);
     if (!tb_renderer_follow_window(renderer))
     {
         return false;
@@ -1941,7 +1954,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_recording recording = {0};
     tb_renderer_capturing capturing = {0};
     tb_canvas_recording canvas = {0};
+    tb_generation_recording generation = {0};
     tb_render_graph_texture image = {0};
+    tb_render_graph_texture scene = {0};
     tb_render_graph_pass pass = {0};
     uint64_t submission = 0;
     tb_rhi_result result = TB_RHI_OK;
@@ -1960,20 +1975,31 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_skinning_record(renderer, &recording.skinning);
     recording.shadows.skinned.vertices = recording.skinning.vertices;
     tb_renderer_canvas_upload(renderer, &canvas);
+    const bool generating =
+        tb_renderer_generation_begin(renderer) && recording.temporal.constants != UINT64_MAX;
+    scene = generating ? tb_renderer_generation_scene(renderer, &generation) : image;
     if (renderer->viewport.target_width > 0)
     {
         tb_renderer_add_viewport_passes(renderer, &recording, &canvas, image);
     }
     else if (renderer->deferred)
     {
-        tb_renderer_add_deferred_passes(renderer, &recording, image);
+        tb_renderer_add_deferred_passes(renderer, &recording, scene);
     }
     else
     {
         tb_renderer_add_forward_passes(renderer, &recording, image);
     }
+    if (generating)
+    {
+        tb_renderer_generation_interface(renderer, &generation, &canvas, image);
+    }
     tb_renderer_canvas_record(renderer, &canvas, TB_CANVAS_TARGET_FRAME, image, renderer->width,
                               renderer->height);
+    if (generating)
+    {
+        tb_renderer_generation_record(renderer, &generation, &recording.temporal);
+    }
     if (renderer->capture_next)
     {
         tb_free(renderer->captured);
@@ -2023,6 +2049,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_latency_mark(renderer, TB_LATENCY_PRESENT_START);
     result = tb_rhi_swap_chain_present(renderer->chain);
     tb_renderer_latency_mark(renderer, TB_LATENCY_PRESENT_END);
+    tb_renderer_generation_presented(renderer);
     return result;
 }
 

@@ -423,6 +423,8 @@ static void tb_host_apply_settings(tb_host *host)
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(host->renderer, &quality);
     tb_renderer_set_latency(host->renderer, tb_renderer_latency_from_settings(engine));
+    tb_renderer_set_frame_generation(host->renderer,
+                                     tb_renderer_frame_generation_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);
     if (tb_host_director_scene_shown(host->director) && tb_host_context_whole_window(host->context))
     {
@@ -572,6 +574,11 @@ static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
                                           tb_host_shell_color(host->shell, TB_UI_COLOR_WINDOW));
     const tb_camera *const camera = tb_host_context_camera(host->context);
 
+    if (!scene || tb_host_director_paused(host->director) ||
+        !tb_host_director_settled(host->director))
+    {
+        tb_renderer_hold_frame_generation(host->renderer);
+    }
     if (!tb_renderer_begin_frame(host->renderer, camera, clear))
     {
         if (tb_rhi_wait(tb_renderer_device(host->renderer), 0) == TB_RHI_DEVICE_LOST)

@@ -512,6 +512,8 @@ static void tb_app_apply_settings(tb_app *app)
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(app->renderer, &quality);
     tb_renderer_set_latency(app->renderer, tb_renderer_latency_from_settings(engine));
+    tb_renderer_set_frame_generation(app->renderer,
+                                     tb_renderer_frame_generation_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);
     tb_renderer_size(app->renderer, &width, &height);
     policy = tb_viewport_policy_oriented(&policy, app->profile.orientations, width, height);
@@ -547,6 +549,10 @@ bool tb_app_begin_frame(tb_app *app)
     TB_ASSERT(app != NULL);
     TB_ASSERT_MSG(app->renderer != NULL, "an application with a window");
     TB_ASSERT_MSG(!app->in_frame, "a frame is begun once before it is ended");
+    if (app->loop != NULL && tb_game_loop_paused(app->loop))
+    {
+        tb_renderer_hold_frame_generation(app->renderer);
+    }
     if (!tb_renderer_begin_frame(app->renderer, &app->camera, tb_app_clear_color(app)))
     {
         /* coverage-off: a window that shows nothing, or a device that was lost */

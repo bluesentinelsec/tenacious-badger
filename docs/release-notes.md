@@ -1427,3 +1427,9 @@ where its libraries are: `tb_latency_reflex()`, or `graphics.low_latency`
 again for them. `tb_upscaler_frame` has a new `frame`, the frame's number, which
 a program that calls DLSS without the engine's renderer must fill in with one
 more for each frame.
+
+Renderers can show generated frames between those they render, by a generator
+they are given: `badger/frame_generator.h` and `tb_renderer_set_frame_generation()`
+([frame generation](renderer.md#frame-generation)). The setting
+`graphics.frame_generation` was a boolean that nothing read, and is now `off`,
+`2x`, `3x`, `4x`, `5x`, `6x` or `auto`: write `2x` for `true`.

@@ -1214,6 +1214,10 @@ Tests and agents may run on the author's real devices.
 | Bounced light | Light that reaches a surface from other surfaces and from the sky, not straight from a lamp |
 | Denoiser | What makes a picture of a ray or a few a pixel, by keeping what the last frames found and filtering with the neighbors |
 | Latency reducer | A vendor's library that decides when a frame begins, so that it shows newer input, in place of the engine's own pacing (`badger/latency.h`) |
+| Generated frame | A frame shown between two rendered ones, made from them on the GPU, with no input of its own |
+| Frame generator | What makes generated frames, a vendor's library behind a table of functions the renderer is given (`badger/frame_generator.h`) |
+| Resting | Of a frame generator: kept and making nothing, as in a pause or while the window changes |
+| Interface opacity | How far the canvas covers each pixel of a frame, from 0 to 1, by which a frame generator keeps text and menus still |
 | Starved | Of a GPU: having nothing to do as a frame's work arrives |
 | Motion (of a pixel) | How far what a pixel shows has moved since the last frame, in the scene's texture coordinates, written with the G-buffer |
 

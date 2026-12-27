@@ -119,17 +119,23 @@ static void tb_latency_seek(tb_renderer *renderer)
 static void tb_latency_apply_mode(tb_renderer *renderer)
 {
     tb_renderer_latency *const latency = &renderer->latency;
-    const bool seek = latency->mode_asked != TB_LATENCY_OFF && !latency->sought;
+    /* A generated frame holds the rendered one back, which low latency makes
+     * up for, and which vendors ask for with their own. */
+    const tb_latency_mode asked =
+        latency->mode_asked == TB_LATENCY_OFF && renderer->generation.generator != NULL
+            ? TB_LATENCY_ON
+            : latency->mode_asked;
+    const bool seek = asked != TB_LATENCY_OFF && !latency->sought;
 
     if (seek)
     {
         tb_latency_seek(renderer);
     }
-    if (latency->mode == latency->mode_asked && !seek)
+    if (latency->mode == asked && !seek)
     {
         return;
     }
-    latency->mode = latency->mode_asked;
+    latency->mode = asked;
     latency->pacer = (tb_frame_pacer){0};
     if (latency->reducer != NULL)
     {
