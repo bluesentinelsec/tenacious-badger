@@ -113,15 +113,16 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
 /* A bias is added to the level a sampler would take, and is not a level. */
 TB_TEST(shader_msl, a_biased_sample_is_not_one_of_a_level)
 {
-    static const char text[] = "struct Constants { uint Map; uint Filter; float Bias; };\n"
-                               "ConstantBuffer<Constants> Draw : register(b0);\n"
-                               "struct In { float4 Position : SV_Position; float2 UV : TEXCOORD0; };\n"
+    static const char text[] =
+        "struct Constants { uint Map; uint Filter; float Bias; };\n"
+        "ConstantBuffer<Constants> Draw : register(b0);\n"
+        "struct In { float4 Position : SV_Position; float2 UV : TEXCOORD0; };\n"
         "float4 MainPS(In input) : SV_Target\n"
-                               "{\n"
-                               "    Texture2D<float4> map = ResourceDescriptorHeap[Draw.Map];\n"
-                               "    SamplerState filter = SamplerDescriptorHeap[Draw.Filter];\n"
-                               "    return map.SampleBias(filter, input.UV, Draw.Bias);\n"
-                               "}\n";
+        "{\n"
+        "    Texture2D<float4> map = ResourceDescriptorHeap[Draw.Map];\n"
+        "    SamplerState filter = SamplerDescriptorHeap[Draw.Filter];\n"
+        "    return map.SampleBias(filter, input.UV, Draw.Bias);\n"
+        "}\n";
     static const struct
     {
         tb_shader_target target;
