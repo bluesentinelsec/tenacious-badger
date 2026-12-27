@@ -1000,6 +1000,11 @@ tb_gamepad_system_poll
 tb_gamepad_system_set_focus
 tb_gamepad_system_set_vibration
 tb_gamepad_virtual_buttons
+tb_graphics_preset_apply
+tb_graphics_preset_current
+tb_graphics_preset_frame_rate
+tb_graphics_preset_values
+tb_graphics_presets
 tb_grid
 tb_grid_anchor
 tb_grid_bbox
@@ -1043,6 +1048,7 @@ tb_gui_file_dialog
 tb_gui_find_class
 tb_gui_find_command
 tb_gui_find_look
+tb_gui_find_setting_var
 tb_gui_find_text
 tb_gui_find_var
 tb_gui_fit_rect

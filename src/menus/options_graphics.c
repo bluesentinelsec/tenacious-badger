@@ -257,6 +257,134 @@ static void tb_options_graphics_fill(tb_options_graphics *graphics)
                     graphics->shows_hdr || tb_setting_boolean(graphics->engine->display.hdr));
 }
 
+/* ---------------------------------------------------------------------------
+ * Presets: one row that stands for many settings, some of them other rows'.
+ * ------------------------------------------------------------------------- */
+
+/* The refresh rate of the display the game is to be on; 0 for unknown. */
+static uint32_t tb_options_refresh(const tb_options_graphics *graphics)
+{
+    const tb_options_graphics_desc *const desc = &graphics->desc;
+    const tb_var chosen = tb_gui_find_setting_var(graphics->gui, desc->engine->display.monitor);
+    const size_t monitor = tb_var_alive(chosen)
+                               ? (size_t)tb_var_get_int(chosen)
+                               : (size_t)tb_setting_integer(desc->engine->display.monitor);
+
+    return monitor < desc->display_count ? desc->displays[monitor].refresh_millihertz : 0u;
+}
+
+/* Hold a preset's values, as if the player had set each. */
+static void tb_options_on_preset(tb_var var, void *user)
+{
+    const tb_options_graphics *const graphics = user;
+    const size_t preset = (size_t)tb_var_get_int(var);
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+
+    if (graphics->placing || preset >= graphics->desc.preset_count)
+    {
+        return;
+    }
+    tb_graphics_preset_values(&graphics->desc.presets[preset], graphics->engine,
+                              tb_options_refresh(graphics), values);
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
+    {
+        const tb_var held = tb_gui_find_setting_var(graphics->gui, values[index].setting);
+
+        if (tb_var_type(held) == TB_GUI_TYPE_FLOAT)
+        {
+            (void)tb_var_set_float(held, values[index].value);
+        }
+        else
+        {
+            (void)tb_var_set_int(held, (int32_t)values[index].value);
+        }
+    }
+}
+
+/* Whether what the variables hold is a preset. */
+static bool tb_options_is_preset(const tb_options_graphics *graphics,
+                                 const tb_graphics_preset *preset, uint32_t refresh)
+{
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+
+    tb_graphics_preset_values(preset, graphics->engine, refresh, values);
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
+    {
+        const tb_var held = tb_gui_find_setting_var(graphics->gui, values[index].setting);
+        const double value = tb_var_type(held) == TB_GUI_TYPE_FLOAT ? tb_var_get_float(held)
+                                                                    : (double)tb_var_get_int(held);
+        if (value != values[index].value)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Move the row to the preset that the variables are, or past the last. */
+static void tb_options_preset_place(tb_options_graphics *graphics)
+{
+    const uint32_t refresh = tb_options_refresh(graphics);
+    size_t preset = 0;
+
+    if (!tb_var_alive(graphics->preset))
+    {
+        return;
+    }
+    while (preset < graphics->desc.preset_count &&
+           !tb_options_is_preset(graphics, &graphics->desc.presets[preset], refresh))
+    {
+        preset++;
+    }
+    if (tb_var_get_int(graphics->preset) != (int32_t)preset)
+    {
+        graphics->placing = true;
+        (void)tb_var_set_int(graphics->preset, (int32_t)preset);
+        graphics->placing = false;
+    }
+}
+
+/* Take the row, with a variable for each setting that the file has none for, so
+ * that a preset waits for Apply whole. */
+static void tb_options_preset_open(tb_options_graphics *graphics)
+{
+    const tb_var preset = tb_gui_find_var(graphics->gui, "preset");
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+
+    if (graphics->desc.preset_count == 0 ||
+        !tb_widget_alive(tb_options_graphics_find(graphics, "preset", "")) ||
+        !tb_var_trace(preset, tb_options_on_preset, graphics))
+    {
+        return;
+    }
+    graphics->preset = preset;
+    tb_graphics_preset_values(&graphics->desc.presets[0], graphics->engine, 0, values);
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
+    {
+        tb_setting *const setting = values[index].setting;
+
+        if (!tb_var_alive(tb_gui_find_setting_var(graphics->gui, setting)))
+        {
+            graphics->held[index] = tb_setting_type_of(setting) == TB_SETTING_NUMBER
+                                        ? tb_var_float(graphics->gui, 0.0)
+                                        : tb_var_int(graphics->gui, 0);
+            (void)tb_var_bind_setting_deferred(graphics->held[index], setting);
+        }
+    }
+    tb_options_preset_place(graphics);
+}
+
+static void tb_options_preset_close(tb_options_graphics *graphics)
+{
+    (void)tb_var_untrace(graphics->preset, tb_options_on_preset, graphics);
+    graphics->preset = TB_VAR_NONE;
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
+    {
+        tb_var_destroy(graphics->held[index]);
+        graphics->held[index] = TB_VAR_NONE;
+    }
+}
+
 /* Take a row, where the screen has it whole. */
 static void tb_options_list_open(tb_options_graphics *graphics, size_t index)
 {
@@ -292,20 +420,23 @@ void tb_options_graphics_close(tb_options_graphics *graphics)
         tb_free(list->texts);
         *list = (tb_options_list){0};
     }
+    tb_options_preset_close(graphics);
 }
 
 void tb_options_graphics_open(tb_options_graphics *graphics, tb_gui *gui, tb_widget screen,
-                              const tb_engine_settings *engine, tb_renderer *renderer)
+                              const tb_options_graphics_desc *desc)
 {
     tb_options_graphics_close(graphics);
     graphics->gui = gui;
     graphics->screen = screen;
-    graphics->engine = engine;
-    graphics->renderer = renderer;
+    graphics->desc = *desc;
+    graphics->engine = desc->engine;
+    graphics->renderer = desc->renderer;
     for (size_t index = 0; index < TB_OPTIONS_LIST_COUNT; index++)
     {
         tb_options_list_open(graphics, index);
     }
+    tb_options_preset_open(graphics);
     (void)tb_options_graphics_read(graphics);
     tb_options_graphics_fill(graphics);
 }
@@ -373,6 +504,7 @@ void tb_options_graphics_update(tb_options_graphics *graphics)
     {
         tb_options_graphics_fill(graphics);
     }
+    tb_options_preset_place(graphics);
     if (!tb_widget_alive(note))
     {
         return;

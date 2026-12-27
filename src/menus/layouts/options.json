@@ -39,6 +39,10 @@
       "deferred": true
     },
     {
+      "name": "preset",
+      "type": "int"
+    },
+    {
       "name": "lighting",
       "type": "int",
       "setting": "graphics.lighting",
@@ -615,12 +619,53 @@
                   },
                   {
                     "kind": "label",
+                    "name": "preset_label",
+                    "properties": {
+                      "text": "Profile"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "preset",
+                    "properties": {
+                      "values": "Performance\nBalanced\nQuality\nCustom",
+                      "width": 18,
+                      "variable": "preset"
+                    },
+                    "grid": {
+                      "row": 1,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
                     "name": "field_of_view_label",
                     "properties": {
                       "text": "Field of view"
                     },
                     "grid": {
-                      "row": 1,
+                      "row": 2,
                       "sticky": [
                         "w"
                       ],
@@ -647,7 +692,7 @@
                       "variable": "field_of_view"
                     },
                     "grid": {
-                      "row": 1,
+                      "row": 2,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -665,7 +710,7 @@
                       "text": "Ray tracing"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 3,
                       "sticky": [
                         "w"
                       ],
@@ -688,7 +733,7 @@
                       "variable": "lighting_position"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 3,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -706,7 +751,7 @@
                       "text": "Upscaler"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 4,
                       "sticky": [
                         "w"
                       ],
@@ -729,7 +774,7 @@
                       "variable": "upscaler_position"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 4,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -747,7 +792,7 @@
                       "text": "Upscaler quality"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 5,
                       "sticky": [
                         "w"
                       ],
@@ -770,7 +815,7 @@
                       "variable": "upscaler_mode"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 5,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -789,7 +834,7 @@
                       "variable": "ray_reconstruction"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 6,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -807,7 +852,7 @@
                       "text": "Render scale"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 7,
                       "sticky": [
                         "w"
                       ],
@@ -834,7 +879,7 @@
                       "variable": "render_scale"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 7,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -852,7 +897,7 @@
                       "text": "Sharpening"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 8,
                       "sticky": [
                         "w"
                       ],
@@ -879,7 +924,7 @@
                       "variable": "sharpening"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 8,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -897,7 +942,7 @@
                       "text": "Anti-aliasing"
                     },
                     "grid": {
-                      "row": 8,
+                      "row": 9,
                       "sticky": [
                         "w"
                       ],
@@ -920,7 +965,7 @@
                       "variable": "anti_aliasing"
                     },
                     "grid": {
-                      "row": 8,
+                      "row": 9,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -938,7 +983,7 @@
                       "text": "Frame generation"
                     },
                     "grid": {
-                      "row": 9,
+                      "row": 10,
                       "sticky": [
                         "w"
                       ],
@@ -961,7 +1006,7 @@
                       "variable": "frame_generation_position"
                     },
                     "grid": {
-                      "row": 9,
+                      "row": 10,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -979,7 +1024,7 @@
                       "text": "Low latency"
                     },
                     "grid": {
-                      "row": 10,
+                      "row": 11,
                       "sticky": [
                         "w"
                       ],
@@ -1002,7 +1047,7 @@
                       "variable": "low_latency_position"
                     },
                     "grid": {
-                      "row": 10,
+                      "row": 11,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1021,7 +1066,7 @@
                       "variable": "hdr"
                     },
                     "grid": {
-                      "row": 11,
+                      "row": 12,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1039,7 +1084,7 @@
                       "text": "Texture filtering"
                     },
                     "grid": {
-                      "row": 12,
+                      "row": 13,
                       "sticky": [
                         "w"
                       ],
@@ -1062,7 +1107,7 @@
                       "variable": "anisotropic_filtering"
                     },
                     "grid": {
-                      "row": 12,
+                      "row": 13,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1080,7 +1125,7 @@
                       "text": "Motion blur"
                     },
                     "grid": {
-                      "row": 13,
+                      "row": 14,
                       "sticky": [
                         "w"
                       ],
@@ -1103,7 +1148,7 @@
                       "variable": "motion_blur"
                     },
                     "grid": {
-                      "row": 13,
+                      "row": 14,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -1122,7 +1167,7 @@
                       "command": "switch_renderer"
                     },
                     "grid": {
-                      "row": 14,
+                      "row": 15,
                       "column": 1,
                       "sticky": [
                         "w"

@@ -48,6 +48,10 @@
  *   setting, a line each, and names two variables: one bound to the setting,
  *   and the widget's own, the same name and `_position`, an integer bound to
  *   none.
+ * - **Graphics presets**: a list named `preset`, of a line for each preset and
+ *   one more for none of them, with an integer variable of the same name bound
+ *   to none. Choosing one changes the settings it is, which wait for Apply; and
+ *   the list shows which preset the settings are, whichever row changed them.
  * - **Bindings**, where the menu is given an input (`badger/input.h`): a
  *   row for each mapping of the game's contexts, with the key it is bound
  *   to. Choosing a row listens for the next key of the row's kind of device
@@ -80,6 +84,7 @@
 #include "badger/api.h"
 #include "badger/engine_settings.h"
 #include "badger/gamepad.h"
+#include "badger/graphics_presets.h"
 #include "badger/gui.h"
 #include "badger/input.h"
 #include "badger/renderer.h"
@@ -151,6 +156,10 @@ typedef struct tb_options_menu_desc
      * names. */
     const tb_display *displays;
     size_t display_count;
+    /** The graphics presets its Graphics tab offers, in the order of the file's
+     * lines; NULL for the engine's (badger/graphics_presets.h). Borrowed. */
+    const tb_graphics_preset *presets;
+    size_t preset_count;            /**< Entries of `presets`. */
     tb_options_menu_closed *closed; /**< Optional: Back left the menu. */
     tb_options_menu_trace *trace;   /**< Optional: what the menu did. */
     void *user;                     /**< Given to `closed` and `trace`. */

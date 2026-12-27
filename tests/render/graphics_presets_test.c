@@ -1,0 +1,107 @@
+/* The graphics presets: what each sets, which one the settings are, and the
+ * rates a display shows evenly. */
+#include "badger/engine_settings.h"
+#include "badger/graphics_presets.h"
+#include "badger/renderer.h"
+#include "badger/settings.h"
+
+#include "tb_test.h"
+
+/* The engine's go from the fastest to the best looking, each drawing more and
+ * asking for less, and each a preset the settings can hold. */
+TB_TEST(graphics_presets, the_engines_trade_the_rate_for_the_picture)
+{
+    size_t count = 0;
+    const tb_graphics_preset *const presets = tb_graphics_presets(&count);
+
+    TB_TEST_REQUIRE_UINT(count, ==, TB_GRAPHICS_PRESET_COUNT);
+    TB_TEST_EXPECT(tb_graphics_presets(NULL) == presets);
+    TB_TEST_EXPECT_STRING(presets[TB_GRAPHICS_PRESET_PERFORMANCE].name, ==, "performance");
+    TB_TEST_EXPECT_STRING(presets[TB_GRAPHICS_PRESET_BALANCED].name, ==, "balanced");
+    TB_TEST_EXPECT_STRING(presets[TB_GRAPHICS_PRESET_QUALITY].name, ==, "quality");
+    TB_TEST_EXPECT_UINT(presets[TB_GRAPHICS_PRESET_PERFORMANCE].frame_rate, ==, 60);
+    TB_TEST_EXPECT_UINT(presets[TB_GRAPHICS_PRESET_QUALITY].frame_rate, ==, 30);
+    for (size_t index = 1; index < count; index++)
+    {
+        TB_TEST_CONTEXT("%s", presets[index].name);
+        TB_TEST_EXPECT_UINT(presets[index].frame_rate, <, presets[index - 1u].frame_rate);
+        TB_TEST_EXPECT_FLOAT(presets[index].lowest_render_scale, >=,
+                             presets[index - 1u].lowest_render_scale);
+        for (size_t group = 0; group < TB_QUALITY_GROUP_COUNT; group++)
+        {
+            TB_TEST_EXPECT_UINT(presets[index].quality[group], >=,
+                                presets[index - 1u].quality[group]);
+        }
+    }
+}
+
+/* A preset is what its settings are: applying one makes it the current one, the
+ * renderer draws by it, and a player who changes any part has none. */
+TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    size_t count = 0;
+    const tb_graphics_preset *const presets = tb_graphics_presets(&count);
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 0), ==, count);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(NULL, 0, &engine, 0), ==, 0);
+    for (size_t index = 0; index < count; index++)
+    {
+        tb_renderer_quality quality = {0};
+        tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+
+        TB_TEST_CONTEXT("%s", presets[index].name);
+        tb_graphics_preset_apply(&presets[index], &engine, 60000);
+        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, index);
+        tb_renderer_quality_from_settings(&engine, &quality);
+        TB_TEST_EXPECT_FLOAT(quality.target_frame_rate, >=, 30.0f);
+        TB_TEST_EXPECT_FLOAT(quality.lowest_render_scale, <=, quality.render_scale);
+        TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==,
+                           (int64_t)quality.target_frame_rate);
+
+        /* Without what it set, the settings are none of them again. */
+        tb_graphics_preset_values(&presets[index], &engine, 60000, values);
+        for (size_t value = 0; value < TB_GRAPHICS_PRESET_VALUES; value++)
+        {
+            tb_setting_clear(values[value].setting, TB_SETTING_LAYER_RUNTIME);
+        }
+        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, count);
+    }
+    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 60000);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_WATER],
+                                               TB_GRAPHICS_QUALITY_ULTRA),
+                         ==, TB_SETTING_OK);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, count);
+    tb_settings_destroy(settings);
+}
+
+/* A rate is shown evenly when each frame stays for as many refreshes: the
+ * nearest such rate to the one wanted, faster or slower, by ratio. */
+TB_TEST(graphics_presets, a_rate_is_one_the_display_shows_evenly)
+{
+    static const struct
+    {
+        uint32_t wanted;
+        uint32_t refresh;
+        uint32_t expected;
+    } cases[] = {
+        {60, 0, 60},      {40, 0, 40},                        /* unknown: as wanted */
+        {60, 60000, 60},  {40, 60000, 30},  {30, 60000, 30},  /* most displays */
+        {60, 59940, 60},  {30, 59940, 30},                    /* television's rates */
+        {60, 90000, 45},  {40, 90000, 45},  {30, 90000, 30},  /* a handheld's */
+        {60, 120000, 60}, {40, 120000, 40}, {30, 120000, 30}, /* a laptop's */
+        {60, 144000, 72}, {40, 144000, 36}, {30, 144000, 29}, /* 28.8 */
+        {60, 40000, 40},  {40, 40000, 40},  {30, 40000, 40},  /* set to 40 */
+        {60, 500, 60},                                        /* no display's */
+    };
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        TB_TEST_CONTEXT("%u on %u mHz", cases[index].wanted, cases[index].refresh);
+        TB_TEST_EXPECT_UINT(
+            tb_graphics_preset_frame_rate(cases[index].wanted, cases[index].refresh), ==,
+            cases[index].expected);
+    }
+}

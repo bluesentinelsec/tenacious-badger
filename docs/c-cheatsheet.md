@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3212 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3218 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1449,6 +1449,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `tb_var tb_gui_find_var(tb_gui *gui, const char *name)`: A variable by its name
 - `bool tb_var_bind_setting(tb_var var, tb_setting *setting)`: Bind a variable to an engine setting
 - `tb_setting *tb_var_setting(tb_var var)`: The setting a variable is bound to
+- `tb_var tb_gui_find_setting_var(tb_gui *gui, const tb_setting *setting)`: Find the variable bound to a setting, at once or deferred
 - `bool tb_var_setting_accepts(tb_var var)`: Whether a variable's setting holds the variable's value
 - `bool tb_var_bind_setting_deferred(tb_var var, tb_setting *setting)`: Bind a variable to an engine setting that takes its value only when it is applied
 - `bool tb_var_deferred(tb_var var)`: Whether a variable is bound to its setting deferred
@@ -4049,6 +4050,16 @@ Headers that tools/c_cheatsheet.py does not place in a group yet.
 Frame generation: frames shown between the rendered ones, made on the GPU from what the renderer knows of both.
 
 - `const tb_frame_generator *tb_frame_generator_dlss(void)`: NVIDIA DLSS Frame Generation
+
+### `badger/graphics_presets.h`
+
+Graphics presets: one choice that trades the picture for the frame rate.
+
+- `const tb_graphics_preset *tb_graphics_presets(size_t *count)`: The engine's own presets, from the fastest to the best looking
+- `uint32_t tb_graphics_preset_frame_rate(uint32_t wanted, uint32_t refresh_millihertz)`: The rate nearest a wanted one that a display shows evenly, each frame for as many of its refreshes as the last
+- `void tb_graphics_preset_values(preset, engine, refresh_millihertz, values)`: Which settings a preset sets
+- `void tb_graphics_preset_apply(preset, engine, refresh_millihertz)`: Set the settings a preset sets, in the runtime layer
+- `size_t tb_graphics_preset_current(presets, count, engine, refresh_millihertz)`: Which preset the settings are
 
 ### `badger/latency.h`
 

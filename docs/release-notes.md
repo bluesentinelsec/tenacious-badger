@@ -1519,3 +1519,12 @@ the engine's own elsewhere. The options menu names the one it takes.
 `tb_renderer_upscaler_automatic()` says which it would be. **Breaking:** the choices
 of the setting are numbered from `auto`, so code that sets it by index, and a layout
 of the options menu that lists the upscalers, take `Automatic` as the first.
+
+Graphics presets (`badger/graphics_presets.h`) are one choice between frame rate
+and picture: performance holds 60 frames a second, balanced 40, and quality 30,
+each at the nearest rate the display shows evenly. The options menu offers them as
+the profile, and calls settings that are none of them custom. A game replaces them
+with its own. `graphics.lowest_render_scale` is the least dynamic resolution goes
+down to, and `tb_gui_find_setting_var()` finds the variable bound to a setting. A
+layout of the options menu gains the row by a list and a variable named `preset`
+([menus](menus.md#graphics-presets)).

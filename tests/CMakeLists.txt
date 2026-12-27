@@ -393,6 +393,7 @@ set(TB_TEST_CASE_SOURCES
     render/render_model_sample.c
     render/render_model_test.c
     render/quality_test.c
+    render/graphics_presets_test.c
     render/text_test.c
     render/viewport_test.c
     render/world_grid_test.c

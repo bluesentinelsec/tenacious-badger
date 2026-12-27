@@ -314,6 +314,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.renderer` | `auto`, `d3d12`, `d3d11`, `vulkan`, `opengl`, `metal`, `software`, `null` | `auto` | [the RHI](rhi.md#choosing-a-backend), through `tb_engine_settings_device_options()` |
 | `graphics.render_scale` | number, 0.25 to 2 | `1.0` | the renderer, when the upscaler's mode is `custom` (`tb_renderer_quality_from_settings()`) |
 | `graphics.dynamic_resolution` | integer, 0 to 1000 frames a second | `0`, a fixed resolution | the renderer |
+| `graphics.lowest_render_scale` | number, 0.25 to 1 | `0.5` | the renderer: the least that `graphics.dynamic_resolution` goes down to |
 | `graphics.upscaler` | `auto`, `native`, `dlss`, `fsr`, `xess`, `metalfx` | `auto` | the renderer: `auto` is a vendor's where one runs, and `native` elsewhere; [`dlss`](renderer.md#nvidia-dlss) where it can run; `native`, its temporal anti-aliasing, stands in where it cannot, and for the others until they are written |
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
@@ -368,6 +369,28 @@ sets every group to one level, and anisotropic filtering from `2x` at low to
 `16x` at ultra; `tb_engine_settings_quality()` gives that level back, or
 custom once a player has changed a group or the filtering. A player's file
 keeps each group as they chose it.
+
+**Graphics presets.** A preset (`badger/graphics_presets.h`) is one choice that
+trades the picture for the frame rate. An options menu calls it the profile. The
+engine has three:
+
+| Preset | Holds | Drawn at, before upscaling | Goes down to | Quality groups |
+| --- | --- | --- | --- | --- |
+| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures and reflections `medium` |
+| `balanced` | 40 | 2/3 | 0.55 | `medium` |
+| `quality` | 30 | all of it | 0.65 | `high` |
+
+`tb_graphics_preset_apply()` sets the quality groups and the texture filtering,
+`graphics.upscaler_mode`, `graphics.dynamic_resolution`,
+`graphics.lowest_render_scale` and `display.frame_limit`; and as with the overall
+quality, a preset is what those settings are, not a setting of its own.
+`tb_graphics_preset_current()` says which one they are, or none, which a menu
+calls custom. Which upscaler draws, and ray tracing, are left as they are.
+
+The rate is the nearest that the display shows evenly
+(`tb_graphics_preset_frame_rate()`): 40 stutters on a display of 60 Hz, so
+`balanced` holds 30 there, and 40 at 120 Hz. A game gives a table of its own in
+the engine's place, to these functions and to its options menu.
 
 ### Audio
 

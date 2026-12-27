@@ -392,6 +392,10 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
         "Lower the render resolution while frames are slow, to hold this many frames a second; 0 "
         "to keep it.",
         0, 0, TB_ENGINE_MOST_HERTZ);
+    engine->graphics.lowest_render_scale = tb_engine_number(
+        settings, "graphics.lowest_render_scale",
+        "The least of the output's resolution that dynamic resolution goes down to.", 0.5, 0.25,
+        1.0);
     engine->graphics.upscaler = TB_ENGINE_CHOICE(
         settings, "graphics.upscaler",
         "What upscales and anti-aliases the rendered picture: native is the engine's own, the "

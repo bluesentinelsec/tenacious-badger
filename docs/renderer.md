@@ -745,7 +745,7 @@ the sky, before tone mapping, into one of two history textures
 **Dynamic resolution** (`tb_renderer_quality::target_frame_rate`,
 `graphics.dynamic_resolution`) holds a frame rate by drawing the scene smaller
 than the render scale while the GPU takes too long, down to
-`lowest_render_scale`:
+`lowest_render_scale` (`graphics.lowest_render_scale`):
 
 - It goes by the time the GPU took, averaged over ten frames, and leaves a tenth
   of each frame's time free. It goes down at once as far as is needed, and up a
@@ -1031,6 +1031,9 @@ settings:
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
+
+**Presets.** The engine's [graphics presets](settings.md#graphics) set a frame rate
+and most of the above together: performance, balanced and quality.
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low

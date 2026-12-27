@@ -11,6 +11,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/fade.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/frame_generation.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/frame_pacer.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/graphics_presets.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_load.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/image_pixels.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/hdr_output.c"

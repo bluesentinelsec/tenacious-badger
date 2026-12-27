@@ -181,7 +181,7 @@ The file's root has a `grid`, as every widget a file shows has.
 | --- | --- | --- |
 | Main | `menu_new_game`, `menu_continue`, `menu_load`, `menu_options`, `menu_quit` | `panel/title`; `panel/items` and in it `new_game`, `continue`, `load`, `options`, `quit` |
 | Pause | `menu_resume`, `menu_options`, `menu_save`, `menu_return_to_title`, `menu_quit` | `panel/title`; `panel/items` and in it `resume`, `options`, `save`, `return_to_title`, `quit` |
-| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/` and in it `switch_renderer`, `note`, `ray_reconstruction`, `hdr`, and `lighting`, `upscaler`, `frame_generation` and `low_latency`, each with its `_label`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
+| Options | `apply_options`, `revert_options`, `default_options`, `switch_renderer`, `back_options` | `panel/title`; `panel/tabs/display/monitor`; `panel/tabs/graphics/` and in it `preset` with its `preset_label`, `switch_renderer`, `note`, `ray_reconstruction`, `hdr`, and `lighting`, `upscaler`, `frame_generation` and `low_latency`, each with its `_label`; `panel/tabs/controls/bindings` and `bindings_heading`; `panel/bar/status`, `defaults`, `revert`, `apply`, `back` |
 | Load, Save | `menu_back` | `panel/title`; `panel/slots`, filled with a button for each slot, named by its slot; `panel/empty`; `panel/back` |
 | Reconnect | | `panel/title`; `panel/text` |
 
@@ -194,6 +194,19 @@ With `watch`, a screen's file is loaded again whenever it changes
 (`tb_gui_watch()`), and the screen stays shown. `tb_game_menus_reload()`
 does the same when asked. A file that is wrong leaves the screen as it was,
 and the error says where.
+
+### Graphics presets
+
+The Graphics tab's `preset` list is one choice for many settings: a line for each
+[graphics preset](settings.md#graphics), and one more, "Custom", for settings that
+are none of them. Choosing a preset changes the settings it is, and they wait for
+Apply as any row does; changing one of them by hand makes the list say custom, and
+changing it back names the preset again. The rate is fitted to the display chosen
+in `monitor`.
+
+A layout file gives the list its lines and an integer variable named `preset`,
+bound to no setting. A game with presets of its own gives them in
+`tb_options_menu_desc::presets`, and a line for each in its file.
 
 ### What the machine can do
 

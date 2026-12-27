@@ -66,6 +66,7 @@
       "setting": "graphics.field_of_view",
       "deferred": true
     },
+    {"name": "preset", "type": "int"},
     {"name": "lighting", "type": "int", "setting": "graphics.lighting", "deferred": true},
     {"name": "lighting_position", "type": "int"},
     {"name": "upscaler", "type": "int", "setting": "graphics.upscaler", "deferred": true},
@@ -587,147 +588,159 @@
                   },
                   {
                     "kind": "label",
+                    "name": "preset_label",
+                    "properties": {"style": "Field.Label", "text": "Profile"},
+                    "grid": {"row": 1, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "preset",
+                    "properties": {"values": "Performance\nBalanced\nQuality\nCustom", "width": 18, "variable": "preset"},
+                    "grid": {"row": 1, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                  },
+                  {
+                    "kind": "label",
                     "name": "field_of_view_label",
                     "properties": {"style": "Field.Label", "text": "Field of view"},
-                    "grid": {"row": 1, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 2, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "scale",
                     "name": "field_of_view",
                     "properties": {"variable": "field_of_view", "from": 60, "to": 120, "resolution": 1, "length": 480, "show_value": true, "format": "%.0f°"},
-                    "grid": {"row": 1, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 2, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "lighting_label",
                     "properties": {"style": "Field.Label", "text": "Ray tracing"},
-                    "grid": {"row": 2, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 3, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "lighting",
                     "properties": {"values": "Off\nOn\nPath tracing", "width": 18, "variable": "lighting_position"},
-                    "grid": {"row": 2, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 3, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "upscaler_label",
                     "properties": {"style": "Field.Label", "text": "Upscaler"},
-                    "grid": {"row": 3, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 4, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "upscaler",
                     "properties": {"values": "Automatic\nBuilt-in\nNVIDIA DLSS\nAMD FSR\nIntel XeSS\nApple MetalFX", "width": 26, "variable": "upscaler_position"},
-                    "grid": {"row": 3, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 4, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "upscaler_mode_label",
                     "properties": {"style": "Field.Label", "text": "Upscaler quality"},
-                    "grid": {"row": 4, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 5, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "upscaler_mode",
                     "properties": {"variable": "upscaler_mode", "values": "Native\nQuality\nBalanced\nPerformance\nUltra performance\nCustom", "width": 18},
-                    "grid": {"row": 4, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 5, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "checkbutton",
                     "name": "ray_reconstruction",
                     "properties": {"text": "The upscaler denoises rays", "variable": "ray_reconstruction"},
-                    "grid": {"row": 5, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 6, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "render_scale_label",
                     "properties": {"style": "Field.Label", "text": "Render scale"},
-                    "grid": {"row": 6, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 7, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "scale",
                     "name": "render_scale",
                     "properties": {"variable": "render_scale", "from": 0.25, "to": 2, "resolution": 0.05, "length": 480, "show_value": true, "format": "%.2f×"},
-                    "grid": {"row": 6, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 7, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "sharpening_label",
                     "properties": {"style": "Field.Label", "text": "Sharpening"},
-                    "grid": {"row": 7, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 8, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "scale",
                     "name": "sharpening",
                     "properties": {"variable": "sharpening", "from": 0, "to": 1, "resolution": 0.05, "length": 480, "show_value": true, "format": "%.2f"},
-                    "grid": {"row": 7, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 8, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "anti_aliasing_label",
                     "properties": {"style": "Field.Label", "text": "Anti-aliasing"},
-                    "grid": {"row": 8, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 9, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "anti_aliasing",
                     "properties": {"variable": "anti_aliasing", "values": "Off\nFXAA\nTAA", "width": 18},
-                    "grid": {"row": 8, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 9, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "frame_generation_label",
                     "properties": {"style": "Field.Label", "text": "Frame generation"},
-                    "grid": {"row": 9, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 10, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "frame_generation",
                     "properties": {"values": "Off\n2×\n3×\n4×\n5×\n6×\nAutomatic", "width": 18, "variable": "frame_generation_position"},
-                    "grid": {"row": 9, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 10, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "low_latency_label",
                     "properties": {"style": "Field.Label", "text": "Low latency"},
-                    "grid": {"row": 10, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 11, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "low_latency",
                     "properties": {"values": "Off\nOn\nOn, with boost", "width": 18, "variable": "low_latency_position"},
-                    "grid": {"row": 10, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 11, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "anisotropic_filtering_label",
                     "properties": {"style": "Field.Label", "text": "Texture filtering"},
-                    "grid": {"row": 11, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 12, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "anisotropic_filtering",
                     "properties": {"variable": "anisotropic_filtering", "values": "Off\n2×\n4×\n8×\n16×", "width": 18},
-                    "grid": {"row": 11, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 12, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "label",
                     "name": "motion_blur_label",
                     "properties": {"style": "Field.Label", "text": "Motion blur"},
-                    "grid": {"row": 12, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
+                    "grid": {"row": 13, "sticky": ["w"], "padx": [0, 32], "pady": [6, 6]}
                   },
                   {
                     "kind": "combobox",
                     "name": "motion_blur",
                     "properties": {"variable": "motion_blur", "values": "Off\nLow\nMedium\nHigh", "width": 18},
-                    "grid": {"row": 12, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 13, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {
                     "kind": "button",
                     "name": "switch_renderer",
                     "properties": {"text": "Switch renderer", "command": "switch_renderer"},
-                    "grid": {"row": 13, "column": 1, "sticky": ["w"], "pady": [6, 6]}
+                    "grid": {"row": 14, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   }
                 ]
               },
