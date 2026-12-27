@@ -183,7 +183,8 @@ typedef struct tb_renderer_quality
      * that outlives the renderer; NULL for the engine's own, which
      * `render_scale` and `temporal_aa` describe. Where the one named runs, it
      * decides the scene's resolution from `upscaler_mode`, and smooths edges;
-     * where it cannot, the engine's own draws, as described. */
+     * where it cannot, the engine's own draws, as described.
+     * #TB_UPSCALER_AUTOMATIC is the first the renderer was given that runs. */
     const char *upscaler;
     tb_upscaler_mode upscaler_mode; /**< How far the upscaler named upscales. */
     /** Temporal anti-aliasing: each frame's projection jittered within a
@@ -790,7 +791,7 @@ TB_API void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_qual
  * @param renderer Required.
  * @param upscaler Required, its fields too; borrowed for the renderer's life.
  * @return false, adding nothing, when it has one of that name or
- * #TB_RENDERER_MAX_UPSCALERS already.
+ * #TB_RENDERER_MAX_UPSCALERS already, or the name is #TB_UPSCALER_AUTOMATIC.
  * @par Threading Stage-owned: the thread that draws, outside a frame.
  */
 TB_API bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler);
@@ -817,6 +818,19 @@ TB_API size_t tb_renderer_upscalers(const tb_renderer *renderer, const tb_upscal
  */
 TB_API bool tb_renderer_upscaler_available(const tb_renderer *renderer, const char *name,
                                            tb_upscaler_error *error);
+
+/**
+ * @brief Which upscaler #TB_UPSCALER_AUTOMATIC would ask for here, found without
+ * starting one: what an options menu names beside that choice.
+ *
+ * The primitive is tb_renderer_upscaler_available(), of each.
+ * @param renderer Required.
+ * @return The first the renderer was given that could run, borrowed; NULL for the
+ * engine's own. One that turns out not to start is passed over when it is asked
+ * for, which tb_renderer_upscaler_status_of() tells.
+ * @par Threading Stage-owned: the thread that draws, outside a frame.
+ */
+TB_API const tb_upscaler *tb_renderer_upscaler_automatic(const tb_renderer *renderer);
 
 /**
  * @brief Which upscaler drew the last frame, and why the one asked for did

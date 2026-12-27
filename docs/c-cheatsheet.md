@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3211 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3212 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -730,6 +730,7 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler)`: Give a renderer an upscaler
 - `size_t tb_renderer_upscalers(renderer, upscalers, capacity)`: The upscalers a renderer was given, in the order they came
 - `bool tb_renderer_upscaler_available(renderer, name, error)`: Whether an upscaler could run here, found without starting it
+- `const tb_upscaler *tb_renderer_upscaler_automatic(const tb_renderer *renderer)`: Which upscaler #TB_UPSCALER_AUTOMATIC would ask for here, found without starting one
 - `void tb_renderer_upscaler_status_of(renderer, status)`: Which upscaler drew the last frame
 - `bool tb_renderer_add_latency_reducer(tb_renderer *renderer, const tb_latency_reducer *reducer)`: Give a renderer a latency reducer
 - `bool tb_renderer_latency_reducer_available(const tb_renderer *renderer, tb_latency_error *error)`: Whether a latency reducer the renderer was given could run here, found without starting it

@@ -774,7 +774,7 @@ renderer is given it, and a quality names it:
 
 ```c
 tb_renderer_add_upscaler(renderer, &my_upscaler);
-quality.upscaler = "mine";                        /* NULL: the engine's own */
+quality.upscaler = "mine";                        /* NULL: the engine's own; "auto": whichever runs */
 quality.upscaler_mode = TB_UPSCALER_MODE_QUALITY; /* how far it upscales */
 tb_renderer_set_quality(renderer, &quality);
 
@@ -808,8 +808,8 @@ An upscaler reaches the graphics API's own objects through
 [Streamline](https://github.com/NVIDIA-RTX/Streamline) 2.14.16. It runs on D3D12 on
 64-bit Windows with a GeForce RTX, and is unavailable everywhere else, with the
 reason. The application runner and the host give it to their renderers, so there
-`graphics.upscaler=dlss` turns it on; a program that makes its own renderer adds
-it with `tb_renderer_add_upscaler()`.
+`graphics.upscaler`, `auto` by default, takes it where it runs; a program that makes
+its own renderer adds it with `tb_renderer_add_upscaler()`.
 
 **The engine carries none of NVIDIA's libraries.** It loads them, when DLSS is
 first drawn with, from the `streamline` directory beside the executable, and
@@ -1030,7 +1030,7 @@ settings:
 | `graphics.reflection_quality` | reflections, unless `low` |
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
-| `graphics.upscaler` | which upscaler draws: `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
+| `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low

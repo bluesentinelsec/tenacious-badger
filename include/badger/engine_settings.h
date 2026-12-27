@@ -149,7 +149,7 @@ typedef struct tb_engine_settings
         tb_setting *renderer;
         tb_setting *render_scale;       /**< Render resolution over the output's. */
         tb_setting *dynamic_resolution; /**< Frames a second to hold; 0 for a fixed resolution. */
-        tb_setting *upscaler;           /**< native, dlss, fsr, xess or metalfx. */
+        tb_setting *upscaler;           /**< auto, native, dlss, fsr, xess or metalfx. */
         /** native, quality, balanced, performance, ultra_performance, or custom
          *  for `render_scale`. */
         tb_setting *upscaler_mode;

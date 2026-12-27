@@ -62,6 +62,7 @@ bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler
               upscaler->create != NULL && upscaler->destroy != NULL &&
               upscaler->render_size != NULL && upscaler->record != NULL);
     if (renderer->upscaler_count == TB_RENDERER_MAX_UPSCALERS ||
+        tb_str_equal(upscaler->name, TB_UPSCALER_AUTOMATIC) ||
         tb_upscaler_find(renderer, upscaler->name) != NULL)
     {
         return false;
@@ -106,6 +107,19 @@ bool tb_renderer_upscaler_available(const tb_renderer *renderer, const char *nam
     return upscaler->available(renderer->device, why);
 }
 
+const tb_upscaler *tb_renderer_upscaler_automatic(const tb_renderer *renderer)
+{
+    TB_ASSERT(renderer != NULL);
+    for (size_t index = 0; index < renderer->upscaler_count; index++)
+    {
+        if (tb_renderer_upscaler_available(renderer, renderer->upscalers[index]->name, NULL))
+        {
+            return renderer->upscalers[index];
+        }
+    }
+    return NULL;
+}
+
 void tb_renderer_upscaler_status_of(const tb_renderer *renderer,
                                     tb_renderer_upscaler_status *status)
 {
@@ -125,6 +139,7 @@ void tb_renderer_upscaler_stop(tb_renderer *renderer)
     renderer->upscaler = NULL;
     renderer->upscaler_state = NULL;
     renderer->upscaler_refused = NULL;
+    renderer->upscaler_automatic = false;
     renderer->upscaling = false;
     renderer->reconstructing = false;
 }
@@ -172,6 +187,55 @@ static bool tb_upscaler_start(tb_renderer *renderer, const tb_upscaler *asked)
     return true;
 }
 
+/* The first given that runs, started; NULL where none does. One that did not is
+ * not asked again while such frames follow one another. */
+static const tb_upscaler *tb_upscaler_start_any(tb_renderer *renderer)
+{
+    const tb_upscaler *found = NULL;
+
+    if (!renderer->upscaler_automatic)
+    {
+        renderer->upscalers_passed = 0;
+        renderer->upscaler_refused = NULL;
+        renderer->upscaler_why_not = (tb_upscaler_error){0};
+    }
+    while (found == NULL && renderer->upscalers_passed < renderer->upscaler_count)
+    {
+        const tb_upscaler *const next = renderer->upscalers[renderer->upscalers_passed];
+
+        if (renderer->upscaler == next ||
+            (tb_renderer_upscaler_available(renderer, next->name, NULL) &&
+             tb_upscaler_start(renderer, next)))
+        {
+            found = next;
+        }
+        else
+        {
+            renderer->upscalers_passed++;
+        }
+    }
+    renderer->upscaler_automatic = true; /* starting one stops the last, and forgets it */
+    return found;
+}
+
+/* The one a frame asks for by its name, started; NULL where it does not run. */
+static const tb_upscaler *tb_upscaler_start_named(tb_renderer *renderer, const char *name)
+{
+    const tb_upscaler *const asked = tb_upscaler_find(renderer, name);
+
+    if (renderer->upscaler_automatic)
+    {
+        renderer->upscaler_automatic = false;
+        renderer->upscaler_refused = NULL;
+    }
+    if (asked == NULL)
+    {
+        (void)tb_renderer_upscaler_available(renderer, name, &renderer->upscaler_why_not);
+        return NULL;
+    }
+    return tb_upscaler_start(renderer, asked) ? asked : NULL;
+}
+
 bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
 {
     const tb_renderer_quality *const quality = &renderer->quality;
@@ -182,18 +246,15 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
     renderer->reconstructing = false;
     if (quality->upscaler == NULL)
     {
+        renderer->upscaler_automatic = false;
         renderer->upscaler_refused = NULL;
         renderer->upscaler_why_not = (tb_upscaler_error){0};
         return false;
     }
-    const tb_upscaler *const asked = tb_upscaler_find(renderer, quality->upscaler);
+    const tb_upscaler *const asked = tb_str_equal(quality->upscaler, TB_UPSCALER_AUTOMATIC)
+                                         ? tb_upscaler_start_any(renderer)
+                                         : tb_upscaler_start_named(renderer, quality->upscaler);
     if (asked == NULL)
-    {
-        (void)tb_renderer_upscaler_available(renderer, quality->upscaler,
-                                             &renderer->upscaler_why_not);
-        return false;
-    }
-    if (!tb_upscaler_start(renderer, asked))
     {
         return false;
     }
@@ -448,10 +509,12 @@ void tb_renderer_upscaler_end_frame(tb_renderer *renderer)
     /* What failed is stopped once the GPU has done with what it recorded,
      * and stays refused. */
     const tb_upscaler *const refused = renderer->upscaler_refused;
+    const bool automatic = renderer->upscaler_automatic;
     renderer->upscaler_failed = false;
     (void)tb_rhi_wait_idle(renderer->device);
     tb_renderer_upscaler_stop(renderer);
     renderer->upscaler_refused = refused;
+    renderer->upscaler_automatic = automatic;
     renderer->history_valid = false;
 }
 
