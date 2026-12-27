@@ -40,6 +40,7 @@ struct courtyard_panel
     tb_widget values; /* their times */
     size_t next_preset;
     double since_reading;
+    double latency;  /* of the frames since, summed */
     uint32_t frames; /* since the last reading */
     char text[PANEL_TEXT_CAPACITY];
 };
@@ -296,6 +297,20 @@ static const char *panel_name_shadows(const tb_renderer_quality *quality)
     return quality->shadow_size > 0 ? "cascaded maps" : "none";
 }
 
+/* What shortens the wait from input to its frame. */
+static const char *panel_name_latency(const tb_renderer_latency_status *latency)
+{
+    if (latency->mode == TB_LATENCY_OFF)
+    {
+        return "off";
+    }
+    if (latency->running != NULL)
+    {
+        return latency->running->title;
+    }
+    return "the engine's";
+}
+
 static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
 {
     tb_renderer *const renderer = tb_host_context_renderer(context);
@@ -309,6 +324,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     tb_renderer_quality quality = {0};
     tb_renderer_capabilities capabilities = {0};
     tb_renderer_upscaler_status upscaler = {0};
+    tb_renderer_latency_status latency = {0};
     const char *running = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -318,6 +334,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     tb_renderer_quality_of(renderer, &quality);
     tb_renderer_capabilities_of(renderer, &capabilities);
     tb_renderer_upscaler_status_of(renderer, &upscaler);
+    tb_renderer_latency_status_of(renderer, &latency);
     running = width < output_width ? "the engine's, temporal" : "none; temporal anti-aliasing";
     if (upscaler.running != NULL)
     {
@@ -326,9 +343,11 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     (void)tb_fmt_buffer(
         panel->text, sizeof(panel->text),
         "%.0f frames a second, %.2f ms each\n"
+        "From input to drawn: %.1f ms; low latency: %s\n"
         "Drawn at %u x %u, shown at %u x %u\n"
         "Rays: %s\nShadows: %s; upscaler: %s\n%s, %s%s%s",
-        1.0 / each, each * 1000.0, width, height, output_width, output_height,
+        1.0 / each, each * 1000.0, panel->latency * 1000.0 / (double)panel->frames,
+        panel_name_latency(&latency), width, height, output_width, output_height,
         panel_name_rays(panel, &quality, &capabilities), panel_name_shadows(&quality), running,
         info.adapter, tb_rhi_backend_name(info.backend),
         upscaler.why_not.message[0] != '\0' ? "\nNo DLSS: " : "", upscaler.why_not.message);
@@ -371,14 +390,18 @@ void courtyard_panel_draw(tb_host_context *context, courtyard_panel *panel,
     tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
+    tb_renderer_latency_status latency = {0};
 
     panel->since_reading += time->frame_seconds;
+    tb_renderer_latency_status_of(renderer, &latency);
+    panel->latency += latency.last.complete_seconds;
     panel->frames++;
     if (panel->since_reading >= PANEL_REFRESH_SECONDS)
     {
         panel_read_summary(context, panel);
         panel_read_passes(context, panel);
         panel->since_reading = 0.0;
+        panel->latency = 0.0;
         panel->frames = 0;
     }
     if (!shown)

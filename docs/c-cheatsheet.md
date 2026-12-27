@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3191 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3196 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -731,6 +731,11 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `size_t tb_renderer_upscalers(renderer, upscalers, capacity)`: The upscalers a renderer was given, in the order they came
 - `bool tb_renderer_upscaler_available(renderer, name, error)`: Whether an upscaler could run here, found without starting it
 - `void tb_renderer_upscaler_status_of(renderer, status)`: Which upscaler drew the last frame
+- `bool tb_renderer_add_latency_reducer(tb_renderer *renderer, const tb_latency_reducer *reducer)`: Give a renderer a latency reducer
+- `void tb_renderer_set_latency(tb_renderer *renderer, tb_latency_mode mode)`: Shorten the wait from input to its frame, from the next frame on
+- `tb_latency_mode tb_renderer_latency_from_settings(const struct tb_engine_settings *engine)`: The latency mode the engine's settings describe
+- `void tb_renderer_wait_for_input(tb_renderer *renderer)`: Begin a frame
+- `void tb_renderer_latency_status_of(renderer, status)`: What shortens the wait from input to its frame
 - `void tb_renderer_capabilities_of(renderer, capabilities)`: What the renderer can draw
 - `void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width, uint32_t *height)`: The size the scene renders at, in pixels
 - `void tb_renderer_camera_cut(tb_renderer *renderer)`: Say that the next frame does not follow from the last
@@ -4024,6 +4029,10 @@ Room for the debug check that one thread at a time changes an object, for public
 ## Other headers
 
 Headers that tools/c_cheatsheet.py does not place in a group yet.
+
+### `badger/latency.h`
+
+Low latency: how soon a frame shows the input it was made from.
 
 ### `badger/regex.h`
 

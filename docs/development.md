@@ -91,6 +91,7 @@ The foundation layer so far, one public header per module under
 | `rhi_rays.h` | [Acceleration structures](rhi.md#acceleration-structures): what the GPU traces rays through |
 | `rhi_native.h` | [The graphics API's own objects](rhi.md#the-graphics-apis-own-objects) behind the RHI's handles |
 | `upscaler.h` | [Upscalers](renderer.md#other-upscalers): what makes a frame from a smaller one, a vendor's or a program's own |
+| `latency.h` | [Low latency](renderer.md#low-latency): how soon a frame shows its input, and the vendors' libraries that shorten it |
 | `rhi.h` | [The render hardware interface](rhi.md): one interface to every graphics API, with bindless resources, command lists and submissions |
 | `renderer.h` | [The renderer](renderer.md): frames from a camera, meshes and generated shapes, and debug drawing |
 | `viewport.h` | [The display policy](display.md): an app's design resolution placed on a frame of any size and shape, and the viewport it gives |

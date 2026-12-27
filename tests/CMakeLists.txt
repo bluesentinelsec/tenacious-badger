@@ -401,6 +401,7 @@ set(TB_TEST_CASE_SOURCES
     render/sky_test.c
     render/rays_test.c
     render/upscaler_test.c
+    render/latency_test.c
     rhi/rhi_rays_test.c
     rhi/rhi_test.c
     ui/ui_allocator_test.c
@@ -503,7 +504,8 @@ if(WIN32)
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
         render/rays_d3d12_test.c render/sky_d3d12_test.c
-        render/text_d3d12_test.c render/dlss_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
+        render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)
@@ -595,6 +597,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     # A window's scale changed as its adapter changes it, with Roboto of the test data.
     render/canvas_scale_test.c
     ${TB_FONT_DATA_SOURCE}
+    render/frame_pacer_test.c
     render/light_pack_test.c
     render/missing_shaders_test.c
     render/temporal_test.c

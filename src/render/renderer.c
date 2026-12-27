@@ -665,6 +665,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     /* An upscaler goes with its device, and before the chain it may stand
      * in front of. */
     tb_renderer_upscaler_stop(renderer);
+    tb_renderer_latency_stop(renderer);
     /* Flip-model swap chains require exclusive ownership of their window.
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
@@ -749,6 +750,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
                                 "Renderer recovery requires a reported device loss");
     }
     tb_renderer_upscaler_stop(renderer);
+    tb_renderer_latency_stop(renderer);
     tb_renderer_rays_forget(renderer);
     tb_rhi_swap_chain_destroy(renderer->chain);
     renderer->chain = NULL;
@@ -908,6 +910,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
     {
         (void)tb_rhi_wait_idle(renderer->device);
         tb_renderer_upscaler_destroy(renderer);
+        tb_renderer_latency_stop(renderer);
         tb_render_graph_destroy(renderer->graph);
         tb_renderer_upscale_destroy(renderer);
         tb_renderer_temporal_destroy(renderer);
@@ -1214,10 +1217,11 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     renderer->slot = (renderer->slot + 1) % TB_RENDERER_FRAMES;
     frame = &renderer->frames[renderer->slot];
     /* This slot's uploads were read by the frame two before; wait for it. */
-    if (tb_rhi_wait(renderer->device, frame->submission) != TB_RHI_OK)
+    if (tb_renderer_latency_follow_gpu(renderer, renderer->slot) != TB_RHI_OK)
     {
         return false;
     }
+    tb_renderer_latency_begin_frame(renderer);
     frame->used = 0;
     tb_renderer_motion_begin_frame(renderer);
     tb_renderer_skinning_begin_frame(renderer);
@@ -1946,6 +1950,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     TB_ASSERT_MSG(renderer->in_frame, "a frame ended that was not begun");
     tb_renderer_text_end_frame(renderer);
     renderer->in_frame = false;
+    tb_renderer_latency_mark(renderer, TB_LATENCY_SUBMIT_START);
     tb_renderer_upload_frame(renderer, &recording);
 
     tb_render_graph_begin(renderer->graph);
@@ -1993,7 +1998,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
             tb_render_graph_add_pass(renderer->graph, &pass);
         }
     }
+    tb_renderer_latency_submitting(renderer);
     result = tb_render_graph_execute(renderer->graph, &submission);
+    tb_renderer_latency_submitted(renderer, submission);
     renderer->frames[renderer->slot].submission = submission;
     tb_renderer_temporal_end_frame(renderer, recording.unjittered_clip);
     tb_renderer_upscaler_end_frame(renderer);
@@ -2013,7 +2020,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     {
         return result;
     }
+    tb_renderer_latency_mark(renderer, TB_LATENCY_PRESENT_START);
     result = tb_rhi_swap_chain_present(renderer->chain);
+    tb_renderer_latency_mark(renderer, TB_LATENCY_PRESENT_END);
     return result;
 }
 

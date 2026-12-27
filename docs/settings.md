@@ -317,7 +317,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
 | `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer, to come |
 | `graphics.frame_generation` | boolean | `false` | the renderer, to come |
-| `graphics.low_latency` | `off`, `on`, `boost` | `off` | the renderer, to come |
+| `graphics.low_latency` | `off`, `on`, `boost` | `on` | [the renderer](renderer.md#low-latency): how soon a frame shows its input |
 | `graphics.lighting` | `raster`, `hybrid`, `path_tracing` | `raster` | [the renderer](renderer.md#ray-tracing): `hybrid` traces the effects below; `path_tracing` traces all of them, following light from surface to surface |
 | `graphics.ray_traced_shadows` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the lights' shadows, where `graphics.shadows` is on |
 | `graphics.ray_traced_reflections` | boolean | `true` | the renderer: in `hybrid`, whether rays trace reflections |

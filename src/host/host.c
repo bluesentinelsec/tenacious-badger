@@ -362,6 +362,13 @@ static bool tb_host_on_event(void *user, const tb_window_event *event)
  * Frames.
  * ------------------------------------------------------------------------- */
 
+static void tb_host_on_begin(void *user)
+{
+    const tb_host *const host = user;
+
+    tb_renderer_wait_for_input(host->renderer);
+}
+
 static void tb_host_on_tick(void *user, const tb_game_time *time)
 {
     tb_host *const host = user;
@@ -415,6 +422,7 @@ static void tb_host_apply_settings(tb_host *host)
     tb_renderer_set_anisotropy(host->renderer, tb_engine_settings_anisotropy(engine));
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(host->renderer, &quality);
+    tb_renderer_set_latency(host->renderer, tb_renderer_latency_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);
     if (tb_host_director_scene_shown(host->director) && tb_host_context_whole_window(host->context))
     {
@@ -1087,7 +1095,8 @@ static void tb_host_open_loop(tb_host *host)
                                 .window = host->window,
                                 .settings = host->engine,
                                 .clock = host->options->fixed_clock ? &fixed : NULL,
-                                .callbacks = {.tick = tb_host_on_tick,
+                                .callbacks = {.begin = tb_host_on_begin,
+                                              .tick = tb_host_on_tick,
                                               .frame = tb_host_on_frame,
                                               .event = tb_host_on_event,
                                               .gamepad = tb_host_on_gamepad,

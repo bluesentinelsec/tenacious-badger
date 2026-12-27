@@ -511,6 +511,7 @@ static void tb_app_apply_settings(tb_app *app)
     tb_renderer_set_anisotropy(app->renderer, tb_engine_settings_anisotropy(engine));
     tb_renderer_quality_from_settings(engine, &quality);
     tb_renderer_set_quality(app->renderer, &quality);
+    tb_renderer_set_latency(app->renderer, tb_renderer_latency_from_settings(engine));
     tb_viewport_policy_from_settings(engine, &policy);
     tb_renderer_size(app->renderer, &width, &height);
     policy = tb_viewport_policy_oriented(&policy, app->profile.orientations, width, height);
@@ -614,6 +615,13 @@ void tb_app_draw_frame(tb_app *app, const tb_game_time *time)
 /* ---------------------------------------------------------------------------
  * A window: frames and events.
  * ------------------------------------------------------------------------- */
+
+static void tb_app_on_begin(void *context)
+{
+    const tb_app *const app = context;
+
+    tb_renderer_wait_for_input(app->renderer);
+}
 
 static void tb_app_on_tick(void *context, const tb_game_time *time)
 {
@@ -888,7 +896,8 @@ static void tb_app_open_loop(tb_app *app)
         &(tb_game_loop_options){.system = app->system,
                                 .window = app->window,
                                 .settings = app->engine,
-                                .callbacks = {.tick = tb_app_on_tick,
+                                .callbacks = {.begin = tb_app_on_begin,
+                                              .tick = tb_app_on_tick,
                                               .frame = tb_app_on_frame,
                                               .event = tb_app_on_event,
                                               .confirm_quit = tb_app_on_confirm_quit,

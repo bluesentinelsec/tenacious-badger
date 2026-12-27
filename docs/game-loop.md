@@ -14,7 +14,9 @@ tb_game_loop_destroy(loop);
 
 ## A frame
 
-Each frame does the same five things, in order:
+Each frame does the same five things, in order. Before them comes the `begin`
+callback, where a program may wait: the input is read after it, and so is as
+new as it can be ([low latency](renderer.md#low-latency)).
 
 1. **Events.** The window's events go to the game's `event` callback, then to
    the loop: focus, minimizing, the close button, Escape, and the fullscreen

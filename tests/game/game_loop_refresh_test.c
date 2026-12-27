@@ -354,3 +354,64 @@ TB_TEST(game_loop_refresh, quitting_during_a_drag_stops_its_frames)
     release_loop(&made);
     close_drag(played.state);
 }
+
+/* What a loop waited for did, in order. */
+typedef struct waited
+{
+    int begun;
+    int events;
+    int frames;
+} waited;
+
+static void on_waited_begin(void *context)
+{
+    waited *const order = context;
+
+    order->begun++;
+}
+
+static bool on_waited_event(void *context, const tb_window_event *event)
+{
+    waited *const order = context;
+
+    (void)event;
+    order->events++;
+    TB_TEST_EXPECT_INT(order->begun, >, order->frames);
+    return false;
+}
+
+static void on_waited_frame(void *context, const tb_game_time *time)
+{
+    waited *const order = context;
+
+    (void)time;
+    TB_TEST_EXPECT_INT(order->begun, >, order->frames);
+    order->frames++;
+}
+
+/* Every frame begins once, before its events are read, so that what waits
+ * there keeps the frame's input fresh. The frames of a drag come inside the
+ * step whose events hold it, and each begins too. */
+TB_TEST(game_loop_refresh, a_frame_begins_before_its_events_are_read)
+{
+    game played = {.state = open_drag()};
+    waited order = {0};
+    fixture made = make_loop(&played, "display.frame_limit = 0\n");
+
+    tb_game_loop_destroy(made.loop);
+    made.loop = tb_game_loop_create(&(tb_game_loop_options){.system = played.state->system,
+                                                            .window = played.state->window,
+                                                            .settings = made.engine,
+                                                            .clock = &made.clock,
+                                                            .callbacks = {.begin = on_waited_begin,
+                                                                          .event = on_waited_event,
+                                                                          .frame = on_waited_frame,
+                                                                          .context = &order}});
+    played.state->held_refreshes = 2;
+    TB_TEST_EXPECT(tb_game_loop_step(made.loop));
+    TB_TEST_EXPECT_INT(order.begun, ==, 3);
+    TB_TEST_EXPECT_INT(order.frames, ==, 3);
+    TB_TEST_EXPECT_INT(order.events, >=, 2);
+    release_loop(&made);
+    close_drag(played.state);
+}
