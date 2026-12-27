@@ -614,6 +614,7 @@ frames to settle after a cut.
 | `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
+| `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
 | `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |

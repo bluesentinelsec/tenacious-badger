@@ -1380,6 +1380,7 @@ typedef struct tb_renderer_recording
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
+    tb_render_graph_texture settled;   /* it, or what the last frames had of it: what is copied */
     tb_render_graph_texture behind[2]; /* a copy of it, and of depth, for what lets light through */
     tb_upscale_recording upscale;      /* in the viewport render mode */
 } tb_renderer_recording;
@@ -1861,7 +1862,7 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
 static void tb_renderer_record_scene_behind(const tb_render_graph_pass_context *pass)
 {
     const tb_renderer_recording *const recording = pass->context;
-    const uint32_t indices[2] = {tb_renderer_graph_index(pass, recording->scene),
+    const uint32_t indices[2] = {tb_renderer_graph_index(pass, recording->settled),
                                  tb_renderer_graph_index(pass, recording->depth)};
 
     tb_rhi_cmd_pipeline(pass->list, recording->renderer->scene_behind_pipeline);
@@ -1875,10 +1876,11 @@ static void tb_renderer_add_scene_behind_pass(tb_renderer *renderer,
     tb_render_graph_pass pass = {
         .name = "scene behind", .execute = tb_renderer_record_scene_behind, .context = recording};
 
+    recording->settled = tb_renderer_rays_settle(renderer, &recording->rays, recording->scene);
     recording->behind[0] = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "light behind");
     recording->behind[1] = tb_renderer_target(renderer, TB_RENDERER_BEHIND_FORMAT, "depth behind");
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
+        (tb_render_graph_access){.texture = recording->settled, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[1] =
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;

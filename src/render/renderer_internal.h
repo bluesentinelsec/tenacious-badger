@@ -1000,6 +1000,12 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
  * `output` is what the lighting pass reads. `recording` lives until the
  * graph is executed. */
 void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording);
+
+/* The lit scene for what lets light through to show: `scene` itself, or, where
+ * an upscaler denoises only after that is drawn, a texture of it gathered over
+ * the frames before, by a pass this adds. After tb_renderer_rays_record(). */
+tb_render_graph_texture tb_renderer_rays_settle(tb_renderer *renderer, tb_ray_recording *recording,
+                                                tb_render_graph_texture scene);
 void tb_renderer_rays_end_frame(tb_renderer *renderer);
 
 /* The canvas's samplers, image and pipeline (canvas.c). */

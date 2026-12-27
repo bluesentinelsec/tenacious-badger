@@ -148,6 +148,7 @@ static void tb_rays_destroy_histories(tb_renderer *renderer)
     {
         tb_rays_destroy_history(renderer, &rays->signals[effect]);
     }
+    tb_rays_destroy_history(renderer, &rays->behind);
     rays->history_width = 0;
     rays->history_height = 0;
     rays->history_effects = 0;
@@ -470,29 +471,36 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
 static void tb_rays_size_histories(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
-    tb_ray_history *histories[TB_RAY_EFFECT_COUNT + 1u] = {&rays->geometry};
+    tb_ray_history *histories[TB_RAY_EFFECT_COUNT + 2u] = {&rays->geometry};
+    /* An upscaler that denoises keeps what it needs of the frames before. */
+    const uint32_t kept = (renderer->reconstructing ? 0u : rays->effects) |
+                          (rays->settles_behind ? 1u << TB_RAY_SIGNAL_BEHIND : 0u);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     size_t count = 1;
 
-    if (renderer->reconstructing)
+    if (kept == 0)
     {
-        /* The upscaler keeps what it needs of the frames before. */
         tb_rays_destroy_histories(renderer);
         return;
     }
     if (rays->history_width == renderer->render_width &&
-        rays->history_height == renderer->render_height && rays->history_effects == rays->effects)
+        rays->history_height == renderer->render_height && rays->history_effects == kept)
     {
         return;
     }
     tb_rays_destroy_histories(renderer);
     for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
-        if ((rays->effects & (1u << effect)) != 0)
+        if ((kept & (1u << effect)) != 0)
         {
             histories[count] = &rays->signals[effect];
             count++;
         }
+    }
+    if (rays->settles_behind)
+    {
+        histories[count] = &rays->behind;
+        count++;
     }
     for (size_t index = 0; index < count * 2u; index++)
     {
@@ -510,7 +518,7 @@ static void tb_rays_size_histories(tb_renderer *renderer)
     }
     rays->history_width = renderer->render_width;
     rays->history_height = renderer->render_height;
-    rays->history_effects = rays->effects;
+    rays->history_effects = kept;
 }
 
 /* The radians a pixel spans, down the middle of the view; for an
@@ -539,6 +547,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
 
     recording->renderer = renderer;
     recording->constants = UINT64_MAX;
+    rays->settles_behind = false;
     rays->effects = (quality->ray_shadows ? 1u << TB_RAY_SHADOWS : 0u) |
                     (quality->ray_reflections ? 1u << TB_RAY_REFLECTIONS : 0u) |
                     (quality->ray_bounce ? 1u << TB_RAY_BOUNCE : 0u);
@@ -573,6 +582,7 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
                                                     .instance_offset = instances,
                                                     .instance_count = (uint32_t)count,
                                                     .scratch = rays->scratch};
+    rays->settles_behind = renderer->reconstructing && renderer->transmissive_count > 0;
     tb_rays_size_histories(renderer);
     constants.to_previous = renderer->previous_clip;
     constants.scene[0] = tb_rhi_acceleration_index(renderer->device, rays->scene);
@@ -848,7 +858,7 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
         return; /* no lights to trace to, and nothing is lit */
     }
 
-    if (!renderer->reconstructing)
+    if (!renderer->reconstructing || rays->settles_behind)
     {
         tb_rays_record_geometry(renderer, recording);
     }
@@ -861,11 +871,49 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
     }
 }
 
+static void tb_rays_execute_settle(const tb_render_graph_pass_context *pass)
+{
+    const tb_ray_recording *const recording = pass->context;
+    tb_ray_indices indices = tb_rays_shared(recording, pass);
+
+    indices.signal = TB_RAY_SIGNAL_BEHIND;
+    indices.geometry = tb_rays_index(recording, pass, recording->geometry);
+    indices.input = tb_rays_index(recording, pass, recording->lit);
+    indices.history = tb_rays_index(recording, pass, recording->behind_before);
+    indices.output = tb_rays_storage(recording, pass, recording->behind);
+    tb_rays_dispatch(recording, pass->list, TB_RAY_PIPELINE_ACCUMULATE, &indices);
+}
+
+tb_render_graph_texture tb_renderer_rays_settle(tb_renderer *renderer, tb_ray_recording *recording,
+                                                tb_render_graph_texture scene)
+{
+    tb_rays *const rays = &renderer->rays;
+    tb_render_graph_pass pass = {
+        .name = "settle behind", .execute = tb_rays_execute_settle, .context = recording};
+
+    if (!rays->settles_behind)
+    {
+        return scene;
+    }
+    recording->lit = scene;
+    recording->behind_before =
+        tb_rays_import(renderer, &rays->behind, 1u - rays->history_written, "light behind before");
+    recording->behind =
+        tb_rays_import(renderer, &rays->behind, rays->history_written, "light behind now");
+    tb_rays_read_gbuffer(recording, &pass);
+    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->lit, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->behind_before, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, recording->behind, TB_RHI_STATE_STORAGE);
+    tb_render_graph_add_pass(renderer->graph, &pass);
+    return recording->behind;
+}
+
 void tb_renderer_rays_end_frame(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
 
-    rays->history_valid = rays->effects != 0 && !renderer->reconstructing;
+    rays->history_valid = rays->effects != 0 && (!renderer->reconstructing || rays->settles_behind);
     rays->history_written = 1u - rays->history_written;
     rays->frame++;
     rays->effects = 0;

@@ -254,3 +254,48 @@ TB_TEST(rays, an_upscaler_that_denoises_stands_in_for_the_denoisers)
     }
     close_yard(&opened);
 }
+
+/* Where an upscaler denoises after glass is drawn, the lit scene is settled over
+ * frames for the glass to show, and only while there is glass. */
+TB_TEST(rays, what_is_behind_glass_is_settled_before_an_upscaler_denoises)
+{
+    static const tb_upscaler denoiser = {.name = "denoiser",
+                                         .title = "Denoiser",
+                                         .version = 1,
+                                         .available = denoiser_available,
+                                         .create = denoiser_create,
+                                         .destroy = denoiser_destroy,
+                                         .render_size = denoiser_render_size,
+                                         .denoises = denoiser_denoises,
+                                         .record = denoiser_record};
+    static yard opened;
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    tb_material *solid = NULL;
+    tb_material *glass = NULL;
+
+    open_yard(&opened);
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, &denoiser));
+    desc.transmission = 1.0f;
+    glass = tb_material_create(opened.renderer, &desc);
+    solid = opened.solid;
+    quality.upscaler = "denoiser";
+    quality.ray_shadows = true;
+    for (unsigned step = 0; step < 6u; step++)
+    {
+        const bool seen = step % 3u != 0;
+        const bool denoises = step < 3u;
+        TB_TEST_CONTEXT("step %u", step);
+        quality.ray_reconstruction = denoises;
+        tb_renderer_set_quality(opened.renderer, &quality);
+        opened.solid = seen ? glass : solid;
+        draw_things(&opened, 2, 3);
+        TB_TEST_EXPECT(recorded(&opened, "scene behind") == seen);
+        TB_TEST_EXPECT(recorded(&opened, "settle behind") == (seen && denoises));
+        TB_TEST_EXPECT(recorded(&opened, "ray history") == (seen || !denoises));
+        TB_TEST_EXPECT(recorded(&opened, "denoise shadows") == !denoises);
+    }
+    opened.solid = solid;
+    tb_material_destroy(opened.renderer, glass);
+    close_yard(&opened);
+}

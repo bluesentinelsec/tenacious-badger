@@ -24,6 +24,9 @@ typedef enum tb_ray_effect
 
 /* The lights whose shadows are traced: one a channel of a texture. */
 #define TB_RAY_SHADOW_CHANNELS 4u
+/* The denoisers' number for the lit scene behind glass, the shaders'
+ * SIGNAL_BEHIND, past any effect's. */
+#define TB_RAY_SIGNAL_BEHIND 7u
 /* Above the effects' bits: reflections and bounced light follow paths. */
 #define TB_RAY_PATHS (1u << TB_RAY_EFFECT_COUNT)
 
@@ -94,9 +97,11 @@ typedef struct tb_rays
     /* The denoisers' histories, of a size and of some effects. */
     tb_ray_history geometry;
     tb_ray_history signals[TB_RAY_EFFECT_COUNT];
+    tb_ray_history behind; /* the lit scene, where glass shows it before it is denoised */
+    bool settles_behind;   /* this frame keeps it */
     uint32_t history_width;
     uint32_t history_height;
-    uint32_t history_effects;
+    uint32_t history_effects; /* those with a history, and a bit past them for `behind` */
     uint32_t history_written; /* which of each two this frame writes */
     bool history_valid;       /* the other holds the last frame */
     tb_vec2 previous_jitter;  /* in pixels */
@@ -130,6 +135,10 @@ typedef struct tb_ray_recording
     tb_render_graph_texture geometry;
     tb_render_graph_texture geometry_before;
     tb_ray_signal signals[TB_RAY_EFFECT_COUNT];
+    /* The lit scene as traced, as settled in the last frame, and in this. */
+    tb_render_graph_texture lit;
+    tb_render_graph_texture behind_before;
+    tb_render_graph_texture behind;
 } tb_ray_recording;
 
 #endif
