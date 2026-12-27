@@ -20,6 +20,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/mesh_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/quality.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_graph.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resolution_pacer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/motion.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/render_model.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/renderer.c"

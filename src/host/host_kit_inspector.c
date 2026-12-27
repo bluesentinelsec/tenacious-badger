@@ -482,9 +482,11 @@ static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
     {
         tb_ui_text_wrapped(ui, capabilities.reason);
     }
-    (void)tb_fmt_buffer(line, sizeof(line), "%ux%u (%.0f%%)", width, height,
+    (void)tb_fmt_buffer(line, sizeof(line), "%ux%u (%.0f%% asked)", width, height,
                         (double)quality.render_scale * 100.0);
     tb_ui_value(ui, "Render size", line);
+    (void)tb_fmt_buffer(line, sizeof(line), "%.0f a second", (double)quality.target_frame_rate);
+    tb_ui_value(ui, "Dynamic resolution", quality.target_frame_rate > 0.0f ? line : "off");
     tb_ui_value(ui, "Temporal AA", quality.temporal_aa ? "on" : "off");
     (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.max_lights);
     tb_ui_value(ui, "Lights at most", line);

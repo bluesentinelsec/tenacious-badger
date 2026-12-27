@@ -75,11 +75,12 @@
  * one such number: a program compares it with tb_runtime_abi(), and a
  * native module's descriptor carries it (badger/module.h).
  *
- * 3 since a module's host lends Ruby's native libraries; 2 since it lent
- * the data model, the scenes and the commands, and a module's `unload` may
- * refuse.
+ * 4 since structures of the renderer, the engine's settings, materials and
+ * animations gained fields; 3 since a module's host lends Ruby's native
+ * libraries; 2 since it lent the data model, the scenes and the commands,
+ * and a module's `unload` may refuse.
  */
-#define TB_ABI_VERSION 3u
+#define TB_ABI_VERSION 4u
 
 /** @brief Three numbers of a version and an ABI version: of the headers a
  * program was built with (#TB_RUNTIME_VERSION_BUILT), or of the library it

@@ -122,13 +122,14 @@ static void draw_frames(const screen *opened, int count, bool hold)
 }
 
 /* NVIDIA makes frames for the window in front alone. */
-static void skip_if_behind(const screen *opened)
+static void skip_if_behind(screen *opened)
 {
     tb_window_native native = {0};
 
     tb_window_native_of(opened->window, &native);
     if (GetForegroundWindow() != (HWND)native.window)
     {
+        close_screen(opened);
         TB_TEST_SKIP("another window is in front");
     }
 }
@@ -186,7 +187,7 @@ static void open_screen(screen *opened, bool with_reflex)
 }
 
 /* Draw frames, and find how many were shown for each hundred rendered. */
-static int shown_of_hundred(const screen *opened, int count, bool hold)
+static int shown_of_hundred(screen *opened, int count, bool hold)
 {
     const tb_renderer_generation_status before = status_of(opened->renderer);
 

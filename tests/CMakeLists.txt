@@ -607,6 +607,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/canvas_scale_test.c
     ${TB_FONT_DATA_SOURCE}
     render/frame_pacer_test.c
+    render/resolution_pacer_test.c
     render/hdr_output_test.c
     render/light_pack_test.c
     render/missing_shaders_test.c

@@ -1502,3 +1502,13 @@ The Vulkan backend times the GPU, as D3D12's does: it has
 where temporal anti-aliasing or an upscaler softened it. It is half by default for
 a program that draws by the engine's settings, and 0 in
 `TB_RENDERER_QUALITY_INIT`.
+
+`graphics.dynamic_resolution` holds a frame rate by drawing the scene smaller
+while the GPU is too slow for it, by `tb_renderer_quality::target_frame_rate` and
+`lowest_render_scale` ([dynamic resolution](renderer.md#resolution-and-anti-aliasing)).
+It works on D3D12 and Vulkan, which time the GPU, and
+`tb_renderer_capabilities::dynamic_resolution` says whether it can.
+
+`TB_ABI_VERSION` is 4, so rebuild modules and programs that link the shared
+library: structures of the renderer, the engine's settings, materials and
+animations have new fields. A module built for 3 is refused, with the reason.
