@@ -24,6 +24,10 @@ static void tb_vk_list_free(vk_device *device, vk_list *list)
     {
         device->api.vkDestroyDescriptorPool(device->device, list->constants[i], NULL);
     }
+    if (list->timestamps != VK_NULL_HANDLE)
+    {
+        device->api.vkDestroyQueryPool(device->device, list->timestamps, NULL);
+    }
     if (list->pool != VK_NULL_HANDLE)
     {
         device->api.vkDestroyCommandPool(device->device, list->pool, NULL);
@@ -77,6 +81,14 @@ static vk_list *tb_vk_list_make(vk_device *device)
     if (result == VK_SUCCESS)
     {
         result = tb_vk_add_pool(device, list);
+    }
+    if (result == VK_SUCCESS && device->timestamps)
+    {
+        VkQueryPoolCreateInfo queries = {0};
+        queries.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+        queries.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        queries.queryCount = TB_RHI_LIST_TIMESTAMPS;
+        result = device->api.vkCreateQueryPool(device->device, &queries, NULL, &list->timestamps);
     }
     /* coverage-off: only a driver that refuses a call it takes on every device tested reaches this
      */
@@ -154,6 +166,12 @@ void *tb_vk_list_begin(void *state)
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     (void)device->api.vkBeginCommandBuffer(list->buffer, &begin);
+    list->stamp_count = 0;
+    if (list->timestamps != VK_NULL_HANDLE)
+    {
+        /* Here, since a pass may hold the first timestamp and cannot reset. */
+        device->api.vkCmdResetQueryPool(list->buffer, list->timestamps, 0, TB_RHI_LIST_TIMESTAMPS);
+    }
     const uint32_t points[] = {VK_PIPELINE_BIND_POINT_GRAPHICS, VK_PIPELINE_BIND_POINT_COMPUTE};
     for (size_t i = 0; i < sizeof(points) / sizeof(points[0]); i++)
     {
@@ -542,6 +560,38 @@ void tb_vk_cmd_copy_texture_to_buffer(void *object, const tb_rhi_texture_copy_re
     list->device->api.vkCmdCopyImageToBuffer(
         list->buffer, ((const vk_texture *)copy->texture.object)->image, VK_IMAGE_LAYOUT_GENERAL,
         ((const vk_buffer *)copy->buffer)->buffer, 1, &region);
+}
+
+void tb_vk_cmd_timestamp(void *object, void *dest, uint64_t dest_offset)
+{
+    vk_list *const list = object;
+    list->device->api.vkCmdWriteTimestamp2(list->buffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                           list->timestamps, list->stamp_count);
+    list->stamped[list->stamp_count].dest = ((const vk_buffer *)dest)->buffer;
+    list->stamped[list->stamp_count].offset = dest_offset;
+    list->stamp_count++;
+}
+
+/* Together where they lie together. */
+void tb_vk_resolve_timestamps(const vk_list *list)
+{
+    uint32_t first = 0;
+    while (first < list->stamp_count)
+    {
+        uint32_t count = 1;
+        while (first + count < list->stamp_count &&
+               list->stamped[first + count].dest == list->stamped[first].dest &&
+               list->stamped[first + count].offset ==
+                   list->stamped[first].offset + count * sizeof(uint64_t))
+        {
+            count++;
+        }
+        list->device->api.vkCmdCopyQueryPoolResults(
+            list->buffer, list->timestamps, first, count, list->stamped[first].dest,
+            list->stamped[first].offset, sizeof(uint64_t),
+            VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+        first += count;
+    }
 }
 
 void tb_vk_cmd_begin_marker(void *object, const char *name)

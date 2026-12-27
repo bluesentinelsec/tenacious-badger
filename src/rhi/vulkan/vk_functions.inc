@@ -127,6 +127,14 @@ TB_VK_PROC(VkResult, vkCreateFence, (VkDevice, const VkFenceCreateInfo *, const 
 TB_VK_PROC(void, vkDestroyFence, (VkDevice, VkFence, const void *))
 TB_VK_PROC(VkResult, vkWaitForFences, (VkDevice, uint32_t, const VkFence *, VkBool32, uint64_t))
 TB_VK_PROC(VkResult, vkResetFences, (VkDevice, uint32_t, const VkFence *))
+TB_VK_PROC(VkResult, vkCreateQueryPool,
+           (VkDevice, const VkQueryPoolCreateInfo *, const void *, VkQueryPool *))
+TB_VK_PROC(void, vkDestroyQueryPool, (VkDevice, VkQueryPool, const void *))
+TB_VK_PROC(void, vkCmdResetQueryPool, (VkCommandBuffer, VkQueryPool, uint32_t, uint32_t))
+TB_VK_PROC(void, vkCmdWriteTimestamp2, (VkCommandBuffer, VkFlags64, VkQueryPool, uint32_t))
+TB_VK_PROC(void, vkCmdCopyQueryPoolResults,
+           (VkCommandBuffer, VkQueryPool, uint32_t, uint32_t, VkBuffer, VkDeviceSize, VkDeviceSize,
+            VkFlags))
 TB_VK_PROC(void, vkCmdPipelineBarrier2, (VkCommandBuffer, const VkDependencyInfo *))
 TB_VK_PROC(void, vkCmdBeginRendering, (VkCommandBuffer, const VkRenderingInfo *))
 TB_VK_PROC(void, vkCmdEndRendering, (VkCommandBuffer))
