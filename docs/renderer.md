@@ -250,9 +250,11 @@ tb_material *const shield = tb_material_create(renderer, &desc);
   the far faces are drawn before the near ones, which is right for any mesh
   that is convex.
 - **Lit as a solid surface is**, by every light, the sun's shadow map and the
-  sky. Only the sun's shadow falls on it: rays are traced from solid surfaces,
-  so in the [hybrid mode](#ray-tracing) it takes the shadow map's, which is
-  then drawn beside the rays', and the sky's light and reflections.
+  sky. In the [hybrid mode](#ray-tracing) each of its pixels traces rays of its
+  own: one to what it reflects, where `ray_reflections` is on, and one to every
+  light that casts shadows, where `ray_shadows` is. No denoiser follows them, so
+  its shadows have hard edges, and a rough surface's reflection some noise. Its
+  ambient light is the sky's: `ray_bounce` is for solid surfaces.
 - **It casts no shadow, and rays do not find it**: it does not show in what they
   reflect (#813).
 - **Followed by its own motion** where it covers half of what is behind it or
@@ -606,7 +608,7 @@ as is the scene's. A material's alpha cutoff is asked for at each triangle.
 Custom draws, debug lines and the canvas are not met, and in the
 hybrid mode a mirror in a mirror shows the sky (#813).
 
-Each effect traces one ray a pixel, and a denoiser makes a picture of it: what
+Each effect traces one ray a pixel of the solid surfaces, and a denoiser makes a picture of it: what
 the last frames found is followed by the motion of each pixel and kept where
 the surface is the same, then filtered with its neighbors, more widely each
 time, across what has the same normal and depth. An upscaler that denoises
@@ -628,7 +630,7 @@ frames to settle after a cut.
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
-| `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map; lights and constants from the frame's uploads |
+| `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map, or the scene that rays meet; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
 | `debug lines` | the swap chain's image | depth |

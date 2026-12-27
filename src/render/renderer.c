@@ -629,8 +629,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->material_pipeline,
                                        &renderer->two_sided_pipeline,
                                        &renderer->masked_pipeline,
-                                       &renderer->transparent_front_pipeline,
-                                       &renderer->transparent_back_pipeline,
+                                       &renderer->transparent_pipelines[0],
+                                       &renderer->transparent_pipelines[1],
                                        &renderer->scene_behind_pipeline,
                                        &renderer->sky_pipeline,
                                        &renderer->lighting_pipeline,
@@ -1676,7 +1676,16 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
     const size_t count = tb_renderer_transparent_sort(renderer, order);
     tb_transparent_constants shared = {.world_to_clip = recording->clip,
                                        .frame = renderer->jitter_frame % TB_TRANSPARENT_TURNS};
+    const bool traced = renderer->rays.effects != 0;
+    const tb_rhi_pipeline *const pipelines =
+        traced ? renderer->rays.seen_through : renderer->transparent_pipelines;
 
+    if (traced)
+    {
+        memcpy(shared.scene, recording->rays.scene, sizeof(shared.scene));
+        shared.scene[2] = shared.frame;
+        shared.cone = recording->rays.cone;
+    }
     if (recording->shadows.side != 0)
     {
         shared.shadows = tb_renderer_graph_index(pass, recording->shadows.map);
@@ -1690,10 +1699,8 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
     {
         const tb_renderer_draw *const draw = &renderer->draws[order[index].draw];
         const bool mirrored = tb_transform_mirrors(&draw->transform);
-        const tb_rhi_pipeline toward =
-            mirrored ? renderer->transparent_back_pipeline : renderer->transparent_front_pipeline;
-        const tb_rhi_pipeline away =
-            mirrored ? renderer->transparent_front_pipeline : renderer->transparent_back_pipeline;
+        const tb_rhi_pipeline toward = pipelines[mirrored ? 1 : 0];
+        const tb_rhi_pipeline away = pipelines[mirrored ? 0 : 1];
         if (draw->constants == UINT64_MAX)
         {
             continue; /* the frame's uploads ran out */
