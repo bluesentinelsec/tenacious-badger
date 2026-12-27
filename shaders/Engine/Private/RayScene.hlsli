@@ -2,7 +2,18 @@
 // the surface at a hit, and the light that leaves it.
 #ifndef TB_RAY_SCENE_HLSLI
 #define TB_RAY_SCENE_HLSLI
+// A shader that has the scene's constants elsewhere than in RayConstants says
+// where, as TRACING_SCENE and TRACING_CONE, before it includes this.
+#ifdef TRACING_SCENE
+#include "Lighting.hlsli"
+#else
 #include "RayCommon.hlsli"
+#define TRACING_SCENE Tracing.Scene
+#define TRACING_CONE Tracing.Cone
+#endif
+// The most light a ray brings, so that one ray in many that finds a lamp
+// does not leave a spot.
+#define MOST_LIGHT 8.0
 // Bytes of an instance's record, and of a vertex.
 #define INSTANCE_BYTES 96
 #define VERTEX_BYTES 32
@@ -19,7 +30,7 @@ struct Instance
 Instance ReadInstance(uint id)
 {
     ByteAddressBuffer uploads = ResourceDescriptorHeap[Lighting.Lights.x];
-    const uint at = Tracing.Scene.y + id * INSTANCE_BYTES;
+    const uint at = TRACING_SCENE.y + id * INSTANCE_BYTES;
     const uint4 where = uploads.Load4(at);
     const uint4 maps = uploads.Load4(at + 16);
     Instance instance;
@@ -77,7 +88,7 @@ float3 Above(float3 world, float3 normal)
 }
 bool Blocked(float3 origin, float3 direction, float farthest)
 {
-    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[Tracing.Scene.x];
+    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[TRACING_SCENE.x];
     RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> query;
     query.TraceRayInline(scene, RAY_FLAG_NONE, 0xFF, MakeRay(origin, direction, farthest));
     while (query.Proceed())
@@ -104,7 +115,7 @@ float2 Random(uint2 pixel, uint use)
     const uint first = Hash(pixel.x + Hash(pixel.y + Hash(use)));
     const uint second = Hash(first);
     const float2 start = float2((float)(first >> 8), (float)(second >> 8)) / 16777216.0;
-    return frac(start + (float)(Tracing.Scene.z & 1023) * float2(0.7548776662, 0.5698402910));
+    return frac(start + (float)(TRACING_SCENE.z & 1023) * float2(0.7548776662, 0.5698402910));
 }
 // A direction given about +Z, turned to be about an axis (Duff et al.,
 // "Building an Orthonormal Basis, Revisited", 2017).
@@ -144,9 +155,9 @@ struct Hit
 // ray widens by, which choose the levels of the textures it reads.
 Hit Trace(float3 origin, float3 direction, float spread)
 {
-    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[Tracing.Scene.x];
+    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[TRACING_SCENE.x];
     RayQuery<RAY_FLAG_NONE> query;
-    query.TraceRayInline(scene, RAY_FLAG_NONE, 0xFF, MakeRay(origin, direction, Tracing.Cone.y));
+    query.TraceRayInline(scene, RAY_FLAG_NONE, 0xFF, MakeRay(origin, direction, TRACING_CONE.y));
     while (query.Proceed())
     {
         if (IsThere(query.CandidateInstanceID(), query.CandidatePrimitiveIndex(),
@@ -157,8 +168,8 @@ Hit Trace(float3 origin, float3 direction, float spread)
     }
     Hit hit;
     hit.Any = query.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
-    hit.Distance = Tracing.Cone.y;
-    hit.World = origin + direction * Tracing.Cone.y;
+    hit.Distance = TRACING_CONE.y;
+    hit.World = origin + direction * TRACING_CONE.y;
     hit.Normal = -direction;
     hit.BaseColor = float3(0, 0, 0);
     hit.Emissive = float3(0, 0, 0);
@@ -224,7 +235,7 @@ Hit Trace(float3 origin, float3 direction, float spread)
 // How far a ray to a light goes before it is at the light.
 float ReachOfLight(LightAt light)
 {
-    return light.Distance < 1e5 ? max(light.Distance - light.Size, 0.0) : Tracing.Cone.y;
+    return light.Distance < 1e5 ? max(light.Distance - light.Size, 0.0) : TRACING_CONE.y;
 }
 // What every light gives of a hit, each that has a channel followed to its
 // middle.
@@ -316,5 +327,62 @@ float3 OneLightOn(Hit hit, float random)
 {
     const ChosenLight light = ChooseLight(hit, random);
     return light.Radiance * (saturate(dot(hit.Normal, light.ToLight)) * light.Times / PI);
+}
+// The light that leaves a hit against the ray that found it: every light's, and
+// of the sky's what a surface with nothing about it would get.
+float3 LightLeaving(Hit hit, float3 direction)
+{
+    if (!hit.Lit)
+    {
+        return hit.BaseColor;
+    }
+    const float3 specular = lerp(float3(0.04, 0.04, 0.04), hit.BaseColor, hit.Metallic);
+    const float n_dot_v = saturate(abs(dot(hit.Normal, direction)) + 1e-5);
+    float3 light = LightsOn(hit, -direction) + hit.Emissive;
+    light += SkyLight(hit.Normal, 1.0) * hit.BaseColor * (1.0 - hit.Metallic);
+    light += SkyLight(reflect(direction, hit.Normal), hit.Roughness) *
+             EnvironmentBRDF(specular, hit.Roughness, n_dot_v);
+    return light;
+}
+float3 Bounded(float3 light)
+{
+    const float most = max(light.r, max(light.g, light.b));
+    return most > MOST_LIGHT ? light * (MOST_LIGHT / most) : light;
+}
+// The normal of a microfacet that is seen, in the frame of the surface's.
+float3 SeenNormal(float3 view, float a, float2 random)
+{
+    const float3 stretched = normalize(float3(a * view.x, a * view.y, view.z));
+    const float size2 = dot(stretched.xy, stretched.xy);
+    float3 across = float3(1, 0, 0);
+    if (size2 > 1e-9)
+    {
+        across = float3(-stretched.y, stretched.x, 0) * rsqrt(size2);
+    }
+    const float3 along = cross(stretched, across);
+    const float2 disk = OnDisk(random);
+    const float part = 0.5 * (1.0 + stretched.z);
+    const float down = (1.0 - part) * sqrt(saturate(1.0 - disk.x * disk.x)) + part * disk.y;
+    const float3 normal = across * disk.x + along * down +
+                          stretched * sqrt(saturate(1.0 - disk.x * disk.x - down * down));
+    return normalize(float3(a * normal.x, a * normal.y, max(normal.z, 1e-6)));
+}
+// The way a surface reflects a view, of those its roughness spreads it to.
+float3 Reflected(float3 view, float3 normal, float roughness, float2 random)
+{
+    const float a = roughness * roughness;
+    const float3 direction = reflect(-view, normal);
+    if (a <= 0.003)
+    {
+        return direction;
+    }
+    const float3 across = AroundAxis(float3(1, 0, 0), normal);
+    const float3 along = AroundAxis(float3(0, 1, 0), normal);
+    const float3 seen_from =
+        float3(dot(view, across), dot(view, along), max(dot(view, normal), 1e-4));
+    const float3 facet = SeenNormal(seen_from, a, random);
+    const float3 turned = normalize(across * facet.x + along * facet.y + normal * facet.z);
+    const float3 chosen = reflect(-view, turned);
+    return dot(chosen, normal) > 0.0 ? chosen : direction;
 }
 #endif

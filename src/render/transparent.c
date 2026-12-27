@@ -43,7 +43,8 @@ size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_
  * The renderer's part.
  * ------------------------------------------------------------------------- */
 
-tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error)
+tb_rhi_result tb_renderer_transparent_pipelines(tb_renderer *renderer, const char *path,
+                                                tb_rhi_pipeline pipelines[2], tb_rhi_error *error)
 {
     const tb_rhi_blend blend = {.enabled = true,
                                 .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
@@ -53,10 +54,6 @@ tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error
     tb_rhi_graphics_pipeline_desc desc = {0};
     tb_rhi_result result = TB_RHI_OK;
 
-    if (!renderer->deferred)
-    {
-        return TB_RHI_OK;
-    }
     tb_material_vertex_layout(&desc);
     desc.depth_test = true;
     desc.depth_compare = TB_RHI_COMPARE_GREATER;
@@ -70,21 +67,31 @@ tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error
     desc.blend[2] = blend;
     desc.cull = TB_RHI_CULL_BACK;
     desc.name = "transparent, near faces";
-    result = tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
-                                  &renderer->transparent_front_pipeline, error);
+    result = tb_renderer_pipeline(renderer, path, NULL, &desc, &pipelines[0], error);
     if (result != TB_RHI_OK)
     {
         return result;
     }
     desc.cull = TB_RHI_CULL_FRONT;
     desc.name = "transparent, far faces";
-    result = tb_renderer_pipeline(renderer, "/Engine/Private/Transparent.hlsl", NULL, &desc,
-                                  &renderer->transparent_back_pipeline, error);
+    return tb_renderer_pipeline(renderer, path, NULL, &desc, &pipelines[1], error);
+}
+
+tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error)
+{
+    tb_rhi_graphics_pipeline_desc desc = {.name = "scene behind", .color_count = 2};
+    tb_rhi_result result = TB_RHI_OK;
+
+    if (!renderer->deferred)
+    {
+        return TB_RHI_OK;
+    }
+    result = tb_renderer_transparent_pipelines(renderer, "/Engine/Private/Transparent.hlsl",
+                                               renderer->transparent_pipelines, error);
     if (result != TB_RHI_OK)
     {
         return result;
     }
-    desc = (tb_rhi_graphics_pipeline_desc){.name = "scene behind", .color_count = 2};
     desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
     desc.colors[1] = TB_RENDERER_BEHIND_FORMAT;
     return tb_renderer_pipeline(renderer, "/Engine/Private/SceneBehind.hlsl", NULL, &desc,
@@ -93,7 +100,7 @@ tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error
 
 void tb_renderer_transparent_destroy(tb_renderer *renderer)
 {
-    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_front_pipeline);
-    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_back_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_pipelines[0]);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->transparent_pipelines[1]);
     tb_rhi_pipeline_destroy(renderer->device, renderer->scene_behind_pipeline);
 }

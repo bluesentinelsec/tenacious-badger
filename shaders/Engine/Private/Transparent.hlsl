@@ -20,18 +20,27 @@
 // surface is left out. What the light has gone through takes its color, by
 // Beer's law. The model is glTF's: KHR_materials_transmission, _ior, _volume.
 //
-// Rays are traced from the solid surfaces of the G-buffer alone, so none of
-// what they found is for this one.
+// The passes of ray tracing trace from the solid surfaces of the G-buffer alone,
+// so none of what they found is for this one. TransparentTraced.hlsl is this
+// shader where rays can be: each pixel follows its own, to what it reflects and
+// to the lights that cast shadows. No denoiser smooths them, so shadows are
+// hard, and a reflection scatters only as much as its roughness.
 #define LIGHTING_REGISTER b2
 #define SKY_SAMPLER Draw.Textures.w
 #include "Material.hlsli"
 struct TransparentConstants
 {
     float4x4 WorldToClip; uint Shadows; uint LightBehind; uint DepthBehind; uint Frame;
+    uint4 Scene; float4 Cone; // RayConstants', where rays are traced
 };
 ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define SUN_SHADOW_MAP Inputs.Shadows
 #include "SunShadow.hlsli"
+#ifdef TRANSPARENT_TRACED
+#define TRACING_SCENE Inputs.Scene
+#define TRACING_CONE Inputs.Cone
+#include "RayScene.hlsli"
+#endif
 struct Blended
 {
     float4 Color : SV_Target0;
@@ -142,6 +151,52 @@ float3 Transmitted(SurfaceAt at, float4 position, float3 world, float3 view)
     }
     return light;
 }
+// How much of a light reaches a surface.
+float Reaches(LightAt light, float3 world, float3 normal, ByteAddressBuffer lights)
+{
+    if (dot(normal, light.ToLight) <= 0.0)
+    {
+        return 1.0;
+    }
+#ifdef TRANSPARENT_TRACED
+    if ((Lighting.Lights.w & LIGHTING_RAY_SHADOWS) != 0)
+    {
+        return light.Channel != 0 &&
+               Blocked(Above(world, normal), light.ToLight, ReachOfLight(light)) ? 0.0 : 1.0;
+    }
+#endif
+    if (light.Mapped && Lighting.Shadows.x != 0)
+    {
+        return SunVisible(world, normal, lights);
+    }
+    return 1.0;
+}
+// The light from where a surface reflects, less how much it reflects.
+float3 Mirrored(SurfaceAt at, float4 position, float3 world, float3 view, float3 ambient)
+{
+    const float roughness = max(at.Roughness, 0.02);
+    float3 sky = ambient;
+    if ((Lighting.Lights.w & LIGHTING_REFLECTS_SKY) != 0)
+    {
+        sky = SkyLight(reflect(-view, at.Normal), roughness);
+    }
+#ifdef TRANSPARENT_TRACED
+    const float traced = 1.0 - smoothstep(RAY_FADES_FROM, RAY_ROUGHEST, roughness);
+    if ((Lighting.Lights.w & LIGHTING_RAY_REFLECTIONS) != 0 && traced > 0.0)
+    {
+        const float3 normal = dot(at.Normal, view) < 0.0 ? -at.Normal : at.Normal;
+        const float3 direction =
+            Reflected(view, normal, roughness, Random((uint2)position.xy, 23));
+        const Hit hit = Trace(Above(world, normal), direction,
+                              Inputs.Cone.x + 0.5 * roughness * roughness);
+        if (hit.Any)
+        {
+            return lerp(sky, Bounded(LightLeaving(hit, direction)), traced);
+        }
+    }
+#endif
+    return sky;
+}
 float3 LightSurface(SurfaceAt at, float4 position, float3 world)
 {
     float3 view = -Lighting.Forward.xyz;
@@ -164,20 +219,12 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
     for (uint index = 0; index < Lighting.Lights.z; index++)
     {
         const LightAt light = ReadLight(lights, index, world);
-        float visible = 1.0;
-        if (light.Mapped && Lighting.Shadows.x != 0 && dot(at.Normal, light.ToLight) > 0.0)
-        {
-            visible = SunVisible(world, at.Normal, lights);
-        }
+        const float visible = Reaches(light, world, at.Normal, lights);
         color += Shade(diffuse, specular, a * a, at.Normal, view, light.ToLight, n_dot_v) *
                  light.Radiance * visible;
     }
     const float3 ambient = SkyLight(at.Normal, 1.0);
-    float3 reflection = ambient;
-    if ((Lighting.Lights.w & LIGHTING_REFLECTS_SKY) != 0)
-    {
-        reflection = SkyLight(reflect(-view, at.Normal), roughness);
-    }
+    const float3 reflection = Mirrored(at, position, world, view, ambient);
     const float3 reflected = EnvironmentBRDF(specular, roughness, n_dot_v);
     color += (ambient * diffuse + reflection * reflected) * at.Occlusion;
     if (transmission > 0.0)

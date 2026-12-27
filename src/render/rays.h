@@ -76,8 +76,9 @@ typedef struct tb_ray_history
 typedef struct tb_rays
 {
     tb_rhi_pipeline pipelines[TB_RAY_PIPELINE_COUNT]; /* made when rays are first asked for */
-    uint32_t effects;                                 /* by tb_ray_effect, and TB_RAY_PATHS */
-    tb_ray_mesh *meshes;                              /* by tb_mesh::ray_slot */
+    tb_rhi_pipeline seen_through[2]; /* what is seen through, traced: near faces, far ones */
+    uint32_t effects;                /* by tb_ray_effect, and TB_RAY_PATHS */
+    tb_ray_mesh *meshes;             /* by tb_mesh::ray_slot */
     size_t mesh_count;
     size_t mesh_capacity;
     tb_ray_skin *skins; /* by the order of the frame's skinned draws */
@@ -129,7 +130,11 @@ typedef struct tb_ray_recording
 {
     struct tb_renderer *renderer;
     uint64_t constants; /* in the frame's uploads */
-    uint64_t lighting;  /* the lighting pass's, which the rays' passes read too */
+    /* The shaders' RayConstants.Scene and Cone, for a pass that traces but has
+     * other constants. */
+    uint32_t scene[4];
+    tb_vec4 cone;
+    uint64_t lighting; /* the lighting pass's, which the rays' passes read too */
     tb_render_graph_buffer skinned;
     tb_render_graph_buffer scratch;
     tb_render_graph_texture base_color;

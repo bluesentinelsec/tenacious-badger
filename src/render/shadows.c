@@ -152,15 +152,12 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     tb_vec3 way = {0};
     float nearest = INFINITY;
 
-    /* Rays find the shadows of solid surfaces alone: the map is drawn for what
-     * is seen through even where they do. */
     recording->renderer = renderer;
     recording->caster = SIZE_MAX;
     recording->side = 0;
     recording->caster = tb_shadow_caster(renderer);
     if (renderer->quality.shadow_size == 0 || !renderer->deferred || renderer->draw_count == 0 ||
-        ((renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0 &&
-         renderer->transparent_count == 0))
+        (renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0)
     {
         return;
     }

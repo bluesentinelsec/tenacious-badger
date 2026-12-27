@@ -49,6 +49,8 @@
 /Engine/Private/Tonemap.hlsl             pixel     MainPS
 /Engine/Private/Transparent.hlsl         vertex    MainVS
 /Engine/Private/Transparent.hlsl         pixel     MainPS
+/Engine/Private/TransparentTraced.hlsl   vertex    MainVS        @d3d12
+/Engine/Private/TransparentTraced.hlsl   pixel     MainPS        @d3d12
 /Engine/Private/Upscale.hlsl             vertex    MainVS
 /Engine/Private/Upscale.hlsl             pixel     MainPS
 /Engine/Private/UpscalerGuides.hlsl      vertex    MainVS

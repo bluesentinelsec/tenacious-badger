@@ -92,6 +92,11 @@ static tb_rhi_result tb_rays_make_pipelines(tb_renderer *renderer, tb_rhi_error 
         }
         tb_rhi_shader_destroy(renderer->device, shader);
     }
+    if (result == TB_RHI_OK)
+    {
+        result = tb_renderer_transparent_pipelines(
+            renderer, "/Engine/Private/TransparentTraced.hlsl", renderer->rays.seen_through, error);
+    }
     return result;
 }
 
@@ -101,6 +106,11 @@ static void tb_rays_destroy_pipelines(tb_renderer *renderer)
     {
         tb_rhi_pipeline_destroy(renderer->device, renderer->rays.pipelines[index]);
         renderer->rays.pipelines[index] = (tb_rhi_pipeline){0};
+    }
+    for (size_t side = 0; side < 2; side++)
+    {
+        tb_rhi_pipeline_destroy(renderer->device, renderer->rays.seen_through[side]);
+        renderer->rays.seen_through[side] = (tb_rhi_pipeline){0};
     }
 }
 
@@ -112,7 +122,7 @@ bool tb_renderer_rays_ready(tb_renderer *renderer)
     {
         return false;
     }
-    if (renderer->rays.pipelines[TB_RAY_PIPELINE_COUNT - 1u].generation != 0 ||
+    if (renderer->rays.seen_through[1].generation != 0 ||
         tb_rays_make_pipelines(renderer, &error) == TB_RHI_OK)
     {
         return true;
@@ -595,6 +605,8 @@ void tb_renderer_rays_prepare(tb_renderer *renderer, tb_vec2 jitter, uint64_t cp
     constants.cone =
         (tb_vec4){tb_rays_pixel_span(renderer), TB_RAY_FARTHEST, rays->previous_jitter.x - jitter.x,
                   rays->previous_jitter.y - jitter.y};
+    memcpy(recording->scene, constants.scene, sizeof(recording->scene));
+    recording->cone = constants.cone;
     rays->previous_jitter = jitter;
     tb_rhi_buffer_write(renderer->device, uploads, recording->constants, &constants,
                         sizeof(constants));

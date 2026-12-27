@@ -377,8 +377,7 @@ struct tb_renderer
     tb_rhi_pipeline masked_pipeline;
     /* What is seen through (transparent.c): the faces turned toward the camera
      * and those turned away. */
-    tb_rhi_pipeline transparent_front_pipeline;
-    tb_rhi_pipeline transparent_back_pipeline;
+    tb_rhi_pipeline transparent_pipelines[2];
     tb_rhi_pipeline scene_behind_pipeline;  /* what those that let light through read */
     tb_rhi_pipeline shadow_pipeline;        /* the sun's shadows (shadows.c) */
     tb_rhi_pipeline shadow_cutout_pipeline; /* of what a texture cuts out */
@@ -723,7 +722,9 @@ typedef struct tb_transparent_constants
     uint32_t shadows;      /* bindless indices: the sun's map */
     uint32_t light_behind; /* the scene without what is seen through */
     uint32_t depth_behind;
-    uint32_t frame; /* turns the noise, where a temporal pass follows; else always 0 */
+    uint32_t frame;    /* turns the noise, where a temporal pass follows; else always 0 */
+    uint32_t scene[4]; /* tb_ray_recording's, with that frame, where rays are traced */
+    tb_vec4 cone;
 } tb_transparent_constants;
 
 /* What is seen through: the frame's blended draws, the farthest first. */
@@ -739,6 +740,10 @@ typedef struct tb_transparent_order
 size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order);
 
 tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error);
+/* The two pipelines that draw what is seen through with a shader: of the faces
+ * turned toward the camera, then of those turned away. */
+tb_rhi_result tb_renderer_transparent_pipelines(tb_renderer *renderer, const char *path,
+                                                tb_rhi_pipeline pipelines[2], tb_rhi_error *error);
 void tb_renderer_transparent_destroy(tb_renderer *renderer);
 void tb_renderer_sky_destroy(tb_renderer *renderer);
 

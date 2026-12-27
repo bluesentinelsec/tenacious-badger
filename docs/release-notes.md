@@ -1474,3 +1474,7 @@ With ray traced shadows, every light that casts shadows has them, where only
 the first four had ([many shadowed lights](renderer.md#many-shadowed-lights)):
 a light past them that should cast none sets `casts_shadow` to false. The
 courtyard demo has eight lamps, where it had three.
+
+In the hybrid mode, glass, water and blended surfaces reflect the scene, where
+they reflected the sky alone, and every light's shadow falls on them, where only
+the sun's did ([what is seen through](renderer.md#what-is-seen-through)).

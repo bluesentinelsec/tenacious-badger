@@ -367,6 +367,44 @@ TB_TEST(renderer_rays, reflect_and_bounce_what_the_camera_does_not_see)
     close_screen(&opened);
 }
 
+/* What is seen through has rays of its own: it reflects what is behind the
+ * camera and is shadowed by what is in the light's way, each only where that is
+ * asked for. */
+TB_TEST(renderer_rays, reflect_and_shadow_what_is_seen_through)
+{
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    screen opened = {0};
+    things scene = {.red = true};
+    tb_material *shiny = NULL;
+    tb_material *cloth = NULL;
+    uint32_t color = 0;
+
+    open_traced(&opened);
+    desc.blended = true;
+    cloth = tb_material_create(opened.renderer, &desc);
+    desc.roughness = 0.0f;
+    desc.metallic = 1.0f;
+    shiny = tb_material_create(opened.renderer, &desc);
+    add_sun(&opened);
+    scene.material = shiny;
+    ask(&opened, true, false, false);
+    TB_TEST_EXPECT_UINT(red_of(middle(&opened, &scene)), <, 8);
+    ask(&opened, false, true, false);
+    color = middle(&opened, &scene);
+    TB_TEST_EXPECT_UINT(red_of(color), >, 150);
+    TB_TEST_EXPECT_UINT(green_of(color), <, 40);
+
+    scene = (things){.material = cloth, .blocker = opened.matte};
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
+    ask(&opened, true, false, false);
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
+    scene.blocker = NULL;
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
+    tb_material_destroy(opened.renderer, shiny);
+    tb_material_destroy(opened.renderer, cloth);
+    close_screen(&opened);
+}
+
 /* A mirror, turned to look at another behind the camera, shows the red thing
  * that one sees only where light is followed from surface to surface; and a
  * matte surface is lit by way of the mirror. */
