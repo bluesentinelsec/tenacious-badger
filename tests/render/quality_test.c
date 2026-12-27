@@ -66,6 +66,11 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     TB_TEST_EXPECT_FLOAT(quality.render_scale, ==, 0.5f);
     TB_TEST_EXPECT(quality.temporal_aa);
 
+    TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.graphics.sharpening, 0.25), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_FLOAT(quality.sharpening, ==, 0.25f);
+
     /* A vendor's upscaler by its name and at the same mode, and the
      * engine's own where the scale is the player's. */
     TB_TEST_EXPECT(quality.upscaler == NULL);

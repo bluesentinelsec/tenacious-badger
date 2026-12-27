@@ -47,6 +47,9 @@ typedef struct tb_lighting_constants
 
 TB_STATIC_ASSERT(sizeof(tb_lighting_constants) <= 256u, "the lighting's constants in 256 bytes");
 
+/* How far the most sharpening takes a pixel from the average beside it. */
+#define TB_TONEMAP_MOST_SHARPENING 2.0f
+
 /* What the tonemap shader reads, as its ToneConstants lays it out. */
 typedef struct tb_tonemap_constants
 {
@@ -56,6 +59,7 @@ typedef struct tb_tonemap_constants
     float peak;       /* the brightest shown, where the interface's white is 1 */
     float inverse[2]; /* one over the scene's rectangle's width and height */
     float origin[2];  /* its top left in the output's pixels */
+    float sharpen;    /* how far a pixel goes from those beside it; 0 for not at all */
 } tb_tonemap_constants;
 
 /* A light of the scene, as the frame chooses which to shade. */
@@ -479,7 +483,11 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
         .peak = renderer->hdr.on ? renderer->hdr.peak / renderer->hdr.white : 1.0f,
         .inverse = {1.0f / (float)renderer->scene_rect.width,
                     1.0f / (float)renderer->scene_rect.height},
-        .origin = {(float)renderer->scene_rect.x, (float)renderer->scene_rect.y}};
+        .origin = {(float)renderer->scene_rect.x, (float)renderer->scene_rect.y},
+        /* What no temporal pass softened is as sharp as it was drawn. */
+        .sharpen = renderer->quality.temporal_aa
+                       ? renderer->quality.sharpening * TB_TONEMAP_MOST_SHARPENING
+                       : 0.0f};
 
     tb_renderer_cmd_viewport(renderer, list);
     tb_rhi_cmd_pipeline(list, tb_renderer_output(renderer)->tonemap);

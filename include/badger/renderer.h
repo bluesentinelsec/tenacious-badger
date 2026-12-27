@@ -178,6 +178,10 @@ typedef struct tb_renderer_quality
     /** Temporal anti-aliasing: each frame's projection jittered within a
      * pixel, and blended with the frames before. */
     bool temporal_aa;
+    /** How much the scene is sharpened, from 0, not at all, to 1: what
+     * temporal anti-aliasing or an upscaler softened, and nothing that
+     * neither drew. */
+    float sharpening;
     /** The lights shaded a frame at most, from 1: the directional lights
      * first, then the nearest to the camera. */
     uint32_t max_lights;

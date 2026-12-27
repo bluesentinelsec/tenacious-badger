@@ -743,7 +743,12 @@ the sky, before tone mapping, into one of two history textures
   `tb_renderer_camera_cut()`. A frame without a history takes the jittered
   frame filtered bilinearly.
 
-**Without TAA** the scene is not jittered, and the tonemap pass filters it
+**Sharpening** (`tb_renderer_quality::sharpening`, `graphics.sharpening`) takes
+back the softness that TAA or an upscaler leaves, as the scene is tone mapped:
+each pixel goes away from the average of the four beside it, and stays within
+the darkest and the brightest of them, so that no edge gains an outline.
+
+**Without TAA** the scene is not jittered, nor sharpened, and the tonemap pass filters it
 bilinearly up to the viewport's size.
 
 ### Other upscalers
@@ -1277,7 +1282,7 @@ the same way, but no library holds it.
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and high dynamic range on backends
   other than D3D12.
-- FXAA, sharpening, dynamic resolution, and the
+- FXAA, dynamic resolution, and the
   vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, texture compression, and streaming of mip levels.
 - Debug drawing that lasts more than one frame.
