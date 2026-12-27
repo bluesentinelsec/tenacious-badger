@@ -110,6 +110,45 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
     }
 }
 
+/* A bias is added to the level a sampler would take, and is not a level. */
+TB_TEST(shader_msl, a_biased_sample_is_not_one_of_a_level)
+{
+    static const char text[] =
+        "struct Constants { uint Map; uint Filter; float Bias; };\n"
+        "ConstantBuffer<Constants> Draw : register(b0);\n"
+        "struct In { float4 Position : SV_Position; float2 UV : TEXCOORD0; };\n"
+        "float4 MainPS(In input) : SV_Target\n"
+        "{\n"
+        "    Texture2D<float4> map = ResourceDescriptorHeap[Draw.Map];\n"
+        "    SamplerState filter = SamplerDescriptorHeap[Draw.Filter];\n"
+        "    return map.SampleBias(filter, input.UV, Draw.Bias);\n"
+        "}\n";
+    static const struct
+    {
+        tb_shader_target target;
+        const char *wanted;
+        const char *unwanted;
+    } cases[] = {{TB_SHADER_TARGET_MSL, ",bias(", "level("},
+                 {TB_SHADER_TARGET_GLSL, "texture(", "textureLod("}};
+    const tb_shader_file file = {"/Engine/Private/Bias.hlsl", text, sizeof(text) - 1};
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_shader_compiled compiled = {0};
+        const tb_shader_compile_request request = {
+            .source = {.path = file.path, .files = &file, .file_count = 1},
+            .entry_point = "MainPS",
+            .stage = TB_SHADER_STAGE_PIXEL,
+            .target = cases[index].target};
+        TB_TEST_CONTEXT("%s", cases[index].wanted);
+        TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].wanted), !=, TB_TEXT_NOT_FOUND);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].unwanted), ==, TB_TEXT_NOT_FOUND);
+        tb_arena_destroy(arena);
+    }
+}
+
 /* HLSL's index of a matrix is a row, and a matrix is made of its rows; the
  * native languages' are columns. */
 TB_TEST(shader_msl, an_index_of_a_matrix_is_its_row)

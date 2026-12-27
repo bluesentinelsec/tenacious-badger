@@ -1229,7 +1229,7 @@ Tests and agents may run on the author's real devices.
 
 Raise the following open questions when they can no longer be deferred:
 
-- **Vendor SDKs.** DLSS, its Frame Generation and Reflex are reached through Streamline (decisions [0045](docs/decisions/0045-ray-tracing-and-dlss.md) and [0046](docs/decisions/0046-low-latency-and-frame-generation.md)). Still open: which headers and redistributable DLLs we adopt for FSR (FidelityFX API), XeSS and Anti-Lag 2. We could hand-declare minimal entry points where the license allows, or vendor the official headers. Each needs explicit approval.
+- **Vendor SDKs.** DLSS, its Frame Generation and Reflex are reached through Streamline (decisions [0045](docs/decisions/0045-ray-tracing-and-dlss.md) and [0046](docs/decisions/0046-low-latency-and-frame-generation.md)). FSR (FidelityFX API), XeSS and Anti-Lag 2 are deferred until there is hardware to test them on, and the engine's own upscaler serves every platform (decision [0048](docs/decisions/0048-an-upscaler-of-our-own.md)). Still open, for then: which of their headers and redistributable DLLs we adopt. We could hand-declare minimal entry points where the license allows, or vendor the official headers. Each needs explicit approval.
 - **D3D12 Agility SDK.** Do we ship Microsoft's redistributable `D3D12Core.dll` to get newer shader models and features (work graphs, SM 6.8+), or stay on the OS runtime?
 - **Physics scope.** Collision queries only, or a full rigid-body solver?
 - **Actors and the ECS.** Scenes are now trees of actors with components. Is the archetype ECS above still the storage for hot simulation data under that tree (as Unreal's Mass sits under its actors), or does the actor tree replace it?

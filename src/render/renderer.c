@@ -786,6 +786,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     memset(renderer->skinned_state, 0, sizeof(renderer->skinned_state));
     tb_renderer_motion_forget(renderer);
     memset(renderer->history, 0, sizeof(renderer->history));
+    memset(renderer->history_surface, 0, sizeof(renderer->history_surface));
     renderer->history_width = 0;
     renderer->history_height = 0;
     renderer->history_valid = false;
