@@ -1488,3 +1488,6 @@ courtyard demo has eight lamps, where it had three.
 In the hybrid mode, glass, water and blended surfaces reflect the scene, where
 they reflected the sky alone, and every light's shadow falls on them, where only
 the sun's did ([what is seen through](renderer.md#what-is-seen-through)).
+
+The Vulkan backend times the GPU, as D3D12's does: it has
+`TB_RHI_FEATURE_TIMESTAMPS`, and the render graph gives each pass's time.
