@@ -229,6 +229,8 @@ bool courtyard_measure_update(tb_host_context *context, courtyard_measure *measu
     options->upscaling = setting->upscaling;
     options->reconstruction = setting->reconstruction;
     options->shadows = COURTYARD_HIGH;
+    /* It would hold the frames measured to the display's rate. */
+    options->generation = TB_FRAME_GENERATION_OFF;
     options->moving = true;
     options->tour = true;
     *seconds = MEASURE_BEGIN + (double)measure->frame * MEASURE_STEP;

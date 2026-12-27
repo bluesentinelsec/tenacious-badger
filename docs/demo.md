@@ -529,6 +529,8 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | D | [DLSS](renderer.md#nvidia-dlss) on or off |
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
 | N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
+| G | [Frame generation](renderer.md#frame-generation) on, at a frame between two, or off; the panel offers more |
+| L | [Low latency](renderer.md#low-latency) off, on, or boost |
 | U | The next level of the engine's own upscaling, which draws where DLSS is off or cannot run: low draws the fewest pixels |
 | C | Compares: draws with the levels kept aside, at first the native preset's, and keeps these; C again goes back |
 | M | Measures every setting, as below; M again stops it |
@@ -537,7 +539,9 @@ colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
 | T | Stops and starts the camera's tour; a drag turns the camera, and the wheel brings it nearer |
 | H | Hides and shows the panel |
 
-The panel has the same choices, and reads out the frame rate, the size drawn
+The panel has the same choices, and reads out the frames rendered and the frames
+shown a second, which are more where some are generated, the time from a
+frame's input to its drawing, the size drawn
 and the size shown, what rays trace or why they do not, the upscaler that ran or why DLSS did not, and the GPU's time for the frame and for each pass, where
 the backend has a clock ([how long passes
 take](render-graph.md#how-long-passes-take)).
@@ -547,7 +551,7 @@ with ray tracing and DLSS each off, at each level and together, thirteen
 settings in all, and gives the options back. It writes `courtyard-results` in the
 working directory: a picture of the last frame of each, and `report.md`, a table
 of the size each drew at, the upscaler that ran or why it did not, and the
-GPU's mean and slowest time over 240 frames.
+GPU's mean and slowest time over 240 frames. No frame is generated meanwhile.
 
 Its models are in the repository. `python tools/fetch_demo_assets.py` fetches
 photographed skies for it (70 MB, CC0), checked against the digests the
