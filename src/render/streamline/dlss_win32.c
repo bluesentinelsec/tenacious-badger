@@ -3,18 +3,15 @@
 #include "badger/upscaler.h"
 
 #include "streamline_abi.h"
+#include "streamline_frame.h"
 #include "streamline_session.h"
 
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/rhi_native.h"
 
-#include <math.h>
-
 /* The most textures a frame is told of by. */
 #define TB_DLSS_TAGS 8u
-/* Meters to the end of a view that has none, which Streamline must be told. */
-#define TB_DLSS_NO_END 1.0e8f
 
 typedef struct tb_dlss
 {
@@ -181,66 +178,10 @@ static bool tb_dlss_render_size(void *state, tb_upscaler_mode mode, uint32_t out
     return dlss->render_width != 0 && dlss->render_height != 0;
 }
 
-/* A camera's matrices have inverses; one that has none is left out. */
-static tb_mat4 tb_dlss_inverse(tb_mat4 matrix)
-{
-    tb_mat4 inverse = tb_mat4_identity();
-
-    if (!tb_mat4_inverse(matrix, &inverse))
-    {
-        return tb_mat4_identity();
-    }
-    return inverse;
-}
-
-static tb_sl_constants tb_dlss_constants_of(const tb_upscaler_frame *frame)
-{
-    const tb_mat4 camera = tb_dlss_inverse(frame->view);
-    /* A projection's second diagonal is the cotangent of half its angle. */
-    const float cotangent = frame->projection.columns[1].y;
-    const char reset = frame->reset ? TB_SL_TRUE : TB_SL_FALSE;
-    const char orthographic = frame->orthographic ? TB_SL_TRUE : TB_SL_FALSE;
-
-    return (tb_sl_constants){
-        .base = TB_SL_CONSTANTS_BASE,
-        .view_to_clip = frame->projection,
-        .clip_to_view = tb_dlss_inverse(frame->projection),
-        .clip_to_lens = tb_mat4_identity(),
-        .clip_to_previous = frame->clip_to_previous,
-        .previous_to_clip = tb_dlss_inverse(frame->clip_to_previous),
-        /* As the engine's: how far the picture was moved, y down. A wrong
-         * sign is a softer picture and no error: tests/render/dlss_d3d12_test.c
-         * measures it. */
-        .jitter = frame->jitter,
-        .motion_scale = {1.0f, 1.0f},
-        .camera_position = {camera.columns[3].x, camera.columns[3].y, camera.columns[3].z},
-        .camera_up = {camera.columns[1].x, camera.columns[1].y, camera.columns[1].z},
-        .camera_right = {camera.columns[0].x, camera.columns[0].y, camera.columns[0].z},
-        .camera_forward = {-camera.columns[2].x, -camera.columns[2].y, -camera.columns[2].z},
-        .near_plane = frame->near_plane,
-        .far_plane = frame->far_plane > 0.0f ? frame->far_plane : TB_DLSS_NO_END,
-        .field_of_view = frame->orthographic ? 0.0f : 2.0f * atanf(1.0f / cotangent),
-        .aspect_ratio = (float)frame->output_width / (float)frame->output_height,
-        .motion_invalid = TB_SL_INVALID_FLOAT,
-        .depth_inverted = TB_SL_TRUE,
-        .camera_motion_included = TB_SL_TRUE,
-        .motion_3d = TB_SL_FALSE,
-        .reset = reset,
-        .orthographic = orthographic,
-        .motion_dilated = TB_SL_FALSE,
-        .motion_jittered = TB_SL_FALSE,
-        .minimum_relative_depth = 40.0f};
-}
-
-/* A texture as Streamline is told of it. */
 static tb_sl_resource tb_dlss_resource(const tb_dlss *dlss, tb_rhi_texture texture,
                                        tb_rhi_state state, uint32_t width, uint32_t height)
 {
-    return (tb_sl_resource){.base = TB_SL_RESOURCE_BASE,
-                            .native = tb_rhi_native_texture(dlss->device, texture),
-                            .state = tb_rhi_native_state(dlss->device, state),
-                            .width = width,
-                            .height = height};
+    return tb_streamline_resource(dlss->device, texture, state, width, height);
 }
 
 /* Give the frame's constants and textures: what a result says went wrong. */
@@ -249,7 +190,17 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
 {
     const uint32_t width = frame->render_width;
     const uint32_t height = frame->render_height;
-    const tb_sl_constants constants = tb_dlss_constants_of(frame);
+    const tb_sl_constants constants = tb_streamline_constants_of(
+        &(tb_streamline_view){.view = frame->view,
+                              .projection = frame->projection,
+                              .clip_to_previous = frame->clip_to_previous,
+                              .jitter = frame->jitter,
+                              .near_plane = frame->near_plane,
+                              .far_plane = frame->far_plane,
+                              .output_width = frame->output_width,
+                              .output_height = frame->output_height,
+                              .orthographic = frame->orthographic,
+                              .reset = frame->reset});
     tb_sl_resource color =
         tb_dlss_resource(dlss, frame->color, TB_RHI_STATE_SHADER_READ, width, height);
     tb_sl_resource depth =
@@ -333,7 +284,8 @@ static int tb_dlss_give_camera(const tb_dlss *dlss, const tb_upscaler_frame *fra
                                                   .hdr = like->hdr,
                                                   .normal_roughness_mode = TB_SL_ROUGHNESS_PACKED,
                                                   .world_to_camera = frame->view,
-                                                  .camera_to_world = tb_dlss_inverse(frame->view)};
+                                                  .camera_to_world =
+                                                      tb_streamline_inverse(frame->view)};
 
     return dlss->set_reconstruction(&dlss->viewport, &options);
 }

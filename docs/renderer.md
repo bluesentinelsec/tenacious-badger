@@ -822,20 +822,49 @@ tb_renderer_generation_status_of(renderer, &status); /* what runs, or why not */
 - **It rests, and is kept, where there is nothing to make frames of**: in a
   frame `tb_renderer_hold_frame_generation()` was called for, for the first
   frames after the window's size or vertical sync changed, without temporal
-  anti-aliasing, and in the viewport render mode, whose canvas is part of the
-  scene. `resting` in the status says which. The application runner and the
+  anti-aliasing, and in a window too small for the generator. `resting` in the status says which. The application runner and the
   studio hold it while their game is paused. A game holds it in a menu, a film
   or a loading screen of its own.
 - **Turning it on or off makes the swap chain again**, as a vendor's shows its
   frames through it. That takes a moment, and is for the options menu.
 - **Low latency is on while it runs**, whatever was asked for, as a generated
   frame holds the rendered one back.
+- **It works at a design's own resolution too**, in the [viewport render
+  mode](#the-viewport-render-mode): the scene and the canvas are scaled into the
+  window apart, for the generator alone.
 - **Two rates**: `rendered` and `shown` in the status count both kinds, and a
   program that reports its speed says which it means.
 
 `graphics.frame_generation` is `off`, `2x` to `6x`, or `auto`, which makes as
 many as the display can show. More than the generator can make is as many as it
 can.
+
+### NVIDIA DLSS Frame Generation
+
+`tb_frame_generator_dlss()` is NVIDIA's, by way of the same Streamline as
+[DLSS](#nvidia-dlss), and on the same terms: D3D12 on 64-bit Windows, its
+libraries (`sl.dlss_g.dll` and `nvngx_dlssg.dll`) fetched and never carried. It
+takes a GeForce RTX 40 or newer, and Windows' hardware-accelerated GPU
+scheduling. The application runner and the host give it to their renderers. A
+program that makes its own renderer adds it with
+`tb_renderer_add_frame_generator()`.
+
+- **It needs [Reflex](#nvidia-reflex)**, given to the same renderer, and says so
+  where that does not run.
+- **How many frames it makes is the GPU's to say.** A GeForce RTX 40 makes one
+  between two, so that `3x` there shows as many as `2x`.
+- **It makes them for the window in front alone.** Behind another window the
+  rendered frames are shown, as they are for a moment after it starts.
+- **It keeps to the display's rate.** With 2x on a display of 120 Hz, no more
+  than 60 frames a second are rendered. A game that renders nearly as many
+  frames as its display shows gains little from it, and answers its player
+  later than without.
+- **`auto` may make none**, where NVIDIA's library finds that they would not
+  help.
+- **Its work is not among the passes' times**: it runs as the frame is
+  presented, after what the render graph measures. The readout of latency ends
+  as the rendered frame is drawn, and the wait while the generated one is shown
+  first comes on top of it.
 
 ## Quality and profiles
 

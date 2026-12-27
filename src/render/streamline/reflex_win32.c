@@ -86,6 +86,7 @@ static void tb_reflex_set_mode(void *state, tb_latency_mode mode)
     const tb_sl_reflex_options options = {.base = TB_SL_REFLEX_OPTIONS_BASE, .mode = modes[mode]};
 
     (void)reflex->set_options(&options);
+    tb_streamline_set_paced(reflex->session, mode != TB_LATENCY_OFF);
 }
 
 static bool tb_reflex_fail(tb_latency_error *error, const char *what, int result)

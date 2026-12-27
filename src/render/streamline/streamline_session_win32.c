@@ -42,6 +42,7 @@ typedef struct tb_streamline_found
     tb_library_function set_tags;
     tb_library_function evaluate;
     tb_library_function free_resources;
+    tb_library_function load;
     tb_library_function upgrade;
     tb_library_function native;
 } tb_streamline_found;
@@ -56,6 +57,8 @@ struct tb_streamline
     size_t users;
     bool initialized; /* slInit() succeeded */
     bool hooked;      /* it stands in front of the swap chains */
+    bool paced;       /* Reflex is on */
+    bool generating;  /* swap chains are made by it, to show generated frames through */
 };
 
 /* Streamline is one for the process: so is the engine's use of it, and the
@@ -214,20 +217,55 @@ bool tb_streamline_available(tb_rhi_device *device, char *why, size_t capacity)
  * In front of the swap chains, where Streamline counts the frames.
  * ------------------------------------------------------------------------- */
 
+/* Whether an object is Streamline's stand-in for another. */
+static bool tb_streamline_stands_in(const tb_streamline *session, void *object)
+{
+    void *native = NULL;
+
+    if (((tb_sl_native_function *)session->found.native)(object, &native) != TB_SL_OK ||
+        native == NULL)
+    {
+        return false;
+    }
+    (void)IUnknown_Release((IUnknown *)native);
+    return native != object;
+}
+
 /* Streamline's stand-in takes a reference of its own to what it stands in
  * front of: the one held passes to the stand-in's. */
-static void tb_streamline_attach(void *user, void **swap_chain)
+static void tb_streamline_put_in_front(const tb_streamline *session, void **object)
 {
-    const tb_streamline *const session = user;
-    void *proxy = *swap_chain;
+    void *proxy = *object;
 
     if (((tb_sl_upgrade_function *)session->found.upgrade)(&proxy) != TB_SL_OK || proxy == NULL ||
-        proxy == *swap_chain)
+        proxy == *object)
     {
         return;
     }
-    (void)IUnknown_Release((IUnknown *)*swap_chain);
-    *swap_chain = proxy;
+    (void)IUnknown_Release((IUnknown *)*object);
+    *object = proxy;
+}
+
+/* Generated frames are shown through a swap chain Streamline makes, which it
+ * does when it stands in for what makes them. */
+static void tb_streamline_make(void *user, void **factory)
+{
+    const tb_streamline *const session = user;
+
+    if (session->generating)
+    {
+        tb_streamline_put_in_front(session, factory);
+    }
+}
+
+static void tb_streamline_attach(void *user, void **swap_chain)
+{
+    const tb_streamline *const session = user;
+
+    if (!tb_streamline_stands_in(session, *swap_chain))
+    {
+        tb_streamline_put_in_front(session, swap_chain);
+    }
 }
 
 static void tb_streamline_detach(void *user, void **swap_chain)
@@ -272,6 +310,7 @@ static bool tb_streamline_load(tb_streamline *session, char *why, size_t capacit
                                            {"slSetTagForFrame", &found->set_tags, true},
                                            {"slEvaluateFeature", &found->evaluate, true},
                                            {"slFreeResources", &found->free_resources, true},
+                                           {"slSetFeatureLoaded", &found->load, true},
                                            {"slUpgradeInterface", &found->upgrade, true},
                                            {"slGetNativeInterface", &found->native, true}};
 
@@ -306,7 +345,8 @@ static bool tb_streamline_start(tb_streamline *session, const wchar_t *directory
                                 size_t capacity)
 {
     const uint32_t features[] = {TB_SL_FEATURE_DLSS, TB_SL_FEATURE_RAY_RECONSTRUCTION,
-                                 TB_SL_FEATURE_REFLEX, TB_SL_FEATURE_PCL};
+                                 TB_SL_FEATURE_REFLEX, TB_SL_FEATURE_PCL,
+                                 TB_SL_FEATURE_FRAME_GENERATION};
     const wchar_t *paths[] = {directory};
     const tb_sl_preferences preferences = {.base = TB_SL_PREFERENCES_BASE,
                                            .log_level = 1,
@@ -333,6 +373,8 @@ static bool tb_streamline_start(tb_streamline *session, const wchar_t *directory
     {
         return tb_streamline_fail(why, capacity, "slSetD3DDevice", result);
     }
+    /* It starts loaded; where it is missing there is nothing to unload. */
+    (void)tb_streamline_load_generation(session, false);
     session->functions = (tb_streamline_functions){
         .set_constants = (tb_sl_set_constants_function *)session->found.set_constants,
         .set_tags = (tb_sl_set_tags_function *)session->found.set_tags,
@@ -369,7 +411,8 @@ static tb_streamline *tb_streamline_open(tb_rhi_device *device, char *why, size_
         return NULL;
     }
     session->hooked = tb_rhi_device_hook_swap_chains(
-        device, &(tb_rhi_swap_chain_hook){.attach = tb_streamline_attach,
+        device, &(tb_rhi_swap_chain_hook){.make = tb_streamline_make,
+                                          .attach = tb_streamline_attach,
                                           .detach = tb_streamline_detach,
                                           .user = session});
     return session;
@@ -455,6 +498,25 @@ int tb_streamline_supports(tb_streamline *session, uint32_t feature)
 int tb_streamline_find(tb_streamline *session, uint32_t feature, const char *name, void **function)
 {
     return ((tb_sl_feature_function *)session->found.feature_function)(feature, name, function);
+}
+
+int tb_streamline_load_generation(tb_streamline *session, bool loaded)
+{
+    const int result =
+        ((tb_sl_load_function *)session->found.load)(TB_SL_FEATURE_FRAME_GENERATION, loaded);
+
+    session->generating = loaded && result == TB_SL_OK;
+    return result;
+}
+
+void tb_streamline_set_paced(tb_streamline *session, bool paced)
+{
+    session->paced = paced;
+}
+
+bool tb_streamline_paced(const tb_streamline *session)
+{
+    return session->paced;
 }
 
 int tb_streamline_token(tb_streamline *session, uint64_t frame, void **token)

@@ -1,5 +1,5 @@
 """Fetch NVIDIA Streamline, the libraries through which the engine reaches
-DLSS and Reflex, which the repository does not carry.
+DLSS, DLSS Frame Generation and Reflex, which the repository does not carry.
 
     python tools/fetch_streamline.py            # fetch what is missing
     python tools/fetch_streamline.py --check    # say what is missing
@@ -37,6 +37,8 @@ FILES = [
     "bin/x64/nvngx_dlss.dll",
     "bin/x64/sl.dlss_d.dll",
     "bin/x64/nvngx_dlssd.dll",
+    "bin/x64/sl.dlss_g.dll",
+    "bin/x64/nvngx_dlssg.dll",
     "bin/x64/sl.reflex.dll",
     "bin/x64/sl.pcl.dll",
     "bin/x64/nvngx_dlss.license.txt",

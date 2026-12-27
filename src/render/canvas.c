@@ -610,9 +610,10 @@ void tb_renderer_canvas_record(tb_renderer *renderer, tb_canvas_recording *recor
 }
 
 void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recording *recording,
-                                       tb_render_graph_texture opacity)
+                                       tb_canvas_target target, tb_render_graph_texture opacity,
+                                       uint32_t width, uint32_t height)
 {
-    tb_canvas_draw *const draw = &recording->targets[TB_CANVAS_TARGET_FRAME];
+    tb_canvas_draw *const draw = &recording->targets[target];
     tb_render_graph_pass pass = {
         .name = "canvas opacity", .execute = tb_renderer_record_canvas_opacity, .context = draw};
 
@@ -620,8 +621,8 @@ void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recordin
     {
         return;
     }
-    draw->width = renderer->width;
-    draw->height = renderer->height;
+    draw->width = width;
+    draw->height = height;
     pass.colors[0] = (tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_KEEP};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);

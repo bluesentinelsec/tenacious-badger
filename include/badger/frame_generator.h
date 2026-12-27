@@ -138,11 +138,13 @@ typedef struct tb_frame_generator
      * before its device goes.
      * @param state What `create` made. */
     void (*destroy)(void *state);
-    /** The most frames it can put between two rendered ones here, once a swap
-     * chain was made.
+    /** The most frames it can put between two rendered ones, once a swap chain
+     * was made.
      * @param state What `create` made.
-     * @return At least 1. */
-    uint32_t (*most)(void *state);
+     * @param width Of the swap chain.
+     * @param height Of the swap chain.
+     * @return How many; 0 where none can be made at such a size. */
+    uint32_t (*most)(void *state, uint32_t width, uint32_t height);
     /** Generate so many from the next present on; called when that changes.
      * @param state What `create` made.
      * @param generated Between two rendered frames, at most `most`; 0 to rest,
@@ -165,5 +167,23 @@ typedef struct tb_frame_generator
      * among them; 0 for a fault, and the generator is stopped. */
     uint32_t (*presented)(void *state, tb_frame_generator_error *error);
 } tb_frame_generator;
+
+/**
+ * @brief NVIDIA DLSS Frame Generation, for a renderer or a caller's own use.
+ *
+ * It runs on a GeForce RTX 40 or newer, through D3D12 on Windows, with
+ * NVIDIA's libraries in `streamline` beside the program, which
+ * `tools/fetch_streamline.py` fetches, and with NVIDIA Reflex
+ * (tb_latency_reflex()) running on the same device. The most frames it makes
+ * depend on the GPU: one between two on a GeForce RTX 40.
+ *
+ * @return The generator, always there and never NULL: elsewhere `available`
+ * says why it is not. Static; never freed.
+ * @par Layer
+ * Primitive. The application runner and the studio's host give it to their
+ * renderers; a caller gives it with tb_renderer_add_frame_generator().
+ * @par Threading Thread-safe.
+ */
+TB_API const tb_frame_generator *tb_frame_generator_dlss(void);
 
 #endif

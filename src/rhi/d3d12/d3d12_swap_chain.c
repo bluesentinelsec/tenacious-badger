@@ -42,6 +42,19 @@ static void tb_d3d12_chain_detach(const tb_d3d12_device *device, tb_d3d12_chain 
     }
 }
 
+/* What makes the next chain, with a reference of the caller's. */
+static IDXGIFactory6 *tb_d3d12_chain_factory(const tb_d3d12_device *device)
+{
+    IDXGIFactory6 *factory = device->factory;
+
+    (void)IDXGIFactory6_AddRef(factory);
+    if (device->hook.make != NULL)
+    {
+        device->hook.make(device->hook.user, (void **)&factory);
+    }
+    return factory;
+}
+
 void tb_d3d12_hook_swap_chains(void *state, const tb_rhi_swap_chain_hook *hook)
 {
     tb_d3d12_device *const device = state;
@@ -130,6 +143,7 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
     DXGI_SWAP_CHAIN_DESC1 chain_desc = {0};
     IDXGISwapChain1 *chain1 = NULL;
     tb_d3d12_chain *made = NULL;
+    IDXGIFactory6 *factory = NULL;
     HRESULT result = S_OK;
     tb_rhi_result images_made = TB_RHI_OK;
 
@@ -154,18 +168,19 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
     chain_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     chain_desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     chain_desc.Flags = made->tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
-    result =
-        IDXGIFactory6_CreateSwapChainForHwnd(device->factory, (IUnknown *)device->queue,
-                                             (HWND)native.window, &chain_desc, NULL, NULL, &chain1);
+    factory = tb_d3d12_chain_factory(device);
+    result = IDXGIFactory6_CreateSwapChainForHwnd(
+        factory, (IUnknown *)device->queue, (HWND)native.window, &chain_desc, NULL, NULL, &chain1);
     if (result == DXGI_ERROR_INVALID_CALL || result == E_INVALIDARG)
     {
         /* coverage-off: Windows 10 and later show unscaled images */
         chain_desc.Scaling = DXGI_SCALING_STRETCH;
-        result = IDXGIFactory6_CreateSwapChainForHwnd(device->factory, (IUnknown *)device->queue,
+        result = IDXGIFactory6_CreateSwapChainForHwnd(factory, (IUnknown *)device->queue,
                                                       (HWND)native.window, &chain_desc, NULL, NULL,
                                                       &chain1);
         /* coverage-on */
     }
+    (void)IDXGIFactory6_Release(factory);
     if (SUCCEEDED(result))
     {
         (void)IDXGIFactory6_MakeWindowAssociation(device->factory, (HWND)native.window,

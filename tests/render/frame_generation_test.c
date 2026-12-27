@@ -62,8 +62,10 @@ static void fake_destroy(void *state)
     ((heard *)state)->destroyed++;
 }
 
-static uint32_t fake_most(void *state)
+static uint32_t fake_most(void *state, uint32_t width, uint32_t height)
 {
+    (void)width;
+    (void)height;
     return ((const heard *)state)->most;
 }
 
@@ -426,6 +428,50 @@ TB_TEST(frame_generation, low_latency_is_on_while_it_runs)
     tb_renderer_latency_status_of(opened.renderer, &latency);
     TB_TEST_EXPECT_INT(latency.mode, ==, TB_LATENCY_OFF);
     close_screen(&opened);
+}
+
+/* In a window too small for the generator it rests, and is kept. */
+TB_TEST(frame_generation, it_rests_in_a_window_too_small)
+{
+    screen opened = {0};
+
+    open_screen(&opened, 0);
+    tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_2X);
+    draw(opened.renderer, SETTLED);
+    const tb_renderer_generation_status status = status_of(opened.renderer);
+    TB_TEST_EXPECT(status.running == &fake);
+    TB_TEST_REQUIRE(status.resting != NULL);
+    TB_TEST_EXPECT(tb_str_find(status.resting, 0, TB_STR_END, "small") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_INT(maker.recorded, ==, 0);
+    maker.most = 1;
+    draw(opened.renderer, 1);
+    TB_TEST_EXPECT_INT(maker.recorded, ==, 1);
+    close_screen(&opened);
+}
+
+/* DLSS Frame Generation is there to be named on every platform, and where it
+ * cannot run, as on a device that is not Direct3D 12's, it says why and makes
+ * nothing. */
+TB_TEST(frame_generation, dlss_says_why_it_does_not_run)
+{
+    const tb_frame_generator *const dlss = tb_frame_generator_dlss();
+    const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
+    tb_rhi_device *device = NULL;
+    void *state = &maker;
+
+    TB_TEST_EXPECT_STRING(dlss->name, ==, "dlss");
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
+    for (int made = 0; made < 2; made++)
+    {
+        tb_frame_generator_error error = {0};
+
+        TB_TEST_EXPECT(made == 0 ? !dlss->available(device, &error)
+                                 : !dlss->create(device, NULL, &state, &error));
+        TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12") !=
+                       TB_STR_NOT_FOUND);
+    }
+    TB_TEST_EXPECT(state == NULL);
+    tb_rhi_device_destroy(device);
 }
 
 /* Generated frames are a player's to ask for. */

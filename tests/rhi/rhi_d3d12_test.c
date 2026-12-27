@@ -736,9 +736,16 @@ TB_TEST(rhi_d3d12, a_swap_chain_presents)
 /* Stands in for a vendor's library in front of the swap chains. */
 typedef struct standing
 {
+    int makers;
     int attached;
     int detached;
 } standing;
+
+static void stand_in_for_maker(void *user, void **factory)
+{
+    TB_TEST_EXPECT(*factory != NULL);
+    ((standing *)user)->makers++;
+}
 
 static void stand_in(void *user, void **swap_chain)
 {
@@ -754,7 +761,7 @@ static void step_aside(void *user, void **swap_chain)
 
 /* A hook is given each swap chain once, those that live when it is set and
  * those made after, and gives each back once: as it goes, or as the hook is
- * taken away. */
+ * taken away. It is given what makes a chain before each made after. */
 TB_TEST(rhi_d3d12, a_hook_stands_in_front_of_each_swap_chain)
 {
     gpu opened = {0};
@@ -763,7 +770,8 @@ TB_TEST(rhi_d3d12, a_hook_stands_in_front_of_each_swap_chain)
     tb_rhi_swap_chain *chains[2] = {0};
     tb_rhi_native_device native = {0};
     standing hooked = {0};
-    const tb_rhi_swap_chain_hook hook = {.attach = stand_in, .detach = step_aside, .user = &hooked};
+    const tb_rhi_swap_chain_hook hook = {
+        .make = stand_in_for_maker, .attach = stand_in, .detach = step_aside, .user = &hooked};
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
     {
@@ -788,6 +796,7 @@ TB_TEST(rhi_d3d12, a_hook_stands_in_front_of_each_swap_chain)
             TB_TEST_REQUIRE(tb_rhi_device_hook_swap_chains(opened.device, &hook));
         }
         TB_TEST_EXPECT_INT(hooked.attached, ==, index + 1);
+        TB_TEST_EXPECT_INT(hooked.makers, ==, index);
     }
     TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chains[0]), ==, TB_RHI_OK);
     tb_rhi_swap_chain_destroy(chains[0]);

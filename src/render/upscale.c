@@ -73,27 +73,43 @@ static void tb_upscale_execute(const tb_render_graph_pass_context *pass)
                         (float)viewport->height, 0.0f, 1.0f);
     tb_rhi_cmd_scissor(pass->list, (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y,
                                                  viewport->width, viewport->height});
-    tb_rhi_cmd_pipeline(pass->list, renderer->upscale_pipeline);
+    tb_rhi_cmd_pipeline(pass->list, recording->pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
+}
+
+/* Add the pass that draws the target into the viewport's rectangle of `image`,
+ * and `bars` around it. */
+static void tb_upscale_add(tb_renderer *renderer, tb_upscale_recording *recording,
+                           tb_render_graph_texture image, tb_vec4 bars, const char *name)
+{
+    tb_render_graph_pass pass = {.name = name, .execute = tb_upscale_execute, .context = recording};
+
+    recording->renderer = renderer;
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = recording->target, .state = TB_RHI_STATE_SHADER_READ};
+    pass.access_count = 1;
+    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+    memcpy(pass.colors[0].clear, &bars, sizeof(pass.colors[0].clear));
+    pass.color_count = 1;
+    tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
 void tb_renderer_upscale_record(tb_renderer *renderer, tb_upscale_recording *recording,
                                 tb_render_graph_texture target, tb_render_graph_texture image)
 {
-    tb_render_graph_pass pass = {
-        .name = "viewport upscale", .execute = tb_upscale_execute, .context = recording};
+    *recording = (tb_upscale_recording){.pipeline = renderer->upscale_pipeline, .target = target};
+    tb_upscale_add(renderer, recording, image, renderer->viewport_policy.bar_color,
+                   "viewport upscale");
+}
 
-    *recording = (tb_upscale_recording){.renderer = renderer, .target = target};
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = target, .state = TB_RHI_STATE_SHADER_READ};
-    pass.access_count = 1;
-    /* The bars around the viewport are cleared to the policy's color. */
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
-    memcpy(pass.colors[0].clear, &renderer->viewport_policy.bar_color,
-           sizeof(pass.colors[0].clear));
-    pass.color_count = 1;
-    tb_render_graph_add_pass(renderer->graph, &pass);
+void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_recording *recording,
+                                        tb_render_graph_texture target,
+                                        tb_render_graph_texture opacity)
+{
+    *recording =
+        (tb_upscale_recording){.pipeline = renderer->upscale_opacity_pipeline, .target = target};
+    tb_upscale_add(renderer, recording, opacity, (tb_vec4){0}, "interface opacity upscale");
 }
 
 static void tb_copy_execute(const tb_render_graph_pass_context *pass)
@@ -133,6 +149,7 @@ void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *record
 tb_rhi_result tb_renderer_upscale_create(tb_renderer *renderer, tb_rhi_error *error)
 {
     tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)
     {
@@ -141,11 +158,20 @@ tb_rhi_result tb_renderer_upscale_create(tb_renderer *renderer, tb_rhi_error *er
     desc.colors[0] = TB_RENDERER_COLOR_FORMAT;
     desc.color_count = 1;
     desc.name = "viewport upscale";
+    result = tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc,
+                                  &renderer->upscale_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    desc.colors[0] = TB_CANVAS_OPACITY_FORMAT;
+    desc.name = "interface opacity upscale";
     return tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc,
-                                &renderer->upscale_pipeline, error);
+                                &renderer->upscale_opacity_pipeline, error);
 }
 
 void tb_renderer_upscale_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->upscale_pipeline);
+    tb_rhi_pipeline_destroy(renderer->device, renderer->upscale_opacity_pipeline);
 }

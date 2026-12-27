@@ -249,10 +249,6 @@ static const char *tb_generation_rests(const tb_renderer *renderer)
     {
         return "it needs temporal anti-aliasing or an upscaler";
     }
-    if (renderer->viewport.target_width > 0)
-    {
-        return "the scene is drawn at the design's resolution";
-    }
     if (generation->steady < TB_GENERATION_STEADY_FRAMES)
     {
         return "the window is changing";
@@ -280,7 +276,14 @@ bool tb_renderer_generation_begin(tb_renderer *renderer)
         tb_generation_tell(renderer, 0, false);
         return false;
     }
-    const uint32_t most = generation->generator->most(generation->state);
+    const uint32_t most =
+        generation->generator->most(generation->state, renderer->width, renderer->height);
+    if (most == 0)
+    {
+        generation->resting = "the window is too small for it";
+        tb_generation_tell(renderer, 0, false);
+        return false;
+    }
     const uint32_t asked = automatic ? most : (uint32_t)generation->mode;
     tb_generation_tell(renderer, asked < most ? asked : most, automatic);
     return true;
@@ -311,19 +314,66 @@ static void tb_generation_clear_execute(const tb_render_graph_pass_context *pass
     (void)pass;
 }
 
-void tb_renderer_generation_interface(tb_renderer *renderer, tb_generation_recording *recording,
-                                      tb_canvas_recording *canvas, tb_render_graph_texture image)
+/* Clear a texture of opacity: nothing covers it yet. */
+static void tb_generation_clear(tb_renderer *renderer, tb_generation_recording *recording,
+                                tb_render_graph_texture opacity)
 {
     tb_render_graph_pass pass = {.name = "clear interface opacity",
                                  .execute = tb_generation_clear_execute,
                                  .context = recording};
 
-    tb_renderer_copy_record(renderer, &recording->copy, recording->scene, image);
-    pass.colors[0] =
-        (tb_render_graph_color){.texture = recording->opacity, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] = (tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
-    tb_renderer_canvas_record_opacity(renderer, canvas, recording->opacity);
+}
+
+void tb_renderer_generation_target(tb_renderer *renderer, tb_generation_recording *recording,
+                                   tb_render_graph_texture target)
+{
+    tb_renderer_upscale_record(renderer, &recording->scene_upscale, target, recording->scene);
+}
+
+void tb_renderer_generation_interface(tb_renderer *renderer, tb_generation_recording *recording,
+                                      tb_canvas_recording *canvas, tb_render_graph_texture image)
+{
+    const tb_viewport *const viewport = &renderer->viewport;
+
+    if (viewport->target_width > 0)
+    {
+        /* The design's canvas is part of the target, which is shown already. */
+        recording->target_opacity = tb_render_graph_create_texture(
+            renderer->graph,
+            &(tb_rhi_texture_desc){.format = TB_CANVAS_OPACITY_FORMAT,
+                                   .width = viewport->target_width,
+                                   .height = viewport->target_height},
+            "interface opacity in the viewport");
+        tb_generation_clear(renderer, recording, recording->target_opacity);
+        tb_renderer_canvas_record_opacity(renderer, canvas, TB_CANVAS_TARGET_VIEWPORT,
+                                          recording->target_opacity, viewport->target_width,
+                                          viewport->target_height);
+        tb_renderer_upscale_record_opacity(renderer, &recording->opacity_upscale,
+                                           recording->target_opacity, recording->opacity);
+    }
+    else
+    {
+        tb_renderer_copy_record(renderer, &recording->copy, recording->scene, image);
+        tb_generation_clear(renderer, recording, recording->opacity);
+    }
+    tb_renderer_canvas_record_opacity(renderer, canvas, TB_CANVAS_TARGET_FRAME, recording->opacity,
+                                      renderer->width, renderer->height);
+}
+
+/* Where in the swap chain's image the camera's picture is. */
+static tb_rhi_rect tb_generation_rect(const tb_renderer *renderer)
+{
+    const tb_viewport *const viewport = &renderer->viewport;
+
+    if (viewport->target_width > 0)
+    {
+        return (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
+                             viewport->height};
+    }
+    return renderer->scene_rect;
 }
 
 static void tb_generation_execute(const tb_render_graph_pass_context *pass)
@@ -345,8 +395,7 @@ static void tb_generation_execute(const tb_render_graph_pass_context *pass)
         .render_height = renderer->render_height,
         .output_width = renderer->width,
         .output_height = renderer->height,
-        .rect = {(int32_t)renderer->scene_rect.x, (int32_t)renderer->scene_rect.y,
-                 renderer->scene_rect.width, renderer->scene_rect.height},
+        .rect = tb_generation_rect(renderer),
         .jitter = temporal->jitter,
         .view = tb_camera_view(camera),
         .projection = tb_renderer_projection(renderer),

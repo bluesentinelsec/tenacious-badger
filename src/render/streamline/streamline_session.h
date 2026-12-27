@@ -44,6 +44,17 @@ int tb_streamline_supports(tb_streamline *session, uint32_t feature);
 /* A feature's own function by its name: a result of Streamline's. */
 int tb_streamline_find(tb_streamline *session, uint32_t feature, const char *name, void **function);
 
+/* Load what shows generated frames, or unload it, with the GPU idle and no swap
+ * chain: a result of Streamline's. While it is loaded each swap chain made is
+ * one of its own, which costs a copy of every frame, so it is loaded only while
+ * a generator runs. */
+int tb_streamline_load_generation(tb_streamline *session, bool loaded);
+
+/* Whether Reflex paces the device's frames, as what shows generated ones
+ * needs: Reflex says so, and it asks. */
+void tb_streamline_set_paced(tb_streamline *session, bool paced);
+bool tb_streamline_paced(const tb_streamline *session);
+
 /* What names a frame to every feature, by the renderer's number for it: a
  * result of Streamline's. The token is Streamline's, good for that frame. */
 int tb_streamline_token(tb_streamline *session, uint64_t frame, void **token);
