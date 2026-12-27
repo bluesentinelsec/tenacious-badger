@@ -21,6 +21,10 @@
 static bool possible;
 static uint32_t most;
 
+/* The displays the menu knows: the second shows 40 frames a second evenly. */
+static const tb_display displays[] = {{.primary = true, .refresh_millihertz = 60000},
+                                      {.refresh_millihertz = 120000}};
+
 static bool upscaler_available(tb_rhi_device *device, tb_upscaler_error *error)
 {
     (void)device;
@@ -192,7 +196,9 @@ static void open_case_as(options_case *made, bool can, tb_renderer_profile profi
     made->menu = tb_options_menu_create(made->fixture.gui,
                                         &(tb_options_menu_desc){.settings = made->settings,
                                                                 .engine = &made->engine,
-                                                                .renderer = made->renderer});
+                                                                .renderer = made->renderer,
+                                                                .displays = displays,
+                                                                .display_count = 2});
     TB_TEST_REQUIRE_UINT(tb_gui_load(tb_gui_root(made->fixture.gui), layout, length, "options.json",
                                      &made->screen, &error),
                          ==, TB_GUI_FILE_OK);
@@ -385,5 +391,58 @@ TB_TEST(options_graphics, it_follows_its_screen)
     TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.graphics.upscaler), ==, 2u);
     tb_options_menu_set_screen(made.menu, TB_WIDGET_NONE);
     tb_options_menu_update(made.menu);
+    close_case(&made);
+}
+
+/* A preset is one row for many settings. Choosing one holds them all until
+ * Apply, those the file has a row for and those it has not; the row follows
+ * whatever changes one of them; and none of the presets is the last line. */
+TB_TEST(options_graphics, a_preset_is_what_the_other_rows_are)
+{
+    options_case made = {0};
+    size_t count = 0;
+    const tb_graphics_preset *const presets = tb_graphics_presets(&count);
+
+    open_case(&made, false);
+    TB_TEST_EXPECT(shown(&made, GRAPHICS "preset"));
+    expect_values(&made, GRAPHICS "preset", "Performance\nBalanced\nQuality\nCustom");
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, 3);
+    TB_TEST_EXPECT(!tb_gui_settings_pending(made.fixture.gui));
+
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "preset"), TB_GRAPHICS_PRESET_BALANCED));
+    update(&made);
+    TB_TEST_EXPECT(tb_gui_settings_pending(made.fixture.gui));
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, TB_GRAPHICS_PRESET_BALANCED);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "upscaler_mode")), ==,
+                       TB_UPSCALER_MODE_QUALITY);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "frame_limit")), ==, 30);
+    TB_TEST_EXPECT_INT(tb_setting_integer(made.engine.graphics.dynamic_resolution), ==, 0);
+    TB_TEST_REQUIRE(tb_options_menu_apply(made.menu));
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &made.engine, 60000), ==,
+                        TB_GRAPHICS_PRESET_BALANCED);
+    TB_TEST_EXPECT_UINT(tb_engine_settings_quality(&made.engine), ==, TB_GRAPHICS_QUALITY_MEDIUM);
+
+    /* Another row changes, and changes back. */
+    TB_TEST_REQUIRE(
+        tb_var_set_int(variable(&made, "upscaler_mode"), TB_UPSCALER_MODE_ULTRA_PERFORMANCE));
+    update(&made);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, 3);
+    tb_options_menu_revert(made.menu);
+    update(&made);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, TB_GRAPHICS_PRESET_BALANCED);
+
+    /* The last line is no preset to choose: nothing changes. */
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "preset"), 3));
+    update(&made);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, TB_GRAPHICS_PRESET_BALANCED);
+    TB_TEST_EXPECT(!tb_gui_settings_pending(made.fixture.gui));
+
+    /* On the other display, its rate is another. */
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "monitor"), 1));
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "preset"), TB_GRAPHICS_PRESET_QUALITY));
+    TB_TEST_REQUIRE(tb_var_set_int(variable(&made, "preset"), TB_GRAPHICS_PRESET_BALANCED));
+    update(&made);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "frame_limit")), ==, 40);
+    TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, TB_GRAPHICS_PRESET_BALANCED);
     close_case(&made);
 }

@@ -1275,6 +1275,20 @@ bool tb_gui_settings_pending(tb_gui *gui)
     return false;
 }
 
+tb_var tb_gui_find_setting_var(tb_gui *gui, const tb_setting *setting)
+{
+    TB_ASSERT(gui != NULL && setting != NULL);
+    for (size_t index = 0; gui->values != NULL && index < gui->values->count; index++)
+    {
+        const tb_gui_var_slot *const slot = &gui->values->slots[index];
+        if (slot->alive && slot->setting == setting)
+        {
+            return (tb_var){gui, (uint32_t)index, slot->generation};
+        }
+    }
+    return TB_VAR_NONE;
+}
+
 tb_setting *tb_var_setting(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);

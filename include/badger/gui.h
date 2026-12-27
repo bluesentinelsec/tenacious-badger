@@ -2436,6 +2436,14 @@ TB_API bool tb_var_bind_setting(tb_var var, tb_setting *setting);
  * or for a stale handle. */
 TB_API tb_setting *tb_var_setting(tb_var var);
 
+/** @brief Find the variable bound to a setting, at once or deferred: how code
+ * changes what an options menu holds without knowing its file's names.
+ * @param gui Required.
+ * @param setting Required.
+ * @return The first made of those bound to it, as tb_var_create() gives one:
+ * the GUI's, stale once it is destroyed; none where none is. */
+TB_API tb_var tb_gui_find_setting_var(tb_gui *gui, const tb_setting *setting);
+
 /** @brief Whether a variable's setting holds the variable's value: true
  * when it is bound to none. False while a text variable holds text its
  * setting refused.

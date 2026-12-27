@@ -666,8 +666,17 @@ void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen)
     (void)tb_bind(screen, TB_GUI_EVENT_BACK, tb_options_on_back_event, menu);
     tb_options_name_displays(menu);
     tb_options_show_switch(menu);
-    tb_options_graphics_open(&menu->graphics, menu->gui, screen, menu->desc.engine,
-                             menu->desc.renderer);
+    size_t preset_count = menu->desc.preset_count;
+    const tb_graphics_preset *const presets =
+        menu->desc.presets != NULL ? menu->desc.presets : tb_graphics_presets(&preset_count);
+    tb_options_graphics_open(
+        &menu->graphics, menu->gui, screen,
+        &(tb_options_graphics_desc){.engine = menu->desc.engine,
+                                    .renderer = menu->desc.renderer,
+                                    .presets = presets,
+                                    .preset_count = preset_count,
+                                    .displays = menu->desc.displays,
+                                    .display_count = menu->desc.display_count});
     tb_options_build_bindings(menu);
     menu->pending_shown = false;
 }

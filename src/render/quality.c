@@ -288,6 +288,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
                                 ? tb_quality_mode_scales[mode]
                                 : (float)tb_setting_number(engine->graphics.render_scale);
     quality->target_frame_rate = (float)tb_setting_integer(engine->graphics.dynamic_resolution);
+    quality->lowest_render_scale = (float)tb_setting_number(engine->graphics.lowest_render_scale);
     /* The engine's own upscaler is its temporal anti-aliasing, as Unreal's
      * TAAU is; `graphics.anti_aliasing` says how edges are smoothed when
      * nothing upscales. A vendor's has modes and no scale of a player's
