@@ -474,6 +474,29 @@ TB_TEST(frame_generation, dlss_says_why_it_does_not_run)
     tb_rhi_device_destroy(device);
 }
 
+/* Turned on in a window that settled long ago, with low latency off: nothing is
+ * made before low latency is on, which a frame settles as it begins, before it
+ * starts a generator. */
+TB_TEST(frame_generation, low_latency_is_on_before_the_first_is_made)
+{
+    screen opened = {0};
+    tb_renderer_latency_status latency = {0};
+
+    open_screen(&opened, 1);
+    tb_renderer_set_latency(opened.renderer, TB_LATENCY_OFF);
+    draw(opened.renderer, SETTLED);
+    tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_2X);
+    for (int frame = 0; frame < SETTLED && maker.recorded == 0; frame++)
+    {
+        tb_renderer_latency_status_of(opened.renderer, &latency);
+        tb_renderer_wait_for_input(opened.renderer);
+        draw(opened.renderer, 1);
+    }
+    TB_TEST_EXPECT_INT(maker.recorded, ==, 1);
+    TB_TEST_EXPECT_INT(latency.mode, ==, TB_LATENCY_ON);
+    close_screen(&opened);
+}
+
 /* Generated frames are a player's to ask for. */
 TB_TEST(frame_generation, the_setting_names_a_mode)
 {

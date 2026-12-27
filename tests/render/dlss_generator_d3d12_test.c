@@ -218,7 +218,8 @@ TB_TEST(dlss_generator_d3d12, it_shows_a_frame_between_two)
 }
 
 /* It is turned off and on while the game runs, the swap chain made again each
- * time, with DLSS upscaling and without. */
+ * time, with DLSS upscaling and without, and with low latency asked for or
+ * turned on for it alone. */
 TB_TEST(dlss_generator_d3d12, it_is_turned_off_and_on)
 {
     screen opened = {0};
@@ -229,12 +230,13 @@ TB_TEST(dlss_generator_d3d12, it_is_turned_off_and_on)
         tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
         TB_TEST_CONTEXT("round %d", round);
+        tb_renderer_set_latency(opened.renderer, round % 2 == 0 ? TB_LATENCY_ON : TB_LATENCY_OFF);
         quality.temporal_aa = true;
         quality.upscaler = round % 2 == 0 ? "dlss" : NULL;
         quality.upscaler_mode = TB_UPSCALER_MODE_PERFORMANCE;
         tb_renderer_set_quality(opened.renderer, &quality);
         tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_OFF);
-        draw_frames(&opened, 5, false);
+        draw_frames(&opened, SETTLED, false);
         TB_TEST_EXPECT(status_of(opened.renderer).running == NULL);
         tb_renderer_set_frame_generation(opened.renderer, round < 2 ? TB_FRAME_GENERATION_2X
                                                                     : TB_FRAME_GENERATION_AUTO);

@@ -143,6 +143,9 @@ static void tb_generation_seek(tb_renderer *renderer)
             if (generator->create(renderer->device, renderer->log, &generation->state, &why))
             {
                 generation->generator = generator;
+                /* Its swap chain is new, and low latency, which it may need, is
+                 * turned on for it from the next frame on. */
+                generation->steady = 0;
                 generation->why_not = (tb_frame_generator_error){0};
                 break;
             }
