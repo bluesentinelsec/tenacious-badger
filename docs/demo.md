@@ -505,7 +505,7 @@ backend and adapter, the renderer's profile (and why it is low), its render
 size and the quality it draws with, where skinned meshes are skinned and why
 (the GPU's compute pass, or the CPU), with a switch that forces the CPU to
 compare the two, how long the GPU took over the frame and each of its
-passes (`tb_render_graph_timings()`, on D3D12), what the canvas drew in the
+passes (`tb_render_graph_timings()`, on D3D12 and Vulkan), what the canvas drew in the
 last frame, and the render graph's description of its passes and barriers
 (`tb_render_graph_dump()`), read again every half second.
 

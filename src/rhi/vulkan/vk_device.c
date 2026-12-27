@@ -338,6 +338,7 @@ typedef struct tb_vk_candidate
     VkPhysicalDeviceVulkan12Features features12;
     VkPhysicalDeviceVulkan13Features features13;
     uint32_t family;
+    bool timestamps; /* That family's queues write the GPU's clock. */
     bool swapchain;
     bool presents; /* To the window the device is made for, or there is none. */
 } tb_vk_candidate;
@@ -375,6 +376,8 @@ static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceK
         if ((families[i].queueFlags & wanted) == wanted && families[i].queueCount > 0)
         {
             candidate->family = i;
+            candidate->timestamps = families[i].timestampValidBits > 0 &&
+                                    candidate->properties.limits.timestampPeriod > 0.0f;
         }
     }
     tb_free(families);
@@ -605,6 +608,7 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     device->physical = chosen->physical;
     device->properties = chosen->properties;
     device->family = chosen->family;
+    device->timestamps = chosen->timestamps;
     device->swapchains = info.enabledExtensionCount > 0;
     device->anisotropy = has->samplerAnisotropy != 0;
     device->wireframe = has->fillModeNonSolid != 0;
@@ -812,8 +816,9 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
     /* The shader model whose descriptor heaps the bindless arrays stand for. */
     info->shader_model = 66;
     info->max_texture_size = properties->limits.maxImageDimension2D;
-    if (properties->limits.timestampComputeAndGraphics && properties->limits.timestampPeriod > 0.0f)
+    if (device->timestamps)
     {
+        info->features |= TB_RHI_FEATURE_TIMESTAMPS;
         info->timestamp_frequency =
             (uint64_t)(1000000000.0 / (double)properties->limits.timestampPeriod);
     }
@@ -1177,6 +1182,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     for (size_t i = 0; i < count; i++)
     {
         vk_list *const list = lists[i];
+        tb_vk_resolve_timestamps(list);
         if (i + 1 == count)
         {
             tb_vk_end_for_host(device, list->buffer);
@@ -1296,6 +1302,7 @@ const tb_rhi_backend_table tb_rhi_vulkan_backend = {
     .cmd_copy_buffer = tb_vk_cmd_copy_buffer,
     .cmd_copy_buffer_to_texture = tb_vk_cmd_copy_buffer_to_texture,
     .cmd_copy_texture_to_buffer = tb_vk_cmd_copy_texture_to_buffer,
+    .cmd_timestamp = tb_vk_cmd_timestamp,
     .cmd_begin_marker = tb_vk_cmd_begin_marker,
     .cmd_end_marker = tb_vk_cmd_end_marker,
 };

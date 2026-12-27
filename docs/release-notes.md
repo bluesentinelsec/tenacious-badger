@@ -1494,3 +1494,6 @@ motion. It fills in what was just uncovered at once, keeps detail thinner than a
 pixel, and leaves less of a trail. It takes a program nothing to have it; frames
 upscaled look different, so golden images of them are taken again. It keeps a
 second texture of the output's size, and costs more of the GPU's time than before.
+
+The Vulkan backend times the GPU, as D3D12's does: it has
+`TB_RHI_FEATURE_TIMESTAMPS`, and the render graph gives each pass's time.

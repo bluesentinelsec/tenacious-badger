@@ -83,6 +83,7 @@ typedef struct vk_device
     bool anisotropy;
     bool wireframe;
     bool independent_blend;
+    bool timestamps; /* The queue writes the GPU's clock. */
     VkDevice device;
     VkQueue queue;
     uint32_t family;
@@ -173,6 +174,13 @@ struct vk_list
     VkDeviceSize constant_offsets[TB_RHI_CONSTANT_BUFFER_SLOTS];
     VkDeviceSize constant_ranges[TB_RHI_CONSTANT_BUFFER_SLOTS];
     bool constants_dirty;
+    VkQueryPool timestamps; /* Of the lists of a device that has them. */
+    uint32_t stamp_count;
+    struct
+    {
+        VkBuffer dest;
+        VkDeviceSize offset;
+    } stamped[TB_RHI_LIST_TIMESTAMPS]; /* Where each is copied as the list ends. */
     bool failed; /* Out of memory for a descriptor set: the submission says so. */
 };
 
@@ -270,6 +278,9 @@ void tb_vk_cmd_copy_buffer(void *list, void *dest, uint64_t dest_offset, void *s
                            uint64_t source_offset, uint64_t size);
 void tb_vk_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_ref *copy);
 void tb_vk_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy);
+void tb_vk_cmd_timestamp(void *list, void *dest, uint64_t dest_offset);
+/* Copy a list's timestamps, as it ends, to where each was asked for. */
+void tb_vk_resolve_timestamps(const vk_list *list);
 void tb_vk_cmd_begin_marker(void *list, const char *name);
 void tb_vk_cmd_end_marker(void *list);
 
