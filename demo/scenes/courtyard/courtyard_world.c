@@ -44,7 +44,10 @@
 #define YARD_POOL_RIM 0.42f
 #define YARD_POOL_RIM_WIDTH 0.18f
 
-#define YARD_LAMPS 3
+/* The lamps that go along the colonnade, and with them those that float about
+ * the yard. */
+#define YARD_COLONNADE_LAMPS 3
+#define YARD_LAMPS 8
 #define YARD_LAMP_RADIUS 0.13f
 #define YARD_LAMP_SOURCE 0.15f
 #define YARD_WALKERS 4
@@ -82,9 +85,7 @@ typedef enum yard_material
     YARD_AMBER,
     YARD_WATER,
     YARD_LAMP_0, /* one for each lamp */
-    YARD_LAMP_1,
-    YARD_LAMP_2,
-    YARD_MATERIAL_COUNT
+    YARD_MATERIAL_COUNT = YARD_LAMP_0 + YARD_LAMPS
 } yard_material;
 
 typedef enum yard_model
@@ -194,7 +195,8 @@ static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
 };
 
 static const tb_vec3 yard_lamp_colors[YARD_LAMPS] = {
-    {1.0f, 0.35f, 0.12f}, {0.2f, 0.55f, 1.0f}, {0.75f, 0.25f, 1.0f}};
+    {1.0f, 0.35f, 0.12f}, {0.2f, 0.55f, 1.0f},  {0.75f, 0.25f, 1.0f}, {1.0f, 0.62f, 0.25f},
+    {0.25f, 1.0f, 0.55f}, {1.0f, 0.25f, 0.45f}, {0.35f, 0.8f, 1.0f},  {1.0f, 0.8f, 0.4f}};
 
 struct courtyard_world
 {
@@ -482,11 +484,22 @@ void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky)
     world->sun = shines ? tb_renderer_add_light(world->renderer, &sun) : (tb_light_id){0};
 }
 
-/* Where a lamp is: each goes along the colonnade and back, at a height and a
- * pace of its own. */
+/* Where a lamp is: some go along the colonnade and back, at a height and a pace
+ * of their own; the others float round places about the yard. */
 static tb_vec3 yard_lamp_place(int lamp, double seconds)
 {
+    static const tb_vec3 about[YARD_LAMPS - YARD_COLONNADE_LAMPS] = {{-6.0f, 2.3f, 3.0f},
+                                                                     {5.6f, 1.7f, -0.9f},
+                                                                     {-3.9f, 1.1f, -1.6f},
+                                                                     {2.9f, 0.9f, 3.4f},
+                                                                     {-1.2f, 1.6f, 3.3f}};
     const float turn = (float)(seconds * (0.35 + 0.1 * lamp)) + (float)lamp * 2.1f;
+    if (lamp >= YARD_COLONNADE_LAMPS)
+    {
+        const tb_vec3 float_by = {0.5f * sinf(turn), 0.25f * sinf(turn * 1.9f),
+                                  0.4f * cosf(turn * 1.3f)};
+        return tb_vec3_add(about[lamp - YARD_COLONNADE_LAMPS], float_by);
+    }
     return (tb_vec3){6.5f * sinf(turn), 1.4f + 0.6f * (float)lamp + 0.3f * sinf(turn * 2.3f),
                      -6.2f + 0.5f * cosf(turn * 1.7f)};
 }
@@ -498,8 +511,8 @@ void courtyard_world_place_lights(courtyard_world *world, double seconds)
         tb_light light = TB_LIGHT_INIT;
         light.position = yard_lamp_place(lamp, seconds);
         light.color = yard_lamp_colors[lamp];
-        light.intensity = 3.0f;
-        light.range = 9.0f;
+        light.intensity = lamp < YARD_COLONNADE_LAMPS ? 3.0f : 1.2f;
+        light.range = lamp < YARD_COLONNADE_LAMPS ? 9.0f : 6.0f;
         /* Past the lamp's own sphere, which would shadow all it lights. */
         light.source_radius = YARD_LAMP_SOURCE;
         if (!tb_renderer_set_light(world->renderer, world->lamps[lamp], &light))

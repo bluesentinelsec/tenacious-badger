@@ -556,11 +556,23 @@ of `tb_renderer_quality`, turned on by itself:
 
 | Member | Setting | Traces |
 | --- | --- | --- |
-| `ray_shadows` | `graphics.ray_traced_shadows` | the shadows of the sun and of up to three other lights that cast them, or of four without a sun, in the shadow map's place. The larger a light's `source_radius`, or a directional light's `source_angle`, the softer they are away from what casts them. |
+| `ray_shadows` | `graphics.ray_traced_shadows` | the shadows of every light that casts them, in the shadow map's place: by a ray each for the sun and the first three others, or four without a sun, and by [one ray that the rest share](#many-shadowed-lights). The larger a light's `source_radius`, or a directional light's `source_angle`, the softer they are away from what casts them. |
 | `ray_reflections` | `graphics.ray_traced_reflections` | the scene in what is smooth: from a roughness of 0.5 the sky's reflection takes over, and from 0.65 it is alone |
 | `ray_bounce` | `graphics.ray_traced_bounce` | the light that arrives from every way about a surface: the sky's where nothing is before it, and what other surfaces send on. It takes the ambient light's place. |
 
 The settings apply where `graphics.lighting` is `hybrid`.
+
+<a id="many-shadowed-lights"></a>
+**Many shadowed lights.** Each pixel follows a ray to each of the first four
+lights that cast shadows, the sun first, then in the order they were added; or
+the nearest first, where there are more than `max_lights`. All the others
+share one more ray, to one of them chosen as often as it would light the pixel.
+What they give together is known without a ray, and the part of it that arrives
+is what is traced and denoised, so that noise is only where shadows are. A
+hundred lamps cost the rays of five, and the arithmetic of a hundred. Give the
+lights whose shadows matter most first, and `casts_shadow` false to those whose
+do not. The history of the denoisers begins again in the frame where the lights
+that cast go from four to five or back.
 
 **Path tracing** is `path_tracing`, or `graphics.lighting=path_tracing`, with
 all three effects: the ray of a reflection and of bounced light goes on from

@@ -19,10 +19,13 @@ typedef enum tb_ray_effect
     TB_RAY_SHADOWS,
     TB_RAY_REFLECTIONS,
     TB_RAY_BOUNCE,
+    TB_RAY_LIGHTS, /* the shadows of the lights past those with a channel each */
     TB_RAY_EFFECT_COUNT
 } tb_ray_effect;
 
-/* The lights whose shadows are traced: one a channel of a texture. */
+/* The lights whose shadows are each traced by a ray of their own, one a channel
+ * of a texture. Those past them share one ray and are marked with the number
+ * after the last channel's. */
 #define TB_RAY_SHADOW_CHANNELS 4u
 /* The denoisers' number for the lit scene behind glass, the shaders'
  * SIGNAL_BEHIND, past any effect's. */
@@ -35,7 +38,8 @@ typedef enum tb_ray_pipeline
     TB_RAY_PIPELINE_SHADOWS, /* in the order of tb_ray_effect */
     TB_RAY_PIPELINE_REFLECTIONS,
     TB_RAY_PIPELINE_BOUNCE,
-    TB_RAY_PIPELINE_PATH_REFLECTIONS, /* the last two, following paths */
+    TB_RAY_PIPELINE_LIGHTS,
+    TB_RAY_PIPELINE_PATH_REFLECTIONS, /* reflections and bounce, following paths */
     TB_RAY_PIPELINE_PATH_BOUNCE,
     TB_RAY_PIPELINE_GEOMETRY,
     TB_RAY_PIPELINE_ACCUMULATE,
@@ -128,6 +132,7 @@ typedef struct tb_ray_recording
     uint64_t lighting;  /* the lighting pass's, which the rays' passes read too */
     tb_render_graph_buffer skinned;
     tb_render_graph_buffer scratch;
+    tb_render_graph_texture base_color;
     tb_render_graph_texture normal;
     tb_render_graph_texture surface;
     tb_render_graph_texture depth;

@@ -144,6 +144,28 @@ TB_TEST(rays, a_frame_records_the_effects_asked_for)
     close_yard(&opened);
 }
 
+/* The lights past those with a ray each share one, which is traced only where
+ * there are any and shadows are asked for. */
+TB_TEST(rays, more_lights_than_have_a_ray_each_share_one)
+{
+    static yard opened;
+    tb_light light = TB_LIGHT_INIT;
+
+    open_yard(&opened);
+    for (unsigned lamps = 1; lamps < 6u; lamps++)
+    {
+        TB_TEST_CONTEXT("%u lamps and the sun", lamps);
+        TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+        ask(&opened, true, false, false, false);
+        draw_things(&opened, 1, 2);
+        TB_TEST_EXPECT(recorded(&opened, "ray lights") == (lamps > 3u));
+        ask(&opened, false, true, false, false);
+        draw_things(&opened, 1, 1);
+        TB_TEST_EXPECT(!recorded(&opened, "ray lights"));
+    }
+    close_yard(&opened);
+}
+
 /* Rays go on as the scene empties and grows, the render size changes,
  * and skinning goes to the CPU and back. */
 TB_TEST(rays, go_on_as_the_scene_and_the_render_size_change)

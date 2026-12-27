@@ -188,8 +188,8 @@ typedef struct tb_renderer_quality
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
     uint32_t shadow_size;
     float shadow_distance; /**< Meters from the camera shadows reach, from 1. */
-    /** Shadows traced by rays, in the map's place: of the sun and of up to
-     * three other lights that cast them, softer the larger the light. */
+    /** Shadows traced by rays, in the map's place: of every light that casts
+     * them, softer the larger the light. */
     bool ray_shadows;
     /** Reflections of the scene, traced by rays, on what is not too rough. */
     bool ray_reflections;

@@ -262,6 +262,44 @@ TB_TEST(renderer_rays, trace_the_shadows_of_lamps)
     close_screen(&opened);
 }
 
+/* Lights past the four that have a ray each cast shadows too, in their own
+ * colors: of two of them, what is behind the blocker is dark, and the other
+ * still lights the wall as if it were alone. */
+TB_TEST(renderer_rays, trace_the_shadows_of_more_lamps_than_have_a_ray_each)
+{
+    screen opened = {0};
+    things scene = {0};
+    tb_light light = TB_LIGHT_INIT;
+    uint32_t alone = 0;
+    uint32_t both = 0;
+
+    open_traced(&opened);
+    light.position = (tb_vec3){0, 50, 50};
+    light.intensity = 0.0f;
+    for (int first = 0; first < 4; first++)
+    {
+        TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    }
+    light.position = (tb_vec3){-2, 0, 2};
+    light.color = (tb_vec3){0, 1, 0};
+    light.intensity = 5.0f;
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    scene.material = opened.matte;
+    ask(&opened, true, false, false);
+    alone = green_of(middle(&opened, &scene));
+    TB_TEST_EXPECT_UINT(alone, >, 100);
+    light.position = (tb_vec3){2, 0, 2};
+    light.color = (tb_vec3){1, 0, 0};
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    TB_TEST_EXPECT_UINT(red_of(middle(&opened, &scene)), >, 100);
+    scene.blocker = opened.matte;
+    both = middle(&opened, &scene);
+    TB_TEST_EXPECT_UINT(red_of(both), <, 60);
+    TB_TEST_EXPECT_UINT(green_of(both) + 12u, >=, alone);
+    TB_TEST_EXPECT_UINT(green_of(both), <=, alone + 12u);
+    close_screen(&opened);
+}
+
 /* A surface that its alpha cuts out blocks nothing, and one that a skeleton
  * bends blocks as another does. */
 TB_TEST(renderer_rays, meet_cut_out_and_skinned_surfaces)

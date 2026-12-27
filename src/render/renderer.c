@@ -1943,6 +1943,7 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     tb_renderer_shadows_record(renderer, &recording->shadows);
     tb_renderer_add_gbuffer_pass(renderer, recording);
     recording->rays.skinned = recording->skinning.vertices;
+    recording->rays.base_color = recording->gbuffer[0];
     recording->rays.normal = recording->gbuffer[1];
     recording->rays.surface = recording->gbuffer[2];
     recording->rays.depth = recording->depth;

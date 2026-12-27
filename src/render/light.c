@@ -279,7 +279,8 @@ static int tb_light_choice_compare(const void *left, const void *right, void *co
 
 /* Mark a packed light, of a slot, for the shadow map or for a channel of
  * the traced shadows. The map's light has the first channel, and `next` is
- * the one for the next light that casts. */
+ * the one for the next light that casts, which stays past the last once each
+ * is taken. */
 static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caster, uint32_t *next,
                           tb_packed_light *packed)
 {
@@ -289,12 +290,23 @@ static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caste
         packed->cone.w = renderer->rays.effects != 0 ? 1.0f : 0.0f;
         return;
     }
-    if (renderer->rays.effects != 0 && renderer->lights[slot].light.casts_shadow &&
-        *next <= TB_RAY_SHADOW_CHANNELS)
+    if (renderer->rays.effects != 0 && renderer->lights[slot].light.casts_shadow)
     {
         packed->cone.w = (float)*next;
-        (*next)++;
+        *next += *next <= TB_RAY_SHADOW_CHANNELS ? 1u : 0u;
     }
+}
+
+bool tb_renderer_shares_shadows(const tb_renderer *renderer)
+{
+    size_t casting = 0;
+
+    for (size_t slot = 0; slot < renderer->light_slots; slot++)
+    {
+        casting += renderer->lights[slot].used && renderer->lights[slot].light.casts_shadow;
+    }
+    return casting > TB_RAY_SHADOW_CHANNELS &&
+           renderer->quality.max_lights > TB_RAY_SHADOW_CHANNELS;
 }
 
 /* Write the lights the frame shades when it has more than the quality

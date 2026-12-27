@@ -131,7 +131,8 @@ typedef struct tb_packed_light
     tb_vec4 radiance;
     /* a spot's cosine of its outer angle, and 1 / (cos inner - cos outer);
      * z: 1 for the light of the shadow map; w: one more than its channel of
-     * the traced shadows, or 0 */
+     * the traced shadows, TB_RAY_SHADOW_CHANNELS + 1 where it shares theirs with
+     * the others past them, or 0 for no shadow of rays */
     tb_vec4 cone;
 } tb_packed_light;
 
@@ -779,6 +780,10 @@ typedef struct tb_renderer_gbuffer_indices
  * there is no room. */
 uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
                                      const tb_shadow_recording *shadows);
+
+/* Whether more lights cast shadows in the frame than have a channel each of the
+ * traced ones. */
+bool tb_renderer_shares_shadows(const tb_renderer *renderer);
 
 /* Light the G-buffer into the scene's color, inside the lighting pass, by
  * the shader that reads a shadow map where the frame has one. */

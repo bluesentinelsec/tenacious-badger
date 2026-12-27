@@ -16,13 +16,15 @@
 // lit at the end of the last. What a surface gives of its own light is added at the end.
 //
 // Where rays are traced, their passes' textures stand in: the shadows of the
-// lights that have a channel for the map's, reflections for the sky's up to
+// lights that have a channel for the map's, the part that arrives of what the
+// other lights that cast shadows give together, reflections for the sky's up to
 // a roughness, or at any where paths are followed, and the light that
 // bounces for the ambient light.
 struct GBufferIndices
 {
     uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; uint Shadows;
     uint TracedShadows; uint TracedReflections; uint TracedBounce;
+    uint TracedLights;
 };
 ConstantBuffer<GBufferIndices> GBuffer : register(b0);
 #include "Lighting.hlsli"
@@ -86,9 +88,17 @@ float4 MainPS(VertexOut input) : SV_Target
         Texture2D<float4> traced_map = ResourceDescriptorHeap[GBuffer.TracedShadows];
         traced = traced_map.Load(texel);
     }
+    float3 together = float3(0, 0, 0); // of the lights with no channel of their own
     for (uint index = 0; index < Lighting.Lights.z; index++)
     {
         const LightAt light = ReadLight(lights, index, world);
+        const float3 given =
+            Shade(diffuse, specular, a2, normal, view, light.ToLight, n_dot_v) * light.Radiance;
+        if (light.Channel > SHADOW_CHANNELS)
+        {
+            together += given;
+            continue;
+        }
         float visible = 1.0;
         if (light.Channel != 0 && (Lighting.Lights.w & LIGHTING_RAY_SHADOWS) != 0)
         {
@@ -98,9 +108,14 @@ float4 MainPS(VertexOut input) : SV_Target
         {
             visible = SunVisible(world, normal, lights);
         }
-        color += Shade(diffuse, specular, a2, normal, view, light.ToLight, n_dot_v) *
-                 light.Radiance * visible;
+        color += given * visible;
     }
+    if ((Lighting.Lights.w & LIGHTING_RAY_LIGHTS) != 0)
+    {
+        Texture2D<float4> lights_map = ResourceDescriptorHeap[GBuffer.TracedLights];
+        together *= lights_map.Load(texel).rgb;
+    }
+    color += together;
     Texture2D<float4> emissive_map = ResourceDescriptorHeap[GBuffer.Emissive];
     const float occlusion = surface.b;
     float3 ambient = SkyLight(normal, 1.0);
