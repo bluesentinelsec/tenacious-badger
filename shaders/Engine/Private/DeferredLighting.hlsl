@@ -89,26 +89,30 @@ float4 MainPS(VertexOut input) : SV_Target
         traced = traced_map.Load(texel);
     }
     float3 together = float3(0, 0, 0); // of the lights with no channel of their own
-    for (uint index = 0; index < Lighting.Lights.z; index++)
+    const uint3 masks = LightMasksAt(input.Position.xy, world);
+    for (uint word = 0; word < Lighting.Grid.y; word++)
     {
-        const LightAt light = ReadLight(lights, index, world);
-        const float3 given =
-            Shade(diffuse, specular, a2, normal, view, light.ToLight, n_dot_v) * light.Radiance;
-        if (light.Channel > SHADOW_CHANNELS)
+        for (uint left = LightsHere(lights, masks, word); left != 0; left &= left - 1)
         {
-            together += given;
-            continue;
+            const LightAt light = ReadLight(lights, word * 32 + firstbitlow(left), world);
+            const float3 given =
+                Shade(diffuse, specular, a2, normal, view, light.ToLight, n_dot_v) * light.Radiance;
+            if (light.Channel > SHADOW_CHANNELS)
+            {
+                together += given;
+                continue;
+            }
+            float visible = 1.0;
+            if (light.Channel != 0 && (Lighting.Lights.w & LIGHTING_RAY_SHADOWS) != 0)
+            {
+                visible = traced[light.Channel - 1];
+            }
+            else if (light.Mapped && Lighting.Shadows.x != 0 && dot(normal, light.ToLight) > 0.0)
+            {
+                visible = SunVisible(world, normal, lights);
+            }
+            color += given * visible;
         }
-        float visible = 1.0;
-        if (light.Channel != 0 && (Lighting.Lights.w & LIGHTING_RAY_SHADOWS) != 0)
-        {
-            visible = traced[light.Channel - 1];
-        }
-        else if (light.Mapped && Lighting.Shadows.x != 0 && dot(normal, light.ToLight) > 0.0)
-        {
-            visible = SunVisible(world, normal, lights);
-        }
-        color += given * visible;
     }
     if ((Lighting.Lights.w & LIGHTING_RAY_LIGHTS) != 0)
     {

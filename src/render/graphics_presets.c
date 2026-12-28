@@ -11,9 +11,10 @@
     {level, level, level, level, level, level, level, level, level, level, level}
 TB_STATIC_ASSERT(TB_QUALITY_GROUP_COUNT == 11, "a level for each quality group");
 
-/* The performance preset is low but for reflections of the sky and the filtering
- * of textures, which cost a handheld's GPU next to nothing, and whose loss is seen
- * more than a smaller scene's. */
+/* The performance preset is low but for what costs a handheld's GPU little, and
+ * whose loss is seen more than a smaller scene's: reflections of the sky, the
+ * filtering of textures, and lights, each of which costs only the pixels it
+ * reaches. The balanced one has more lights than its level for the same reason. */
 TB_STATIC_ASSERT(TB_GRAPHICS_QUALITY_LOW == 0, "a group left out of a preset is low");
 static const tb_graphics_preset tb_preset_table[TB_GRAPHICS_PRESET_COUNT] = {
     {.name = "performance",
@@ -21,12 +22,23 @@ static const tb_graphics_preset tb_preset_table[TB_GRAPHICS_PRESET_COUNT] = {
      .upscaler_mode = TB_UPSCALER_MODE_BALANCED,
      .lowest_render_scale = 0.5,
      .quality = {[TB_QUALITY_GROUP_TEXTURES] = TB_GRAPHICS_QUALITY_MEDIUM,
-                 [TB_QUALITY_GROUP_REFLECTIONS] = TB_GRAPHICS_QUALITY_MEDIUM}},
+                 [TB_QUALITY_GROUP_REFLECTIONS] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_LIGHTS] = TB_GRAPHICS_QUALITY_MEDIUM}},
     {.name = "balanced",
      .frame_rate = 40,
      .upscaler_mode = TB_UPSCALER_MODE_QUALITY,
      .lowest_render_scale = 0.55,
-     .quality = TB_PRESET_ALL(TB_GRAPHICS_QUALITY_MEDIUM)},
+     .quality = {[TB_QUALITY_GROUP_TEXTURES] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_GEOMETRY] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_SHADING] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_SHADOWS] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_REFLECTIONS] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_LIGHTS] = TB_GRAPHICS_QUALITY_HIGH,
+                 [TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_PARTICLES] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_DECALS] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_WATER] = TB_GRAPHICS_QUALITY_MEDIUM,
+                 [TB_QUALITY_GROUP_VOLUMETRICS] = TB_GRAPHICS_QUALITY_MEDIUM}},
     {.name = "quality",
      .frame_rate = 30,
      .upscaler_mode = TB_UPSCALER_MODE_NATIVE,

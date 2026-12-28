@@ -313,11 +313,21 @@ static const char *intrinsic(msl_writer *writer, const tb_shader_form_expression
         return tb_fmt_string(&writer->allocator, "(%s * %s)", writer->values[left],
                              writer->values[right]);
     }
+    if (id == TB_SHADER_INTRINSIC_FIRSTBITLOW)
+    {
+        /* Of 0, HLSL has all bits set, as GLSL's -1 is, and Metal the width. */
+        const char *const bits = arg_value(writer, expr->first_operand, 0);
+        const char *const type = type_name(writer, expr->type);
+        return writer->glsl
+                   ? tb_fmt_string(&writer->allocator, "%s(findLSB(%s))", type, bits)
+                   : tb_fmt_string(&writer->allocator, "select(%s(ctz(%s)),%s(~0u),%s == 0)", type,
+                                   bits, type, bits);
+    }
     static const char *const supported[] = {
-        "abs",    "all",      "any",        "clamp", "cross",     "dot",   "exp2",
-        "length", "lerp",     "max",        "min",   "normalize", "pow",   "reflect",
-        "rsqrt",  "saturate", "sqrt",       "ddx",   "ddy",       "floor", "round",
-        "fwidth", "exp",      "smoothstep", "sin",   "cos"};
+        "abs",     "all",    "any",      "clamp",      "cross", "dot",       "exp2",
+        "log2",    "length", "lerp",     "max",        "min",   "normalize", "pow",
+        "reflect", "rsqrt",  "saturate", "sqrt",       "ddx",   "ddy",       "floor",
+        "round",   "fwidth", "exp",      "smoothstep", "sin",   "cos"};
     for (size_t i = 0; i < sizeof(supported) / sizeof(supported[0]); i++)
     {
         if (tb_str_equal(name, supported[i]))

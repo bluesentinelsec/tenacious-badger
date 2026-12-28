@@ -1532,3 +1532,9 @@ layout of the options menu gains the row by a list and a variable named `preset`
 The courtyard demo has a fair, on F: 112 lanterns, 48 visitors, hills beyond the
 wall and more glass, a load to measure the renderer with. V draws it by the
 settings of the options menu, its Profile among them.
+
+A pixel is lit by the lights that may reach it, and no longer by every light of the
+frame, so many lights of short range cost little: on a Steam Deck a scene of 121
+takes less than half as long, and is the same picture
+([lights](renderer.md#lighting)). The performance preset shades up to 64 lights,
+where it shaded 16, and the balanced one 256, where it shaded 64. Shaders for Metal and OpenGL may use `log2` and `firstbitlow`.

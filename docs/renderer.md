@@ -658,11 +658,17 @@ frames to settle after a cut.
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
-  frame's clip transform, loops over the frame's lights (64 bytes each in
-  the frame's uploads, read as a `ByteAddressBuffer` by bindless index),
-  and adds the ambient light. A frame's lights are all shaded at every
-  pixel: tiled or clustered culling comes when scenes have enough lights
-  to need it.
+  frame's clip transform, loops over the lights that may reach it (64 bytes
+  each in the frame's uploads, read as a `ByteAddressBuffer` by bindless
+  index), and adds the ambient light.
+- **Which lights may reach a pixel** is worked out on the CPU
+  (`src/render/light_grid.c`). The view is cut into 32 columns, 18 rows and,
+  by depth, 32 slices, each a mask with a bit for each light whose range
+  touches it, a narrow spot's by its cone; a pixel loops over the bits that
+  its column, its row and its slice all have. The picture is the one that every light
+  at every pixel gives. What is seen through is lit so too; what rays meet is
+  lit by every light, since it may be out of view. So a light costs the pixels
+  its range covers: keep ranges short.
 - **After lighting**, what is not lit is drawn into the scene's light, as
   Unreal's translucency and sky are: the custom draws, with the scene's
   depth, and the sky behind everything.
@@ -1295,8 +1301,7 @@ the same way, but no library holds it.
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
-- Shadows of point and spot lights, and light culling by tiles or clusters
-  (#326).
+- Shadows of point and spot lights (#326).
 - Prefiltered image-based lighting, clouds and atmosphere.
 - Automatic exposure, `display.brightness`, and high dynamic range on backends
   other than D3D12.

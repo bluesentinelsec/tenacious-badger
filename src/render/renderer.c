@@ -1019,6 +1019,8 @@ void tb_renderer_destroy(tb_renderer *renderer)
     tb_free(renderer->lines[1].vertices);
     tb_free(renderer->captured);
     tb_free(renderer->lights);
+    tb_free(renderer->packed_lights);
+    tb_free(renderer->light_masks);
     tb_free(renderer);
 }
 

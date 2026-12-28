@@ -376,8 +376,8 @@ engine has three:
 
 | Preset | Holds | Drawn at, before upscaling | Goes down to | Quality groups |
 | --- | --- | --- | --- | --- |
-| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures and reflections `medium` |
-| `balanced` | 40 | 2/3 | 0.55 | `medium` |
+| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures, reflections and lights `medium` |
+| `balanced` | 40 | 2/3 | 0.55 | `medium`, but lights `high` |
 | `quality` | 30 | all of it | 0.65 | `high` |
 
 `tb_graphics_preset_apply()` sets the quality groups and the texture filtering,

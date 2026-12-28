@@ -235,3 +235,35 @@ TB_TEST(shader_msl, a_pixel_shader_may_only_discard)
         tb_arena_destroy(arena);
     }
 }
+
+/* The lowest bit set, which a mask's bits are gone through by: of none set, HLSL
+ * says all bits are, and each language is made to agree. */
+TB_TEST(shader_msl, the_lowest_bit_of_none_is_all_of_them)
+{
+    static const char text[] =
+        "struct In { float4 Position : SV_Position; };\n"
+        "float4 MainPS(In input) : SV_Target\n"
+        "{ const uint bits = (uint)input.Position.x; const uint low = firstbitlow(bits);\n"
+        "  return float4(log2(input.Position.y), (float)low, 0, 1); }\n";
+    static const struct
+    {
+        tb_shader_target target;
+        const char *lowest;
+    } cases[] = {{TB_SHADER_TARGET_MSL, "~0u"}, {TB_SHADER_TARGET_GLSL, "uint(findLSB("}};
+    const tb_shader_file file = {"/Engine/Private/Bits.hlsl", text, sizeof(text) - 1};
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_shader_compiled compiled = {0};
+        const tb_shader_compile_request request = {
+            .source = {.path = file.path, .files = &file, .file_count = 1},
+            .entry_point = "MainPS",
+            .stage = TB_SHADER_STAGE_PIXEL,
+            .target = cases[index].target};
+        TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].lowest), !=, TB_TEXT_NOT_FOUND);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, "log2("), !=, TB_TEXT_NOT_FOUND);
+        tb_arena_destroy(arena);
+    }
+}
