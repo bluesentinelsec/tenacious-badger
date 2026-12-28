@@ -1612,3 +1612,6 @@ and the render graph gives each pass's time.
 
 On Metal, a program may record more than 64 command lists before it submits any. The 65th
 waited forever.
+
+Frames are paced evenly on macOS: `tb_platform_wait_until()`, and with it a game's frame
+limit, woke up to some 3 ms late there, because the system gathers timers.
