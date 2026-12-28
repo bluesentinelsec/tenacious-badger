@@ -26,10 +26,16 @@ from pathlib import Path
 # by the engine's own shaders, the sky covering the frame as a game's does.
 PAUSED_DEMO = 'sky'
 
+# The seconds a run may take. A machine with no GPU for OpenGL draws it with
+# Apple's software renderer, which builds each shader the first time it is
+# drawn with, and takes minutes over it on a fresh machine.
+DRAW_SECONDS = 180
+SOFTWARE_OPENGL_SECONDS = 420
 
-def draw(executable, arguments, directory):
+
+def draw(executable, arguments, directory, seconds=DRAW_SECONDS):
     process = subprocess.run([executable, *arguments], cwd=directory, capture_output=True,
-                             text=True, timeout=180)
+                             text=True, timeout=seconds)
     output = process.stdout + process.stderr
     if process.returncode:
         if any(reason in output for reason in ('no window:', 'no windowing:',
@@ -50,7 +56,9 @@ def play_paused(executable, diagnostic, backend, options, directory):
                                '--settings-file', str(directory / 'settings.cfg'),
                                '--set', 'demo.fade_seconds=0',
                                '--set', 'shaders.runtime_compile=false',
-                               '--set', 'gameplay.pause_when_unfocused=false', *options], directory)
+                               '--set', 'gameplay.pause_when_unfocused=false', *options], directory,
+                  SOFTWARE_OPENGL_SECONDS if backend == 'opengl' or diagnostic.endswith('=opengl')
+                  else DRAW_SECONDS)
     scene = f'badger: scene {PAUSED_DEMO}: '
     for line in (f'badger: drawing with {backend} on ', scene + 'pause', scene + 'resume'):
         if line not in output:
