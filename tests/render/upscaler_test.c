@@ -334,6 +334,23 @@ TB_TEST(upscaler, metalfx_says_why_it_does_not_run)
     close_screen(&opened);
 }
 
+/* MetalFX asked for by itself, without a renderer, on a device that is not Metal's
+ * makes nothing, and says why as it does when asked whether it runs. */
+TB_TEST(upscaler, metalfx_starts_on_no_other_device)
+{
+    const tb_upscaler *const metalfx = tb_upscaler_metalfx();
+    const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
+    tb_rhi_device *device = NULL;
+    void *state = &upscaler;
+    tb_upscaler_error error = {0};
+
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
+    TB_TEST_EXPECT(!metalfx->create(device, NULL, &state, &error));
+    TB_TEST_EXPECT(state == NULL);
+    TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Metal") != TB_STR_NOT_FOUND);
+    tb_rhi_device_destroy(device);
+}
+
 /* Upscaling to four times the pixels takes four times the jitters, so that
  * each of the output's pixels has as many samples. */
 TB_TEST(upscaler, the_jitter_covers_the_outputs_pixels)
