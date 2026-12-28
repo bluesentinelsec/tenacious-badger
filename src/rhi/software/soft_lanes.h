@@ -329,9 +329,9 @@ static inline tb_lanes tb_lanes_step(tb_lanes a, tb_lanes b, float c)
 static inline tb_lanes tb_lanes_exp2_f(tb_lanes a)
 {
     const tb_lanes least = tb_lanes_number(-126.0f);
-    const tb_lanes kept = tb_lanes_min_f(tb_lanes_max_f(a, least), tb_lanes_number(127.99999f));
-    const tb_lanes whole = tb_lanes_floor_f(kept);
-    const tb_lanes rest = tb_lanes_sub_f(kept, whole);
+    const tb_lanes kept = tb_lanes_min_f(tb_lanes_max_f(a, least), tb_lanes_number(127.49999f));
+    const tb_lanes nearest = tb_lanes_nearest_i(kept);
+    const tb_lanes rest = tb_lanes_sub_f(kept, tb_lanes_i_to_f(nearest));
     /* 2 to the power `rest`, by the series of e^(rest ln 2). */
     tb_lanes power = tb_lanes_number(1.5403530e-4f);
     power = tb_lanes_step(power, rest, 1.3333558e-3f);
@@ -340,8 +340,7 @@ static inline tb_lanes tb_lanes_exp2_f(tb_lanes a)
     power = tb_lanes_step(power, rest, 2.4022651e-1f);
     power = tb_lanes_step(power, rest, 6.9314718e-1f);
     power = tb_lanes_step(power, rest, 1.0f);
-    const tb_lanes exponent =
-        tb_lanes_left_by(tb_lanes_add_i(tb_lanes_f_to_i(whole), tb_lanes_bits(127u)), 23);
+    const tb_lanes exponent = tb_lanes_left_by(tb_lanes_add_i(nearest, tb_lanes_bits(127u)), 23);
 
     return tb_lanes_and(tb_lanes_le_f(least, a), tb_lanes_mul_f(power, exponent));
 }

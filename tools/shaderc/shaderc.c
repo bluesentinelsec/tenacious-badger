@@ -11,6 +11,7 @@
 #include "badger/dxc.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/hash.h"
 #include "badger/jobs.h"
 #include "badger/memory.h"
 #include "badger/path.h"
@@ -19,9 +20,11 @@
 #include "badger/shader_cache.h"
 #include "badger/shader_library.h"
 #include "badger/str.h"
+#include "badger/text_builder.h"
 #include "badger/version.h"
 #include "badger/vfs.h"
 
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -38,6 +41,7 @@ static const char *shaderc_backends[SHADERC_MOST_BACKENDS] = {0};
 static size_t shaderc_backend_count = 0;
 static const char *shaderc_output = ".";
 static const char *shaderc_cache_path = NULL;
+static const char *shaderc_sources = NULL;
 static bool shaderc_no_cache = false;
 static bool shaderc_debug = false;
 static bool shaderc_quiet = false;
@@ -178,6 +182,142 @@ cleanup:
     return written;
 }
 
+/* Write a file of a directory; false, reported, when it cannot be. */
+static bool shaderc_write_source(const char *directory, const char *file, tb_text_builder *text)
+{
+    const tb_path_view output = {directory, tb_str_length(directory)};
+    const tb_path_view name = {file, tb_str_length(file)};
+    tb_path_result joined = TB_PATH_OK;
+    char *const path = tb_path_join_new(NULL, tb_fs_native_style(), output, name, &joined);
+    const tb_text bytes = tb_text_builder_text(text);
+    bool written = path != NULL && tb_fs_make_directories(output) == TB_FS_OK;
+
+    if (written)
+    {
+        const tb_path_view target = {path, tb_str_length(path)};
+        written = tb_fs_replace_file(target, bytes.bytes, bytes.length) == TB_FS_OK;
+    }
+    if (!written)
+    {
+        (void)tb_fmt_print_error("badger-shaderc: error: cannot write %s in %s\n", file, directory);
+    }
+    tb_str_free(NULL, path);
+    return written;
+}
+
+/* A shader's name in C: its file's, without directories or extension, and its
+ * entry point's. */
+static void shaderc_append_name(tb_text_builder *text, const tb_shader_manifest_entry *entry)
+{
+    const tb_path_view path = {entry->path, tb_str_length(entry->path)};
+    tb_path_parts parts = {0};
+
+    if (tb_path_parse(TB_PATH_POSIX, path, &parts) == TB_PATH_OK)
+    {
+        const tb_text stem = {parts.stem.length, parts.stem.data};
+        tb_text_builder_append(text, stem);
+    }
+    tb_text_builder_append_format(text, "_%s", entry->entry_point);
+}
+
+/* Whether an earlier shader compiled into the same C, whose function serves both. */
+static bool shaderc_is_repeated(const shaderc_work *work, size_t index)
+{
+    const tb_shader_compiled *const compiled = &work->shaders[index].compiled;
+
+    for (size_t before = 0; before < index; before++)
+    {
+        const tb_shader_compiled *const other = &work->shaders[before].compiled;
+        if (other->code_size == compiled->code_size &&
+            memcmp(other->code, compiled->code, compiled->code_size) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Write the shaders as C files for the software renderer to be built with, and the
+ * table of them by which it finds one. */
+static bool shaderc_write_sources(const shaderc_work *work, size_t count)
+{
+    tb_text_builder table = {0};
+    tb_text_builder names = {0};
+    size_t files = 0;
+    bool written = true;
+
+    for (size_t index = 0; index < count && written; index++)
+    {
+        const shaderc_shader *const shader = &work->shaders[index];
+        const tb_text code = {shader->compiled.code_size, shader->compiled.code};
+        tb_text_builder name = {0};
+        tb_text_builder file = {0};
+        tb_text_builder text = {0};
+        if (shaderc_is_repeated(work, index))
+        {
+            continue;
+        }
+        shaderc_append_name(&name, shader->entry);
+        tb_text_builder_append_format(&file, "%s.c", tb_text_builder_cstr(&name));
+        tb_text_builder_append_format(
+            &text,
+            "/* clang-format off */\n"
+            "/* %s of %s, written by badger-shaderc: do not edit (docs/shaders.md). */\n"
+            "/* coverage-off: which way a shader goes is its own tests' to cover */\n"
+            "#include \"soft_shaders.h\"\n\n"
+            "#define TB_SOFT_NAME tb_soft_shader_%s\n"
+            "#define TB_SOFT_HASH UINT64_C(0x%016" PRIx64 ")\n\n",
+            shader->entry->entry_point, shader->entry->path, tb_text_builder_cstr(&name),
+            tb_hash_bytes(shader->compiled.code, shader->compiled.code_size));
+        tb_text_builder_append(&text, code);
+        tb_text_builder_append(&text, TB_TEXT("/* coverage-on */\n"));
+        tb_text_builder_append_format(&names, "extern const tb_soft_shader tb_soft_shader_%s;\n",
+                                      tb_text_builder_cstr(&name));
+        tb_text_builder_append_format(&table, "    &tb_soft_shader_%s,\n",
+                                      tb_text_builder_cstr(&name));
+        written = shaderc_write_source(shaderc_sources, tb_text_builder_cstr(&file), &text);
+        files++;
+        tb_text_builder_release(&text);
+        tb_text_builder_release(&file);
+        tb_text_builder_release(&name);
+    }
+    if (written)
+    {
+        tb_text_builder text = {0};
+        tb_text_builder_append(
+            &text, TB_TEXT("/* clang-format off */\n"
+                           "/* Shaders for the software renderer, written by badger-shaderc: do "
+                           "not edit (docs/shaders.md). */\n"
+                           "#ifndef TB_SOFT_SHADERS_H\n#define TB_SOFT_SHADERS_H\n\n"
+                           "#include \"soft_shader.h\"\n\n"));
+        tb_text_builder_append(&text, tb_text_builder_text(&names));
+        tb_text_builder_append_format(&text,
+                                      "\n#define TB_SOFT_SHADER_COUNT %zu\n"
+                                      "extern const tb_soft_shader *const "
+                                      "tb_soft_shaders[TB_SOFT_SHADER_COUNT];\n\n#endif\n",
+                                      files);
+        written = shaderc_write_source(shaderc_sources, "soft_shaders.h", &text);
+        tb_text_builder_release(&text);
+    }
+    if (written)
+    {
+        tb_text_builder text = {0};
+        tb_text_builder_append(
+            &text, TB_TEXT("/* clang-format off */\n"
+                           "/* Written by badger-shaderc: do not edit (docs/shaders.md). */\n"
+                           "#include \"soft_shaders.h\"\n\n"
+                           "const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT] = "
+                           "{\n"));
+        tb_text_builder_append(&text, tb_text_builder_text(&table));
+        tb_text_builder_append(&text, TB_TEXT("};\n"));
+        written = shaderc_write_source(shaderc_sources, "soft_shaders.c", &text);
+        tb_text_builder_release(&text);
+    }
+    tb_text_builder_release(&names);
+    tb_text_builder_release(&table);
+    return written;
+}
+
 /* Compile every shader of the manifest for a backend, then write its library. */
 static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manifest *manifest,
                           tb_vfs *vfs, tb_shader_cache *cache, tb_jobs *jobs)
@@ -218,10 +358,10 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
     size_t count = 0;
     for (size_t index = 0; index < manifest->entry_count; index++)
     {
-        if (backend->target == TB_SHADER_TARGET_GLSL &&
+        if ((backend->target == TB_SHADER_TARGET_GLSL || backend->target == TB_SHADER_TARGET_C) &&
             manifest->entries[index].stage == TB_SHADER_STAGE_COMPUTE)
         {
-            continue; /* The macOS 4.1 core profile has no compute stage. */
+            continue; /* Neither macOS's OpenGL nor the software renderer has a compute stage. */
         }
         if (!tb_shader_manifest_entry_is_for(&manifest->entries[index], backend->name))
         {
@@ -237,6 +377,10 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
     if (built)
     {
         built = shaderc_write_library(&work, count, compiler);
+    }
+    if (built && backend->target == TB_SHADER_TARGET_C && shaderc_sources != NULL)
+    {
+        built = shaderc_write_sources(&work, count);
     }
     for (size_t index = 0; index < count; index++)
     {
@@ -260,7 +404,7 @@ static const shaderc_backend *shaderc_find_backend(const char *name)
     }
     (void)tb_fmt_print_error(
         "badger-shaderc: error: no shader library is written for '%s' yet; "
-        "the backends with libraries are: d3d12, d3d11, metal, opengl, vulkan\n",
+        "the backends with libraries are: d3d12, d3d11, metal, opengl, vulkan, software\n",
         name);
     return NULL;
 }
@@ -402,12 +546,18 @@ static const tb_cli_option shaderc_options[] = {
      .capacity = SHADERC_MOST_BACKENDS,
      .count = &shaderc_backend_count,
      .help = "A backend to write a library for, as graphics.renderer names it: d3d12, d3d11, "
-             "metal, opengl or vulkan. May be given more than once; none compiles nothing."},
+             "metal, opengl, vulkan or software. May be given more than once; none compiles "
+             "nothing."},
     {.long_name = "output",
      .name = "DIRECTORY",
      .text = &shaderc_output,
      .help = "Where the libraries are written, each named after its backend: d3d12.tbsl. The "
              "default is the current directory."},
+    {.long_name = "sources",
+     .name = "DIRECTORY",
+     .text = &shaderc_sources,
+     .help = "Where the software backend's shaders are written as C files, which the engine is "
+             "built with. The default writes none."},
     {.long_name = "cache",
      .name = "DIRECTORY",
      .text = &shaderc_cache_path,

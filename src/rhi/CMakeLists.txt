@@ -66,6 +66,18 @@ if(tb_rhi_platform MATCHES "^(win32|linux)$")
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_resources.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/vulkan/vk_swap_chain.c")
 endif()
+# The software renderer draws on any processor, with no graphics API: it is on
+# every platform. Its shaders are C that badger-shaderc wrote from the engine's
+# (docs/shaders.md, Compiling for the software renderer).
+file(GLOB TB_SOFT_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/software/shaders/*.c")
+set(TB_SOFT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/software/soft_texture.c" ${TB_SOFT_SHADERS}
+    CACHE INTERNAL "Software renderer sources")
+set(TB_SOFT_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/software"
+    "${CMAKE_CURRENT_SOURCE_DIR}/software/lanes/${TB_KERNEL}"
+    CACHE INTERNAL "Where the software renderer's sources find its headers and its kernel")
+list(APPEND TB_RHI_SOURCES ${TB_SOFT_SOURCES})
+set_source_files_properties(${TB_SOFT_SOURCES} TARGET_DIRECTORY badger badger_static
+    PROPERTIES INCLUDE_DIRECTORIES "${TB_SOFT_INCLUDE_DIRECTORIES}")
 set(TB_RHI_SOURCES ${TB_RHI_SOURCES} CACHE INTERNAL "Render hardware interface sources")
 target_sources(badger PRIVATE ${TB_RHI_SOURCES})
 target_sources(badger_static PRIVATE ${TB_RHI_SOURCES})

@@ -7,8 +7,8 @@
 typedef struct levels
 {
     const tb_soft_level *of[4];
-    tb_lanes width, height;   /* floats */
-    tb_lanes last_x, last_y;  /* integers: the last column and row */
+    tb_lanes width, height;  /* floats */
+    tb_lanes last_x, last_y; /* integers: the last column and row */
 } levels;
 
 /* Texels as stored, a word of each lane. */
@@ -234,8 +234,8 @@ static levels choose_levels(const tb_soft_texture *texture, const uint32_t layer
     uint32_t numbers[4] = {0};
     uint32_t widths[4] = {0};
     uint32_t heights[4] = {0};
-    levels chosen = {{0}, tb_lanes_bits(0u), tb_lanes_bits(0u), tb_lanes_bits(0u),
-                     tb_lanes_bits(0u)};
+    levels chosen = {
+        {0}, tb_lanes_bits(0u), tb_lanes_bits(0u), tb_lanes_bits(0u), tb_lanes_bits(0u)};
 
     tb_lanes_store(numbers, tb_lanes_nearest_i(kept));
     for (int lane = 0; lane < 4; lane++)
@@ -359,7 +359,8 @@ static tb_lanes4 sample_levels(const tb_soft_texture *texture, const tb_rhi_samp
     tb_lanes y = tb_lanes_mul_f(wrap(sampler->address_v, v), from->height);
     tb_lanes4 color = {{x, x, x, x}};
 
-    if (sampler->min_filter == TB_RHI_FILTER_NEAREST && sampler->mag_filter == TB_RHI_FILTER_NEAREST)
+    if (sampler->min_filter == TB_RHI_FILTER_NEAREST &&
+        sampler->mag_filter == TB_RHI_FILTER_NEAREST)
     {
         color = read_beside(texture->format, sampler, from, tb_lanes_f_to_i(tb_lanes_floor_f(x)),
                             tb_lanes_f_to_i(tb_lanes_floor_f(y)));
@@ -434,9 +435,9 @@ tb_lanes4 tb_soft_sample(const tb_soft_resource *texture, const tb_soft_resource
         return tb_soft_sample_level(texture, sampler, u, v, tb_lanes_bits(0u));
     }
     const tb_soft_level *const whole = &texture->texture->levels[0];
-    const tb_lanes level = level_of_steps(
-        sampler->sampler, tb_lanes_mul_f(u, tb_lanes_number((float)whole->width)),
-        tb_lanes_mul_f(v, tb_lanes_number((float)whole->height)));
+    const tb_lanes level =
+        level_of_steps(sampler->sampler, tb_lanes_mul_f(u, tb_lanes_number((float)whole->width)),
+                       tb_lanes_mul_f(v, tb_lanes_number((float)whole->height)));
     const tb_lanes added = tb_lanes_add_f(bias, tb_lanes_number(sampler->sampler->mip_bias));
     return tb_soft_sample_level(texture, sampler, u, v, tb_lanes_add_f(level, added));
 }
@@ -459,8 +460,7 @@ static cube_place meet_cube(tb_lanes x, tb_lanes y, tb_lanes z)
     const tb_lanes far_x = tb_lanes_abs_f(x);
     const tb_lanes far_y = tb_lanes_abs_f(y);
     const tb_lanes far_z = tb_lanes_abs_f(z);
-    const tb_lanes on_z =
-        tb_lanes_and(tb_lanes_le_f(far_x, far_z), tb_lanes_le_f(far_y, far_z));
+    const tb_lanes on_z = tb_lanes_and(tb_lanes_le_f(far_x, far_z), tb_lanes_le_f(far_y, far_z));
     const tb_lanes on_y = tb_lanes_and(tb_lanes_not(on_z), tb_lanes_le_f(far_x, far_y));
     const tb_lanes most = tb_lanes_select(on_z, far_z, tb_lanes_select(on_y, far_y, far_x));
     const tb_lanes along = tb_lanes_select(on_z, z, tb_lanes_select(on_y, y, x));
@@ -468,9 +468,8 @@ static cube_place meet_cube(tb_lanes x, tb_lanes y, tb_lanes z)
     const tb_lanes turned = tb_lanes_and(along, tb_lanes_bits(0x80000000u));
     /* Across, +X is -z, -X is z, +Z is x and -Z is -x, and Y's two are x. Down, X's
      * and Z's four are -y, +Y is z and -Y is -z. */
-    const tb_lanes across = tb_lanes_select(
-        on_y, x,
-        tb_lanes_xor(turned, tb_lanes_select(on_z, x, tb_lanes_neg_f(z))));
+    const tb_lanes across =
+        tb_lanes_select(on_y, x, tb_lanes_xor(turned, tb_lanes_select(on_z, x, tb_lanes_neg_f(z))));
     const tb_lanes down = tb_lanes_select(on_y, tb_lanes_xor(turned, z), tb_lanes_neg_f(y));
     const tb_lanes scale = tb_lanes_div_f(half, most);
     const tb_lanes axis =
@@ -509,8 +508,8 @@ tb_lanes4 tb_soft_sample_cube(const tb_soft_resource *texture, const tb_soft_res
     }
     /* How far apart the quad's directions are where they meet the cube, which does
      * not ask that they meet one face. */
-    const tb_lanes most = tb_lanes_max_f(tb_lanes_max_f(tb_lanes_abs_f(x), tb_lanes_abs_f(y)),
-                                         tb_lanes_abs_f(z));
+    const tb_lanes most =
+        tb_lanes_max_f(tb_lanes_max_f(tb_lanes_abs_f(x), tb_lanes_abs_f(y)), tb_lanes_abs_f(z));
     const tb_lanes texels = tb_lanes_number(0.5f * (float)texture->texture->levels[0].width);
     const tb_lanes scale = tb_lanes_div_f(texels, most);
     const tb_lanes on_x = tb_lanes_mul_f(x, scale);
@@ -520,10 +519,10 @@ tb_lanes4 tb_soft_sample_cube(const tb_soft_resource *texture, const tb_soft_res
     const tb_lanes step_y = tb_lanes_ddy_f(on_z);
     const tb_lanes across = tb_lanes_add_f(
         sum_of_squares(tb_lanes_ddx_f(on_x), tb_lanes_ddx_f(on_y)), tb_lanes_mul_f(step_x, step_x));
-    const tb_lanes down = tb_lanes_add_f(
-        sum_of_squares(tb_lanes_ddy_f(on_x), tb_lanes_ddy_f(on_y)), tb_lanes_mul_f(step_y, step_y));
-    const tb_lanes level = tb_lanes_mul_f(tb_lanes_log2_f(tb_lanes_max_f(across, down)),
-                                          tb_lanes_number(0.5f));
+    const tb_lanes down = tb_lanes_add_f(sum_of_squares(tb_lanes_ddy_f(on_x), tb_lanes_ddy_f(on_y)),
+                                         tb_lanes_mul_f(step_y, step_y));
+    const tb_lanes level =
+        tb_lanes_mul_f(tb_lanes_log2_f(tb_lanes_max_f(across, down)), tb_lanes_number(0.5f));
     const tb_lanes added = tb_lanes_add_f(bias, tb_lanes_number(sampler->sampler->mip_bias));
     return tb_soft_sample_cube_level(texture, sampler, x, y, z, tb_lanes_add_f(level, added));
 }

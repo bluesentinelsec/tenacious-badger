@@ -17,6 +17,7 @@
 /* The most resources and samplers one shader takes from the heaps. */
 #define MAX_SLOTS 32u
 #define ONE 0x3f800000u
+#define INFINITE 0x7f800000u
 #define REGISTER_BYTES 16u
 
 /* A local, a static global or a function's result: its leaves, which are the
@@ -165,8 +166,8 @@ static uint32_t leaves_of(const writer *w, uint32_t index)
     case TB_SHADER_FORM_STRUCT:
         for (uint32_t member = 0; member < type->member_count; member++)
         {
-            count += leaves_of(
-                w, tb_shader_form_member_at(w->form, type->first_member + member)->type);
+            count +=
+                leaves_of(w, tb_shader_form_member_at(w->form, type->first_member + member)->type);
         }
         return count;
     case TB_SHADER_FORM_VOID:
@@ -186,8 +187,8 @@ static uint32_t leaf_of(const writer *w, uint32_t whole, uint32_t index)
     {
         for (uint32_t member = 0; member < index; member++)
         {
-            leaf += leaves_of(
-                w, tb_shader_form_member_at(w->form, type->first_member + member)->type);
+            leaf +=
+                leaves_of(w, tb_shader_form_member_at(w->form, type->first_member + member)->type);
         }
         return leaf;
     }
@@ -415,9 +416,9 @@ static uint32_t read_indexed(writer *w, const storage *from, uint32_t leaf, uint
 /* Give a leaf a value in the lanes that run. */
 static void write_leaf(writer *w, storage *to, uint32_t leaf, uint32_t value)
 {
-    const uint32_t mixed = w->mask == ALL_LANES ? value
-                                                : call3(w, "tb_lanes_select", w->mask, value,
-                                                        read_leaf(w, to, leaf));
+    const uint32_t mixed =
+        w->mask == ALL_LANES ? value
+                             : call3(w, "tb_lanes_select", w->mask, value, read_leaf(w, to, leaf));
     const tb_c_expression says = {tb_c_name(&w->text, mixed), {mixed}, 1};
 
     tb_c_assign(&w->text, to->variables[leaf], &says);
@@ -786,8 +787,7 @@ static void sample(writer *w, const tb_shader_form_expression *expression, bool 
 
     memcpy(&operands[2], at, axes * sizeof(uint32_t));
     /* A level, or how many levels to add to the one the derivatives give. */
-    operands[2u + axes] =
-        expression->operand_count == 4 ? operand_leaves(w, first, 3)[0] : zero(w);
+    operands[2u + axes] = expression->operand_count == 4 ? operand_leaves(w, first, 3)[0] : zero(w);
     tb_c_call4(&w->text, functions[cube][level], operands, 3u + axes, values);
 }
 
@@ -843,20 +843,21 @@ static const struct
     const char *name;
     bool typed;
 } plain_intrinsics[] = {
-    {TB_SHADER_INTRINSIC_ABS, "abs", true},      {TB_SHADER_INTRINSIC_MIN, "min", true},
-    {TB_SHADER_INTRINSIC_MAX, "max", true},      {TB_SHADER_INTRINSIC_SQRT, "sqrt", false},
-    {TB_SHADER_INTRINSIC_RSQRT, "rsqrt", false}, {TB_SHADER_INTRINSIC_RCP, "rcp", false},
-    {TB_SHADER_INTRINSIC_EXP, "exp", false},     {TB_SHADER_INTRINSIC_EXP2, "exp2", false},
-    {TB_SHADER_INTRINSIC_LOG, "log", false},     {TB_SHADER_INTRINSIC_LOG2, "log2", false},
-    {TB_SHADER_INTRINSIC_POW, "pow", false},     {TB_SHADER_INTRINSIC_FLOOR, "floor", false},
-    {TB_SHADER_INTRINSIC_CEIL, "ceil", false},   {TB_SHADER_INTRINSIC_ROUND, "round", false},
-    {TB_SHADER_INTRINSIC_TRUNC, "trunc", false}, {TB_SHADER_INTRINSIC_FRAC, "frac", false},
-    {TB_SHADER_INTRINSIC_FMOD, "rem", false},    {TB_SHADER_INTRINSIC_SIN, "sin", false},
-    {TB_SHADER_INTRINSIC_COS, "cos", false},     {TB_SHADER_INTRINSIC_TAN, "tan", false},
-    {TB_SHADER_INTRINSIC_ASIN, "asin", false},   {TB_SHADER_INTRINSIC_ACOS, "acos", false},
-    {TB_SHADER_INTRINSIC_ATAN, "atan", false},   {TB_SHADER_INTRINSIC_ATAN2, "atan2", false},
-    {TB_SHADER_INTRINSIC_DDX, "ddx", false},     {TB_SHADER_INTRINSIC_DDY, "ddy", false},
-    {TB_SHADER_INTRINSIC_DDX_FINE, "ddx", false}, {TB_SHADER_INTRINSIC_DDY_FINE, "ddy", false}};
+    {TB_SHADER_INTRINSIC_ABS, "abs", true},         {TB_SHADER_INTRINSIC_MIN, "min", true},
+    {TB_SHADER_INTRINSIC_MAX, "max", true},         {TB_SHADER_INTRINSIC_SQRT, "sqrt", false},
+    {TB_SHADER_INTRINSIC_RSQRT, "rsqrt", false},    {TB_SHADER_INTRINSIC_RCP, "rcp", false},
+    {TB_SHADER_INTRINSIC_EXP, "exp", false},        {TB_SHADER_INTRINSIC_EXP2, "exp2", false},
+    {TB_SHADER_INTRINSIC_LOG, "log", false},        {TB_SHADER_INTRINSIC_LOG2, "log2", false},
+    {TB_SHADER_INTRINSIC_POW, "pow", false},        {TB_SHADER_INTRINSIC_FLOOR, "floor", false},
+    {TB_SHADER_INTRINSIC_CEIL, "ceil", false},      {TB_SHADER_INTRINSIC_ROUND, "round", false},
+    {TB_SHADER_INTRINSIC_TRUNC, "trunc", false},    {TB_SHADER_INTRINSIC_FRAC, "frac", false},
+    {TB_SHADER_INTRINSIC_FMOD, "rem", false},       {TB_SHADER_INTRINSIC_SIN, "sin", false},
+    {TB_SHADER_INTRINSIC_COS, "cos", false},        {TB_SHADER_INTRINSIC_TAN, "tan", false},
+    {TB_SHADER_INTRINSIC_ASIN, "asin", false},      {TB_SHADER_INTRINSIC_ACOS, "acos", false},
+    {TB_SHADER_INTRINSIC_ATAN, "atan", false},      {TB_SHADER_INTRINSIC_ATAN2, "atan2", false},
+    {TB_SHADER_INTRINSIC_DDX, "ddx", false},        {TB_SHADER_INTRINSIC_DDY, "ddy", false},
+    {TB_SHADER_INTRINSIC_DDX_FINE, "ddx", false},   {TB_SHADER_INTRINSIC_DDY_FINE, "ddy", false},
+    {TB_SHADER_INTRINSIC_DDX_COARSE, "ddx", false}, {TB_SHADER_INTRINSIC_DDY_COARSE, "ddy", false}};
 
 static uint32_t clamp(writer *w, char letter, uint32_t value, uint32_t low, uint32_t high)
 {
@@ -874,11 +875,19 @@ static uint32_t saturate(writer *w, uint32_t value)
 static uint32_t smoothstep(writer *w, const uint32_t *a)
 {
     const uint32_t along = subtract(w, a[2], a[0]);
-    const uint32_t ratio =
-        saturate(w, call2(w, "tb_lanes_div_f", along, subtract(w, a[1], a[0])));
+    const uint32_t ratio = saturate(w, call2(w, "tb_lanes_div_f", along, subtract(w, a[1], a[0])));
     const uint32_t falling = subtract(w, constant(w, 3.0f), multiply(w, constant(w, 2.0f), ratio));
 
     return multiply(w, multiply(w, ratio, ratio), falling);
+}
+
+/* `sign`: a mask is -1, so that it is one mask less the other. */
+static uint32_t sign_of(writer *w, char letter, uint32_t value)
+{
+    const char *const less = lane_name(w, "lt", letter);
+
+    return call2(w, "tb_lanes_sub_i", call2(w, less, value, zero(w)),
+                 call2(w, less, zero(w), value));
 }
 
 /* One component of an intrinsic that is a few operations on each; NONE for another. */
@@ -894,8 +903,8 @@ static uint32_t componentwise(writer *w, tb_shader_intrinsic intrinsic, char let
     case TB_SHADER_INTRINSIC_CLAMP:
         return clamp(w, letter, a[0], a[1], a[2]);
     case TB_SHADER_INTRINSIC_MAD:
-        return call2(w, lane_name(w, "add", bits),
-                     call2(w, lane_name(w, "mul", bits), a[0], a[1]), a[2]);
+        return call2(w, lane_name(w, "add", bits), call2(w, lane_name(w, "mul", bits), a[0], a[1]),
+                     a[2]);
     case TB_SHADER_INTRINSIC_LERP:
         return add(w, a[0], multiply(w, a[2], subtract(w, a[1], a[0])));
     case TB_SHADER_INTRINSIC_STEP:
@@ -914,6 +923,18 @@ static uint32_t componentwise(writer *w, tb_shader_intrinsic intrinsic, char let
         return call2(w, "tb_lanes_or", a[0], a[1]);
     case TB_SHADER_INTRINSIC_ISNAN:
         return invert(w, call2(w, "tb_lanes_eq_f", a[0], a[0]));
+    case TB_SHADER_INTRINSIC_ISINF:
+        return call2(w, "tb_lanes_eq_f", call1(w, "tb_lanes_abs_f", a[0]),
+                     tb_c_literal(&w->text, INFINITE));
+    case TB_SHADER_INTRINSIC_ISFINITE:
+        return call2(w, "tb_lanes_lt_f", call1(w, "tb_lanes_abs_f", a[0]),
+                     tb_c_literal(&w->text, INFINITE));
+    case TB_SHADER_INTRINSIC_SIGN:
+        return sign_of(w, letter, a[0]);
+    case TB_SHADER_INTRINSIC_DEGREES:
+        return multiply(w, a[0], constant(w, 57.2957795f));
+    case TB_SHADER_INTRINSIC_RADIANS:
+        return multiply(w, a[0], constant(w, 0.0174532925f));
     case TB_SHADER_INTRINSIC_FIRSTBITLOW:
         return call1(w, "tb_lanes_first_bit", a[0]);
     case TB_SHADER_INTRINSIC_COUNTBITS:
@@ -1101,9 +1122,8 @@ static result intrinsic(writer *w, const tb_shader_form_expression *expression)
             const bool single = leaves_of(w, expression_at(w, operand(w, first, index))->type) == 1;
             a[index] = operand_leaves(w, first, index)[single ? 0 : leaf];
         }
-        given.leaves[leaf] = name != NULL
-                                 ? tb_c_call(&w->text, name, a, expression->operand_count)
-                                 : componentwise(w, id, letter, a);
+        given.leaves[leaf] = name != NULL ? tb_c_call(&w->text, name, a, expression->operand_count)
+                                          : componentwise(w, id, letter, a);
         if (given.leaves[leaf] == TB_C_NONE)
         {
             fail(w, tb_fmt_string(&w->allocator, "C output does not support %s",
@@ -1316,8 +1336,7 @@ static result evaluate(writer *w, const tb_shader_form_expression *expression)
     case TB_SHADER_FORM_ARGUMENT:
         return w->frame->arguments[expression->index];
     case TB_SHADER_FORM_LOCAL:
-        return at_place(
-            w, (place){.in = &w->frame->locals[expression->index], .moved = TB_C_NONE});
+        return at_place(w, (place){.in = &w->frame->locals[expression->index], .moved = TB_C_NONE});
     case TB_SHADER_FORM_GLOBAL:
         return at_place(w, global_place(w, expression->index));
     case TB_SHADER_FORM_LOAD:
@@ -1543,8 +1562,7 @@ static void forget_stored(writer *w, uint32_t block)
         return;
     }
     for (uint32_t at = tb_shader_form_statement_at(w->frame->function, block)->first;
-         at != TB_SHADER_FORM_NONE;
-         at = tb_shader_form_statement_at(w->frame->function, at)->next)
+         at != TB_SHADER_FORM_NONE; at = tb_shader_form_statement_at(w->frame->function, at)->next)
     {
         forget_stored_by(w, at);
     }
@@ -1600,19 +1618,42 @@ static void write_loop(writer *w, const tb_shader_form_statement *statement)
 
 static result write_function(writer *w, uint32_t index, result *arguments);
 
+/* `clip`: discard where a component is below zero. */
+static void write_clip(writer *w, uint32_t given)
+{
+    const uint32_t *const leaves = w->frame->results[given].leaves;
+    const uint32_t count = leaves_of(w, expression_at(w, given)->type);
+    const uint32_t outside = w->mask;
+    uint32_t below = call2(w, "tb_lanes_lt_f", leaves[0], zero(w));
+
+    for (uint32_t index = 1; index < count; index++)
+    {
+        below = call2(w, "tb_lanes_or", below, call2(w, "tb_lanes_lt_f", leaves[index], zero(w)));
+    }
+    w->mask = both(w, w->mask, below);
+    join_lanes(w, w->discarded);
+    w->mask = outside;
+}
+
 static void write_call(writer *w, const tb_shader_form_statement *statement)
 {
     const uint32_t count = statement->operand_count;
     result *const arguments = make(w, count, sizeof(result));
 
+    if (statement->function == TB_SHADER_FORM_NONE &&
+        statement->intrinsic == TB_SHADER_INTRINSIC_CLIP)
+    {
+        write_clip(w, operand(w, statement->first_operand, 0));
+        return;
+    }
     if (statement->function == TB_SHADER_FORM_NONE)
     {
         fail(w, statement->intrinsic == 0
                     ? "C output does not support this method"
-                    : tb_fmt_string(&w->allocator, "C output does not support %s",
-                                    tb_shader_intrinsic_info_of(
-                                        (tb_shader_intrinsic)statement->intrinsic)
-                                        ->name));
+                    : tb_fmt_string(
+                          &w->allocator, "C output does not support %s",
+                          tb_shader_intrinsic_info_of((tb_shader_intrinsic)statement->intrinsic)
+                              ->name));
         return;
     }
     for (uint32_t index = 0; index < count; index++)
@@ -2003,13 +2044,13 @@ static void write_entry(writer *w, uint32_t entry)
 
     for (size_t index = 0; index < parameters; index++)
     {
-        const uint32_t count = leaves_of(
-            w, TB_ARRAY_AT(function->parameters, tb_shader_form_parameter, index)->type);
+        const uint32_t count =
+            leaves_of(w, TB_ARRAY_AT(function->parameters, tb_shader_form_parameter, index)->type);
         arguments[index].leaves = make(w, count, sizeof(uint32_t));
         for (uint32_t leaf = 0; leaf < count; leaf++)
         {
-            arguments[index].leaves[leaf] = tb_c_named(
-                &w->text, tb_fmt_string(&w->allocator, "in[%u]", input), false);
+            arguments[index].leaves[leaf] =
+                tb_c_named(&w->text, tb_fmt_string(&w->allocator, "in[%u]", input), false);
             input++;
         }
     }
@@ -2033,8 +2074,11 @@ static bool discards(const tb_shader_form *form)
             tb_shader_form_function_at(form, (uint32_t)index);
         for (size_t at = 0; at < tb_shader_form_statement_count(function); at++)
         {
-            if (tb_shader_form_statement_at(function, (uint32_t)at)->kind ==
-                TB_SHADER_FORM_DISCARD)
+            const tb_shader_form_statement *const statement =
+                tb_shader_form_statement_at(function, (uint32_t)at);
+            if (statement->kind == TB_SHADER_FORM_DISCARD ||
+                (statement->kind == TB_SHADER_FORM_CALL &&
+                 statement->intrinsic == TB_SHADER_INTRINSIC_CLIP))
             {
                 return true;
             }

@@ -149,14 +149,12 @@ static inline tb_lanes tb_lanes_lt_i(tb_lanes a, tb_lanes b)
 
 static inline tb_lanes tb_lanes_left_by(tb_lanes a, uint32_t count)
 {
-    return tb_lanes_from_integers(
-        vshlq_u32(tb_lanes_as_integers(a), vdupq_n_s32((int32_t)count)));
+    return tb_lanes_from_integers(vshlq_u32(tb_lanes_as_integers(a), vdupq_n_s32((int32_t)count)));
 }
 
 static inline tb_lanes tb_lanes_right_by(tb_lanes a, uint32_t count)
 {
-    return tb_lanes_from_integers(
-        vshlq_u32(tb_lanes_as_integers(a), vdupq_n_s32(-(int32_t)count)));
+    return tb_lanes_from_integers(vshlq_u32(tb_lanes_as_integers(a), vdupq_n_s32(-(int32_t)count)));
 }
 
 static inline tb_lanes tb_lanes_f_to_i(tb_lanes a)

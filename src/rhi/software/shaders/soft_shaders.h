@@ -1,0 +1,46 @@
+/* clang-format off */
+/* Shaders for the software renderer, written by badger-shaderc: do not edit (docs/shaders.md). */
+#ifndef TB_SOFT_SHADERS_H
+#define TB_SOFT_SHADERS_H
+
+#include "soft_shader.h"
+
+extern const tb_soft_shader tb_soft_shader_AmbientOcclusion_MainVS;
+extern const tb_soft_shader tb_soft_shader_AmbientOcclusion_MainPS;
+extern const tb_soft_shader tb_soft_shader_Canvas_MainVS;
+extern const tb_soft_shader tb_soft_shader_Canvas_MainPS;
+extern const tb_soft_shader tb_soft_shader_Canvas_OpacityPS;
+extern const tb_soft_shader tb_soft_shader_DebugLines_MainVS;
+extern const tb_soft_shader tb_soft_shader_DebugLines_MainPS;
+extern const tb_soft_shader tb_soft_shader_DebugLinesOutput_MainPS;
+extern const tb_soft_shader tb_soft_shader_DeferredLighting_MainPS;
+extern const tb_soft_shader tb_soft_shader_DeferredLightingUnshadowed_MainPS;
+extern const tb_soft_shader tb_soft_shader_HdrOutput_MainPS;
+extern const tb_soft_shader tb_soft_shader_Material_MainVS;
+extern const tb_soft_shader tb_soft_shader_Material_MainPS;
+extern const tb_soft_shader tb_soft_shader_Material_MainMaskedPS;
+extern const tb_soft_shader tb_soft_shader_Mesh_MainVS;
+extern const tb_soft_shader tb_soft_shader_Mesh_MainPS;
+extern const tb_soft_shader tb_soft_shader_SceneBehind_MainPS;
+extern const tb_soft_shader tb_soft_shader_ScreenReflections_MainPS;
+extern const tb_soft_shader tb_soft_shader_ScreenReflectionsApply_MainPS;
+extern const tb_soft_shader tb_soft_shader_Shadow_MainVS;
+extern const tb_soft_shader tb_soft_shader_Shadow_MainPS;
+extern const tb_soft_shader tb_soft_shader_Sky_MainVS;
+extern const tb_soft_shader tb_soft_shader_Sky_MainPS;
+extern const tb_soft_shader tb_soft_shader_TemporalAA_MainPS;
+extern const tb_soft_shader tb_soft_shader_OcclusionFilter_MainPS;
+extern const tb_soft_shader tb_soft_shader_SkyFilter_MainVS;
+extern const tb_soft_shader tb_soft_shader_SkyFilter_MainPS;
+extern const tb_soft_shader tb_soft_shader_ExposureMeter_MainPS;
+extern const tb_soft_shader tb_soft_shader_ExposureAdapt_MainPS;
+extern const tb_soft_shader tb_soft_shader_Tonemap_MainPS;
+extern const tb_soft_shader tb_soft_shader_Transparent_MainPS;
+extern const tb_soft_shader tb_soft_shader_Upscale_MainPS;
+extern const tb_soft_shader tb_soft_shader_UpscalerGuides_MainPS;
+extern const tb_soft_shader tb_soft_shader_UpscalerMotion_MainPS;
+
+#define TB_SOFT_SHADER_COUNT 34
+extern const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT];
+
+#endif

@@ -37,9 +37,9 @@ typedef struct c_line
 {
     c_line_kind kind;
     tb_c_expression expression;
-    uint32_t value;    /* what it makes or assigns */
-    uint32_t match;    /* IF, LOOP: its CLOSE; CLOSE, BREAK: the block's first line */
-    bool optional;     /* IF */
+    uint32_t value; /* what it makes or assigns */
+    uint32_t match; /* IF, LOOP: its CLOSE; CLOSE, BREAK: the block's first line */
+    bool optional;  /* IF */
     bool live;
 } c_line;
 
@@ -203,8 +203,7 @@ void tb_c_assign(tb_c_text *text, uint32_t variable, const tb_c_expression *expr
 
 void tb_c_statement(tb_c_text *text, const tb_c_expression *expression)
 {
-    const c_line line = {
-        .kind = LINE_STATEMENT, .expression = *expression, .value = TB_C_NONE};
+    const c_line line = {.kind = LINE_STATEMENT, .expression = *expression, .value = TB_C_NONE};
 
     (void)add_line(text, &line);
 }
@@ -218,10 +217,8 @@ static void open_block(tb_c_text *text, const c_line *line)
 
 void tb_c_open_if(tb_c_text *text, const tb_c_expression *condition, bool optional)
 {
-    const c_line line = {.kind = LINE_IF,
-                         .expression = *condition,
-                         .value = TB_C_NONE,
-                         .optional = optional};
+    const c_line line = {
+        .kind = LINE_IF, .expression = *condition, .value = TB_C_NONE, .optional = optional};
 
     open_block(text, &line);
 }
@@ -356,7 +353,6 @@ static void print(tb_array *out, uint32_t depth, const char *line)
     }
     tb_array_append(out, line, tb_str_length(line));
     tb_array_append(out, "\n", 1);
-
 }
 
 /* Whether an optional block is short enough to run whether or not a lane needs
@@ -404,9 +400,13 @@ static void print_variables(const tb_c_text *text, tb_array *inside)
 static void print_plain(const tb_c_text *text, const c_line *line, uint32_t depth, tb_array *out)
 {
     const char *const says = line->expression.text;
-    const c_value *const value =
-        line->value == TB_C_NONE ? NULL : value_at(text, line->value);
+    const c_value *const value = line->value == TB_C_NONE ? NULL : value_at(text, line->value);
 
+    if (value == NULL)
+    {
+        print(out, depth, tb_fmt_string(text->allocator, "%s;", says));
+        return;
+    }
     if (line->kind == LINE_DEFINE || line->kind == LINE_DEFINE4)
     {
         print(out, depth,
@@ -417,15 +417,13 @@ static void print_plain(const tb_c_text *text, const c_line *line, uint32_t dept
     }
     if (line->kind == LINE_ASSIGN && value->length == 0)
     {
-        print(out, depth,
-              tb_fmt_string(text->allocator, "%s = %s;", value->name, says));
+        print(out, depth, tb_fmt_string(text->allocator, "%s = %s;", value->name, says));
         return;
     }
     print(out, depth, tb_fmt_string(text->allocator, "%s;", says));
 }
 
-static void print_condition(tb_array *out, uint32_t depth, const char *what,
-                            const char *body)
+static void print_condition(tb_array *out, uint32_t depth, const char *what, const char *body)
 {
     print(out, depth, what);
     print(out, depth, "{");
@@ -469,8 +467,8 @@ void tb_c_print(tb_c_text *text, tb_array *before, tb_array *inside)
         case LINE_IF:
             if (!is_short(text, index))
             {
-                print_condition(inside, depth,
-                                tb_fmt_string(text->allocator, "if (%s)", says), NULL);
+                print_condition(inside, depth, tb_fmt_string(text->allocator, "if (%s)", says),
+                                NULL);
                 depth++;
             }
             break;
