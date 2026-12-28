@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3218 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3220 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -727,6 +727,8 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer)`: The rectangle tb_renderer_set_camera_rect() set
 - `void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_quality *quality)`: Ask for a quality from the next frame on
 - `void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_quality *quality)`: The quality the renderer draws with
+- `void tb_renderer_set_exposure(tb_renderer *renderer, const tb_renderer_exposure *exposure)`: Set how bright the scene is shown, from the next frame until it is set again
+- `void tb_renderer_exposure_of(const tb_renderer *renderer, tb_renderer_exposure *exposure)`: The exposure as it was set
 - `bool tb_renderer_add_upscaler(tb_renderer *renderer, const tb_upscaler *upscaler)`: Give a renderer an upscaler
 - `size_t tb_renderer_upscalers(renderer, upscalers, capacity)`: The upscalers a renderer was given, in the order they came
 - `bool tb_renderer_upscaler_available(renderer, name, error)`: Whether an upscaler could run here, found without starting it

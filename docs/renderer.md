@@ -554,13 +554,41 @@ reflect 4% at normal incidence; metals reflect their base color and have no
 diffuse.
 
 **Output.** The scene's light is in linear HDR. The output transform
-multiplies it by an exposure (1), maps each channel through Narkowicz's fit
+multiplies it by [an exposure](#exposure) (1), maps each channel through Narkowicz's fit
 of the ACES filmic curve, its input scaled by 0.6 as he gives it (a middle
 gray of 0.18 shows as about 0.41), and encodes it in sRGB into the
 `B8G8R8A8_UNORM` swap chain. So a color of 1 shows as 214 of 255, and
 a surface lit to 2 as 236: colors given to the renderer are light, not
 pixels. The canvas and debug lines draw after it, and their colors are
 written as given.
+
+### Exposure
+
+`tb_renderer_set_exposure()` sets how bright the scene is shown, in stops: each is
+twice the light. At first it is 0, and the scene is shown as it is lit.
+
+```c
+tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
+exposure.automatic = true;             /* found from the scene, as a camera does */
+exposure.stops = -0.5f;                /* and half a stop darker than that */
+tb_renderer_set_exposure(renderer, &exposure);
+```
+
+**Automatic**, it is found on the GPU after anti-aliasing
+(`src/render/exposure.c`). One pass meters the scene over a grid of 32 by 32, each
+cell the average of the logarithm of the light at 64 places. Another takes the
+average of the grid, in which a cell counts for less the further it is from the rest,
+and goes toward the stops that show it as a middle gray (0.18). So a lamp or a window
+does not darken the room around it.
+
+- `least` and `most` bound how far it goes, two stops each way at first, so that a
+  night is still darker than a day.
+- `to_bright` and `to_dark` are how fast it follows a change, by the clock and not by
+  the frame: faster to a brighter scene, as eyes are.
+- The first frame, and the first after `tb_renderer_camera_cut()`, is right at once.
+
+The canvas and the debug lines are not exposed. `tb_renderer_display_clear()` knows
+the stops that were set, and not those that were found.
 
 ### Ray tracing
 
@@ -698,7 +726,9 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
 | `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map, or the scene that rays meet; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
-| `tonemap` | the swap chain's image | the history, or the scene's light without TAA |
+| `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 32 by 32) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |
+| `exposure` | the stops to show it at (`R16_FLOAT`, 1 by 1), kept for the next frame | the grid, and the last frame's |
+| `tonemap` | the swap chain's image | the history, or the scene's light without TAA, and the exposure |
 | `debug lines` | the swap chain's image | depth |
 | `canvas` | the swap chain's image | the frame's quads |
 
@@ -1372,7 +1402,7 @@ the same way, but no library holds it.
   thread that renders.
 - Shadows of point and spot lights (#326).
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
-- Automatic exposure, `display.brightness`, and high dynamic range on backends
+- `display.brightness`, and high dynamic range on backends
   other than D3D12.
 - FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
   runs (#850), and the

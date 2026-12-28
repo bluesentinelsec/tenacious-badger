@@ -1563,3 +1563,8 @@ were read from its averaged mip levels ([lighting](renderer.md#lighting)). A cub
 `tb_texture_from_rhi()` that its caller draws again is set again with
 `tb_renderer_set_sky()`. On OpenGL, cube maps no longer show the edges of their
 faces.
+
+`tb_renderer_set_exposure()` shows a scene brighter or darker by a number of stops, and,
+where `automatic` is set, finds the exposure from the scene and follows it as a camera
+does ([exposure](renderer.md#exposure)). Both are off until asked for. The courtyard
+demo has it on, and X turns it on and off.

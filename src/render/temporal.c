@@ -83,6 +83,7 @@ void tb_renderer_camera_cut(tb_renderer *renderer)
     TB_ASSERT(renderer != NULL);
     renderer->history_valid = false;
     renderer->previous_clip_known = false;
+    renderer->exposure_follows = false;
 }
 
 static void tb_temporal_destroy_history(tb_renderer *renderer)

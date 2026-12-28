@@ -74,6 +74,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .reconstruction = true,
                             .occlusion = true,
                             .screen_reflections = true,
+                            .exposure = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -116,6 +117,7 @@ static void courtyard_destroy(tb_host_context *context, void *state)
     }
     courtyard_panel_destroy(context, scene->panel);
     courtyard_world_destroy(scene->world);
+    tb_renderer_set_exposure(tb_host_context_renderer(context), NULL);
     tb_free(scene);
 }
 
@@ -160,6 +162,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_renderer_hdr_output hdr = {0};
+    tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
     quality.target_frame_rate = (float)tb_setting_integer(
@@ -192,6 +195,8 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_hdr_output_from_settings(tb_host_context_engine_settings(context), &hdr);
     hdr.enabled = scene->options.hdr;
     tb_renderer_set_hdr_output(renderer, &hdr);
+    exposure.automatic = scene->options.exposure;
+    tb_renderer_set_exposure(renderer, &exposure);
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -296,6 +301,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_E)
     {
         options->screen_reflections = !options->screen_reflections;
+    }
+    else if (key == TB_KEY_X)
+    {
+        options->exposure = !options->exposure;
     }
     else if (key == TB_KEY_O)
     {

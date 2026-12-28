@@ -19,6 +19,8 @@ struct ToneConstants
 {
     uint Scene; float Exposure; uint Sampler; float Peak; float2 Inverse; float2 Origin;
     float Sharpen;
+    uint Metered; // 1 where the exposure has stops of its own, found from the scene
+    uint Stops;   // the texture of one texel that holds them
 };
 ConstantBuffer<ToneConstants> Tone : register(b0);
 struct VertexOut { float4 Position : SV_Position; };
@@ -48,20 +50,20 @@ float3 ToSRGB(float3 c)
 {
     return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
 }
-float3 Even(float3 light)
+float3 Even(float3 light, float exposure)
 {
-    const float3 c = max(light, 0.0) * Tone.Exposure;
+    const float3 c = max(light, 0.0) * exposure;
     return c / (1.0 + max(c.r, max(c.g, c.b)));
 }
-float3 Sharpened(Texture2D<float4> scene, SamplerState filter, float2 uv)
+float3 Sharpened(Texture2D<float4> scene, SamplerState filter, float2 uv, float exposure)
 {
     const float2 across = float2(Tone.Inverse.x, 0.0);
     const float2 down = float2(0.0, Tone.Inverse.y);
-    const float3 middle = Even(scene.SampleLevel(filter, uv, 0).rgb);
-    const float3 left = Even(scene.SampleLevel(filter, uv - across, 0).rgb);
-    const float3 right = Even(scene.SampleLevel(filter, uv + across, 0).rgb);
-    const float3 above = Even(scene.SampleLevel(filter, uv - down, 0).rgb);
-    const float3 below = Even(scene.SampleLevel(filter, uv + down, 0).rgb);
+    const float3 middle = Even(scene.SampleLevel(filter, uv, 0).rgb, exposure);
+    const float3 left = Even(scene.SampleLevel(filter, uv - across, 0).rgb, exposure);
+    const float3 right = Even(scene.SampleLevel(filter, uv + across, 0).rgb, exposure);
+    const float3 above = Even(scene.SampleLevel(filter, uv - down, 0).rgb, exposure);
+    const float3 below = Even(scene.SampleLevel(filter, uv + down, 0).rgb, exposure);
     const float3 low = min(middle, min(min(left, right), min(above, below)));
     const float3 high = max(middle, max(max(left, right), max(above, below)));
     const float3 beside = (left + right + above + below) * 0.25;
@@ -73,14 +75,20 @@ float4 MainPS(VertexOut input) : SV_Target
     Texture2D<float4> scene = ResourceDescriptorHeap[Tone.Scene];
     SamplerState filter = SamplerDescriptorHeap[Tone.Sampler];
     const float2 uv = (input.Position.xy - Tone.Origin) * Tone.Inverse;
+    float exposure = Tone.Exposure;
+    if (Tone.Metered != 0)
+    {
+        Texture2D<float4> stops = ResourceDescriptorHeap[Tone.Stops];
+        exposure *= exp2(stops.Load(int3(0, 0, 0)).r);
+    }
     float3 light = float3(0, 0, 0);
     if (Tone.Sharpen > 0.0)
     {
-        light = Sharpened(scene, filter, uv);
+        light = Sharpened(scene, filter, uv, exposure);
     }
     else
     {
-        light = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0) * Tone.Exposure;
+        light = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0) * exposure;
     }
     if (Tone.Peak > 1.0)
     {

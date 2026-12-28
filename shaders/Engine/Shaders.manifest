@@ -57,6 +57,10 @@
 /Engine/Private/OcclusionFilter.hlsl     pixel     MainPS
 /Engine/Private/SkyFilter.hlsl           vertex    MainVS
 /Engine/Private/SkyFilter.hlsl           pixel     MainPS
+/Engine/Private/ExposureMeter.hlsl       vertex    MainVS
+/Engine/Private/ExposureMeter.hlsl       pixel     MainPS
+/Engine/Private/ExposureAdapt.hlsl       vertex    MainVS
+/Engine/Private/ExposureAdapt.hlsl       pixel     MainPS
 /Engine/Private/Tonemap.hlsl             vertex    MainVS
 /Engine/Private/Tonemap.hlsl             pixel     MainPS
 /Engine/Private/Transparent.hlsl         vertex    MainVS

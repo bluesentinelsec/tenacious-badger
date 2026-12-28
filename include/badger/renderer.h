@@ -264,6 +264,30 @@ typedef struct tb_renderer_quality
      .occlusion_radius = 1.0f,                                                                     \
      .ray_reconstruction = true}
 
+/** @brief How bright a scene is shown: a number of stops, and, where it is asked for,
+ * those that a camera would find by itself. A stop is twice the light. Start from
+ * #TB_RENDERER_EXPOSURE_INIT. */
+typedef struct tb_renderer_exposure
+{
+    float stops; /**< Brighter, or darker below 0; added to what `automatic` finds. */
+    /** Find the exposure from the scene, so that what most of it shows is a middle
+     * gray, and follow it as it changes. */
+    bool automatic;
+    float least; /**< Automatic: the stops it goes down to for a bright scene. */
+    /** Automatic: the stops it goes up to for a dark scene, not under `least`. A
+     * night stays dark by what it needs over this. */
+    float most;
+    /** Automatic: how fast it follows to a brighter scene, a second: at 1, about two
+     * thirds of the way in each. 0 for at once. */
+    float to_bright;
+    float to_dark; /**< Automatic: the same, to a darker scene; eyes are slower at it. */
+} tb_renderer_exposure;
+
+/** @brief A scene shown as it is lit, with an automatic exposure off; turned on, it
+ * goes two stops each way, and follows light faster than dark. */
+#define TB_RENDERER_EXPOSURE_INIT                                                                  \
+    {.stops = 0.0f, .least = -2.0f, .most = 2.0f, .to_bright = 3.0f, .to_dark = 1.0f}
+
 /** @brief What a renderer can draw, and why not, as its profile decides. */
 typedef struct tb_renderer_capabilities
 {
@@ -811,6 +835,26 @@ TB_API void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_qua
 TB_API void tb_renderer_quality_of(const tb_renderer *renderer, tb_renderer_quality *quality);
 
 /**
+ * @brief Set how bright the scene is shown, from the next frame until it is set again.
+ * The canvas, the debug lines and the bars beside the viewport are not exposed.
+ * An automatic exposure starts right for the first frame it is on, and for the first
+ * after tb_renderer_camera_cut(), and follows the scene from there by the clock.
+ * @param renderer Required.
+ * @param exposure Copied; NULL for #TB_RENDERER_EXPOSURE_INIT. Of no effect without
+ * bindless resources, where the scene is drawn as it is.
+ * @par Threading Stage-owned. Call on the presentation thread.
+ */
+TB_API void tb_renderer_set_exposure(tb_renderer *renderer, const tb_renderer_exposure *exposure);
+
+/**
+ * @brief The exposure as it was set: not what an automatic one found.
+ * @param renderer Required.
+ * @param exposure Required; receives it.
+ * @par Threading Stage-owned. Call on the presentation thread.
+ */
+TB_API void tb_renderer_exposure_of(const tb_renderer *renderer, tb_renderer_exposure *exposure);
+
+/**
  * @brief Give a renderer an upscaler, for tb_renderer_quality::upscaler to
  * name. It starts when a frame first asks for it, which takes a moment, and
  * is kept until another is asked for or the renderer goes.
@@ -1093,7 +1137,8 @@ TB_API void tb_renderer_render_size(const tb_renderer *renderer, uint32_t *width
 /**
  * @brief Say that the next frame does not follow from the last: a cut to
  * another camera, or a teleport. Temporal anti-aliasing then forgets its
- * history, which would otherwise ghost. A change of the viewport's size, of
+ * history, which would otherwise ghost, and an automatic exposure is right at
+ * once. A change of the viewport's size, of
  * the render scale or of the camera's projection forgets it by itself.
  * @param renderer Required.
  */
@@ -1142,12 +1187,15 @@ TB_API bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *came
  * it is the GUI's ground exactly, to the rounding of the output's 8 bits;
  * the application runner and the studio clear so.
  *
+ * It takes the stops of tb_renderer_set_exposure() into account, and not those an
+ * automatic exposure finds from the scene, which only the GPU knows.
+ *
  * @param renderer Required.
  * @param display The color wanted on the screen, as a GUI's colors are
  * written: sRGB-encoded red, green and blue from 0 to 1, each clamped to
  * that range. Its alpha is given back as it is.
  * @return The clear color, linear and in the scene's units.
- * @par Threading Thread-safe: it reads only what the renderer was made with.
+ * @par Threading Thread-safe while no thread sets the exposure.
  */
 TB_API tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display);
 

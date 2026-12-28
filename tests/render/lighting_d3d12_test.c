@@ -293,6 +293,99 @@ TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_groun
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
+/* The middle of an empty frame cleared to a gray, as its green is shown. */
+static uint32_t shown_of_gray(screen *opened, float gray)
+{
+    const tb_camera camera = tb_camera_orthographic(4.0f);
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    return pixels[((size_t)(height / 2u) * width + width / 2u) * 4u + 1u];
+}
+
+static void expect_gray(screen *opened, float cleared, float shown)
+{
+    const uint32_t expected = display_rgb(shown, shown, shown) & 0xFFu;
+    const uint32_t actual = shown_of_gray(opened, cleared);
+
+    TB_TEST_CONTEXT("%.3f shown as %u, not %u", (double)cleared, actual, expected);
+    TB_TEST_EXPECT(abs((int)actual - (int)expected) <= 2);
+}
+
+/* A stop is twice the light. An automatic exposure shows a bright scene and a dark one
+ * alike, as a middle gray, as far as its limits let it. It follows a change by the
+ * clock, and a cut at once. */
+static void an_exposure_brings_the_scene_to_a_middle_gray_case(void)
+{
+    screen opened = {0};
+    tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
+    tb_renderer_exposure kept = {0};
+
+    open_screen(&opened);
+    expect_gray(&opened, 0.2f, 0.2f);
+    exposure.stops = 1.0f;
+    tb_renderer_set_exposure(opened.renderer, &exposure);
+    tb_renderer_exposure_of(opened.renderer, &kept);
+    TB_TEST_EXPECT_FLOAT(kept.stops, ==, 1.0f);
+    expect_gray(&opened, 0.2f, 0.4f);
+    /* A clear wanted as it is on the screen is, whatever the stops. */
+    const float wanted = tb_renderer_display_clear(opened.renderer, (tb_vec4){0.5f, 0, 0, 1}).x;
+    TB_TEST_EXPECT(abs((int)shown_of_gray(&opened, wanted) - 128) <= 1);
+
+    exposure.stops = 0.0f;
+    exposure.automatic = true;
+    exposure.to_bright = 0.0f;
+    exposure.to_dark = 0.0f;
+    tb_renderer_set_exposure(opened.renderer, &exposure);
+    expect_gray(&opened, 0.5f, 0.18f);
+    expect_gray(&opened, 0.06f, 0.18f);
+    expect_gray(&opened, 0.01f, 0.04f);
+    expect_gray(&opened, 2.0f, 0.5f);
+    exposure.stops = 1.0f;
+    tb_renderer_set_exposure(opened.renderer, &exposure);
+    expect_gray(&opened, 0.5f, 0.36f);
+
+    exposure.stops = 0.0f;
+    exposure.to_dark = 1e-6f;
+    tb_renderer_set_exposure(opened.renderer, &exposure);
+    tb_renderer_camera_cut(opened.renderer);
+    expect_gray(&opened, 0.36f, 0.18f);
+    expect_gray(&opened, 0.09f, 0.045f);
+    expect_gray(&opened, 0.5f, 0.18f);
+    tb_renderer_camera_cut(opened.renderer);
+    expect_gray(&opened, 0.09f, 0.18f);
+
+    tb_renderer_set_exposure(opened.renderer, NULL);
+    expect_gray(&opened, 0.36f, 0.36f);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    an_exposure_brings_the_scene_to_a_middle_gray_case();
+}
+
+TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    an_exposure_brings_the_scene_to_a_middle_gray_case();
+}
+
+TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    an_exposure_brings_the_scene_to_a_middle_gray_case();
+}
+
 /* The middle pixel of a gray quad facing the camera, with a block standing on it
  * from `beside` meters to its right, or none where that is 0, as the quality has
  * it. */
