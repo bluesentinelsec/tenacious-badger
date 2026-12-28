@@ -464,7 +464,7 @@ TB_TEST(rhi_metal, its_own_objects_are_given)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_native_device native = {0};
     tb_rhi_texture texture = {0};
-    tb_rhi_submission submission = TB_RHI_SUBMISSION_NONE;
+    uint64_t submission = 0;
     const tb_rhi_result opened = tb_rhi_device_create_on(
         &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
