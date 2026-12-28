@@ -1211,6 +1211,7 @@ Tests and agents may run on the author's real devices.
 | Acceleration structure | What the GPU traces rays through: a bottom one of a mesh's triangles, or a top one of bottom ones placed in a scene (`badger/rhi_rays.h`) |
 | Ray query | A ray a shader of any stage traces itself, and reads the answer of; the engine's only way to trace |
 | Hybrid (lighting mode) | The raster mode's G-buffer lit with effects that rays trace: shadows, reflections and bounced light, each on or off by itself |
+| Ambient occlusion | How much of the sky's light the scene around a surface keeps from it, found in the depth buffer |
 | Bounced light | Light that reaches a surface from other surfaces and from the sky, not straight from a lamp |
 | Denoiser | What makes a picture of a ray or a few a pixel, by keeping what the last frames found and filtering with the neighbors |
 | Latency reducer | A vendor's library that decides when a frame begins, so that it shows newer input, in place of the engine's own pacing (`badger/latency.h`) |

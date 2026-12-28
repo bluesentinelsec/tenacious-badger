@@ -72,6 +72,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .upscaling = COURTYARD_HIGH,
                             .dlss = COURTYARD_HIGH,
                             .reconstruction = true,
+                            .occlusion = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -173,6 +174,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     }
     quality.shadow_size = sizes[scene->options.shadows];
     quality.shadow_distance = 45.0f;
+    quality.occlusion_slices = scene->options.occlusion ? quality.occlusion_slices : 0u;
     quality.ray_shadows = scene->options.ray_tracing >= COURTYARD_LOW;
     quality.ray_reflections = scene->options.ray_tracing >= COURTYARD_MEDIUM;
     quality.ray_bounce = scene->options.ray_tracing >= COURTYARD_HIGH;
@@ -284,6 +286,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_N)
     {
         options->reconstruction = !options->reconstruction;
+    }
+    else if (key == TB_KEY_A)
+    {
+        options->occlusion = !options->occlusion;
     }
     else if (key == TB_KEY_O)
     {

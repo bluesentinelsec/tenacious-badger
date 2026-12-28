@@ -47,7 +47,8 @@ typedef struct courtyard_options
     bool reconstruction;            /* DLSS denoises the rays, not the engine */
     tb_frame_generation generation; /* frames shown between the rendered ones */
     tb_latency_mode latency;
-    bool hdr; /* shown in high dynamic range, where the display is */
+    bool occlusion; /* ambient occlusion, where no rays trace bounced light */
+    bool hdr;       /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
     bool fair;        /* lanterns, visitors, hills and glass: many times the work */
     bool by_settings; /* as the player's settings have it, not by the levels above */

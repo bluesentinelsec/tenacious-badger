@@ -10,6 +10,8 @@
 #
 # path                                  stage     entry point
 
+/Engine/Private/AmbientOcclusion.hlsl    vertex    MainVS
+/Engine/Private/AmbientOcclusion.hlsl    pixel     MainPS
 /Engine/Private/Canvas.hlsl              vertex    MainVS
 /Engine/Private/Canvas.hlsl              pixel     MainPS
 /Engine/Private/Canvas.hlsl              pixel     OpacityPS
@@ -47,6 +49,8 @@
 /Engine/Private/Sky.hlsl                 pixel     MainPS
 /Engine/Private/TemporalAA.hlsl          vertex    MainVS
 /Engine/Private/TemporalAA.hlsl          pixel     MainPS
+/Engine/Private/OcclusionFilter.hlsl     vertex    MainVS
+/Engine/Private/OcclusionFilter.hlsl     pixel     MainPS
 /Engine/Private/Tonemap.hlsl             vertex    MainVS
 /Engine/Private/Tonemap.hlsl             pixel     MainPS
 /Engine/Private/Transparent.hlsl         vertex    MainVS

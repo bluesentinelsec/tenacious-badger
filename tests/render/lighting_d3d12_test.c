@@ -290,6 +290,91 @@ TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_groun
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
+/* The middle pixel of a gray quad facing the camera, with a block standing on it
+ * from `beside` meters to its right, or none where that is 0, as the quality has
+ * it. */
+static uint32_t middle_beside_block(screen *opened, tb_mesh *cube, float beside, uint32_t slices)
+{
+    const tb_camera camera = tb_camera_orthographic(4.0f);
+    const tb_mat4 block = tb_mat4_mul(tb_mat4_translation((tb_vec3){beside + 0.5f, 0.0f, 0.2f}),
+                                      tb_mat4_scaling((tb_vec3){1.0f, 2.0f, 0.4f}));
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    const uint8_t *pixels = NULL;
+    const uint8_t *bgra = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    quality.render_scale = 1.0f;
+    quality.temporal_aa = false;
+    quality.occlusion_slices = slices;
+    quality.occlusion_steps = 8;
+    tb_renderer_set_quality(opened->renderer, &quality);
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, opened->quad, tb_mat4_identity(),
+                          (tb_vec4){0.2f, 0.2f, 0.2f, 1});
+    if (beside > 0.0f)
+    {
+        tb_renderer_draw_mesh(opened->renderer, cube, block, (tb_vec4){0.2f, 0.2f, 0.2f, 1});
+    }
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    bgra = &pixels[((size_t)(height / 2u) * width + width / 2u) * 4u];
+    return (uint32_t)bgra[1];
+}
+
+/* An open surface is as light with ambient occlusion as without. Beside a block it
+ * is darker, the more so the nearer, but not dark, as half of the sky is open; and
+ * past the radius the block is nothing to it. */
+static void ambient_occlusion_darkens_what_a_block_stands_beside_case(void)
+{
+    screen opened = {0};
+    tb_light light = TB_LIGHT_INIT;
+    tb_mesh *cube = NULL;
+    uint32_t open = 0;
+    uint32_t near = 0;
+    uint32_t farther = 0;
+
+    open_screen(&opened);
+    cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
+    light.intensity = 0.0f;
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){1, 1, 1}, (tb_vec3){1, 1, 1});
+    open = middle_beside_block(&opened, cube, 0.0f, 0);
+    TB_TEST_EXPECT_UINT(middle_beside_block(&opened, cube, 0.1f, 0), ==, open);
+    TB_TEST_EXPECT_UINT(middle_beside_block(&opened, cube, 0.0f, 4), ==, open);
+    near = middle_beside_block(&opened, cube, 0.1f, 4);
+    farther = middle_beside_block(&opened, cube, 0.4f, 4);
+    TB_TEST_CONTEXT("open %u, near %u, farther %u", open, near, farther);
+    TB_TEST_EXPECT_UINT(near, <, farther);
+    TB_TEST_EXPECT_UINT(farther, <, open);
+    TB_TEST_EXPECT_UINT(near, <, open * 9 / 10);
+    TB_TEST_EXPECT_UINT(near, >, open / 2);
+    TB_TEST_EXPECT_UINT(middle_beside_block(&opened, cube, 1.1f, 4), ==, open);
+    tb_mesh_destroy(opened.renderer, cube);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    ambient_occlusion_darkens_what_a_block_stands_beside_case();
+}
+
+TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    ambient_occlusion_darkens_what_a_block_stands_beside_case();
+}
+
+TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    ambient_occlusion_darkens_what_a_block_stands_beside_case();
+}
+
 /* ---------------------------------------------------------------------------
  * The golden image.
  * ------------------------------------------------------------------------- */

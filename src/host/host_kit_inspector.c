@@ -493,6 +493,9 @@ static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
     tb_ui_value(ui, "Reflections", quality.reflections ? "on" : "off");
     (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.shadow_size);
     tb_ui_value(ui, "Shadows", quality.shadow_size > 0 ? line : "off");
+    (void)tb_fmt_buffer(line, sizeof(line), "%u by %u", quality.occlusion_slices,
+                        quality.occlusion_steps);
+    tb_ui_value(ui, "Ambient occlusion", quality.occlusion_slices > 0 ? line : "off");
 }
 
 /* Where the renderer skins, and why; and a switch to force the CPU. */

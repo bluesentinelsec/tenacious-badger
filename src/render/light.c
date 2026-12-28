@@ -27,6 +27,8 @@
 #define TB_LIGHTING_SPECULAR_AMBIENT 1u
 /* Above it, a bit for each tb_ray_effect, and TB_RAY_PATHS. */
 #define TB_LIGHTING_RAYS_SHIFT 1u
+/* The ambient occlusion was found. */
+#define TB_LIGHTING_OCCLUDED 64u
 
 TB_STATIC_ASSERT(sizeof(tb_packed_light) == TB_PACKED_LIGHT_BYTES, "a light in 64 bytes");
 TB_STATIC_ASSERT(TB_RENDERER_MAX_LIGHTS <= TB_LIGHT_SLOT_MASK, "a light's slot in its handle");
@@ -476,6 +478,7 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
     constants.lights[1] = (uint32_t)lights;
     constants.lights[2] = (uint32_t)count;
     constants.lights[3] = (renderer->quality.reflections ? TB_LIGHTING_SPECULAR_AMBIENT : 0u) |
+                          (tb_renderer_occludes(renderer) ? TB_LIGHTING_OCCLUDED : 0u) |
                           renderer->rays.effects << TB_LIGHTING_RAYS_SHIFT;
     if (shadows->side != 0)
     {

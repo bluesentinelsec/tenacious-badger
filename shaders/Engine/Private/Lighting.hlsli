@@ -10,6 +10,7 @@
 #define LIGHTING_RAY_BOUNCE 8u
 #define LIGHTING_RAY_LIGHTS 16u
 #define LIGHTING_PATHS 32u
+#define LIGHTING_OCCLUDED 64u
 // The lights that have a channel of the traced shadows each; those whose Channel
 // is above it share the signal of LightsCS.
 #define SHADOW_CHANNELS 4u
