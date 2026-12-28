@@ -1,6 +1,5 @@
-/* Golden images, for the tests that compare what the renderer drew on WARP
- * with a frame looked at by eye (tests/data/golden, docs/testing.md):
- * Windows only, as WARP is. */
+/* Golden images, for the tests that compare what the renderer drew with a
+ * frame looked at by eye, drawn on WARP (tests/data/golden, docs/testing.md). */
 #ifndef TB_TEST_GOLDEN_H
 #define TB_TEST_GOLDEN_H
 

@@ -288,6 +288,52 @@ TB_TEST(upscaler, automatic_is_the_first_that_runs)
     TB_TEST_EXPECT_INT(upscaler.destroyed, ==, 3);
 }
 
+/* One that runs by name only is passed by in the automatic choice, and draws
+ * when it is named. */
+TB_TEST(upscaler, automatic_passes_by_one_that_runs_by_name_only)
+{
+    screen opened = {0};
+    tb_renderer_upscaler_status status = {0};
+    tb_upscaler named = fake;
+
+    named.name = "named";
+    named.by_name_only = true;
+    open_screen(&opened, &named);
+    TB_TEST_EXPECT(tb_renderer_upscaler_automatic(opened.renderer) == NULL);
+    ask_for(opened.renderer, TB_UPSCALER_AUTOMATIC, TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 1);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == NULL);
+    TB_TEST_EXPECT_INT(upscaler.created, ==, 0);
+
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, &fake));
+    TB_TEST_EXPECT(tb_renderer_upscaler_automatic(opened.renderer) == &fake);
+    ask_for(opened.renderer, "named", TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 1);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == &named);
+    close_screen(&opened);
+}
+
+/* MetalFX can be given to a renderer of any backend and named there, and says
+ * what it needs where it cannot run. */
+TB_TEST(upscaler, metalfx_says_why_it_does_not_run)
+{
+    screen opened = {0};
+    tb_renderer_upscaler_status status = {0};
+    tb_upscaler_error why = {0};
+
+    open_screen(&opened, tb_upscaler_metalfx());
+    TB_TEST_EXPECT(!tb_renderer_upscaler_available(opened.renderer, "metalfx", &why));
+    TB_TEST_EXPECT(tb_str_find(why.message, 0, TB_STR_END, "Metal") != TB_STR_NOT_FOUND);
+    ask_for(opened.renderer, "metalfx", TB_UPSCALER_MODE_QUALITY);
+    draw_frames(opened.renderer, 1);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_EXPECT(status.running == NULL);
+    TB_TEST_EXPECT_STRING(status.why_not.message, ==, why.message);
+    close_screen(&opened);
+}
+
 /* Upscaling to four times the pixels takes four times the jitters, so that
  * each of the output's pixels has as many samples. */
 TB_TEST(upscaler, the_jitter_covers_the_outputs_pixels)

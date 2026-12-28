@@ -1620,3 +1620,9 @@ The performance and balanced presets look better, in time they left unused: perf
 every quality group at medium and balanced at high, and both draw the scene at the output's
 size where the GPU has time for it. A game that wants them as they were gives its options
 menu a table of its own.
+
+Apple's MetalFX upscales on a Mac where `graphics.upscaler=metalfx` asks for it
+([MetalFX](renderer.md#apple-metalfx)); a renderer of a program's own is given
+`tb_upscaler_metalfx()`. `auto` leaves a Mac to the engine's own upscaler, as it does for
+any whose new member `by_name_only` is set. `badger/rhi_native.h` gives Metal's own
+objects.

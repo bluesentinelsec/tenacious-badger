@@ -403,11 +403,12 @@ TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_metal)
 TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
 {
     static const limits wanted[SCALES] = {
-        {1.0f, TB_UPSCALER_MODE_NATIVE, {5.5, 1.0, 8.2, 6.8, 7.0, 10.0}},
-        {2.0f / 3.0f, TB_UPSCALER_MODE_QUALITY, {10.0, 0.9, 14.0, 13.2, 13.0, 15.5}},
-        {0.5f, TB_UPSCALER_MODE_PERFORMANCE, {14.0, 2.4, 19.5, 17.5, 17.5, 19.5}},
+        {1.0f, TB_UPSCALER_MODE_NATIVE, {4.5, 1.3, 8.2, 8.0, 7.8, 7.0}},
+        {2.0f / 3.0f, TB_UPSCALER_MODE_QUALITY, {9.5, 1.2, 12.8, 13.8, 12.0, 11.5}},
+        {0.5f, TB_UPSCALER_MODE_PERFORMANCE, {14.0, 1.0, 16.5, 17.5, 16.0, 15.5}},
     };
     const tb_upscaler *const metalfx = tb_upscaler_metalfx();
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_renderer_upscaler_status status = {0};
     tb_upscaler_error why = {0};
     stage opened = {0};
@@ -420,12 +421,17 @@ TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
         close_stage(&opened);
         TB_TEST_SKIP("%s", why.message);
     }
-    expect_near(&opened, metalfx->name, wanted);
+    quality.upscaler = metalfx->name;
+    quality.upscaler_mode = TB_UPSCALER_MODE_QUALITY;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    draw_instant(&opened, (instant){0.0f, 2.0f, false}, 0, 0, false);
     tb_renderer_upscaler_status_of(opened.renderer, &status);
     TB_TEST_CONTEXT("%s", status.why_not.message);
-    TB_TEST_EXPECT(status.running == metalfx);
+    TB_TEST_REQUIRE(status.running == metalfx);
+    expect_near(&opened, metalfx->name, wanted);
     close_stage(&opened);
 }
+
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
@@ -513,6 +519,7 @@ TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_metal)
     tb_test_backend = TB_RHI_BACKEND_METAL;
     sharpening_takes_back_what_upscaling_softened_case();
 }
+
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;

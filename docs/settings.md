@@ -315,7 +315,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.render_scale` | number, 0.25 to 2 | `1.0` | the renderer, when the upscaler's mode is `custom` (`tb_renderer_quality_from_settings()`) |
 | `graphics.dynamic_resolution` | integer, 0 to 1000 frames a second | `0`, a fixed resolution | the renderer |
 | `graphics.lowest_render_scale` | number, 0.25 to 1 | `0.5` | the renderer: the least that `graphics.dynamic_resolution` goes down to |
-| `graphics.upscaler` | `auto`, `native`, `dlss`, `fsr`, `xess`, `metalfx` | `auto` | the renderer: `auto` is a vendor's where one runs, and `native` elsewhere; [`dlss`](renderer.md#nvidia-dlss) where it can run; `native`, its temporal anti-aliasing, stands in where it cannot, and for the others until they are written |
+| `graphics.upscaler` | `auto`, `native`, `dlss`, `fsr`, `xess`, `metalfx` | `auto` | the renderer: `auto` is a vendor's where one runs, and `native` elsewhere; [`dlss`](renderer.md#nvidia-dlss) and [`metalfx`](renderer.md#apple-metalfx) where they can run; `native`, its temporal anti-aliasing, stands in where they cannot, and for the others until they are written |
 | `graphics.upscaler_mode` | `native`, `quality`, `balanced`, `performance`, `ultra_performance`, `custom` | `quality` | [the renderer's render scale](renderer.md#quality-and-profiles) |
 | `graphics.ray_reconstruction` | boolean | `true` | [the renderer](renderer.md#nvidia-dlss): whether the upscaler denoises traced rays, where it does that; else the engine does |
 | `graphics.sharpening` | number, 0 to 1 | `0.5` | the renderer |
