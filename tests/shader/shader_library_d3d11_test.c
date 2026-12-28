@@ -60,9 +60,9 @@ TB_TEST(shader_library_d3d11, ahead_of_time_and_run_time_compiles_give_the_same_
     for (size_t index = 0; index < manifest.entry_count; index++)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[index];
-        if (entry->backend != NULL)
+        if (!tb_shader_manifest_entry_is_for(entry, "d3d11"))
         {
-            TB_TEST_EXPECT_STRING(entry->backend, ==, "d3d12");
+            TB_TEST_EXPECT(tb_shader_manifest_entry_is_for(entry, "d3d12"));
             continue;
         }
         count++;

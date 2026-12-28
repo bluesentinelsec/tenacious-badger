@@ -27,6 +27,7 @@ enum
     DECORATION_ROW_MAJOR = 4,
     DECORATION_FLAT = 14,
     CAPABILITY_RUNTIME_DESCRIPTOR_ARRAY = 5302,
+    CAPABILITY_RAY_QUERY = 4472,
     CAPABILITY_DEMOTE = 5379
 };
 
@@ -116,6 +117,117 @@ TB_TEST(shader_spirv, vertex_attributes_and_varyings_are_named_by_semantic)
     TB_TEST_EXPECT_UINT(tb_spirv_location_of(pixel.code, pixel.code_size, "in.var.COLOR0"), ==, 0);
     TB_TEST_EXPECT_UINT(tb_spirv_location_of(pixel.code, pixel.code_size, "in.var.POSITION"), ==,
                         UINT32_MAX);
+    tb_arena_destroy(arena);
+}
+
+/* Every method of a RayQuery writes a module that checks and says it traces, in a
+ * stage other than compute too. */
+TB_TEST(shader_spirv, ray_queries_answer_every_method)
+{
+    static const char text[] =
+        "struct Constants { uint Scene; uint Buffer; };\n"
+        "ConstantBuffer<Constants> Push : register(b0);\n"
+        "float Asked(RayDesc ray)\n"
+        "{\n"
+        "    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[Push.Scene];\n"
+        "    RayQuery<RAY_FLAG_CULL_BACK_FACING_TRIANGLES> q;\n"
+        "    q.TraceRayInline(scene, RAY_FLAG_NONE, 0xFF, ray);\n"
+        "    float sum = 0.0;\n"
+        "    while (q.Proceed())\n"
+        "    {\n"
+        "        if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)\n"
+        "        {\n"
+        "            sum += q.CandidateObjectToWorld3x4()[0][3] + "
+        "q.CandidateObjectToWorld4x3()[3][0];\n"
+        "            sum += q.CandidateWorldToObject3x4()[0][3] + "
+        "q.CandidateWorldToObject4x3()[3][0];\n"
+        "            sum += q.CandidateTriangleFrontFace() ? 1.0 : 0.0;\n"
+        "            sum += q.CandidateTriangleBarycentrics().x + q.CandidateTriangleRayT();\n"
+        "            sum += (float)(q.CandidateInstanceIndex() + q.CandidateInstanceID());\n"
+        "            sum += (float)(q.CandidateGeometryIndex() + q.CandidatePrimitiveIndex());\n"
+        "            sum += q.CandidateObjectRayOrigin().x + q.CandidateObjectRayDirection().x;\n"
+        "            sum += (float)q.CandidateInstanceContributionToHitGroupIndex();\n"
+        "            q.CommitNonOpaqueTriangleHit();\n"
+        "        }\n"
+        "        else if (q.CandidateProceduralPrimitiveNonOpaque())\n"
+        "        {\n"
+        "            q.CommitProceduralPrimitiveHit(1.0);\n"
+        "        }\n"
+        "        else\n"
+        "        {\n"
+        "            q.Abort();\n"
+        "        }\n"
+        "    }\n"
+        "    if (q.CommittedStatus() == COMMITTED_TRIANGLE_HIT)\n"
+        "    {\n"
+        "        sum += q.CommittedObjectToWorld3x4()[0][3] + "
+        "q.CommittedObjectToWorld4x3()[3][0];\n"
+        "        sum += q.CommittedWorldToObject3x4()[0][3] + "
+        "q.CommittedWorldToObject4x3()[3][0];\n"
+        "        sum += q.CommittedTriangleFrontFace() ? 1.0 : 0.0;\n"
+        "        sum += q.CommittedTriangleBarycentrics().x + q.CommittedRayT();\n"
+        "        sum += (float)(q.CommittedInstanceIndex() + q.CommittedInstanceID());\n"
+        "        sum += (float)(q.CommittedGeometryIndex() + q.CommittedPrimitiveIndex());\n"
+        "        sum += q.CommittedObjectRayOrigin().x + q.CommittedObjectRayDirection().x;\n"
+        "        sum += (float)q.CommittedInstanceContributionToHitGroupIndex();\n"
+        "    }\n"
+        "    return sum + (float)q.RayFlags() + q.WorldRayOrigin().x + q.WorldRayDirection().x +\n"
+        "           q.RayTMin();\n"
+        "}\n"
+        "RayDesc Down(float2 at)\n"
+        "{\n"
+        "    RayDesc ray;\n"
+        "    ray.Origin = float3(at, 10.0);\n"
+        "    ray.Direction = float3(0.0, 0.0, -1.0);\n"
+        "    ray.TMin = 0.0;\n"
+        "    ray.TMax = 100.0;\n"
+        "    return ray;\n"
+        "}\n"
+        "[numthreads(8, 1, 1)]\n"
+        "void MainCS(uint3 thread : SV_DispatchThreadID)\n"
+        "{\n"
+        "    RWByteAddressBuffer output = ResourceDescriptorHeap[Push.Buffer];\n"
+        "    output.Store(thread.x * 4, asuint(Asked(Down(float2(thread.xy)))));\n"
+        "}\n"
+        "float4 MainPS(float4 at : SV_Position) : SV_Target\n"
+        "{\n"
+        "    return Asked(Down(at.xy)).xxxx;\n"
+        "}\n";
+    const tb_shader_file file = {"/Engine/Private/ray.hlsl", text, sizeof(text) - 1};
+    tb_arena *const arena = tb_arena_create(0);
+    const tb_shader_compiled compute =
+        compile_checked(&file, "MainCS", TB_SHADER_STAGE_COMPUTE, arena);
+    TB_TEST_EXPECT(tb_spirv_has_capability(compute.code, compute.code_size, CAPABILITY_RAY_QUERY));
+    TB_TEST_EXPECT(tb_spirv_has_capability(compute.code, compute.code_size,
+                                           CAPABILITY_RUNTIME_DESCRIPTOR_ARRAY));
+    const tb_shader_compiled pixel = compile_checked(&file, "MainPS", TB_SHADER_STAGE_PIXEL, arena);
+    TB_TEST_EXPECT(tb_spirv_has_capability(pixel.code, pixel.code_size, CAPABILITY_RAY_QUERY));
+    tb_arena_destroy(arena);
+}
+
+/* Rays that skip a kind of primitive need what the backend does not ask a device
+ * for, so a shader of them says so. */
+TB_TEST(shader_spirv, ray_queries_that_skip_primitives_are_refused)
+{
+    static const char text[] =
+        "[numthreads(1, 1, 1)]\n"
+        "void MainCS(uint3 thread : SV_DispatchThreadID)\n"
+        "{\n"
+        "    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[thread.x];\n"
+        "    RayQuery<RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;\n"
+        "    RayDesc ray = (RayDesc)0;\n"
+        "    q.TraceRayInline(scene, RAY_FLAG_NONE, 0xFF, ray);\n"
+        "}\n";
+    const tb_shader_file file = {"/Engine/Private/ray.hlsl", text, sizeof(text) - 1};
+    tb_arena *const arena = tb_arena_create(0);
+    tb_shader_compiled compiled = {0};
+    TB_TEST_REQUIRE_UINT(compile(&file, "MainCS", TB_SHADER_STAGE_COMPUTE, arena, &compiled), ==,
+                         TB_SHADER_FAILED);
+    TB_TEST_REQUIRE_UINT(compiled.diagnostic_count, >, 0);
+    TB_TEST_CONTEXT("%s", compiled.diagnostics[0].message);
+    TB_TEST_EXPECT(tb_str_find(compiled.diagnostics[0].message, 0,
+                               tb_str_length(compiled.diagnostics[0].message),
+                               "skip a kind of primitive") != TB_STR_NOT_FOUND);
     tb_arena_destroy(arena);
 }
 

@@ -7,10 +7,11 @@
  * the writer and the backend use are named.
  *
  * Bindless resources follow Shader Model 6.6's heaps. Descriptor set 0 holds
- * the resource heap as four arrays indexed by the same heap index, each of
+ * the resource heap as arrays indexed by the same heap index, each of
  * the heap's size: sampled images (every 2D, 2D array and cube shape aliases
- * binding 0), storage images (binding 1), byte-address buffers (binding 2)
- * and samplers (binding 3). `b0` is the push-constant block; `b1` and `b2`
+ * binding 0), storage images (binding 1), byte-address buffers (binding 2),
+ * samplers (binding 3), and, on a device that traces rays, acceleration
+ * structures (binding 4). `b0` is the push-constant block; `b1` and `b2`
  * are uniform buffers at bindings 0 and 1 of descriptor set 1.
  *
  * Stage inputs and outputs that are not system values are named after their
@@ -38,7 +39,8 @@
 #define TB_SPIRV_STORAGE_IMAGE_BINDING 1u
 #define TB_SPIRV_BUFFER_BINDING 2u
 #define TB_SPIRV_SAMPLER_BINDING 3u
-#define TB_SPIRV_HEAP_BINDINGS 4u
+#define TB_SPIRV_ACCELERATION_BINDING 4u
+#define TB_SPIRV_HEAP_BINDINGS 5u
 #define TB_SPIRV_CONSTANT_SET 1u /* b1 at binding 0, b2 at binding 1. */
 #define TB_SPIRV_PUSH_CONSTANT_BYTES 128u
 
@@ -50,6 +52,7 @@
 typedef enum tb_spirv_op
 {
     TB_SPV_OP_NAME = 5,
+    TB_SPV_OP_EXTENSION = 10,
     TB_SPV_OP_EXT_INST_IMPORT = 11,
     TB_SPV_OP_EXT_INST = 12,
     TB_SPV_OP_MEMORY_MODEL = 14,
@@ -171,7 +174,32 @@ typedef enum tb_spirv_op
     TB_SPV_OP_RETURN = 253,
     TB_SPV_OP_RETURN_VALUE = 254,
     TB_SPV_OP_UNREACHABLE = 255,
-    TB_SPV_OP_DEMOTE_TO_HELPER_INVOCATION = 5380
+    TB_SPV_OP_TYPE_RAY_QUERY = 4472,
+    TB_SPV_OP_RAY_QUERY_INITIALIZE = 4473,
+    TB_SPV_OP_RAY_QUERY_TERMINATE = 4474,
+    TB_SPV_OP_RAY_QUERY_GENERATE_INTERSECTION = 4475,
+    TB_SPV_OP_RAY_QUERY_CONFIRM_INTERSECTION = 4476,
+    TB_SPV_OP_RAY_QUERY_PROCEED = 4477,
+    TB_SPV_OP_RAY_QUERY_INTERSECTION_TYPE = 4479,
+    TB_SPV_OP_TYPE_ACCELERATION_STRUCTURE = 5341,
+    TB_SPV_OP_DEMOTE_TO_HELPER_INVOCATION = 5380,
+    TB_SPV_OP_RAY_QUERY_RAY_T_MIN = 6016,
+    TB_SPV_OP_RAY_QUERY_RAY_FLAGS = 6017,
+    TB_SPV_OP_RAY_QUERY_T = 6018,
+    TB_SPV_OP_RAY_QUERY_INSTANCE_CUSTOM_INDEX = 6019,
+    TB_SPV_OP_RAY_QUERY_INSTANCE_ID = 6020,
+    TB_SPV_OP_RAY_QUERY_INSTANCE_RECORD_OFFSET = 6021,
+    TB_SPV_OP_RAY_QUERY_GEOMETRY_INDEX = 6022,
+    TB_SPV_OP_RAY_QUERY_PRIMITIVE_INDEX = 6023,
+    TB_SPV_OP_RAY_QUERY_BARYCENTRICS = 6024,
+    TB_SPV_OP_RAY_QUERY_FRONT_FACE = 6025,
+    TB_SPV_OP_RAY_QUERY_CANDIDATE_AABB_OPAQUE = 6026,
+    TB_SPV_OP_RAY_QUERY_OBJECT_RAY_DIRECTION = 6027,
+    TB_SPV_OP_RAY_QUERY_OBJECT_RAY_ORIGIN = 6028,
+    TB_SPV_OP_RAY_QUERY_WORLD_RAY_DIRECTION = 6029,
+    TB_SPV_OP_RAY_QUERY_WORLD_RAY_ORIGIN = 6030,
+    TB_SPV_OP_RAY_QUERY_OBJECT_TO_WORLD = 6031,
+    TB_SPV_OP_RAY_QUERY_WORLD_TO_OBJECT = 6032
 } tb_spirv_op;
 
 /* Decorations. */
@@ -247,6 +275,7 @@ typedef enum tb_spirv_capability
     TB_SPV_CAPABILITY_STORAGE_IMAGE_READ_WITHOUT_FORMAT = 55,
     TB_SPV_CAPABILITY_STORAGE_IMAGE_WRITE_WITHOUT_FORMAT = 56,
     TB_SPV_CAPABILITY_DRAW_PARAMETERS = 4427,
+    TB_SPV_CAPABILITY_RAY_QUERY = 4472,
     TB_SPV_CAPABILITY_SHADER_NON_UNIFORM = 5301,
     TB_SPV_CAPABILITY_RUNTIME_DESCRIPTOR_ARRAY = 5302,
     TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_NON_UNIFORM_INDEXING = 5307,

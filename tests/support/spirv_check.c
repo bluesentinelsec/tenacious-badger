@@ -11,6 +11,7 @@ enum
     MAGIC = 0x07230203u,
     HEADER = 5,
     OP_NAME = 5,
+    OP_EXTENSION = 10,
     OP_EXT_INST_IMPORT = 11,
     OP_EXT_INST = 12,
     OP_MEMORY_MODEL = 14,
@@ -60,6 +61,12 @@ enum
     OP_RETURN = 253,
     OP_RETURN_VALUE = 254,
     OP_UNREACHABLE = 255,
+    OP_TYPE_RAY_QUERY = 4472,
+    OP_RAY_QUERY_PROCEED = 4477,
+    OP_RAY_QUERY_INTERSECTION_TYPE = 4479,
+    OP_TYPE_ACCELERATION_STRUCTURE = 5341,
+    OP_RAY_QUERY_ANSWER_FIRST = 6016,
+    OP_RAY_QUERY_ANSWER_LAST = 6032,
     DECORATION_BLOCK = 2,
     DECORATION_BUILT_IN = 11,
     DECORATION_LOCATION = 30,
@@ -158,6 +165,12 @@ static bool is_terminator(uint32_t opcode)
            opcode == OP_UNREACHABLE;
 }
 
+static bool is_type(uint32_t opcode)
+{
+    return (opcode >= OP_TYPE_FIRST && opcode <= OP_TYPE_LAST) || opcode == OP_TYPE_RAY_QUERY ||
+           opcode == OP_TYPE_ACCELERATION_STRUCTURE;
+}
+
 /* Whether an opcode has a result type and a result id, in that order. */
 static bool has_result_type(uint32_t opcode)
 {
@@ -171,7 +184,9 @@ static bool has_result_type(uint32_t opcode)
         return true;
     }
     return (opcode >= 65 && opcode <= 70) || (opcode >= 77 && opcode <= 98) ||
-           (opcode >= 100 && opcode <= 215) || opcode == 400;
+           (opcode >= 100 && opcode <= 215) || opcode == 400 || opcode == OP_RAY_QUERY_PROCEED ||
+           opcode == OP_RAY_QUERY_INTERSECTION_TYPE ||
+           (opcode >= OP_RAY_QUERY_ANSWER_FIRST && opcode <= OP_RAY_QUERY_ANSWER_LAST);
 }
 
 /* Whether operand `at` (after the first word) of an instruction is an id. */
@@ -186,6 +201,7 @@ static bool is_id_operand(const uint32_t *operands, uint32_t count, uint32_t opc
         return at == 0;
     case OP_EXT_INST_IMPORT:
     case OP_CAPABILITY:
+    case OP_EXTENSION:
     case OP_MEMORY_MODEL:
     case OP_LABEL:
         return at == 0 && opcode == OP_LABEL;
@@ -259,7 +275,7 @@ static section section_of(uint32_t opcode)
     {
         return SECTION_CAPABILITY;
     }
-    if (opcode == 10 || opcode == OP_EXT_INST_IMPORT)
+    if (opcode == OP_EXTENSION || opcode == OP_EXT_INST_IMPORT)
     {
         return SECTION_IMPORT;
     }
@@ -283,7 +299,7 @@ static section section_of(uint32_t opcode)
     {
         return SECTION_ANNOTATION;
     }
-    if ((opcode >= OP_TYPE_FIRST && opcode <= 52) || opcode == OP_VARIABLE)
+    if (is_type(opcode) || (opcode >= OP_TYPE_FIRST && opcode <= 52) || opcode == OP_VARIABLE)
     {
         return SECTION_GLOBAL;
     }
@@ -327,8 +343,7 @@ static bool define_ids(checker *c)
         {
             result = operands[1];
         }
-        else if (opcode == OP_EXT_INST_IMPORT || opcode == OP_LABEL ||
-                 (opcode >= OP_TYPE_FIRST && opcode <= OP_TYPE_LAST))
+        else if (opcode == OP_EXT_INST_IMPORT || opcode == OP_LABEL || is_type(opcode))
         {
             result = count >= 1 ? operands[0] : 0u;
         }
@@ -388,8 +403,7 @@ static bool use_ids(checker *c)
                 continue;
             }
             const uint32_t id = operands[i];
-            if (opcode == OP_LABEL ||
-                ((opcode >= OP_TYPE_FIRST && opcode <= OP_TYPE_LAST) && i == 0))
+            if (opcode == OP_LABEL || (is_type(opcode) && i == 0))
             {
                 continue;
             }
@@ -446,8 +460,7 @@ static bool defined_before(checker *c)
         for (uint32_t i = 0; i < count && ok; i++)
         {
             if (!is_id_operand(operands, count, opcode, i) || (typed && i == 1) ||
-                may_forward(opcode, i) || opcode == OP_LABEL ||
-                (opcode >= OP_TYPE_FIRST && opcode <= OP_TYPE_LAST && i == 0) ||
+                may_forward(opcode, i) || opcode == OP_LABEL || (is_type(opcode) && i == 0) ||
                 opcode == OP_EXT_INST_IMPORT)
             {
                 continue;
@@ -458,8 +471,7 @@ static bool defined_before(checker *c)
             }
         }
         uint32_t result = typed ? operands[1] : 0u;
-        if (opcode == OP_EXT_INST_IMPORT || opcode == OP_LABEL ||
-            (opcode >= OP_TYPE_FIRST && opcode <= OP_TYPE_LAST))
+        if (opcode == OP_EXT_INST_IMPORT || opcode == OP_LABEL || is_type(opcode))
         {
             result = operands[0];
         }

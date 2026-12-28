@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3220 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3221 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1235,6 +1235,7 @@ Shader libraries: the compiled shaders a game ships, one library for each backen
 - `const char *tb_shader_library_result_name(tb_shader_library_result result)`: Name a result
 - `tb_shader_result tb_shader_compile_cached(request, lookup, arena, output, key, origin)`: Find a shader in a library, then in a cache, else compile it and keep it in the cache
 - `tb_shader_result tb_shader_manifest_read(text, length, name, arena, manifest)`: Read a manifest
+- `bool tb_shader_manifest_entry_is_for(const tb_shader_manifest_entry *entry, const char *backend)`: Whether a manifest's shader is for a backend
 - `tb_shader_library_writer *tb_shader_library_writer_create(void)`: Begin a library
 - `void tb_shader_library_writer_destroy(tb_shader_library_writer *writer)`: Release a writer
 - `bool tb_shader_library_writer_add(writer, key, code, size)`: Add a shader to a library

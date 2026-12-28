@@ -792,14 +792,19 @@ time on any platform, and the build cooks the engine's manifest into
   block's members keep the offsets the reflection gives them, as HLSL packs
   a constant buffer, which Vulkan's layout rules accept for the numbers,
   vectors, matrices and arrays of them the writer lays out.
-- **Descriptor heaps.** Set 0 is the resource heap as four arrays, each of
+- **Descriptor heaps.** Set 0 is the resource heap as arrays, each of
   the heap's size, indexed by the same heap index: sampled images at binding
   0 (every 2D, 2D array and cube shape aliases it), storage images at 1,
-  byte-address buffers at 2, and samplers at 3. A resource or sampler a
+  byte-address buffers at 2, samplers at 3, and acceleration structures at 4,
+  which only a device that traces rays has. A resource or sampler a
   shader holds is its heap index; each use takes the descriptor from the
   array of its shape, through `RuntimeDescriptorArray`, and an index given
   to `NonUniformResourceIndex()` is decorated `NonUniform`. A storage image of
   `unorm float4` names its format, `Rgba8`; others are formatless.
+- **Ray queries** are `SPV_KHR_ray_query`'s, with every method of `RayQuery`.
+  One whose template skips triangles or procedural primitives is an error, and
+  those two flags are not to be given to `TraceRayInline()` either: they need a
+  feature the backend does not ask for.
 - **Stage variables** that are not system values are named after their
   semantic, `in.var.TEXCOORD0` and `out.var.TEXCOORD0` as DXC names them, and
   take locations in the order they are declared. The Vulkan backend links a

@@ -208,7 +208,8 @@ typedef struct tb_shader_manifest_entry
     const char *entry_point;         /**< The function the stage runs. */
     const tb_shader_define *defines; /**< Its defines, in order. */
     size_t define_count;             /**< Entries of `defines`. */
-    const char *backend;             /**< The one backend it is for, or NULL for every one. */
+    const char *const *backends;     /**< Names of the backends it is for. */
+    size_t backend_count;            /**< Entries of `backends`; 0 for every backend. */
     size_t line;                     /**< Its line in the manifest, from 1. */
 } tb_shader_manifest_entry;
 
@@ -227,10 +228,10 @@ typedef struct tb_shader_manifest
  *
  * A line lists a shader's virtual path, its stage as `[shader("...")]`
  * names it, its entry point, and its defines, `NAME` or `NAME=VALUE`,
- * separated by spaces or tabs. A field `@NAME` after the entry point keeps
- * the shader to the library of the backend of that name, such as `@d3d12`,
- * for one that needs what the others lack. A `#` begins a comment, to the end of the
- * line, and a line with nothing else is ignored:
+ * separated by spaces or tabs. A field of `@` and backends' names after the
+ * entry point, such as `@d3d12` or `@d3d12,vulkan`, keeps the shader to the
+ * libraries of those backends, for one that needs what the others lack. A `#` begins a comment, to
+ * the end of the line, and a line with nothing else is ignored:
  * @code
  * # path                          stage   entry point  defines
  * /Engine/Private/Sky.hlsl        vertex  MainVS
@@ -248,6 +249,17 @@ typedef struct tb_shader_manifest
  */
 TB_API tb_shader_result tb_shader_manifest_read(const char *text, size_t length, const char *name,
                                                 tb_arena *arena, tb_shader_manifest *manifest);
+
+/**
+ * @brief Whether a manifest's shader is for a backend.
+ * @param entry Required. An entry tb_shader_manifest_read() read.
+ * @param backend Required. The backend's name, as the manifest writes it: `vulkan`.
+ * @return Whether the entry names the backend, or names none and so is for every one.
+ * @par Errors None.
+ * @par Threading Thread-safe: it only reads the entry.
+ */
+TB_API bool tb_shader_manifest_entry_is_for(const tb_shader_manifest_entry *entry,
+                                            const char *backend);
 
 /* -------------------------------------------------------------------------
  * Writing a library.

@@ -850,7 +850,7 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
     for (size_t i = 0; i < manifest.entry_count; i++)
     {
         const tb_shader_manifest_entry *const entry = &manifest.entries[i];
-        if (entry->backend != NULL && !tb_str_equal(entry->backend, "vulkan"))
+        if (!tb_shader_manifest_entry_is_for(entry, "vulkan"))
         {
             continue;
         }

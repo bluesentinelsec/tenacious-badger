@@ -156,11 +156,15 @@ static bool tb_vk_host_visible(const vk_device *device, uint32_t type)
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
 }
 
-/* Device memory of a type, mapped where the host sees it. */
-static VkResult tb_vk_memory_raw(vk_device *device, uint32_t type, VkDeviceSize size,
+/* Device memory of a type, mapped where the host sees it; `linear` for buffers. */
+static VkResult tb_vk_memory_raw(vk_device *device, uint32_t type, VkDeviceSize size, bool linear,
                                  VkDeviceMemory *memory, uint8_t **mapped)
 {
+    VkMemoryAllocateFlagsInfo addressed = {0};
+    addressed.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
+    addressed.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
     VkMemoryAllocateInfo info = {0};
+    info.pNext = linear && device->rays ? &addressed : NULL;
     info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     info.allocationSize = size;
     info.memoryTypeIndex = type;
@@ -203,7 +207,7 @@ tb_rhi_result tb_vk_memory_allocate(vk_device *device, const VkMemoryRequirement
     const VkDeviceSize alignment = requirements->alignment == 0 ? 1u : requirements->alignment;
     if (requirements->size >= block_size / 2u)
     {
-        const VkResult result = tb_vk_memory_raw(device, type, requirements->size,
+        const VkResult result = tb_vk_memory_raw(device, type, requirements->size, linear,
                                                  &allocation->memory, &allocation->mapped);
         /* coverage-off: only a device out of memory refuses memory, which no test provokes */
         if (result != VK_SUCCESS)
@@ -229,7 +233,7 @@ tb_rhi_result tb_vk_memory_allocate(vk_device *device, const VkMemoryRequirement
     {
         vk_block *const block = tb_calloc(1, sizeof(*block));
         const VkResult result =
-            tb_vk_memory_raw(device, type, block_size, &block->memory, &block->mapped);
+            tb_vk_memory_raw(device, type, block_size, linear, &block->memory, &block->mapped);
         /* coverage-off: only a device out of memory refuses memory, which no test provokes */
         if (result != VK_SUCCESS)
         {

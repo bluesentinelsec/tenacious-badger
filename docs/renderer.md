@@ -627,8 +627,8 @@ real-time mode, denoised as the hybrid mode is; a reference mode that gathers
 paths without a denoiser is #815.
 
 `tb_renderer_capabilities_of()` says whether rays can be traced
-(`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12, a device
-with ray queries, and the full profile. Where they cannot be, the quality in
+(`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12 or
+Vulkan, a device with ray queries, and the full profile. Where they cannot be, the quality in
 use has the effects off, and the raster mode draws. Nothing is made for rays
 until a frame asks for them.
 
