@@ -498,23 +498,24 @@ static uint32_t read_constant(writer *w, const place *from, uint32_t bytes)
 static place constant_part(const writer *w, const place *whole, uint32_t whole_type, uint32_t index)
 {
     const tb_shader_form_type *const type = type_at(w, whole_type);
+    const bool named = whole->variable != SIZE_MAX;
     const tb_shader_variable *const layout =
-        whole->variable == SIZE_MAX ? NULL : &whole->buffer->variables[whole->variable];
+        named ? &whole->buffer->variables[whole->variable] : NULL;
     place part = *whole;
 
     if (type->kind == TB_SHADER_FORM_STRUCT)
     {
         /* A struct's members are laid out for its first element: offsets from
          * where that element starts carry to any. */
-        part.variable = layout == NULL ? index : (size_t)layout->first_member + index;
+        part.variable = named ? (size_t)layout->first_member + index : index;
         part.bytes += part.buffer->variables[part.variable].offset;
-        part.bytes -= layout == NULL ? 0u : layout->offset;
+        part.bytes -= named ? layout->offset : 0u;
     }
-    else if (type->kind == TB_SHADER_FORM_ARRAY && layout != NULL)
+    else if (type->kind == TB_SHADER_FORM_ARRAY && named)
     {
         part.bytes += index * layout->stride;
     }
-    else if (type->kind == TB_SHADER_FORM_MATRIX && layout != NULL)
+    else if (type->kind == TB_SHADER_FORM_MATRIX && named)
     {
         const bool rows = layout->variable_class == TB_SHADER_VARIABLE_MATRIX_ROWS;
         part.bytes += index * (rows ? REGISTER_BYTES : 4u);
