@@ -78,6 +78,9 @@ TB_TEST(rhi_rays_vulkan, rays_meet_the_instances_in_their_way)
         (void)tb_log_shutdown();
         TB_TEST_SKIP("no Vulkan device: %s", error.message);
     }
+    /* While devices are looked for, the driver of a GPU the machine lacks may
+     * warn that it finds none. */
+    heard = (said){0};
     tb_rhi_device_info_of(device, &info);
     if ((info.features & needed) != needed)
     {
