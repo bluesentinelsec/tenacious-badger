@@ -1148,13 +1148,21 @@ static double board_difference(const uint8_t *left, const uint8_t *right)
 static void a_moving_object_keeps_its_detail_case(void)
 {
     static const board_mover movers[3] = {BOARD_TRANSFORM, BOARD_JOINT, BOARD_JOINT_ON_CPU};
+    size_t count = TB_TEST_COUNT_OF(movers);
+    tb_rhi_device_info info = {0};
     screen opened = {0};
     board made = {0};
 
     open_screen(&opened);
     ask_temporal(&opened, 0.5f);
     make_board(&opened, &made);
-    for (size_t index = 0; index < TB_TEST_COUNT_OF(movers); index++)
+    tb_rhi_device_info_of(tb_renderer_device(opened.renderer), &info);
+    if ((info.features & TB_RHI_FEATURE_RASTER_ONLY) != 0)
+    {
+        /* It moves every joint on the processor, so the last two are the same. */
+        count--;
+    }
+    for (size_t index = 0; index < count; index++)
     {
         const uint64_t object = index + 1u;
         uint8_t *const still = draw_board(&opened, &made, movers[index], object, 0);
