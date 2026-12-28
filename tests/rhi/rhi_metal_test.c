@@ -273,6 +273,43 @@ TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
     tb_rhi_device_destroy(device);
 }
 
+/* The CPU goes on while the GPU works. The first of three submissions waits for
+ * the test's own event, so that how far the GPU is does not depend on its speed. */
+TB_TEST(rhi_metal, a_submission_returns_before_the_gpu_is_done_with_it)
+{
+    void *state = NULL;
+    tb_rhi_device_info info = {0};
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result opened =
+        tb_metal_device_create(NULL, &(tb_rhi_device_options){0}, &state, &info, &error);
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    tb_metal_device *const d = state;
+    void *const pool = d->pool_push();
+    void *const event = tb_metal_get(d, d->gpu, "newSharedEvent");
+    TB_TEST_REQUIRE_POINTER(event, !=, NULL);
+    void *const held = tb_metal_get(d, d->queue, "commandBuffer");
+    TB_METAL_METHOD(d, void, void *, uint64_t)(held, d->selector("encodeWaitForEvent:value:"),
+                                               event, (uint64_t)1);
+    tb_metal_queue_commit(d, held, 1);
+    void *const list = tb_metal_list_begin(d);
+    TB_TEST_EXPECT_UINT(tb_metal_submit(d, &list, 1, 2), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_metal_submit(d, NULL, 0, 3), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_metal_completed(d), ==, 0);
+
+    TB_METAL_METHOD(d, void, uint64_t)(event, d->selector("setSignaledValue:"), (uint64_t)1);
+    TB_TEST_EXPECT_UINT(tb_metal_wait(d, 2), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_metal_completed(d), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_metal_wait(d, 3), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_array_length(d->running), ==, 0);
+    tb_metal_release(d, event);
+    d->pool_pop(pool);
+    tb_metal_device_destroy(d);
+}
+
 TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
 {
     tb_rhi_device *device = NULL;

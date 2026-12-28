@@ -35,7 +35,7 @@ typedef struct tb_metal_device
     tb_array *residents;
     uint64_t resident_changes; /* grows as a resident comes: what is declared is then too little */
     tb_mutex lock;
-    tb_condition finished;
+    tb_array *running; /* what the queue has not been seen to finish (metal_queue.c) */
     uint64_t completed;
     bool lost;
     tb_log *log; /* the options', borrowed; NULL for none */
@@ -91,9 +91,16 @@ extern const tb_rhi_backend_table tb_rhi_metal_backend;
 tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_device_options *options,
                                      void **state, tb_rhi_device_info *info, tb_rhi_error *error);
 void tb_metal_device_destroy(void *state);
-/* Wait for committed commands. False when they failed, and Metal's reason is
- * then in the device's log. */
-bool tb_metal_finish(tb_metal_device *d, void *commands, const char *what);
+/* Keeping what the queue runs: opened before the first commit, and closed without
+ * waiting for what still runs, which Metal keeps until it is done. */
+void tb_metal_queue_open(tb_metal_device *d);
+void tb_metal_queue_close(tb_metal_device *d);
+/* Commit a command buffer, or NULL for none, and return without waiting for it.
+ * Once it and all before it are done, submission `completes` is; 0 for none.
+ * Thread-safe. */
+void tb_metal_queue_commit(tb_metal_device *d, void *commands, uint64_t completes);
+/* Whether something the queue ran has failed; the reason is then in the log. */
+bool tb_metal_queue_lost(tb_metal_device *d);
 tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error);
 void tb_metal_buffer_write(void *state, void *object, uint64_t offset, const void *data,

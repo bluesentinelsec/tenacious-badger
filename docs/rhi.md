@@ -532,7 +532,10 @@ shipped with the game.
 The macOS backend loads Metal and the Objective-C runtime through the engine's
 system-library loader. The backend compiles MSL, records
 render passes into a command buffer, and copies a color target into a shared
-readback buffer. Submission waits for Metal to complete. GPU tests run on an
+readback buffer. A submission returns once Metal has its command buffers;
+`tb_rhi_completed()` and `tb_rhi_wait()` say what the GPU has finished, and a
+command buffer that failed is a lost device at the next of them, or the next
+submission or present. GPU tests run on an
 available device and report the reason when no device is available. Both `auto` and `--renderer=metal` use Metal on a compatible GPU.
 Tier 2 argument buffers hold indexed buffer addresses and texture and sampler
 IDs. A render pass is told of every resource they name before its first draw, and

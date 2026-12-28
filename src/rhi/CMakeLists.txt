@@ -35,6 +35,7 @@ elseif(tb_rhi_platform STREQUAL "macos")
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_pipeline.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_heaps.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_commands.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_queue.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_resources.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/metal/metal_swap_chain.c")
