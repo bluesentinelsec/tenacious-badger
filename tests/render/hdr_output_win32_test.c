@@ -42,10 +42,11 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
     (void)text;
     (void)text_length;
     (void)context;
-    /* Each case clears one texture to several colors; and a system that shows no
-     * HDR10 skips the case. */
+    /* Each case clears one texture to several colors; and a system without the
+     * backend, or that shows no HDR10, skips the case. */
     if (record->level >= TB_LOG_WARNING &&
         tb_str_find(record->message, 0, record->length, "clear values") == TB_STR_NOT_FOUND &&
+        tb_str_find(record->message, 0, record->length, "is unavailable") == TB_STR_NOT_FOUND &&
         tb_str_find(record->message, 0, record->length, "no high dynamic range") ==
             TB_STR_NOT_FOUND)
     {
