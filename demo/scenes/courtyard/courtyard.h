@@ -3,7 +3,8 @@
  *
  * - courtyard.c is the host's scene: the camera, the options applied to the
  *   renderer, and the keys.
- * - courtyard_world.c is what stands in the yard.
+ * - courtyard_world.c is what stands in the yard, and courtyard_fair.c where the
+ *   fair's things are, when it is on.
  * - courtyard_panel.c is the panel over it. */
 #ifndef COURTYARD_H
 #define COURTYARD_H
@@ -48,7 +49,9 @@ typedef struct courtyard_options
     tb_latency_mode latency;
     bool hdr; /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
-    bool output_4k; /* 3840 by 2160, scaled to the window; else the window's own pixels */
+    bool fair;        /* lanterns, visitors, hills and glass: many times the work */
+    bool by_settings; /* as the player's settings have it, not by the levels above */
+    bool output_4k;   /* 3840 by 2160, scaled to the window; else the window's own pixels */
     bool moving;
     bool tour;      /* the camera moves by itself */
     bool measuring; /* every setting in turn, by itself */
@@ -88,11 +91,12 @@ void courtyard_world_destroy(courtyard_world *world);
 /* Set the sky and its sun; a photograph where it has been fetched. */
 void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky);
 
-/* Move the lamps to where they are at a time, before the frame begins. */
-void courtyard_world_place_lights(courtyard_world *world, double seconds);
+/* Move the lamps to where they are at a time, and the fair's lanterns when it is
+ * on, before the frame begins. */
+void courtyard_world_place_lights(courtyard_world *world, double seconds, bool fair);
 
-/* Draw everything as it is at a time, inside a frame. */
-void courtyard_world_draw(const courtyard_world *world, double seconds);
+/* Draw everything as it is at a time, inside a frame; the fair too when it is on. */
+void courtyard_world_draw(const courtyard_world *world, double seconds, bool fair);
 
 /* ---------------------------------------------------------------------------
  * The panel.

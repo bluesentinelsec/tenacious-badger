@@ -1528,3 +1528,7 @@ with its own. `graphics.lowest_render_scale` is the least dynamic resolution goe
 down to, and `tb_gui_find_setting_var()` finds the variable bound to a setting. A
 layout of the options menu gains the row by a list and a variable named `preset`
 ([menus](menus.md#graphics-presets)).
+
+The courtyard demo has a fair, on F: 112 lanterns, 48 visitors, hills beyond the
+wall and more glass, a load to measure the renderer with. V draws it by the
+settings of the options menu, its Profile among them.

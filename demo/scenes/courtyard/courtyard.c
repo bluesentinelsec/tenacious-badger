@@ -178,6 +178,10 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     quality.ray_bounce = scene->options.ray_tracing >= COURTYARD_HIGH;
     quality.ray_reconstruction = scene->options.reconstruction;
     quality.path_tracing = scene->options.ray_tracing >= COURTYARD_ULTRA;
+    if (scene->options.by_settings)
+    {
+        tb_renderer_quality_from_settings(tb_host_context_engine_settings(context), &quality);
+    }
     tb_renderer_set_quality(renderer, &quality);
     tb_renderer_set_frame_generation(renderer, scene->options.generation);
     tb_renderer_set_latency(renderer, scene->options.latency);
@@ -239,7 +243,7 @@ static void courtyard_update(tb_host_context *context, void *state, const tb_hos
         scene->seconds += seconds;
     }
     courtyard_place_camera(scene, seconds);
-    courtyard_world_place_lights(scene->world, scene->seconds);
+    courtyard_world_place_lights(scene->world, scene->seconds, scene->options.fair);
     courtyard_apply(context, scene);
     tb_host_context_set_camera(context, &scene->camera);
 }
@@ -248,7 +252,7 @@ static void courtyard_draw(tb_host_context *context, void *state, const tb_host_
 {
     courtyard_scene *const scene = state;
 
-    courtyard_world_draw(scene->world, scene->seconds);
+    courtyard_world_draw(scene->world, scene->seconds, scene->options.fair);
     courtyard_panel_draw(context, scene->panel, time,
                          scene->panel_shown && (scene->measure == NULL ||
                                                 courtyard_measure_shows_panel(scene->measure)));
@@ -264,6 +268,14 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_SPACE)
     {
         options->moving = !options->moving;
+    }
+    else if (key == TB_KEY_F)
+    {
+        options->fair = !options->fair;
+    }
+    else if (key == TB_KEY_V)
+    {
+        options->by_settings = !options->by_settings;
     }
     else if (key == TB_KEY_K)
     {
