@@ -337,6 +337,10 @@ struct tb_renderer
     tb_light_slot *lights;                        /* the scene's, by slot */
     size_t light_slots;                           /* in use or freed */
     size_t light_capacity;
+    tb_packed_light *packed_lights; /* the frame's, as shaders read them */
+    size_t packed_capacity;
+    uint32_t *light_masks; /* and the grid's masks of them (light_grid.h) */
+    size_t light_masks_capacity;
     size_t light_count;
     tb_vec3 ambient_sky; /* without a sky */
     tb_vec3 ambient_ground;

@@ -420,7 +420,11 @@ TB_TEST(options_graphics, a_preset_is_what_the_other_rows_are)
     TB_TEST_REQUIRE(tb_options_menu_apply(made.menu));
     TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &made.engine, 60000), ==,
                         TB_GRAPHICS_PRESET_BALANCED);
-    TB_TEST_EXPECT_UINT(tb_engine_settings_quality(&made.engine), ==, TB_GRAPHICS_QUALITY_MEDIUM);
+    for (size_t group = 0; group < TB_QUALITY_GROUP_COUNT; group++)
+    {
+        TB_TEST_EXPECT_UINT(tb_setting_choice(made.engine.graphics.quality[group]), ==,
+                            presets[TB_GRAPHICS_PRESET_BALANCED].quality[group]);
+    }
 
     /* Another row changes, and changes back. */
     TB_TEST_REQUIRE(

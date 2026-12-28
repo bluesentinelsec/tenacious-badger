@@ -216,12 +216,16 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
     const float3 specular = lerp(float3(dielectric, dielectric, dielectric), at.Base, at.Metallic);
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
     float3 color = float3(0, 0, 0);
-    for (uint index = 0; index < Lighting.Lights.z; index++)
+    const uint3 masks = LightMasksAt(position.xy, world);
+    for (uint word = 0; word < Lighting.Grid.y; word++)
     {
-        const LightAt light = ReadLight(lights, index, world);
-        const float visible = Reaches(light, world, at.Normal, lights);
-        color += Shade(diffuse, specular, a * a, at.Normal, view, light.ToLight, n_dot_v) *
-                 light.Radiance * visible;
+        for (uint left = LightsHere(lights, masks, word); left != 0; left &= left - 1)
+        {
+            const LightAt light = ReadLight(lights, word * 32 + firstbitlow(left), world);
+            const float visible = Reaches(light, world, at.Normal, lights);
+            color += Shade(diffuse, specular, a * a, at.Normal, view, light.ToLight, n_dot_v) *
+                     light.Radiance * visible;
+        }
     }
     const float3 ambient = SkyLight(at.Normal, 1.0);
     const float3 reflection = Mirrored(at, position, world, view, ambient);

@@ -19,11 +19,18 @@
 #define RAY_ROUGHEST 0.65
 // Bytes of a light in the frame's uploads.
 #define LIGHT_BYTES 64
+// The grid that says which lights may reach a pixel, as light_grid.h has it.
+#define LIGHT_COLUMNS 32
+#define LIGHT_ROWS 18
+#define LIGHT_SLICES 32
 struct LightingConstants
 {
     float4x4 ClipToWorld; float4 Eye; float4 Forward; float4 Clear;
     float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
     uint4 Shadows;
+    // The offset of the lights' masks, and a mask's words; and how a depth is a
+    // slice: light_grid.h's tb_light_slicing.
+    uint4 Grid; float4 Slices;
 };
 // A shader whose first constant buffer is another says where this one is.
 #ifndef LIGHTING_REGISTER
@@ -151,5 +158,26 @@ LightAt ReadLight(ByteAddressBuffer lights, uint index, float3 world)
     }
     light.Radiance = radiance.rgb * attenuation;
     return light;
+}
+// Where the masks of a pixel's column, row and slice are. Each word of the three,
+// taken together, has a bit for each light of 32 that may reach it:
+//   for (uint word = 0; word < Lighting.Grid.y; word++)
+//       for (uint left = LightsHere(...); left != 0; left &= left - 1)
+//           word * 32 + firstbitlow(left) is a light's index
+uint3 LightMasksAt(float2 pixel, float3 world)
+{
+    const float depth = dot(world - Lighting.Eye.xyz, Lighting.Forward.xyz);
+    const float slice = log2(max(depth + Lighting.Slices.x, Lighting.Slices.y)) *
+                            Lighting.Slices.z + Lighting.Slices.w;
+    const float3 cells = float3(LIGHT_COLUMNS, LIGHT_ROWS, LIGHT_SLICES);
+    const float3 cell = clamp(float3(pixel * Lighting.Size.zw * cells.xy, slice),
+                              float3(0, 0, 0), cells - 1.0);
+    const uint3 masks = (uint3)cell + uint3(0, LIGHT_COLUMNS, LIGHT_COLUMNS + LIGHT_ROWS);
+    return Lighting.Grid.x + masks * (Lighting.Grid.y * 4);
+}
+uint LightsHere(ByteAddressBuffer lights, uint3 masks, uint word)
+{
+    const uint3 at = masks + word * 4;
+    return lights.Load(at.x) & lights.Load(at.y) & lights.Load(at.z);
 }
 #endif
