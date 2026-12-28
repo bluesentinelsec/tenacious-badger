@@ -125,6 +125,7 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL did not provide a software adapter");
     }
     d->log = options->log;
+    d->validation = options->validation;
     if (options->validation)
     {
         enable_debug_output(d);
@@ -170,8 +171,10 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     g->GenVertexArrays(1, &d->vao);
     g->BindVertexArray(d->vao);
     g->GenBuffers(1, &d->push);
-    g->BindBuffer(GL_UNIFORM_BUFFER, d->push);
-    g->BufferData(GL_UNIFORM_BUFFER, TB_RHI_PUSH_CONSTANT_BYTES, NULL, GL_STREAM_DRAW);
+    GLint alignment = 0;
+    g->GetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &alignment);
+    d->push_stride = tb_gl_push_stride((uint32_t)alignment);
+    d->copies = tb_gl_can_copy(d);
     /* Keep normalized color conversion reproducible across contexts. */
     g->Disable(GL_DITHER);
     /* Cube maps are filtered across the edges of their faces, as elsewhere. */
@@ -187,6 +190,8 @@ static void device_destroy(void *state)
     /* Closing this private context releases its command encoder's objects. */
     tb_gl_context_close(d->context);
     tb_gl_release_stamps(d);
+    tb_gl_release_replay(d);
+    tb_free(d->uploads);
     tb_free(d->samplers);
     tb_free(d->views);
     tb_free(d);
@@ -218,82 +223,6 @@ gl_format tb_gl_format(tb_rhi_format format)
         [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL,
                                              GL_UNSIGNED_INT_24_8, 1}};
     return formats[format];
-}
-static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
-                                   tb_rhi_indices indices, void **object, tb_rhi_error *error)
-{
-    gl_device *const d = state;
-    if (desc->size > PTRDIFF_MAX)
-    {
-        return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY,
-                           "OpenGL buffer exceeds the host address range");
-    }
-    gl_buffer *const b = TB_NEW(gl_buffer);
-    b->size = desc->size;
-    b->index = indices.read;
-    tb_gl_enter(d);
-    gl_api *const g = &d->api;
-    g->GenBuffers(1, &b->name);
-    g->BindBuffer(GL_COPY_WRITE_BUFFER, b->name);
-    g->BufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)desc->size, NULL,
-                  desc->memory == TB_RHI_MEMORY_READBACK ? GL_STREAM_READ : GL_DYNAMIC_DRAW);
-    if (indices.read != TB_RHI_NO_INDEX)
-    {
-        g->GenTextures(1, &b->texture);
-        g->BindTexture(GL_TEXTURE_BUFFER, b->texture);
-        g->TexBuffer(GL_TEXTURE_BUFFER, GL_R32UI, b->name);
-    }
-    const GLenum status = g->GetError();
-    if (status != GL_NO_ERROR)
-    {
-        g->DeleteTextures(1, &b->texture);
-        g->DeleteBuffers(1, &b->name);
-        tb_gl_leave(d);
-        tb_free(b);
-        return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY, "OpenGL buffer allocation failed (0x%x)",
-                           status);
-    }
-    if (b->index != TB_RHI_NO_INDEX)
-    {
-        d->views[b->index] = (gl_view){b->texture, GL_TEXTURE_BUFFER};
-    }
-    tb_gl_leave(d);
-    *object = b;
-    return TB_RHI_OK;
-}
-static void buffer_destroy(void *state, void *object)
-{
-    gl_device *const d = state;
-    gl_buffer *const b = object;
-    tb_gl_enter(d);
-    if (b->index != TB_RHI_NO_INDEX)
-    {
-        d->views[b->index] = (gl_view){0};
-    }
-    tb_gl_resolve_stamps(d, b, false);
-    d->api.DeleteTextures(1, &b->texture);
-    d->api.DeleteBuffers(1, &b->name);
-    tb_gl_leave(d);
-    tb_free(b);
-}
-static void buffer_write(void *state, void *object, uint64_t offset, const void *data, size_t size)
-{
-    gl_device *const d = state;
-    const gl_buffer *const b = object;
-    tb_gl_enter(d);
-    d->api.BindBuffer(GL_COPY_WRITE_BUFFER, b->name);
-    d->api.BufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)offset, (GLsizeiptr)size, data);
-    tb_gl_leave(d);
-}
-static void buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
-{
-    gl_device *const d = state;
-    const gl_buffer *const b = object;
-    tb_gl_enter(d);
-    tb_gl_resolve_stamps(d, b, true);
-    d->api.BindBuffer(GL_COPY_READ_BUFFER, b->name);
-    d->api.GetBufferSubData(GL_COPY_READ_BUFFER, (GLintptr)offset, (GLsizeiptr)size, data);
-    tb_gl_leave(d);
 }
 static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc,
                                     tb_rhi_indices indices, void **object, tb_rhi_error *error)
@@ -366,6 +295,7 @@ static void texture_destroy(void *state, void *object)
     {
         d->views[t->index] = (gl_view){0};
     }
+    tb_gl_forget_target(d, t);
     d->api.DeleteTextures(1, &t->view.name);
     tb_gl_leave(d);
     tb_free(t);
@@ -792,10 +722,10 @@ const tb_rhi_backend_table tb_rhi_gl_backend = {
     .backend = TB_RHI_BACKEND_OPENGL,
     .device_create = device_create,
     .device_destroy = device_destroy,
-    .buffer_create = buffer_create,
-    .buffer_destroy = buffer_destroy,
-    .buffer_write = buffer_write,
-    .buffer_read = buffer_read,
+    .buffer_create = tb_gl_buffer_create,
+    .buffer_destroy = tb_gl_buffer_destroy,
+    .buffer_write = tb_gl_buffer_write,
+    .buffer_read = tb_gl_buffer_read,
     .texture_create = texture_create,
     .texture_destroy = texture_destroy,
     .sampler_create = sampler_create,

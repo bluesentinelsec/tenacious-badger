@@ -92,6 +92,16 @@ controls presentation pacing.
 **Timestamps**, here and on Windows, are queries of OpenGL's own clock, in nanoseconds,
 each moved to its buffer when the CPU reads that.
 
+**What a submission costs** is mostly calls to the driver, so the backend, on every
+system, makes few. The push constants of all a submission's draws go up at once, in one
+buffer that each draw binds a part of. Upload memory lives in the CPU's memory, and what
+was written of it goes up as a submission begins. Constant buffers keep a copy there too:
+an index read from one names the texture a draw binds, and asking the GPU for it would
+wait for all it has yet to do. Framebuffers are kept while their textures live, and what
+is bound already is not bound again. A submission ends with a fence, and nothing waits for
+it but `tb_rhi_wait()`. The driver is asked for errors once a submission, or, with
+validation, after every command, which names the one that failed and is slower.
+
 ### OpenGL on macOS
 
 The Mac adapter loads CGL and GL entry points from the system OpenGL
