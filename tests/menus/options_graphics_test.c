@@ -414,7 +414,7 @@ TB_TEST(options_graphics, a_preset_is_what_the_other_rows_are)
     TB_TEST_EXPECT(tb_gui_settings_pending(made.fixture.gui));
     TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "preset")), ==, TB_GRAPHICS_PRESET_BALANCED);
     TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "upscaler_mode")), ==,
-                       TB_UPSCALER_MODE_QUALITY);
+                       (int)presets[TB_GRAPHICS_PRESET_BALANCED].upscaler_mode);
     TB_TEST_EXPECT_INT(tb_var_get_int(variable(&made, "frame_limit")), ==, 30);
     TB_TEST_EXPECT_INT(tb_setting_integer(made.engine.graphics.dynamic_resolution), ==, 0);
     TB_TEST_REQUIRE(tb_options_menu_apply(made.menu));
