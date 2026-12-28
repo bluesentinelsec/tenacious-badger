@@ -185,7 +185,7 @@ static uint32_t draw_index(const replay *r, const gl_draw_state *s, const gl_bin
     else
     {
         const gl_range range = s->constants[binding->buffer - 1];
-        if (range.buffer && range.offset <= range.buffer->size)
+        if (range.buffer && range.buffer->cpu && range.offset <= range.buffer->size)
         {
             bytes = range.buffer->cpu + range.offset;
             available = range.buffer->size - range.offset;
