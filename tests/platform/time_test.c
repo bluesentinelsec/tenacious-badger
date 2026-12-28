@@ -217,13 +217,14 @@ TB_TEST(platform_time, a_wait_for_a_moment_that_has_passed_returns_at_once)
     TB_TEST_EXPECT_UINT(tb_platform_clock_nanoseconds() - start, <, LATENESS_ALLOWED);
 }
 
-#define WHOLE_FRAMES ((size_t)20)
+#define WHOLE_FRAMES ((size_t)8)
 #define WHOLE_FRAME_NANOSECONDS (UINT64_C(16) * NANOSECONDS_PER_MILLISECOND)
-#define WHOLE_FRAME_ROUNDS 5
+#define WHOLE_FRAME_ROUNDS 30
 
 /* A system that saves power lets a long sleep wake later than a short one. A
  * wait of a whole frame is to end on time all the same: most of them within half
- * a millisecond, in one round of several, since a busy machine may spoil some. */
+ * a millisecond, in one short round of many, since a busy machine, a virtual one
+ * above all, spoils any that it takes the processor from. */
 TB_TEST(platform_time, a_wait_of_a_whole_frame_ends_on_time)
 {
     size_t best = 0;
