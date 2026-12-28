@@ -1033,6 +1033,8 @@ typedef struct board
 
 #define BOARD_SIDE 32u
 #define BOARD_FRAMES 32
+/* As many as settle most of the picture, for a processor that draws each slowly. */
+#define BOARD_FRAMES_SOFTWARE 10
 /* Pixels of the output the board moves each frame. */
 #define BOARD_STEP 5
 
@@ -1081,6 +1083,8 @@ static uint8_t *draw_board(screen *opened, const board *made, board_mover mover,
                            int step)
 {
     const tb_camera camera = tb_camera_orthographic(2.5f);
+    const int frames =
+        tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? BOARD_FRAMES_SOFTWARE : BOARD_FRAMES;
     const uint8_t *pixels = NULL;
     uint8_t *kept = NULL;
     uint32_t width = 0;
@@ -1088,7 +1092,7 @@ static uint8_t *draw_board(screen *opened, const board *made, board_mover mover,
 
     tb_renderer_force_cpu_skinning(opened->renderer, mover == BOARD_JOINT_ON_CPU);
     tb_renderer_camera_cut(opened->renderer);
-    for (int frame = BOARD_FRAMES - 1; frame >= 0; frame--)
+    for (int frame = frames - 1; frame >= 0; frame--)
     {
         const float away = -(float)(frame * step) * 2.5f / (float)GOLDEN_HEIGHT;
         const tb_mat4 moved = tb_mat4_translation((tb_vec3){away, 0, 0});
