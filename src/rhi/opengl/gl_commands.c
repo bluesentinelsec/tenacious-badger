@@ -35,7 +35,8 @@ typedef enum gl_operation
     GL_DRAW_OP,
     GL_COPY_BUFFER_OP,
     GL_UPLOAD_OP,
-    GL_READ_OP
+    GL_READ_OP,
+    GL_STAMP_OP
 } gl_operation;
 typedef struct gl_command
 {
@@ -51,6 +52,7 @@ typedef struct gl_command
             uint64_t bytes;
         } copy;
         tb_rhi_texture_copy_ref image;
+        gl_range stamp;
     } data;
 } gl_command;
 typedef struct gl_list
@@ -521,7 +523,11 @@ static void copy_image(gl_device *d, const tb_rhi_texture_copy_ref *copy, bool u
     }
     tb_free(pixels);
 }
-static void execute(gl_device *d, const gl_command *cmd, GLuint *framebuffer)
+void tb_gl_cmd_timestamp(void *l, void *dest, uint64_t dest_offset)
+{
+    record(l, &(gl_command){.operation = GL_STAMP_OP, .data.stamp = {dest, dest_offset}});
+}
+static void execute(gl_device *d, const gl_command *cmd, GLuint *framebuffer, uint64_t submission)
 {
     gl_api *const g = &d->api;
     switch (cmd->operation)
@@ -571,6 +577,9 @@ static void execute(gl_device *d, const gl_command *cmd, GLuint *framebuffer)
     case GL_READ_OP:
         copy_image(d, &cmd->data.image, cmd->operation == GL_UPLOAD_OP);
         break;
+    case GL_STAMP_OP:
+        tb_gl_stamp(d, cmd->data.stamp.buffer, cmd->data.stamp.offset, submission);
+        break;
     }
 }
 tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64_t submission)
@@ -584,7 +593,7 @@ tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64
         for (size_t j = 0; j < tb_array_length(list->commands); j++)
         {
             const gl_command *const cmd = TB_ARRAY_AT(list->commands, gl_command, j);
-            execute(d, cmd, &framebuffer);
+            execute(d, cmd, &framebuffer, submission);
             GLenum status = d->api.GetError();
             if (status != GL_NO_ERROR)
             {

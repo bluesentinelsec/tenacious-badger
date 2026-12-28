@@ -1651,3 +1651,7 @@ A shader for Metal or OpenGL may call `Load2`, `Load3` and `Load4` of a byte buf
 `step`, `ceil`, `trunc`, `distance`, `log`, `transpose` and the functions of angles, and may
 have arrays and matrices that are not square in its functions; and for Metal `Store2`,
 `Store3`, `Store4`, `asfloat`, `asint` and `asuint`.
+
+Direct3D 11 and OpenGL time the GPU: they have `TB_RHI_FEATURE_TIMESTAMPS`, so
+`graphics.dynamic_resolution` and the graphics presets hold their frame rates there, and
+the render graph gives each pass's time. Apple's OpenGL has no clock to read; Metal does.

@@ -135,6 +135,8 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     d->samplers = tb_calloc(d->sampler_count, sizeof(*d->samplers));
     info->max_texture_size = (uint32_t)maximum;
     info->features = TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_RASTER_ONLY;
+    info->timestamp_frequency = tb_gl_clock(d);
+    info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s",
                         (const char *)g->GetString(GL_RENDERER));
     GLint extensions = 0;
@@ -184,6 +186,7 @@ static void device_destroy(void *state)
     gl_device *const d = state;
     /* Closing this private context releases its command encoder's objects. */
     tb_gl_context_close(d->context);
+    tb_gl_release_stamps(d);
     tb_free(d->samplers);
     tb_free(d->views);
     tb_free(d);
@@ -267,6 +270,7 @@ static void buffer_destroy(void *state, void *object)
     {
         d->views[b->index] = (gl_view){0};
     }
+    tb_gl_resolve_stamps(d, b, false);
     d->api.DeleteTextures(1, &b->texture);
     d->api.DeleteBuffers(1, &b->name);
     tb_gl_leave(d);
@@ -286,6 +290,7 @@ static void buffer_read(void *state, void *object, uint64_t offset, void *data, 
     gl_device *const d = state;
     const gl_buffer *const b = object;
     tb_gl_enter(d);
+    tb_gl_resolve_stamps(d, b, true);
     d->api.BindBuffer(GL_COPY_READ_BUFFER, b->name);
     d->api.GetBufferSubData(GL_COPY_READ_BUFFER, (GLintptr)offset, (GLsizeiptr)size, data);
     tb_gl_leave(d);
@@ -822,6 +827,7 @@ const tb_rhi_backend_table tb_rhi_gl_backend = {
     .cmd_copy_buffer_to_texture = tb_gl_cmd_copy_buffer_to_texture,
     .cmd_copy_texture_to_buffer = tb_gl_cmd_copy_texture_to_buffer,
     .cmd_barriers = tb_gl_cmd_barriers,
+    .cmd_timestamp = tb_gl_cmd_timestamp,
     .cmd_begin_marker = tb_gl_cmd_begin_marker,
     .cmd_end_marker = tb_gl_cmd_end_marker,
     .cmd_dispatch = tb_gl_cmd_dispatch,

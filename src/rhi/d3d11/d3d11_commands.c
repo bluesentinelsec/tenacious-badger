@@ -35,6 +35,7 @@ typedef enum tb_d3d11_op
     TB_D3D11_OP_COPY_BUFFER,
     TB_D3D11_OP_COPY_BUFFER_TO_TEXTURE,
     TB_D3D11_OP_COPY_TEXTURE_TO_BUFFER,
+    TB_D3D11_OP_TIMESTAMP,
     TB_D3D11_OP_BEGIN_MARKER,
     TB_D3D11_OP_END_MARKER
 } tb_d3d11_op;
@@ -137,6 +138,7 @@ void *tb_d3d11_list_begin(void *state)
         list->device = device;
     }
     list->length = 0;
+    list->stamped = false;
     return list;
 }
 
@@ -363,6 +365,15 @@ void tb_d3d11_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_r
     tb_d3d11_record_texture_copy(list, TB_D3D11_OP_COPY_TEXTURE_TO_BUFFER, copy);
 }
 
+void tb_d3d11_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
+{
+    tb_d3d11_bind *const made = tb_d3d11_append(list, TB_D3D11_OP_TIMESTAMP, sizeof(*made));
+
+    made->object = dest;
+    made->offset = dest_offset;
+    ((tb_d3d11_list *)list)->stamped = true;
+}
+
 void tb_d3d11_cmd_begin_marker(void *list, const char *name)
 {
     tb_d3d11_marker *const made = tb_d3d11_append(list, TB_D3D11_OP_BEGIN_MARKER, sizeof(*made));
@@ -395,6 +406,7 @@ typedef struct tb_d3d11_replay
     tb_d3d11_device *device;
     ID3D11DeviceContext *context;
     uint64_t submission;
+    ID3D11Query *stretch; /* that the submission's timestamps are of */
     const tb_d3d11_pipeline *pipeline;
     uint8_t push[TB_RHI_PUSH_CONSTANT_BYTES];
     uint32_t push_size;
@@ -1077,6 +1089,12 @@ static void tb_d3d11_replay_command(tb_d3d11_replay *replay, tb_d3d11_op op, con
     case TB_D3D11_OP_COPY_TEXTURE_TO_BUFFER:
         tb_d3d11_replay_read_texture(replay, payload);
         return;
+    case TB_D3D11_OP_TIMESTAMP: {
+        const tb_d3d11_bind *const bind = payload;
+        tb_d3d11_stamp(replay->device, bind->object, bind->offset, replay->submission,
+                       replay->stretch);
+        return;
+    }
     case TB_D3D11_OP_BEGIN_MARKER:
         tb_d3d11_replay_marker(replay, payload);
         return;
@@ -1147,8 +1165,18 @@ tb_rhi_result tb_d3d11_submit(void *state, void *const *lists, size_t count, uin
 {
     tb_d3d11_device *const device = state;
     tb_d3d11_replay replay = {0};
+    ID3D11Query *stretch = NULL;
+    bool stamped = false;
 
+    for (size_t index = 0; index < count; index++)
+    {
+        stamped = stamped || ((const tb_d3d11_list *)lists[index])->stamped;
+    }
     tb_mutex_lock(&device->context_lock);
+    if (stamped)
+    {
+        stretch = tb_d3d11_begin_stretch(device);
+    }
     tb_d3d11_flush_uploads(device);
     for (size_t index = 0; index < count; index++)
     {
@@ -1157,12 +1185,14 @@ tb_rhi_result tb_d3d11_submit(void *state, void *const *lists, size_t count, uin
         replay.device = device;
         replay.context = device->context;
         replay.submission = submission;
+        replay.stretch = stretch;
         tb_d3d11_replay_list(&replay, lists[index]);
         tb_d3d11_unbind_graphics(&replay);
         tb_d3d11_unbind_compute(&replay);
         tb_d3d11_unbind_vertices(device->context);
         ID3D11DeviceContext_OMSetRenderTargets(device->context, 0, NULL, NULL);
     }
+    tb_d3d11_end_stretch(device, stretch);
     tb_d3d11_signal(device, submission);
     ID3D11DeviceContext_Flush(device->context);
     tb_mutex_unlock(&device->context_lock);
@@ -1210,6 +1240,7 @@ void tb_d3d11_resolve_readbacks(tb_d3d11_device *device, const tb_d3d11_buffer *
     const uint64_t completed = tb_d3d11_poll(device);
     size_t kept = 0;
 
+    tb_d3d11_resolve_stamps(device, buffer, completed, true);
     for (size_t index = 0; index < device->readback_count; index++)
     {
         tb_d3d11_readback *const readback = &device->readbacks[index];
@@ -1229,6 +1260,7 @@ void tb_d3d11_drop_readbacks(tb_d3d11_device *device, const tb_d3d11_buffer *buf
 {
     size_t kept = 0;
 
+    tb_d3d11_resolve_stamps(device, buffer, 0, false);
     for (size_t index = 0; index < device->readback_count; index++)
     {
         tb_d3d11_readback *const readback = &device->readbacks[index];

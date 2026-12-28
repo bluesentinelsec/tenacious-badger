@@ -286,10 +286,11 @@ static void tb_d3d11_describe(tb_d3d11_device *device, tb_rhi_device_info *info)
     info->max_texture_size = TB_D3D11_MAX_TEXTURE_SIZE;
     /* Bindless resources are emulated for indices the same for a whole
      * draw: what HEAP_INDICES says, and not BINDLESS. D3D11 has no ray
-     * tracing, mesh shaders or explicit barriers; its timestamps are not the
-     * RHI's yet. */
+     * tracing, mesh shaders or explicit barriers. */
     info->features = TB_RHI_FEATURE_HEAP_INDICES;
     info->features |= device->tearing ? TB_RHI_FEATURE_TEARING : 0u;
+    info->timestamp_frequency = tb_d3d11_clock(device);
+    info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
     if (SUCCEEDED(ID3D11Device_CheckFeatureSupport(device->device, D3D11_FEATURE_D3D11_OPTIONS2,
                                                    &options2, sizeof(options2))))
     {
@@ -409,6 +410,7 @@ static void tb_d3d11_device_destroy(void *state)
     {
         TB_D3D11_RELEASE(device->readbacks[index].staging, ID3D11Resource_Release)
     }
+    tb_d3d11_release_stamps(device);
     tb_free(device->pending);
     tb_free(device->readbacks);
     tb_free(device->uploads);
@@ -548,6 +550,7 @@ const tb_rhi_backend_table tb_rhi_d3d11_backend = {
     .cmd_copy_buffer = tb_d3d11_cmd_copy_buffer,
     .cmd_copy_buffer_to_texture = tb_d3d11_cmd_copy_buffer_to_texture,
     .cmd_copy_texture_to_buffer = tb_d3d11_cmd_copy_texture_to_buffer,
+    .cmd_timestamp = tb_d3d11_cmd_timestamp,
     .cmd_begin_marker = tb_d3d11_cmd_begin_marker,
     .cmd_end_marker = tb_d3d11_cmd_end_marker,
 };

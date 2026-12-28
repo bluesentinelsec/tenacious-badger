@@ -12,6 +12,20 @@ typedef struct gl_api
 #undef TB_GL_PROC
 } gl_api;
 
+typedef struct gl_buffer gl_buffer;
+
+/* What OpenGL's clock ticks at, a second: it counts nanoseconds. */
+#define TB_GL_TICKS 1000000000u
+
+/* A timestamp, in a query, for the buffer it was asked for. */
+typedef struct gl_stamp
+{
+    GLuint query;
+    gl_buffer *buffer;
+    uint64_t offset;
+    uint64_t submission;
+} gl_stamp;
+
 typedef struct gl_view
 {
     GLuint name;
@@ -33,13 +47,17 @@ typedef struct gl_device
     GLuint *samplers;
     uint32_t view_count, sampler_count;
     float max_anisotropy;
+    gl_stamp *stamps;
+    size_t stamp_count, stamp_capacity;
+    GLuint *idle_queries; /* of timestamps, to use again */
+    size_t idle_query_count, idle_query_capacity;
 } gl_device;
-typedef struct gl_buffer
+struct gl_buffer
 {
     GLuint name, texture;
     uint32_t index;
     uint64_t size;
-} gl_buffer;
+};
 typedef struct gl_texture
 {
     gl_view view;
@@ -109,6 +127,16 @@ void tb_gl_cmd_copy_buffer(void *l, void *dest, uint64_t dest_offset, void *sour
 void tb_gl_cmd_copy_buffer_to_texture(void *l, const tb_rhi_texture_copy_ref *copy);
 void tb_gl_cmd_copy_texture_to_buffer(void *l, const tb_rhi_texture_copy_ref *copy);
 void tb_gl_cmd_barriers(void *l, const tb_rhi_barrier_ref *barriers, size_t count);
+void tb_gl_cmd_timestamp(void *l, void *dest, uint64_t dest_offset);
+/* The ticks a second of the GPU's clock; 0 where it cannot be read. This, and
+ * what follows, are called inside the context. */
+uint64_t tb_gl_clock(gl_device *d);
+/* Have the GPU read its clock, for bytes of a buffer. */
+void tb_gl_stamp(gl_device *d, gl_buffer *buffer, uint64_t offset, uint64_t submission);
+/* Move a buffer's timestamps that are finished into it; or, when it is not to
+ * be read, forget them all, finished or not. */
+void tb_gl_resolve_stamps(gl_device *d, const gl_buffer *buffer, bool read);
+void tb_gl_release_stamps(gl_device *d);
 void tb_gl_cmd_begin_marker(void *l, const char *name);
 void tb_gl_cmd_end_marker(void *l);
 void tb_gl_cmd_dispatch(void *l, uint32_t x, uint32_t y, uint32_t z);
