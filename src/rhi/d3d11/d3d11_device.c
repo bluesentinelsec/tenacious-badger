@@ -294,6 +294,7 @@ static void tb_d3d11_describe(tb_d3d11_device *device, tb_rhi_device_info *info)
                                                    &options2, sizeof(options2))))
     {
         device->typed_loads = options2.TypedUAVLoadAdditionalFormats != FALSE;
+        info->integrated = options2.UnifiedMemoryArchitecture != FALSE && !info->software;
     }
 }
 

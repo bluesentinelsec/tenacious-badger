@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3221 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3223 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4062,6 +4062,8 @@ Graphics presets: one choice that trades the picture for the frame rate.
 - `uint32_t tb_graphics_preset_frame_rate(uint32_t wanted, uint32_t refresh_millihertz)`: The rate nearest a wanted one that a display shows evenly, each frame for as many of its refreshes as the last
 - `void tb_graphics_preset_values(preset, engine, refresh_millihertz, values)`: Which settings a preset sets
 - `void tb_graphics_preset_apply(preset, engine, refresh_millihertz)`: Set the settings a preset sets, in the runtime layer
+- `size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)`: Which of the engine's presets a program had better begin with on a device, before its player chooses
+- `void tb_graphics_preset_begin(preset, engine, refresh_millihertz)`: Begin with a preset
 - `size_t tb_graphics_preset_current(presets, count, engine, refresh_millihertz)`: Which preset the settings are
 
 ### `badger/latency.h`

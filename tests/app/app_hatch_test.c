@@ -1462,6 +1462,7 @@ TB_TEST(app_service, the_renderer_follows_its_setting_and_says_when_it_cannot)
 
     desc.callbacks.user = &left;
     desc.no_renderer_switch = true;
+    desc.device_preset = true; /* the null device has none to begin with */
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(left.reports, ==, 0);
     TB_TEST_EXPECT_UINT(left.last, ==, TB_RHI_BACKEND_NULL);

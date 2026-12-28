@@ -222,6 +222,7 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5 = {0};
     D3D12_FEATURE_DATA_D3D12_OPTIONS7 options7 = {0};
     D3D12_FEATURE_DATA_D3D12_OPTIONS12 options12 = {0};
+    D3D12_FEATURE_DATA_ARCHITECTURE architecture = {0};
     UINT64 frequency = 0;
     size_t written = 0;
     size_t length = 0;
@@ -249,6 +250,9 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
                                            sizeof(options7));
     (void)ID3D12Device_CheckFeatureSupport(device->device, D3D12_FEATURE_D3D12_OPTIONS12,
                                            &options12, sizeof(options12));
+    (void)ID3D12Device_CheckFeatureSupport(device->device, D3D12_FEATURE_ARCHITECTURE,
+                                           &architecture, sizeof(architecture));
+    info->integrated = architecture.UMA != FALSE && !info->software;
     device->bindless =
         info->shader_model >= 66 && options.ResourceBindingTier >= D3D12_RESOURCE_BINDING_TIER_3;
     info->features |= device->bindless ? TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES : 0u;

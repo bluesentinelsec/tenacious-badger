@@ -2,6 +2,8 @@
 #include "badger/graphics_presets.h"
 
 #include "badger/assert.h"
+#include "badger/fmt.h"
+#include "badger/str.h"
 
 #include <math.h>
 #include <stdbool.h>
@@ -12,6 +14,9 @@ enum
     TB_PRESET_LIGHTING_RASTER,
     TB_PRESET_LIGHTING_HYBRID
 };
+
+/* Bytes of a preset's value as a file writes it, its NUL included. */
+#define TB_PRESET_TEXT_CAPACITY 64u
 
 /* Every group at one level. */
 #define TB_PRESET_ALL(level)                                                                       \
@@ -140,6 +145,47 @@ void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_
         {
             (void)tb_setting_set_number(setting, value);
         }
+    }
+}
+
+size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)
+{
+    TB_ASSERT(info != NULL);
+    return info->integrated && !info->software ? (size_t)TB_GRAPHICS_PRESET_BALANCED
+                                               : (size_t)TB_GRAPHICS_PRESET_COUNT;
+}
+
+void tb_graphics_preset_begin(const tb_graphics_preset *preset, const tb_engine_settings *engine,
+                              uint32_t refresh_millihertz)
+{
+    tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+
+    tb_graphics_preset_values(preset, engine, refresh_millihertz, values);
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
+    {
+        tb_setting *const setting = values[index].setting;
+        const double value = values[index].value;
+        char text[TB_PRESET_TEXT_CAPACITY] = {0};
+
+        if (tb_setting_source(setting) != TB_SETTING_LAYER_BUILT_IN)
+        {
+            continue;
+        }
+        if (tb_setting_type_of(setting) == TB_SETTING_CHOICE)
+        {
+            (void)tb_fmt_buffer(text, sizeof(text), "%s",
+                                tb_setting_choice_name(setting, (size_t)value));
+        }
+        else if (tb_setting_type_of(setting) == TB_SETTING_INTEGER)
+        {
+            (void)tb_fmt_buffer(text, sizeof(text), "%lld", (long long)value);
+        }
+        else
+        {
+            (void)tb_fmt_buffer(text, sizeof(text), "%.6f", value);
+        }
+        (void)tb_setting_parse(setting, TB_SETTING_LAYER_DEFAULT_FILE, text, tb_str_length(text),
+                               NULL);
     }
 }
 

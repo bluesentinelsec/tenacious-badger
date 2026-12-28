@@ -37,6 +37,7 @@
 
 #include "badger/api.h"
 #include "badger/engine_settings.h"
+#include "badger/rhi.h"
 #include "badger/settings.h"
 #include "badger/upscaler.h"
 
@@ -129,6 +130,33 @@ TB_API void tb_graphics_preset_values(const tb_graphics_preset *preset,
  * others.
  */
 TB_API void tb_graphics_preset_apply(const tb_graphics_preset *preset,
+                                     const tb_engine_settings *engine, uint32_t refresh_millihertz);
+
+/**
+ * @brief Which of the engine's presets a program had better begin with on a device,
+ * before its player chooses: #TB_GRAPHICS_PRESET_BALANCED on an integrated GPU, a
+ * handheld's among them.
+ * @param info The device's, by tb_rhi_device_info_of(); required.
+ * @return A #tb_graphics_preset_index; or #TB_GRAPHICS_PRESET_COUNT for none, where
+ * the settings do as they are.
+ * @par Threading Thread-safe.
+ */
+TB_API size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info);
+
+/**
+ * @brief Begin with a preset: set the settings it sets in the layer of the game's
+ * defaults (#TB_SETTING_LAYER_DEFAULT_FILE), but for those that a file, the command
+ * line or the player already has a value for. The player's file does not keep them,
+ * and settings put back to their defaults are the preset's.
+ *
+ * tb_graphics_preset_apply() is for a player's choice, and goes over what was set.
+ * @param preset Required.
+ * @param engine The engine's settings; required.
+ * @param refresh_millihertz The display's, as tb_display has it; 0 for unknown.
+ * @par Threading Thread-safe; a reader may see some settings changed before the
+ * others.
+ */
+TB_API void tb_graphics_preset_begin(const tb_graphics_preset *preset,
                                      const tb_engine_settings *engine, uint32_t refresh_millihertz);
 
 /**

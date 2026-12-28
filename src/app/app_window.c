@@ -14,6 +14,7 @@
 #include "badger/canvas.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
+#include "badger/graphics_presets.h"
 #include "badger/material.h"
 #include "badger/path.h"
 #include "badger/rhi.h"
@@ -766,6 +767,35 @@ static bool tb_app_open_window(tb_app *app)
     return true;
 }
 
+/* Begin with a picture the GPU can hold a rate with, until the player chooses. */
+static void tb_app_begin_preset(const tb_app *app)
+{
+    tb_rhi_device_info info = {0};
+    tb_window_state state = {0};
+    tb_display display = {0};
+    size_t preset = TB_GRAPHICS_PRESET_COUNT;
+
+    if (!app->desc->device_preset)
+    {
+        return;
+    }
+    tb_rhi_device_info_of(tb_renderer_device(app->renderer), &info);
+    preset = tb_graphics_preset_for_device(&info);
+    if (preset == TB_GRAPHICS_PRESET_COUNT)
+    {
+        return;
+    }
+    /* coverage-off: the machines the tests run on have no integrated GPU */
+    tb_window_state_of(app->window, &state);
+    if (state.display < tb_window_system_display_count(app->system))
+    {
+        tb_window_system_display(app->system, state.display, &display);
+    }
+    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], app->engine,
+                             display.refresh_millihertz);
+    /* coverage-on */
+}
+
 static bool tb_app_open_renderer(tb_app *app)
 {
     tb_renderer_options options = {0};
@@ -789,6 +819,7 @@ static bool tb_app_open_renderer(tb_app *app)
     (void)tb_renderer_add_upscaler(app->renderer, tb_upscaler_dlss());
     (void)tb_renderer_add_latency_reducer(app->renderer, tb_latency_reflex());
     (void)tb_renderer_add_frame_generator(app->renderer, tb_frame_generator_dlss());
+    tb_app_begin_preset(app);
     app->vsync_version = tb_setting_version(app->engine->display.vsync);
     app->renderer_version = tb_setting_version(app->engine->graphics.renderer);
     return true;

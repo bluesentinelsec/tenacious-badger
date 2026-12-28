@@ -625,6 +625,11 @@ typedef struct tb_app_desc
     /** A window: keep the renderer on the backend it was opened with,
      * whatever `graphics.renderer` comes to say. */
     bool no_renderer_switch;
+    /** A window: begin with the graphics preset for the device's GPU
+     * (tb_graphics_preset_for_device()), until the player chooses. For a game
+     * that is heavy to draw: a preset holds a rate below most displays', which
+     * a tool or a light game has no use for, so it is asked for. */
+    bool device_preset;
 } tb_app_desc;
 
 /**
