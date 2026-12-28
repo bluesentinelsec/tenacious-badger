@@ -490,7 +490,10 @@ static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
     tb_ui_value(ui, "Temporal AA", quality.temporal_aa ? "on" : "off");
     (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.max_lights);
     tb_ui_value(ui, "Lights at most", line);
-    tb_ui_value(ui, "Reflections", quality.reflections ? "on" : "off");
+    (void)tb_fmt_buffer(line, sizeof(line), "the sky's, and the screen's in %u steps",
+                        quality.reflection_steps);
+    tb_ui_value(ui, "Reflections",
+                quality.reflections ? (quality.reflection_steps > 0 ? line : "the sky's") : "off");
     (void)tb_fmt_buffer(line, sizeof(line), "%u", quality.shadow_size);
     tb_ui_value(ui, "Shadows", quality.shadow_size > 0 ? line : "off");
     (void)tb_fmt_buffer(line, sizeof(line), "%u by %u", quality.occlusion_slices,

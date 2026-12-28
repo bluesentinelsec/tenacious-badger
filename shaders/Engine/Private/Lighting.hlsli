@@ -101,6 +101,20 @@ float3 SkyLight(float3 direction, float blur)
     const float3 soft = lerp(Lighting.Ground.rgb, above, saturate(0.5 + 0.5 * up));
     return lerp(sharp, soft, blur);
 }
+// What of the sky's light a surface reflects arrives where a part of the sky is open:
+// it comes from fewer ways the smoother it
+// is (Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering",
+// 2014).
+float OpenToReflection(float open, float n_dot_v, float a)
+{
+    return saturate(pow(n_dot_v + open, exp2(-16.0 * a - 1.0)) - 1.0 + open);
+}
+// The sky, or the ambient light, as a surface reflects it.
+float3 SkyReflection(float3 view, float3 normal, float roughness, float n_dot_v, float open)
+{
+    return SkyLight(reflect(-view, normal), roughness) *
+           OpenToReflection(open, n_dot_v, roughness * roughness);
+}
 float3 Shade(float3 diffuse, float3 specular, float a2, float3 normal, float3 view,
              float3 to_light, float n_dot_v)
 {

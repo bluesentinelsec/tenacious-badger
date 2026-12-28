@@ -56,13 +56,6 @@ float3 OpenToLight(float open, float3 albedo)
     const float3 c = 2.7552 * albedo + 0.6903;
     return max(open, ((open * a + b) * open + c) * open);
 }
-// The same of what a surface reflects, which comes from fewer ways the smoother it
-// is (Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering",
-// 2014).
-float OpenToReflection(float open, float n_dot_v, float a)
-{
-    return saturate(pow(n_dot_v + open, exp2(-16.0 * a - 1.0)) - 1.0 + open);
-}
 float4 MainPS(VertexOut input) : SV_Target
 {
     const int3 texel = int3(input.Position.xy, 0);
@@ -158,7 +151,7 @@ float4 MainPS(VertexOut input) : SV_Target
     if ((Lighting.Lights.w & LIGHTING_REFLECTS_SKY) != 0 &&
         (Lighting.Lights.w & traces_both) != traces_both)
     {
-        reflection = SkyLight(reflect(-view, normal), roughness) * OpenToReflection(open, n_dot_v, a);
+        reflection = SkyReflection(view, normal, roughness, n_dot_v, open);
     }
     if ((Lighting.Lights.w & LIGHTING_RAY_REFLECTIONS) != 0)
     {

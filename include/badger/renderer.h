@@ -199,6 +199,12 @@ typedef struct tb_renderer_quality
     uint32_t max_lights;
     /** Smooth surfaces reflect the sky. */
     bool reflections;
+    /** Smooth surfaces reflect what is on the screen too, where `reflections` is
+     * set: the places a ray looks along its way, the more the thinner the things
+     * it meets; 0 for the sky alone; at most #TB_RENDERER_MAX_REFLECTION_STEPS.
+     * What is out of view is not reflected. Where rays trace reflections
+     * (`ray_reflections`), they take its place. */
+    uint32_t reflection_steps;
     /** The sun's shadows: pixels a side of each of the four parts of their
      * map, the nearest the finest; 0 for no shadows, and at most
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
@@ -234,6 +240,8 @@ typedef struct tb_renderer_quality
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */
 #define TB_RENDERER_MAX_SHADOW_SIZE 8192u
+/** @brief The most places a ray of the screen's reflections looks. */
+#define TB_RENDERER_MAX_REFLECTION_STEPS 128u
 /** @brief The most directions of ambient occlusion. */
 #define TB_RENDERER_MAX_OCCLUSION_SLICES 8u
 /** @brief The most places each way along a direction of ambient occlusion. */
@@ -248,6 +256,7 @@ typedef struct tb_renderer_quality
      .temporal_aa = true,                                                                          \
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
+     .reflection_steps = 24u,                                                                      \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
      .occlusion_slices = 2u,                                                                       \
@@ -1097,7 +1106,8 @@ TB_API void tb_renderer_camera_cut(tb_renderer *renderer);
  * performance 1/2, ultra_performance 1/3, custom `graphics.render_scale`);
  * temporal anti-aliasing when it upsamples or `graphics.anti_aliasing` is
  * taa; lights from `graphics.light_quality` (16, 64, 256, 1024);
- * reflections unless `graphics.reflection_quality` is low; and ambient
+ * reflections unless `graphics.reflection_quality` is low, with more
+ * places looked at at each level above it; and ambient
  * occlusion unless `graphics.directional_occlusion_quality` is low.
  * @param engine Required; the engine's settings.
  * @param quality Required; receives the quality.

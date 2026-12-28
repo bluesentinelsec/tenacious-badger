@@ -330,7 +330,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine the sun's shadows are, and how far they reach |
-| `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low` |
+| `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low`, and [of what is on the screen](renderer.md#reflections-of-the-screen), finer at each level |
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
 | `graphics.directional_occlusion_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#ambient-occlusion): ambient occlusion unless `low`, with less noise at each level |
 | `graphics.particle_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |

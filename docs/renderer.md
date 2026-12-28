@@ -521,7 +521,8 @@ sky's zenith, horizon and ground colors, or a cube map's last level. A
 surface's reflection is the sky toward its mirror direction, from the cube
 map's level that matches its roughness, or blended from the gradient toward
 the average of the half it faces, scaled by Karis's analytical fit of the
-environment BRDF. Without a sky, `tb_renderer_set_ambient(renderer, sky,
+environment BRDF. [What is on the screen](#reflections-of-the-screen) takes the sky's
+place where it is in the way. Without a sky, `tb_renderer_set_ambient(renderer, sky,
 ground)` sets the colors of the gradient (0.25 and 0.08 gray by default).
 This is image-based lighting at its cheapest: a prefiltered cube map,
 and spherical harmonics come with the hybrid mode's needs. A material's
@@ -640,6 +641,32 @@ steps takes 0.75 ms with its filter, and two take 1.1 ms.
   hides no sky, and a thin thing is taken to be solid behind.
 - **What is seen through has none**, as it is not in the depth buffer.
 
+### Reflections of the screen
+
+A smooth surface reflects the sky, and, by `tb_renderer_quality::reflection_steps`,
+what else is on the screen. After the lighting pass a ray goes from each surface the
+way it reflects the view, and is followed across the depth buffer to the lit scene.
+Where it meets something, that light takes the place of the sky's. It needs no ray
+tracing and no frame before, so it runs on every backend that draws the full profile,
+and under any upscaler.
+
+`reflection_steps` is how many places a ray looks, wider apart the farther it goes,
+before the place is found by halving. Fewer miss thin things. A ray of a rough
+surface goes one of the ways it spreads light; a filter over 4 by 4 pixels and
+temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at 853 by
+533 pixels, 12 steps take 0.55 ms and 24 take 0.7 ms.
+
+- **It reflects what is seen.** What is out of view, behind something, or seen only
+  from the other side is not reflected, and the sky is in its place. Reflections fade
+  toward the screen's edge, so that this does not show as a line.
+- **It reflects solid surfaces.** The sky is reflected as it was before, and what is
+  seen through and custom draws are not. What is seen through reflects
+  the sky alone (#864).
+- **It fades between a roughness of 0.35 and 0.5**, past which the sky's reflection is
+  too blurred to tell.
+- **A mirror in a mirror shows the sky.**
+- **Rays take its place** (`ray_reflections`), where they trace reflections.
+
 ### How it draws
 
 | Pass | Writes | Reads |
@@ -654,6 +681,8 @@ steps takes 0.75 ms with its filter, and two take 1.1 ms.
 | `ambient occlusion` | how much of the sky each pixel sees (`R8_UNORM`) | depth and normals; only where the quality asks for it and no rays trace bounced light, as the next |
 | `occlusion filter` | the same, without its noise | it, depth and normals |
 | `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; the ambient occlusion; lights and constants from the frame's uploads |
+| `screen reflections` | what each smooth surface reflects of the screen, and how sure it is (`R16G16B16A16_FLOAT`) | the scene's light, depth, normal and surface; only where the quality asks for it and no rays trace reflections, as the next |
+| `apply reflections` | the scene's light, what was found in the sky's place | what was found, the G-buffer and depth, the ambient occlusion |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
@@ -1061,7 +1090,7 @@ settings:
 | `graphics.upscaler_mode` | the render scale: `native` 1, `quality` 2/3, `balanced` 0.58, `performance` 1/2, `ultra_performance` 1/3, `custom` `graphics.render_scale` |
 | `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA; `fxaa` is not yet, and is off |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
-| `graphics.reflection_quality` | reflections, unless `low` |
+| `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |

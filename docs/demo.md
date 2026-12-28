@@ -531,6 +531,7 @@ A pool, a ball of glass, a frosted pane and an amber one show
 | D | [DLSS](renderer.md#nvidia-dlss) on or off |
 | Shift+D | The next level of DLSS: low is its performance mode, medium balanced, high quality, and ultra DLAA, which draws every pixel |
 | A | [Ambient occlusion](renderer.md#ambient-occlusion) on or off, which is seen where rays trace no bounced light: ray tracing off, low or medium |
+| E | [Reflections of what is on the screen](renderer.md#reflections-of-the-screen) on or off, which are seen where rays trace none: ray tracing off or low |
 | N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
 | G | [Frame generation](renderer.md#frame-generation) on, at a frame between two, or off; the panel offers more |
 | L | [Low latency](renderer.md#low-latency) off, on, or boost |

@@ -1550,3 +1550,9 @@ light reaches them: ambient occlusion, on every backend and without ray tracing
 `graphics.directional_occlusion_quality` sets it, and `low` turns it off, as do 0
 `occlusion_slices` in a `tb_renderer_quality`. The courtyard demo turns it on and off
 on A.
+
+Smooth surfaces reflect what is on the screen, and not the sky alone, on every backend
+and without ray tracing ([reflections of the screen](renderer.md#reflections-of-the-screen)).
+`graphics.reflection_quality` sets how finely, and `low` has none, as do 0
+`reflection_steps` in a `tb_renderer_quality`. The courtyard demo turns them on and off
+on E.

@@ -49,6 +49,9 @@ static const float tb_quality_shadow_distances[] = {40.0f, 70.0f, 100.0f, 150.0f
 static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
                                                               TB_RENDERER_MAX_LIGHTS};
 
+/* The places a ray of the screen's reflections looks, at each level of
+ * `graphics.reflection_quality`. */
+static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u, 24u, 48u};
 /* The directions of ambient occlusion, and the places each way along them, at each
  * level of `graphics.directional_occlusion_quality`. */
 static const uint32_t tb_quality_occlusion_slices[TB_QUALITY_LEVELS] = {0u, 1u, 2u, 4u};
@@ -141,6 +144,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.max_lights = quality.max_lights < capabilities->max_lights ? quality.max_lights
                                                                        : capabilities->max_lights;
     quality.reflections = quality.reflections && capabilities->reflections;
+    quality.reflection_steps = quality.reflections ? quality.reflection_steps : 0u;
     quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
     /* The low profile's devices could draw it, and not in time. */
     quality.occlusion_slices =
@@ -179,6 +183,8 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
     TB_ASSERT_MSG(quality->shadow_size == 0 || quality->shadow_distance >= 1.0f,
                   "shadows that reach a meter or more");
+    TB_ASSERT_MSG(quality->reflection_steps <= TB_RENDERER_MAX_REFLECTION_STEPS,
+                  "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps");
     TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
                   "ambient occlusion of at most TB_RENDERER_MAX_OCCLUSION_SLICES directions");
     TB_ASSERT_MSG(quality->occlusion_slices == 0 ||
@@ -325,6 +331,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->shadow_size = tb_quality_shadow_sizes[shadows];
         quality->shadow_distance = tb_quality_shadow_distances[shadows];
+    }
+    if (reflections < TB_QUALITY_LEVELS)
+    {
+        quality->reflection_steps = tb_quality_reflection_steps[reflections];
     }
     if (occlusion < TB_QUALITY_LEVELS)
     {

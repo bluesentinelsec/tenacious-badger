@@ -696,6 +696,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->output.upscale,
                                        &renderer->occlusion_pipeline,
                                        &renderer->occlusion_filter_pipeline,
+                                       &renderer->reflection_pipeline,
+                                       &renderer->reflection_apply_pipeline,
                                        &renderer->upscale_opacity_pipeline,
                                        &renderer->upscaler_motion_pipeline,
                                        &renderer->upscaler_guides_pipeline,
@@ -945,6 +947,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_reflection_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_occlusion_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -994,6 +1001,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_upscale_destroy(renderer);
         tb_renderer_temporal_destroy(renderer);
         tb_renderer_occlusion_destroy(renderer);
+        tb_renderer_reflection_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1452,6 +1460,7 @@ typedef struct tb_renderer_recording
     tb_shadow_recording shadows;
     tb_ray_recording rays;
     tb_occlusion_recording occlusion;
+    tb_reflection_recording reflection;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
@@ -2082,6 +2091,15 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     }
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
+    recording->reflection = (tb_reflection_recording){.projection = recording->projection,
+                                                      .lighting = recording->lighting,
+                                                      .base_color = recording->gbuffer[0],
+                                                      .normal = recording->gbuffer[1],
+                                                      .surface = recording->gbuffer[2],
+                                                      .depth = recording->depth,
+                                                      .occlusion = recording->occlusion.output,
+                                                      .scene = recording->scene};
+    tb_renderer_reflection_record(renderer, &recording->reflection);
     if (renderer->custom_count > 0 || recording->sky != UINT64_MAX)
     {
         pass = (tb_render_graph_pass){
