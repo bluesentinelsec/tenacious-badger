@@ -71,7 +71,11 @@ endif()
 # (docs/shaders.md, Compiling for the software renderer).
 file(GLOB TB_SOFT_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/software/shaders/*.c")
 set(TB_SOFT_SHADERS ${TB_SOFT_SHADERS} CACHE INTERNAL "Software renderer sources a tool wrote")
-set(TB_SOFT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/software/soft_texture.c" ${TB_SOFT_SHADERS}
+set(soft_sources "")
+foreach(soft_source commands device draw output pipeline raster replay texture)
+    list(APPEND soft_sources "${CMAKE_CURRENT_SOURCE_DIR}/software/soft_${soft_source}.c")
+endforeach()
+set(TB_SOFT_SOURCES ${soft_sources} ${TB_SOFT_SHADERS}
     CACHE INTERNAL "Software renderer sources")
 set(TB_SOFT_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/software"
     "${CMAKE_CURRENT_SOURCE_DIR}/software/lanes/${TB_KERNEL}"

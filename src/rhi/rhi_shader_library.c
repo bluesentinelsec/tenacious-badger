@@ -24,6 +24,10 @@ tb_shader_target tb_rhi_backend_shader_target(tb_rhi_backend backend)
     {
         return TB_SHADER_TARGET_SPIRV;
     }
+    if (backend == TB_RHI_BACKEND_SOFTWARE)
+    {
+        return TB_SHADER_TARGET_C;
+    }
     return TB_SHADER_TARGET_NONE;
 }
 
@@ -57,11 +61,11 @@ tb_rhi_result tb_rhi_shader_create_compiled(tb_rhi_device *device,
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Shader target does not match %s",
                            tb_rhi_backend_name(device->info.backend));
     }
-    const tb_shader_target targets[] = {TB_SHADER_TARGET_DXIL, TB_SHADER_TARGET_DXBC,
-                                        TB_SHADER_TARGET_MSL, TB_SHADER_TARGET_GLSL,
-                                        TB_SHADER_TARGET_SPIRV};
+    const tb_shader_target targets[] = {TB_SHADER_TARGET_DXIL,  TB_SHADER_TARGET_DXBC,
+                                        TB_SHADER_TARGET_MSL,   TB_SHADER_TARGET_GLSL,
+                                        TB_SHADER_TARGET_SPIRV, TB_SHADER_TARGET_C};
     tb_shader_key keys[sizeof(targets) / sizeof(targets[0])] = {0};
-    tb_shader_key by_target[TB_SHADER_TARGET_SPIRV + 1] = {0};
+    tb_shader_key by_target[TB_SHADER_TARGET_C + 1] = {0};
     if (tb_shader_keys_for_targets(request, targets, sizeof(targets) / sizeof(targets[0]), keys) !=
         TB_SHADER_OK)
     {

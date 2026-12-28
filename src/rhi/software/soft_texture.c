@@ -187,6 +187,13 @@ static tb_lanes4 decode(tb_rhi_format format, const raw_texels *raw)
     return made;
 }
 
+tb_lanes4 tb_soft_decode(tb_rhi_format format, const tb_lanes words[4])
+{
+    const raw_texels raw = {{words[0], words[1], words[2], words[3]}};
+
+    return decode(format, &raw);
+}
+
 /* sRGB's color as light, by a cubic within half a hundredth of its curve. */
 static void to_light(tb_lanes4 *color)
 {

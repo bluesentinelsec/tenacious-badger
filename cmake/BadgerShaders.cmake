@@ -15,8 +15,8 @@
 #   badger_shader_backends(<variable>)
 #
 # sets the variable to the backends whose libraries a program is given:
-# "d3d12;d3d11;opengl;vulkan" on Windows, "metal;opengl" on macOS,
-# "opengl;vulkan" on Linux, and nothing where the engine was built without
+# "d3d12;d3d11;opengl;vulkan;software" on Windows, "metal;opengl;software" on
+# macOS, "opengl;vulkan;software" on Linux, and nothing where the engine was built without
 # them.
 #
 # The same two functions serve a program that builds the engine in its own
@@ -65,7 +65,7 @@ set_property(GLOBAL PROPERTY BADGER_SHADERS_BUILT "${PROJECT_BINARY_DIR}/bin/Sha
 # The backends of the platform this build is for whose shaders are compiled
 # ahead of time. D3D12's are DXIL, compiled by DXC; D3D11's are DXBC,
 # compiled by D3DCompiler, part of Windows; the others are written by the
-# engine's own compiler. The default platform adapter has no window, so only
+# engine's own compiler: the software renderer's name the C it was built with. The default platform adapter has no window, so only
 # the backends that need none keep theirs.
 function(_badger_shader_backends_of_build output)
     set(backends "")
@@ -79,6 +79,8 @@ function(_badger_shader_backends_of_build output)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         list(APPEND backends opengl vulkan)
     endif()
+    # The software renderer draws on every platform.
+    list(APPEND backends software)
     set(${output} "${backends}" PARENT_SCOPE)
 endfunction()
 
