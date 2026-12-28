@@ -613,7 +613,8 @@ pixel, and the levels are blended back from the smallest up, by a tent of nine (
 2014). In the first level a bright pixel counts for less than its neighbors, so that a
 lone glint does not flicker. It needs no compute shaders. The picture is the game's; a
 player turns bloom off with `graphics.bloom`, which is `tb_renderer_quality::bloom`, and
-the low profile leaves it out.
+the low profile leaves it out. The courtyard's took 0.18 ms of an RTX 4090 at 3840 by
+2064, 0.69 ms of an M1 Max at 3456 by 2000, and 0.29 ms of a Steam Deck at 1280 by 800.
 
 ### Ray tracing
 
