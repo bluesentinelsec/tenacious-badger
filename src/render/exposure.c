@@ -14,7 +14,7 @@
 /* Halves hold stops to a hundredth, over any range the scene's own halves have. */
 #define TB_EXPOSURE_FORMAT TB_RHI_FORMAT_R16_FLOAT
 /* METER_SIDE in Exposure.hlsli. */
-#define TB_EXPOSURE_METER_SIDE 32u
+#define TB_EXPOSURE_METER_SIDE 16u
 
 /* What both passes read, as their ExposureConstants lays it out. */
 typedef struct tb_exposure_constants

@@ -575,7 +575,7 @@ tb_renderer_set_exposure(renderer, &exposure);
 ```
 
 **Automatic**, it is found on the GPU after anti-aliasing
-(`src/render/exposure.c`). One pass meters the scene over a grid of 32 by 32, each
+(`src/render/exposure.c`). One pass meters the scene over a grid of 16 by 16, each
 cell the average of the logarithm of the light at 64 places. Another takes the
 average of the grid, in which a cell counts for less the further it is from the rest,
 and goes toward the stops that show it as a middle gray (0.18). So a lamp or a window
@@ -726,7 +726,7 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
 | `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map, or the scene that rays meet; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
-| `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 32 by 32) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |
+| `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 16 by 16) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |
 | `exposure` | the stops to show it at (`R16_FLOAT`, 1 by 1), kept for the next frame | the grid, and the last frame's |
 | `tonemap` | the swap chain's image | the history, or the scene's light without TAA, and the exposure |
 | `debug lines` | the swap chain's image | depth |

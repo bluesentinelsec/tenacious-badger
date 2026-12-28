@@ -1,7 +1,7 @@
 // Automatic exposure's constants, which its two passes share, and its scale: light in
 // stops, the logarithm to base 2, from DARKEST.
 #define DARKEST -14.0
-#define METER_SIDE 32
+#define METER_SIDE 16
 struct ExposureConstants
 {
     uint Input;     // the scene for the first pass, the meter for the second

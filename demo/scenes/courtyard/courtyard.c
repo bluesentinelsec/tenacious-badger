@@ -21,6 +21,8 @@
 /* The tour: how far it swings each way, and seconds to swing over and back. */
 #define COURTYARD_SWING 0.62f
 #define COURTYARD_SWING_SECONDS 36.0
+/* Stops brighter than a middle gray that the exposure is found for. */
+#define COURTYARD_EXPOSURE_STOPS 0.5f
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
     {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF, COURTYARD_OFF},
@@ -196,6 +198,8 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     hdr.enabled = scene->options.hdr;
     tb_renderer_set_hdr_output(renderer, &hdr);
     exposure.automatic = scene->options.exposure;
+    /* What stands here is white for the most part, not gray. */
+    exposure.stops = scene->options.exposure ? COURTYARD_EXPOSURE_STOPS : 0.0f;
     tb_renderer_set_exposure(renderer, &exposure);
     if (scene->options.output_4k)
     {
