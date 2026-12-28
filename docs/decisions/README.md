@@ -66,3 +66,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0049](0049-the-steam-deck-first.md) | The Steam Deck is the lowest hardware supported and what the graphics are made fast on first; rays belong to its quality preset, at 30 frames a second; macOS follows, with MetalFX as an option and rays off by default |
 | [0050](0050-rays-on-the-steam-deck.md) | The quality preset traces shadows, reflections and bounced light on the Steam Deck at 30 frames a second, and gives up a ray for every pixel of the soft light and the full size of the picture for it |
 | [0051](0051-a-preset-to-begin-with.md) | An integrated GPU begins with the balanced preset, beneath every choice of the player's; the studio does so by itself, and an application asks for it |
+| [0052](0052-a-mac-begins-with-quality.md) | A Mac begins with the quality preset, through Metal; without rays where its GPU has no hardware for them |

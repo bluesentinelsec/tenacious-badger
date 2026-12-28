@@ -402,8 +402,8 @@ The rate is the nearest that the display shows evenly
 the engine's place, to these functions and to its options menu.
 
 **The preset a device begins with.** `tb_graphics_preset_for_device()` names
-`balanced` for an integrated GPU, a Steam Deck's among them, and none for the others,
-whose settings begin as the table above has them. `tb_graphics_preset_begin()` sets it
+`quality` for a Mac's GPU through Metal, `balanced` for an integrated one, a Steam Deck's
+among them, and none for the others, whose settings begin as the table above has them. `tb_graphics_preset_begin()` sets it
 beneath the player's choices: only what no file, command line or player has set, and the
 player's file does not keep it. The studio does both. An application asks for it with
 `tb_app_desc::device_preset`, since a rate below the display's is no use to a tool or to

@@ -137,8 +137,16 @@ void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_
 size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)
 {
     TB_ASSERT(info != NULL);
-    return info->integrated && !info->software ? (size_t)TB_GRAPHICS_PRESET_BALANCED
-                                               : (size_t)TB_GRAPHICS_PRESET_COUNT;
+    if (info->software)
+    {
+        return TB_GRAPHICS_PRESET_COUNT;
+    }
+    if (info->backend == TB_RHI_BACKEND_METAL)
+    {
+        return TB_GRAPHICS_PRESET_QUALITY;
+    }
+    return info->integrated ? (size_t)TB_GRAPHICS_PRESET_BALANCED
+                            : (size_t)TB_GRAPHICS_PRESET_COUNT;
 }
 
 void tb_graphics_preset_begin(const tb_graphics_preset *preset, const tb_engine_settings *engine,

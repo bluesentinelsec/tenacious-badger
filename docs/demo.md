@@ -518,8 +518,8 @@ the focus, before the scene and the fly camera.
 they look like, and what each costs. Characters walk among a level kit's
 blocks and plants, shapes turn round a pedestal, and lamps move through a
 colonnade, under a day's, a sunset's or a night's sky. The scene is drawn at
-3840 by 2160 whatever the window's size, and scaled to it; but on an integrated GPU, a
-handheld's or a laptop's, it begins at the window's size and by the options menu's
+3840 by 2160 whatever the window's size, and scaled to it; but on a Mac, or an
+integrated GPU, a handheld's or a laptop's, it begins at the window's size and by the options menu's
 settings, as V has it.
 A pool, a ball of glass, a frosted pane and an amber one show
 [what is seen through](renderer.md#what-is-seen-through).

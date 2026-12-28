@@ -134,8 +134,8 @@ TB_API void tb_graphics_preset_apply(const tb_graphics_preset *preset,
 
 /**
  * @brief Which of the engine's presets a program had better begin with on a device,
- * before its player chooses: #TB_GRAPHICS_PRESET_BALANCED on an integrated GPU, a
- * handheld's among them.
+ * before its player chooses: #TB_GRAPHICS_PRESET_QUALITY on a Mac's, through Metal, and
+ * #TB_GRAPHICS_PRESET_BALANCED on an integrated one, a handheld's among them.
  * @param info The device's, by tb_rhi_device_info_of(); required.
  * @return A #tb_graphics_preset_index; or #TB_GRAPHICS_PRESET_COUNT for none, where
  * the settings do as they are.
