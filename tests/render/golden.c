@@ -160,6 +160,10 @@ void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint
 
 void golden_skip_without_backend(tb_rhi_backend backend)
 {
+    if (!tb_rhi_backend_implemented(backend))
+    {
+        TB_TEST_SKIP("%s is not of this platform", tb_rhi_backend_name(backend));
+    }
     if (backend != TB_RHI_BACKEND_OPENGL)
     {
         return;

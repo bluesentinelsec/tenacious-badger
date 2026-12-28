@@ -509,31 +509,36 @@ if(WIN32)
     list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c rhi/rhi_rays_d3d12_test.c
         ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
-        render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
-        render/material_d3d12_test.c render/render_model_d3d12_test.c
-        render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
-        render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c render/sky_d3d12_test.c
-        render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
+        render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c
+        render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
-        render/upscale_quality_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
-        shader/shader_library_d3d11_test.c
-        gui/gui_d3d12_test.c
-        gui/gui_look_d3d12_test.c)
+        render/upscale_quality_test.c render/upscaler_d3d12_test.c shader/shader_library_d3d12_test.c
+        shader/shader_library_d3d11_test.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND TB_TEST_CASE_SOURCES platform/linux/window_x11_test.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_TEST_CASE_SOURCES platform/macos/window_events_test.c)
     if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE} render/ray_effects.c
-            render/rays_metal_test.c render/upscale_quality_test.c)
+        list(APPEND TB_TEST_CASE_SOURCES render/ray_effects.c render/rays_metal_test.c
+            render/upscale_quality_test.c)
     endif()
     # Real output and wake checks are opt-in on the operator's Mac.
     set(tb_test_audio_display platform/macos/audio_display_state.c)
     add_executable(tb_macos_audio_probe platform/macos/audio_output_probe.c ${tb_test_audio_display})
     target_link_libraries(tb_macos_audio_probe PRIVATE TenaciousBadger::badger)
     tb_configure_target(tb_macos_audio_probe)
+endif()
+
+# Frames the renderer draws, each on every backend that has a case of it: one of a
+# backend that this platform has not skips, and the software renderer's run on all.
+if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
+    list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
+        render/canvas_d3d12_test.c render/lighting_d3d12_test.c render/material_d3d12_test.c
+        render/render_model_d3d12_test.c render/renderer_d3d12_test.c render/resize_d3d12_test.c
+        render/skinning_d3d12_test.c render/sky_d3d12_test.c render/text_d3d12_test.c
+        render/viewport_d3d12_test.c gui/gui_d3d12_test.c gui/gui_look_d3d12_test.c)
 endif()
 
 list(APPEND TB_TEST_CASE_SOURCES ${tb_test_audio_display})
@@ -589,7 +594,8 @@ target_compile_definitions(tb_memory_checked_tests PRIVATE TB_TEST_CHECK_MEMORY)
 file(GLOB tb_soft_test_shaders CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/rhi/software/shaders/*.c")
 set(TB_SOFT_TEST_SOURCES rhi/software/soft_lanes_test.c rhi/software/soft_lanes_portable_test.c
-    rhi/software/soft_shader_test.c ${tb_soft_test_shaders})
+    rhi/software/soft_shader_test.c rhi/software/soft_easel.c rhi/software/soft_raster_test.c
+    rhi/software/soft_device_test.c ${tb_soft_test_shaders})
 set_source_files_properties(${TB_SOFT_SOURCES} ${TB_SOFT_TEST_SOURCES}
     PROPERTIES INCLUDE_DIRECTORIES "${TB_SOFT_INCLUDE_DIRECTORIES}")
 # The engine has a table of the same name.
@@ -1138,6 +1144,17 @@ if(TARGET badger_studio)
     # A machine without a display, as some CI runners are, has no window.
     set_tests_properties(${tb_studio_null_tests} studio.shows_the_inspector_on_the_null_backend
         studio.opens_audio_on_the_null_backend PROPERTIES SKIP_REGULAR_EXPRESSION "no window")
+    if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        # The software renderer, which every platform has, in a small window.
+        foreach(demo shapes lighting courtyard skinning gui_tool)
+            add_test(NAME studio.draws_${demo}_on_software
+                COMMAND badger_studio --renderer software --validation --demo ${demo} --card
+                    --set display.window_width=640 --set display.window_height=360 --frames 3
+                    --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_${demo}_software.bmp")
+            set_tests_properties(studio.draws_${demo}_on_software PROPERTIES
+                PASS_REGULAR_EXPRESSION "saved" SKIP_REGULAR_EXPRESSION "no window")
+        endforeach()
+    endif()
     if(WIN32)
         # The demos drawn by D3D12 and D3D11 on WARP, under validation, the
         # last frame saved: the shapes, materials (textures uploaded and

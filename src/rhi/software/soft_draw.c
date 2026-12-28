@@ -34,7 +34,10 @@ enum
     OUTSIDE_NEAR = 1u << 4,
     OUTSIDE_FAR = 1u << 5,
     OUTSIDE_REACH = 1u << 6,
-    OUTSIDE_CLIPPED = OUTSIDE_NEAR | OUTSIDE_FAR | OUTSIDE_REACH
+    OUTSIDE_CLIPPED = OUTSIDE_NEAR | OUTSIDE_FAR | OUTSIDE_REACH,
+    /* One side each: corners out of reach may be so on either side of what is seen. */
+    OUTSIDE_VIEW =
+        OUTSIDE_LEFT | OUTSIDE_RIGHT | OUTSIDE_TOP | OUTSIDE_BOTTOM | OUTSIDE_NEAR | OUTSIDE_FAR
 };
 
 /* A vertex on the screen. */
@@ -702,7 +705,7 @@ static void add_primitive(const work *w, const uint32_t *vertex)
     const corner *const b = &w->corners[vertex[w->per_primitive > 1 ? 1 : 0]];
     const corner *const c = &w->corners[vertex[w->per_primitive - 1u]];
 
-    if ((a->outside & b->outside & c->outside) != 0)
+    if ((a->outside & b->outside & c->outside & OUTSIDE_VIEW) != 0)
     {
         return;
     }

@@ -21,8 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11, and
- * most on OpenGL. */
+/* The backend the case runs on: each runs on D3D12 and D3D11, and most on
+ * OpenGL and the software renderer, where the platform has them. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 /* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
@@ -236,12 +236,14 @@ static void lights_light_a_white_surface_as_their_units_say_case(void)
 TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     lights_light_a_white_surface_as_their_units_say_case();
 }
 
 TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     lights_light_a_white_surface_as_their_units_say_case();
 }
 
@@ -249,6 +251,12 @@ TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_openg
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    lights_light_a_white_surface_as_their_units_say_case();
+}
+
+TB_TEST(lighting_frame, lights_light_a_white_surface_as_their_units_say_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     lights_light_a_white_surface_as_their_units_say_case();
 }
 
@@ -277,12 +285,14 @@ static void a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case(void)
 TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
 TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
@@ -290,6 +300,12 @@ TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_groun
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
+}
+
+TB_TEST(lighting_frame, a_surface_facing_the_horizon_takes_half_of_sky_and_ground_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case();
 }
 
@@ -370,12 +386,14 @@ static void an_exposure_brings_the_scene_to_a_middle_gray_case(void)
 TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     an_exposure_brings_the_scene_to_a_middle_gray_case();
 }
 
 TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     an_exposure_brings_the_scene_to_a_middle_gray_case();
 }
 
@@ -383,6 +401,12 @@ TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    an_exposure_brings_the_scene_to_a_middle_gray_case();
+}
+
+TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     an_exposure_brings_the_scene_to_a_middle_gray_case();
 }
 
@@ -455,12 +479,14 @@ static void ambient_occlusion_darkens_what_a_block_stands_beside_case(void)
 TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     ambient_occlusion_darkens_what_a_block_stands_beside_case();
 }
 
 TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     ambient_occlusion_darkens_what_a_block_stands_beside_case();
 }
 
@@ -468,6 +494,12 @@ TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    ambient_occlusion_darkens_what_a_block_stands_beside_case();
+}
+
+TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     ambient_occlusion_darkens_what_a_block_stands_beside_case();
 }
 
@@ -553,12 +585,14 @@ static void a_mirror_shows_what_is_on_the_screen_case(void)
 TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_mirror_shows_what_is_on_the_screen_case();
 }
 
 TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_mirror_shows_what_is_on_the_screen_case();
 }
 
@@ -566,6 +600,12 @@ TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_mirror_shows_what_is_on_the_screen_case();
+}
+
+TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_mirror_shows_what_is_on_the_screen_case();
 }
 
@@ -694,7 +734,10 @@ static void a_lit_scene_matches_its_golden_image_case(void)
     golden_scene_draw(&opened, &scene);
     pixels = tb_renderer_captured(opened.renderer, &width, &height);
     TB_TEST_REQUIRE(pixels != NULL);
-    expect_golden("lighting", pixels, width, height);
+    /* The software renderer filters far textures more simply, and is held to a picture
+     * of its own. */
+    expect_golden(tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? "lighting_software" : "lighting",
+                  pixels, width, height);
     golden_scene_destroy(&opened, &scene);
     close_screen(&opened);
 }
@@ -702,12 +745,14 @@ static void a_lit_scene_matches_its_golden_image_case(void)
 TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_lit_scene_matches_its_golden_image_case();
 }
 
 TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_lit_scene_matches_its_golden_image_case();
 }
 
@@ -715,6 +760,12 @@ TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_lit_scene_matches_its_golden_image_case();
+}
+
+TB_TEST(lighting_frame, a_lit_scene_matches_its_golden_image_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_lit_scene_matches_its_golden_image_case();
 }
 
@@ -760,12 +811,14 @@ static void temporal_anti_aliasing_matches_its_golden_image_case(void)
 TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_matches_its_golden_image_case();
 }
 
 TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_matches_its_golden_image_case();
 }
 
@@ -773,6 +826,12 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_openg
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    temporal_anti_aliasing_matches_its_golden_image_case();
+}
+
+TB_TEST(lighting_frame, temporal_anti_aliasing_matches_its_golden_image_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     temporal_anti_aliasing_matches_its_golden_image_case();
 }
 
@@ -805,12 +864,14 @@ static void temporal_anti_aliasing_upsamples_half_resolution_case(void)
 TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_upsamples_half_resolution_case();
 }
 
 TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_upsamples_half_resolution_case();
 }
 
@@ -818,6 +879,12 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_open
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    temporal_anti_aliasing_upsamples_half_resolution_case();
+}
+
+TB_TEST(lighting_frame, temporal_anti_aliasing_upsamples_half_resolution_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     temporal_anti_aliasing_upsamples_half_resolution_case();
 }
 
@@ -856,12 +923,14 @@ static void warp_takes_the_low_profile_by_itself_case(void)
 TB_TEST(lighting_frame, warp_takes_the_low_profile_by_itself_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     warp_takes_the_low_profile_by_itself_case();
 }
 
 TB_TEST(lighting_frame, warp_takes_the_low_profile_by_itself_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     warp_takes_the_low_profile_by_itself_case();
 }
 
@@ -923,12 +992,14 @@ static void temporal_anti_aliasing_smooths_edges_case(void)
 TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_smooths_edges_case();
 }
 
 TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     temporal_anti_aliasing_smooths_edges_case();
 }
 
@@ -936,6 +1007,12 @@ TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    temporal_anti_aliasing_smooths_edges_case();
+}
+
+TB_TEST(lighting_frame, temporal_anti_aliasing_smooths_edges_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     temporal_anti_aliasing_smooths_edges_case();
 }
 
@@ -1100,12 +1177,14 @@ static void a_moving_object_keeps_its_detail_case(void)
 TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_moving_object_keeps_its_detail_case();
 }
 
 TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_moving_object_keeps_its_detail_case();
 }
 
@@ -1113,6 +1192,12 @@ TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_moving_object_keeps_its_detail_case();
+}
+
+TB_TEST(lighting_frame, a_moving_object_keeps_its_detail_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_moving_object_keeps_its_detail_case();
 }
 
@@ -1318,12 +1403,14 @@ static void a_floor_under_the_open_sky_is_lit_case(void)
 TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_floor_under_the_open_sky_is_lit_case();
 }
 
 TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_floor_under_the_open_sky_is_lit_case();
 }
 
@@ -1334,15 +1421,23 @@ TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_opengl)
     a_floor_under_the_open_sky_is_lit_case();
 }
 
+TB_TEST(lighting_frame, a_floor_under_the_open_sky_is_lit_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    a_floor_under_the_open_sky_is_lit_case();
+}
+
 TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     the_suns_shadow_falls_along_its_light_case();
 }
 
 TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     the_suns_shadow_falls_along_its_light_case();
 }
 
@@ -1350,5 +1445,11 @@ TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    the_suns_shadow_falls_along_its_light_case();
+}
+
+TB_TEST(lighting_frame, the_suns_shadow_falls_along_its_light_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     the_suns_shadow_falls_along_its_light_case();
 }

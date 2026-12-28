@@ -15,8 +15,8 @@
 
 #include <stddef.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11, then
- * on OpenGL. */
+/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
+ * the software renderer, where the platform has them. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 /* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
@@ -189,12 +189,14 @@ static void forms_match_their_golden_image_case(void)
 TB_TEST(gui_look, forms_match_their_golden_image_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     forms_match_their_golden_image_case();
 }
 
 TB_TEST(gui_look, forms_match_their_golden_image_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     forms_match_their_golden_image_case();
 }
 
@@ -202,6 +204,12 @@ TB_TEST(gui_look, forms_match_their_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    forms_match_their_golden_image_case();
+}
+
+TB_TEST(gui_look, forms_match_their_golden_image_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     forms_match_their_golden_image_case();
 }
 
@@ -256,12 +264,14 @@ static void themes_match_their_golden_images_case(void)
 TB_TEST(gui_look, themes_match_their_golden_images_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     themes_match_their_golden_images_case();
 }
 
 TB_TEST(gui_look, themes_match_their_golden_images_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     themes_match_their_golden_images_case();
 }
 
@@ -269,6 +279,12 @@ TB_TEST(gui_look, themes_match_their_golden_images_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    themes_match_their_golden_images_case();
+}
+
+TB_TEST(gui_look, themes_match_their_golden_images_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     themes_match_their_golden_images_case();
 }
 
@@ -320,12 +336,14 @@ static void containers_match_their_golden_image_case(void)
 TB_TEST(gui_look, containers_match_their_golden_image_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     containers_match_their_golden_image_case();
 }
 
 TB_TEST(gui_look, containers_match_their_golden_image_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     containers_match_their_golden_image_case();
 }
 
@@ -333,5 +351,11 @@ TB_TEST(gui_look, containers_match_their_golden_image_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    containers_match_their_golden_image_case();
+}
+
+TB_TEST(gui_look, containers_match_their_golden_image_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     containers_match_their_golden_image_case();
 }
