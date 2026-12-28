@@ -97,11 +97,16 @@ A sleep on Windows wakes about half a millisecond late whatever its length. A
 wait is as exact as the clock, and pays for it with a processor for the last
 stretch before its moment.
 
-| Platform | Sleep | How late it may wake, which a wait spends awake |
+| Platform | Sleep | How long a wait spends awake before its moment |
 | --- | --- | --- |
 | Windows | A waitable timer of high resolution, which is not bound to the 15.6 ms timer interrupt as `Sleep` is | 1 ms |
 | Linux / Steam Deck | `clock_nanosleep` to a moment on `CLOCK_MONOTONIC`, so that a signal does not shorten it | 200 µs |
-| macOS | `nanosleep`, repeated while the clock says there is time left | 1 ms |
+| macOS | `nanosleep`, repeated while the clock says there is time left; a wait uses a critical timer of a kernel queue in its place | 250 µs |
+
+macOS gathers the timers of ordinary threads so that they fire together, and a
+`nanosleep` of a frame at 60 a second wakes 2 to 4 ms late. That saves power, so
+`tb_platform_sleep` keeps it. A timer that is `NOTE_CRITICAL` wakes within a tenth of
+a millisecond, mostly, and leaves the thread's own scheduling as it was.
 
 **A sleep cannot be ended early.** A thread that may have to be woken, such as
 a worker that must stop when the program does, waits on a condition or a
