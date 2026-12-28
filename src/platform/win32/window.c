@@ -1264,6 +1264,9 @@ static tb_window_result tb_win32_create(tb_window *window, tb_window_error *erro
         /* coverage-on */
     }
     tb_win32_apply(window);
+    /* Windows erases a window as it shows it, before any of it can be drawn in, and leaves
+     * it white. Ask again, now that it can. */
+    (void)InvalidateRect(handle, NULL, TRUE);
     (void)SetForegroundWindow(handle);
     tb_window_focused(window, GetForegroundWindow() == handle);
     return TB_WINDOW_OK;
