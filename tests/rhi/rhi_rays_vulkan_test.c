@@ -1,5 +1,6 @@
 /* Rays traced by Vulkan, on the GPU, through the shader compiler's SPIR-V. */
 #include "badger/arena.h"
+#include "badger/fmt.h"
 #include "badger/log.h"
 #include "badger/shader.h"
 #include "badger/str.h"
@@ -12,7 +13,13 @@
 extern const tb_test_file tb_rhi_hlsl_files[];
 extern const size_t tb_rhi_hlsl_files_count;
 
-/* What validation said, which is nothing of a correct frame. */
+/* What was said of a frame, which is nothing of a correct one. */
+typedef struct said
+{
+    size_t messages;
+    char first[512];
+} said;
+
 static bool hear(void *context, const tb_log_record *record, const char *text, size_t text_length)
 {
     (void)text_length;
@@ -20,8 +27,12 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
     {
         return true;
     }
-    TB_TEST_CONTEXT("validation: %s", text);
-    (*(size_t *)context)++;
+    said *const heard = context;
+    if (heard->messages == 0)
+    {
+        (void)tb_fmt_buffer(heard->first, sizeof(heard->first), "%s", text);
+    }
+    heard->messages++;
     return true;
 }
 
@@ -59,9 +70,9 @@ TB_TEST(rhi_rays_vulkan, rays_meet_the_instances_in_their_way)
     tb_rhi_device *device = NULL;
     tb_rhi_device_info info = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    size_t messages = 0;
+    said heard = {0};
 
-    options.log = tb_engine_test_log("test.rays", hear, &messages);
+    options.log = tb_engine_test_log("test.rays", hear, &heard);
     if (tb_rhi_device_create(&options, &device, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -80,5 +91,6 @@ TB_TEST(rhi_rays_vulkan, rays_meet_the_instances_in_their_way)
     tb_arena_destroy(arena);
     tb_rhi_device_destroy(device);
     (void)tb_log_shutdown();
-    TB_TEST_EXPECT_UINT(messages, ==, 0);
+    TB_TEST_CONTEXT("validation: %s", heard.first);
+    TB_TEST_EXPECT_UINT(heard.messages, ==, 0);
 }
