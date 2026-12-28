@@ -41,6 +41,8 @@ struct courtyard_panel
     tb_var latency_mode;
     tb_var hdr;
     tb_var sky;
+    tb_var fair;
+    tb_var by_settings;
     tb_var output_4k;
     tb_var moving;
     tb_var tour;
@@ -123,6 +125,8 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_int(panel->latency_mode, (int32_t)options->latency);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
     (void)tb_var_set_bool(panel->hdr, options->hdr);
+    (void)tb_var_set_bool(panel->fair, options->fair);
+    (void)tb_var_set_bool(panel->by_settings, options->by_settings);
     (void)tb_var_set_bool(panel->output_4k, options->output_4k);
     (void)tb_var_set_bool(panel->moving, options->moving);
     (void)tb_var_set_bool(panel->tour, options->tour);
@@ -158,6 +162,8 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->latency = (tb_latency_mode)tb_var_get_int(panel->latency_mode);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
     options->hdr = tb_var_get_bool(panel->hdr);
+    options->fair = tb_var_get_bool(panel->fair);
+    options->by_settings = tb_var_get_bool(panel->by_settings);
     options->output_4k = tb_var_get_bool(panel->output_4k);
     options->moving = tb_var_get_bool(panel->moving);
     options->tour = tb_var_get_bool(panel->tour);
@@ -232,6 +238,8 @@ static void panel_build(courtyard_panel *panel)
     panel->latency_mode = tb_var_int(panel->gui, 0);
     panel->sky = tb_var_int(panel->gui, 0);
     panel->hdr = tb_var_bool(panel->gui, false);
+    panel->fair = tb_var_bool(panel->gui, false);
+    panel->by_settings = tb_var_bool(panel->gui, false);
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
     panel->tour = tb_var_bool(panel->gui, false);
@@ -251,6 +259,10 @@ static void panel_build(courtyard_panel *panel)
     panel_add_switch(panel, form, row++, "DLSS denoises the rays: Ray Reconstruction (N)",
                      panel->reconstruction);
     panel_add_switch(panel, form, row++, "High dynamic range (O)", panel->hdr);
+    panel_add_switch(panel, form, row++, "The fair: many lights, visitors and glass (F)",
+                     panel->fair);
+    panel_add_switch(panel, form, row++, "By the options menu's settings, not the levels (V)",
+                     panel->by_settings);
     panel_add_switch(panel, form, row++, "Draw 3840 x 2160, whatever the window's size",
                      panel->output_4k);
     panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);

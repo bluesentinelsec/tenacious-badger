@@ -118,14 +118,15 @@ static void measure_begin_report(tb_host_context *context, courtyard_measure *me
 
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
     tb_renderer_size(tb_host_context_renderer(context), &width, &height);
-    measure->length = tb_fmt_buffer(
-        measure->report, sizeof(measure->report),
-        "# The courtyard, setting by setting\n\n"
-        "%s, %s. The GPU's time for a frame, over %u frames of the same moments. "
-        "The pictures are of the window, %u x %u.\n\n"
-        "| Setting | Drawn at | Upscaled to | Upscaler | GPU, mean | GPU, slowest |\n"
-        "| --- | --- | --- | --- | --- | --- |\n",
-        info.adapter, tb_rhi_backend_name(info.backend), MEASURE_FRAMES, width, height);
+    measure->length =
+        tb_fmt_buffer(measure->report, sizeof(measure->report),
+                      "# The courtyard, setting by setting\n\n"
+                      "%s, %s. The GPU's time for a frame, over %u frames of the same moments. "
+                      "The pictures are of the window, %u x %u.%s\n\n"
+                      "| Setting | Drawn at | Upscaled to | Upscaler | GPU, mean | GPU, slowest |\n"
+                      "| --- | --- | --- | --- | --- | --- |\n",
+                      info.adapter, tb_rhi_backend_name(info.backend), MEASURE_FRAMES, width,
+                      height, measure->before.fair ? " The fair is on." : "");
 }
 
 /* A row of the report: what ran, which may be less than was asked for. */
@@ -229,6 +230,7 @@ bool courtyard_measure_update(tb_host_context *context, courtyard_measure *measu
     options->upscaling = setting->upscaling;
     options->reconstruction = setting->reconstruction;
     options->shadows = COURTYARD_HIGH;
+    options->by_settings = false;
     /* It would hold the frames measured to the display's rate. */
     options->generation = TB_FRAME_GENERATION_OFF;
     options->moving = true;

@@ -270,6 +270,8 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_hud.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_inventory.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
+    demo/courtyard_fair_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard/courtyard_fair.c"
     demo/data_browser_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
@@ -460,6 +462,7 @@ function(tb_add_tests target)
         # The RPG interface demo's game and screens, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The data browser demo's records and window, tested without a window.
+        "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard"
         "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
         # The graph editor demo's graph and window, tested the same way.
         "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"

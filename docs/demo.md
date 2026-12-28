@@ -538,6 +538,8 @@ A pool, a ball of glass, a frosted pane and an amber one show
 | C | Compares: draws with the levels kept aside, at first the native preset's, and keeps these; C again goes back |
 | M | Measures every setting, as below; M again stops it |
 | K | The next sky |
+| F | The fair on or off: 112 lanterns that light what is under them, 48 visitors, hills and more glass, which is many times the yard's work |
+| V | Draws by the settings of the options menu, its Profile among them, and not by the levels above |
 | Space | Stops and starts what moves |
 | T | Stops and starts the camera's tour; a drag turns the camera, and the wheel brings it nearer |
 | H | Hides and shows the panel |
