@@ -189,6 +189,7 @@ TB_TEST(rhi_d3d12, warp_describes_itself)
     open_warp(&opened);
     TB_TEST_EXPECT_UINT(opened.info.backend, ==, TB_RHI_BACKEND_D3D12);
     TB_TEST_EXPECT(opened.info.software);
+    TB_TEST_EXPECT(!opened.info.integrated); /* no GPU at all */
     TB_TEST_EXPECT(opened.info.adapter[0] != '\0');
     TB_TEST_EXPECT_UINT(opened.info.shader_model, >=, 60);
     TB_TEST_EXPECT_UINT(opened.info.max_texture_size, ==, 16384);
