@@ -31,6 +31,7 @@ typedef struct things
     const tb_material *material;    /* of the quad */
     const tb_material *blocker;     /* between it and the light; NULL for none */
     const tb_skinned_mesh *skinned; /* or this, bent in its place */
+    float aside;                    /* how far its joint takes it from there */
     bool red;                       /* a great red thing behind the camera */
     bool corner;                    /* a mirror there, and the red thing in it */
 } things;
@@ -132,10 +133,20 @@ static void ask(screen *opened, bool shadows, bool reflections, bool bounce)
                                                                      .ray_bounce = bounce});
 }
 
+/* Have two pixels a side share a ray of soft light, or not. */
+static void share(screen *opened, uint32_t spacing)
+{
+    tb_renderer_quality quality = {0};
+
+    tb_renderer_quality_of(opened->renderer, &quality);
+    quality.ray_spacing = spacing;
+    tb_renderer_set_quality(opened->renderer, &quality);
+}
+
 static bool draw(screen *opened, const things *scene)
 {
     tb_camera camera = tb_camera_perspective(0.8f);
-    const tb_mat4 joint = tb_mat4_identity();
+    const tb_mat4 joint = tb_mat4_translation((tb_vec3){scene->aside, 0.0f, 0.0f});
     const tb_mat4 between = tb_mat4_from_trs((tb_vec3){1.0f, 0.0f, 1.0f}, tb_quat_identity(),
                                              (tb_vec3){0.5f, 0.5f, 0.5f});
 
@@ -308,7 +319,7 @@ void ray_effects_trace_the_shadows_of_more_lamps_than_have_a_ray_each(tb_rhi_bac
 }
 
 /* A surface that its alpha cuts out blocks nothing, and one that a skeleton
- * bends blocks as another does. */
+ * bends blocks as another does, wherever it is bent to. */
 void ray_effects_meet_cut_out_and_skinned_surfaces(tb_rhi_backend backend)
 {
     static const tb_skinned_vertex vertices[4] = {
@@ -335,6 +346,11 @@ void ray_effects_meet_cut_out_and_skinned_surfaces(tb_rhi_backend backend)
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
     scene.blocker = NULL;
     scene.skinned = skinned;
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
+    /* Rays meet it where its joint has taken it, and not where it was built. */
+    scene.aside = 40.0f;
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
+    scene.aside = 0.0f;
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
     tb_skinned_mesh_destroy(opened.renderer, skinned);
     tb_material_destroy(opened.renderer, absent);
@@ -371,6 +387,48 @@ void ray_effects_reflect_and_bounce_what_the_camera_does_not_see(tb_rhi_backend 
     color = middle(&opened, &scene);
     TB_TEST_EXPECT_UINT(red_of(color), >, 150);
     TB_TEST_EXPECT_UINT(green_of(color), <, 40);
+    close_screen(&opened);
+}
+
+/* Pixels that share a ray are lit as those with one each: by what the light bounces
+ * from, by the lamps that share a ray and by none behind what is in their way; and
+ * the change from one to the other starts neither from nothing. */
+void ray_effects_share_rays_of_soft_light(tb_rhi_backend backend)
+{
+    screen opened = {0};
+    things scene = {.red = true};
+    tb_light light = TB_LIGHT_INIT;
+    uint32_t alone = 0;
+    uint32_t shared = 0;
+
+    open_traced(&opened, backend);
+    /* Four lamps that light nothing, so that a fifth shares its ray. */
+    light.position = (tb_vec3){0, 50, 50};
+    light.intensity = 0.0f;
+    for (int first = 0; first < 4; first++)
+    {
+        TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    }
+    scene.material = opened.matte;
+    ask(&opened, false, false, true);
+    alone = red_of(middle(&opened, &scene));
+    TB_TEST_EXPECT_UINT(alone, >, 150);
+    share(&opened, 2);
+    shared = red_of(middle(&opened, &scene));
+    TB_TEST_EXPECT_UINT(shared + 8u, >=, alone);
+    TB_TEST_EXPECT_UINT(shared, <=, alone + 8u);
+
+    scene.red = false;
+    light.position = (tb_vec3){2, 0, 2};
+    light.intensity = 10.0f;
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    ask(&opened, true, false, false);
+    share(&opened, 2);
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
+    scene.blocker = opened.matte;
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
+    share(&opened, 1);
+    TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
     close_screen(&opened);
 }
 

@@ -20,8 +20,8 @@
  * one of them has none, which a menu calls custom, and their file keeps each
  * setting as they chose it.
  *
- * What upscales and how the scene is lit are left as they are: a preset goes with
- * any upscaler, with ray tracing and without.
+ * What upscales is left as it is: a preset goes with any upscaler. A preset that
+ * traces rays draws without them where the device or the renderer has none.
  *
  * @par Layer
  * The productivity layer over the settings (badger/engine_settings.h), which are
@@ -40,6 +40,7 @@
 #include "badger/settings.h"
 #include "badger/upscaler.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -67,6 +68,11 @@ typedef struct tb_graphics_preset
     /** Each quality group, by its tb_quality_group; anisotropic filtering goes
      * with the textures'. */
     tb_graphics_quality quality[TB_QUALITY_GROUP_COUNT];
+    /** Lights the scene with rays, as `graphics.lighting` at `hybrid` does, and else
+     * without, as at `raster`. */
+    bool ray_tracing;
+    /** The pixels a side that share a ray of soft light, 1 or 2; 0 is 1. */
+    uint32_t ray_spacing;
 } tb_graphics_preset;
 
 /** @brief One setting a preset sets, and to what. */
@@ -78,7 +84,7 @@ typedef struct tb_graphics_preset_value
 } tb_graphics_preset_value;
 
 /** @brief How many settings a preset sets. */
-#define TB_GRAPHICS_PRESET_VALUES ((size_t)TB_QUALITY_GROUP_COUNT + 5u)
+#define TB_GRAPHICS_PRESET_VALUES ((size_t)TB_QUALITY_GROUP_COUNT + 7u)
 
 /**
  * @brief The engine's own presets, from the fastest to the best looking.

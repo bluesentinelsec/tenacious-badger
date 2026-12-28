@@ -151,6 +151,10 @@ float3 Transmitted(SurfaceAt at, float4 position, float3 world, float3 view)
     }
     return light;
 }
+// The least a light adds to a surface, as a part of the rest of its light, for a
+// ray to be traced to it: a shadow in less is not seen, and most lights give most
+// of a pane of glass, which has only highlights, less.
+#define LEAST_SHADOWED (1.0 / 256.0)
 // How much of a light reaches a surface.
 float Reaches(LightAt light, float3 world, float3 normal, ByteAddressBuffer lights)
 {
@@ -215,27 +219,30 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
     const float3 diffuse = body * (1.0 - transmission);
     const float3 specular = lerp(float3(dielectric, dielectric, dielectric), at.Base, at.Metallic);
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
-    float3 color = float3(0, 0, 0);
+    const float3 ambient = SkyAmbient(at.Normal);
+    const float3 reflection = Mirrored(at, position, world, view, ambient);
+    const float3 reflected = EnvironmentBRDF(specular, roughness, n_dot_v);
+    float3 color = (ambient * diffuse + reflection * reflected) * at.Occlusion + at.Emissive;
+    if (transmission > 0.0)
+    {
+        color += Transmitted(at, position, world, view) * body * transmission * (1.0 - reflected);
+    }
+    const float3 least = color * LEAST_SHADOWED;
     const uint3 masks = LightMasksAt(position.xy, world);
     for (uint word = 0; word < Lighting.Grid.y; word++)
     {
         for (uint left = LightsHere(lights, masks, word); left != 0; left &= left - 1)
         {
             const LightAt light = ReadLight(lights, word * 32 + firstbitlow(left), world);
-            const float visible = Reaches(light, world, at.Normal, lights);
-            color += Shade(diffuse, specular, a * a, at.Normal, view, light.ToLight, n_dot_v) *
-                     light.Radiance * visible;
+            const float3 given =
+                Shade(diffuse, specular, a * a, at.Normal, view, light.ToLight, n_dot_v) *
+                light.Radiance;
+            const float visible =
+                any(given > least) ? Reaches(light, world, at.Normal, lights) : 1.0;
+            color += given * visible;
         }
     }
-    const float3 ambient = SkyAmbient(at.Normal);
-    const float3 reflection = Mirrored(at, position, world, view, ambient);
-    const float3 reflected = EnvironmentBRDF(specular, roughness, n_dot_v);
-    color += (ambient * diffuse + reflection * reflected) * at.Occlusion;
-    if (transmission > 0.0)
-    {
-        color += Transmitted(at, position, world, view) * body * transmission * (1.0 - reflected);
-    }
-    return color + at.Emissive;
+    return color;
 }
 Blended MainPS(VertexOut input, bool front : SV_IsFrontFace)
 {

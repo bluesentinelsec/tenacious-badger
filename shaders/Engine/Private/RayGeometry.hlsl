@@ -1,4 +1,4 @@
-// What the denoisers know of each pixel's surface, kept for the next frame:
+// What the denoisers know of each cell's surface, kept for the next frame:
 // its normal, encoded as the G-buffer's; how far in front of the eye it is;
 // and how many frames in a row it has been seen, 0 where nothing is.
 #include "RayCommon.hlsli"
@@ -10,7 +10,8 @@ void MainCS(uint3 thread : SV_DispatchThreadID)
     {
         return;
     }
-    const int2 pixel = int2(thread.xy);
+    const int2 cell = int2(thread.xy);
+    const int2 pixel = PixelOf(cell);
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
     Texture2D<float> depth_map = ResourceDescriptorHeap[Ray.Depth];
     const float depth = depth_map.Load(int3(pixel, 0));
@@ -24,7 +25,7 @@ void MainCS(uint3 thread : SV_DispatchThreadID)
     const float2 encoded = normal_map.Load(int3(pixel, 0));
     const float3 world = WorldAt(pixel, depth);
     const float was = mul(Tracing.ToPrevious, float4(world, 1)).w;
-    const Before before = FindBefore(pixel, DecodeNormal(encoded), was);
+    const Before before = FindBefore(cell, DecodeNormal(encoded), was);
     float frames = 0.0;
     if (before.Total > 0.0)
     {

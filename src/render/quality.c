@@ -153,6 +153,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
     quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
     quality.path_tracing = quality.path_tracing && capabilities->ray_tracing;
+    quality.ray_spacing = quality.ray_spacing == 0 ? 1u : quality.ray_spacing;
     return quality;
 }
 
@@ -192,6 +193,7 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                        quality->occlusion_steps <= TB_RENDERER_MAX_OCCLUSION_STEPS &&
                        quality->occlusion_radius > 0.0f),
                   "ambient occlusion of a step or more, over a radius");
+    TB_ASSERT_MSG(quality->ray_spacing <= 2, "a ray for a pixel, or for two a side");
 }
 
 void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_quality *quality)
@@ -345,6 +347,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->shadow_size = 0;
     }
+    quality->ray_spacing = (uint32_t)tb_setting_integer(engine->graphics.ray_spacing);
     if (lighting != TB_QUALITY_LIGHTING_RASTER)
     {
         /* Path tracing is every effect; the hybrid mode's are chosen. */

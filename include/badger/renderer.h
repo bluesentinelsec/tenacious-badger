@@ -229,6 +229,12 @@ typedef struct tb_renderer_quality
     /** Light that surfaces send on to each other, and the sky's where it
      * reaches, traced by rays in the ambient light's place. */
     bool ray_bounce;
+    /** The pixels a side that share a ray of bounced light, and of the shadows of the
+     * lights past the first four: 1 or 2, and 0 is 1. At 2 they take about a third of the time,
+     * and what is thin or in a corner is softer. A ray a pixel is traced whatever this
+     * is for reflections and the first lights' shadows, and where the upscaler
+     * denoises (`ray_reconstruction`). */
+    uint32_t ray_spacing;
     /** Path tracing: the light of `ray_reflections` and of `ray_bounce` is
      * followed on from surface to surface, up to four, and reflections are
      * traced on rough surfaces too. Alone it draws nothing. */
@@ -262,6 +268,7 @@ typedef struct tb_renderer_quality
      .occlusion_slices = 2u,                                                                       \
      .occlusion_steps = 4u,                                                                        \
      .occlusion_radius = 1.0f,                                                                     \
+     .ray_spacing = 1u,                                                                            \
      .ray_reconstruction = true}
 
 /** @brief How bright a scene is shown: a number of stops, and, where it is asked for,

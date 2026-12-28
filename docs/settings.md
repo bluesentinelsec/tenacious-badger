@@ -325,6 +325,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.ray_traced_shadows` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the lights' shadows, where `graphics.shadows` is on |
 | `graphics.ray_traced_reflections` | boolean | `true` | the renderer: in `hybrid`, whether rays trace reflections |
 | `graphics.ray_traced_bounce` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the light that bounces between surfaces |
+| `graphics.ray_spacing` | 1 or 2 | `1` | [the renderer](renderer.md#shared-rays): the pixels a side that share a ray of bounced light and of the lesser lights' shadows |
 | `graphics.anti_aliasing` | `off`, `fxaa`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): `taa`; `fxaa` is not yet, and is off |
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
@@ -374,18 +375,20 @@ keeps each group as they chose it.
 trades the picture for the frame rate. An options menu calls it the profile. The
 engine has three:
 
-| Preset | Holds | Drawn at, before upscaling | Goes down to | Quality groups |
-| --- | --- | --- | --- | --- |
-| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures, reflections and lights `medium` |
-| `balanced` | 40 | 2/3 | 0.55 | `medium`, but lights `high` |
-| `quality` | 30 | all of it | 0.65 | `high` |
+| Preset | Holds | Drawn at, before upscaling | Goes down to | Quality groups | Rays |
+| --- | --- | --- | --- | --- | --- |
+| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures, reflections and lights `medium` | none |
+| `balanced` | 40 | 2/3 | 0.55 | `medium`, but lights `high` | none |
+| `quality` | 30 | all of it | 0.65 | `high` | hybrid, where the device traces them, with `ray_spacing` 2 |
 
 `tb_graphics_preset_apply()` sets the quality groups and the texture filtering,
 `graphics.upscaler_mode`, `graphics.dynamic_resolution`,
-`graphics.lowest_render_scale` and `display.frame_limit`; and as with the overall
+`graphics.lowest_render_scale`, `display.frame_limit`, `graphics.lighting` and
+`graphics.ray_spacing`; and as with the overall
 quality, a preset is what those settings are, not a setting of its own.
 `tb_graphics_preset_current()` says which one they are, or none, which a menu
-calls custom. Which upscaler draws, and ray tracing, are left as they are.
+calls custom. Which upscaler draws, and which
+effects the hybrid lighting traces, are left as they are.
 
 The rate is the nearest that the display shows evenly
 (`tb_graphics_preset_frame_rate()`): 40 stutters on a display of 60 Hz, so

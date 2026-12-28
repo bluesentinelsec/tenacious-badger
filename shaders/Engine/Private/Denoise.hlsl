@@ -50,9 +50,9 @@ float MostFrames(int2 pixel)
     const float fewest = (Lighting.Lights.w & LIGHTING_PATHS) != 0 ? 8.0 : 1.0;
     return lerp(fewest, 32.0, saturate((RoughnessAt(pixel) - 0.04) * 5.0));
 }
-int2 Inside(int2 pixel)
+int2 Inside(int2 cell)
 {
-    return clamp(pixel, int2(0, 0), int2(Lighting.Size.xy) - 1);
+    return clamp(cell, int2(0, 0), GridSize() - 1);
 }
 [numthreads(8, 8, 1)]
 void AccumulateCS(uint3 thread : SV_DispatchThreadID)
@@ -61,12 +61,13 @@ void AccumulateCS(uint3 thread : SV_DispatchThreadID)
     {
         return;
     }
-    const int2 pixel = int2(thread.xy);
+    const int2 cell = int2(thread.xy);
+    const int2 pixel = PixelOf(cell);
     Texture2D<float4> input = ResourceDescriptorHeap[Ray.Input];
     Texture2D<float4> geometry_map = ResourceDescriptorHeap[Ray.Geometry];
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const float4 now = input.Load(int3(pixel, 0));
-    const float4 geometry = geometry_map.Load(int3(pixel, 0));
+    const float4 now = input.Load(int3(cell, 0));
+    const float4 geometry = geometry_map.Load(int3(cell, 0));
     if (geometry.w <= 1.0)
     {
         output[thread.xy] = now;
@@ -76,7 +77,7 @@ void AccumulateCS(uint3 thread : SV_DispatchThreadID)
     Texture2D<float> depth_map = ResourceDescriptorHeap[Ray.Depth];
     const float3 world = WorldAt(pixel, depth_map.Load(int3(pixel, 0)));
     const float was = mul(Tracing.ToPrevious, float4(world, 1)).w;
-    const Before before = FindBefore(pixel, DecodeNormal(geometry.xy), was);
+    const Before before = FindBefore(cell, DecodeNormal(geometry.xy), was);
     if (before.Total <= 0.0)
     {
         output[thread.xy] = now;
@@ -99,7 +100,7 @@ void AccumulateCS(uint3 thread : SV_DispatchThreadID)
         {
             for (int x = -2; x <= 2; x++)
             {
-                const float4 beside = input.Load(int3(Inside(pixel + int2(x, y)), 0));
+                const float4 beside = input.Load(int3(Inside(cell + int2(x, y)), 0));
                 sum += beside;
                 squares += beside * beside;
             }
@@ -137,14 +138,15 @@ void FilterCS(uint3 thread : SV_DispatchThreadID)
     {
         return;
     }
-    const int2 pixel = int2(thread.xy);
+    const int2 cell = int2(thread.xy);
+    const int2 pixel = PixelOf(cell);
     Texture2D<float4> input = ResourceDescriptorHeap[Ray.Input];
     Texture2D<float4> geometry_map = ResourceDescriptorHeap[Ray.Geometry];
     Texture2D<float> depth_map = ResourceDescriptorHeap[Ray.Depth];
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const float4 center = input.Load(int3(pixel, 0));
-    const float4 geometry = geometry_map.Load(int3(pixel, 0));
-    const float apart = (float)Ray.Step;
+    const float4 center = input.Load(int3(cell, 0));
+    const float4 geometry = geometry_map.Load(int3(cell, 0));
+    const float apart = (float)(Ray.Step * Ray.Spacing); // pixels between its taps
     float reach = 0.0;
     if (geometry.w > 0.0)
     {
@@ -167,12 +169,12 @@ void FilterCS(uint3 thread : SV_DispatchThreadID)
     for (uint index = 0; index < 9; index++)
     {
         const int2 offset = int2((int)(index % 3) - 1, (int)(index / 3) - 1);
-        const int2 at = Inside(pixel + offset * (int)Ray.Step);
+        const int2 at = Inside(cell + offset * (int)Ray.Step);
         const float4 there = geometry_map.Load(int3(at, 0));
         float weight = (offset.x == 0 ? 2.0 : 1.0) * (offset.y == 0 ? 2.0 : 1.0);
         if (index != 4)
         {
-            const float3 place = WorldAt(at, max(depth_map.Load(int3(at, 0)), 1e-7));
+            const float3 place = WorldAt(PixelOf(at), max(depth_map.Load(int3(PixelOf(at), 0)), 1e-7));
             const float farther = length(float2(offset)) * apart / reach;
             const float off = abs(dot(place - world, normal)) / thickness;
             weight *= there.w > 0.0 ? 1.0 : 0.0;
@@ -209,4 +211,54 @@ void FilterCS(uint3 thread : SV_DispatchThreadID)
         light_total += alike * weights[tap];
     }
     output[thread.xy] = light / light_total;
+}
+// UpsampleCS gives each pixel what the cells about it hold, of a signal that has
+// a cell for several pixels: more of the nearer, among those of its own surface;
+// where none is, of the one least unlike it.
+[numthreads(8, 8, 1)]
+void UpsampleCS(uint3 thread : SV_DispatchThreadID)
+{
+    if (thread.x >= (uint)Lighting.Size.x || thread.y >= (uint)Lighting.Size.y)
+    {
+        return;
+    }
+    const int2 pixel = int2(thread.xy);
+    Texture2D<float4> input = ResourceDescriptorHeap[Ray.Input];
+    Texture2D<float4> geometry_map = ResourceDescriptorHeap[Ray.Geometry];
+    Texture2D<float> depth_map = ResourceDescriptorHeap[Ray.Depth];
+    Texture2D<float2> normal_map = ResourceDescriptorHeap[Ray.Normal];
+    RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
+    const float depth = depth_map.Load(int3(pixel, 0));
+    const int2 first = pixel / (int)Ray.Spacing;
+    if (depth <= 0.0)
+    {
+        output[thread.xy] = input.Load(int3(first, 0));
+        return;
+    }
+    const float2 part = float2(pixel - PixelOf(first)) / (float)Ray.Spacing;
+    const float3 normal = DecodeNormal(normal_map.Load(int3(pixel, 0)));
+    const float3 world = WorldAt(pixel, depth);
+    const float thickness = 0.003 * length(world - Lighting.Eye.xyz) + 0.002; // meters
+    float4 sum = float4(0, 0, 0, 0);
+    float total = 0.0;
+    for (uint index = 0; index < 4; index++)
+    {
+        const int2 offset = BeforeOffset(index);
+        const int2 at = Inside(first + offset);
+        const float4 there = geometry_map.Load(int3(at, 0));
+        if (there.w <= 0.0)
+        {
+            continue;
+        }
+        const float3 place = WorldAt(PixelOf(at), max(depth_map.Load(int3(PixelOf(at), 0)), 1e-7));
+        const float off = abs(dot(place - world, normal)) / thickness;
+        const float turned = saturate(dot(DecodeNormal(there.xy), normal));
+        const float across = offset.x == 0 ? 1.0 - part.x : part.x;
+        const float down = offset.y == 0 ? 1.0 - part.y : part.y;
+        const float alike = pow(turned, 16.0) * exp(-off) + 1e-4 / (1.0 + off);
+        const float weight = across * down * alike;
+        sum += input.Load(int3(at, 0)) * weight;
+        total += weight;
+    }
+    output[thread.xy] = total > 0.0 ? sum / total : input.Load(int3(first, 0));
 }

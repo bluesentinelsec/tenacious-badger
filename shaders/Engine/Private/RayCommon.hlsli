@@ -8,6 +8,7 @@ struct RayIndices
     uint BaseColor; uint Normal; uint Surface; uint Depth;
     uint Motion; uint Geometry; uint GeometryBefore; uint Input;
     uint History; uint Output; uint Signal; uint Step;
+    uint Spacing; // pixels a side of the square that shares a ray
 };
 ConstantBuffer<RayIndices> Ray : register(b0);
 struct RayConstants
@@ -26,9 +27,20 @@ ConstantBuffer<RayConstants> Tracing : register(b2);
 #define SIGNAL_BEHIND 7u // the lit scene, for glass to show
 // Above what the G-buffer's motion is where a mesh was drawn.
 #define NO_MOTION 3.5
-bool Outside(uint2 pixel)
+// A pass works on a grid of cells, each a square of Ray.Spacing pixels, and a
+// cell is what its first pixel shows.
+int2 GridSize()
 {
-    return pixel.x >= (uint)Lighting.Size.x || pixel.y >= (uint)Lighting.Size.y;
+    return int2((uint2(Lighting.Size.xy) + Ray.Spacing - 1) / Ray.Spacing);
+}
+bool Outside(uint2 cell)
+{
+    const uint2 size = uint2(GridSize());
+    return cell.x >= size.x || cell.y >= size.y;
+}
+int2 PixelOf(int2 cell)
+{
+    return cell * (int)Ray.Spacing;
 }
 float3 WorldAt(int2 pixel, float depth)
 {
@@ -41,7 +53,7 @@ float3 ViewFrom(float3 world)
 {
     return Lighting.Eye.w != 0.0 ? normalize(Lighting.Eye.xyz - world) : -Lighting.Forward.xyz;
 }
-// The four texels of the last frame a pixel was between, and how much each
+// The four cells of the last frame a cell was between, and how much each
 // counts: none where it held another surface.
 struct Before
 {
@@ -53,8 +65,8 @@ int2 BeforeOffset(uint index)
 {
     return int2((int)(index & 1), (int)(index >> 1));
 }
-// `depth` is how far in front of the last frame's eye the pixel's place was.
-Before FindBefore(int2 pixel, float3 normal, float depth)
+// `depth` is how far in front of the last frame's eye the cell's place was.
+Before FindBefore(int2 cell, float3 normal, float depth)
 {
     Texture2D<float2> motion_map = ResourceDescriptorHeap[Ray.Motion];
     Texture2D<float4> before_map = ResourceDescriptorHeap[Ray.GeometryBefore];
@@ -62,12 +74,15 @@ Before FindBefore(int2 pixel, float3 normal, float depth)
     before.First = int2(0, 0);
     before.Weights = float4(0, 0, 0, 0);
     before.Total = 0.0;
+    const int2 pixel = PixelOf(cell);
     const float2 motion = motion_map.Load(int3(pixel, 0));
     if (Tracing.Scene.w == 0 || motion.x > NO_MOTION)
     {
         return before;
     }
-    const float2 place = float2(pixel) + motion * Lighting.Size.xy + Tracing.Cone.zw;
+    const float2 place =
+        (float2(pixel) + motion * Lighting.Size.xy + Tracing.Cone.zw) / (float)Ray.Spacing;
+    const int2 size = GridSize();
     const float2 corner = floor(place);
     const float2 part = place - corner;
     before.First = int2(corner);
@@ -75,7 +90,7 @@ Before FindBefore(int2 pixel, float3 normal, float depth)
     {
         const int2 offset = BeforeOffset(index);
         const int2 at = before.First + offset;
-        if (at.x < 0 || at.y < 0 || at.x >= (int)Lighting.Size.x || at.y >= (int)Lighting.Size.y)
+        if (at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y)
         {
             continue;
         }

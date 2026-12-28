@@ -21,6 +21,9 @@ TB_TEST(graphics_presets, the_engines_trade_the_rate_for_the_picture)
     TB_TEST_EXPECT_STRING(presets[TB_GRAPHICS_PRESET_QUALITY].name, ==, "quality");
     TB_TEST_EXPECT_UINT(presets[TB_GRAPHICS_PRESET_PERFORMANCE].frame_rate, ==, 60);
     TB_TEST_EXPECT_UINT(presets[TB_GRAPHICS_PRESET_QUALITY].frame_rate, ==, 30);
+    /* Rays are the best looking one's alone: a handheld holds 30 with them, no more. */
+    TB_TEST_EXPECT(!presets[TB_GRAPHICS_PRESET_BALANCED].ray_tracing);
+    TB_TEST_EXPECT(presets[TB_GRAPHICS_PRESET_QUALITY].ray_tracing);
     for (size_t index = 1; index < count; index++)
     {
         TB_TEST_CONTEXT("%s", presets[index].name);
@@ -58,6 +61,9 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
         tb_renderer_quality_from_settings(&engine, &quality);
         TB_TEST_EXPECT_FLOAT(quality.target_frame_rate, >=, 30.0f);
         TB_TEST_EXPECT_FLOAT(quality.lowest_render_scale, <=, quality.render_scale);
+        TB_TEST_EXPECT_INT(quality.ray_shadows, ==, presets[index].ray_tracing);
+        TB_TEST_EXPECT_INT(quality.ray_bounce, ==, presets[index].ray_tracing);
+        TB_TEST_EXPECT_UINT(quality.ray_spacing, ==, presets[index].ray_tracing ? 2 : 1);
         TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==,
                            (int64_t)quality.target_frame_rate);
 

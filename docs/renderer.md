@@ -601,8 +601,20 @@ of `tb_renderer_quality`, turned on by itself:
 | `ray_shadows` | `graphics.ray_traced_shadows` | the shadows of every light that casts them, in the shadow map's place: by a ray each for the sun and the first three others, or four without a sun, and by [one ray that the rest share](#many-shadowed-lights). The larger a light's `source_radius`, or a directional light's `source_angle`, the softer they are away from what casts them. |
 | `ray_reflections` | `graphics.ray_traced_reflections` | the scene in what is smooth: from a roughness of 0.5 the sky's reflection takes over, and from 0.65 it is alone |
 | `ray_bounce` | `graphics.ray_traced_bounce` | the light that arrives from every way about a surface: the sky's where nothing is before it, and what other surfaces send on. It takes the ambient light's place. |
+| `ray_spacing` | `graphics.ray_spacing` | nothing of its own: at 2, [a ray for each four pixels](#shared-rays) of the soft light |
 
 The settings apply where `graphics.lighting` is `hybrid`.
+
+<a id="shared-rays"></a>
+**Rays that pixels share.** Bounced light, and the shadows of the lights past the
+first four, change slowly over a surface. With `ray_spacing` at 2 they are traced,
+gathered and denoised for one pixel of each square of two by two, and each pixel then
+takes the cells about it that lie on its own surface. On the Steam Deck that cut the
+two from 16.0 ms to 4.8 of the GPU's time, drawn 853 pixels wide, and the whole frame
+from 38.5 ms to 27.6. What is thin or in a corner is lit a little more softly.
+Reflections and the first four lights' shadows have a ray for every pixel whatever it
+is, and so has everything where the upscaler denoises. The histories begin again in
+the frame where it changes.
 
 <a id="many-shadowed-lights"></a>
 **Many shadowed lights.** Each pixel follows a ray to each of the first four
@@ -643,8 +655,10 @@ tb_renderer_set_quality(renderer, &quality);
 Rays meet every mesh drawn in the frame, whether or not the camera sees it, so
 a program that culls by what the camera sees takes things out of reflections
 and shadows too. A mesh's [acceleration structure](rhi.md#acceleration-structures)
-is built once; skinned meshes' are built each frame from the frame's vertices,
-as is the scene's. A material's alpha cutoff is asked for at each triangle.
+is built once. A skinned mesh's is fitted each frame to the frame's vertices, which
+takes less than building it, and is built again every 64th frame, a different frame
+for each, since one that is only fitted grows slower to trace. The scene's is built
+each frame. A material's alpha cutoff is asked for at each triangle.
 Custom draws, debug lines and the canvas are not met, and in the
 hybrid mode a mirror in a mirror shows the sky (#813).
 
