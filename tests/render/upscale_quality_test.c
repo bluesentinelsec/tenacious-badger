@@ -122,6 +122,16 @@ static void open_stage(stage *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no bindless resources on this device, so no raster lighting mode");
     }
+    if (tb_test_backend == TB_RHI_BACKEND_OPENGL && info.software &&
+        tb_rhi_backend_implemented(TB_RHI_BACKEND_METAL))
+    {
+        /* Apple's takes seconds for each of hundreds of frames, and Metal draws them here. */
+        tb_renderer_destroy(opened->renderer);
+        (void)tb_log_shutdown();
+        tb_window_destroy(opened->window);
+        tb_window_system_close(opened->system);
+        TB_TEST_SKIP("this Mac's OpenGL has no GPU to draw on");
+    }
     opened->cube = tb_mesh_create_shape(opened->renderer, TB_MESH_CUBE, 0);
     opened->plane = tb_mesh_create_shape(opened->renderer, TB_MESH_PLANE, 0);
     opened->sphere = tb_mesh_create_shape(opened->renderer, TB_MESH_SPHERE, 24);
