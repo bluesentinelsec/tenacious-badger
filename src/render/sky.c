@@ -38,6 +38,11 @@ void tb_renderer_set_sky(tb_renderer *renderer, const tb_sky *sky)
                   "a cube sky has a cube map");
     TB_ASSERT_MSG(renderer->sky.sun_radius >= 0.0f && renderer->sky.sun_radius < TB_PI,
                   "a sun's radius from 0 to less than a half turn");
+    if (renderer->sky.kind == TB_SKY_CUBE && tb_texture_is_borrowed(renderer->sky.cube))
+    {
+        /* Its caller may have drawn another sky into it. */
+        renderer->sky_light_stale = true;
+    }
 }
 
 uint64_t tb_renderer_sky_upload(tb_renderer *renderer)

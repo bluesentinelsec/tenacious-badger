@@ -3,7 +3,7 @@
 // Schlick's Fresnel, with Unreal's remapping of roughness (a = roughness
 // squared). Each pixel's place in the world comes back from its depth
 // through the inverse of the frame's clip transform. Ambient light comes
-// from the sky: a cube map's lower levels, or the colors of a procedural
+// from the sky: a cube map, filtered, or the colors of a procedural
 // sky (or of the ambient light without one), blended toward the average of
 // the half they face as a surface roughens; reflections are scaled by
 // Karis's analytical fit of the environment BRDF; without reflections, the
@@ -133,7 +133,7 @@ float4 MainPS(VertexOut input) : SV_Target
     color += together;
     Texture2D<float4> emissive_map = ResourceDescriptorHeap[GBuffer.Emissive];
     const float occlusion = surface.b;
-    float3 ambient = SkyLight(normal, 1.0);
+    float3 ambient = SkyAmbient(normal);
     if ((Lighting.Lights.w & LIGHTING_RAY_BOUNCE) != 0)
     {
         Texture2D<float4> bounce_map = ResourceDescriptorHeap[GBuffer.TracedBounce];

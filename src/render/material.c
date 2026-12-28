@@ -467,9 +467,19 @@ void tb_texture_destroy(tb_renderer *renderer, tb_texture *texture)
     tb_free(texture);
 }
 
+tb_rhi_texture tb_texture_rhi(const tb_texture *texture)
+{
+    return texture->source.texture;
+}
+
 uint32_t tb_texture_bindless_index(const tb_texture *texture)
 {
     return texture->index;
+}
+
+bool tb_texture_is_borrowed(const tb_texture *texture)
+{
+    return !texture->owned;
 }
 
 bool tb_texture_is_cube(const tb_texture *texture)

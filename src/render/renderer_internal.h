@@ -318,6 +318,11 @@ struct tb_renderer
      * the viewport's rectangle of the swap chain, or the whole target. */
     tb_rhi_rect scene_rect;
     bool viewport_mode_said; /* that the viewport render mode needs bindless was logged */
+    tb_rhi_pipeline sky_filter_pipeline;
+    tb_rhi_texture sky_light; /* the sky's cube map, filtered; none until there is one */
+    tb_rhi_state sky_light_state;
+    tb_rhi_texture sky_light_of; /* the cube map it was filtered from */
+    bool sky_light_stale;        /* what it was filtered from may have changed, or it is lost */
     tb_rhi_pipeline occlusion_pipeline;
     tb_rhi_pipeline occlusion_filter_pipeline;
     tb_rhi_pipeline reflection_pipeline;
@@ -745,6 +750,9 @@ tb_ray_record tb_renderer_material_record(const tb_renderer *renderer,
 uint32_t tb_texture_bindless_index(const tb_texture *texture);
 bool tb_texture_is_cube(const tb_texture *texture);
 
+/* Whether a texture is of tb_texture_from_rhi(), whose caller may write it. */
+bool tb_texture_is_borrowed(const tb_texture *texture);
+
 /* The sky's pipeline (sky.c). */
 tb_rhi_result tb_renderer_sky_create(tb_renderer *renderer, tb_rhi_error *error);
 
@@ -802,6 +810,21 @@ tb_light tb_renderer_default_light(const tb_renderer *renderer);
 /* The lighting mode's pipelines (light.c). */
 tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_lighting_destroy(tb_renderer *renderer);
+
+/* The RHI's texture behind a texture. */
+tb_rhi_texture tb_texture_rhi(const tb_texture *texture);
+
+tb_rhi_result tb_renderer_sky_light_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_sky_light_destroy(tb_renderer *renderer);
+
+/* Filter the sky's cube map into `sky_light` where the sky is one and has changed, in
+ * a submission of its own, before the frame that is lit by it is submitted
+ * (sky_light.c). */
+void tb_renderer_sky_light_prepare(tb_renderer *renderer);
+
+/* The device lost its textures' contents, or, where the texture is not kept, was
+ * replaced by another, which has none: filter the sky again. */
+void tb_renderer_sky_light_forget(tb_renderer *renderer, bool texture_kept);
 
 /* The ambient occlusion of a frame being recorded (occlusion.c). */
 typedef struct tb_occlusion_recording
