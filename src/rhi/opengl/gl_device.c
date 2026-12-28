@@ -172,6 +172,8 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     g->BufferData(GL_UNIFORM_BUFFER, TB_RHI_PUSH_CONSTANT_BYTES, NULL, GL_STREAM_DRAW);
     /* Keep normalized color conversion reproducible across contexts. */
     g->Disable(GL_DITHER);
+    /* Cube maps are filtered across the edges of their faces, as elsewhere. */
+    g->Enable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     g->Enable(GL_FRAMEBUFFER_SRGB);
     tb_gl_leave(d);
     *state = d;

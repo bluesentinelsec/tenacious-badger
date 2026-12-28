@@ -227,7 +227,7 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
                      light.Radiance * visible;
         }
     }
-    const float3 ambient = SkyLight(at.Normal, 1.0);
+    const float3 ambient = SkyAmbient(at.Normal);
     const float3 reflection = Mirrored(at, position, world, view, ambient);
     const float3 reflected = EnvironmentBRDF(specular, roughness, n_dot_v);
     color += (ambient * diffuse + reflection * reflected) * at.Occlusion;

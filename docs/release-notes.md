@@ -1556,3 +1556,10 @@ and without ray tracing ([reflections of the screen](renderer.md#reflections-of-
 `graphics.reflection_quality` sets how finely, and `low` has none, as do 0
 `reflection_steps` in a `tb_renderer_quality`. The courtyard demo turns them on and off
 on E.
+
+A sky's cube map now lights a scene by what each surface faces: the renderer filters
+it once, for the light that arrives and for reflections at each roughness, where both
+were read from its averaged mip levels ([lighting](renderer.md#lighting)). A cube map of
+`tb_texture_from_rhi()` that its caller draws again is set again with
+`tb_renderer_set_sky()`. On OpenGL, cube maps no longer show the edges of their
+faces.

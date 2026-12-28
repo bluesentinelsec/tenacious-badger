@@ -439,14 +439,10 @@ static void tb_lighting_sky(const tb_renderer *renderer, tb_lighting_constants *
     }
     if (sky->kind == TB_SKY_CUBE)
     {
-        uint32_t width = 0;
-        uint32_t height = 0;
-        uint32_t mips = 0;
-        tb_texture_size(sky->cube, &width, &height, &mips);
         constants->sky[0] = 1;
         constants->sky[1] = tb_texture_bindless_index(sky->cube);
         constants->sky[2] = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
-        constants->sky[3] = mips;
+        constants->sky[3] = tb_rhi_texture_index(renderer->device, renderer->sky_light);
     }
 }
 

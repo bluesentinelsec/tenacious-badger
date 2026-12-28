@@ -432,7 +432,9 @@ tb_renderer_set_sky(renderer, NULL);   /* back to the clear color */
 
 **Lasting.** `tb_renderer_set_sky()` sets the sky for every frame from the
 next until it is set again, as a level's sky is; a game need not repeat it
-each frame. A cube map is borrowed while it is the sky.
+each frame. A cube map is borrowed while it is the sky. One a caller draws into
+itself (`tb_texture_from_rhi()`) is set again after it is drawn, for what it lights
+to follow.
 
 **From a photograph.** `tb_sky_load()` makes a cube map of light of a
 panorama, a [Radiance HDR file](media.md#images-of-light), and takes the sun
@@ -517,17 +519,25 @@ else from above and a little behind the camera.
 
 **Ambient light** comes from the sky. Each surface takes the sky's light
 above it and the ground's below, blended by the way it faces: a procedural
-sky's zenith, horizon and ground colors, or a cube map's last level. A
-surface's reflection is the sky toward its mirror direction, from the cube
-map's level that matches its roughness, or blended from the gradient toward
+sky's zenith, horizon and ground colors, or what a cube map, filtered, sends it. A
+surface's reflection is the sky toward its mirror direction, from the filtered
+cube map at its roughness, or blended from the gradient toward
 the average of the half it faces, scaled by Karis's analytical fit of the
 environment BRDF. [What is on the screen](#reflections-of-the-screen) takes the sky's
 place where it is in the way. Without a sky, `tb_renderer_set_ambient(renderer, sky,
 ground)` sets the colors of the gradient (0.25 and 0.08 gray by default).
-This is image-based lighting at its cheapest: a prefiltered cube map,
-and spherical harmonics come with the hybrid mode's needs. A material's
+A material's
 occlusion texture darkens this ambient light and no other, and so does
 [ambient occlusion](#ambient-occlusion).
+
+**A cube map is filtered** when it becomes the sky, into a small one of the
+renderer's own, 128 texels a side (`src/render/sky_light.c`). Four of its levels
+hold what surfaces reflect at a roughness of 0.25, 0.4, 0.63 and 1, each texel the
+average of 128 ways into the sky by GGX's distribution, as Unreal's split-sum
+approximation has it; a smoother surface blends from the first toward the sky
+itself. The last level holds the light that arrives at a surface facing each way,
+by the cosine. A frame reads one texel, or two, of it for a pixel, so what it costs
+is paid once for a sky.
 
 **Shadows** are the sun's: the brightest directional light whose
 `casts_shadow` is set (it is by default), or the default light, is shadowed
@@ -1361,7 +1371,7 @@ the same way, but no library holds it.
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
 - Shadows of point and spot lights (#326).
-- Prefiltered image-based lighting, clouds and atmosphere.
+- Clouds and atmosphere, and light from the surroundings captured at places in a scene.
 - Automatic exposure, `display.brightness`, and high dynamic range on backends
   other than D3D12.
 - FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler

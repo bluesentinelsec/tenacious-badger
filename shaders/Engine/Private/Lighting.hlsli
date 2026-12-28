@@ -82,14 +82,29 @@ float3 EnvironmentBRDF(float3 specular, float roughness, float n_dot_v)
     const float2 ab = float2(-1.04, 1.04) * a004 + r.zw;
     return specular * ab.x + saturate(50.0 * specular.g) * ab.y;
 }
-float3 SkyLight(float3 direction, float blur)
+// The levels of the sky's filtered cube map (SkyFilter.hlsl): what surfaces of a
+// roughness of SKY_FIRST reflect, then rougher by equal ratios to 1 at SKY_LAST, and
+// the light that arrives at SKY_AMBIENT. src/render/sky_light.c makes them.
+#define SKY_FIRST 0.25
+#define SKY_LAST 3.0
+#define SKY_AMBIENT 4.0
+// What arrives from the sky about a direction, as a surface of a roughness that
+// reflects that way gathers it.
+float3 SkyLight(float3 direction, float roughness)
 {
     if (Lighting.Sky.x != 0)
     {
-        TextureCube<float4> cube = ResourceDescriptorHeap[Lighting.Sky.y];
+        const float level = log2(max(roughness, SKY_FIRST) / SKY_FIRST) * (SKY_LAST * 0.5);
+        TextureCube<float4> levels = ResourceDescriptorHeap[Lighting.Sky.w];
         SamplerState filter = SamplerDescriptorHeap[SKY_SAMPLER];
-        const float level = blur * (float)(Lighting.Sky.w - 1);
-        return cube.SampleLevel(filter, direction, level).rgb;
+        const float3 filtered = levels.SampleLevel(filter, direction, level).rgb;
+        const float sharp = 1.0 - saturate(roughness / SKY_FIRST);
+        if (sharp <= 0.0)
+        {
+            return filtered;
+        }
+        TextureCube<float4> cube = ResourceDescriptorHeap[Lighting.Sky.y];
+        return lerp(filtered, cube.SampleLevel(filter, direction, 0.0).rgb, sharp * (2.0 - sharp));
     }
     const float up = direction.y;
     float3 sharp = lerp(Lighting.Horizon.rgb, Lighting.Ground.rgb, saturate(-up * 12.0));
@@ -99,7 +114,18 @@ float3 SkyLight(float3 direction, float blur)
     }
     const float3 above = 0.5 * (Lighting.Horizon.rgb + Lighting.Zenith.rgb);
     const float3 soft = lerp(Lighting.Ground.rgb, above, saturate(0.5 + 0.5 * up));
-    return lerp(sharp, soft, blur);
+    return lerp(sharp, soft, roughness);
+}
+// The light that arrives from the sky at a surface facing a direction, over pi.
+float3 SkyAmbient(float3 normal)
+{
+    if (Lighting.Sky.x != 0)
+    {
+        TextureCube<float4> levels = ResourceDescriptorHeap[Lighting.Sky.w];
+        SamplerState filter = SamplerDescriptorHeap[SKY_SAMPLER];
+        return levels.SampleLevel(filter, normal, SKY_AMBIENT).rgb;
+    }
+    return SkyLight(normal, 1.0);
 }
 // What of the sky's light a surface reflects arrives where a part of the sky is open:
 // it comes from fewer ways the smoother it

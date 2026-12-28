@@ -694,6 +694,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->output.lines,
                                        &renderer->output.canvas,
                                        &renderer->output.upscale,
+                                       &renderer->sky_filter_pipeline,
                                        &renderer->occlusion_pipeline,
                                        &renderer->occlusion_filter_pipeline,
                                        &renderer->reflection_pipeline,
@@ -789,6 +790,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     memset(renderer->skinned_capacity, 0, sizeof(renderer->skinned_capacity));
     memset(renderer->skinned_state, 0, sizeof(renderer->skinned_state));
     tb_renderer_motion_forget(renderer);
+    tb_renderer_sky_light_forget(renderer, false);
     memset(renderer->history, 0, sizeof(renderer->history));
     memset(renderer->history_surface, 0, sizeof(renderer->history_surface));
     renderer->history_width = 0;
@@ -846,6 +848,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     }
     renderer->skinned_state[0] = TB_RHI_STATE_COMMON;
     renderer->skinned_state[1] = TB_RHI_STATE_COMMON;
+    tb_renderer_sky_light_forget(renderer, true);
     tb_renderer_motion_forget(renderer);
     renderer->history_valid = false;
     renderer->history_state[0] = TB_RHI_STATE_COMMON;
@@ -947,6 +950,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_sky_light_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_reflection_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1002,6 +1010,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_temporal_destroy(renderer);
         tb_renderer_occlusion_destroy(renderer);
         tb_renderer_reflection_destroy(renderer);
+        tb_renderer_sky_light_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1531,6 +1540,7 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         draw->constants = tb_renderer_forward_upload(
             renderer, draw, tb_mat4_mul(recording->clip, draw->transform), light.direction);
     }
+    tb_renderer_sky_light_prepare(renderer);
     recording->sky = tb_renderer_sky_upload(renderer);
     if (renderer->deferred)
     {

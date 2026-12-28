@@ -339,7 +339,7 @@ float3 LightLeaving(Hit hit, float3 direction)
     const float3 specular = lerp(float3(0.04, 0.04, 0.04), hit.BaseColor, hit.Metallic);
     const float n_dot_v = saturate(abs(dot(hit.Normal, direction)) + 1e-5);
     float3 light = LightsOn(hit, -direction) + hit.Emissive;
-    light += SkyLight(hit.Normal, 1.0) * hit.BaseColor * (1.0 - hit.Metallic);
+    light += SkyAmbient(hit.Normal) * hit.BaseColor * (1.0 - hit.Metallic);
     light += SkyLight(reflect(direction, hit.Normal), hit.Roughness) *
              EnvironmentBRDF(specular, hit.Roughness, n_dot_v);
     return light;

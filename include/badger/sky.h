@@ -92,7 +92,10 @@ typedef struct tb_sky
 /**
  * @brief Set the sky drawn behind every frame from the next on, until it is
  * set again. The sky is kept, not the description: a cube map is borrowed
- * until another sky replaces it.
+ * until another sky replaces it. A cube map is filtered on the GPU for the
+ * surfaces it lights, once, when it becomes the sky. One of
+ * tb_texture_from_rhi() is filtered each time it is set, so that a caller who
+ * draws another sky into it sets it again.
  * @param renderer Required.
  * @param sky The sky, copied; NULL, or of #TB_SKY_NONE, for none.
  */
