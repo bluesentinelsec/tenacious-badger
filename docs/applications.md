@@ -356,6 +356,7 @@ application's. Each is turned off, or replaced, by a field of
 | A job scheduler: made with a window, and at the first `tb_app_jobs()` otherwise; it feeds the sound's music | all | `no_jobs`; `jobs`, a scheduler of the application's | `tb_app_jobs()` |
 | Posting: a function called on the application's thread at its next step, from any thread | all | | `tb_app_post()`, `tb_app_wake()` |
 | A tick: the simulation's fixed step for a window, a timer for the others | all | no `tick` callback | `tb_game_time` |
+| The [graphics preset](settings.md#graphics) for the device's GPU, for a game that asks: off by default, since it holds a rate below the display's | window | `device_preset`, which asks for it; the player's settings | `tb_graphics_preset_current()` |
 | The renderer follows `graphics.renderer` while the application runs | window | `no_renderer_switch` | `tb_app_renderer()` |
 | The command line's settings | window | `no_arguments` | `tb_app_settings()` |
 | Saved games, for a game that asks: off by default, since only the game can register its format | window | `saves`, the options they are opened with | `tb_app_saves()` |

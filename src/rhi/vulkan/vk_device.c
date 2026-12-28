@@ -891,6 +891,7 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s", properties->deviceName);
     info->vendor = properties->vendorID;
     info->software = properties->deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+    info->integrated = properties->deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     info->video_memory = 0;
     for (uint32_t i = 0; i < device->memory_properties.memoryHeapCount; i++)
     {

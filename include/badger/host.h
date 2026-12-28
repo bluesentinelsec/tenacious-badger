@@ -491,6 +491,9 @@ typedef struct tb_host_options
     bool trace;                      /**< Write each screen, scene and choice to standard output. */
     tb_host_launch launch;           /**< What the command line asked of the scenes. */
     tb_host_pause_check pause_check; /**< A check of the device at the first pause; or none. */
+    /** Leave the settings as they are defined, where they would begin as the preset
+     * for the device's GPU (tb_graphics_preset_for_device()). */
+    bool no_device_preset;
 } tb_host_options;
 
 /**

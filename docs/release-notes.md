@@ -1596,3 +1596,9 @@ light and the lesser lights' shadows for one pixel of four
 Rays cost less without a visible change: a skinned mesh's acceleration structure is
 fitted to its new vertices and not built each frame, and what is seen through traces a
 shadow only for a light that would be seen on it.
+
+The studio begins with the balanced preset on an integrated GPU, a Steam Deck's among
+them, until its user chooses. A game does with `tb_app_desc::device_preset`, or by
+`tb_graphics_preset_for_device()` and `tb_graphics_preset_begin()`
+([presets](settings.md#graphics)). `tb_rhi_device_info` says whether a GPU is
+`integrated`.

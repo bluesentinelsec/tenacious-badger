@@ -341,7 +341,7 @@ bool courtyard_panel_event(courtyard_panel *panel, const tb_window_event *event)
 static const char *panel_name_rays(const courtyard_panel *panel, const tb_renderer_quality *quality,
                                    const tb_renderer_capabilities *capabilities)
 {
-    if (panel->options->ray_tracing == COURTYARD_OFF)
+    if (!panel->options->by_settings && panel->options->ray_tracing == COURTYARD_OFF)
     {
         return "off";
     }
@@ -357,7 +357,11 @@ static const char *panel_name_rays(const courtyard_panel *panel, const tb_render
     {
         return "shadows, reflections, bounced light";
     }
-    return quality->ray_reflections ? "shadows, reflections" : "shadows";
+    if (quality->ray_reflections)
+    {
+        return "shadows, reflections";
+    }
+    return quality->ray_shadows ? "shadows" : "off";
 }
 
 /* Where the shadows come from. */

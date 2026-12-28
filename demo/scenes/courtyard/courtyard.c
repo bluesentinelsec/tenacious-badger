@@ -81,7 +81,8 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
                             .sky = COURTYARD_SKY_DAY,
-                            .output_4k = !info.software,
+                            .output_4k = !info.software && !info.integrated,
+                            .by_settings = info.integrated,
                             .moving = true,
                             .tour = true};
     scene->other = scene->options;

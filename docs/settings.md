@@ -395,6 +395,15 @@ The rate is the nearest that the display shows evenly
 `balanced` holds 30 there, and 40 at 120 Hz. A game gives a table of its own in
 the engine's place, to these functions and to its options menu.
 
+**The preset a device begins with.** `tb_graphics_preset_for_device()` names
+`balanced` for an integrated GPU, a Steam Deck's among them, and none for the others,
+whose settings begin as the table above has them. `tb_graphics_preset_begin()` sets it
+beneath the player's choices: only what no file, command line or player has set, and the
+player's file does not keep it. The studio does both. An application asks for it with
+`tb_app_desc::device_preset`, since a rate below the display's is no use to a tool or to
+a game that is light to draw. Loading the game's file of defaults again, as following it
+does, may take the preset's values away with the layer they share.
+
 ### Audio
 
 | Setting | Type | Default | Honored by |

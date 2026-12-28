@@ -266,13 +266,17 @@ typedef struct tb_rhi_device_info
     uint32_t vendor;                            /**< The PCI vendor: 0x10DE NVIDIA, 0x1002
                                                    AMD, 0x8086 Intel; 0 if unknown. */
     bool software;                              /**< The GPU runs on the CPU. */
-    uint64_t video_memory;                      /**< Bytes of the GPU's own memory. */
-    uint32_t features;                          /**< Bits of #tb_rhi_feature. */
-    uint32_t shader_model;                      /**< The highest, as 66 for 6.6; 0 if none. */
-    uint32_t max_texture_size;                  /**< Texels on a side of a 2D texture. */
-    uint32_t bindless_resources;                /**< As made; see the options. */
-    uint32_t bindless_samplers;                 /**< As made; see the options. */
-    uint64_t timestamp_frequency;               /**< Ticks a second of timestamps. */
+    /** The GPU shares the processor's chip and its memory, as a handheld's and many
+     * laptops' do: slower than one of its own, as a rule. False on Metal and OpenGL,
+     * which do not say, or whose answer says nothing of its speed. */
+    bool integrated;
+    uint64_t video_memory;        /**< Bytes of the GPU's own memory. */
+    uint32_t features;            /**< Bits of #tb_rhi_feature. */
+    uint32_t shader_model;        /**< The highest, as 66 for 6.6; 0 if none. */
+    uint32_t max_texture_size;    /**< Texels on a side of a 2D texture. */
+    uint32_t bindless_resources;  /**< As made; see the options. */
+    uint32_t bindless_samplers;   /**< As made; see the options. */
+    uint64_t timestamp_frequency; /**< Ticks a second of timestamps. */
 } tb_rhi_device_info;
 
 /** @brief The layout of a texture's or a vertex's elements. */

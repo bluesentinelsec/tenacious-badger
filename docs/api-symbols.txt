@@ -1001,7 +1001,9 @@ tb_gamepad_system_set_focus
 tb_gamepad_system_set_vibration
 tb_gamepad_virtual_buttons
 tb_graphics_preset_apply
+tb_graphics_preset_begin
 tb_graphics_preset_current
+tb_graphics_preset_for_device
 tb_graphics_preset_frame_rate
 tb_graphics_preset_values
 tb_graphics_presets

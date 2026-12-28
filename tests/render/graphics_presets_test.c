@@ -83,6 +83,49 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
     tb_settings_destroy(settings);
 }
 
+/* A device begins with a preset where its GPU is a processor's own, and none where
+ * it is a card or no GPU at all. */
+TB_TEST(graphics_presets, an_integrated_gpu_begins_with_balanced)
+{
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true}),
+                        ==, TB_GRAPHICS_PRESET_BALANCED);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){0}), ==,
+                        TB_GRAPHICS_PRESET_COUNT);
+    TB_TEST_EXPECT_UINT(
+        tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true, .software = true}),
+        ==, TB_GRAPHICS_PRESET_COUNT);
+}
+
+/* What a program begins with gives way to everything a person set, and is what
+ * their choices go back to. */
+TB_TEST(graphics_presets, one_begun_with_is_beneath_what_was_chosen)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    size_t count = 0;
+    const tb_graphics_preset *const presets = tb_graphics_presets(&count);
+    tb_setting *shadows = NULL;
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    shadows = engine.graphics.quality[TB_QUALITY_GROUP_SHADOWS];
+    TB_TEST_REQUIRE_UINT(tb_setting_parse(shadows, TB_SETTING_LAYER_PLAYER_FILE, "ultra", 5, NULL),
+                         ==, TB_SETTING_OK);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 90000);
+    TB_TEST_EXPECT_UINT(tb_setting_choice(shadows), ==, TB_GRAPHICS_QUALITY_ULTRA);
+    TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==, 45);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==, count);
+    tb_setting_clear(shadows, TB_SETTING_LAYER_PLAYER_FILE);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 90000);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==,
+                        TB_GRAPHICS_PRESET_BALANCED);
+
+    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_QUALITY], &engine, 90000);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_PERFORMANCE], &engine, 90000);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==,
+                        TB_GRAPHICS_PRESET_QUALITY);
+    tb_settings_destroy(settings);
+}
+
 /* A rate is shown evenly when each frame stays for as many refreshes: the
  * nearest such rate to the one wanted, faster or slower, by ratio. */
 TB_TEST(graphics_presets, a_rate_is_one_the_display_shows_evenly)

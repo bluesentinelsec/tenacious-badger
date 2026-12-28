@@ -19,6 +19,7 @@
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/game_loop.h"
+#include "badger/graphics_presets.h"
 #include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
@@ -1036,6 +1037,30 @@ static int tb_host_open_renderer(tb_host *host)
     return EXIT_SUCCESS;
 }
 
+/* Begin with a picture the GPU can hold a rate with, until the player chooses. */
+static void tb_host_begin_preset(const tb_host *host)
+{
+    tb_rhi_device_info info = {0};
+    tb_window_state state = {0};
+    size_t preset = TB_GRAPHICS_PRESET_COUNT;
+
+    if (host->options->no_device_preset || host->renderer == NULL)
+    {
+        return;
+    }
+    tb_rhi_device_info_of(tb_renderer_device(host->renderer), &info);
+    preset = tb_graphics_preset_for_device(&info);
+    if (preset == TB_GRAPHICS_PRESET_COUNT)
+    {
+        return;
+    }
+    tb_window_state_of(host->window, &state);
+    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], host->engine,
+                             state.display < host->display_count
+                                 ? host->displays[state.display].refresh_millihertz
+                                 : 0u);
+}
+
 static int tb_host_open_shell(tb_host *host)
 {
     char error[TB_HOST_SHELL_ERROR_CAPACITY] = {0};
@@ -1052,6 +1077,7 @@ static int tb_host_open_shell(tb_host *host)
     {
         tb_window_system_display(host->system, index, &host->displays[index]);
     }
+    tb_host_begin_preset(host);
     const tb_host_shell_options shell = {
         .name = options->name,
         .content = host->content,
