@@ -56,6 +56,7 @@ static const shaderc_backend shaderc_known_backends[] = {
     {"metal", "metal.tbsl", TB_SHADER_TARGET_MSL},
     {"vulkan", "vulkan.tbsl", TB_SHADER_TARGET_SPIRV},
     {"d3d11", "d3d11.tbsl", TB_SHADER_TARGET_DXBC},
+    {"software", "software.tbsl", TB_SHADER_TARGET_C},
 };
 
 /* One shader of the manifest, compiled for one backend. */
@@ -203,6 +204,7 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
     compiler = backend->target == TB_SHADER_TARGET_GLSL    ? "badger-glsl410"
                : backend->target == TB_SHADER_TARGET_MSL   ? "badger-msl"
                : backend->target == TB_SHADER_TARGET_SPIRV ? "badger-spirv"
+               : backend->target == TB_SHADER_TARGET_C     ? "badger-c"
                : dxc != NULL                               ? tb_dxc_version(dxc)
                                                            : tb_d3dcompiler_version(d3dcompiler);
     shaderc_work work = {0};

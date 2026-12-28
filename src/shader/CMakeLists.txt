@@ -4,6 +4,8 @@ tb_embed_engine_shaders(TB_ENGINE_SHADER_SOURCE)
 set(TB_SHADER_SOURCES
     "${TB_ENGINE_SHADER_SOURCE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shader_c.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/shader_c_text.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_cache.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_check.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shader_check_call.c"
