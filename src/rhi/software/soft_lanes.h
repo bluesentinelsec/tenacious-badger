@@ -26,7 +26,7 @@ typedef struct tb_lanes4
 } tb_lanes4;
 
 /* A number, the same in each lane. */
-static inline tb_lanes tb_lanes_number(float number)
+static TB_SOFT_INLINE tb_lanes tb_lanes_number(float number)
 {
     uint32_t bits = 0;
 
@@ -38,28 +38,28 @@ static inline tb_lanes tb_lanes_number(float number)
  * Bools and comparisons.
  * ------------------------------------------------------------------------- */
 
-static inline tb_lanes tb_lanes_not(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_not(tb_lanes a)
 {
     return tb_lanes_xor(a, tb_lanes_bits(UINT32_MAX));
 }
 
 /* Whether any lane is true. */
-static inline bool tb_lanes_any(tb_lanes mask)
+static TB_SOFT_INLINE bool tb_lanes_any(tb_lanes mask)
 {
     return tb_lanes_set(mask) != 0;
 }
 
-static inline tb_lanes tb_lanes_ne_f(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_ne_f(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_not(tb_lanes_eq_f(a, b));
 }
 
-static inline tb_lanes tb_lanes_ne_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_ne_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_not(tb_lanes_eq_i(a, b));
 }
 
-static inline tb_lanes tb_lanes_lt_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_lt_u(tb_lanes a, tb_lanes b)
 {
     const tb_lanes top = tb_lanes_bits(0x80000000u);
 
@@ -70,38 +70,39 @@ static inline tb_lanes tb_lanes_lt_u(tb_lanes a, tb_lanes b)
  * Integers.
  * ------------------------------------------------------------------------- */
 
-static inline tb_lanes tb_lanes_min_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_min_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_select(tb_lanes_lt_i(a, b), a, b);
 }
 
-static inline tb_lanes tb_lanes_max_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_max_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_select(tb_lanes_lt_i(b, a), a, b);
 }
 
-static inline tb_lanes tb_lanes_min_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_min_u(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_select(tb_lanes_lt_u(a, b), a, b);
 }
 
-static inline tb_lanes tb_lanes_max_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_max_u(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_select(tb_lanes_lt_u(b, a), a, b);
 }
 
-static inline tb_lanes tb_lanes_abs_i(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_abs_i(tb_lanes a)
 {
     return tb_lanes_max_i(a, tb_lanes_sub_i(tb_lanes_bits(0u), a));
 }
 
-static inline tb_lanes tb_lanes_abs_u(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_abs_u(tb_lanes a)
 {
     return a;
 }
 
 /* What an operation on two words gives, lane by lane. */
-static inline tb_lanes tb_lanes_each(uint32_t (*does)(uint32_t, uint32_t), tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_each(uint32_t (*does)(uint32_t, uint32_t), tb_lanes a,
+                                             tb_lanes b)
 {
     uint32_t left[4] = {0};
     uint32_t right[4] = {0};
@@ -115,54 +116,54 @@ static inline tb_lanes tb_lanes_each(uint32_t (*does)(uint32_t, uint32_t), tb_la
     return tb_lanes_load(left);
 }
 
-static inline uint32_t tb_lane_div_u(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_div_u(uint32_t a, uint32_t b)
 {
     return b == 0 ? UINT32_MAX : a / b;
 }
 
-static inline uint32_t tb_lane_rem_u(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_rem_u(uint32_t a, uint32_t b)
 {
     return b == 0 ? UINT32_MAX : a % b;
 }
 
 /* How far from zero a signed word is, without overflow. */
-static inline uint32_t tb_lane_size(uint32_t a)
+static TB_SOFT_INLINE uint32_t tb_lane_size(uint32_t a)
 {
     return (a >> 31) != 0 ? 0u - a : a;
 }
 
-static inline uint32_t tb_lane_div_i(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_div_i(uint32_t a, uint32_t b)
 {
     const uint32_t size = tb_lane_div_u(tb_lane_size(a), tb_lane_size(b));
 
     return b != 0 && ((a ^ b) >> 31) != 0 ? 0u - size : size;
 }
 
-static inline uint32_t tb_lane_rem_i(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_rem_i(uint32_t a, uint32_t b)
 {
     const uint32_t size = tb_lane_rem_u(tb_lane_size(a), tb_lane_size(b));
 
     return b != 0 && (a >> 31) != 0 ? 0u - size : size;
 }
 
-static inline uint32_t tb_lane_shift_left(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_shift_left(uint32_t a, uint32_t b)
 {
     return a << (b & 31u);
 }
 
-static inline uint32_t tb_lane_shift_right_u(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_shift_right_u(uint32_t a, uint32_t b)
 {
     return a >> (b & 31u);
 }
 
-static inline uint32_t tb_lane_shift_right_i(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_shift_right_i(uint32_t a, uint32_t b)
 {
     const uint32_t sign = 0u - (a >> 31);
 
     return ((a ^ sign) >> (b & 31u)) ^ sign;
 }
 
-static inline uint32_t tb_lane_first_bit(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_first_bit(uint32_t a, uint32_t b)
 {
     uint32_t at = 0;
 
@@ -178,7 +179,7 @@ static inline uint32_t tb_lane_first_bit(uint32_t a, uint32_t b)
     return at;
 }
 
-static inline uint32_t tb_lane_count_bits(uint32_t a, uint32_t b)
+static TB_SOFT_INLINE uint32_t tb_lane_count_bits(uint32_t a, uint32_t b)
 {
     uint32_t count = 0;
 
@@ -190,48 +191,48 @@ static inline uint32_t tb_lane_count_bits(uint32_t a, uint32_t b)
     return count;
 }
 
-static inline tb_lanes tb_lanes_div_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_div_u(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_div_u, a, b);
 }
 
-static inline tb_lanes tb_lanes_rem_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_rem_u(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_rem_u, a, b);
 }
 
-static inline tb_lanes tb_lanes_div_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_div_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_div_i, a, b);
 }
 
-static inline tb_lanes tb_lanes_rem_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_rem_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_rem_i, a, b);
 }
 
-static inline tb_lanes tb_lanes_shift_left(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_shift_left(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_shift_left, a, b);
 }
 
-static inline tb_lanes tb_lanes_shift_right_u(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_shift_right_u(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_shift_right_u, a, b);
 }
 
-static inline tb_lanes tb_lanes_shift_right_i(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_shift_right_i(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_each(tb_lane_shift_right_i, a, b);
 }
 
 /* The lowest bit set, from 0; all ones where none is. */
-static inline tb_lanes tb_lanes_first_bit(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_first_bit(tb_lanes a)
 {
     return tb_lanes_each(tb_lane_first_bit, a, a);
 }
 
-static inline tb_lanes tb_lanes_count_bits(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_count_bits(tb_lanes a)
 {
     return tb_lanes_each(tb_lane_count_bits, a, a);
 }
@@ -240,22 +241,22 @@ static inline tb_lanes tb_lanes_count_bits(tb_lanes a)
  * Floats.
  * ------------------------------------------------------------------------- */
 
-static inline tb_lanes tb_lanes_neg_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_neg_f(tb_lanes a)
 {
     return tb_lanes_xor(a, tb_lanes_bits(0x80000000u));
 }
 
-static inline tb_lanes tb_lanes_abs_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_abs_f(tb_lanes a)
 {
     return tb_lanes_and(a, tb_lanes_bits(0x7fffffffu));
 }
 
-static inline tb_lanes tb_lanes_rcp_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_rcp_f(tb_lanes a)
 {
     return tb_lanes_div_f(tb_lanes_number(1.0f), a);
 }
 
-static inline tb_lanes tb_lanes_u_to_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_u_to_f(tb_lanes a)
 {
     /* In halves, which signed conversions hold. */
     const tb_lanes high = tb_lanes_i_to_f(tb_lanes_right_by(a, 16));
@@ -264,7 +265,7 @@ static inline tb_lanes tb_lanes_u_to_f(tb_lanes a)
     return tb_lanes_add_f(tb_lanes_mul_f(high, tb_lanes_number(65536.0f)), low);
 }
 
-static inline tb_lanes tb_lanes_f_to_u(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_f_to_u(tb_lanes a)
 {
     /* What a signed integer does not hold is converted less 2^31. */
     const tb_lanes half = tb_lanes_number(2147483648.0f);
@@ -275,25 +276,25 @@ static inline tb_lanes tb_lanes_f_to_u(tb_lanes a)
 }
 
 /* `whole` where a may have a fraction, else a, which is whole already. */
-static inline tb_lanes tb_lanes_if_fraction(tb_lanes a, tb_lanes whole)
+static TB_SOFT_INLINE tb_lanes tb_lanes_if_fraction(tb_lanes a, tb_lanes whole)
 {
     const tb_lanes may = tb_lanes_lt_f(tb_lanes_abs_f(a), tb_lanes_number(8388608.0f));
 
     return tb_lanes_select(may, whole, a);
 }
 
-static inline tb_lanes tb_lanes_trunc_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_trunc_f(tb_lanes a)
 {
     return tb_lanes_if_fraction(a, tb_lanes_i_to_f(tb_lanes_f_to_i(a)));
 }
 
 /* To the nearest whole number, and to the even one of two as near. */
-static inline tb_lanes tb_lanes_round_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_round_f(tb_lanes a)
 {
     return tb_lanes_if_fraction(a, tb_lanes_i_to_f(tb_lanes_nearest_i(a)));
 }
 
-static inline tb_lanes tb_lanes_floor_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_floor_f(tb_lanes a)
 {
     const tb_lanes whole = tb_lanes_i_to_f(tb_lanes_f_to_i(a));
     const tb_lanes above = tb_lanes_and(tb_lanes_lt_f(a, whole), tb_lanes_number(1.0f));
@@ -301,23 +302,23 @@ static inline tb_lanes tb_lanes_floor_f(tb_lanes a)
     return tb_lanes_if_fraction(a, tb_lanes_sub_f(whole, above));
 }
 
-static inline tb_lanes tb_lanes_ceil_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_ceil_f(tb_lanes a)
 {
     return tb_lanes_neg_f(tb_lanes_floor_f(tb_lanes_neg_f(a)));
 }
 
-static inline tb_lanes tb_lanes_frac_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_frac_f(tb_lanes a)
 {
     return tb_lanes_sub_f(a, tb_lanes_floor_f(a));
 }
 
-static inline tb_lanes tb_lanes_rem_f(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_rem_f(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_sub_f(a, tb_lanes_mul_f(tb_lanes_trunc_f(tb_lanes_div_f(a, b)), b));
 }
 
 /* `a * b + c`: a step of a polynomial. */
-static inline tb_lanes tb_lanes_step(tb_lanes a, tb_lanes b, float c)
+static TB_SOFT_INLINE tb_lanes tb_lanes_step(tb_lanes a, tb_lanes b, float c)
 {
     return tb_lanes_add_f(tb_lanes_mul_f(a, b), tb_lanes_number(c));
 }
@@ -326,7 +327,7 @@ static inline tb_lanes tb_lanes_step(tb_lanes a, tb_lanes b, float c)
  * Powers and angles, by polynomials good to 5 digits or more.
  * ------------------------------------------------------------------------- */
 
-static inline tb_lanes tb_lanes_exp2_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_exp2_f(tb_lanes a)
 {
     const tb_lanes least = tb_lanes_number(-126.0f);
     const tb_lanes kept = tb_lanes_min_f(tb_lanes_max_f(a, least), tb_lanes_number(127.49999f));
@@ -345,7 +346,7 @@ static inline tb_lanes tb_lanes_exp2_f(tb_lanes a)
     return tb_lanes_and(tb_lanes_le_f(least, a), tb_lanes_mul_f(power, exponent));
 }
 
-static inline tb_lanes tb_lanes_log2_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_log2_f(tb_lanes a)
 {
     /* The number as m * 2^e, m from the root of a half to the root of two. */
     const tb_lanes from_root = tb_lanes_sub_i(a, tb_lanes_bits(0x3f3504f3u));
@@ -369,23 +370,23 @@ static inline tb_lanes tb_lanes_log2_f(tb_lanes a)
     return tb_lanes_select(above, found, otherwise);
 }
 
-static inline tb_lanes tb_lanes_exp_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_exp_f(tb_lanes a)
 {
     return tb_lanes_exp2_f(tb_lanes_mul_f(a, tb_lanes_number(1.4426950f)));
 }
 
-static inline tb_lanes tb_lanes_log_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_log_f(tb_lanes a)
 {
     return tb_lanes_mul_f(tb_lanes_log2_f(a), tb_lanes_number(0.69314718f));
 }
 
-static inline tb_lanes tb_lanes_pow_f(tb_lanes a, tb_lanes b)
+static TB_SOFT_INLINE tb_lanes tb_lanes_pow_f(tb_lanes a, tb_lanes b)
 {
     return tb_lanes_exp2_f(tb_lanes_mul_f(b, tb_lanes_log2_f(a)));
 }
 
 /* The sine of a, less the half turns nearest to `halves`. */
-static inline tb_lanes tb_lanes_sine_less(tb_lanes a, tb_lanes halves)
+static TB_SOFT_INLINE tb_lanes tb_lanes_sine_less(tb_lanes a, tb_lanes halves)
 {
     const tb_lanes turned = tb_lanes_nearest_i(halves);
     const tb_lanes whole = tb_lanes_i_to_f(turned);
@@ -405,25 +406,25 @@ static inline tb_lanes tb_lanes_sine_less(tb_lanes a, tb_lanes halves)
     return tb_lanes_xor(tb_lanes_mul_f(sum, rest), tb_lanes_left_by(turned, 31));
 }
 
-static inline tb_lanes tb_lanes_sin_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_sin_f(tb_lanes a)
 {
     return tb_lanes_sine_less(a, tb_lanes_mul_f(a, tb_lanes_number(0.31830989f)));
 }
 
-static inline tb_lanes tb_lanes_cos_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_cos_f(tb_lanes a)
 {
     const tb_lanes turned = tb_lanes_add_f(tb_lanes_abs_f(a), tb_lanes_number(1.57079633f));
 
     return tb_lanes_sine_less(turned, tb_lanes_mul_f(turned, tb_lanes_number(0.31830989f)));
 }
 
-static inline tb_lanes tb_lanes_tan_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_tan_f(tb_lanes a)
 {
     return tb_lanes_div_f(tb_lanes_sin_f(a), tb_lanes_cos_f(a));
 }
 
 /* The arctangent of a number from 0 to 1. */
-static inline tb_lanes tb_lanes_small_atan(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_small_atan(tb_lanes a)
 {
     const tb_lanes one = tb_lanes_number(1.0f);
     const tb_lanes steep = tb_lanes_lt_f(tb_lanes_number(0.41421356f), a);
@@ -440,7 +441,7 @@ static inline tb_lanes tb_lanes_small_atan(tb_lanes a)
     return tb_lanes_add_f(start, tb_lanes_mul_f(sum, rest));
 }
 
-static inline tb_lanes tb_lanes_atan2_f(tb_lanes y, tb_lanes x)
+static TB_SOFT_INLINE tb_lanes tb_lanes_atan2_f(tb_lanes y, tb_lanes x)
 {
     const tb_lanes up = tb_lanes_abs_f(y);
     const tb_lanes along = tb_lanes_abs_f(x);
@@ -459,25 +460,25 @@ static inline tb_lanes tb_lanes_atan2_f(tb_lanes y, tb_lanes x)
     return tb_lanes_xor(turned, tb_lanes_and(y, tb_lanes_bits(0x80000000u)));
 }
 
-static inline tb_lanes tb_lanes_atan_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_atan_f(tb_lanes a)
 {
     return tb_lanes_atan2_f(a, tb_lanes_number(1.0f));
 }
 
 /* The other short side of a triangle whose long side is 1. */
-static inline tb_lanes tb_lanes_other_side(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_other_side(tb_lanes a)
 {
     const tb_lanes one = tb_lanes_number(1.0f);
 
     return tb_lanes_sqrt_f(tb_lanes_mul_f(tb_lanes_sub_f(one, a), tb_lanes_add_f(one, a)));
 }
 
-static inline tb_lanes tb_lanes_asin_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_asin_f(tb_lanes a)
 {
     return tb_lanes_atan2_f(a, tb_lanes_other_side(a));
 }
 
-static inline tb_lanes tb_lanes_acos_f(tb_lanes a)
+static TB_SOFT_INLINE tb_lanes tb_lanes_acos_f(tb_lanes a)
 {
     return tb_lanes_atan2_f(tb_lanes_other_side(a), a);
 }
@@ -486,13 +487,13 @@ static inline tb_lanes tb_lanes_acos_f(tb_lanes a)
  * Arrays, each lane at an index of its own.
  * ------------------------------------------------------------------------- */
 
-static inline uint32_t tb_lane_within(uint32_t index, uint32_t count)
+static TB_SOFT_INLINE uint32_t tb_lane_within(uint32_t index, uint32_t count)
 {
     return index < count ? index : count - 1u;
 }
 
 /* Each lane of the element, of `count`, that its index names. */
-static inline tb_lanes tb_lanes_pick(const tb_lanes *from, uint32_t count, tb_lanes index)
+static TB_SOFT_INLINE tb_lanes tb_lanes_pick(const tb_lanes *from, uint32_t count, tb_lanes index)
 {
     uint32_t at[4] = {0};
     uint32_t picked[4] = {0};
@@ -508,8 +509,8 @@ static inline tb_lanes tb_lanes_pick(const tb_lanes *from, uint32_t count, tb_la
 }
 
 /* Set each lane of `mask` in the element that its index names. */
-static inline void tb_lanes_put(tb_lanes *to, uint32_t count, tb_lanes index, tb_lanes mask,
-                                tb_lanes value)
+static TB_SOFT_INLINE void tb_lanes_put(tb_lanes *to, uint32_t count, tb_lanes index, tb_lanes mask,
+                                        tb_lanes value)
 {
     const uint32_t set = tb_lanes_set(mask);
     uint32_t at[4] = {0};

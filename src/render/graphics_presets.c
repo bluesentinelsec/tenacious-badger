@@ -17,6 +17,13 @@ enum
 
 /* Bytes of a preset's value as a file writes it, its NUL included. */
 #define TB_PRESET_TEXT_CAPACITY 64u
+/* The smallest `graphics.lowest_render_scale` takes. */
+#define TB_PRESET_LEAST_SCALE 0.25
+
+/* A processor draws a frame many times slower than a GPU: its presets hold a third of
+ * their rates, and draw as small as half their least size to. */
+#define TB_PRESET_CPU_RATE_DIVISOR 3u
+#define TB_PRESET_CPU_SCALE 0.5
 
 /* Every group at one level. */
 #define TB_PRESET_ALL(level)                                                                       \
@@ -82,8 +89,11 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
 {
     TB_ASSERT(preset != NULL && engine != NULL && values != NULL);
     TB_ASSERT(preset->frame_rate > 0);
-    const double rate =
-        (double)tb_graphics_preset_frame_rate(preset->frame_rate, refresh_millihertz);
+    const bool on_cpu = device != NULL && device->backend == TB_RHI_BACKEND_SOFTWARE;
+    const uint32_t slower = preset->frame_rate / TB_PRESET_CPU_RATE_DIVISOR;
+    const uint32_t wanted = on_cpu ? (slower == 0 ? 1u : slower) : preset->frame_rate;
+    const double rate = (double)tb_graphics_preset_frame_rate(wanted, refresh_millihertz);
+    const double smallest = preset->lowest_render_scale * (on_cpu ? TB_PRESET_CPU_SCALE : 1.0);
     const tb_graphics_quality textures = preset->quality[TB_QUALITY_GROUP_TEXTURES];
     /* A frame of rays without hardware for them takes longer than any preset gives. */
     const bool traced = preset->ray_tracing && (device == NULL || !device->rays_in_shaders);
@@ -98,7 +108,7 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
         (tb_graphics_preset_value){engine->graphics.upscaler_mode, (double)preset->upscaler_mode};
     others[1] = (tb_graphics_preset_value){engine->graphics.dynamic_resolution, rate};
     others[2] = (tb_graphics_preset_value){engine->graphics.lowest_render_scale,
-                                           preset->lowest_render_scale};
+                                           fmax(smallest, TB_PRESET_LEAST_SCALE)};
     others[3] = (tb_graphics_preset_value){engine->display.frame_limit, rate};
     /* 2x at low to 16x at ultra, as the overall quality sets it. */
     others[4] =
@@ -139,6 +149,10 @@ void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_
 size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)
 {
     TB_ASSERT(info != NULL);
+    if (info->backend == TB_RHI_BACKEND_SOFTWARE)
+    {
+        return TB_GRAPHICS_PRESET_PERFORMANCE;
+    }
     if (info->software)
     {
         return TB_GRAPHICS_PRESET_COUNT;

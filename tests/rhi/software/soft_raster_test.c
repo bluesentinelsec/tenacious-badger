@@ -334,3 +334,78 @@ TB_TEST(soft_raster, many_triangles_are_drawn_in_their_order)
     tb_rhi_pipeline_destroy(e->device, pipeline);
     easel_close(e);
 }
+
+/* A draw that blends has under it what was drawn before, though an opaque triangle is
+ * shaded only where nothing opaque covers it, and one that discards leaves it. */
+TB_TEST(soft_raster, what_blends_and_what_discards_find_what_was_drawn_before)
+{
+    enum
+    {
+        LEFT = 0,
+        RIGHT = 6,
+        ADDED = 12,
+        GRAY = 18,
+        DISCARDED = 24,
+        LAST = 30,
+        CORNERS = 36
+    };
+    static const float one_red[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    static const float one_green[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    static const float one_blue[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    static const float gray[4] = {0.5f, 0.5f, 0.5f, 1.0f};
+    static const float four_blue[4] = {0.0f, 0.0f, 4.0f, 1.0f};
+    static const struct
+    {
+        int x, y;
+        float color[3];
+    } expected[] = {
+        {10, 10, {0.5f, 0.5f, 0.5f}}, {30, 10, {1.0f, 0.0f, 1.0f}}, {30, 80, {1.0f, 0.0f, 0.0f}},
+        {80, 10, {0.0f, 1.0f, 1.0f}}, {80, 80, {0.0f, 1.0f, 0.0f}}, {145, 10, {0.0f, 0.0f, 4.0f}},
+    };
+    easel *const e = easel_open();
+    easel_vertex corners[CORNERS] = {0};
+    tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
+    const tb_rhi_pipeline smooth = easel_pipeline(e, &desc);
+
+    desc.pixel = e->shaders[PS_FLAT];
+    const tb_rhi_pipeline flat = easel_pipeline(e, &desc);
+    desc.pixel = e->shaders[PS_DISCARD];
+    const tb_rhi_pipeline discards = easel_pipeline(e, &desc);
+    desc.pixel = e->shaders[PS_COLOR];
+    desc.blend[0] = (tb_rhi_blend){.enabled = true,
+                                   .color_source = TB_RHI_BLEND_ONE,
+                                   .color_dest = TB_RHI_BLEND_ONE,
+                                   .alpha_source = TB_RHI_BLEND_ONE,
+                                   .alpha_dest = TB_RHI_BLEND_ONE};
+    const tb_rhi_pipeline adds = easel_pipeline(e, &desc);
+    easel_rectangle(&corners[LEFT], 0, 0, 100, EASEL_HIGH, 0.5f, one_red);
+    easel_rectangle(&corners[RIGHT], 50, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, one_green);
+    easel_rectangle(&corners[ADDED], 0, 0, EASEL_WIDE, 50, 0.5f, one_blue);
+    easel_rectangle(&corners[GRAY], 0, 0, 20, EASEL_HIGH, 0.5f, gray);
+    /* Of no red, so that all of it is discarded. */
+    easel_rectangle(&corners[DISCARDED], 0, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, one_green);
+    easel_rectangle(&corners[LAST], 140, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, four_blue);
+    easel_set_vertices(e, corners, CORNERS);
+
+    easel_begin(e, -1.0f);
+    easel_draw(e, smooth, LEFT, 6);
+    easel_draw(e, flat, RIGHT, 6);
+    easel_draw(e, adds, ADDED, 6);
+    easel_draw(e, discards, GRAY, 12);
+    easel_draw(e, smooth, LAST, 6);
+    easel_finish(e);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(expected); index++)
+    {
+        const float *const pixel = e->pixels[expected[index].y][expected[index].x];
+        TB_TEST_CONTEXT("(%d, %d)", expected[index].x, expected[index].y);
+        for (size_t channel = 0; channel < 3; channel++)
+        {
+            TB_TEST_EXPECT_FLOAT_NEAR(pixel[channel], expected[index].color[channel], 1.0e-6f);
+        }
+    }
+    tb_rhi_pipeline_destroy(e->device, smooth);
+    tb_rhi_pipeline_destroy(e->device, flat);
+    tb_rhi_pipeline_destroy(e->device, discards);
+    tb_rhi_pipeline_destroy(e->device, adds);
+    easel_close(e);
+}

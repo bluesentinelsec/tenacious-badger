@@ -86,8 +86,8 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
     tb_settings_destroy(settings);
 }
 
-/* A device begins with a preset where its GPU is a Mac's or a processor's own, and
- * none where it is a card or no GPU at all. */
+/* A device begins with a preset where its GPU is a Mac's or a processor's own, or it is
+ * the software renderer, and none where it is a card or the system's imitation of one. */
 TB_TEST(graphics_presets, a_device_begins_with_what_its_gpu_can_hold)
 {
     TB_TEST_EXPECT_UINT(
@@ -100,6 +100,38 @@ TB_TEST(graphics_presets, a_device_begins_with_what_its_gpu_can_hold)
     TB_TEST_EXPECT_UINT(
         tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true, .software = true}),
         ==, TB_GRAPHICS_PRESET_COUNT);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){
+                            .backend = TB_RHI_BACKEND_SOFTWARE, .software = true}),
+                        ==, TB_GRAPHICS_PRESET_PERFORMANCE);
+}
+
+/* The software renderer is asked for a third of each preset's frames, and may draw the
+ * scene smaller for them, though never smaller than the renderer draws one. */
+TB_TEST(graphics_presets, a_processor_is_asked_for_fewer_and_smaller_frames)
+{
+    const tb_rhi_device_info processor = {.backend = TB_RHI_BACKEND_SOFTWARE, .software = true};
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    for (size_t index = 0; index < TB_GRAPHICS_PRESET_COUNT; index++)
+    {
+        const tb_graphics_preset *const preset = &tb_graphics_presets(NULL)[index];
+        TB_TEST_CONTEXT("preset %s", preset->name);
+        tb_graphics_preset_apply(preset, &engine, &processor, 0);
+        TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==,
+                           (int64_t)(preset->frame_rate / 3u));
+        TB_TEST_EXPECT_INT(tb_setting_integer(engine.graphics.dynamic_resolution), ==,
+                           (int64_t)(preset->frame_rate / 3u));
+        TB_TEST_EXPECT_FLOAT(tb_setting_number(engine.graphics.lowest_render_scale), <,
+                             preset->lowest_render_scale);
+        TB_TEST_EXPECT_FLOAT(tb_setting_number(engine.graphics.lowest_render_scale), >=, 0.25);
+        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(tb_graphics_presets(NULL),
+                                                       TB_GRAPHICS_PRESET_COUNT, &engine,
+                                                       &processor, 0),
+                            ==, index);
+    }
+    tb_settings_destroy(settings);
 }
 
 /* A preset's rays are for a GPU with hardware for them, and one without draws the rest
