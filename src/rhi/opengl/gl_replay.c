@@ -191,7 +191,7 @@ static uint32_t draw_index(const replay *r, const gl_draw_state *s, const gl_bin
             available = range.buffer->size - range.offset;
         }
     }
-    if ((uint64_t)binding->offset + sizeof(index) <= available)
+    if (bytes && (uint64_t)binding->offset + sizeof(index) <= available)
     {
         memcpy(&index, bytes + binding->offset, sizeof(index));
     }
