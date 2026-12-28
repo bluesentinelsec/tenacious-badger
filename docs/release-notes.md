@@ -1602,3 +1602,6 @@ them, until its user chooses. A game does with `tb_app_desc::device_preset`, or 
 `tb_graphics_preset_for_device()` and `tb_graphics_preset_begin()`
 ([presets](settings.md#graphics)). `tb_rhi_device_info` says whether a GPU is
 `integrated`.
+
+Vulkan shows high dynamic range, on Windows and Linux, the Steam Deck included, where
+the display is in such a mode ([high dynamic range](renderer.md#high-dynamic-range)).

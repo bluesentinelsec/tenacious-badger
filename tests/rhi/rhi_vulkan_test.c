@@ -8,6 +8,7 @@
  * back and checks them; each skips where the machine has no Vulkan device
  * the backend can run on, saying why. */
 #include "badger/arena.h"
+#include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/log.h"
 #include "badger/rhi.h"
@@ -1429,39 +1430,14 @@ TB_TEST(rhi_vulkan, the_intrinsics_shader_makes_pipelines)
     close_vulkan(&opened);
 }
 
-/* Present on one window system's window; false where Vulkan cannot. */
-static bool present_on(tb_window_system *system)
+/* Clear and present a chain's images, through changes of its vsync, its size, the
+ * window's size and the device. */
+static void present_rounds(tb_window_system *system, tb_window *window, tb_rhi_device *device,
+                           tb_rhi_swap_chain *chain)
 {
     static const float colors[3][4] = {{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}};
-    tb_window *window = NULL;
-    tb_rhi_device *device = NULL;
-    tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(system,
-                         &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
-                         &window, NULL),
-        ==, TB_WINDOW_OK);
-    tb_log *const log = tb_log_get("test.vulkan");
-    const tb_rhi_device_options options = {
-        .backend = TB_RHI_BACKEND_VULKAN, .validation = true, .log = log};
-    if (tb_rhi_device_create_for_window(window, &options, &device, &error) != TB_RHI_OK)
-    {
-        (void)tb_log_shutdown();
-        tb_window_destroy(window);
-        return false;
-    }
-    const tb_rhi_result made = tb_rhi_swap_chain_create(
-        device, window, &(tb_rhi_swap_chain_desc){.vsync = true}, &chain, &error);
-    if (made == TB_RHI_UNAVAILABLE)
-    {
-        tb_rhi_device_destroy(device);
-        (void)tb_log_shutdown();
-        tb_window_destroy(window);
-        return false;
-    }
-    TB_TEST_CONTEXT("%s", error.message);
-    TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
+
     for (uint32_t round = 0; round < 4; round++)
     {
         for (uint32_t frame = 0; frame < 3; frame++)
@@ -1507,6 +1483,73 @@ static bool present_on(tb_window_system *system)
         }
     }
     TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(device), ==, TB_RHI_OK);
+}
+
+/* What is told of the display holds: where it is in an HDR mode, frames are presented
+ * in HDR10; and where they cannot be, a chain is refused with a reason. True where
+ * they were. */
+static bool present_hdr10(tb_window_system *system, tb_window *window, tb_rhi_device *device)
+{
+    tb_rhi_display display = {0};
+    tb_rhi_swap_chain *chain = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+
+    TB_TEST_REQUIRE(tb_rhi_display_of(device, window, &display));
+    TB_TEST_EXPECT(display.hdr || (display.peak == 0.0f && display.sdr_white == 0.0f));
+    const tb_rhi_result made = tb_rhi_swap_chain_create(
+        device, window,
+        &(tb_rhi_swap_chain_desc){.vsync = true, .color_space = TB_RHI_COLOR_SPACE_HDR10}, &chain,
+        &error);
+    TB_TEST_CONTEXT("%s", error.message);
+    if (made != TB_RHI_OK)
+    {
+        TB_TEST_EXPECT(!display.hdr);
+        TB_TEST_EXPECT_UINT(made, ==, TB_RHI_UNAVAILABLE);
+        TB_TEST_EXPECT(error.message[0] != '\0');
+        return false;
+    }
+    present_rounds(system, window, device, chain);
+    /* The same is told while a chain has the window. */
+    tb_rhi_display again = {0};
+    TB_TEST_EXPECT(tb_rhi_display_of(device, window, &again));
+    TB_TEST_EXPECT(again.hdr == display.hdr);
+    tb_rhi_swap_chain_destroy(chain);
+    return true;
+}
+
+/* Present on one window system's window; false where Vulkan cannot. */
+static bool present_on(tb_window_system *system)
+{
+    tb_window *window = NULL;
+    tb_rhi_device *device = NULL;
+    tb_rhi_swap_chain *chain = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system,
+                         &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
+                         &window, NULL),
+        ==, TB_WINDOW_OK);
+    tb_log *const log = tb_log_get("test.vulkan");
+    const tb_rhi_device_options options = {
+        .backend = TB_RHI_BACKEND_VULKAN, .validation = true, .log = log};
+    if (tb_rhi_device_create_for_window(window, &options, &device, &error) != TB_RHI_OK)
+    {
+        (void)tb_log_shutdown();
+        tb_window_destroy(window);
+        return false;
+    }
+    const tb_rhi_result made = tb_rhi_swap_chain_create(
+        device, window, &(tb_rhi_swap_chain_desc){.vsync = true}, &chain, &error);
+    if (made == TB_RHI_UNAVAILABLE)
+    {
+        tb_rhi_device_destroy(device);
+        (void)tb_log_shutdown();
+        tb_window_destroy(window);
+        return false;
+    }
+    TB_TEST_CONTEXT("%s", error.message);
+    TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
+    present_rounds(system, window, device, chain);
     tb_rhi_swap_chain_destroy(chain);
     chain = NULL;
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, window,
@@ -1514,6 +1557,8 @@ static bool present_on(tb_window_system *system)
                                                   &error),
                          ==, TB_RHI_OK);
     tb_rhi_swap_chain_destroy(chain);
+    (void)tb_fmt_print("HDR10 presented: %s\n",
+                       present_hdr10(system, window, device) ? "yes" : "no");
     tb_rhi_device_destroy(device);
     (void)tb_log_shutdown();
     tb_window_destroy(window);
@@ -1523,7 +1568,7 @@ static bool present_on(tb_window_system *system)
 /* A device made for a window presents to it, on each window system that
  * opens here: a swap chain clears and presents its images, which it turns
  * through, with and without vsync, resizes to the window and to a size of
- * its own, and is made again. */
+ * its own, and is made again; and in HDR10 too, where the display shows it. */
 TB_TEST(rhi_vulkan, a_swap_chain_presents)
 {
     const tb_window_backend backends[] = {TB_WINDOW_BACKEND_WIN32, TB_WINDOW_BACKEND_WAYLAND,

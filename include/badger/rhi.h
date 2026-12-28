@@ -1071,7 +1071,7 @@ TB_API void tb_rhi_pipeline_destroy(tb_rhi_device *device, tb_rhi_pipeline pipel
  * @brief What the display that shows most of a window can show: whether to make
  * its swap chain in #TB_RHI_COLOR_SPACE_HDR10, and how bright. Cheap enough to
  * ask each frame: the system is asked again only once the window moved to
- * another display or a display changed.
+ * another display or a display changed, or, on Vulkan, once a second.
  * @param device Required non-null.
  * @param window Required non-null.
  * @param[out] display Required non-null; receives it, all zero where the backend cannot tell.
