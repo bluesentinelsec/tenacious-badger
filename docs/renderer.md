@@ -1131,6 +1131,13 @@ program that makes its own renderer adds it with
   as the rendered frame is drawn, and the wait while the generated one is shown
   first comes on top of it.
 
+### On a Mac
+
+There is none. Apple's own (`MTLFXFrameInterpolator`, macOS 26) takes 11 to 13 ms of an
+M1 Max's time for a frame of 4K, over a third of one at 30 a second, and 3.7 ms at 1080p.
+The performance preset draws 60 real frames in 4K there, which answer the player sooner.
+It is for a faster GPU (#882).
+
 ## High dynamic range
 
 On a display in its HDR mode, frames can be shown in high dynamic range: lamps,
