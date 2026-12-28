@@ -595,6 +595,8 @@ set_source_files_properties(${TB_SOFT_SOURCES} ${TB_SOFT_TEST_SOURCES}
 # The engine has a table of the same name.
 set_source_files_properties(${tb_soft_test_shaders} rhi/software/soft_shader_test.c
     PROPERTIES COMPILE_DEFINITIONS "tb_soft_shaders=tb_soft_test_shaders")
+set_source_files_properties(${TB_SOFT_SHADERS} ${tb_soft_test_shaders}
+    PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_INTERNAL_TEST_CASE_SOURCES
     builder/build_icon_test.c
     builder/build_target_test.c

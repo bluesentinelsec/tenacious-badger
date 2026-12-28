@@ -75,14 +75,20 @@ static void run(const tb_soft_shader *shader, quad *q)
 }
 
 /* Compare a quad's color with four lanes of red, green, blue and alpha. */
-static void expect(const quad *q, float wanted[4][4], double apart)
+/* What each lane of four parts is to be. */
+typedef struct colors
+{
+    float of[4][4];
+} colors;
+
+static void expect(const quad *q, const colors *wanted, double apart)
 {
     for (int part = 0; part < 4; part++)
     {
         for (int lane = 0; lane < 4; lane++)
         {
             TB_TEST_CONTEXT("component %d of lane %d", part, lane);
-            TB_TEST_EXPECT_FLOAT_NEAR((double)q->out[part][lane], (double)wanted[part][lane],
+            TB_TEST_EXPECT_FLOAT_NEAR((double)q->out[part][lane], (double)wanted->of[part][lane],
                                       apart);
         }
     }
@@ -90,31 +96,31 @@ static void expect(const quad *q, float wanted[4][4], double apart)
 
 TB_TEST(soft_shader, lanes_part_at_branches_and_loops)
 {
-    float wanted[4][4] = {{100.0f, -1.0f, 1.0f, 11.0f},
-                          {200.0f, 0.0f, 5.0f, 0.0f},
-                          {300.0f, 1.0f, 1.0f, 3.0f},
-                          {400.0f, 0.0f, 3.0f, 8.0f}};
+    colors wanted = {{{100.0f, -1.0f, 1.0f, 11.0f},
+                      {200.0f, 0.0f, 5.0f, 0.0f},
+                      {300.0f, 1.0f, 1.0f, 3.0f},
+                      {400.0f, 0.0f, 3.0f, 8.0f}}};
     quad q = make_quad();
 
     run(&tb_soft_shader_SoftTest_ControlPS, &q);
-    expect(&q, wanted, 0.0);
+    expect(&q, &wanted, 0.0);
 }
 
 TB_TEST(soft_shader, functions_structures_and_arrays_keep_lanes_apart)
 {
-    float wanted[4][4] = {{0.5f, 2.25f, 0.125f, 4.125f},
-                          {6.0f, 12.0f, 18.0f, 24.0f},
-                          {0.0f, 2.25f, 3.5f, 4.75f},
-                          {2.0f, 3.0f, 30.0f, 40.0f}};
+    colors wanted = {{{0.5f, 2.25f, 0.125f, 4.125f},
+                      {6.0f, 12.0f, 18.0f, 24.0f},
+                      {0.0f, 2.25f, 3.5f, 4.75f},
+                      {2.0f, 3.0f, 30.0f, 40.0f}}};
     quad q = make_quad();
 
     run(&tb_soft_shader_SoftTest_ValuesPS, &q);
-    expect(&q, wanted, 1.0e-6);
+    expect(&q, &wanted, 1.0e-6);
 }
 
 TB_TEST(soft_shader, matrices_are_read_by_columns_or_rows)
 {
-    float wanted[4][4] = {{0.0f}};
+    colors wanted = {{{0.0f}}};
     quad q = make_quad();
 
     for (int index = 0; index < 16; index++)
@@ -128,22 +134,22 @@ TB_TEST(soft_shader, matrices_are_read_by_columns_or_rows)
         {
             for (int with = 0; with < 4; with++)
             {
-                wanted[part][lane] += q.block.matrix[with * 4 + part] * q.a[with][lane];
-                wanted[part][lane] += q.block.rows[with * 4 + part] * q.a[with][lane] * 100.0f;
+                wanted.of[part][lane] += q.block.matrix[with * 4 + part] * q.a[with][lane];
+                wanted.of[part][lane] += q.block.rows[with * 4 + part] * q.a[with][lane] * 100.0f;
             }
-            wanted[part][lane] += part < 3 ? q.block.matrix[part] * 10000.0f : 0.0f;
+            wanted.of[part][lane] += part < 3 ? q.block.matrix[part] * 10000.0f : 0.0f;
         }
     }
     run(&tb_soft_shader_SoftTest_MatricesPS, &q);
-    expect(&q, wanted, 0.01);
+    expect(&q, &wanted, 0.01);
 }
 
 TB_TEST(soft_shader, integers_are_signed_where_hlsl_says)
 {
-    float wanted[4][4] = {{-3.0f, -3.0f, 14.0f, -536870912.0f},
-                          {-1.0f, 1.0f, 2.0f, 0.0f},
-                          {14996.0f, 3.0f, 50.0f, -1073733824.0f},
-                          {130.0f, 103.0f, 3.0f, 201.0f}};
+    colors wanted = {{{-3.0f, -3.0f, 14.0f, -536870912.0f},
+                      {-1.0f, 1.0f, 2.0f, 0.0f},
+                      {14996.0f, 3.0f, 50.0f, -1073733824.0f},
+                      {130.0f, 103.0f, 3.0f, 201.0f}}};
     static const uint32_t left[4] = {0xfffffff9u, 7u, 100u, 0x80000000u};
     static const uint32_t right[4] = {2u, 0xfffffffeu, 7u, 4u};
     quad q = make_quad();
@@ -151,12 +157,12 @@ TB_TEST(soft_shader, integers_are_signed_where_hlsl_says)
     memcpy(q.b[0], left, sizeof(left));
     memcpy(q.b[1], right, sizeof(right));
     run(&tb_soft_shader_SoftTest_IntegersPS, &q);
-    expect(&q, wanted, 0.0);
+    expect(&q, &wanted, 0.0);
 }
 
 TB_TEST(soft_shader, intrinsics_are_hlsls)
 {
-    float wanted[4][4] = {{0.0f}};
+    colors wanted = {{{0.0f}}};
     quad q = make_quad();
 
     for (int lane = 0; lane < 4; lane++)
@@ -166,21 +172,21 @@ TB_TEST(soft_shader, intrinsics_are_hlsls)
         const float z = q.a[2][lane];
         const float along = x / 4.0f;
         const float sign = y > 2.0f ? 1.0f : -1.0f;
-        wanted[0][lane] = x * x - y * y + z * z;
-        wanted[1][lane] = 10.0f * x - z;
-        wanted[2][lane] = along * along * (3.0f - 2.0f * along) + (x >= 2.0f ? 1.0f : 0.0f);
-        wanted[3][lane] = 1.0f + 2.0f * along + sign + (z - floorf(z));
+        wanted.of[0][lane] = x * x - y * y + z * z;
+        wanted.of[1][lane] = 10.0f * x - z;
+        wanted.of[2][lane] = along * along * (3.0f - 2.0f * along) + (x >= 2.0f ? 1.0f : 0.0f);
+        wanted.of[3][lane] = 1.0f + 2.0f * along + sign + (z - floorf(z));
     }
     run(&tb_soft_shader_SoftTest_IntrinsicsPS, &q);
-    expect(&q, wanted, 1.0e-5);
+    expect(&q, &wanted, 1.0e-5);
 }
 
 TB_TEST(soft_shader, constants_are_read_at_an_index_of_each_lane)
 {
-    float wanted[4][4] = {{7.0f, 27.0f, 47.0f, 27.0f},
-                          {10.0f, 40.0f, 70.0f, 40.0f},
-                          {15.0f, 55.0f, 95.0f, 55.0f},
-                          {22.0f, 72.0f, 122.0f, 72.0f}};
+    colors wanted = {{{7.0f, 27.0f, 47.0f, 27.0f},
+                      {10.0f, 40.0f, 70.0f, 40.0f},
+                      {15.0f, 55.0f, 95.0f, 55.0f},
+                      {22.0f, 72.0f, 122.0f, 72.0f}}};
     quad q = make_quad();
 
     for (int row = 0; row < 4; row++)
@@ -193,7 +199,7 @@ TB_TEST(soft_shader, constants_are_read_at_an_index_of_each_lane)
     }
     q.push.counts[1] = 7u;
     run(&tb_soft_shader_SoftTest_ConstantsPS, &q);
-    expect(&q, wanted, 0.0);
+    expect(&q, &wanted, 0.0);
     /* A buffer too small gives zeros, never what is past it. */
     q.context.constants[1] = NULL;
     TB_TEST_EXPECT_UINT(tb_soft_word(&q.context, 2, 0), ==, 0u);
@@ -217,14 +223,14 @@ TB_TEST(soft_shader, discarded_lanes_are_given_after_the_color)
 
 TB_TEST(soft_shader, steps_are_between_a_quads_pixels)
 {
-    float wanted[4][4] = {
-        {1.0f, 1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f, 2.0f}, {5.0f, 9.0f, 9.0f, 13.0f}, {0.0f}};
+    colors wanted = {
+        {{1.0f, 1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f, 2.0f}, {5.0f, 9.0f, 9.0f, 13.0f}, {0.0f}}};
     static const float squares[4] = {0.0f, 1.0f, 4.0f, 9.0f};
     quad q = make_quad();
 
     memcpy(q.a[1], squares, sizeof(squares));
     run(&tb_soft_shader_SoftTest_StepsPS, &q);
-    expect(&q, wanted, 0.0);
+    expect(&q, &wanted, 0.0);
 }
 
 TB_TEST(soft_shader, a_vertex_shader_says_what_it_takes_and_gives)
@@ -299,16 +305,16 @@ TB_TEST(soft_shader, a_texture_is_filtered_and_addressed)
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_SampleLevelPS;
     static const float u[4] = {0.25f, 0.5f, 0.75f, 1.0f};
     static const float v[4] = {0.25f, 0.25f, 0.75f, 0.5f};
-    static const float clamped[4][4] = {
-        {0.0f, 0.5f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 0.5f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+    static const colors clamped = {
+        {{0.0f, 0.5f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 0.5f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}};
     /* At the right edge a tiled texture is half its first column. */
-    static const float tiled[4][4] = {
-        {0.0f, 0.5f, 1.0f, 0.5f}, {0.0f, 0.0f, 1.0f, 0.5f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
-    static const float nearest[4][4] = {
-        {0.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+    static const colors tiled = {
+        {{0.0f, 0.5f, 1.0f, 0.5f}, {0.0f, 0.0f, 1.0f, 0.5f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}};
+    static const colors nearest = {
+        {{0.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}, {0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}}};
     /* And one with a border is half transparent. */
-    static const float bordered[4][4] = {
-        {0.0f, 0.5f, 1.0f, 0.5f}, {0.0f, 0.0f, 1.0f, 0.25f}, {0.0f}, {1.0f, 1.0f, 1.0f, 0.5f}};
+    static const colors bordered = {
+        {{0.0f, 0.5f, 1.0f, 0.5f}, {0.0f, 0.0f, 1.0f, 0.25f}, {0.0f}, {1.0f, 1.0f, 1.0f, 0.5f}}};
     tb_rhi_sampler_desc sampler = {.address_u = TB_RHI_ADDRESS_CLAMP,
                                    .address_v = TB_RHI_ADDRESS_CLAMP};
     quad q = make_quad();
@@ -317,28 +323,28 @@ TB_TEST(soft_shader, a_texture_is_filtered_and_addressed)
     memcpy(q.a[1], v, sizeof(v));
     bind(shader, &q, &four_texture, &sampler, NULL, 0);
     run(shader, &q);
-    expect(&q, clamped, 1.0e-6);
+    expect(&q, &clamped, 1.0e-6);
     sampler.address_u = TB_RHI_ADDRESS_MIRROR;
     run(shader, &q);
-    expect(&q, clamped, 1.0e-6);
+    expect(&q, &clamped, 1.0e-6);
     sampler.address_u = TB_RHI_ADDRESS_REPEAT;
     run(shader, &q);
-    expect(&q, tiled, 1.0e-6);
+    expect(&q, &tiled, 1.0e-6);
     sampler.address_u = TB_RHI_ADDRESS_BORDER;
     sampler.address_v = TB_RHI_ADDRESS_BORDER;
     run(shader, &q);
-    expect(&q, bordered, 1.0e-6);
+    expect(&q, &bordered, 1.0e-6);
     sampler.address_u = TB_RHI_ADDRESS_CLAMP;
     sampler.address_v = TB_RHI_ADDRESS_CLAMP;
     sampler.min_filter = TB_RHI_FILTER_NEAREST;
     sampler.mag_filter = TB_RHI_FILTER_NEAREST;
     run(shader, &q);
-    expect(&q, nearest, 1.0e-6);
+    expect(&q, &nearest, 1.0e-6);
 }
 
 TB_TEST(soft_shader, a_missing_texture_or_sampler_reads_as_zeros)
 {
-    static const float zeros[4][4] = {{0.0f}};
+    static const colors zeros = {{{0.0f}}};
     const tb_soft_shader *const shaders[] = {&tb_soft_shader_SoftTest_SamplePS,
                                              &tb_soft_shader_SoftTest_SampleLevelPS,
                                              &tb_soft_shader_SoftTest_CubePS};
@@ -348,11 +354,11 @@ TB_TEST(soft_shader, a_missing_texture_or_sampler_reads_as_zeros)
     {
         quad q = make_quad();
         run(shaders[index], &q);
-        expect(&q, zeros, 0.0);
+        expect(&q, &zeros, 0.0);
         /* A texture that is no cube, sampled as one, is none either. */
         bind(shaders[index], &q, index == 2 ? &four_texture : NULL, &sampler, NULL, 0);
         run(shaders[index], &q);
-        expect(&q, zeros, 0.0);
+        expect(&q, &zeros, 0.0);
     }
 }
 
@@ -452,10 +458,10 @@ TB_TEST(soft_shader, loads_outside_give_zeros)
     static const uint32_t offsets[4] = {0u, 8u, 16u, 400u};
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_LoadPS;
     /* The texel, then the words from each lane's offset. */
-    float wanted[4][4] = {{2.0f, 3.0f, 5.0f, 0.0f},
-                          {2.0f, 4.0f, 6.0f, 0.0f},
-                          {3.0f, 5.0f, 0.0f, 0.0f},
-                          {5.0f, 6.0f, 0.0f, 0.0f}};
+    colors wanted = {{{2.0f, 3.0f, 5.0f, 0.0f},
+                      {2.0f, 4.0f, 6.0f, 0.0f},
+                      {3.0f, 5.0f, 0.0f, 0.0f},
+                      {5.0f, 6.0f, 0.0f, 0.0f}}};
     quad q = make_quad();
 
     memcpy(q.b[0], columns, sizeof(columns));
@@ -464,7 +470,7 @@ TB_TEST(soft_shader, loads_outside_give_zeros)
     memcpy(q.b[3], offsets, sizeof(offsets));
     bind(shader, &q, &four_texture, NULL, words, sizeof(words));
     run(shader, &q);
-    expect(&q, wanted, 1.0e-6);
+    expect(&q, &wanted, 1.0e-6);
 }
 
 TB_TEST(soft_shader, a_cube_is_read_on_the_face_a_direction_meets)

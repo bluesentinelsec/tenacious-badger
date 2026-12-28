@@ -70,6 +70,7 @@ endif()
 # every platform. Its shaders are C that badger-shaderc wrote from the engine's
 # (docs/shaders.md, Compiling for the software renderer).
 file(GLOB TB_SOFT_SHADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/software/shaders/*.c")
+set(TB_SOFT_SHADERS ${TB_SOFT_SHADERS} CACHE INTERNAL "Software renderer sources a tool wrote")
 set(TB_SOFT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/software/soft_texture.c" ${TB_SOFT_SHADERS}
     CACHE INTERNAL "Software renderer sources")
 set(TB_SOFT_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/software"
@@ -78,6 +79,18 @@ set(TB_SOFT_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/software"
 list(APPEND TB_RHI_SOURCES ${TB_SOFT_SOURCES})
 set_source_files_properties(${TB_SOFT_SOURCES} TARGET_DIRECTORY badger badger_static
     PROPERTIES INCLUDE_DIRECTORIES "${TB_SOFT_INCLUDE_DIRECTORIES}")
+# What a tool wrote is not analyzed, as the embedded fonts are not: a finding there is
+# the tool's. A shader is one long function, whose values fill more of the stack than
+# the analyzer lets a function use.
+if(TB_ENABLE_STATIC_ANALYSIS AND MSVC)
+    set(TB_NOT_ANALYZED "/analyze-" CACHE INTERNAL "Options that leave a source unanalyzed")
+elseif(TB_ENABLE_STATIC_ANALYSIS AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    set(TB_NOT_ANALYZED "-fno-analyzer" CACHE INTERNAL "Options that leave a source unanalyzed")
+else()
+    set(TB_NOT_ANALYZED "" CACHE INTERNAL "Options that leave a source unanalyzed")
+endif()
+set_source_files_properties(${TB_SOFT_SHADERS} TARGET_DIRECTORY badger badger_static
+    PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_RHI_SOURCES ${TB_RHI_SOURCES} CACHE INTERNAL "Render hardware interface sources")
 target_sources(badger PRIVATE ${TB_RHI_SOURCES})
 target_sources(badger_static PRIVATE ${TB_RHI_SOURCES})
