@@ -14,6 +14,7 @@
 #include "badger/light.h"
 #include "badger/list.h"
 #include "badger/material.h"
+#include "badger/picture.h"
 #include "badger/render_graph.h"
 #include "badger/renderer.h"
 #include "badger/sky.h"
@@ -326,6 +327,9 @@ struct tb_renderer
     uint32_t exposure_written; /* the one the next frame writes */
     bool exposure_follows;     /* the other holds the last frame's */
     uint64_t exposure_metered; /* when, by tb_platform_clock_nanoseconds() */
+    tb_picture picture;
+    tb_rhi_pipeline bloom_down_pipeline;
+    tb_rhi_pipeline bloom_up_pipeline;
     tb_rhi_pipeline sky_filter_pipeline;
     tb_rhi_texture sky_light; /* the sky's cube map, filtered; none until there is one */
     tb_rhi_state sky_light_state;
@@ -923,7 +927,7 @@ void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *lis
  * when its size is not the rectangle's, exposed by the stops in a texture too, by its
  * bindless index, or NULL for none. */
 void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene,
-                                const uint32_t *stops);
+                                const uint32_t *stops, const uint32_t *bloom);
 
 /* What the scene's color is multiplied by before the tone map's curve: the caller's
  * stops, without those an automatic exposure finds. */
@@ -956,6 +960,50 @@ void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *r
 /* The device lost its textures' contents, or, where they are not kept, was replaced
  * by another, which has none: find the exposure from nothing. */
 void tb_renderer_exposure_forget(tb_renderer *renderer, bool textures_kept);
+
+/* The most levels of bloom: enough to spread light across a 4K picture. */
+#define TB_BLOOM_LEVELS 8u
+
+typedef struct tb_bloom_size
+{
+    uint32_t width;
+    uint32_t height;
+} tb_bloom_size;
+
+/* The sizes of the levels of bloom for a scene shown at a size, the finest first:
+ * how many there are, none for one too small to need any. */
+uint32_t tb_bloom_levels(uint32_t width, uint32_t height, tb_bloom_size sizes[TB_BLOOM_LEVELS]);
+
+struct tb_bloom_recording;
+
+/* A pass of bloom: the level it draws. */
+typedef struct tb_bloom_step
+{
+    struct tb_bloom_recording *recording;
+    uint32_t level;
+} tb_bloom_step;
+
+/* The bloom of a frame being recorded (bloom.c). */
+typedef struct tb_bloom_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture scene; /* what the output transform reads */
+    tb_render_graph_texture levels[TB_BLOOM_LEVELS];
+    tb_bloom_size sizes[TB_BLOOM_LEVELS];
+    tb_bloom_step down[TB_BLOOM_LEVELS];
+    tb_bloom_step up[TB_BLOOM_LEVELS];
+    tb_render_graph_texture output; /* the spread light; no id for none */
+} tb_bloom_recording;
+
+/* Whether the picture asks for bloom and the quality lets it. */
+bool tb_renderer_blooms(const tb_renderer *renderer);
+
+/* Add the passes that spread the light of a recording of the scene alone, where the
+ * frame has bloom. */
+void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recording);
+
+tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_bloom_destroy(tb_renderer *renderer);
 
 /* The i-th point of Halton's sequence of a base: the radical inverse of i,
  * from 0 to below 1 (temporal.c). */

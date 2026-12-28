@@ -467,6 +467,8 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
                          tb_engine_motion_blur, 0);
     engine->graphics.depth_of_field = tb_engine_boolean(
         settings, "graphics.depth_of_field", "Blur what is out of focus, as a camera does.", true);
+    engine->graphics.bloom = tb_engine_boolean(settings, "graphics.bloom",
+                                               "Let what is bright glow, as through a lens.", true);
     engine->graphics.chromatic_aberration =
         tb_engine_boolean(settings, "graphics.chromatic_aberration",
                           "Fringe colors at the edges of the picture, as a lens does.", true);

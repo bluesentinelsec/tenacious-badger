@@ -194,6 +194,8 @@ typedef struct tb_renderer_quality
      * temporal anti-aliasing or an upscaler softened, and nothing that
      * neither drew. */
     float sharpening;
+    /** Let the picture have the bloom it is given (tb_picture::bloom). */
+    bool bloom;
     /** The lights shaded a frame at most, from 1: the directional lights
      * first, then the nearest to the camera. */
     uint32_t max_lights;
@@ -260,6 +262,7 @@ typedef struct tb_renderer_quality
     {.render_scale = 1.0f,                                                                         \
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
+     .bloom = true,                                                                                \
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
      .reflection_steps = 24u,                                                                      \

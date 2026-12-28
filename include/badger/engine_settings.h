@@ -174,6 +174,7 @@ typedef struct tb_engine_settings
         tb_setting *field_of_view;         /**< Horizontal, in degrees, at 16:9. */
         tb_setting *motion_blur;           /**< off, low, medium or high. */
         tb_setting *depth_of_field;        /**< Blur out of focus. */
+        tb_setting *bloom;                 /**< The glow about what is bright. */
         tb_setting *chromatic_aberration;  /**< Fringe colors at the edges. */
         tb_setting *film_grain;            /**< 0 to 1, 1 as the game was made. */
     } graphics;

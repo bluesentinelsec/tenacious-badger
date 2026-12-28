@@ -343,6 +343,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | the renderer, to come |
 | `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `off` | the renderer, to come |
 | `graphics.depth_of_field` | boolean | `true` | the renderer, to come |
+| `graphics.bloom` | boolean | `true` | [the renderer](renderer.md#bloom): whether a scene may have the bloom its game gives it |
 | `graphics.chromatic_aberration` | boolean | `true` | the renderer, to come |
 | `graphics.film_grain` | number, 0 to 1 | `1.0`, as the game was made | the renderer, to come |
 

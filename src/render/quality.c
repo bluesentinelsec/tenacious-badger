@@ -149,6 +149,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     /* The low profile's devices could draw it, and not in time. */
     quality.occlusion_slices =
         capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.occlusion_slices : 0u;
+    quality.bloom = quality.bloom && capabilities->profile == TB_RENDERER_PROFILE_FULL;
     quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
     quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
     quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
@@ -320,6 +321,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
      * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
+    quality->bloom = tb_setting_boolean(engine->graphics.bloom);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
     if (upscaler != TB_QUALITY_UPSCALER_NATIVE && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
     {

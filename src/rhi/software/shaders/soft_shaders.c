@@ -5,6 +5,8 @@
 const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT] = {
     &tb_soft_shader_AmbientOcclusion_MainVS,
     &tb_soft_shader_AmbientOcclusion_MainPS,
+    &tb_soft_shader_BloomDown_MainPS,
+    &tb_soft_shader_BloomUp_MainPS,
     &tb_soft_shader_Canvas_MainVS,
     &tb_soft_shader_Canvas_MainPS,
     &tb_soft_shader_Canvas_OpacityPS,

@@ -1675,6 +1675,11 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+What is bright glows: `tb_renderer_set_picture()` in `badger/picture.h` gives a scene bloom,
+as much and as wide as it asks for, on every backend, and `graphics.bloom` lets a player
+turn it off ([bloom](renderer.md#bloom)). `tb_renderer_quality` has a member `bloom` for it:
+a quality written out without `TB_RENDERER_QUALITY_INIT` has none.
+
 A window shows an image that the processor drew, with no graphics API:
 `tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
 macOS.

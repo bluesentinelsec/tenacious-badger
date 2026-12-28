@@ -590,6 +590,31 @@ does not darken the room around it.
 The canvas and the debug lines are not exposed. `tb_renderer_display_clear()` knows
 the stops that were set, and not those that were found.
 
+### Bloom
+
+A lens spreads a small share of every light over the picture, which shows as a glow about
+what is much brighter than its surroundings. `tb_renderer_set_picture()`
+(`badger/picture.h`) says how much, and how widely:
+
+```c
+tb_picture picture = TB_PICTURE_INIT;
+picture.bloom = 0.05f;      /* the share spread; 0, as a renderer begins, is none */
+picture.bloom_width = 0.8f; /* from close about the light to across the picture */
+tb_renderer_set_picture(renderer, &picture);
+```
+
+No brightness is chosen over which things glow, and no light is added: what surrounds a
+lamp gains what the lamp gives up, so an evenly lit scene looks the same with it. A
+surface glows by how far past white it is, which an emissive factor over 1 makes it.
+
+The scene is taken after anti-aliasing and upscaling, before the output transform. It is
+drawn into up to eight levels, each half the size of the one before, by 13 places a
+pixel, and the levels are blended back from the smallest up, by a tent of nine (Jimenez
+2014). In the first level a bright pixel counts for less than its neighbors, so that a
+lone glint does not flicker. It needs no compute shaders. The picture is the game's; a
+player turns bloom off with `graphics.bloom`, which is `tb_renderer_quality::bloom`, and
+the low profile leaves it out.
+
 ### Ray tracing
 
 The hybrid lighting mode draws the G-buffer as the raster mode does, and
@@ -749,7 +774,8 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 16 by 16) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |
 | `exposure` | the stops to show it at (`R16_FLOAT`, 1 by 1), kept for the next frame | the grid, and the last frame's |
-| `tonemap` | the swap chain's image | the history, or the scene's light without TAA, and the exposure |
+| `bloom down`, `bloom up` | the scene's light, spread (`R11G11B10_FLOAT`), a pass a level | what `tonemap` reads; only where the picture has [bloom](#bloom) |
+| `tonemap` | the swap chain's image | the history, or the scene's light without TAA, the exposure and the bloom |
 | `debug lines` | the swap chain's image | depth |
 | `canvas` | the swap chain's image | the frame's quads |
 

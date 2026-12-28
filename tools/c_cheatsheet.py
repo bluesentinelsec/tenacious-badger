@@ -44,7 +44,7 @@ GROUPS = [
      ['renderer.h', 'canvas.h', 'sprite.h', 'camera2d.h', 'fade.h', 'bitmap.h', 'hdr.h', 'model.h',
       'render_model.h',
       'material.h',
-      'light.h', 'sky.h', 'skinning.h', 'anim.h', 'font_catalog.h', 'font.h', 'font_layout.h',
+      'light.h', 'sky.h', 'picture.h', 'skinning.h', 'anim.h', 'font_catalog.h', 'font.h', 'font_layout.h',
       'font_raster.h', 'render_graph.h', 'rhi.h', 'rhi_shader_library.h', 'shader.h',
       'shader_library.h', 'shader_cache.h', 'dxc.h', 'd3dcompiler.h']),
     ('GUI', 'Widgets in a grid, retained or immediate.',

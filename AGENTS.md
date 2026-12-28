@@ -1212,6 +1212,8 @@ Tests and agents may run on the author's real devices.
 | Acceleration structure | What the GPU traces rays through: a bottom one of a mesh's triangles, or a top one of bottom ones placed in a scene (`badger/rhi_rays.h`) |
 | Ray query | A ray a shader of any stage traces itself, and reads the answer of; the engine's only way to trace |
 | Hybrid (lighting mode) | The raster mode's G-buffer lit with effects that rays trace: shadows, reflections and bounced light, each on or off by itself |
+| Picture | What a lens does to a scene's light on its way to the screen, as its game wants it to look (`badger/picture.h`) |
+| Bloom | The glow about what is bright: the share of every light that a lens spreads over the picture |
 | Exposure | How bright a scene is shown, in stops: a number, or, automatic, found from the scene as a camera finds it (`tb_renderer_set_exposure()`) |
 | Stop | Twice the light, or half of it: the unit of exposure |
 | Ambient occlusion | How much of the sky's light the scene around a surface keeps from it, found in the depth buffer |

@@ -21,6 +21,8 @@ struct ToneConstants
     float Sharpen;
     uint Metered; // 1 where the exposure has stops of its own, found from the scene
     uint Stops;   // the texture of one texel that holds them
+    uint Bloom;   // the scene's light, spread by the lens (BloomUp.hlsl)
+    float Spread; // the share of the scene's that it is
 };
 ConstantBuffer<ToneConstants> Tone : register(b0);
 struct VertexOut { float4 Position : SV_Position; };
@@ -89,6 +91,11 @@ float4 MainPS(VertexOut input) : SV_Target
     else
     {
         light = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0) * exposure;
+    }
+    if (Tone.Spread > 0.0)
+    {
+        Texture2D<float4> bloom = ResourceDescriptorHeap[Tone.Bloom];
+        light = lerp(light, bloom.SampleLevel(filter, uv, 0).rgb * exposure, Tone.Spread);
     }
     if (Tone.Peak > 1.0)
     {
