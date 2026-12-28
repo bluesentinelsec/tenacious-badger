@@ -479,7 +479,8 @@ endfunction()
 
 tb_embed_test_data(TB_RHI_HLSL_SOURCE tb_rhi_hlsl_files rhi "*.hlsl")
 list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_msl_test.c
-    shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE} rhi/ray_tracer.c rhi/rhi_rays_native_test.c)
+    shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE} rhi/ray_tracer.c rhi/rhi_rays_native_test.c
+    rhi/rhi_timestamps_test.c)
 
 set(tb_test_audio_display platform/audio_display_state.c)
 

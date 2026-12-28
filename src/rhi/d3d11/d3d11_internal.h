@@ -96,6 +96,17 @@ typedef struct tb_d3d11_readback
     uint64_t submission; /* made by; 0 until submitted */
 } tb_d3d11_readback;
 
+/* A timestamp of a submission, in a query, to move to the buffer it was asked
+ * for when the CPU reads that. */
+typedef struct tb_d3d11_timestamp
+{
+    ID3D11Query *query;
+    ID3D11Query *stretch; /* of the submission, which says what the clock ticked at */
+    tb_d3d11_buffer *buffer;
+    uint64_t offset;
+    uint64_t submission;
+} tb_d3d11_timestamp;
+
 typedef struct tb_d3d11_list tb_d3d11_list;
 
 typedef struct tb_d3d11_device
@@ -134,7 +145,15 @@ typedef struct tb_d3d11_device
     tb_d3d11_buffer **uploads; /* upload buffers, whose CPU copies submissions bring up */
     size_t upload_count;
     size_t upload_capacity;
-    uint64_t warned; /* bits of tb_d3d11_warning already logged */
+    tb_d3d11_timestamp *stamps;
+    size_t stamp_count;
+    size_t stamp_capacity;
+    ID3D11Query **idle_queries; /* of timestamps, to use again */
+    size_t idle_query_count;
+    size_t idle_query_capacity;
+    uint64_t clock;     /* ticks a second the device was described by; 0 for no timestamps */
+    uint64_t last_tick; /* the last timestamp read that is known */
+    uint64_t warned;    /* bits of tb_d3d11_warning already logged */
 
     tb_mutex lists_lock; /* guards the idle lists */
     tb_d3d11_list **idle;
@@ -212,6 +231,7 @@ struct tb_d3d11_list
     uint8_t *bytes; /* its commands, recorded */
     size_t length;
     size_t capacity;
+    bool stamped; /* it has a timestamp */
 };
 
 /* The format D3D11 calls a format of the RHI. */
@@ -231,6 +251,22 @@ void tb_d3d11_warn(tb_d3d11_device *device, tb_d3d11_warning warning, const char
 void tb_d3d11_resolve_readbacks(tb_d3d11_device *device, const tb_d3d11_buffer *buffer);
 /* Forget a buffer's copies, made or not: it is going. Held with the context's lock. */
 void tb_d3d11_drop_readbacks(tb_d3d11_device *device, const tb_d3d11_buffer *buffer);
+
+/* What the GPU's clock ticks at, a second; 0 where it cannot be read. Waits for
+ * the GPU, and is called once, as the device is made. */
+uint64_t tb_d3d11_clock(tb_d3d11_device *device);
+/* Begin and end the stretch of commands a submission's timestamps are of.
+ * These, and what follows, are held with the context's lock. */
+ID3D11Query *tb_d3d11_begin_stretch(tb_d3d11_device *device);
+void tb_d3d11_end_stretch(tb_d3d11_device *device, ID3D11Query *stretch);
+/* Have the GPU read its clock, for bytes of a buffer in readback memory. */
+void tb_d3d11_stamp(tb_d3d11_device *device, tb_d3d11_buffer *buffer, uint64_t offset,
+                    uint64_t submission, ID3D11Query *stretch);
+/* Read a buffer's timestamps that are finished into its CPU memory; or, when
+ * it is not to be read, forget them all, finished or not. */
+void tb_d3d11_resolve_stamps(tb_d3d11_device *device, const tb_d3d11_buffer *buffer,
+                             uint64_t completed, bool read);
+void tb_d3d11_release_stamps(tb_d3d11_device *device);
 /* Poll the GPU's progress. Held with the context's lock. */
 uint64_t tb_d3d11_poll(tb_d3d11_device *device);
 
@@ -305,6 +341,7 @@ void tb_d3d11_cmd_copy_buffer(void *list, void *dest, uint64_t dest_offset, void
                               uint64_t source_offset, uint64_t size);
 void tb_d3d11_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_ref *copy);
 void tb_d3d11_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy);
+void tb_d3d11_cmd_timestamp(void *list, void *dest, uint64_t dest_offset);
 void tb_d3d11_cmd_begin_marker(void *list, const char *name);
 void tb_d3d11_cmd_end_marker(void *list);
 

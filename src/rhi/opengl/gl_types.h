@@ -20,6 +20,7 @@ typedef char GLchar;
 typedef void GLvoid;
 typedef ptrdiff_t GLsizeiptr;
 typedef intptr_t GLintptr;
+typedef uint64_t GLuint64;
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_DEBUG_OUTPUT 0x92E0
 #define GL_DEBUG_OUTPUT_SYNCHRONOUS 0x8242
@@ -122,6 +123,8 @@ typedef intptr_t GLintptr;
 #define GL_RG16F 0x822F
 #define GL_RG32F 0x8230
 #define GL_RG8 0x822B
+#define GL_QUERY_COUNTER_BITS 0x8864
+#define GL_QUERY_RESULT 0x8866
 #define GL_RGB 0x1907
 #define GL_RGB10_A2 0x8059
 #define GL_RGB32F 0x8815
@@ -150,6 +153,7 @@ typedef intptr_t GLintptr;
 #define GL_TEXTURE_WRAP_R 0x8072
 #define GL_TEXTURE_WRAP_S 0x2802
 #define GL_TEXTURE_WRAP_T 0x2803
+#define GL_TIMESTAMP 0x8E28
 #define GL_TRIANGLES 0x0004
 #define GL_TRIANGLE_STRIP 0x0005
 #define GL_TRUE 1

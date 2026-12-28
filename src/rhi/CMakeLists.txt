@@ -28,7 +28,8 @@ if(tb_rhi_platform STREQUAL "win32")
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_device.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_guids.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_resources.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_swap_chain.c")
+        "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_swap_chain.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/d3d11/d3d11_timing.c")
 elseif(tb_rhi_platform STREQUAL "macos")
     list(APPEND TB_RHI_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/macos/gl_context.c"
@@ -48,7 +49,8 @@ if(tb_rhi_platform STREQUAL "linux")
 endif()
 if(tb_rhi_platform MATCHES "^(win32|linux|macos)$")
     list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c")
+        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_timing.c")
 endif()
 # Vulkan, on Windows and Linux: not a macOS backend, which has Metal.
 if(tb_rhi_platform MATCHES "^(win32|linux)$")

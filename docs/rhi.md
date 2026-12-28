@@ -89,6 +89,9 @@ libraries at runtime, including `libwayland-egl.so.1` for Wayland drawables.
 GLX uses swap control where the server advertises it; otherwise the server
 controls presentation pacing.
 
+**Timestamps**, here and on Windows, are queries of OpenGL's own clock, in nanoseconds,
+each moved to its buffer when the CPU reads that.
+
 ### OpenGL on macOS
 
 The Mac adapter loads CGL and GL entry points from the system OpenGL
@@ -445,7 +448,7 @@ what it expects, or says it cannot:
 | Swap chains | DXGI's flip model, unscaled, tearing where the system allows, as D3D12's. DXGI turns D3D11's buffers behind the first, so each RHI image is that first buffer, and the current one is the next in turn after each present |
 | Shaders | DXBC of Shader Model 5 behind the compiler's table (`TB_SHADER_TARGET_DXBC`); anything else is refused |
 | Ray tracing, mesh shaders, enhanced barriers | Unavailable |
-| Timestamps | Not reported yet: D3D11's come with a frequency per frame, which the RHI does not take |
+| Timestamps | A query each, moved to its buffer when the CPU reads that. Each submission that has them says what the clock ticked at, and they are given in ticks of the frequency the device was described by. A submission whose clock was disturbed, as by a change of the GPU's power, has the last time known for all of them, and so took none |
 | Validation | The debug layer (`D3D11_CREATE_DEVICE_DEBUG`) where Windows's Graphics Tools are installed, its messages written to the log; without them the device is made without it, saying so |
 
 ## Tests
@@ -470,8 +473,7 @@ driver checks what the shader compiler wrote.
 
 ## Not yet
 
-- Timestamps on D3D11 and OpenGL; indirect draws,
-  and queries of other kinds.
+- Indirect draws, and queries of kinds other than timestamps.
 - Async compute and copy queues: one queue does everything for now.
 - Rebuilding every object on another backend while the game runs (#218).
 
