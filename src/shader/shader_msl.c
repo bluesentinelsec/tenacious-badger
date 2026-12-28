@@ -55,7 +55,8 @@ static tb_msl_heap heap_for(tb_shader_object object)
                  {TB_SHADER_OBJECT_TEXTURE_CUBE, TB_MSL_CUBES},
                  {TB_SHADER_OBJECT_RW_TEXTURE2D, TB_MSL_STORAGE_TEXTURES},
                  {TB_SHADER_OBJECT_RW_TEXTURE2D_ARRAY, TB_MSL_STORAGE_ARRAYS},
-                 {TB_SHADER_OBJECT_SAMPLER, TB_MSL_SAMPLERS}};
+                 {TB_SHADER_OBJECT_SAMPLER, TB_MSL_SAMPLERS},
+                 {TB_SHADER_OBJECT_ACCELERATION_STRUCTURE, TB_MSL_ACCELERATIONS}};
     for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
     {
         if (object == kinds[i].object)
@@ -77,10 +78,26 @@ static const char *type_name(msl_writer *writer, uint32_t index)
     {
         return "uint";
     }
-    if (type->kind == TB_SHADER_FORM_MATRIX && type->scalar == TB_SHADER_SCALAR_FLOAT &&
-        type->rows == 4 && type->columns == 4)
+    if (type->kind == TB_SHADER_FORM_RESOURCE && type->object == TB_SHADER_OBJECT_RAY_QUERY &&
+        !writer->glsl)
     {
-        return writer->glsl ? "mat4" : "float4x4";
+        return "tb_ray_query";
+    }
+    if (type->kind == TB_SHADER_FORM_MATRIX && type->scalar == TB_SHADER_SCALAR_FLOAT)
+    {
+        if (writer->glsl && type->rows == 4 && type->columns == 4)
+        {
+            return "mat4";
+        }
+        /* HLSL counts rows and then columns, and the native languages the reverse. */
+        return tb_fmt_string(&writer->allocator, "%s%ux%u", writer->glsl ? "mat" : "float",
+                             type->columns, type->rows);
+    }
+    if (type->kind == TB_SHADER_FORM_ARRAY && type->length > 0)
+    {
+        const char *const element = type_name(writer, type->element);
+        return tb_fmt_string(&writer->allocator, writer->glsl ? "%s[%u]" : "array<%s,%u>", element,
+                             type->length);
     }
     if (type->kind == TB_SHADER_FORM_STRUCT)
     {
@@ -177,6 +194,17 @@ static const char *resource(msl_writer *w, const tb_shader_form_expression *expr
     }
     return tb_fmt_string(&w->allocator, "h%u.items[%s]", (unsigned)heap, index);
 }
+/* Load, Load2, Load3 and Load4 of a byte buffer: words of what the call gives. */
+static bool loads_bytes(uint32_t method)
+{
+    return method == TB_SHADER_METHOD_LOAD_BYTES || method == TB_SHADER_METHOD_LOAD2 ||
+           method == TB_SHADER_METHOD_LOAD3 || method == TB_SHADER_METHOD_LOAD4;
+}
+static bool stores_bytes(uint32_t method)
+{
+    return method == TB_SHADER_METHOD_STORE || method == TB_SHADER_METHOD_STORE2 ||
+           method == TB_SHADER_METHOD_STORE3 || method == TB_SHADER_METHOD_STORE4;
+}
 static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
 {
     const uint32_t first = expr->first_operand;
@@ -193,7 +221,7 @@ static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
                                : type->columns == 3 ? ".xyz"
                                                     : "";
     const uint32_t id = expr->method;
-    if (w->glsl && id == TB_SHADER_METHOD_LOAD_BYTES && expr->operand_count == 2)
+    if (w->glsl && loads_bytes(id) && expr->operand_count == 2)
     {
         const char *words = "";
         for (uint32_t i = 0; i < type->columns; i++)
@@ -224,7 +252,7 @@ static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
                                    id == TB_SHADER_METHOD_SAMPLE_BIAS ? "texture" : "textureLod",
                                    object, arg_value(w, first, 2), arg_value(w, first, 3), suffix);
     }
-    if (id == TB_SHADER_METHOD_LOAD_BYTES && expr->operand_count == 2)
+    if (loads_bytes(id) && expr->operand_count == 2)
     {
         const char *words = "";
         for (uint32_t i = 0; i < type->columns; i++)
@@ -274,6 +302,52 @@ static const char *gl_select(msl_writer *w, uint32_t type, const char *condition
     }
     return tb_fmt_string(&w->allocator, "%s(%s)", type_name(w, type), components);
 }
+/* The functions the native languages have too, and what they call each; NULL for as
+ * HLSL does. */
+static const struct
+{
+    const char *hlsl;
+    const char *msl;
+    const char *glsl;
+} native_functions[] = {{"abs", NULL, NULL},
+                        {"acos", NULL, NULL},
+                        {"all", NULL, NULL},
+                        {"any", NULL, NULL},
+                        {"asin", NULL, NULL},
+                        {"atan", NULL, NULL},
+                        {"atan2", NULL, "atan"},
+                        {"ceil", NULL, NULL},
+                        {"clamp", NULL, NULL},
+                        {"cos", NULL, NULL},
+                        {"cross", NULL, NULL},
+                        {"ddx", "dfdx", "dFdx"},
+                        {"ddy", "dfdy", "dFdy"},
+                        {"distance", NULL, NULL},
+                        {"dot", NULL, NULL},
+                        {"exp", NULL, NULL},
+                        {"exp2", NULL, NULL},
+                        {"floor", NULL, NULL},
+                        {"frac", "fract", "fract"},
+                        {"fwidth", NULL, NULL},
+                        {"length", NULL, NULL},
+                        {"lerp", "mix", "mix"},
+                        {"log", NULL, NULL},
+                        {"log2", NULL, NULL},
+                        {"max", NULL, NULL},
+                        {"min", NULL, NULL},
+                        {"normalize", NULL, NULL},
+                        {"pow", NULL, NULL},
+                        {"reflect", NULL, NULL},
+                        {"round", NULL, NULL},
+                        {"rsqrt", NULL, "inversesqrt"},
+                        {"saturate", NULL, NULL},
+                        {"sin", NULL, NULL},
+                        {"smoothstep", NULL, NULL},
+                        {"sqrt", NULL, NULL},
+                        {"step", NULL, NULL},
+                        {"tan", NULL, NULL},
+                        {"transpose", NULL, NULL},
+                        {"trunc", NULL, NULL}};
 static const char *intrinsic(msl_writer *writer, const tb_shader_form_expression *expr)
 {
     if (expr->method != 0)
@@ -323,29 +397,25 @@ static const char *intrinsic(msl_writer *writer, const tb_shader_form_expression
                    : tb_fmt_string(&writer->allocator, "select(%s(ctz(%s)),%s(~0u),%s == 0)", type,
                                    bits, type, bits);
     }
-    static const char *const supported[] = {
-        "abs",     "all",    "any",      "clamp",      "cross", "dot",       "exp2",
-        "log2",    "length", "lerp",     "max",        "min",   "normalize", "pow",
-        "reflect", "rsqrt",  "saturate", "sqrt",       "ddx",   "ddy",       "floor",
-        "round",   "fwidth", "exp",      "smoothstep", "sin",   "cos"};
-    for (size_t i = 0; i < sizeof(supported) / sizeof(supported[0]); i++)
+    if (id == TB_SHADER_INTRINSIC_NON_UNIFORM_RESOURCE_INDEX && !writer->glsl)
     {
-        if (tb_str_equal(name, supported[i]))
+        /* Metal takes any index of an argument buffer, and has no mark for one. */
+        return arg_value(writer, expr->first_operand, 0);
+    }
+    const bool words = id == TB_SHADER_INTRINSIC_ASFLOAT || id == TB_SHADER_INTRINSIC_ASUINT ||
+                       id == TB_SHADER_INTRINSIC_ASINT;
+    if (words && !writer->glsl && expr->operand_count == 1)
+    {
+        return tb_fmt_string(&writer->allocator, "as_type<%s>(%s)", type_name(writer, expr->type),
+                             arg_value(writer, expr->first_operand, 0));
+    }
+    for (size_t i = 0; i < sizeof(native_functions) / sizeof(native_functions[0]); i++)
+    {
+        if (tb_str_equal(name, native_functions[i].hlsl))
         {
-            const char *const translated = id == TB_SHADER_INTRINSIC_LERP  ? "mix"
-                                           : id == TB_SHADER_INTRINSIC_DDX ? "dfdx"
-                                           : id == TB_SHADER_INTRINSIC_DDY ? "dfdy"
-                                                                           : name;
-            if (writer->glsl)
-            {
-                const char *const gl = id == TB_SHADER_INTRINSIC_DDX   ? "dFdx"
-                                       : id == TB_SHADER_INTRINSIC_DDY ? "dFdy"
-                                       : tb_str_equal(name, "rsqrt")   ? "inversesqrt"
-                                                                       : translated;
-                return tb_fmt_string(&writer->allocator, "%s(%s)", gl,
-                                     arguments(writer, expr->first_operand, expr->operand_count));
-            }
-            return tb_fmt_string(&writer->allocator, "%s(%s)", translated,
+            const char *const other =
+                writer->glsl ? native_functions[i].glsl : native_functions[i].msl;
+            return tb_fmt_string(&writer->allocator, "%s(%s)", other != NULL ? other : name,
                                  arguments(writer, expr->first_operand, expr->operand_count));
         }
     }
@@ -361,7 +431,8 @@ static uint32_t heap_slot(msl_writer *writer, const tb_shader_form_function *fn,
 {
     const tb_msl_heap heap = heap_for(tb_shader_form_type_at(writer->form, expr->type)->object);
     uint32_t buffer = 0, offset = 0;
-    if (!tb_shader_uniform_index(&writer->indices, fn, expr->operands[0], &buffer, &offset))
+    if (heap == TB_MSL_ACCELERATIONS ||
+        !tb_shader_uniform_index(&writer->indices, fn, expr->operands[0], &buffer, &offset))
     {
         writer->dynamic_indices = true;
         return 0;
@@ -411,12 +482,20 @@ static bool is_in_matrix(const msl_writer *writer, const tb_shader_form_expressi
 }
 
 /* A row of a matrix, which HLSL's index names: the native languages' names a
- * column, so the row is gathered from the four. */
-static const char *matrix_row(msl_writer *writer, const char *matrix, const char *row)
+ * column, so the row is gathered from them all. */
+static const char *matrix_row(msl_writer *writer, uint32_t matrix, const char *row)
 {
-    return tb_fmt_string(&writer->allocator, "%s(%s[0][%s],%s[1][%s],%s[2][%s],%s[3][%s])",
-                         writer->glsl ? "vec4" : "float4", matrix, row, matrix, row, matrix, row,
-                         matrix, row);
+    const tb_shader_form_type *const type = tb_shader_form_type_at(
+        writer->form, tb_shader_form_expression_at(writer->function, matrix)->type);
+    const char *parts = "";
+
+    for (uint32_t column = 0; column < type->columns; column++)
+    {
+        parts = tb_fmt_string(&writer->allocator, "%s%s%s[%u][%s]", parts, column > 0 ? "," : "",
+                              writer->values[matrix], column, row);
+    }
+    return tb_fmt_string(&writer->allocator, "%s%u(%s)", writer->glsl ? "vec" : "float",
+                         type->columns, parts);
 }
 
 static const char *expression(msl_writer *writer, const tb_shader_form_expression *expr)
@@ -458,7 +537,7 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
         }
         if (type->kind == TB_SHADER_FORM_MATRIX)
         {
-            return matrix_row(writer, values[expr->operands[0]],
+            return matrix_row(writer, expr->operands[0],
                               tb_fmt_string(allocator, "%u", expr->index));
         }
         return tb_fmt_string(allocator, "%s[%u]", values[expr->operands[0]], expr->index);
@@ -496,7 +575,7 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
     case TB_SHADER_FORM_ACCESS:
         if (is_matrix(writer, expr->operands[0]))
         {
-            return matrix_row(writer, values[expr->operands[0]], values[expr->operands[1]]);
+            return matrix_row(writer, expr->operands[0], values[expr->operands[1]]);
         }
         return tb_fmt_string(allocator, "%s[%s]", values[expr->operands[0]],
                              values[expr->operands[1]]);
@@ -550,6 +629,135 @@ static const char *expression(msl_writer *writer, const tb_shader_form_expressio
         writer->reason = "Metal output does not support this expression yet";
         return "";
     }
+}
+
+/* What a program that traces rays begins with: the query, and `TraceRayInline`,
+ * whose flags are HLSL's RAY_FLAG numbers. */
+static const char ray_prelude[] =
+    "#include <metal_raytracing>\nusing namespace metal::raytracing;\n"
+    "typedef intersection_query<triangle_data, instancing> tb_ray_query;\n"
+    "static void tb_trace(thread tb_ray_query &query, instance_acceleration_structure scene,\n"
+    "                     uint flags, uint mask, float3 origin, float nearest,\n"
+    "                     float3 direction, float farthest) {\n"
+    "    intersection_params params;\n"
+    "    params.assume_geometry_type(geometry_type::triangle);\n"
+    "    params.accept_any_intersection((flags & 0x4u) != 0u);\n"
+    "    params.force_opacity((flags & 0x1u) != 0u ? forced_opacity::opaque\n"
+    "                         : (flags & 0x2u) != 0u ? forced_opacity::non_opaque\n"
+    "                         : forced_opacity::none);\n"
+    "    params.set_triangle_cull_mode((flags & 0x10u) != 0u ? triangle_cull_mode::back\n"
+    "                                  : (flags & 0x20u) != 0u ? triangle_cull_mode::front\n"
+    "                                  : triangle_cull_mode::none);\n"
+    "    params.set_opacity_cull_mode((flags & 0x40u) != 0u ? opacity_cull_mode::opaque\n"
+    "                                 : (flags & 0x80u) != 0u ? opacity_cull_mode::non_opaque\n"
+    "                                 : opacity_cull_mode::none);\n"
+    "    params.set_geometry_cull_mode((flags & 0x100u) != 0u ? geometry_cull_mode::triangle\n"
+    "                                  : geometry_cull_mode::none);\n"
+    "    query.reset(ray(origin, direction, nearest, farthest), scene, mask, params);\n"
+    "}\n";
+
+/* A RayQuery's method and what answers it in Metal, where `%s` is the query. The kinds
+ * of a hit committed are HLSL's numbers; a candidate is always a triangle, as the
+ * query assumes. */
+static const struct
+{
+    tb_shader_method method;
+    const char *answer;
+} ray_answers[] = {
+    {TB_SHADER_METHOD_PROCEED, "%s.next()"},
+    {TB_SHADER_METHOD_ABORT, "%s.abort()"},
+    {TB_SHADER_METHOD_COMMIT_NON_OPAQUE_TRIANGLE_HIT, "%s.commit_triangle_intersection()"},
+    {TB_SHADER_METHOD_CANDIDATE_TYPE,
+     "uint(%s.get_candidate_intersection_type() != intersection_type::triangle)"},
+    {TB_SHADER_METHOD_COMMITTED_STATUS, "uint(%s.get_committed_intersection_type())"},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_TO_WORLD3X4, "%s.get_candidate_object_to_world_transform()"},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_TO_WORLD4X3,
+     "transpose(%s.get_candidate_object_to_world_transform())"},
+    {TB_SHADER_METHOD_CANDIDATE_WORLD_TO_OBJECT3X4, "%s.get_candidate_world_to_object_transform()"},
+    {TB_SHADER_METHOD_CANDIDATE_WORLD_TO_OBJECT4X3,
+     "transpose(%s.get_candidate_world_to_object_transform())"},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_TO_WORLD3X4, "%s.get_committed_object_to_world_transform()"},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_TO_WORLD4X3,
+     "transpose(%s.get_committed_object_to_world_transform())"},
+    {TB_SHADER_METHOD_COMMITTED_WORLD_TO_OBJECT3X4, "%s.get_committed_world_to_object_transform()"},
+    {TB_SHADER_METHOD_COMMITTED_WORLD_TO_OBJECT4X3,
+     "transpose(%s.get_committed_world_to_object_transform())"},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_FRONT_FACE, "%s.is_candidate_triangle_front_facing()"},
+    {TB_SHADER_METHOD_COMMITTED_TRIANGLE_FRONT_FACE, "%s.is_committed_triangle_front_facing()"},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_BARYCENTRICS,
+     "%s.get_candidate_triangle_barycentric_coord()"},
+    {TB_SHADER_METHOD_COMMITTED_TRIANGLE_BARYCENTRICS,
+     "%s.get_committed_triangle_barycentric_coord()"},
+    {TB_SHADER_METHOD_QUERY_WORLD_RAY_ORIGIN, "%s.get_world_space_ray_origin()"},
+    {TB_SHADER_METHOD_QUERY_WORLD_RAY_DIRECTION, "%s.get_world_space_ray_direction()"},
+    {TB_SHADER_METHOD_QUERY_RAY_T_MIN, "%s.get_ray_min_distance()"},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_RAY_T, "%s.get_candidate_triangle_distance()"},
+    {TB_SHADER_METHOD_COMMITTED_RAY_T, "%s.get_committed_distance()"},
+    {TB_SHADER_METHOD_CANDIDATE_INSTANCE_INDEX, "%s.get_candidate_instance_id()"},
+    {TB_SHADER_METHOD_CANDIDATE_INSTANCE_ID, "%s.get_candidate_user_instance_id()"},
+    {TB_SHADER_METHOD_CANDIDATE_GEOMETRY_INDEX, "%s.get_candidate_geometry_id()"},
+    {TB_SHADER_METHOD_CANDIDATE_PRIMITIVE_INDEX, "%s.get_candidate_primitive_id()"},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_RAY_ORIGIN, "%s.get_candidate_ray_origin()"},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_RAY_DIRECTION, "%s.get_candidate_ray_direction()"},
+    {TB_SHADER_METHOD_COMMITTED_INSTANCE_INDEX, "%s.get_committed_instance_id()"},
+    {TB_SHADER_METHOD_COMMITTED_INSTANCE_ID, "%s.get_committed_user_instance_id()"},
+    {TB_SHADER_METHOD_COMMITTED_GEOMETRY_INDEX, "%s.get_committed_geometry_id()"},
+    {TB_SHADER_METHOD_COMMITTED_PRIMITIVE_INDEX, "%s.get_committed_primitive_id()"},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_RAY_ORIGIN, "%s.get_committed_ray_origin()"},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_RAY_DIRECTION, "%s.get_committed_ray_direction()"}};
+
+/* `query.TraceRayInline(scene, flags, mask, ray)`: the ray's flags are the
+ * template's and the call's. */
+static void trace_ray(msl_writer *writer, uint32_t first)
+{
+    const uint32_t fixed =
+        tb_shader_form_type_at(writer->form, arg(writer, first, 0)->type)->length;
+    const char *const ray = arg_value(writer, first, 4);
+
+    /* RayDesc's members: Origin, TMin, Direction, TMax. */
+    append(writer, "    tb_trace(%s, %s, %s | %uu, %s, %s.m0, %s.m1, %s.m2, %s.m3);\n",
+           arg_value(writer, first, 0),
+           resource(writer, arg(writer, first, 1), arg_value(writer, first, 1)),
+           arg_value(writer, first, 2), fixed, arg_value(writer, first, 3), ray, ray, ray, ray);
+}
+
+/* A method of a RayQuery; false when it is another object's, or none Metal has. */
+static bool call_ray_query(msl_writer *writer, const tb_shader_form_statement *statement)
+{
+    const uint32_t first = statement->first_operand;
+
+    if (writer->glsl)
+    {
+        return false;
+    }
+    if (statement->method == TB_SHADER_METHOD_TRACE_RAY_INLINE)
+    {
+        trace_ray(writer, first);
+        return true;
+    }
+    for (size_t index = 0; index < sizeof(ray_answers) / sizeof(ray_answers[0]); index++)
+    {
+        const char *const marked = ray_answers[index].answer;
+        const size_t before = tb_str_find(marked, 0, TB_STR_END, "%s");
+        if ((uint32_t)ray_answers[index].method != statement->method)
+        {
+            continue;
+        }
+        if (statement->result != TB_SHADER_FORM_NONE)
+        {
+            writer->values[statement->result] =
+                tb_fmt_string(&writer->allocator, "e%u", statement->result);
+            append(
+                writer, "    const %s e%u = ",
+                type_name(writer,
+                          tb_shader_form_expression_at(writer->function, statement->result)->type),
+                statement->result);
+        }
+        append(writer, "%.*s%s%s;\n", (int)before, marked, arg_value(writer, first, 0),
+               marked + before + 2);
+        return true;
+    }
+    return false;
 }
 
 static void block(msl_writer *writer, uint32_t index)
@@ -646,7 +854,7 @@ static void block(msl_writer *writer, uint32_t index)
             break;
         case TB_SHADER_FORM_CALL: {
             const uint32_t first = stmt->first_operand;
-            if (stmt->method == TB_SHADER_METHOD_STORE && stmt->operand_count == 3)
+            if (stores_bytes(stmt->method) && stmt->operand_count == 3)
             {
                 const char *const buffer =
                     resource(writer, arg(writer, first, 0), arg_value(writer, first, 0));
@@ -661,9 +869,18 @@ static void block(msl_writer *writer, uint32_t index)
                 }
                 break;
             }
+            if (stmt->method != 0 && call_ray_query(writer, stmt))
+            {
+                break;
+            }
             if (stmt->function == TB_SHADER_FORM_NONE)
             {
-                writer->reason = "Metal output does not support this statement intrinsic";
+                writer->reason =
+                    stmt->method != 0
+                        ? tb_fmt_string(
+                              &writer->allocator, "Metal output does not support %s yet",
+                              tb_shader_method_info_of((tb_shader_method)stmt->method)->name)
+                        : "Metal output does not support this statement intrinsic";
                 break;
             }
             if (stmt->result != TB_SHADER_FORM_NONE)
@@ -844,6 +1061,14 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
     append(writer, "#include <metal_stdlib>\nusing namespace metal;\n");
     for (size_t i = 0; i < tb_array_length(form->types); i++)
     {
+        if (tb_shader_form_type_at(form, (uint32_t)i)->object == TB_SHADER_OBJECT_RAY_QUERY)
+        {
+            append(writer, "%s", ray_prelude);
+            break;
+        }
+    }
+    for (size_t i = 0; i < tb_array_length(form->types); i++)
+    {
         const tb_shader_form_type *const type = tb_shader_form_type_at(form, (uint32_t)i);
         if (type->kind != TB_SHADER_FORM_STRUCT)
         {
@@ -903,7 +1128,8 @@ static void write_source(msl_writer *writer, const tb_shader_reflection *reflect
         "texturecube<float>",
         "texture2d<float,access::read_write>",
         "texture2d_array<float,access::read_write>",
-        "sampler"};
+        "sampler",
+        "instance_acceleration_structure"};
     const size_t functions = tb_shader_form_function_count(form);
     writer->context_args = "";
     writer->context_params = "";

@@ -34,8 +34,8 @@
  *
  * **Where they are.** A device with #TB_RHI_FEATURE_RAY_QUERY has them: D3D12
  * with ray tracing tier 1.1, Vulkan with its acceleration structures and ray
- * queries, and the null backend, which builds nothing. On
- * every other device making one is #TB_RHI_UNAVAILABLE, and the other calls
+ * queries, Metal on an Apple GPU with macOS 14, and the null backend, which builds
+ * nothing. On every other device making one is #TB_RHI_UNAVAILABLE, and the other calls
  * are contract violations.
  *
  * **What a recreated device keeps.** tb_rhi_device_recreate() and
@@ -58,8 +58,10 @@ typedef struct tb_rhi_acceleration
     uint32_t generation; /**< Which object of the slot; private. Zero names none. */
 } tb_rhi_acceleration;
 
-/** @brief Bytes of one instance in a buffer of them. */
-#define TB_RHI_RAY_INSTANCE_BYTES 64u
+/** @brief The most bytes an instance takes in a buffer of them. How many it does take is
+ * the backend's own, so what tb_rhi_ray_instances_write() is given at once is what a build
+ * reads: instances written apart are not one after another. */
+#define TB_RHI_RAY_INSTANCE_BYTES 72u
 /** @brief Alignment of an instance buffer's offset. */
 #define TB_RHI_RAY_INSTANCE_ALIGNMENT 16u
 /** @brief Alignment of a scratch buffer's offset. */
@@ -130,7 +132,9 @@ typedef struct tb_rhi_ray_instance
     uint8_t mask; /**< A ray meets it where this and the ray's share a bit. */
     /** Hit from both sides, whatever a ray's flags say of culling. */
     bool two_sided;
-    /** Front faces are wound counter-clockwise, as the engine's meshes are. */
+    /** Front faces are wound counter-clockwise, as the engine's meshes are, seen from
+     * where the ray starts in right-handed coordinates, as the engine's are; else
+     * clockwise. The transform does not change which side is the front. */
     bool counter_clockwise;
     /** A query stops at each of its triangles as a candidate, even of an
      * opaque geometry: one mesh is then placed both whole and with holes. */

@@ -59,6 +59,12 @@ void *tb_metal_list_commands(void *list)
 {
     return ((metal_list *)list)->commands;
 }
+tb_metal_device *tb_metal_list_device(void *object, tb_metal_timing **timing)
+{
+    metal_list *const list = object;
+    *timing = list->timing;
+    return list->device;
+}
 void tb_metal_list_discard(void *state, void *object)
 {
     metal_list *const list = object;
@@ -370,7 +376,8 @@ void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, true);
+    void *const encoder =
+        tb_metal_timing_encoder(d, list->timing, list->commands, TB_METAL_ENCODER_COMPUTE);
     tb_metal_set(d, encoder, "setComputePipelineState:", list->pipeline->state);
     bind_stage(list, encoder, TB_RHI_STAGE_COMPUTE);
     declare_residency(list, encoder, true);
@@ -417,7 +424,8 @@ void tb_metal_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, vo
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, false);
+    void *const encoder =
+        tb_metal_timing_encoder(d, list->timing, list->commands, TB_METAL_ENCODER_BLIT);
     TB_METAL_METHOD(d, void, void *, unsigned long, void *, unsigned long, unsigned long)(
         encoder, d->selector("copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:"),
         source, source_offset, dest, dest_offset, size);
@@ -430,7 +438,8 @@ static void texture_copy(void *object, const tb_rhi_texture_copy_ref *copy, bool
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, false);
+    void *const encoder =
+        tb_metal_timing_encoder(d, list->timing, list->commands, TB_METAL_ENCODER_BLIT);
     const metal_extent origin = {(unsigned long)copy->region.x, (unsigned long)copy->region.y, 0};
     const metal_extent extent = {copy->region.width, copy->region.height, 1};
     if (upload)

@@ -31,16 +31,16 @@
 /Engine/Private/Material.hlsl            pixel     MainMaskedPS
 /Engine/Private/Mesh.hlsl                vertex    MainVS
 /Engine/Private/Mesh.hlsl                pixel     MainPS
-/Engine/Private/Denoise.hlsl            compute   AccumulateCS  @d3d12,vulkan
-/Engine/Private/Denoise.hlsl            compute   FilterCS      @d3d12,vulkan
-/Engine/Private/Denoise.hlsl            compute   UpsampleCS    @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   BounceCS      @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   PathBounceCS  @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   PathReflectionsCS @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   ReflectionsCS @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   ShadowsCS     @d3d12,vulkan
-/Engine/Private/RayEffects.hlsl         compute   LightsCS     @d3d12,vulkan
-/Engine/Private/RayGeometry.hlsl        compute   MainCS        @d3d12,vulkan
+/Engine/Private/Denoise.hlsl            compute   AccumulateCS  @d3d12,vulkan,metal
+/Engine/Private/Denoise.hlsl            compute   FilterCS      @d3d12,vulkan,metal
+/Engine/Private/Denoise.hlsl            compute   UpsampleCS    @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   BounceCS      @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   PathBounceCS  @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   PathReflectionsCS @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   ReflectionsCS @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   ShadowsCS     @d3d12,vulkan,metal
+/Engine/Private/RayEffects.hlsl         compute   LightsCS     @d3d12,vulkan,metal
+/Engine/Private/RayGeometry.hlsl        compute   MainCS        @d3d12,vulkan,metal
 /Engine/Private/SceneBehind.hlsl         vertex    MainVS
 /Engine/Private/SceneBehind.hlsl         pixel     MainPS
 /Engine/Private/ScreenReflections.hlsl   vertex    MainVS
@@ -66,8 +66,8 @@
 /Engine/Private/Tonemap.hlsl             pixel     MainPS
 /Engine/Private/Transparent.hlsl         vertex    MainVS
 /Engine/Private/Transparent.hlsl         pixel     MainPS
-/Engine/Private/TransparentTraced.hlsl   vertex    MainVS        @d3d12,vulkan
-/Engine/Private/TransparentTraced.hlsl   pixel     MainPS        @d3d12,vulkan
+/Engine/Private/TransparentTraced.hlsl   vertex    MainVS        @d3d12,vulkan,metal
+/Engine/Private/TransparentTraced.hlsl   pixel     MainPS        @d3d12,vulkan,metal
 /Engine/Private/Upscale.hlsl             vertex    MainVS
 /Engine/Private/Upscale.hlsl             pixel     MainPS
 /Engine/Private/UpscalerGuides.hlsl      vertex    MainVS

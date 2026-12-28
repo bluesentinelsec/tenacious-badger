@@ -541,7 +541,8 @@ static void tb_rhi_null_cmd_build(void *list, const tb_rhi_acceleration_ref *ref
     (void)update;
 }
 
-static const tb_rhi_ray_table tb_rhi_null_rays = {.sizes = tb_rhi_null_ray_sizes,
+static const tb_rhi_ray_table tb_rhi_null_rays = {.instance_bytes = TB_RHI_RAY_INSTANCE_BYTES,
+                                                  .sizes = tb_rhi_null_ray_sizes,
                                                   .create = tb_rhi_null_ray_create,
                                                   .destroy = tb_rhi_null_destroy,
                                                   .instance = tb_rhi_null_ray_instance,

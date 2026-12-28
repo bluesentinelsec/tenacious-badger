@@ -273,6 +273,21 @@ static uint32_t tb_options_refresh(const tb_options_graphics *graphics)
     return monitor < desc->display_count ? desc->displays[monitor].refresh_millihertz : 0u;
 }
 
+/* What a preset is to this player: its settings' values on their display and device. */
+static void tb_options_preset_values(const tb_options_graphics *graphics,
+                                     const tb_graphics_preset *preset,
+                                     tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES])
+{
+    tb_rhi_device_info info = {0};
+
+    if (graphics->renderer != NULL)
+    {
+        tb_rhi_device_info_of(tb_renderer_device(graphics->renderer), &info);
+    }
+    tb_graphics_preset_values(preset, graphics->engine, &info, tb_options_refresh(graphics),
+                              values);
+}
+
 /* Hold a preset's values, as if the player had set each. */
 static void tb_options_on_preset(tb_var var, void *user)
 {
@@ -284,8 +299,7 @@ static void tb_options_on_preset(tb_var var, void *user)
     {
         return;
     }
-    tb_graphics_preset_values(&graphics->desc.presets[preset], graphics->engine,
-                              tb_options_refresh(graphics), values);
+    tb_options_preset_values(graphics, &graphics->desc.presets[preset], values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
     {
         const tb_var held = tb_gui_find_setting_var(graphics->gui, values[index].setting);
@@ -303,11 +317,11 @@ static void tb_options_on_preset(tb_var var, void *user)
 
 /* Whether what the variables hold is a preset. */
 static bool tb_options_is_preset(const tb_options_graphics *graphics,
-                                 const tb_graphics_preset *preset, uint32_t refresh)
+                                 const tb_graphics_preset *preset)
 {
     tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
 
-    tb_graphics_preset_values(preset, graphics->engine, refresh, values);
+    tb_options_preset_values(graphics, preset, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
     {
         const tb_var held = tb_gui_find_setting_var(graphics->gui, values[index].setting);
@@ -324,7 +338,6 @@ static bool tb_options_is_preset(const tb_options_graphics *graphics,
 /* Move the row to the preset that the variables are, or past the last. */
 static void tb_options_preset_place(tb_options_graphics *graphics)
 {
-    const uint32_t refresh = tb_options_refresh(graphics);
     size_t preset = 0;
 
     if (!tb_var_alive(graphics->preset))
@@ -332,7 +345,7 @@ static void tb_options_preset_place(tb_options_graphics *graphics)
         return;
     }
     while (preset < graphics->desc.preset_count &&
-           !tb_options_is_preset(graphics, &graphics->desc.presets[preset], refresh))
+           !tb_options_is_preset(graphics, &graphics->desc.presets[preset]))
     {
         preset++;
     }
@@ -358,7 +371,7 @@ static void tb_options_preset_open(tb_options_graphics *graphics)
         return;
     }
     graphics->preset = preset;
-    tb_graphics_preset_values(&graphics->desc.presets[0], graphics->engine, 0, values);
+    tb_options_preset_values(graphics, &graphics->desc.presets[0], values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
     {
         tb_setting *const setting = values[index].setting;

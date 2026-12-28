@@ -15,6 +15,7 @@ typedef enum tb_msl_heap
     TB_MSL_STORAGE_TEXTURES,
     TB_MSL_STORAGE_ARRAYS,
     TB_MSL_SAMPLERS,
+    TB_MSL_ACCELERATIONS, /* read through argument buffers alone */
     TB_MSL_HEAP_COUNT
 } tb_msl_heap;
 

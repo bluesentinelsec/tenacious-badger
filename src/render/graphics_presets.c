@@ -77,7 +77,7 @@ uint32_t tb_graphics_preset_frame_rate(uint32_t wanted, uint32_t refresh_millihe
 }
 
 void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine_settings *engine,
-                               uint32_t refresh_millihertz,
+                               const tb_rhi_device_info *device, uint32_t refresh_millihertz,
                                tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES])
 {
     TB_ASSERT(preset != NULL && engine != NULL && values != NULL);
@@ -85,6 +85,8 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
     const double rate =
         (double)tb_graphics_preset_frame_rate(preset->frame_rate, refresh_millihertz);
     const tb_graphics_quality textures = preset->quality[TB_QUALITY_GROUP_TEXTURES];
+    /* A frame of rays without hardware for them takes longer than any preset gives. */
+    const bool traced = preset->ray_tracing && (device == NULL || !device->rays_in_shaders);
 
     for (size_t group = 0; group < TB_QUALITY_GROUP_COUNT; group++)
     {
@@ -103,17 +105,17 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
         (tb_graphics_preset_value){engine->graphics.anisotropic_filtering, (double)textures + 1.0};
     others[5] = (tb_graphics_preset_value){
         engine->graphics.lighting,
-        (double)(preset->ray_tracing ? TB_PRESET_LIGHTING_HYBRID : TB_PRESET_LIGHTING_RASTER)};
+        (double)(traced ? TB_PRESET_LIGHTING_HYBRID : TB_PRESET_LIGHTING_RASTER)};
     others[6] = (tb_graphics_preset_value){
         engine->graphics.ray_spacing, preset->ray_spacing == 0 ? 1.0 : (double)preset->ray_spacing};
 }
 
 void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_settings *engine,
-                              uint32_t refresh_millihertz)
+                              const tb_rhi_device_info *device, uint32_t refresh_millihertz)
 {
     tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
 
-    tb_graphics_preset_values(preset, engine, refresh_millihertz, values);
+    tb_graphics_preset_values(preset, engine, device, refresh_millihertz, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
     {
         tb_setting *const setting = values[index].setting;
@@ -150,11 +152,11 @@ size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info)
 }
 
 void tb_graphics_preset_begin(const tb_graphics_preset *preset, const tb_engine_settings *engine,
-                              uint32_t refresh_millihertz)
+                              const tb_rhi_device_info *device, uint32_t refresh_millihertz)
 {
     tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
 
-    tb_graphics_preset_values(preset, engine, refresh_millihertz, values);
+    tb_graphics_preset_values(preset, engine, device, refresh_millihertz, values);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_VALUES; index++)
     {
         tb_setting *const setting = values[index].setting;
@@ -197,7 +199,8 @@ static double tb_preset_setting_value(const tb_setting *setting)
 }
 
 size_t tb_graphics_preset_current(const tb_graphics_preset *presets, size_t count,
-                                  const tb_engine_settings *engine, uint32_t refresh_millihertz)
+                                  const tb_engine_settings *engine,
+                                  const tb_rhi_device_info *device, uint32_t refresh_millihertz)
 {
     TB_ASSERT(presets != NULL || count == 0);
     for (size_t index = 0; index < count; index++)
@@ -205,7 +208,7 @@ size_t tb_graphics_preset_current(const tb_graphics_preset *presets, size_t coun
         tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
         size_t same = 0;
 
-        tb_graphics_preset_values(&presets[index], engine, refresh_millihertz, values);
+        tb_graphics_preset_values(&presets[index], engine, device, refresh_millihertz, values);
         while (same < TB_GRAPHICS_PRESET_VALUES &&
                tb_preset_setting_value(values[same].setting) == values[same].value)
         {

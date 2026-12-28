@@ -766,6 +766,12 @@ views and samplers use Metal argument buffers. Vertex input fields carry
 their HLSL semantic names for pipeline reflection. Stage outputs use Metal
 position, varying and color attributes.
 
+**Rays.** A `RayQuery` is Metal's `intersection_query` over triangles and instances, and
+every `RAY_FLAG` keeps its meaning. A scene is reached through an argument buffer alone,
+so a shader that traces needs their second tier. The writer refuses, by name, what
+Metal's query does not answer: `RayFlags()`, an instance's contribution to the hit group
+index, and procedural primitives. GLSL 4.10 has no rays, and refuses them all.
+
 ### Compiling for Vulkan: SPIR-V
 
 `TB_SHADER_TARGET_SPIRV` writes SPIR-V 1.6 for Vulkan 1.3 from the part of

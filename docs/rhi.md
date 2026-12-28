@@ -359,7 +359,7 @@ stage finds a top one by its index, as it finds a buffer, and traces with
   and `tb_rhi_cmd_build_accelerations()` builds it on the GPU from buffers,
   in scratch memory its caller gives.
 - **Instances are a buffer.** `tb_rhi_ray_instances_write()` writes them to
-  upload memory as the GPU reads them. A scene holds at least one: one of
+  upload memory as the GPU reads them, one call's after one another. A scene holds at least one: one of
   nothing is an instance of a mask of 0, which no ray meets.
 - **Updated or built again.** One made with `TB_RHI_ACCELERATION_UPDATABLE` is
   moved to where its vertices or instances are now, which is faster than
@@ -370,9 +370,11 @@ stage finds a top one by its index, as it finds a buffer, and traces with
   between the top and what traces it. Vertices and indices that rays and draws
   both read stay in `TB_RHI_STATE_GEOMETRY`.
 
-D3D12 has them where the device has ray tracing tier 1.1, WARP included, and
-Vulkan where it has `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`, as
-a Steam Deck's does. `TB_RHI_FEATURE_RAY_QUERY` says so; elsewhere making one
+D3D12 has them where the device has ray tracing tier 1.1, WARP included; Vulkan where
+it has `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`, as a Steam Deck's does;
+and Metal on an Apple GPU with macOS 14. `TB_RHI_FEATURE_RAY_QUERY` says so, and
+`rays_in_shaders` of `tb_rhi_device_info` that a Mac's GPU before the M3's has no hardware
+for them, which makes them slow; elsewhere making one
 is `TB_RHI_UNAVAILABLE`. The engine traces with ray queries alone, so there are
 no ray-tracing pipelines and no shader tables.
 
@@ -549,7 +551,12 @@ constant-buffer offset of each draw-uniform index. The encoder reads those
 indices from CPU-visible constants and binds the named resources directly to
 the stage. A shader that computes its own index requires Tier 2. Raster and compute pipelines support the deferred renderer, the canvas,
 mesh skinning and mip generation. Set `MTL_DEBUG_LAYER=1` to turn on Metal
-API validation. Ray tracing and multisampling are unavailable.
+API validation. Multisampling is unavailable.
+
+An acceleration structure is an `MTLAccelerationStructure`, and a scene takes its
+instances from a buffer, which macOS 14 brought. A scene has an index in a table of its
+own; the bottom structures have none, so the backend tells every encoder that may trace
+of them all, as it does of the resources that have one.
 
 Apple's own GPUs have timestamps. They read their clock only where an encoder
 begins or ends, and run encoders beside each other, so each encoder samples its

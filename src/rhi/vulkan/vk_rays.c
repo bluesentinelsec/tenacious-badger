@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-TB_STATIC_ASSERT(sizeof(VkAccelerationStructureInstanceKHR) == TB_RHI_RAY_INSTANCE_BYTES,
+TB_STATIC_ASSERT(sizeof(VkAccelerationStructureInstanceKHR) <= TB_RHI_RAY_INSTANCE_BYTES,
                  "an instance as Vulkan reads it");
 
 typedef struct vk_acceleration
@@ -224,7 +224,8 @@ static void tb_vk_ray_instance(void *state, const tb_rhi_ray_instance *instance,
 
     (void)state;
     flags |= instance->two_sided ? VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR : 0u;
-    flags |= instance->counter_clockwise
+    /* The API sees a triangle in left-handed coordinates, where it is wound the other way. */
+    flags |= !instance->counter_clockwise
                  ? VK_GEOMETRY_INSTANCE_TRIANGLE_FRONT_COUNTERCLOCKWISE_BIT_KHR
                  : 0u;
     flags |= instance->cut_out ? VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR : 0u;
@@ -280,7 +281,8 @@ static void tb_vk_cmd_ray_barrier(void *object)
     list->device->api.vkCmdPipelineBarrier2(list->buffer, &dependency);
 }
 
-const tb_rhi_ray_table tb_vk_rays = {.sizes = tb_vk_acceleration_sizes,
+const tb_rhi_ray_table tb_vk_rays = {.instance_bytes = sizeof(VkAccelerationStructureInstanceKHR),
+                                     .sizes = tb_vk_acceleration_sizes,
                                      .create = tb_vk_acceleration_create,
                                      .destroy = tb_vk_acceleration_destroy,
                                      .instance = tb_vk_ray_instance,

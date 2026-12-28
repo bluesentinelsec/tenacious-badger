@@ -1056,7 +1056,7 @@ static void tb_host_begin_preset(const tb_host *host)
         return;
     }
     tb_window_state_of(host->window, &state);
-    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], host->engine,
+    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], host->engine, &info,
                              state.display < host->display_count
                                  ? host->displays[state.display].refresh_millihertz
                                  : 0u);

@@ -9,11 +9,13 @@
 #include "badger/log.h"
 #include "badger/thread.h"
 
+/* What encoders are told of, for shaders to reach. */
 typedef struct tb_metal_resident
 {
     void *owner;
     void *resource;
-    tb_msl_heap heap;
+    tb_msl_heap heap; /* TB_MSL_HEAP_COUNT for one reached through another: a bottom
+                         acceleration structure, which has no index */
     uint32_t index;
     unsigned long usage;
 } tb_metal_resident;
@@ -124,10 +126,15 @@ void tb_metal_timing_destroy(tb_metal_device *d, tb_metal_timing *timing);
 void tb_metal_timing_discard(tb_metal_device *d, tb_metal_timing *timing);
 /* Have the render pass of a descriptor sample its ends; nothing for a NULL timing. */
 void tb_metal_timing_render(tb_metal_device *d, tb_metal_timing *timing, void *desc);
-/* Begin a compute encoder, or a blit one, that samples its ends; a plain one for
- * a NULL timing. */
+typedef enum tb_metal_encoder
+{
+    TB_METAL_ENCODER_COMPUTE,
+    TB_METAL_ENCODER_BLIT,
+    TB_METAL_ENCODER_ACCELERATION
+} tb_metal_encoder;
+/* Begin an encoder that samples its ends; a plain one for a NULL timing. */
 void *tb_metal_timing_encoder(tb_metal_device *d, tb_metal_timing *timing, void *commands,
-                              bool compute);
+                              tb_metal_encoder kind);
 void tb_metal_timing_stamp(tb_metal_device *d, tb_metal_timing *timing, void *dest,
                            uint64_t offset);
 /* Write the timestamps of a list the GPU is done with, and free its timing. Called
@@ -150,6 +157,8 @@ void *tb_metal_list_begin(void *state);
 void tb_metal_list_discard(void *state, void *list);
 /* A list's id<MTLCommandBuffer>, borrowed. */
 void *tb_metal_list_commands(void *list);
+/* A list's device and its timing, both borrowed. */
+tb_metal_device *tb_metal_list_device(void *list, tb_metal_timing **timing);
 tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uint64_t submission);
 uint64_t tb_metal_completed(void *state);
 tb_rhi_result tb_metal_wait(void *state, uint64_t submission);
@@ -187,6 +196,15 @@ bool tb_metal_heaps_create(tb_metal_device *device);
 void tb_metal_heaps_destroy(tb_metal_device *device);
 void tb_metal_heap_add(tb_metal_device *device, void *owner, void *resource, tb_msl_heap heap,
                        uint32_t index, unsigned long usage);
+/* Tell encoders of a bottom acceleration structure, until it is destroyed. */
+void tb_metal_resident_add(tb_metal_device *device, void *resource);
+/* Tell an encoder of every bottom acceleration structure. */
+void tb_metal_declare_bottoms(tb_metal_device *device, void *encoder);
+/* What a resource but a buffer is named by on the GPU. */
+uint64_t tb_metal_resource_id(tb_metal_device *device, const void *resource);
+extern const tb_rhi_ray_table tb_metal_rays;
+/* Say of a device whether it traces rays, and in hardware. */
+void tb_metal_rays_open(tb_metal_device *device, tb_rhi_device_info *info);
 void tb_metal_sampler_destroy(void *state, void *object);
 void tb_metal_resource_destroy(void *state, void *object);
 tb_rhi_result tb_metal_sampler_create(void *state, const tb_rhi_sampler_desc *desc,

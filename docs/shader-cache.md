@@ -235,7 +235,7 @@ leaves it out of the other backends' libraries, and
 /Engine/Private/Sky.hlsl         vertex    MainVS
 /Engine/Private/Sky.hlsl         pixel     MainPS
 /Engine/Private/Blur.hlsl        compute   MainCS       RADIUS=4 HORIZONTAL
-/Engine/Private/RayEffects.hlsl  compute   ShadowsCS    @d3d12,vulkan
+/Engine/Private/RayEffects.hlsl  compute   ShadowsCS    @d3d12,vulkan,metal
 ```
 
 ### The engine's shaders in the build

@@ -54,7 +54,7 @@ bool tb_metal_read_bindings(const tb_rhi_shader_desc *shader, tb_metal_bindings 
                 }
             }
             const uint32_t heap = values[0], buffer = values[1], slot = values[3];
-            if (at != stop || bindings->count == TB_MSL_MAX_SLOTS || heap >= TB_MSL_HEAP_COUNT ||
+            if (at != stop || bindings->count == TB_MSL_MAX_SLOTS || heap >= TB_MSL_ACCELERATIONS ||
                 buffer > TB_RHI_CONSTANT_BUFFER_SLOTS ||
                 (heap == TB_MSL_BUFFERS &&
                  (slot < TB_MSL_FIRST_HEAP_SLOT || slot >= TB_MSL_FIRST_VERTEX_SLOT)) ||

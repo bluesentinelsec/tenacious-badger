@@ -2,7 +2,7 @@
  * quad facing the camera is shadowed, reflects and is lit by things the camera does
  * not see, each only where its effect is asked for; and rays go on through a change of
  * the window's size and of the device. Each case is skipped where the backend has no
- * device that traces rays. Windows only, as golden_window() and D3D11 are. */
+ * device that traces rays. */
 #ifndef TB_TEST_RAY_EFFECTS_H
 #define TB_TEST_RAY_EFFECTS_H
 

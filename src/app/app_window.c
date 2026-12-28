@@ -791,7 +791,7 @@ static void tb_app_begin_preset(const tb_app *app)
     {
         tb_window_system_display(app->system, state.display, &display);
     }
-    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], app->engine,
+    tb_graphics_preset_begin(&tb_graphics_presets(NULL)[preset], app->engine, &info,
                              display.refresh_millihertz);
     /* coverage-on */
 }

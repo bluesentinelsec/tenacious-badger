@@ -267,3 +267,121 @@ TB_TEST(shader_msl, the_lowest_bit_of_none_is_all_of_them)
         tb_arena_destroy(arena);
     }
 }
+
+/* A byte buffer is read and written by one word and by several, and a function HLSL
+ * names otherwise by the native language's name. */
+TB_TEST(shader_msl, words_and_functions_have_their_native_forms)
+{
+    static const char text[] =
+        "struct Indices { uint From; uint To; };\n"
+        "ConstantBuffer<Indices> Push : register(b0);\n"
+        "[numthreads(1, 1, 1)]\n"
+        "void MainCS(uint3 thread : SV_DispatchThreadID)\n"
+        "{\n"
+        "    ByteAddressBuffer from = ResourceDescriptorHeap[Push.From];\n"
+        "    RWByteAddressBuffer to = ResourceDescriptorHeap[Push.To];\n"
+        "    to.Store2(0, from.Load2(0));\n"
+        "    to.Store3(8, from.Load3(8));\n"
+        "    to.Store4(20, asuint(frac(asfloat(from.Load4(20)))));\n"
+        "}\n"
+        "struct In { float4 Position : SV_Position; };\n"
+        "float4 MainPS(In input) : SV_Target\n"
+        "{\n"
+        "    ByteAddressBuffer from = ResourceDescriptorHeap[Push.From];\n"
+        "    return float4(from.Load4(4)) + frac(atan2(input.Position, input.Position.wzyx));\n"
+        "}\n";
+    static const struct
+    {
+        const char *entry;
+        tb_shader_stage stage;
+        tb_shader_target target;
+        const char *holds[3];
+    } cases[] = {{"MainCS",
+                  TB_SHADER_STAGE_COMPUTE,
+                  TB_SHADER_TARGET_MSL,
+                  {"as_type<uint2>(uint2(", "as_type<float4>(", "fract("}},
+                 {"MainPS",
+                  TB_SHADER_STAGE_PIXEL,
+                  TB_SHADER_TARGET_MSL,
+                  {"as_type<uint4>(uint4(", "atan2(", "fract("}},
+                 {"MainPS",
+                  TB_SHADER_STAGE_PIXEL,
+                  TB_SHADER_TARGET_GLSL,
+                  {"uvec4(uvec4(", "atan(", "fract("}}};
+    const tb_shader_file file = {"/Engine/Private/Words.hlsl", text, sizeof(text) - 1};
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_shader_compiled compiled = {0};
+        const tb_shader_compile_request request = {
+            .source = {.path = file.path, .files = &file, .file_count = 1},
+            .entry_point = cases[index].entry,
+            .stage = cases[index].stage,
+            .target = cases[index].target};
+        const tb_shader_result result = tb_shader_compile(&request, arena, &compiled);
+        TB_TEST_CONTEXT("case %zu: %s", index,
+                        compiled.diagnostic_count > 0 ? compiled.diagnostics[0].message : "");
+        TB_TEST_REQUIRE_UINT(result, ==, TB_SHADER_OK);
+        for (size_t part = 0; part < 3; part++)
+        {
+            TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].holds[part]), !=,
+                                TB_TEXT_NOT_FOUND);
+        }
+        tb_arena_destroy(arena);
+    }
+}
+
+/* A shader that traces reaches its scene through an argument buffer, which only the
+ * second tier has, and says so to the first; what Metal's query does not answer is
+ * refused by name, as every ray is in GLSL. */
+TB_TEST(shader_msl, a_ray_query_is_metals_own)
+{
+    static const char text[] =
+        "struct Constants { uint Scene; uint Buffer; };\n"
+        "ConstantBuffer<Constants> Push : register(b0);\n"
+        "uint Asked(float2 at)\n"
+        "{\n"
+        "    RaytracingAccelerationStructure scene = ResourceDescriptorHeap[Push.Scene];\n"
+        "    RayQuery<RAY_FLAG_CULL_BACK_FACING_TRIANGLES> query;\n"
+        "    RayDesc ray;\n"
+        "    ray.Origin = float3(at, 10.0);\n"
+        "    ray.Direction = float3(0.0, 0.0, -1.0);\n"
+        "    ray.TMin = 0.0;\n"
+        "    ray.TMax = 100.0;\n"
+        "    query.TraceRayInline(scene, RAY_FLAG_FORCE_OPAQUE, 0xFF, ray);\n"
+        "    query.Proceed();\n"
+        "#ifdef FLAGS\n"
+        "    return query.RayFlags();\n"
+        "#else\n"
+        "    return query.CommittedStatus();\n"
+        "#endif\n"
+        "}\n"
+        "struct In { float4 Position : SV_Position; };\n"
+        "float4 MainPS(In input) : SV_Target\n"
+        "{ return (float)Asked(input.Position.xy); }\n";
+    const tb_shader_file file = {"/Engine/Private/Rays.hlsl", text, sizeof(text) - 1};
+    const tb_shader_define flags = {.name = "FLAGS", .value = "1"};
+    tb_arena *const arena = tb_arena_create(0);
+    tb_shader_compiled compiled = {0};
+    tb_shader_compile_request request = {
+        .source = {.path = file.path, .files = &file, .file_count = 1},
+        .entry_point = "MainPS",
+        .stage = TB_SHADER_STAGE_PIXEL,
+        .target = TB_SHADER_TARGET_MSL};
+
+    TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+    TB_TEST_EXPECT_UINT(find_code(&compiled, "// tb_dynamic"), !=, TB_TEXT_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(find_code(&compiled, "| 16u, 255u"), !=, TB_TEXT_NOT_FOUND);
+
+    request.source.defines = &flags;
+    request.source.define_count = 1;
+    TB_TEST_EXPECT_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_FAILED);
+    TB_TEST_REQUIRE_UINT(compiled.diagnostic_count, >, 0);
+    TB_TEST_EXPECT(tb_str_find(compiled.diagnostics[0].message, 0, TB_STR_END, "RayFlags") !=
+                   TB_STR_NOT_FOUND);
+    request.source.define_count = 0;
+    request.target = TB_SHADER_TARGET_GLSL;
+    TB_TEST_EXPECT_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_FAILED);
+    tb_arena_destroy(arena);
+}

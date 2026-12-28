@@ -33,6 +33,42 @@ void tb_metal_heaps_destroy(tb_metal_device *d)
     }
 }
 
+uint64_t tb_metal_resource_id(tb_metal_device *d, const void *resource)
+{
+    /* MTLResourceID is a struct containing one uint64_t. */
+    typedef struct metal_resource_id
+    {
+        uint64_t value;
+    } metal_resource_id;
+    return ((metal_resource_id (*)(const void *, void *))d->send)(resource,
+                                                                  d->selector("gpuResourceID"))
+        .value;
+}
+
+void tb_metal_resident_add(tb_metal_device *d, void *resource)
+{
+    const tb_metal_resident entry = {resource, resource, TB_MSL_HEAP_COUNT, TB_RHI_NO_INDEX, 1};
+    tb_mutex_lock(&d->lock);
+    (void)tb_array_push(d->residents, &entry);
+    d->resident_changes++;
+    tb_mutex_unlock(&d->lock);
+}
+
+void tb_metal_declare_bottoms(tb_metal_device *d, void *encoder)
+{
+    tb_mutex_lock(&d->lock);
+    for (size_t i = 0; i < tb_array_length(d->residents); i++)
+    {
+        const tb_metal_resident *const entry = TB_ARRAY_AT(d->residents, tb_metal_resident, i);
+        if (entry->heap == TB_MSL_HEAP_COUNT)
+        {
+            TB_METAL_METHOD(d, void, void *, unsigned long)(
+                encoder, d->selector("useResource:usage:"), entry->resource, entry->usage);
+        }
+    }
+    tb_mutex_unlock(&d->lock);
+}
+
 void tb_metal_heap_add(tb_metal_device *d, void *owner, void *resource, tb_msl_heap heap,
                        uint32_t index, unsigned long usage)
 {
@@ -47,21 +83,9 @@ void tb_metal_heap_add(tb_metal_device *d, void *owner, void *resource, tb_msl_h
     uint64_t value = (uint64_t)(uintptr_t)resource;
     if (d->argument_buffers)
     {
-        if (heap == TB_MSL_BUFFERS)
-        {
-            value = ((uint64_t (*)(void *, void *))d->send)(resource, d->selector("gpuAddress"));
-        }
-        else
-        {
-            /* MTLResourceID is a struct containing one uint64_t. */
-            typedef struct metal_resource_id
-            {
-                uint64_t value;
-            } metal_resource_id;
-            value = ((metal_resource_id (*)(void *, void *))d->send)(resource,
-                                                                     d->selector("gpuResourceID"))
-                        .value;
-        }
+        value = heap == TB_MSL_BUFFERS
+                    ? ((uint64_t (*)(void *, void *))d->send)(resource, d->selector("gpuAddress"))
+                    : tb_metal_resource_id(d, resource);
     }
     d->entries[heap][index] = value;
     (void)tb_array_push(d->residents, &entry);
@@ -77,7 +101,10 @@ static void remove_entries(tb_metal_device *d, void *object)
         const tb_metal_resident *const entry = TB_ARRAY_AT(d->residents, tb_metal_resident, i - 1);
         if (entry->owner == object)
         {
-            d->entries[entry->heap][entry->index] = 0;
+            if (entry->heap != TB_MSL_HEAP_COUNT)
+            {
+                d->entries[entry->heap][entry->index] = 0;
+            }
             if (entry->resource != object)
             {
                 tb_metal_release(d, entry->resource);
