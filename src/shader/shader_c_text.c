@@ -250,7 +250,9 @@ void tb_c_close(tb_c_text *text)
 
     tb_array_pop(text->blocks, &first);
     const c_line line = {.kind = LINE_CLOSE, .value = TB_C_NONE, .match = first};
-    line_at(text, first)->match = add_line(text, &line);
+    /* The lines move as one is added. */
+    const uint32_t last = add_line(text, &line);
+    line_at(text, first)->match = last;
 }
 
 /* ---------------------------------------------------------------------------
