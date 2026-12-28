@@ -431,6 +431,7 @@ static void tb_d3d11_device_destroy(void *state)
     TB_D3D11_RELEASE(device->context, ID3D11DeviceContext_Release)
     TB_D3D11_RELEASE(device->device, ID3D11Device_Release)
     TB_D3D11_RELEASE(device->adapter, IDXGIAdapter1_Release)
+    tb_dxgi_display_forget(&device->display);
     TB_D3D11_RELEASE(device->factory, IDXGIFactory2_Release)
     tb_library_close(device->dxgi);
     tb_library_close(device->d3d11);
@@ -507,6 +508,13 @@ static tb_rhi_result tb_d3d11_wait(void *state, uint64_t submission)
     return TB_RHI_OK;
 }
 
+static void tb_d3d11_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
+{
+    tb_d3d11_device *const device = state;
+
+    tb_dxgi_display_of(&device->display, device->create_factory, window, display);
+}
+
 const tb_rhi_backend_table tb_rhi_d3d11_backend = {
     .backend = TB_RHI_BACKEND_D3D11,
     .device_create = tb_d3d11_device_create,
@@ -524,6 +532,7 @@ const tb_rhi_backend_table tb_rhi_d3d11_backend = {
     .graphics_pipeline_create = tb_d3d11_graphics_pipeline_create,
     .compute_pipeline_create = tb_d3d11_compute_pipeline_create,
     .pipeline_destroy = tb_d3d11_pipeline_destroy,
+    .display_of = tb_d3d11_display_of,
     .swap_chain_create = tb_d3d11_swap_chain_create,
     .swap_chain_destroy = tb_d3d11_swap_chain_destroy,
     .swap_chain_current = tb_d3d11_swap_chain_current,

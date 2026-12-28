@@ -1,4 +1,4 @@
-/* High dynamic range output on D3D12, on WARP, and on Vulkan, on the GPU, each told
+/* High dynamic range output on D3D12 and D3D11, on WARP, and on Vulkan, on the GPU, each told
  * that its display is in such a mode; a case is skipped where the system then shows
  * none: what is drawn is the same as in standard range up to the
  * interface's white, and the scene alone goes on past it, to the peak. */
@@ -252,6 +252,11 @@ TB_TEST(hdr_output_d3d12, both_ranges_agree_up_to_half_of_white)
     both_ranges_agree_up_to_half_of_white(TB_RHI_BACKEND_D3D12);
 }
 
+TB_TEST(hdr_output_d3d11, both_ranges_agree_up_to_half_of_white)
+{
+    both_ranges_agree_up_to_half_of_white(TB_RHI_BACKEND_D3D11);
+}
+
 TB_TEST(hdr_output_vulkan, both_ranges_agree_up_to_half_of_white)
 {
     both_ranges_agree_up_to_half_of_white(TB_RHI_BACKEND_VULKAN);
@@ -260,6 +265,11 @@ TB_TEST(hdr_output_vulkan, both_ranges_agree_up_to_half_of_white)
 TB_TEST(hdr_output_d3d12, the_scene_goes_past_the_interfaces_white)
 {
     the_scene_goes_past_the_interfaces_white(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_d3d11, the_scene_goes_past_the_interfaces_white)
+{
+    the_scene_goes_past_the_interfaces_white(TB_RHI_BACKEND_D3D11);
 }
 
 TB_TEST(hdr_output_vulkan, the_scene_goes_past_the_interfaces_white)
@@ -272,6 +282,11 @@ TB_TEST(hdr_output_d3d12, it_goes_on_after_a_switch_of_device)
     it_goes_on_after_a_switch_of_device(TB_RHI_BACKEND_D3D12);
 }
 
+TB_TEST(hdr_output_d3d11, it_goes_on_after_a_switch_of_device)
+{
+    it_goes_on_after_a_switch_of_device(TB_RHI_BACKEND_D3D11);
+}
+
 TB_TEST(hdr_output_vulkan, it_goes_on_after_a_switch_of_device)
 {
     it_goes_on_after_a_switch_of_device(TB_RHI_BACKEND_VULKAN);
@@ -280,6 +295,11 @@ TB_TEST(hdr_output_vulkan, it_goes_on_after_a_switch_of_device)
 TB_TEST(hdr_output_d3d12, a_display_is_asked)
 {
     a_display_is_asked(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_d3d11, a_display_is_asked)
+{
+    a_display_is_asked(TB_RHI_BACKEND_D3D11);
 }
 
 TB_TEST(hdr_output_vulkan, a_display_is_asked)
