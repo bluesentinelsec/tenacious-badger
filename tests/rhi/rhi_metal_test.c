@@ -56,26 +56,18 @@ TB_TEST(rhi_metal, unsupported_device_requests_report_the_missing_capability)
     TB_TEST_EXPECT(tb_str_starts_with(error.message, "Metal argument-buffer capacities"));
 }
 
-static tb_rhi_shader triangle(tb_rhi_device *device, bool vertex)
+static tb_rhi_shader compile(tb_rhi_device *device, const tb_shader_file *source, bool vertex)
 {
-    tb_shader_file source = {.path = "/Engine/Private/triangle.hlsl"};
-    for (size_t i = 0; i < tb_rhi_hlsl_files_count; i++)
-    {
-        if (tb_str_equal("triangle.hlsl", tb_rhi_hlsl_files[i].name))
-        {
-            source.text = (const char *)tb_rhi_hlsl_files[i].bytes;
-            source.length = tb_rhi_hlsl_files[i].length;
-        }
-    }
-    TB_TEST_REQUIRE_POINTER(source.text, !=, NULL);
-    tb_shader_compile_request request = {
-        .source = {.path = source.path, .files = &source, .file_count = 1},
+    const tb_shader_compile_request request = {
+        .source = {.path = source->path, .files = source, .file_count = 1},
         .target = TB_SHADER_TARGET_MSL,
         .stage = vertex ? TB_SHADER_STAGE_VERTEX : TB_SHADER_STAGE_PIXEL,
         .entry_point = vertex ? "MainVS" : "MainPS"};
     tb_arena *const arena = tb_arena_create(0);
     tb_shader_compiled compiled = {0};
-    TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+    const tb_shader_result made = tb_shader_compile(&request, arena, &compiled);
+    TB_TEST_CONTEXT("%s", compiled.diagnostic_count > 0 ? compiled.diagnostics[0].message : "");
+    TB_TEST_REQUIRE_UINT(made, ==, TB_SHADER_OK);
     tb_rhi_shader shader = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result result = tb_rhi_shader_create(
@@ -88,6 +80,21 @@ static tb_rhi_shader triangle(tb_rhi_device *device, bool vertex)
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(result, ==, TB_RHI_OK);
     return shader;
+}
+
+static tb_rhi_shader triangle(tb_rhi_device *device, bool vertex)
+{
+    tb_shader_file source = {.path = "/Engine/Private/triangle.hlsl"};
+    for (size_t i = 0; i < tb_rhi_hlsl_files_count; i++)
+    {
+        if (tb_str_equal("triangle.hlsl", tb_rhi_hlsl_files[i].name))
+        {
+            source.text = (const char *)tb_rhi_hlsl_files[i].bytes;
+            source.length = tb_rhi_hlsl_files[i].length;
+        }
+    }
+    TB_TEST_REQUIRE_POINTER(source.text, !=, NULL);
+    return compile(device, &source, vertex);
 }
 
 TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
@@ -172,6 +179,97 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
     tb_rhi_pipeline_destroy(device, pipeline);
     tb_rhi_texture_destroy(device, target);
     tb_rhi_buffer_destroy(device, readback);
+    tb_rhi_device_destroy(device);
+}
+
+/* An encoder is told once of what shaders reach through the heaps, and not again
+ * at each draw; so it must hear of what is made after its first. Each draw covers
+ * the target with the color its own buffer holds, and the last is made last. */
+TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
+{
+    static const char text[] =
+        "struct Constants { uint Color; };\n"
+        "ConstantBuffer<Constants> Draw : register(b0);\n"
+        "struct Varyings { float4 Position : SV_Position; };\n"
+        "Varyings MainVS(uint id : SV_VertexID)\n"
+        "{ Varyings made;\n"
+        "  made.Position = float4(id == 1 ? 3.0 : -1.0, id == 2 ? 3.0 : -1.0, 0.0, 1.0);\n"
+        "  return made; }\n"
+        "float4 MainPS(Varyings input) : SV_Target\n"
+        "{ ByteAddressBuffer color = ResourceDescriptorHeap[Draw.Color];\n"
+        "  return color.Load<float4>(0); }\n";
+    const tb_shader_file source = {"/Engine/Private/Color.hlsl", text, sizeof(text) - 1};
+    const float colors[][4] = {{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}};
+    const tb_rhi_format format = TB_RHI_FORMAT_R8G8B8A8_UNORM;
+    tb_rhi_device *device = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_rhi_texture target = {0};
+    tb_rhi_buffer readback = {0};
+    tb_rhi_buffer buffers[TB_TEST_COUNT_OF(colors)] = {0};
+    tb_rhi_pipeline pipeline = {0};
+    uint64_t submission = 0;
+    uint32_t pixel = 0;
+    const tb_rhi_result opened = tb_rhi_device_create_on(
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_texture_create(
+            device,
+            &(tb_rhi_texture_desc){
+                .format = format, .width = 4, .height = 4, .usage = TB_RHI_TEXTURE_RENDER_TARGET},
+            &target, &error),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(
+            device, &(tb_rhi_buffer_desc){.size = 4 * 256, .memory = TB_RHI_MEMORY_READBACK},
+            &readback, &error),
+        ==, TB_RHI_OK);
+    tb_rhi_graphics_pipeline_desc desc = {.colors = {format}, .color_count = 1};
+    desc.vertex = compile(device, &source, true);
+    desc.pixel = compile(device, &source, false);
+    TB_TEST_REQUIRE_UINT(tb_rhi_graphics_pipeline_create(device, &desc, &pipeline, &error), ==,
+                         TB_RHI_OK);
+    tb_rhi_shader_destroy(device, desc.vertex);
+    tb_rhi_shader_destroy(device, desc.pixel);
+
+    tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
+    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
+                                               .before = TB_RHI_STATE_COMMON,
+                                               .after = TB_RHI_STATE_RENDER_TARGET});
+    tb_rhi_cmd_begin_pass(list,
+                          &(tb_rhi_pass){.colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
+                                         .color_count = 1});
+    tb_rhi_cmd_viewport(list, 0, 0, 4, 4, 0, 1);
+    tb_rhi_cmd_scissor(list, (tb_rhi_rect){.width = 4, .height = 4});
+    tb_rhi_cmd_pipeline(list, pipeline);
+    for (size_t i = 0; i < TB_TEST_COUNT_OF(colors); i++)
+    {
+        TB_TEST_REQUIRE_UINT(
+            tb_rhi_buffer_create(device,
+                                 &(tb_rhi_buffer_desc){.size = sizeof(colors[i]),
+                                                       .usage = TB_RHI_BUFFER_SHADER_READ,
+                                                       .memory = TB_RHI_MEMORY_UPLOAD},
+                                 &buffers[i], &error),
+            ==, TB_RHI_OK);
+        tb_rhi_buffer_write(device, buffers[i], 0, colors[i], sizeof(colors[i]));
+        const uint32_t index = tb_rhi_buffer_index(device, buffers[i]);
+        tb_rhi_cmd_push_constants(list, &index, sizeof(index));
+        tb_rhi_cmd_draw(list, 3, 1, 0, 0);
+    }
+    tb_rhi_cmd_end_pass(list);
+    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
+                                               .before = TB_RHI_STATE_RENDER_TARGET,
+                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    tb_rhi_cmd_copy_texture_to_buffer(
+        list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = 256, .texture = target});
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
+    tb_rhi_buffer_read(device, readback, 0, &pixel, sizeof(pixel));
+    TB_TEST_EXPECT_HEX(pixel, ==, 0xffff0000u);
     tb_rhi_device_destroy(device);
 }
 

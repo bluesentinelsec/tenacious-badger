@@ -1538,3 +1538,7 @@ frame, so many lights of short range cost little: on a Steam Deck a scene of 121
 takes less than half as long, and is the same picture
 ([lights](renderer.md#lighting)). The performance preset shades up to 64 lights,
 where it shaded 16, and the balanced one 256, where it shaded 64. Shaders for Metal and OpenGL may use `log2` and `firstbitlow`.
+
+On macOS, Metal is told of a frame's resources once a pass, where it was told of
+them all at every draw. A frame of many draws is several times faster: on an M1 Max
+the courtyard's fair takes 10 ms at the lowest quality, where it took 50.

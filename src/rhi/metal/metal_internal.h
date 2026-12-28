@@ -33,6 +33,7 @@ typedef struct tb_metal_device
     void *heaps[TB_MSL_HEAP_COUNT];
     uint64_t *entries[TB_MSL_HEAP_COUNT];
     tb_array *residents;
+    uint64_t resident_changes; /* grows as a resident comes: what is declared is then too little */
     tb_mutex lock;
     tb_condition finished;
     uint64_t completed;
