@@ -14,6 +14,7 @@ void tb_metal_device_destroy(void *state)
     tb_metal_device *const d = state;
     if (d->send != NULL)
     {
+        tb_metal_queue_close(d);
         tb_metal_heaps_destroy(d);
         tb_metal_release(d, d->queue);
         tb_metal_release(d, d->gpu);
@@ -82,6 +83,7 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
         d->pool_pop(pool);
         goto failed;
     }
+    tb_metal_queue_open(d);
     if (!tb_metal_heaps_create(d))
     {
         result =
@@ -102,28 +104,6 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
 failed:
     tb_metal_device_destroy(d);
     return result;
-}
-
-uint64_t tb_metal_completed(void *state)
-{
-    tb_metal_device *const d = state;
-    tb_mutex_lock(&d->lock);
-    const uint64_t completed = d->completed;
-    tb_mutex_unlock(&d->lock);
-    return completed;
-}
-
-tb_rhi_result tb_metal_wait(void *state, uint64_t submission)
-{
-    tb_metal_device *const d = state;
-    tb_mutex_lock(&d->lock);
-    while (d->completed < submission && !d->lost)
-    {
-        tb_condition_wait(&d->finished, &d->lock);
-    }
-    const bool lost = d->lost;
-    tb_mutex_unlock(&d->lock);
-    return lost ? TB_RHI_DEVICE_LOST : TB_RHI_OK;
 }
 
 static tb_rhi_result metal_replacement(void *original, const tb_rhi_device_info *info,

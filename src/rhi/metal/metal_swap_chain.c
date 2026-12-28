@@ -181,8 +181,11 @@ tb_rhi_result tb_metal_swap_chain_present(void *state, void *object)
                                                  chain->ring.objects[chain->current], texture);
         tb_metal_call(d, encoder, "endEncoding");
         tb_metal_set(d, commands, "presentDrawable:", drawable);
-        tb_metal_call(d, commands, "commit");
-        result = tb_metal_finish(d, commands, "a present") ? TB_RHI_OK : TB_RHI_DEVICE_LOST;
+        tb_metal_queue_commit(d, commands, 0);
+    }
+    if (tb_metal_queue_lost(d))
+    {
+        result = TB_RHI_DEVICE_LOST;
     }
     chain->current = (chain->current + 1) % chain->ring.count;
     d->pool_pop(pool);

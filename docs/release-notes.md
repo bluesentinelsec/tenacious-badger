@@ -1540,5 +1540,6 @@ takes less than half as long, and is the same picture
 where it shaded 16, and the balanced one 256, where it shaded 64. Shaders for Metal and OpenGL may use `log2` and `firstbitlow`.
 
 On macOS, Metal is told of a frame's resources once a pass, where it was told of
-them all at every draw. A frame of many draws is several times faster: on an M1 Max
-the courtyard's fair takes 10 ms at the lowest quality, where it took 50.
+them all at every draw, and the CPU prepares a frame while the GPU draws the one
+before, as on the other backends. A frame of many draws is several times faster: on
+an M1 Max the courtyard's fair takes 8 ms at the lowest quality, where it took 50.
