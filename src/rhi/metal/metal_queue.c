@@ -14,8 +14,9 @@ enum
 /* A committed command buffer, or NULL where a submission had none. */
 typedef struct metal_running
 {
-    void *commands;     /* retained */
-    uint64_t completes; /* the submission that is done with it; 0 for none */
+    void *commands;          /* retained */
+    tb_metal_timing *timing; /* NULL for none */
+    uint64_t completes;      /* the submission that is done with it; 0 for none */
 } metal_running;
 
 void tb_metal_queue_open(tb_metal_device *d)
@@ -31,16 +32,19 @@ void tb_metal_queue_close(tb_metal_device *d)
     }
     for (size_t i = 0; i < tb_array_length(d->running); i++)
     {
-        tb_metal_release(d, TB_ARRAY_AT(d->running, metal_running, i)->commands);
+        const metal_running *const entry = TB_ARRAY_AT(d->running, metal_running, i);
+        tb_metal_timing_destroy(d, entry->timing);
+        tb_metal_release(d, entry->commands);
     }
     tb_array_destroy(d->running);
     d->running = NULL;
 }
 
-void tb_metal_queue_commit(tb_metal_device *d, void *commands, uint64_t completes)
+void tb_metal_queue_commit(tb_metal_device *d, void *commands, tb_metal_timing *timing,
+                           uint64_t completes)
 {
-    const metal_running entry = {.commands = tb_metal_get(d, commands, "retain"),
-                                 .completes = completes};
+    const metal_running entry = {
+        .commands = tb_metal_get(d, commands, "retain"), .timing = timing, .completes = completes};
     /* Under the lock, so that they are kept in the order the queue has them. */
     tb_mutex_lock(&d->lock);
     tb_metal_call(d, commands, "commit");
@@ -84,6 +88,10 @@ static void *settle(tb_metal_device *d)
             {
                 d->lost = true;
                 return tb_metal_get(d, oldest.commands, "retain");
+            }
+            if (oldest.timing != NULL)
+            {
+                tb_metal_timing_finish(d, oldest.timing);
             }
             tb_metal_release(d, oldest.commands);
         }

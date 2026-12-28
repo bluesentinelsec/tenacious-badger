@@ -5,6 +5,10 @@
 
 #include <string.h>
 
+/* Beginning a list blocks while this many are recorded or running. Metal's own 64
+ * would stop for good a caller that records more before it submits any. */
+#define METAL_COMMAND_BUFFERS 2048ul
+
 void tb_metal_release(void *state, void *object)
 {
     tb_metal_call(state, object, "release");
@@ -15,6 +19,7 @@ void tb_metal_device_destroy(void *state)
     if (d->send != NULL)
     {
         tb_metal_queue_close(d);
+        tb_metal_timing_close(d);
         tb_metal_heaps_destroy(d);
         tb_metal_release(d, d->queue);
         tb_metal_release(d, d->gpu);
@@ -61,7 +66,8 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
     memcpy(&d->pool_pop, &functions[4], sizeof(d->pool_pop));
     void *const pool = d->pool_push();
     d->gpu = ((void *(*)(void))create)();
-    d->queue = tb_metal_get(d, d->gpu, "newCommandQueue");
+    d->queue = TB_METAL_METHOD(d, void *, unsigned long)(
+        d->gpu, d->selector("newCommandQueueWithMaxCommandBufferCount:"), METAL_COMMAND_BUFFERS);
     if (d->queue == NULL)
     {
         result = tb_rhi_fail(error, d->gpu == NULL ? TB_RHI_UNAVAILABLE : TB_RHI_SYSTEM_ERROR,
@@ -94,6 +100,8 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
     info->features = TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE |
                      TB_RHI_FEATURE_HEAP_INDICES |
                      (d->argument_buffers ? TB_RHI_FEATURE_BINDLESS : 0u);
+    info->timestamp_frequency = tb_metal_timing_open(d);
+    info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
     const char *const name = tb_metal_get(d, tb_metal_get(d, d->gpu, "name"), "UTF8String");
     info->max_texture_size = 8192; /* Conservative 2D limit across macOS Metal families. */
 
@@ -229,5 +237,6 @@ const tb_rhi_backend_table tb_rhi_metal_backend = {
     .cmd_copy_buffer = tb_metal_cmd_copy_buffer,
     .cmd_copy_texture_to_buffer = tb_metal_cmd_copy_texture_to_buffer,
     .cmd_copy_buffer_to_texture = tb_metal_cmd_copy_buffer_to_texture,
+    .cmd_timestamp = tb_metal_cmd_timestamp,
     .cmd_begin_marker = tb_metal_cmd_begin_marker,
     .cmd_end_marker = tb_metal_cmd_end_marker};

@@ -1605,3 +1605,10 @@ them, until its user chooses. A game does with `tb_app_desc::device_preset`, or 
 
 Vulkan shows high dynamic range, on Windows and Linux, the Steam Deck included, where
 the display is in such a mode ([high dynamic range](renderer.md#high-dynamic-range)).
+
+The Metal backend times the GPU, on Apple's own: it has `TB_RHI_FEATURE_TIMESTAMPS`, so
+`graphics.dynamic_resolution` and the graphics presets hold their frame rates on a Mac,
+and the render graph gives each pass's time.
+
+On Metal, a program may record more than 64 command lists before it submits any. The 65th
+waited forever.

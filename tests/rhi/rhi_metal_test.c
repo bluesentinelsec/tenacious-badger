@@ -1,4 +1,5 @@
 #include "badger/arena.h"
+#include "badger/platform.h"
 #include "badger/shader.h"
 #include "badger/str.h"
 #include "badger/window.h"
@@ -294,7 +295,7 @@ TB_TEST(rhi_metal, a_submission_returns_before_the_gpu_is_done_with_it)
     void *const held = tb_metal_get(d, d->queue, "commandBuffer");
     TB_METAL_METHOD(d, void, void *, uint64_t)(held, d->selector("encodeWaitForEvent:value:"),
                                                event, (uint64_t)1);
-    tb_metal_queue_commit(d, held, 1);
+    tb_metal_queue_commit(d, held, NULL, 1);
     void *const list = tb_metal_list_begin(d);
     TB_TEST_EXPECT_UINT(tb_metal_submit(d, &list, 1, 2), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_metal_submit(d, NULL, 0, 3), ==, TB_RHI_OK);
@@ -308,6 +309,149 @@ TB_TEST(rhi_metal, a_submission_returns_before_the_gpu_is_done_with_it)
     tb_metal_release(d, event);
     d->pool_pop(pool);
     tb_metal_device_destroy(d);
+}
+
+/* The size of what the timing cases clear: enough for the GPU to take time. */
+#define TIMED_SIZE 2048u
+#define TIMED_STAMPS ((size_t)5)
+
+typedef struct timed_gpu
+{
+    tb_rhi_device *device;
+    tb_rhi_device_info info;
+    tb_rhi_texture target;
+    tb_rhi_buffer copied; /* the target's pixels */
+    tb_rhi_buffer stamps;
+} timed_gpu;
+
+static void open_timed(timed_gpu *gpu)
+{
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const tb_rhi_result opened = tb_rhi_device_create_on(
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &gpu->device, &error);
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    tb_rhi_device_info_of(gpu->device, &gpu->info);
+    if ((gpu->info.features & TB_RHI_FEATURE_TIMESTAMPS) == 0)
+    {
+        tb_rhi_device_destroy(gpu->device);
+        TB_TEST_SKIP("this Metal device has no timestamps");
+    }
+    TB_TEST_REQUIRE_UINT(gpu->info.timestamp_frequency, >, 0);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_texture_create(gpu->device,
+                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                                     .width = TIMED_SIZE,
+                                                     .height = TIMED_SIZE,
+                                                     .usage = TB_RHI_TEXTURE_RENDER_TARGET},
+                              &gpu->target, &error),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(gpu->device,
+                             &(tb_rhi_buffer_desc){.size = (uint64_t)TIMED_SIZE * TIMED_SIZE * 4u,
+                                                   .memory = TB_RHI_MEMORY_READBACK},
+                             &gpu->copied, &error),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(gpu->device,
+                             &(tb_rhi_buffer_desc){.size = TIMED_STAMPS * sizeof(uint64_t),
+                                                   .memory = TB_RHI_MEMORY_READBACK},
+                             &gpu->stamps, &error),
+        ==, TB_RHI_OK);
+}
+
+static void clear_timed(tb_rhi_command_list *list, const timed_gpu *gpu)
+{
+    const tb_rhi_pass pass = {.color_count = 1,
+                              .colors[0] = {.texture = gpu->target, .load = TB_RHI_LOAD_CLEAR}};
+    tb_rhi_cmd_begin_pass(list, &pass);
+}
+
+/* Each timestamp is when the GPU has finished what comes before it, whatever
+ * kind of work that is, so they never go back; and by the device's frequency
+ * they are no longer than the wait for them. */
+TB_TEST(rhi_metal, timestamps_are_written_in_order_and_in_the_devices_ticks)
+{
+    timed_gpu gpu = {0};
+    open_timed(&gpu);
+    for (int round = 0; round < 3; round++)
+    {
+        uint64_t ticks[TIMED_STAMPS] = {0};
+        uint64_t submission = 0;
+        tb_rhi_command_list *const list = tb_rhi_command_list_begin(gpu.device);
+        tb_rhi_cmd_timestamp(list, gpu.stamps, 0);
+        clear_timed(list, &gpu);
+        tb_rhi_cmd_timestamp(list, gpu.stamps, 8);
+        tb_rhi_cmd_end_pass(list);
+        tb_rhi_cmd_timestamp(list, gpu.stamps, 16);
+        tb_rhi_cmd_copy_texture_to_buffer(list, &(tb_rhi_texture_copy){.buffer = gpu.copied,
+                                                                       .row_pitch = TIMED_SIZE * 4u,
+                                                                       .texture = gpu.target});
+        tb_rhi_cmd_timestamp(list, gpu.stamps, 32);
+        const uint64_t begun = tb_platform_clock_nanoseconds();
+        TB_TEST_REQUIRE_UINT(tb_rhi_submit(gpu.device, &list, 1, &submission), ==, TB_RHI_OK);
+        TB_TEST_REQUIRE_UINT(tb_rhi_wait(gpu.device, submission), ==, TB_RHI_OK);
+        const double waited = (double)(tb_platform_clock_nanoseconds() - begun) / 1e9;
+        tb_rhi_buffer_read(gpu.device, gpu.stamps, 0, ticks, sizeof(ticks));
+        const double spent = (double)(ticks[4] - ticks[0]) / (double)gpu.info.timestamp_frequency;
+        TB_TEST_CONTEXT("round %d: %.6f s of %.6f", round, spent, waited);
+        TB_TEST_EXPECT_UINT(ticks[0], >, 0);
+        TB_TEST_EXPECT_UINT(ticks[1], >, ticks[0]);
+        TB_TEST_EXPECT_UINT(ticks[2], ==, ticks[1]);
+        TB_TEST_EXPECT_UINT(ticks[3], ==, 0);
+        TB_TEST_EXPECT_UINT(ticks[4], >, ticks[2]);
+        TB_TEST_EXPECT(spent <= waited);
+        TB_TEST_EXPECT(spent > 1e-6);
+    }
+    tb_rhi_device_destroy(gpu.device);
+}
+
+#define TIMED_LISTS ((size_t)150)
+
+/* More lists at once than the device's sample buffers hold are still timed as
+ * far as there is room, and none of their time goes back; once they are done,
+ * as many again are. */
+TB_TEST(rhi_metal, more_lists_than_can_be_sampled_still_run_and_never_go_back)
+{
+    timed_gpu gpu = {0};
+    tb_rhi_buffer stamps = {0};
+    open_timed(&gpu);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(gpu.device,
+                             &(tb_rhi_buffer_desc){.size = TIMED_LISTS * 2u * sizeof(uint64_t),
+                                                   .memory = TB_RHI_MEMORY_READBACK},
+                             &stamps, NULL),
+        ==, TB_RHI_OK);
+    uint64_t before = 0;
+    for (int round = 0; round < 3; round++)
+    {
+        tb_rhi_command_list *lists[TIMED_LISTS] = {0};
+        uint64_t ticks[TIMED_LISTS * 2u] = {0};
+        uint64_t submission = 0;
+        for (size_t index = 0; index < TIMED_LISTS; index++)
+        {
+            lists[index] = tb_rhi_command_list_begin(gpu.device);
+            tb_rhi_cmd_timestamp(lists[index], stamps, index * 16u);
+            clear_timed(lists[index], &gpu);
+            tb_rhi_cmd_end_pass(lists[index]);
+            tb_rhi_cmd_timestamp(lists[index], stamps, index * 16u + 8u);
+        }
+        TB_TEST_REQUIRE_UINT(tb_rhi_submit(gpu.device, lists, TIMED_LISTS, &submission), ==,
+                             TB_RHI_OK);
+        TB_TEST_REQUIRE_UINT(tb_rhi_wait(gpu.device, submission), ==, TB_RHI_OK);
+        tb_rhi_buffer_read(gpu.device, stamps, 0, ticks, sizeof(ticks));
+        TB_TEST_CONTEXT("round %d", round);
+        TB_TEST_EXPECT_UINT(ticks[1], >, ticks[0]);
+        for (size_t index = 0; index < TIMED_LISTS * 2u; index++)
+        {
+            TB_TEST_REQUIRE_UINT(ticks[index], >=, before);
+            before = ticks[index];
+        }
+    }
+    tb_rhi_device_destroy(gpu.device);
 }
 
 TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
