@@ -125,6 +125,7 @@ typedef enum heap_shape
     HEAP_STORAGE_2D_ARRAY,
     HEAP_BUFFER,
     HEAP_SAMPLER,
+    HEAP_ACCELERATION,
     HEAP_SHAPE_COUNT,
     HEAP_NONE = HEAP_SHAPE_COUNT
 } heap_shape;
@@ -531,6 +532,8 @@ static heap_shape shape_of(tb_shader_object object)
         return HEAP_BUFFER;
     case TB_SHADER_OBJECT_SAMPLER:
         return HEAP_SAMPLER;
+    case TB_SHADER_OBJECT_ACCELERATION_STRUCTURE:
+        return HEAP_ACCELERATION;
     default:
         return HEAP_NONE;
     }
@@ -586,7 +589,7 @@ static uint32_t struct_type(spv_writer *w, const tb_shader_form_type *type)
 }
 
 /* The type of a value of the form's type, outside any block. A resource or
- * a sampler is its heap index. */
+ * a sampler is its heap index; a RayQuery is itself, in a local. */
 static uint32_t logical_type(spv_writer *w, uint32_t index)
 {
     if (w->types[index] != 0)
@@ -629,6 +632,12 @@ static uint32_t logical_type(spv_writer *w, uint32_t index)
         id = struct_type(w, type);
         break;
     case TB_SHADER_FORM_RESOURCE:
+        if (type->object == TB_SHADER_OBJECT_RAY_QUERY)
+        {
+            capability(w, TB_SPV_CAPABILITY_RAY_QUERY);
+            id = intern(w, TB_SPV_OP_TYPE_RAY_QUERY, 0, NULL, 0, 0);
+            break;
+        }
         if (shape_of(type->object) == HEAP_NONE)
         {
             fail(w, tb_fmt_string(&w->allocator, "Vulkan output does not take %s from a heap yet",
@@ -921,6 +930,11 @@ static uint32_t heap_element(spv_writer *w, heap_shape shape, image_kind kind)
     {
         id = intern(w, TB_SPV_OP_TYPE_SAMPLER, 0, NULL, 0, 0);
     }
+    else if (shape == HEAP_ACCELERATION)
+    {
+        capability(w, TB_SPV_CAPABILITY_RAY_QUERY);
+        id = intern(w, TB_SPV_OP_TYPE_ACCELERATION_STRUCTURE, 0, NULL, 0, 0);
+    }
     else if (shape == HEAP_BUFFER)
     {
         const uint32_t word = type_uint(w);
@@ -983,14 +997,15 @@ static uint32_t heap_variable(spv_writer *w, heap_shape shape, image_kind kind)
         TB_SPIRV_SAMPLED_IMAGE_BINDING, TB_SPIRV_SAMPLED_IMAGE_BINDING,
         TB_SPIRV_SAMPLED_IMAGE_BINDING, TB_SPIRV_STORAGE_IMAGE_BINDING,
         TB_SPIRV_STORAGE_IMAGE_BINDING, TB_SPIRV_BUFFER_BINDING,
-        TB_SPIRV_SAMPLER_BINDING};
+        TB_SPIRV_SAMPLER_BINDING,       TB_SPIRV_ACCELERATION_BINDING};
     static const char *const names[HEAP_SHAPE_COUNT] = {"ResourceDescriptorHeap.Texture2D",
                                                         "ResourceDescriptorHeap.Texture2DArray",
                                                         "ResourceDescriptorHeap.TextureCube",
                                                         "ResourceDescriptorHeap.RWTexture2D",
                                                         "ResourceDescriptorHeap.RWTexture2DArray",
                                                         "ResourceDescriptorHeap.ByteAddressBuffer",
-                                                        "SamplerDescriptorHeap"};
+                                                        "SamplerDescriptorHeap",
+                                                        "ResourceDescriptorHeap.Acceleration"};
     static const uint32_t indexing[HEAP_SHAPE_COUNT] = {
         TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING,
         TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING,
@@ -998,7 +1013,8 @@ static uint32_t heap_variable(spv_writer *w, heap_shape shape, image_kind kind)
         TB_SPV_CAPABILITY_STORAGE_IMAGE_ARRAY_DYNAMIC_INDEXING,
         TB_SPV_CAPABILITY_STORAGE_IMAGE_ARRAY_DYNAMIC_INDEXING,
         TB_SPV_CAPABILITY_STORAGE_BUFFER_ARRAY_DYNAMIC_INDEXING,
-        TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING};
+        TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_DYNAMIC_INDEXING,
+        TB_SPV_CAPABILITY_RUNTIME_DESCRIPTOR_ARRAY};
     const uint32_t element = heap_element(w, shape, kind);
     const uint32_t array = intern(w, TB_SPV_OP_TYPE_RUNTIME_ARRAY, 0, &element, 1, 0);
     const uint32_t storage = heap_storage(shape);
@@ -1058,7 +1074,8 @@ static uint32_t heap_pointer(spv_writer *w, heap_shape shape, image_kind kind, u
             TB_SPV_CAPABILITY_STORAGE_IMAGE_ARRAY_NON_UNIFORM_INDEXING,
             TB_SPV_CAPABILITY_STORAGE_IMAGE_ARRAY_NON_UNIFORM_INDEXING,
             TB_SPV_CAPABILITY_STORAGE_BUFFER_ARRAY_NON_UNIFORM_INDEXING,
-            TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_NON_UNIFORM_INDEXING};
+            TB_SPV_CAPABILITY_SAMPLED_IMAGE_ARRAY_NON_UNIFORM_INDEXING,
+            TB_SPV_CAPABILITY_SHADER_NON_UNIFORM};
         capability(w, TB_SPV_CAPABILITY_SHADER_NON_UNIFORM);
         capability(w, nonuniform[shape]);
         decorate(w, id, TB_SPV_DECORATION_NON_UNIFORM);
@@ -1066,7 +1083,7 @@ static uint32_t heap_pointer(spv_writer *w, heap_shape shape, image_kind kind, u
     return id;
 }
 
-/* The descriptor at a heap index: an image or a sampler. */
+/* The descriptor at a heap index: an image, a sampler or an acceleration structure. */
 static uint32_t heap_load(spv_writer *w, heap_shape shape, image_kind kind, uint32_t index)
 {
     const uint32_t pointer = heap_pointer(w, shape, kind, index);
@@ -1731,6 +1748,11 @@ static uint32_t sample(spv_writer *w, const tb_shader_form_expression *expressio
     const uint32_t element = heap_element(w, shape, kind);
     const uint32_t sampled_type = intern(w, TB_SPV_OP_TYPE_SAMPLED_IMAGE, 0, &element, 1, 0);
     const uint32_t combined = make(w, TB_SPV_OP_SAMPLED_IMAGE, sampled_type, 2, image, sampler);
+    if (is_nonuniform(w, argument_value(w, first, 0)) ||
+        is_nonuniform(w, argument_value(w, first, 1)))
+    {
+        decorate(w, combined, TB_SPV_DECORATION_NON_UNIFORM);
+    }
     const uint32_t coordinate = argument_value(w, first, 2);
     const uint32_t four = four_of(w, kind);
     uint32_t result = 0;
@@ -2582,6 +2604,174 @@ static void clip(spv_writer *w, const tb_shader_form_statement *statement)
     label(w, merge);
 }
 
+/* What a RayQuery is asked about: the hit it is considering, the hit it keeps,
+ * or the ray itself. The first two are SPIR-V's own numbers for them. */
+typedef enum ray_subject
+{
+    RAY_CANDIDATE = 0,
+    RAY_COMMITTED = 1,
+    RAY_ITSELF
+} ray_subject;
+
+typedef struct ray_question
+{
+    tb_shader_method method;
+    uint32_t opcode;
+    ray_subject subject;
+} ray_question;
+
+/* The methods that answer from a RayQuery. */
+static const ray_question ray_questions[] = {
+    {TB_SHADER_METHOD_PROCEED, TB_SPV_OP_RAY_QUERY_PROCEED, RAY_ITSELF},
+    {TB_SHADER_METHOD_CANDIDATE_TYPE, TB_SPV_OP_RAY_QUERY_INTERSECTION_TYPE, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_STATUS, TB_SPV_OP_RAY_QUERY_INTERSECTION_TYPE, RAY_COMMITTED},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_TO_WORLD3X4, TB_SPV_OP_RAY_QUERY_OBJECT_TO_WORLD,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_TO_WORLD4X3, TB_SPV_OP_RAY_QUERY_OBJECT_TO_WORLD,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_WORLD_TO_OBJECT3X4, TB_SPV_OP_RAY_QUERY_WORLD_TO_OBJECT,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_WORLD_TO_OBJECT4X3, TB_SPV_OP_RAY_QUERY_WORLD_TO_OBJECT,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_TO_WORLD3X4, TB_SPV_OP_RAY_QUERY_OBJECT_TO_WORLD,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_TO_WORLD4X3, TB_SPV_OP_RAY_QUERY_OBJECT_TO_WORLD,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_WORLD_TO_OBJECT3X4, TB_SPV_OP_RAY_QUERY_WORLD_TO_OBJECT,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_WORLD_TO_OBJECT4X3, TB_SPV_OP_RAY_QUERY_WORLD_TO_OBJECT,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_CANDIDATE_PROCEDURAL_PRIMITIVE_NON_OPAQUE,
+     TB_SPV_OP_RAY_QUERY_CANDIDATE_AABB_OPAQUE, RAY_ITSELF},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_FRONT_FACE, TB_SPV_OP_RAY_QUERY_FRONT_FACE, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_TRIANGLE_FRONT_FACE, TB_SPV_OP_RAY_QUERY_FRONT_FACE, RAY_COMMITTED},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_BARYCENTRICS, TB_SPV_OP_RAY_QUERY_BARYCENTRICS,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_TRIANGLE_BARYCENTRICS, TB_SPV_OP_RAY_QUERY_BARYCENTRICS,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_QUERY_RAY_FLAGS, TB_SPV_OP_RAY_QUERY_RAY_FLAGS, RAY_ITSELF},
+    {TB_SHADER_METHOD_QUERY_WORLD_RAY_ORIGIN, TB_SPV_OP_RAY_QUERY_WORLD_RAY_ORIGIN, RAY_ITSELF},
+    {TB_SHADER_METHOD_QUERY_WORLD_RAY_DIRECTION, TB_SPV_OP_RAY_QUERY_WORLD_RAY_DIRECTION,
+     RAY_ITSELF},
+    {TB_SHADER_METHOD_QUERY_RAY_T_MIN, TB_SPV_OP_RAY_QUERY_RAY_T_MIN, RAY_ITSELF},
+    {TB_SHADER_METHOD_CANDIDATE_TRIANGLE_RAY_T, TB_SPV_OP_RAY_QUERY_T, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_RAY_T, TB_SPV_OP_RAY_QUERY_T, RAY_COMMITTED},
+    {TB_SHADER_METHOD_CANDIDATE_INSTANCE_INDEX, TB_SPV_OP_RAY_QUERY_INSTANCE_ID, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_INSTANCE_ID, TB_SPV_OP_RAY_QUERY_INSTANCE_CUSTOM_INDEX,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_GEOMETRY_INDEX, TB_SPV_OP_RAY_QUERY_GEOMETRY_INDEX, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_PRIMITIVE_INDEX, TB_SPV_OP_RAY_QUERY_PRIMITIVE_INDEX,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_RAY_ORIGIN, TB_SPV_OP_RAY_QUERY_OBJECT_RAY_ORIGIN,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_CANDIDATE_OBJECT_RAY_DIRECTION, TB_SPV_OP_RAY_QUERY_OBJECT_RAY_DIRECTION,
+     RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_INSTANCE_INDEX, TB_SPV_OP_RAY_QUERY_INSTANCE_ID, RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_INSTANCE_ID, TB_SPV_OP_RAY_QUERY_INSTANCE_CUSTOM_INDEX,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_GEOMETRY_INDEX, TB_SPV_OP_RAY_QUERY_GEOMETRY_INDEX, RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_PRIMITIVE_INDEX, TB_SPV_OP_RAY_QUERY_PRIMITIVE_INDEX,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_RAY_ORIGIN, TB_SPV_OP_RAY_QUERY_OBJECT_RAY_ORIGIN,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_COMMITTED_OBJECT_RAY_DIRECTION, TB_SPV_OP_RAY_QUERY_OBJECT_RAY_DIRECTION,
+     RAY_COMMITTED},
+    {TB_SHADER_METHOD_CANDIDATE_INSTANCE_CONTRIBUTION_TO_HIT_GROUP_INDEX,
+     TB_SPV_OP_RAY_QUERY_INSTANCE_RECORD_OFFSET, RAY_CANDIDATE},
+    {TB_SHADER_METHOD_COMMITTED_INSTANCE_CONTRIBUTION_TO_HIT_GROUP_INDEX,
+     TB_SPV_OP_RAY_QUERY_INSTANCE_RECORD_OFFSET, RAY_COMMITTED}};
+
+/* An answer from a RayQuery, of the type HLSL gives it. */
+static uint32_t ask_ray(spv_writer *w, const ray_question *question, uint32_t query, uint32_t form)
+{
+    const tb_shader_form_type *const found = form_type(w, form);
+    const uint32_t type = logical_type(w, form);
+    uint32_t answered = type;
+    if (found->kind == TB_SHADER_FORM_MATRIX)
+    {
+        /* Four columns of three, which are the rows of HLSL's 4 by 3. */
+        const uint32_t operands[] = {type_vector(w, type_float(w), 3), 4};
+        answered = intern(w, TB_SPV_OP_TYPE_MATRIX, 0, operands, 2, 0);
+    }
+    const uint32_t id =
+        question->subject == RAY_ITSELF
+            ? make(w, question->opcode, answered, 1, query)
+            : make(w, question->opcode, answered, 2, query, constant_uint(w, question->subject));
+    if (answered != type)
+    {
+        return make(w, TB_SPV_OP_TRANSPOSE, type, 1, id);
+    }
+    if (question->method == TB_SHADER_METHOD_CANDIDATE_PROCEDURAL_PRIMITIVE_NON_OPAQUE)
+    {
+        return make(w, TB_SPV_OP_LOGICAL_NOT, type, 1, id);
+    }
+    return id;
+}
+
+/* `q.TraceRayInline(scene, flags, mask, ray)`: the ray's flags are the
+ * template's and the call's. */
+static void trace_ray(spv_writer *w, const tb_shader_form_statement *statement)
+{
+    /* RAY_FLAG_SKIP_TRIANGLES and RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES. */
+    const uint32_t skips = 0x300u;
+    const uint32_t first = statement->first_operand;
+    const uint32_t fixed = argument_type(w, first, 0)->length;
+    if ((fixed & skips) != 0)
+    {
+        fail(w, "Vulkan output does not write rays that skip a kind of primitive");
+        return;
+    }
+    const uint32_t flags = make(w, TB_SPV_OP_BITWISE_OR, type_uint(w), 2,
+                                argument_value(w, first, 2), constant_uint(w, fixed));
+    const uint32_t scene =
+        heap_load(w, HEAP_ACCELERATION, IMAGE_FLOAT, argument_value(w, first, 1));
+    const uint32_t ray = argument_value(w, first, 4);
+    const uint32_t three = type_vector(w, type_float(w), 3);
+    /* RayDesc's members: Origin, TMin, Direction, TMax. */
+    const uint32_t origin = make(w, TB_SPV_OP_COMPOSITE_EXTRACT, three, 2, ray, 0u);
+    const uint32_t nearest = make(w, TB_SPV_OP_COMPOSITE_EXTRACT, type_float(w), 2, ray, 1u);
+    const uint32_t direction = make(w, TB_SPV_OP_COMPOSITE_EXTRACT, three, 2, ray, 2u);
+    const uint32_t farthest = make(w, TB_SPV_OP_COMPOSITE_EXTRACT, type_float(w), 2, ray, 3u);
+    op(w->code, TB_SPV_OP_RAY_QUERY_INITIALIZE, 8, argument_value(w, first, 0), scene, flags,
+       argument_value(w, first, 3), origin, nearest, direction, farthest);
+}
+
+/* A method of a RayQuery; false when the method is another object's. */
+static bool call_ray_query(spv_writer *w, const tb_shader_form_statement *statement)
+{
+    const uint32_t first = statement->first_operand;
+    switch ((unsigned)statement->method)
+    {
+    case TB_SHADER_METHOD_TRACE_RAY_INLINE:
+        trace_ray(w, statement);
+        return true;
+    case TB_SHADER_METHOD_ABORT:
+        op(w->code, TB_SPV_OP_RAY_QUERY_TERMINATE, 1, argument_value(w, first, 0));
+        return true;
+    case TB_SHADER_METHOD_COMMIT_NON_OPAQUE_TRIANGLE_HIT:
+        op(w->code, TB_SPV_OP_RAY_QUERY_CONFIRM_INTERSECTION, 1, argument_value(w, first, 0));
+        return true;
+    case TB_SHADER_METHOD_COMMIT_PROCEDURAL_PRIMITIVE_HIT:
+        op(w->code, TB_SPV_OP_RAY_QUERY_GENERATE_INTERSECTION, 2, argument_value(w, first, 0),
+           argument_value(w, first, 1));
+        return true;
+    default:
+        break;
+    }
+    for (size_t i = 0; i < sizeof(ray_questions) / sizeof(ray_questions[0]); i++)
+    {
+        if ((uint32_t)ray_questions[i].method == statement->method)
+        {
+            spv_value *const result = &w->values[statement->result];
+            result->id = ask_ray(w, &ray_questions[i], argument_value(w, first, 0),
+                                 expression_at(w, statement->result)->type);
+            result->storage = SPV_VALUE;
+            return true;
+        }
+    }
+    return false;
+}
+
 static void call_intrinsic(spv_writer *w, const tb_shader_form_statement *statement)
 {
     const uint32_t all =
@@ -2593,6 +2783,10 @@ static void call_intrinsic(spv_writer *w, const tb_shader_form_statement *statem
         statement->method == TB_SHADER_METHOD_STORE4)
     {
         store_bytes(w, statement);
+        return;
+    }
+    if (statement->method != 0 && call_ray_query(w, statement))
+    {
         return;
     }
     if (statement->method != 0)
@@ -3275,6 +3469,18 @@ static uint32_t execution_model(spv_writer *w)
     }
 }
 
+static bool has_capability(const spv_writer *w, uint32_t which)
+{
+    for (uint32_t i = 0; i < w->capability_count; i++)
+    {
+        if (w->capabilities[i] == which)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* The sections, in SPIR-V's order, after the header. */
 static void assemble(spv_writer *w, tb_array *module, uint32_t main_id)
 {
@@ -3284,6 +3490,12 @@ static void assemble(spv_writer *w, tb_array *module, uint32_t main_id)
     for (uint32_t i = 0; i < w->capability_count; i++)
     {
         op(module, TB_SPV_OP_CAPABILITY, 1, w->capabilities[i]);
+    }
+    if (has_capability(w, TB_SPV_CAPABILITY_RAY_QUERY))
+    {
+        uint32_t extension[8] = {0};
+        const uint32_t extension_words = string_words("SPV_KHR_ray_query", extension, 8);
+        instruction(module, TB_SPV_OP_EXTENSION, extension, extension_words);
     }
     uint32_t import[8] = {w->glsl};
     const uint32_t import_words = string_words("GLSL.std.450", import + 1, 7);

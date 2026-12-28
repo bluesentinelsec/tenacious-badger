@@ -33,7 +33,8 @@
  * wait for nothing. A renderer builds a scene's structures itself.
  *
  * **Where they are.** A device with #TB_RHI_FEATURE_RAY_QUERY has them: D3D12
- * with ray tracing tier 1.1, and the null backend, which builds nothing. On
+ * with ray tracing tier 1.1, Vulkan with its acceleration structures and ray
+ * queries, and the null backend, which builds nothing. On
  * every other device making one is #TB_RHI_UNAVAILABLE, and the other calls
  * are contract violations.
  *

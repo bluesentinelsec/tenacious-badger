@@ -13,7 +13,7 @@
 
 /* A line's fields: a path, a stage, an entry point, then its defines. */
 #define FIXED_FIELDS ((size_t)3)
-/* One more for its backend. */
+/* One more for its backends. */
 #define MOST_FIELDS (FIXED_FIELDS + TB_SHADER_MANIFEST_MAX_DEFINES + 1)
 
 typedef struct field
@@ -159,6 +159,38 @@ static bool read_define(reader *state, const field *text, size_t number, tb_shad
     return true;
 }
 
+/* The names of a field `@NAME,NAME`; false, reported, where one is no name. */
+static bool read_backends(reader *state, const field *text, size_t number,
+                          tb_shader_manifest_entry *entry)
+{
+    size_t count = 1;
+    for (size_t index = 0; index < text->length; index++)
+    {
+        count += text->text[index] == ',' ? 1u : 0u;
+    }
+    const char **const names =
+        tb_arena_calloc(state->arena, count, sizeof(char *), _Alignof(char *));
+    size_t start = 1;
+    for (size_t index = 0; index < count; index++)
+    {
+        size_t end = start;
+        while (end < text->length && text->text[end] != ',')
+        {
+            end++;
+        }
+        if (!is_identifier(text->text + start, end - start))
+        {
+            report_field(state, number, text, "no backend: write @ and its name, such as @d3d12");
+            return false;
+        }
+        names[index] = copy_text(state, text->text + start, end - start);
+        start = end + 1;
+    }
+    entry->backends = names;
+    entry->backend_count = count;
+    return true;
+}
+
 /* Read one line's shader, from its fields, of which there is one at least. */
 static void read_entry(reader *state, const field *fields, size_t count, size_t number)
 {
@@ -191,14 +223,10 @@ static void read_entry(reader *state, const field *fields, size_t count, size_t 
     entry.entry_point = copy_text(state, fields[2].text, fields[2].length);
     if (count > FIXED_FIELDS && fields[FIXED_FIELDS].text[0] == '@')
     {
-        const field *const backend = &fields[FIXED_FIELDS];
-        if (!is_identifier(backend->text + 1, backend->length - 1))
+        if (!read_backends(state, &fields[FIXED_FIELDS], number, &entry))
         {
-            report_field(state, number, backend,
-                         "no backend: write @ and its name, such as @d3d12");
             return;
         }
-        entry.backend = copy_text(state, backend->text + 1, backend->length - 1);
         first_define++;
     }
     if (count - first_define > TB_SHADER_MANIFEST_MAX_DEFINES)
@@ -257,4 +285,16 @@ tb_shader_result tb_shader_manifest_read(const char *text, size_t length, const 
     manifest->diagnostics = tb_array_data(state.diagnostics);
     manifest->diagnostic_count = tb_array_length(state.diagnostics);
     return state.error_count == 0 ? TB_SHADER_OK : TB_SHADER_FAILED;
+}
+
+bool tb_shader_manifest_entry_is_for(const tb_shader_manifest_entry *entry, const char *backend)
+{
+    for (size_t index = 0; index < entry->backend_count; index++)
+    {
+        if (tb_str_equal(entry->backends[index], backend))
+        {
+            return true;
+        }
+    }
+    return entry->backend_count == 0;
 }

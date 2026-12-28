@@ -340,8 +340,47 @@ typedef struct tb_vk_candidate
     uint32_t family;
     bool timestamps; /* That family's queues write the GPU's clock. */
     bool swapchain;
-    bool presents; /* To the window the device is made for, or there is none. */
+    bool rays; /* Acceleration structures and ray queries, as the backend uses them. */
+    uint32_t most_accelerations; /* In a set updated after it is bound. */
+    bool presents;               /* To the window the device is made for, or there is none. */
 } tb_vk_candidate;
+
+/* Whether a device traces rays from any shader, through structures the bindless heap
+ * holds, built with scratch as the RHI aligns it. */
+static void tb_vk_query_rays(vk_device *device, const VkExtensionProperties *extensions,
+                             uint32_t count, tb_vk_candidate *candidate)
+{
+    if (candidate->properties.apiVersion < VK_API_VERSION_1_3 ||
+        !candidate->features12.bufferDeviceAddress ||
+        !tb_vk_has_extension(extensions, count, "VK_KHR_acceleration_structure") ||
+        !tb_vk_has_extension(extensions, count, "VK_KHR_deferred_host_operations") ||
+        !tb_vk_has_extension(extensions, count, "VK_KHR_ray_query"))
+    {
+        return;
+    }
+    VkPhysicalDeviceRayQueryFeaturesKHR queries = {0};
+    queries.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR structures = {0};
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    structures.pNext = &queries;
+    VkPhysicalDeviceFeatures2 features = {0};
+    features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    features.pNext = &structures;
+    device->api.vkGetPhysicalDeviceFeatures2(candidate->physical, &features);
+    VkPhysicalDeviceAccelerationStructurePropertiesKHR limits = {0};
+    limits.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
+    VkPhysicalDeviceProperties2 properties = {0};
+    properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    properties.pNext = &limits;
+    device->api.vkGetPhysicalDeviceProperties2(candidate->physical, &properties);
+    const uint32_t in_stage = limits.maxPerStageDescriptorUpdateAfterBindAccelerationStructures;
+    const uint32_t in_set = limits.maxDescriptorSetUpdateAfterBindAccelerationStructures;
+    candidate->most_accelerations = in_stage < in_set ? in_stage : in_set;
+    candidate->rays =
+        queries.rayQuery && structures.accelerationStructure &&
+        structures.descriptorBindingAccelerationStructureUpdateAfterBind &&
+        limits.minAccelerationStructureScratchOffsetAlignment <= TB_RHI_RAY_SCRATCH_ALIGNMENT;
+}
 
 static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceKHR surface,
                         tb_vk_candidate *candidate)
@@ -387,6 +426,7 @@ static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceK
         tb_calloc(available == 0 ? 1u : available, sizeof(*extensions));
     (void)device->api.vkEnumerateDeviceExtensionProperties(physical, NULL, &available, extensions);
     candidate->swapchain = tb_vk_has_extension(extensions, available, "VK_KHR_swapchain");
+    tb_vk_query_rays(device, extensions, available, candidate);
     tb_free(extensions);
     VkBool32 presents = VK_FALSE;
     candidate->presents = surface == VK_NULL_HANDLE ||
@@ -566,6 +606,19 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     v12.shaderStorageImageArrayNonUniformIndexing =
         chosen->features12.shaderStorageImageArrayNonUniformIndexing;
     v12.uniformBufferStandardLayout = chosen->features12.uniformBufferStandardLayout;
+    v12.bufferDeviceAddress = chosen->rays ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceRayQueryFeaturesKHR queries = {0};
+    queries.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+    queries.rayQuery = VK_TRUE;
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR structures = {0};
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    structures.pNext = &queries;
+    structures.accelerationStructure = VK_TRUE;
+    structures.descriptorBindingAccelerationStructureUpdateAfterBind = VK_TRUE;
+    if (chosen->rays)
+    {
+        v13.pNext = &structures;
+    }
     VkPhysicalDeviceVulkan11Features v11 = {0};
     v11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
     v11.pNext = &v12;
@@ -584,13 +637,24 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     features.features.shaderStorageImageWriteWithoutFormat =
         has->shaderStorageImageWriteWithoutFormat;
     features.features.depthBiasClamp = has->depthBiasClamp;
-    const char *const extensions[] = {"VK_KHR_swapchain"};
+    const char *extensions[4] = {0};
+    uint32_t extension_count = 0;
+    if (chosen->swapchain && device->surfaces)
+    {
+        extensions[extension_count++] = "VK_KHR_swapchain";
+    }
+    if (chosen->rays)
+    {
+        extensions[extension_count++] = "VK_KHR_deferred_host_operations";
+        extensions[extension_count++] = "VK_KHR_acceleration_structure";
+        extensions[extension_count++] = "VK_KHR_ray_query";
+    }
     VkDeviceCreateInfo info = {0};
     info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     info.pNext = &features;
     info.queueCreateInfoCount = 1;
     info.pQueueCreateInfos = &queue;
-    info.enabledExtensionCount = chosen->swapchain && device->surfaces ? 1u : 0u;
+    info.enabledExtensionCount = extension_count;
     info.ppEnabledExtensionNames = extensions;
     VkResult result = device->api.vkCreateDevice(chosen->physical, &info, NULL, &device->device);
     /* coverage-off: only a driver that refuses a call it takes on every device tested reaches this
@@ -609,7 +673,8 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     device->properties = chosen->properties;
     device->family = chosen->family;
     device->timestamps = chosen->timestamps;
-    device->swapchains = info.enabledExtensionCount > 0;
+    device->swapchains = chosen->swapchain && device->surfaces;
+    device->rays = chosen->rays;
     device->anisotropy = has->samplerAnisotropy != 0;
     device->wireframe = has->fillModeNonSolid != 0;
     device->independent_blend = has->independentBlend != 0;
@@ -633,7 +698,7 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     return TB_RHI_OK;
 }
 
-/* The bindless heap: one descriptor set of the four arrays shader_spirv.h
+/* The bindless heap: one descriptor set of the arrays shader_spirv.h
  * names, written as resources are made, and the constant buffers' layout. */
 static tb_rhi_result tb_vk_create_layouts(vk_device *device, const tb_vk_candidate *chosen,
                                           uint32_t resources, uint32_t samplers,
@@ -647,7 +712,8 @@ static tb_rhi_result tb_vk_create_layouts(vk_device *device, const tb_vk_candida
         resources > limits->maxPerStageDescriptorUpdateAfterBindStorageBuffers ||
         samplers > limits->maxDescriptorSetUpdateAfterBindSamplers ||
         samplers > limits->maxPerStageDescriptorUpdateAfterBindSamplers ||
-        (uint64_t)resources * 3u + samplers > limits->maxUpdateAfterBindDescriptorsInAllPools)
+        (uint64_t)resources * (chosen->rays ? 4u : 3u) + samplers >
+            limits->maxUpdateAfterBindDescriptorsInAllPools)
     /* coverage-off: every device tested holds the heaps the RHI asks for */
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
@@ -664,20 +730,25 @@ static tb_rhi_result tb_vk_create_layouts(vk_device *device, const tb_vk_candida
         {TB_SPIRV_SAMPLED_IMAGE_BINDING, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, resources, stages, NULL},
         {TB_SPIRV_STORAGE_IMAGE_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, resources, stages, NULL},
         {TB_SPIRV_BUFFER_BINDING, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, resources, stages, NULL},
-        {TB_SPIRV_SAMPLER_BINDING, VK_DESCRIPTOR_TYPE_SAMPLER, samplers, stages, NULL}};
+        {TB_SPIRV_SAMPLER_BINDING, VK_DESCRIPTOR_TYPE_SAMPLER, samplers, stages, NULL},
+        {TB_SPIRV_ACCELERATION_BINDING, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, resources,
+         stages, NULL}};
+    /* The last is a device's that traces rays alone. */
+    const uint32_t binding_count =
+        chosen->rays ? TB_SPIRV_HEAP_BINDINGS : TB_SPIRV_HEAP_BINDINGS - 1u;
     const VkFlags flag = VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
                          VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT |
                          VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
-    const VkFlags flags[TB_SPIRV_HEAP_BINDINGS] = {flag, flag, flag, flag};
+    const VkFlags flags[TB_SPIRV_HEAP_BINDINGS] = {flag, flag, flag, flag, flag};
     VkDescriptorSetLayoutBindingFlagsCreateInfo binding_flags = {0};
     binding_flags.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-    binding_flags.bindingCount = TB_SPIRV_HEAP_BINDINGS;
+    binding_flags.bindingCount = binding_count;
     binding_flags.pBindingFlags = flags;
     VkDescriptorSetLayoutCreateInfo heap = {0};
     heap.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     heap.pNext = &binding_flags;
     heap.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
-    heap.bindingCount = TB_SPIRV_HEAP_BINDINGS;
+    heap.bindingCount = binding_count;
     heap.pBindings = bindings;
     VkResult result =
         device->api.vkCreateDescriptorSetLayout(device->device, &heap, NULL, &device->heap_layout);
@@ -705,15 +776,17 @@ static tb_rhi_result tb_vk_create_layouts(vk_device *device, const tb_vk_candida
     {
         result = device->api.vkCreatePipelineLayout(device->device, &layout, NULL, &device->layout);
     }
-    const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, resources},
-                                          {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, resources},
-                                          {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, resources},
-                                          {VK_DESCRIPTOR_TYPE_SAMPLER, samplers}};
+    const VkDescriptorPoolSize sizes[] = {
+        {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, resources},
+        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, resources},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, resources},
+        {VK_DESCRIPTOR_TYPE_SAMPLER, samplers},
+        {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, resources}};
     VkDescriptorPoolCreateInfo pool = {0};
     pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     pool.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
     pool.maxSets = 1;
-    pool.poolSizeCount = sizeof(sizes) / sizeof(sizes[0]);
+    pool.poolSizeCount = binding_count;
     pool.pPoolSizes = sizes;
     if (result == VK_SUCCESS)
     {
@@ -744,10 +817,10 @@ static tb_rhi_result tb_vk_create_layouts(vk_device *device, const tb_vk_candida
 void tb_vk_heap_write(vk_device *device, uint32_t binding, uint32_t index,
                       const VkDescriptorImageInfo *image, const VkDescriptorBufferInfo *buffer)
 {
-    static const uint32_t types[TB_SPIRV_HEAP_BINDINGS] = {
+    static const uint32_t types[TB_SPIRV_ACCELERATION_BINDING] = {
         VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
         VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_SAMPLER};
-    TB_ASSERT(binding < TB_SPIRV_HEAP_BINDINGS);
+    TB_ASSERT(binding < TB_SPIRV_ACCELERATION_BINDING);
     VkWriteDescriptorSet write = {0};
     write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     write.dstSet = device->heap;
@@ -757,6 +830,22 @@ void tb_vk_heap_write(vk_device *device, uint32_t binding, uint32_t index,
     write.descriptorType = types[binding];
     write.pImageInfo = image;
     write.pBufferInfo = buffer;
+    tb_mutex_lock(&device->heap_lock);
+    device->api.vkUpdateDescriptorSets(device->device, 1, &write, 0, NULL);
+    tb_mutex_unlock(&device->heap_lock);
+}
+
+void tb_vk_heap_write_acceleration(vk_device *device, uint32_t index,
+                                   const VkWriteDescriptorSetAccelerationStructureKHR *structure)
+{
+    VkWriteDescriptorSet write = {0};
+    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.pNext = structure;
+    write.dstSet = device->heap;
+    write.dstBinding = TB_SPIRV_ACCELERATION_BINDING;
+    write.dstArrayElement = index;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
     tb_mutex_lock(&device->heap_lock);
     device->api.vkUpdateDescriptorSets(device->device, 1, &write, 0, NULL);
     tb_mutex_unlock(&device->heap_lock);
@@ -813,6 +902,10 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
     }
     info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
                      TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE;
+    if (device->rays)
+    {
+        info->features |= TB_RHI_FEATURE_RAY_QUERY;
+    }
     /* The shader model whose descriptor heaps the bindless arrays stand for. */
     info->shader_model = 66;
     info->max_texture_size = properties->limits.maxImageDimension2D;
@@ -983,6 +1076,8 @@ static tb_rhi_result tb_vk_device_replacement(void *old, const tb_rhi_device_inf
 static tb_rhi_result tb_vk_finish(vk_device *device, tb_vk_candidate *chosen,
                                   const tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    /* A heap larger than the device has of structures goes without rays. */
+    chosen->rays = chosen->rays && info->bindless_resources <= chosen->most_accelerations;
     tb_rhi_result made = tb_vk_create_logical(device, chosen, error);
     if (made == TB_RHI_OK)
     {
@@ -1305,4 +1400,5 @@ const tb_rhi_backend_table tb_rhi_vulkan_backend = {
     .cmd_timestamp = tb_vk_cmd_timestamp,
     .cmd_begin_marker = tb_vk_cmd_begin_marker,
     .cmd_end_marker = tb_vk_cmd_end_marker,
+    .rays = &tb_vk_rays,
 };

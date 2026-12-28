@@ -256,6 +256,24 @@ static tb_vk_scope tb_vk_scope_of(tb_rhi_state state)
     }
 }
 
+/* The same on a device that traces rays, whose builds read geometry and instances as
+ * shaders read buffers, and write their scratch. */
+static tb_vk_scope tb_vk_scope_with_rays(tb_rhi_state state)
+{
+    tb_vk_scope scope = tb_vk_scope_of(state);
+    if (state == TB_RHI_STATE_SHADER_READ || state == TB_RHI_STATE_GEOMETRY ||
+        state == TB_RHI_STATE_STORAGE)
+    {
+        scope.stages |= VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
+    }
+    if (state == TB_RHI_STATE_STORAGE)
+    {
+        scope.access |= VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                        VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+    }
+    return scope;
+}
+
 /* Every image is in the general layout, so a barrier is a memory dependency
  * of what the states before and after name, one for the whole batch. */
 void tb_vk_cmd_barriers(void *object, const tb_rhi_barrier_ref *barriers, size_t count)
@@ -269,8 +287,10 @@ void tb_vk_cmd_barriers(void *object, const tb_rhi_barrier_ref *barriers, size_t
         {
             continue;
         }
-        const tb_vk_scope before = tb_vk_scope_of(barriers[i].before);
-        const tb_vk_scope after = tb_vk_scope_of(barriers[i].after);
+        const tb_vk_scope before = list->device->rays ? tb_vk_scope_with_rays(barriers[i].before)
+                                                      : tb_vk_scope_of(barriers[i].before);
+        const tb_vk_scope after = list->device->rays ? tb_vk_scope_with_rays(barriers[i].after)
+                                                     : tb_vk_scope_of(barriers[i].after);
         barrier.srcStageMask |= before.stages;
         barrier.srcAccessMask |= before.access;
         barrier.dstStageMask |= after.stages;

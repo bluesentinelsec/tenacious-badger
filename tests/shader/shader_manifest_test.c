@@ -30,10 +30,11 @@ TB_TEST(shader_manifest, each_line_is_a_shader)
         "\t/Engine/Private/Sky.hlsl\tpixel\tMainPS   # the sky's color\r\n"
         "/Engine/Private/Blur.hlsl compute MainCS RADIUS=4 HORIZONTAL EMPTY=\n"
         "/Game/Water.hlsl closesthit WaterHit\n"
-        "/Game/Trace.hlsl compute TraceCS @d3d12 RAYS=2\n";
+        "/Game/Trace.hlsl compute TraceCS @d3d12 RAYS=2\n"
+        "/Game/Trace.hlsl compute CountCS @d3d12,vulkan\n";
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_manifest manifest = read_manifest(arena, text, TB_SHADER_OK);
-    TB_TEST_REQUIRE_UINT(manifest.entry_count, ==, 5);
+    TB_TEST_REQUIRE_UINT(manifest.entry_count, ==, 6);
     TB_TEST_EXPECT_UINT(manifest.diagnostic_count, ==, 0);
 
     TB_TEST_EXPECT_STRING(manifest.entries[0].path, ==, "/Engine/Private/Sky.hlsl");
@@ -58,12 +59,21 @@ TB_TEST(shader_manifest, each_line_is_a_shader)
 
     TB_TEST_EXPECT_INT(manifest.entries[3].stage, ==, TB_SHADER_STAGE_CLOSEST_HIT);
     TB_TEST_EXPECT_UINT(manifest.entries[3].line, ==, 6);
-    TB_TEST_EXPECT(manifest.entries[3].backend == NULL);
+    TB_TEST_EXPECT_UINT(manifest.entries[3].backend_count, ==, 0);
+    TB_TEST_EXPECT(tb_shader_manifest_entry_is_for(&manifest.entries[3], "d3d12"));
 
     /* A shader for one backend, and its defines after. */
-    TB_TEST_EXPECT_STRING(manifest.entries[4].backend, ==, "d3d12");
+    TB_TEST_REQUIRE_UINT(manifest.entries[4].backend_count, ==, 1);
+    TB_TEST_EXPECT_STRING(manifest.entries[4].backends[0], ==, "d3d12");
+    TB_TEST_EXPECT(!tb_shader_manifest_entry_is_for(&manifest.entries[4], "vulkan"));
     TB_TEST_REQUIRE_UINT(manifest.entries[4].define_count, ==, 1);
     TB_TEST_EXPECT_STRING(manifest.entries[4].defines[0].name, ==, "RAYS");
+
+    /* And one for two. */
+    TB_TEST_EXPECT_UINT(manifest.entries[5].backend_count, ==, 2);
+    TB_TEST_EXPECT(tb_shader_manifest_entry_is_for(&manifest.entries[5], "d3d12"));
+    TB_TEST_EXPECT(tb_shader_manifest_entry_is_for(&manifest.entries[5], "vulkan"));
+    TB_TEST_EXPECT(!tb_shader_manifest_entry_is_for(&manifest.entries[5], "metal"));
     tb_arena_destroy(arena);
 }
 
@@ -90,6 +100,9 @@ TB_TEST(shader_manifest, a_wrong_line_is_an_error_where_it_is)
          "Test.manifest(1,40): error: 'A-B' is no define: write NAME or NAME=VALUE"},
         {"/Engine/Private/Sky.hlsl vertex MainVS @\n",
          "Test.manifest(1,40): error: '@' is no backend: write @ and its name, such as @d3d12"},
+        {"/Engine/Private/Sky.hlsl vertex MainVS @d3d12,\n",
+         "Test.manifest(1,40): error: '@d3d12,' is no backend: write @ and its name, such as "
+         "@d3d12"},
     };
     tb_arena *const arena = tb_arena_create(0);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)

@@ -48,10 +48,13 @@ static void check_manifest(tb_shader_target target, const char *library_name)
         {
             continue;
         }
-        if (entry->backend != NULL)
+        const char *const backend = target == TB_SHADER_TARGET_GLSL  ? "opengl"
+                                    : target == TB_SHADER_TARGET_MSL ? "metal"
+                                                                     : "vulkan";
+        if (!tb_shader_manifest_entry_is_for(entry, backend))
         {
-            /* It is for D3D12, which none of these targets is. */
-            TB_TEST_EXPECT_STRING(entry->backend, ==, "d3d12");
+            /* It needs what D3D12 has. */
+            TB_TEST_EXPECT(tb_shader_manifest_entry_is_for(entry, "d3d12"));
             continue;
         }
         count++;

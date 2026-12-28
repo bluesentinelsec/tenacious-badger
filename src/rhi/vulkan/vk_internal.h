@@ -84,6 +84,7 @@ typedef struct vk_device
     bool wireframe;
     bool independent_blend;
     bool timestamps; /* The queue writes the GPU's clock. */
+    bool rays;       /* Acceleration structures and ray queries, and buffers have addresses. */
     VkDevice device;
     VkQueue queue;
     uint32_t family;
@@ -207,6 +208,12 @@ void tb_vk_forget_image(vk_device *device, VkImage image);
 void tb_vk_heap_write(vk_device *device, uint32_t binding, uint32_t index,
                       const VkDescriptorImageInfo *image, const VkDescriptorBufferInfo *buffer);
 
+/* Write the heap's acceleration structure at an index. */
+void tb_vk_heap_write_acceleration(vk_device *device, uint32_t index,
+                                   const VkWriteDescriptorSetAccelerationStructureKHR *structure);
+/* Name an object for debuggers, where the device takes names; NULL for none. */
+void tb_vk_name(vk_device *device, uint32_t type, uint64_t handle, const char *name);
+
 /* A view of a texture's level and layer to draw to, made the first time. */
 VkImageView tb_vk_target_view(vk_device *device, vk_texture *texture, uint32_t mip, uint32_t layer);
 
@@ -284,6 +291,7 @@ void tb_vk_resolve_timestamps(const vk_list *list);
 void tb_vk_cmd_begin_marker(void *list, const char *name);
 void tb_vk_cmd_end_marker(void *list);
 
+extern const tb_rhi_ray_table tb_vk_rays;
 extern const tb_rhi_backend_table tb_rhi_vulkan_backend;
 
 #endif

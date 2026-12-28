@@ -2409,6 +2409,7 @@ tb_shader_library_writer_add
 tb_shader_library_writer_create
 tb_shader_library_writer_destroy
 tb_shader_library_writer_finish
+tb_shader_manifest_entry_is_for
 tb_shader_manifest_read
 tb_shader_path_check
 tb_shader_preprocess

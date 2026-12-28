@@ -486,7 +486,8 @@ set(tb_test_audio_display platform/audio_display_state.c)
 # Vulkan's cases, where the platform builds the backend: they skip where the
 # machine has no Vulkan device the backend runs on.
 if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c)
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c rhi/rhi_rays_vulkan_test.c
+        rhi/ray_tracer.c)
     set_source_files_properties(rhi/rhi_vulkan_test.c PROPERTIES COMPILE_DEFINITIONS
         "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\"")
 endif()
@@ -509,7 +510,7 @@ if(WIN32)
         render/canvas_d3d12_test.c render/golden.c render/lighting_d3d12_test.c ${TB_GOLDEN_SOURCE}
         render/material_d3d12_test.c render/render_model_d3d12_test.c
         render/renderer_d3d12_test.c render/resize_d3d12_test.c render/skinning_d3d12_test.c
-        render/rays_d3d12_test.c render/sky_d3d12_test.c
+        render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c render/sky_d3d12_test.c
         render/text_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
@@ -546,7 +547,7 @@ endif()
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
-set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/rays_d3d12_test.c render/sky_d3d12_test.c
+set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/ray_effects.c render/sky_d3d12_test.c
     PROPERTIES COMPILE_DEFINITIONS
     "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\";TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 if(TB_BUILD_SHADERS)

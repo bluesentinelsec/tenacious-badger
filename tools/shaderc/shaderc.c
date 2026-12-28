@@ -221,10 +221,9 @@ static bool shaderc_build(const shaderc_backend *backend, const tb_shader_manife
         {
             continue; /* The macOS 4.1 core profile has no compute stage. */
         }
-        if (manifest->entries[index].backend != NULL &&
-            !tb_str_equal(manifest->entries[index].backend, backend->name))
+        if (!tb_shader_manifest_entry_is_for(&manifest->entries[index], backend->name))
         {
-            continue; /* It needs what another backend has. */
+            continue; /* It needs what other backends have. */
         }
         work.shaders[count++].entry = &manifest->entries[index];
     }

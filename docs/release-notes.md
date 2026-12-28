@@ -1572,3 +1572,12 @@ demo has it on, and X turns it on and off.
 `tb_renderer_check_device()` takes a frame for the same when it is off by no more than a
 GPU's rounding, one step of a channel for each hundred thousand pixels, where it asked
 for it to be equal.
+
+Vulkan traces rays, on Windows and Linux, the Steam Deck's GPU included: the hybrid and
+path tracing lighting modes run there as they do on D3D12
+([ray tracing](renderer.md#ray-tracing)), and `badger/rhi_rays.h` has its acceleration
+structures. The shader compiler writes `RayQuery` for Vulkan.
+
+A shader manifest keeps a shader to several backends, as `@d3d12,vulkan`. So
+`tb_shader_manifest_entry` has `backends` and `backend_count` in place of `backend`;
+instead of comparing that, ask `tb_shader_manifest_entry_is_for()`.

@@ -16,7 +16,7 @@
 /* No limit on the levels a sampler reads: VK_LOD_CLAMP_NONE. */
 #define TB_VK_LOD_CLAMP_NONE 1000.0f
 
-static void tb_vk_name(vk_device *device, uint32_t type, uint64_t handle, const char *name)
+void tb_vk_name(vk_device *device, uint32_t type, uint64_t handle, const char *name)
 {
     if (name == NULL || device->api.vkSetDebugUtilsObjectNameEXT == NULL || !device->debug_utils)
     {
@@ -34,7 +34,7 @@ static void tb_vk_name(vk_device *device, uint32_t type, uint64_t handle, const 
  * Buffers.
  * ------------------------------------------------------------------------- */
 
-static VkFlags tb_vk_buffer_usage(uint32_t usage)
+static VkFlags tb_vk_buffer_usage(const vk_device *device, uint32_t usage)
 {
     VkFlags flags = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     flags |= (usage & TB_RHI_BUFFER_VERTEX) != 0 ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : 0u;
@@ -44,6 +44,13 @@ static VkFlags tb_vk_buffer_usage(uint32_t usage)
                  ? VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
                  : 0u;
     flags |= (usage & TB_RHI_BUFFER_INDIRECT) != 0 ? VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT : 0u;
+    if (device->rays)
+    {
+        /* Any may hold what a structure is built from, or its scratch. */
+        flags |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                 VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
+                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    }
     return flags;
 }
 
@@ -55,7 +62,7 @@ tb_rhi_result tb_vk_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
     VkBufferCreateInfo info = {0};
     info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     info.size = desc->size;
-    info.usage = tb_vk_buffer_usage(desc->usage);
+    info.usage = tb_vk_buffer_usage(device, desc->usage);
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     VkResult result = device->api.vkCreateBuffer(device->device, &info, NULL, &buffer->buffer);
     /* coverage-off: only a device out of memory refuses memory, which no test provokes */

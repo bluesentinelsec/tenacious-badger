@@ -371,8 +371,9 @@ stage finds a top one by its index, as it finds a buffer, and traces with
   both read stay in `TB_RHI_STATE_GEOMETRY`.
 
 D3D12 has them where the device has ray tracing tier 1.1, WARP included, and
-says so by `TB_RHI_FEATURE_RAY_QUERY`; elsewhere making one is
-`TB_RHI_UNAVAILABLE`. The engine traces with ray queries alone, so there are
+Vulkan where it has `VK_KHR_acceleration_structure` and `VK_KHR_ray_query`, as
+a Steam Deck's does. `TB_RHI_FEATURE_RAY_QUERY` says so; elsewhere making one
+is `TB_RHI_UNAVAILABLE`. The engine traces with ray queries alone, so there are
 no ray-tracing pipelines and no shader tables.
 
 ### The graphics API's own objects
@@ -430,6 +431,7 @@ what it expects, or says it cannot:
 | Submissions, `tb_rhi_completed`, `tb_rhi_wait` | An event query after each submission; waiting flushes and polls them |
 | Barriers | Nothing: D3D11 tracks every resource's state, and orders what reads after what writes. The backend unbinds what the stages read before a pass draws to it or a dispatch writes it, so D3D11 never takes a view away |
 | Bindless resources | Emulated for heap indices the same for a whole draw (`TB_RHI_FEATURE_HEAP_INDICES`, not `TB_RHI_FEATURE_BINDLESS`). The shader compiler gives each resource a shader takes from a heap a register, and says where its index is in the constants ([Compiling for D3D11](shaders.md#compiling-for-d3d11-dxbc)); before each draw or dispatch, the backend reads the index from the push constants or the constant buffer bound, and binds the view the index names, of the shape the shader declares. An index the shader computes is refused when it compiles |
+| Acceleration structures | Each is a range of a buffer of its own. On a device that has them every buffer has an address, since any may hold geometry or scratch |
 | Push constants (`b0`) and constant buffers (`b1`, `b2`) | Constant buffers of the backend's own, filled before each draw that reads them, as much as the shaders read: the push constants from the list, a constant buffer from the CPU copy of its buffer. A constant buffer in the GPU's memory has a CPU copy of what is copied into it; one a shader writes is not seen |
 | Upload memory | A CPU copy and a GPU buffer, which each submission brings up to date where the CPU wrote, before it runs. Upload memory only read as constants is the CPU copy alone |
 | Readback memory | CPU memory. A copy into it is a copy into a staging resource, read into the CPU memory when the CPU reads the buffer, once the GPU has made it; a depth texture is copied whole, as D3D11 copies depth |
@@ -488,7 +490,7 @@ and with `TB_RHI_ADAPTER_SOFTWARE` a CPU device such as Mesa's lavapipe.
 
 | What the RHI has | On Vulkan |
 | --- | --- |
-| Bindless heaps | One descriptor set of four arrays of the heap's size, indexed by the same heap index: sampled images, storage images (each level of a storage texture), storage buffers, and samplers ([Compiling for Vulkan](shaders.md#compiling-for-vulkan-spir-v)). Each object's descriptors are written when it is made |
+| Bindless heaps | One descriptor set of arrays of the heap's size, indexed by the same heap index: sampled images, storage images (each level of a storage texture), storage buffers, samplers, and, on a device that traces rays, acceleration structures ([Compiling for Vulkan](shaders.md#compiling-for-vulkan-spir-v)). Each object's descriptors are written when it is made |
 | Push constants (`b0`) and constant buffers (`b1`, `b2`) | Push constants of 128 bytes; two uniform buffers in a descriptor set the command list allocates from pools of its own whenever a draw or dispatch follows a new binding |
 | States and barriers | Every image is in the general layout from the submission after it is made, so a barrier is one memory dependency of the stages and accesses its states name |
 | Passes | Dynamic rendering. The viewport is flipped, of negative height, so that clip space and the target's origin are D3D's; a pipeline's winding is D3D's |

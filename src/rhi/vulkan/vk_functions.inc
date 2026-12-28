@@ -164,6 +164,21 @@ TB_VK_PROC(void, vkCmdCopyImageToBuffer,
 TB_VK_PROC(void, vkCmdBlitImage,
            (VkCommandBuffer, VkImage, VkImageLayout, VkImage, VkImageLayout, uint32_t,
             const VkImageBlit *, uint32_t))
+TB_VK_PROC(VkDeviceAddress, vkGetBufferDeviceAddress,
+           (VkDevice, const VkBufferDeviceAddressInfo *))
+TB_VK_OPTIONAL(void, vkGetAccelerationStructureBuildSizesKHR,
+               (VkDevice, uint32_t, const VkAccelerationStructureBuildGeometryInfoKHR *,
+                const uint32_t *, VkAccelerationStructureBuildSizesInfoKHR *))
+TB_VK_OPTIONAL(VkResult, vkCreateAccelerationStructureKHR,
+               (VkDevice, const VkAccelerationStructureCreateInfoKHR *, const void *,
+                VkAccelerationStructureKHR *))
+TB_VK_OPTIONAL(void, vkDestroyAccelerationStructureKHR,
+               (VkDevice, VkAccelerationStructureKHR, const void *))
+TB_VK_OPTIONAL(VkDeviceAddress, vkGetAccelerationStructureDeviceAddressKHR,
+               (VkDevice, const VkAccelerationStructureDeviceAddressInfoKHR *))
+TB_VK_OPTIONAL(void, vkCmdBuildAccelerationStructuresKHR,
+               (VkCommandBuffer, uint32_t, const VkAccelerationStructureBuildGeometryInfoKHR *,
+                const VkAccelerationStructureBuildRangeInfoKHR *const *))
 TB_VK_OPTIONAL(VkResult, vkCreateSwapchainKHR,
                (VkDevice, const VkSwapchainCreateInfoKHR *, const void *, VkSwapchainKHR *))
 TB_VK_OPTIONAL(void, vkDestroySwapchainKHR, (VkDevice, VkSwapchainKHR, const void *))

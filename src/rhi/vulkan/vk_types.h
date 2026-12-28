@@ -76,6 +76,7 @@ typedef uint64_t VkRenderPass;
 typedef uint64_t VkSurfaceKHR;
 typedef uint64_t VkSwapchainKHR;
 typedef uint64_t VkDebugUtilsMessengerEXT;
+typedef uint64_t VkAccelerationStructureKHR;
 #define VK_NULL_HANDLE 0u
 
 /* Results. */
@@ -142,7 +143,20 @@ enum
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES = 53,
     VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO = 1000161000,
     VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES = 1000161002,
+    VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO = 1000060000,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR = 1000150000,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR = 1000150002,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR = 1000150004,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR = 1000150005,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR = 1000150006,
+    VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR = 1000150007,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR = 1000150013,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR = 1000150014,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR = 1000150017,
+    VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR = 1000150020,
     VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO = 1000207002,
+    VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO = 1000244001,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR = 1000348013,
     VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO = 1000207003,
     VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO = 1000207004,
     VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 = 1000314000,
@@ -227,6 +241,10 @@ enum
     VK_BUFFER_USAGE_INDEX_BUFFER_BIT = 0x40,
     VK_BUFFER_USAGE_VERTEX_BUFFER_BIT = 0x80,
     VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT = 0x100,
+    VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT = 0x20000,
+    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR = 0x80000,
+    VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR = 0x100000,
+    VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT = 0x2,
 
     VK_IMAGE_TYPE_2D = 1,
     VK_IMAGE_TILING_OPTIMAL = 0,
@@ -261,6 +279,7 @@ enum
 
     VK_COMPARE_OP_NEVER = 0,
 
+    VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR = 1000150000,
     VK_DESCRIPTOR_TYPE_SAMPLER = 0,
     VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = 2,
     VK_DESCRIPTOR_TYPE_STORAGE_IMAGE = 3,
@@ -349,6 +368,21 @@ enum
     VK_OBJECT_TYPE_BUFFER = 9,
     VK_OBJECT_TYPE_IMAGE = 10,
     VK_OBJECT_TYPE_PIPELINE = 19,
+    VK_OBJECT_TYPE_ACCELERATION_STRUCTURE_KHR = 1000150000,
+    VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR = 0,
+    VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR = 1,
+    VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR = 1,
+    VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR = 0,
+    VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR = 1,
+    VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR = 0x1,
+    VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR = 0x4,
+    VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR = 0x8,
+    VK_GEOMETRY_TYPE_TRIANGLES_KHR = 0,
+    VK_GEOMETRY_TYPE_INSTANCES_KHR = 2,
+    VK_GEOMETRY_OPAQUE_BIT_KHR = 0x1,
+    VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR = 0x1,
+    VK_GEOMETRY_INSTANCE_TRIANGLE_FRONT_COUNTERCLOCKWISE_BIT_KHR = 0x2,
+    VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR = 0x8,
     VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT = 0x1,
     VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT = 0x10,
     VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT = 0x100,
@@ -373,7 +407,10 @@ enum
 #define VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT 0x00010000ull
 #define VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT 0x1000000000ull
 #define VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT 0x2000000000ull
+#define VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR 0x02000000ull
 #define VK_ACCESS_2_NONE 0ull
+#define VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR 0x00200000ull
+#define VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR 0x00400000ull
 #define VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT 0x00000001ull
 #define VK_ACCESS_2_INDEX_READ_BIT 0x00000002ull
 #define VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT 0x00000004ull
@@ -1620,6 +1657,166 @@ typedef struct VkDebugUtilsMessengerCreateInfoEXT
     void *pUserData;
 } VkDebugUtilsMessengerCreateInfoEXT;
 
+/* VK_KHR_acceleration_structure and VK_KHR_ray_query, and the buffers' addresses they
+ * are given. An address is always a device's here, never the host's. */
+
+typedef struct VkMemoryAllocateFlagsInfo
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkFlags flags;
+    uint32_t deviceMask;
+} VkMemoryAllocateFlagsInfo;
+
+typedef struct VkBufferDeviceAddressInfo
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkBuffer buffer;
+} VkBufferDeviceAddressInfo;
+
+typedef struct VkPhysicalDeviceAccelerationStructureFeaturesKHR
+{
+    VkStructureType sType;
+    void *pNext;
+    VkBool32 accelerationStructure;
+    VkBool32 accelerationStructureCaptureReplay;
+    VkBool32 accelerationStructureIndirectBuild;
+    VkBool32 accelerationStructureHostCommands;
+    VkBool32 descriptorBindingAccelerationStructureUpdateAfterBind;
+} VkPhysicalDeviceAccelerationStructureFeaturesKHR;
+
+typedef struct VkPhysicalDeviceRayQueryFeaturesKHR
+{
+    VkStructureType sType;
+    void *pNext;
+    VkBool32 rayQuery;
+} VkPhysicalDeviceRayQueryFeaturesKHR;
+
+typedef struct VkPhysicalDeviceAccelerationStructurePropertiesKHR
+{
+    VkStructureType sType;
+    void *pNext;
+    uint64_t maxGeometryCount;
+    uint64_t maxInstanceCount;
+    uint64_t maxPrimitiveCount;
+    uint32_t maxPerStageDescriptorAccelerationStructures;
+    uint32_t maxPerStageDescriptorUpdateAfterBindAccelerationStructures;
+    uint32_t maxDescriptorSetAccelerationStructures;
+    uint32_t maxDescriptorSetUpdateAfterBindAccelerationStructures;
+    uint32_t minAccelerationStructureScratchOffsetAlignment;
+} VkPhysicalDeviceAccelerationStructurePropertiesKHR;
+
+typedef union VkDeviceOrHostAddressKHR {
+    VkDeviceAddress deviceAddress;
+    const void *hostAddress;
+} VkDeviceOrHostAddressKHR;
+
+typedef struct VkAccelerationStructureGeometryTrianglesDataKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkFormat vertexFormat;
+    VkDeviceOrHostAddressKHR vertexData;
+    VkDeviceSize vertexStride;
+    uint32_t maxVertex;
+    uint32_t indexType;
+    VkDeviceOrHostAddressKHR indexData;
+    VkDeviceOrHostAddressKHR transformData;
+} VkAccelerationStructureGeometryTrianglesDataKHR;
+
+typedef struct VkAccelerationStructureGeometryInstancesDataKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkBool32 arrayOfPointers;
+    VkDeviceOrHostAddressKHR data;
+} VkAccelerationStructureGeometryInstancesDataKHR;
+
+/* The largest member of the specification's union is the triangles. */
+typedef union VkAccelerationStructureGeometryDataKHR {
+    VkAccelerationStructureGeometryTrianglesDataKHR triangles;
+    VkAccelerationStructureGeometryInstancesDataKHR instances;
+} VkAccelerationStructureGeometryDataKHR;
+
+typedef struct VkAccelerationStructureGeometryKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t geometryType;
+    VkAccelerationStructureGeometryDataKHR geometry;
+    VkFlags flags;
+} VkAccelerationStructureGeometryKHR;
+
+typedef struct VkAccelerationStructureBuildGeometryInfoKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t type;
+    VkFlags flags;
+    uint32_t mode;
+    VkAccelerationStructureKHR srcAccelerationStructure;
+    VkAccelerationStructureKHR dstAccelerationStructure;
+    uint32_t geometryCount;
+    const VkAccelerationStructureGeometryKHR *pGeometries;
+    const VkAccelerationStructureGeometryKHR *const *ppGeometries;
+    VkDeviceOrHostAddressKHR scratchData;
+} VkAccelerationStructureBuildGeometryInfoKHR;
+
+typedef struct VkAccelerationStructureBuildRangeInfoKHR
+{
+    uint32_t primitiveCount;
+    uint32_t primitiveOffset;
+    uint32_t firstVertex;
+    uint32_t transformOffset;
+} VkAccelerationStructureBuildRangeInfoKHR;
+
+typedef struct VkAccelerationStructureBuildSizesInfoKHR
+{
+    VkStructureType sType;
+    void *pNext;
+    VkDeviceSize accelerationStructureSize;
+    VkDeviceSize updateScratchSize;
+    VkDeviceSize buildScratchSize;
+} VkAccelerationStructureBuildSizesInfoKHR;
+
+typedef struct VkAccelerationStructureCreateInfoKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkFlags createFlags;
+    VkBuffer buffer;
+    VkDeviceSize offset;
+    VkDeviceSize size;
+    uint32_t type;
+    VkDeviceAddress deviceAddress;
+} VkAccelerationStructureCreateInfoKHR;
+
+typedef struct VkAccelerationStructureDeviceAddressInfoKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    VkAccelerationStructureKHR accelerationStructure;
+} VkAccelerationStructureDeviceAddressInfoKHR;
+
+typedef struct VkWriteDescriptorSetAccelerationStructureKHR
+{
+    VkStructureType sType;
+    const void *pNext;
+    uint32_t accelerationStructureCount;
+    const VkAccelerationStructureKHR *pAccelerationStructures;
+} VkWriteDescriptorSetAccelerationStructureKHR;
+
+/* The specification's bit fields, whose order C leaves to the compiler, as the words
+ * they fill: the low 24 bits first, then 8. */
+typedef struct VkAccelerationStructureInstanceKHR
+{
+    float transform[3][4];
+    uint32_t id_and_mask;
+    uint32_t offset_and_flags;
+    uint64_t accelerationStructureReference;
+} VkAccelerationStructureInstanceKHR;
+
 /* The layouts the specification's headers give on 64-bit platforms, so
  * that a member out of place fails the build, not a driver. */
 TB_STATIC_ASSERT(sizeof(VkPhysicalDeviceLimits) == 504, "VkPhysicalDeviceLimits is misdeclared");
@@ -1631,6 +1828,11 @@ TB_STATIC_ASSERT(sizeof(VkPhysicalDeviceMemoryProperties) == 520,
                  "VkPhysicalDeviceMemoryProperties is misdeclared");
 TB_STATIC_ASSERT(sizeof(VkPhysicalDeviceVulkan12Features) == 208,
                  "VkPhysicalDeviceVulkan12Features is misdeclared");
+
+TB_STATIC_ASSERT(sizeof(VkAccelerationStructureGeometryKHR) == 96,
+                 "VkAccelerationStructureGeometryKHR is misdeclared");
+TB_STATIC_ASSERT(sizeof(VkAccelerationStructureBuildGeometryInfoKHR) == 80,
+                 "VkAccelerationStructureBuildGeometryInfoKHR is misdeclared");
 
 typedef void(TB_VK_CALL *PFN_vkVoidFunction)(void);
 typedef PFN_vkVoidFunction(TB_VK_CALL *PFN_vkGetInstanceProcAddr)(VkInstance instance,
