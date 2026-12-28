@@ -65,8 +65,9 @@ set_property(GLOBAL PROPERTY BADGER_SHADERS_BUILT "${PROJECT_BINARY_DIR}/bin/Sha
 # The backends of the platform this build is for whose shaders are compiled
 # ahead of time. D3D12's are DXIL, compiled by DXC; D3D11's are DXBC,
 # compiled by D3DCompiler, part of Windows; the others are written by the
-# engine's own compiler: the software renderer's name the C it was built with. The default platform adapter has no window, so only
-# the backends that need none keep theirs.
+# engine's own compiler, and the software renderer's name the C it was built
+# with. The default platform adapter has no window, so only the backends that
+# need none keep theirs.
 function(_badger_shader_backends_of_build output)
     set(backends "")
     if(WIN32)

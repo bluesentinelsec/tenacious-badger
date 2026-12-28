@@ -510,7 +510,7 @@ if(WIN32)
         ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c
-        render/dlss_d3d12_test.c render/latency_d3d12_test.c
+        render/resize_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
@@ -536,7 +536,7 @@ endif()
 if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
     list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
         render/canvas_d3d12_test.c render/lighting_d3d12_test.c render/material_d3d12_test.c
-        render/render_model_d3d12_test.c render/renderer_d3d12_test.c render/resize_d3d12_test.c
+        render/render_model_d3d12_test.c render/renderer_d3d12_test.c
         render/skinning_d3d12_test.c render/sky_d3d12_test.c render/text_d3d12_test.c
         render/viewport_d3d12_test.c gui/gui_d3d12_test.c gui/gui_look_d3d12_test.c)
 endif()

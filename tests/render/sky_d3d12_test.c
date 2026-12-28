@@ -562,11 +562,11 @@ TB_TEST(sky_frame, a_cube_map_lights_the_same_after_a_switch_of_device)
     uint8_t *pixels = NULL;
     tb_texture *map = NULL;
     tb_mesh *cube = NULL;
-    tb_vfs *const vfs = tb_vfs_create(NULL);
     uint32_t before = 0;
 
     tb_test_backend = TB_RHI_BACKEND_D3D12;
     golden_skip_without_backend(tb_test_backend);
+    tb_vfs *const vfs = tb_vfs_create(NULL);
     open_screen(&opened);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(vfs, "", 0, TB_TEST_SHADER_DIRECTORY, 0), ==,
                          TB_VFS_OK);

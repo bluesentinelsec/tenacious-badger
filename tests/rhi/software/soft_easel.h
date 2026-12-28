@@ -8,13 +8,11 @@
 #include <stddef.h>
 
 /* More than a tile each way, and neither a whole number of tiles nor of quads. */
-enum
-{
-    EASEL_WIDE = 151,
-    EASEL_HIGH = 101,
-    EASEL_PIXELS = EASEL_WIDE * EASEL_HIGH,
-    EASEL_VERTICES = 4096 /* the most that are set at once */
-};
+#define EASEL_WIDE 151
+#define EASEL_HIGH 101
+#define EASEL_PIXELS (EASEL_WIDE * EASEL_HIGH)
+/* The most vertices that are set at once. */
+#define EASEL_VERTICES 4096
 
 typedef struct easel_vertex
 {

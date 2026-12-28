@@ -6,6 +6,7 @@
 #include "badger/memory.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 /* How many units a pixel has in fixed point, and half of one. */
 #define UNITS 256

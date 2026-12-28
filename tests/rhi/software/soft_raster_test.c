@@ -45,7 +45,7 @@ TB_TEST(soft_raster, triangles_that_share_edges_meet_with_no_gap_and_no_overlap)
             for (uint32_t end = 0; end < 2; end++)
             {
                 /* Far outside of the target, so that it is wholly covered. */
-                const float turn = (float)((spoke + end) % SPOKES) * 6.2831853f / SPOKES;
+                const float turn = (float)((spoke + end) % SPOKES) * 6.2831853f / (float)SPOKES;
                 fan[spoke * 3u + 1u + end] =
                     easel_corner(EASEL_WIDE * 0.5f + 400.0f * cosf(turn),
                                  EASEL_HIGH * 0.5f + 400.0f * sinf(turn), 0.5f, 1.0f, red);

@@ -26,7 +26,7 @@ if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_AUTO
 | `metal` | macOS. Draws and presents the studio using the cooked Metal shaders. See [Metal on macOS](#metal-on-macos). |
 | `opengl` | Native raster device on Windows (WGL), Linux (Wayland and X11) and macOS (Cocoa), using cooked GLSL shaders. |
 | `vulkan` | Windows and Linux, and the Steam Deck's native path. Vulkan 1.3 through `vulkan-1.dll` or `libvulkan.so.1`, loaded at run time, with the compiler's own SPIR-V. Bindless through descriptor indexing; validation where its layer is installed. Presents to Win32, Wayland and X11 windows. See [Vulkan](#vulkan-on-windows-and-linux). |
-| `software` | Planned. |
+| `software` | Every platform. Draws on the CPU with no graphics API, on every core, with the engine's shaders as C built into the engine. See [the software renderer](#the-software-renderer). |
 
 ### OpenGL on Windows
 
@@ -179,10 +179,10 @@ platform's order:
 
 | Platform | Order of preference | Written |
 | --- | --- | --- |
-| Windows | D3D12, D3D11, Vulkan, OpenGL, software | D3D12, D3D11, Vulkan, OpenGL |
-| Linux and the Steam Deck | Vulkan, OpenGL, software | Vulkan, OpenGL |
-| macOS | Metal, OpenGL, software | Metal, OpenGL |
-| Any other | none | — |
+| Windows | D3D12, D3D11, Vulkan, OpenGL, software | All |
+| Linux and the Steam Deck | Vulkan, OpenGL, software | All |
+| macOS | Metal, OpenGL, software | All |
+| Any other | software | All |
 
 The null backend is in no list: every platform has it, and `auto` never
 takes it. The three outcomes of [the platform model](../AGENTS.md#three-outcomes-never-confused)
@@ -191,8 +191,8 @@ are kept apart:
 - **`auto`** tries the list in order, passes over each backend that is not
   written yet or that is unavailable on this machine (no GPU, no driver, a
   library missing), and takes the first that makes a device. The options'
-  log says why it passed over each, and which it used: `auto passed over
-  software: not implemented on Linux yet`, `d3d12 is unavailable: ...`, `using
+  log says why it passed over each, and which it used:
+  `d3d12 is unavailable: ...`, `using
   d3d12 on NVIDIA GeForce RTX 4090, as graphics.renderer auto chose`. When
   none can, the result is `TB_RHI_UNAVAILABLE`.
 - **A backend named outright** is the only one tried. Unavailable on this
@@ -201,7 +201,7 @@ are kept apart:
 - **A backend named outright that the platform does not build, or has not
   written yet,** is "not implemented": `tb_fatal()` ends the process, naming
   the backend, the platform and the next step: `rhi: tb_rhi_device_create:
-  the software backend is not implemented on Windows, not written yet; set
+  the metal backend is not implemented on Windows; set
   graphics.renderer to auto, or run with --renderer=auto`.
 
 ## Objects and handles
@@ -583,6 +583,40 @@ content scale for the layer. The render targets have stable handles until
 resize. Presentation copies the current target to a freshly acquired drawable
 on the same command queue. A hidden window can temporarily have no drawable.
 Destroying the chain restores the view's previous layer.
+
+### The software renderer
+
+`--renderer=software` draws on the CPU, on every platform and with no
+graphics API: for fun, for comparison, and to bring a new platform to where
+testing can begin (decision
+[0053](decisions/0053-a-software-renderer-in-c.md)). `auto` comes to it last,
+so that a machine with no GPU still draws. It needs a window that shows an
+image the processor drew (`tb_window_present_pixels()`), the job system, and
+nothing else of a system's.
+
+- **Its shaders are the engine's**, written as C by the shader compiler and
+  built into the engine
+  ([compiling for the software renderer](shaders.md#compiling-for-the-software-renderer)).
+  `Shaders/software.tbsl` names them. A shader that was not built in, such as
+  one a program compiles as it runs, is unavailable, with the reason.
+- **A pass is drawn in tiles.** The draws of a pass are kept until it ends.
+  Their triangles are then shaded, clipped and sorted into tiles of 64 by 64
+  pixels, and the tiles are drawn, each step on every core. A tile's
+  triangles are drawn in the order they were given, so a frame is the same
+  whatever the threads do.
+- **Four pixels at a time**, a quad, with SSE2 on x64, NEON on ARM and
+  portable C elsewhere, chosen by the build. All three draw the same picture.
+- **A submission runs as it is made**, on the thread that makes it and the
+  job system's, and is done when `tb_rhi_submit()` returns.
+- **Textures are read more simply than a GPU does**: from the one nearest
+  mip level, with no more texels for anisotropy, and an sRGB color becomes
+  light after its texels are blended. Far floors are a little blurred.
+
+It has bindless resources and timestamps, whose times are the CPU's. It has
+no compute shaders, multisampling, rays, HDR swap chains or native objects,
+and says so by its features and with a reason. Being a device that runs on the
+CPU, it is given the renderer's low profile
+([quality and profiles](renderer.md#quality-and-profiles)).
 
 ### Recovering a lost Vulkan device
 
