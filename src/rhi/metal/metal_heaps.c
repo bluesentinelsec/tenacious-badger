@@ -65,6 +65,7 @@ void tb_metal_heap_add(tb_metal_device *d, void *owner, void *resource, tb_msl_h
     }
     d->entries[heap][index] = value;
     (void)tb_array_push(d->residents, &entry);
+    d->resident_changes++;
     tb_mutex_unlock(&d->lock);
 }
 

@@ -35,6 +35,11 @@ typedef struct metal_list
     uint64_t index_offset;
     unsigned long index_type;
     uint32_t width, height;
+    /* What the render encoder has been told and keeps until it ends. */
+    tb_metal_pipeline *told_pipeline;
+    bool told_heaps;
+    bool told_residents;
+    uint64_t told_changes; /* the device's resident_changes then */
 } metal_list;
 
 void *tb_metal_list_begin(void *state)
@@ -150,6 +155,9 @@ void tb_metal_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
         list->commands, d->selector("renderCommandEncoderWithDescriptor:"), desc);
     TB_ASSERT_MSG(encoder != NULL, "Metal refused the render pass");
     list->render = tb_metal_get(d, encoder, "retain");
+    list->told_pipeline = NULL;
+    list->told_heaps = false;
+    list->told_residents = false;
     d->pool_pop(pool);
 }
 
@@ -295,19 +303,38 @@ static void bind_stage(metal_list *list, void *encoder, tb_rhi_stage stage)
         tb_mutex_unlock(&d->lock);
         return;
     }
+    if (stage != TB_RHI_STAGE_COMPUTE && list->told_heaps)
+    {
+        return;
+    }
     for (size_t i = 0; i < TB_MSL_HEAP_COUNT; i++)
     {
         TB_METAL_METHOD(d, void, void *, unsigned long, unsigned long)(
             encoder, set_buffer, d->heaps[i], 0ul, TB_MSL_FIRST_HEAP_SLOT + i);
     }
 }
-static void declare_residency(tb_metal_device *d, void *encoder, bool compute)
+/* A shader reaches any resource through the heaps, so an encoder is told of them
+ * all, before its first draw. It keeps what it is told until it ends: only a
+ * resource made since then is news to it. Telling it at every draw costs the
+ * draws times the resources. */
+static void declare_residency(metal_list *list, void *encoder, bool compute)
 {
+    tb_metal_device *const d = list->device;
     if (!d->argument_buffers)
     {
         return;
     }
     tb_mutex_lock(&d->lock);
+    if (!compute)
+    {
+        if (list->told_residents && list->told_changes == d->resident_changes)
+        {
+            tb_mutex_unlock(&d->lock);
+            return;
+        }
+        list->told_residents = true;
+        list->told_changes = d->resident_changes;
+    }
     for (size_t i = 0; i < tb_array_length(d->residents); i++)
     {
         const tb_metal_resident *const entry = TB_ARRAY_AT(d->residents, tb_metal_resident, i);
@@ -333,15 +360,20 @@ static void prepare_draw(metal_list *list)
 {
     tb_metal_device *const d = list->device;
     tb_metal_pipeline *const p = list->pipeline;
-    tb_metal_set(d, list->render, "setRenderPipelineState:", p->state);
-    tb_metal_set(d, list->render, "setDepthStencilState:", p->depth);
-    tb_metal_number(d, list->render, "setCullMode:", p->cull);
-    tb_metal_number(d, list->render, "setFrontFacingWinding:", p->winding);
-    tb_metal_number(d, list->render, "setTriangleFillMode:", p->wireframe ? 1ul : 0ul);
-    TB_METAL_METHOD(d, void, float, float, float)(
-        list->render, d->selector("setDepthBias:slopeScale:clamp:"), p->bias, p->slope, 0.0f);
+    if (list->told_pipeline != p)
+    {
+        tb_metal_set(d, list->render, "setRenderPipelineState:", p->state);
+        tb_metal_set(d, list->render, "setDepthStencilState:", p->depth);
+        tb_metal_number(d, list->render, "setCullMode:", p->cull);
+        tb_metal_number(d, list->render, "setFrontFacingWinding:", p->winding);
+        tb_metal_number(d, list->render, "setTriangleFillMode:", p->wireframe ? 1ul : 0ul);
+        TB_METAL_METHOD(d, void, float, float, float)(
+            list->render, d->selector("setDepthBias:slopeScale:clamp:"), p->bias, p->slope, 0.0f);
+        list->told_pipeline = p;
+    }
     bind_stage(list, list->render, TB_RHI_STAGE_VERTEX);
     bind_stage(list, list->render, TB_RHI_STAGE_PIXEL);
+    list->told_heaps = true;
     for (size_t i = 0; i < TB_RHI_VERTEX_BUFFERS; i++)
     {
         if (list->vertices[i] != NULL)
@@ -351,7 +383,7 @@ static void prepare_draw(metal_list *list)
                 list->vertex_offsets[i], TB_MSL_FIRST_VERTEX_SLOT + i);
         }
     }
-    declare_residency(d, list->render, false);
+    declare_residency(list, list->render, false);
 }
 void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
 {
@@ -361,7 +393,7 @@ void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
     void *const encoder = tb_metal_get(d, list->commands, "computeCommandEncoder");
     tb_metal_set(d, encoder, "setComputePipelineState:", list->pipeline->state);
     bind_stage(list, encoder, TB_RHI_STAGE_COMPUTE);
-    declare_residency(d, encoder, true);
+    declare_residency(list, encoder, true);
     const metal_extent groups = {x, y, z};
     const unsigned long *const group = list->pipeline->group;
     const metal_extent threads = {group[0], group[1], group[2]};

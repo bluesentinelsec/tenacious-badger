@@ -1188,6 +1188,13 @@ function(tb_make_standalone target)
 endfunction()
 
 tb_add_internal_tests(tb_internal_tests)
+if(TARGET tb_internal_tests AND APPLE AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    # A GPU often reads what an encoder was never told of, all the same. Only
+    # Metal's validation of shaders holds the backend to telling it.
+    add_test(NAME rhi_metal.is_valid_to_metal COMMAND tb_internal_tests "rhi_metal.*")
+    set_tests_properties(rhi_metal.is_valid_to_metal PROPERTIES
+        SKIP_RETURN_CODE 77 ENVIRONMENT "MTL_DEBUG_LAYER=1;MTL_SHADER_VALIDATION=1")
+endif()
 tb_make_standalone(tb_internal_tests)
 
 # The platform adapters are the layer beneath the foundation modules. Their
