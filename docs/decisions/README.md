@@ -67,3 +67,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0050](0050-rays-on-the-steam-deck.md) | The quality preset traces shadows, reflections and bounced light on the Steam Deck at 30 frames a second, and gives up a ray for every pixel of the soft light and the full size of the picture for it |
 | [0051](0051-a-preset-to-begin-with.md) | An integrated GPU begins with the balanced preset, beneath every choice of the player's; the studio does so by itself, and an application asks for it |
 | [0052](0052-a-mac-begins-with-quality.md) | A Mac begins with the quality preset, through Metal; without rays where its GPU has no hardware for them |
+| [0053](0053-a-software-renderer-in-c.md) | A software renderer on every platform, whose shaders are the engine's, written as portable C and built in; four lanes at once, on every core; portability before speed |

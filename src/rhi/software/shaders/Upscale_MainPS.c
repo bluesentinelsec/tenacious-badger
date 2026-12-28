@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Upscale_MainPS
-#define TB_SOFT_HASH UINT64_C(0xbd447a8c53f8dac1)
+#define TB_SOFT_HASH UINT64_C(0x285cf1ffddd74eb2)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -40,14 +40,14 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
         const tb_lanes v32 = tb_lanes_mul_f(v28, v30);
         const tb_lanes v35 = tb_lanes_mul_f(v31, v33);
         const tb_lanes v36 = tb_lanes_mul_f(v32, v34);
-        const tb_lanes v41 = tb_lanes_max_f(v35, v37);
-        const tb_lanes v42 = tb_lanes_min_f(v41, v39);
-        const tb_lanes v43 = tb_lanes_max_f(v36, v38);
-        const tb_lanes v44 = tb_lanes_min_f(v43, v40);
-        const tb_lanes4 v45 = tb_soft_sample_level(&context->slots[0], &context->slots[1], v42, v44, tb_lanes_bits(0x0u));
-        out[0] = v45.part[0];
-        out[1] = v45.part[1];
-        out[2] = v45.part[2];
+        const tb_lanes v42 = tb_lanes_max_f(v35, v37);
+        const tb_lanes v43 = tb_lanes_min_f(v42, v39);
+        const tb_lanes v45 = tb_lanes_max_f(v36, v38);
+        const tb_lanes v46 = tb_lanes_min_f(v45, v40);
+        const tb_lanes4 v47 = tb_soft_sample_level(&context->slots[0], &context->slots[1], v43, v46, tb_lanes_bits(0x0u));
+        out[0] = v47.part[0];
+        out[1] = v47.part[1];
+        out[2] = v47.part[2];
         out[3] = tb_lanes_bits(0x3f800000u);
         in += 4;
         out += 4;

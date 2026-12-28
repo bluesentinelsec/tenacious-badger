@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Canvas_OpacityPS
-#define TB_SOFT_HASH UINT64_C(0xb18c464796803bd8)
+#define TB_SOFT_HASH UINT64_C(0x9ff1c47221274a17)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -123,25 +123,25 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
             x82 = v190;
             const tb_lanes v192 = x82;
             const tb_lanes v193 = tb_lanes_sub_f(tb_lanes_bits(0x3f000000u), v192);
-            const tb_lanes v196 = tb_lanes_max_f(v193, tb_lanes_bits(0x0u));
-            const tb_lanes v197 = tb_lanes_min_f(v196, tb_lanes_bits(0x3f800000u));
-            const tb_lanes v198 = tb_lanes_select(v126, v197, tb_lanes_bits(0x3f800000u));
-            x78 = v198;
+            const tb_lanes v197 = tb_lanes_max_f(v193, tb_lanes_bits(0x0u));
+            const tb_lanes v198 = tb_lanes_min_f(v197, tb_lanes_bits(0x3f800000u));
+            const tb_lanes v199 = tb_lanes_select(v126, v198, tb_lanes_bits(0x3f800000u));
+            x78 = v199;
         }
-        const tb_lanes v200 = tb_lanes_le_f(in[12], in[0]);
-        const tb_lanes v201 = tb_lanes_le_f(in[13], in[1]);
-        const tb_lanes v202 = tb_lanes_and(v200, v201);
-        const tb_lanes v203 = tb_lanes_lt_f(in[0], in[14]);
-        const tb_lanes v204 = tb_lanes_lt_f(in[1], in[15]);
-        const tb_lanes v205 = tb_lanes_and(v203, v204);
-        const tb_lanes v206 = tb_lanes_and(v202, v205);
-        const tb_lanes v207 = x78;
-        const tb_lanes v208 = tb_lanes_select(v206, v207, tb_lanes_bits(0x0u));
-        const tb_lanes v212 = tb_lanes_mul_f(v124, v208);
-        out[0] = v212;
-        out[1] = v212;
-        out[2] = v212;
-        out[3] = v212;
+        const tb_lanes v201 = tb_lanes_le_f(in[12], in[0]);
+        const tb_lanes v202 = tb_lanes_le_f(in[13], in[1]);
+        const tb_lanes v203 = tb_lanes_and(v201, v202);
+        const tb_lanes v204 = tb_lanes_lt_f(in[0], in[14]);
+        const tb_lanes v205 = tb_lanes_lt_f(in[1], in[15]);
+        const tb_lanes v206 = tb_lanes_and(v204, v205);
+        const tb_lanes v207 = tb_lanes_and(v203, v206);
+        const tb_lanes v208 = x78;
+        const tb_lanes v209 = tb_lanes_select(v207, v208, tb_lanes_bits(0x0u));
+        const tb_lanes v213 = tb_lanes_mul_f(v124, v209);
+        out[0] = v213;
+        out[1] = v213;
+        out[2] = v213;
+        out[3] = v213;
         in += 21;
         out += 4;
     }

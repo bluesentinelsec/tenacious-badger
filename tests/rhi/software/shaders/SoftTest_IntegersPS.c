@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_SoftTest_IntegersPS
-#define TB_SOFT_HASH UINT64_C(0xee9b7cd6842c42c9)
+#define TB_SOFT_HASH UINT64_C(0x2a162443673d1a8e)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -22,25 +22,25 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     (void)out;
     for (size_t at = 0; at < count; at++)
     {
-        const tb_lanes v37 = tb_lanes_shift_right_u(in[8], tb_lanes_bits(0x1cu));
-        const tb_lanes v38 = tb_lanes_count_bits(in[8]);
-        const tb_lanes v39 = tb_lanes_first_bit(in[9]);
-        const tb_lanes v40 = tb_lanes_mul_i(v39, tb_lanes_bits(0x64u));
-        const tb_lanes v41 = tb_lanes_add_i(v38, v40);
-        const tb_lanes v42 = tb_lanes_div_i(in[8], in[9]);
-        const tb_lanes v43 = tb_lanes_i_to_f(v42);
-        const tb_lanes v44 = tb_lanes_rem_i(in[8], in[9]);
-        const tb_lanes v45 = tb_lanes_i_to_f(v44);
-        const tb_lanes v46 = tb_lanes_shift_right_i(in[8], tb_lanes_bits(0x1u));
+        const tb_lanes v39 = tb_lanes_shift_right_u(in[8], tb_lanes_bits(0x1cu));
+        const tb_lanes v41 = tb_lanes_count_bits(in[8]);
+        const tb_lanes v43 = tb_lanes_first_bit(in[9]);
+        const tb_lanes v44 = tb_lanes_mul_i(v43, tb_lanes_bits(0x64u));
+        const tb_lanes v45 = tb_lanes_add_i(v41, v44);
+        const tb_lanes v46 = tb_lanes_div_i(in[8], in[9]);
         const tb_lanes v47 = tb_lanes_i_to_f(v46);
-        const tb_lanes v48 = tb_lanes_u_to_f(v37);
-        const tb_lanes v49 = tb_lanes_mul_f(v48, tb_lanes_bits(0x447a0000u));
-        const tb_lanes v50 = tb_lanes_add_f(v47, v49);
-        const tb_lanes v51 = tb_lanes_u_to_f(v41);
-        out[0] = v43;
-        out[1] = v45;
-        out[2] = v50;
-        out[3] = v51;
+        const tb_lanes v48 = tb_lanes_rem_i(in[8], in[9]);
+        const tb_lanes v49 = tb_lanes_i_to_f(v48);
+        const tb_lanes v50 = tb_lanes_shift_right_i(in[8], tb_lanes_bits(0x1u));
+        const tb_lanes v51 = tb_lanes_i_to_f(v50);
+        const tb_lanes v52 = tb_lanes_u_to_f(v39);
+        const tb_lanes v53 = tb_lanes_mul_f(v52, tb_lanes_bits(0x447a0000u));
+        const tb_lanes v54 = tb_lanes_add_f(v51, v53);
+        const tb_lanes v55 = tb_lanes_u_to_f(v45);
+        out[0] = v47;
+        out[1] = v49;
+        out[2] = v54;
+        out[3] = v55;
         in += 12;
         out += 4;
     }

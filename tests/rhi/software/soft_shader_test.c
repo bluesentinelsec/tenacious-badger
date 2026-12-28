@@ -75,7 +75,7 @@ static void run(const tb_soft_shader *shader, quad *q)
 }
 
 /* Compare a quad's color with four lanes of red, green, blue and alpha. */
-static void expect(const quad *q, const float wanted[4][4], double apart)
+static void expect(const quad *q, float wanted[4][4], double apart)
 {
     for (int part = 0; part < 4; part++)
     {
@@ -90,10 +90,10 @@ static void expect(const quad *q, const float wanted[4][4], double apart)
 
 TB_TEST(soft_shader, lanes_part_at_branches_and_loops)
 {
-    static const float wanted[4][4] = {{100.0f, -1.0f, 1.0f, 11.0f},
-                                       {200.0f, 0.0f, 5.0f, 0.0f},
-                                       {300.0f, 1.0f, 1.0f, 3.0f},
-                                       {400.0f, 0.0f, 3.0f, 8.0f}};
+    float wanted[4][4] = {{100.0f, -1.0f, 1.0f, 11.0f},
+                          {200.0f, 0.0f, 5.0f, 0.0f},
+                          {300.0f, 1.0f, 1.0f, 3.0f},
+                          {400.0f, 0.0f, 3.0f, 8.0f}};
     quad q = make_quad();
 
     run(&tb_soft_shader_SoftTest_ControlPS, &q);
@@ -102,10 +102,10 @@ TB_TEST(soft_shader, lanes_part_at_branches_and_loops)
 
 TB_TEST(soft_shader, functions_structures_and_arrays_keep_lanes_apart)
 {
-    static const float wanted[4][4] = {{0.5f, 2.25f, 0.125f, 4.125f},
-                                       {6.0f, 12.0f, 18.0f, 24.0f},
-                                       {0.0f, 2.25f, 3.5f, 4.75f},
-                                       {2.0f, 3.0f, 30.0f, 40.0f}};
+    float wanted[4][4] = {{0.5f, 2.25f, 0.125f, 4.125f},
+                          {6.0f, 12.0f, 18.0f, 24.0f},
+                          {0.0f, 2.25f, 3.5f, 4.75f},
+                          {2.0f, 3.0f, 30.0f, 40.0f}};
     quad q = make_quad();
 
     run(&tb_soft_shader_SoftTest_ValuesPS, &q);
@@ -140,10 +140,10 @@ TB_TEST(soft_shader, matrices_are_read_by_columns_or_rows)
 
 TB_TEST(soft_shader, integers_are_signed_where_hlsl_says)
 {
-    static const float wanted[4][4] = {{-3.0f, -3.0f, 14.0f, -536870912.0f},
-                                       {-1.0f, 1.0f, 2.0f, 0.0f},
-                                       {14996.0f, 3.0f, 50.0f, -1073733824.0f},
-                                       {130.0f, 103.0f, 3.0f, 201.0f}};
+    float wanted[4][4] = {{-3.0f, -3.0f, 14.0f, -536870912.0f},
+                          {-1.0f, 1.0f, 2.0f, 0.0f},
+                          {14996.0f, 3.0f, 50.0f, -1073733824.0f},
+                          {130.0f, 103.0f, 3.0f, 201.0f}};
     static const uint32_t left[4] = {0xfffffff9u, 7u, 100u, 0x80000000u};
     static const uint32_t right[4] = {2u, 0xfffffffeu, 7u, 4u};
     quad q = make_quad();
@@ -177,10 +177,10 @@ TB_TEST(soft_shader, intrinsics_are_hlsls)
 
 TB_TEST(soft_shader, constants_are_read_at_an_index_of_each_lane)
 {
-    static const float wanted[4][4] = {{7.0f, 27.0f, 47.0f, 27.0f},
-                                       {10.0f, 40.0f, 70.0f, 40.0f},
-                                       {15.0f, 55.0f, 95.0f, 55.0f},
-                                       {22.0f, 72.0f, 122.0f, 72.0f}};
+    float wanted[4][4] = {{7.0f, 27.0f, 47.0f, 27.0f},
+                          {10.0f, 40.0f, 70.0f, 40.0f},
+                          {15.0f, 55.0f, 95.0f, 55.0f},
+                          {22.0f, 72.0f, 122.0f, 72.0f}};
     quad q = make_quad();
 
     for (int row = 0; row < 4; row++)
@@ -217,7 +217,7 @@ TB_TEST(soft_shader, discarded_lanes_are_given_after_the_color)
 
 TB_TEST(soft_shader, steps_are_between_a_quads_pixels)
 {
-    static const float wanted[4][4] = {
+    float wanted[4][4] = {
         {1.0f, 1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f, 2.0f}, {5.0f, 9.0f, 9.0f, 13.0f}, {0.0f}};
     static const float squares[4] = {0.0f, 1.0f, 4.0f, 9.0f};
     quad q = make_quad();
@@ -452,10 +452,10 @@ TB_TEST(soft_shader, loads_outside_give_zeros)
     static const uint32_t offsets[4] = {0u, 8u, 16u, 400u};
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_LoadPS;
     /* The texel, then the words from each lane's offset. */
-    static const float wanted[4][4] = {{2.0f, 3.0f, 5.0f, 0.0f},
-                                       {2.0f, 4.0f, 6.0f, 0.0f},
-                                       {3.0f, 5.0f, 0.0f, 0.0f},
-                                       {5.0f, 6.0f, 0.0f, 0.0f}};
+    float wanted[4][4] = {{2.0f, 3.0f, 5.0f, 0.0f},
+                          {2.0f, 4.0f, 6.0f, 0.0f},
+                          {3.0f, 5.0f, 0.0f, 0.0f},
+                          {5.0f, 6.0f, 0.0f, 0.0f}};
     quad q = make_quad();
 
     memcpy(q.b[0], columns, sizeof(columns));

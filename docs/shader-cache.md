@@ -204,8 +204,9 @@ badger-shaderc --root C:/game/shaders --backend d3d12 --output bin/Shaders shade
 | --- | --- |
 | `MANIFEST` | The shaders to compile |
 | `--root DIRECTORY` | An absolute directory whose files are shaders by their virtual paths: `DIRECTORY/Engine/Private/Sky.hlsl` is `/Engine/Private/Sky.hlsl`. May be given more than once; a later root's file wins, as a mod's does |
-| `--backend NAME` | A backend to write a library for, as `graphics.renderer` names it: `d3d12` (DXIL, through DXC) or `d3d11` (DXBC, through D3DCompiler) so far. With none, nothing is compiled |
+| `--backend NAME` | A backend to write a library for, as `graphics.renderer` names it: `d3d12` (DXIL, through DXC), `d3d11` (DXBC, through D3DCompiler), `metal`, `opengl`, `vulkan` or `software` (C). With none, nothing is compiled |
 | `--output DIRECTORY` | Where the libraries are written; the current directory by default |
+| `--sources DIRECTORY` | Where the `software` backend's shaders are written as C files, and a table of them, for the engine to be built with ([shaders](shaders.md#compiling-for-the-software-renderer)) |
 | `--cache DIRECTORY` | The shader cache; the user's by default (`tb_shader_cache_default_directory()`), which the engine shares |
 | `--no-cache` | Compile without the cache |
 | `--debug` | Compile for debugging, as `TB_SHADER_COMPILE_DEBUG` |

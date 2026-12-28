@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Canvas_MainPS
-#define TB_SOFT_HASH UINT64_C(0x57d73ec468502f95)
+#define TB_SOFT_HASH UINT64_C(0xa02e1ba8952690a7)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -132,28 +132,28 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
             x57 = v165;
             const tb_lanes v167 = x57;
             const tb_lanes v168 = tb_lanes_sub_f(tb_lanes_bits(0x3f000000u), v167);
-            const tb_lanes v171 = tb_lanes_max_f(v168, tb_lanes_bits(0x0u));
-            const tb_lanes v172 = tb_lanes_min_f(v171, tb_lanes_bits(0x3f800000u));
-            const tb_lanes v173 = tb_lanes_select(v101, v172, tb_lanes_bits(0x3f800000u));
-            x53 = v173;
+            const tb_lanes v172 = tb_lanes_max_f(v168, tb_lanes_bits(0x0u));
+            const tb_lanes v173 = tb_lanes_min_f(v172, tb_lanes_bits(0x3f800000u));
+            const tb_lanes v174 = tb_lanes_select(v101, v173, tb_lanes_bits(0x3f800000u));
+            x53 = v174;
         }
-        const tb_lanes v175 = tb_lanes_le_f(in[12], in[0]);
-        const tb_lanes v176 = tb_lanes_le_f(in[13], in[1]);
-        const tb_lanes v177 = tb_lanes_and(v175, v176);
-        const tb_lanes v178 = tb_lanes_lt_f(in[0], in[14]);
-        const tb_lanes v179 = tb_lanes_lt_f(in[1], in[15]);
-        const tb_lanes v180 = tb_lanes_and(v178, v179);
-        const tb_lanes v181 = tb_lanes_and(v177, v180);
-        const tb_lanes v182 = x53;
-        const tb_lanes v183 = tb_lanes_select(v181, v182, tb_lanes_bits(0x0u));
-        const tb_lanes v184 = tb_lanes_mul_f(v96, v183);
-        const tb_lanes v185 = tb_lanes_mul_f(v97, v183);
-        const tb_lanes v186 = tb_lanes_mul_f(v98, v183);
-        const tb_lanes v187 = tb_lanes_mul_f(v99, v183);
-        out[0] = v184;
-        out[1] = v185;
-        out[2] = v186;
-        out[3] = v187;
+        const tb_lanes v176 = tb_lanes_le_f(in[12], in[0]);
+        const tb_lanes v177 = tb_lanes_le_f(in[13], in[1]);
+        const tb_lanes v178 = tb_lanes_and(v176, v177);
+        const tb_lanes v179 = tb_lanes_lt_f(in[0], in[14]);
+        const tb_lanes v180 = tb_lanes_lt_f(in[1], in[15]);
+        const tb_lanes v181 = tb_lanes_and(v179, v180);
+        const tb_lanes v182 = tb_lanes_and(v178, v181);
+        const tb_lanes v183 = x53;
+        const tb_lanes v184 = tb_lanes_select(v182, v183, tb_lanes_bits(0x0u));
+        const tb_lanes v185 = tb_lanes_mul_f(v96, v184);
+        const tb_lanes v186 = tb_lanes_mul_f(v97, v184);
+        const tb_lanes v187 = tb_lanes_mul_f(v98, v184);
+        const tb_lanes v188 = tb_lanes_mul_f(v99, v184);
+        out[0] = v185;
+        out[1] = v186;
+        out[2] = v187;
+        out[3] = v188;
         in += 21;
         out += 4;
     }

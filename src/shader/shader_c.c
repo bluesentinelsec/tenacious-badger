@@ -868,15 +868,24 @@ static uint32_t clamp(writer *w, char letter, uint32_t value, uint32_t low, uint
 
 static uint32_t saturate(writer *w, uint32_t value)
 {
-    return clamp(w, 'f', value, zero(w), tb_c_literal(&w->text, ONE));
+    const uint32_t none = zero(w);
+    const uint32_t one = tb_c_literal(&w->text, ONE);
+
+    return clamp(w, 'f', value, none, one);
 }
+
+/* Values are numbered as they are made, so what is made for a call is made in
+ * statements of its own: a compiler takes a call's arguments in any order, and the
+ * C written is to be the same wherever it is written. */
 
 /* `smoothstep(low, high, value)`. */
 static uint32_t smoothstep(writer *w, const uint32_t *a)
 {
     const uint32_t along = subtract(w, a[2], a[0]);
     const uint32_t ratio = saturate(w, call2(w, "tb_lanes_div_f", along, subtract(w, a[1], a[0])));
-    const uint32_t falling = subtract(w, constant(w, 3.0f), multiply(w, constant(w, 2.0f), ratio));
+    const uint32_t three = constant(w, 3.0f);
+    const uint32_t two = constant(w, 2.0f);
+    const uint32_t falling = subtract(w, three, multiply(w, two, ratio));
 
     return multiply(w, multiply(w, ratio, ratio), falling);
 }
@@ -885,9 +894,28 @@ static uint32_t smoothstep(writer *w, const uint32_t *a)
 static uint32_t sign_of(writer *w, char letter, uint32_t value)
 {
     const char *const less = lane_name(w, "lt", letter);
+    const uint32_t none = zero(w);
+    const uint32_t below = call2(w, less, value, none);
+    const uint32_t above = call2(w, less, none, value);
 
-    return call2(w, "tb_lanes_sub_i", call2(w, less, value, zero(w)),
-                 call2(w, less, zero(w), value));
+    return call2(w, "tb_lanes_sub_i", below, above);
+}
+
+/* `fwidth`: how far a value goes across and down a quad, together. */
+static uint32_t width_of(writer *w, uint32_t value)
+{
+    const uint32_t across = call1(w, "tb_lanes_abs_f", call1(w, "tb_lanes_ddx_f", value));
+    const uint32_t down = call1(w, "tb_lanes_abs_f", call1(w, "tb_lanes_ddy_f", value));
+
+    return add(w, across, down);
+}
+
+/* Whether a number's size compares so to infinity's. */
+static uint32_t against_infinity(writer *w, const char *compare, uint32_t value)
+{
+    const uint32_t infinite = tb_c_literal(&w->text, INFINITE);
+
+    return call2(w, compare, call1(w, "tb_lanes_abs_f", value), infinite);
 }
 
 /* One component of an intrinsic that is a few operations on each; NONE for another. */
@@ -895,6 +923,7 @@ static uint32_t componentwise(writer *w, tb_shader_intrinsic intrinsic, char let
                               const uint32_t *a)
 {
     const char bits = letter == 'f' ? 'f' : 'i';
+    const uint32_t one = tb_c_literal(&w->text, ONE);
 
     switch ((int)intrinsic)
     {
@@ -908,13 +937,11 @@ static uint32_t componentwise(writer *w, tb_shader_intrinsic intrinsic, char let
     case TB_SHADER_INTRINSIC_LERP:
         return add(w, a[0], multiply(w, a[2], subtract(w, a[1], a[0])));
     case TB_SHADER_INTRINSIC_STEP:
-        return call2(w, "tb_lanes_and", call2(w, "tb_lanes_le_f", a[0], a[1]),
-                     tb_c_literal(&w->text, ONE));
+        return call2(w, "tb_lanes_and", call2(w, "tb_lanes_le_f", a[0], a[1]), one);
     case TB_SHADER_INTRINSIC_SMOOTHSTEP:
         return smoothstep(w, a);
     case TB_SHADER_INTRINSIC_FWIDTH:
-        return add(w, call1(w, "tb_lanes_abs_f", call1(w, "tb_lanes_ddx_f", a[0])),
-                   call1(w, "tb_lanes_abs_f", call1(w, "tb_lanes_ddy_f", a[0])));
+        return width_of(w, a[0]);
     case TB_SHADER_INTRINSIC_SELECT:
         return call3(w, "tb_lanes_select", a[0], a[1], a[2]);
     case TB_SHADER_INTRINSIC_AND:
@@ -924,11 +951,9 @@ static uint32_t componentwise(writer *w, tb_shader_intrinsic intrinsic, char let
     case TB_SHADER_INTRINSIC_ISNAN:
         return invert(w, call2(w, "tb_lanes_eq_f", a[0], a[0]));
     case TB_SHADER_INTRINSIC_ISINF:
-        return call2(w, "tb_lanes_eq_f", call1(w, "tb_lanes_abs_f", a[0]),
-                     tb_c_literal(&w->text, INFINITE));
+        return against_infinity(w, "tb_lanes_eq_f", a[0]);
     case TB_SHADER_INTRINSIC_ISFINITE:
-        return call2(w, "tb_lanes_lt_f", call1(w, "tb_lanes_abs_f", a[0]),
-                     tb_c_literal(&w->text, INFINITE));
+        return against_infinity(w, "tb_lanes_lt_f", a[0]);
     case TB_SHADER_INTRINSIC_SIGN:
         return sign_of(w, letter, a[0]);
     case TB_SHADER_INTRINSIC_DEGREES:
@@ -1031,7 +1056,9 @@ static bool whole_intrinsic(writer *w, const tb_shader_form_expression *expressi
         {
             const uint32_t next = (index + 1) % 3;
             const uint32_t last = (index + 2) % 3;
-            into[index] = subtract(w, multiply(w, a[next], b[last]), multiply(w, a[last], b[next]));
+            const uint32_t ahead = multiply(w, a[next], b[last]);
+            const uint32_t behind = multiply(w, a[last], b[next]);
+            into[index] = subtract(w, ahead, behind);
         }
         return true;
     case TB_SHADER_INTRINSIC_LENGTH:
@@ -1052,7 +1079,8 @@ static bool whole_intrinsic(writer *w, const tb_shader_form_expression *expressi
         }
         return true;
     case TB_SHADER_INTRINSIC_REFLECT:
-        scale = multiply(w, constant(w, 2.0f), dot(w, a, b, 1, count));
+        scale = constant(w, 2.0f);
+        scale = multiply(w, scale, dot(w, a, b, 1, count));
         for (uint32_t index = 0; index < count; index++)
         {
             into[index] = subtract(w, a[index], multiply(w, scale, b[index]));

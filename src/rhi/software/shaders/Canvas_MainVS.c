@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Canvas_MainVS
-#define TB_SOFT_HASH UINT64_C(0xb18e461bfa784c32)
+#define TB_SOFT_HASH UINT64_C(0x3b7a8bdc16961deb)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_VertexID", 1, true},
@@ -87,32 +87,32 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
         const tb_lanes v170 = tb_lanes_div_f(v162, v169);
         const tb_lanes v171 = tb_lanes_mul_f(v170, tb_lanes_bits(0x40000000u));
         const tb_lanes v172 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v171);
-        const tb_lanes v173 = tb_lanes_sub_f(v113.part[2], v113.part[0]);
-        const tb_lanes v174 = tb_lanes_mul_f(v153, v173);
-        const tb_lanes v175 = tb_lanes_add_f(v113.part[0], v174);
-        const tb_lanes v176 = tb_lanes_sub_f(v113.part[3], v113.part[1]);
-        const tb_lanes v177 = tb_lanes_mul_f(v154, v176);
-        const tb_lanes v178 = tb_lanes_add_f(v113.part[1], v177);
-        const tb_lanes v179 = tb_lanes_add_i(v100, tb_lanes_bits(0x30u));
-        const tb_lanes4 v180 = tb_soft_load(&context->slots[0], v179);
-        const tb_lanes v185 = tb_lanes_add_i(v100, tb_lanes_bits(0x40u));
-        const tb_lanes4 v186 = tb_soft_load(&context->slots[0], v185);
+        const tb_lanes v174 = tb_lanes_sub_f(v113.part[2], v113.part[0]);
+        const tb_lanes v175 = tb_lanes_mul_f(v153, v174);
+        const tb_lanes v176 = tb_lanes_add_f(v113.part[0], v175);
+        const tb_lanes v178 = tb_lanes_sub_f(v113.part[3], v113.part[1]);
+        const tb_lanes v179 = tb_lanes_mul_f(v154, v178);
+        const tb_lanes v180 = tb_lanes_add_f(v113.part[1], v179);
+        const tb_lanes v181 = tb_lanes_add_i(v100, tb_lanes_bits(0x30u));
+        const tb_lanes4 v182 = tb_soft_load(&context->slots[0], v181);
+        const tb_lanes v187 = tb_lanes_add_i(v100, tb_lanes_bits(0x40u));
+        const tb_lanes4 v188 = tb_soft_load(&context->slots[0], v187);
         out[0] = v167;
         out[1] = v172;
         out[2] = tb_lanes_bits(0x0u);
         out[3] = tb_lanes_bits(0x3f800000u);
         out[4] = v149;
         out[5] = v150;
-        out[6] = v175;
-        out[7] = v178;
-        out[8] = v180.part[0];
-        out[9] = v180.part[1];
-        out[10] = v180.part[2];
-        out[11] = v180.part[3];
-        out[12] = v186.part[0];
-        out[13] = v186.part[1];
-        out[14] = v186.part[2];
-        out[15] = v186.part[3];
+        out[6] = v176;
+        out[7] = v180;
+        out[8] = v182.part[0];
+        out[9] = v182.part[1];
+        out[10] = v182.part[2];
+        out[11] = v182.part[3];
+        out[12] = v188.part[0];
+        out[13] = v188.part[1];
+        out[14] = v188.part[2];
+        out[15] = v188.part[3];
         out[16] = v121;
         out[17] = v125;
         out[18] = v107.part[2];
