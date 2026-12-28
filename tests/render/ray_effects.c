@@ -67,9 +67,10 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
 static tb_rhi_device_options device_options(tb_rhi_backend backend)
 {
     return (tb_rhi_device_options){.backend = backend,
-                                   .adapter = backend == TB_RHI_BACKEND_VULKAN
-                                                  ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                  : TB_RHI_ADAPTER_SOFTWARE,
+                                   .adapter = backend == TB_RHI_BACKEND_D3D12 ||
+                                                      backend == TB_RHI_BACKEND_D3D11
+                                                  ? TB_RHI_ADAPTER_SOFTWARE
+                                                  : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
                                    .validation = true};
 }
 
@@ -533,6 +534,13 @@ static void switch_to(screen *opened, tb_rhi_backend backend)
     tb_vfs_destroy(vfs);
 }
 
+/* A backend of the platform's that traces no rays. */
+static tb_rhi_backend without_rays(void)
+{
+    return tb_rhi_backend_implemented(TB_RHI_BACKEND_D3D11) ? TB_RHI_BACKEND_D3D11
+                                                            : TB_RHI_BACKEND_OPENGL;
+}
+
 /* Shadows go on through another size, frames without rays, frames without
  * anything drawn, and a switch to a backend with no rays and back. */
 void ray_effects_outlive_a_resize_and_a_switch(tb_rhi_backend backend)
@@ -559,7 +567,7 @@ void ray_effects_outlive_a_resize_and_a_switch(tb_rhi_backend backend)
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
     ask(&opened, true, false, false);
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
-    switch_to(&opened, TB_RHI_BACKEND_D3D11);
+    switch_to(&opened, without_rays());
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
     switch_to(&opened, backend);
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
@@ -575,7 +583,7 @@ void ray_effects_are_refused_where_the_backend_has_none(void)
     tb_renderer_capabilities capabilities = {0};
     tb_renderer_quality quality = {0};
 
-    open_screen(&opened, TB_RHI_BACKEND_D3D11);
+    open_screen(&opened, without_rays());
     add_sun(&opened);
     tb_renderer_capabilities_of(opened.renderer, &capabilities);
     TB_TEST_EXPECT(!capabilities.ray_tracing);

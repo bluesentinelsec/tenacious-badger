@@ -8,7 +8,7 @@
 
 #include <string.h>
 
-TB_STATIC_ASSERT(sizeof(D3D12_RAYTRACING_INSTANCE_DESC) == TB_RHI_RAY_INSTANCE_BYTES,
+TB_STATIC_ASSERT(sizeof(D3D12_RAYTRACING_INSTANCE_DESC) <= TB_RHI_RAY_INSTANCE_BYTES,
                  "an instance as D3D12 reads it");
 TB_STATIC_ASSERT(D3D12_RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT == TB_RHI_RAY_INSTANCE_ALIGNMENT,
                  "the alignment of instances");
@@ -168,7 +168,8 @@ static void tb_d3d12_ray_instance(void *state, const tb_rhi_ray_instance *instan
     {
         desc.Flags |= D3D12_RAYTRACING_INSTANCE_FLAG_FORCE_NON_OPAQUE;
     }
-    if (instance->counter_clockwise)
+    /* The API sees a triangle in left-handed coordinates, where it is wound the other way. */
+    if (!instance->counter_clockwise)
     {
         desc.Flags |= D3D12_RAYTRACING_INSTANCE_FLAG_TRIANGLE_FRONT_COUNTERCLOCKWISE;
     }
@@ -206,7 +207,8 @@ static void tb_d3d12_cmd_ray_barrier(void *list)
     ID3D12GraphicsCommandList_ResourceBarrier(d3d12_list->list, 1, &barrier);
 }
 
-const tb_rhi_ray_table tb_d3d12_rays = {.sizes = tb_d3d12_acceleration_sizes,
+const tb_rhi_ray_table tb_d3d12_rays = {.instance_bytes = sizeof(D3D12_RAYTRACING_INSTANCE_DESC),
+                                        .sizes = tb_d3d12_acceleration_sizes,
                                         .create = tb_d3d12_acceleration_create,
                                         .destroy = tb_d3d12_acceleration_destroy,
                                         .instance = tb_d3d12_ray_instance,

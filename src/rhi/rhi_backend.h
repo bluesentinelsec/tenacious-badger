@@ -150,12 +150,13 @@ typedef struct tb_rhi_acceleration_kept
 /* Acceleration structures (badger/rhi_rays.h). */
 typedef struct tb_rhi_ray_table
 {
+    size_t instance_bytes; /* from one instance to the next; at most TB_RHI_RAY_INSTANCE_BYTES */
     void (*sizes)(void *state, const tb_rhi_acceleration_ref *ref, tb_rhi_ray_sizes *sizes);
     /* A top one is read through indices.read; a bottom one has none. */
     tb_rhi_result (*create)(void *state, const tb_rhi_acceleration_kept *kept, const char *name,
                             tb_rhi_indices indices, void **object, tb_rhi_error *error);
     void (*destroy)(void *state, void *object);
-    /* An instance as the GPU reads it, in TB_RHI_RAY_INSTANCE_BYTES bytes. */
+    /* An instance as the GPU reads it, in instance_bytes bytes. */
     void (*instance)(void *state, const tb_rhi_ray_instance *instance, const void *bottom,
                      uint8_t *bytes);
     void (*cmd_build)(void *list, const tb_rhi_acceleration_ref *ref, void *target, void *scratch,

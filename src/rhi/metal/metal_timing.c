@@ -219,28 +219,38 @@ void tb_metal_timing_render(tb_metal_device *d, tb_metal_timing *timing, void *d
 }
 
 void *tb_metal_timing_encoder(tb_metal_device *d, tb_metal_timing *timing, void *commands,
-                              bool compute)
+                              tb_metal_encoder kind)
 {
+    static const struct
+    {
+        const char *plain;
+        const char *sampled;
+        const char *type;
+        const char *make;
+    } encoders[] = {
+        [TB_METAL_ENCODER_COMPUTE] = {"computeCommandEncoder",
+                                      "computeCommandEncoderWithDescriptor:",
+                                      "MTLComputePassDescriptor", "computePassDescriptor"},
+        [TB_METAL_ENCODER_BLIT] = {"blitCommandEncoder", "blitCommandEncoderWithDescriptor:",
+                                   "MTLBlitPassDescriptor", "blitPassDescriptor"},
+        [TB_METAL_ENCODER_ACCELERATION] = {"accelerationStructureCommandEncoder",
+                                           "accelerationStructureCommandEncoderWithDescriptor:",
+                                           "MTLAccelerationStructurePassDescriptor",
+                                           "accelerationStructurePassDescriptor"}};
     const bool first = timing != NULL && timing->sample_count == 0;
     unsigned long place = 0;
     void *const buffer = timing != NULL ? take_samples(d, timing, first ? 2 : 1, &place) : NULL;
 
     if (buffer == NULL)
     {
-        return tb_metal_get(d, commands, compute ? "computeCommandEncoder" : "blitCommandEncoder");
+        return tb_metal_get(d, commands, encoders[kind].plain);
     }
-    void *const desc =
-        compute ? tb_metal_get(d, d->get_class("MTLComputePassDescriptor"), "computePassDescriptor")
-                : tb_metal_get(d, d->get_class("MTLBlitPassDescriptor"), "blitPassDescriptor");
+    void *const desc = tb_metal_get(d, d->get_class(encoders[kind].type), encoders[kind].make);
     void *const attachment = attach(d, desc, buffer);
     tb_metal_number(d, attachment,
                     "setStartOfEncoderSampleIndex:", first ? place : TIMING_DONT_SAMPLE);
     tb_metal_number(d, attachment, "setEndOfEncoderSampleIndex:", place + (first ? 1 : 0));
-    return TB_METAL_METHOD(d, void *,
-                           void *)(commands,
-                                   d->selector(compute ? "computeCommandEncoderWithDescriptor:"
-                                                       : "blitCommandEncoderWithDescriptor:"),
-                                   desc);
+    return TB_METAL_METHOD(d, void *, void *)(commands, d->selector(encoders[kind].sampled), desc);
 }
 
 void tb_metal_timing_stamp(tb_metal_device *d, tb_metal_timing *timing, void *dest, uint64_t offset)

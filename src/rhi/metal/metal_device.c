@@ -102,6 +102,7 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
                      (d->argument_buffers ? TB_RHI_FEATURE_BINDLESS : 0u);
     info->timestamp_frequency = tb_metal_timing_open(d);
     info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
+    tb_metal_rays_open(d, info);
     const char *const name = tb_metal_get(d, tb_metal_get(d, d->gpu, "name"), "UTF8String");
     info->max_texture_size = 8192; /* Conservative 2D limit across macOS Metal families. */
 
@@ -226,6 +227,7 @@ static const tb_rhi_native_table metal_native = {.device = metal_native_device,
 
 const tb_rhi_backend_table tb_rhi_metal_backend = {
     .native = &metal_native,
+    .rays = &tb_metal_rays,
     .backend = TB_RHI_BACKEND_METAL,
     .device_create = tb_metal_device_create,
     .device_destroy = tb_metal_device_destroy,

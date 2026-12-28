@@ -396,6 +396,10 @@ quality, a preset is what those settings are, not a setting of its own.
 calls custom. Which upscaler draws, and which
 effects the hybrid lighting traces, are left as they are.
 
+`quality` traces rays where the GPU has hardware for them. Each of these functions takes
+the device's `tb_rhi_device_info`, and on one that follows rays in its shaders, as a Mac's
+does before the M3, the preset is the same without them.
+
 The rate is the nearest that the display shows evenly
 (`tb_graphics_preset_frame_rate()`): 40 stutters on a display of 60 Hz, so
 `balanced` holds 30 there, and 40 at 120 Hz. A game gives a table of its own in

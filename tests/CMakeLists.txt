@@ -479,15 +479,14 @@ endfunction()
 
 tb_embed_test_data(TB_RHI_HLSL_SOURCE tb_rhi_hlsl_files rhi "*.hlsl")
 list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_msl_test.c
-    shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE})
+    shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE} rhi/ray_tracer.c rhi/rhi_rays_native_test.c)
 
 set(tb_test_audio_display platform/audio_display_state.c)
 
 # Vulkan's cases, where the platform builds the backend: they skip where the
 # machine has no Vulkan device the backend runs on.
 if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c rhi/rhi_rays_vulkan_test.c
-        rhi/ray_tracer.c)
+    list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_vulkan_test.c)
     set_source_files_properties(rhi/rhi_vulkan_test.c PROPERTIES COMPILE_DEFINITIONS
         "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\"")
 endif()
@@ -525,8 +524,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_TEST_CASE_SOURCES platform/macos/window_events_test.c)
     if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-        list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
-            render/upscale_quality_test.c)
+        list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE} render/ray_effects.c
+            render/rays_metal_test.c render/upscale_quality_test.c)
     endif()
     # Real output and wake checks are opt-in on the operator's Mac.
     set(tb_test_audio_display platform/macos/audio_display_state.c)

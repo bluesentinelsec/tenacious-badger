@@ -1629,3 +1629,25 @@ objects.
 
 The studio begins with the quality preset on a Mac, and so does a game that asks for its
 device's (`tb_app_desc::device_preset`).
+
+Metal traces rays: `badger/rhi_rays.h`, a shader's `RayQuery`, and the hybrid and path
+tracing modes run on an Apple GPU with macOS 14 ([ray tracing](renderer.md#ray-tracing)).
+`tb_rhi_device_info::rays_in_shaders` says of a GPU that it has no hardware for them, as a
+Mac's has none before the M3. The graphics presets draw without rays there, so
+`tb_graphics_preset_values()`, `_apply()`, `_begin()` and `_current()` take the device's
+information after the settings: give `&info` of `tb_rhi_device_info_of()`, or NULL for a
+device that does all a preset asks.
+
+`TB_RHI_RAY_INSTANCE_BYTES` is 72, the most an instance takes, and how many it does take is
+the backend's own. Instances are read one after another only where one call of
+`tb_rhi_ray_instances_write()` wrote them.
+
+`tb_rhi_ray_instance::counter_clockwise` was taken the wrong way round on every backend: a
+ray that culls by the winding, or asks for a triangle's front, saw the engine's meshes
+inside out. It means what it says now. A program that set it to the contrary to be right
+sets it as its triangles are wound.
+
+A shader for Metal or OpenGL may call `Load2`, `Load3` and `Load4` of a byte buffer, `frac`,
+`step`, `ceil`, `trunc`, `distance`, `log`, `transpose` and the functions of angles, and may
+have arrays and matrices that are not square in its functions; and for Metal `Store2`,
+`Store3`, `Store4`, `asfloat`, `asint` and `asuint`.

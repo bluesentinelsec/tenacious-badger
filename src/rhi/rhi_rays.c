@@ -132,6 +132,8 @@ void tb_rhi_ray_instances_write(tb_rhi_device *device, tb_rhi_buffer buffer, uin
     TB_ASSERT(device != NULL && (instances != NULL || count == 0));
     TB_ASSERT_MSG(tb_rhi_traces(device), "instances on a device without ray tracing");
     TB_ASSERT_MSG(offset % TB_RHI_RAY_INSTANCE_ALIGNMENT == 0, "instances off their alignment");
+    const size_t stride = device->table->rays->instance_bytes;
+    TB_ASSERT(stride <= TB_RHI_RAY_INSTANCE_BYTES);
     for (size_t index = 0; index < count; index++)
     {
         uint8_t bytes[TB_RHI_RAY_INSTANCE_BYTES] = {0};
@@ -140,8 +142,7 @@ void tb_rhi_ray_instances_write(tb_rhi_device *device, tb_rhi_buffer buffer, uin
                       "an instance of a top structure");
         TB_ASSERT_MSG(instances[index].id <= TB_RHI_RAY_MAX_ID, "an instance's id past 24 bits");
         device->table->rays->instance(device->state, &instances[index], bottom->object, bytes);
-        tb_rhi_buffer_write(device, buffer, offset + index * TB_RHI_RAY_INSTANCE_BYTES, bytes,
-                            sizeof(bytes));
+        tb_rhi_buffer_write(device, buffer, offset + index * stride, bytes, stride);
     }
 }
 

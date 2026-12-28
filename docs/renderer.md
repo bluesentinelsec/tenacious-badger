@@ -639,10 +639,17 @@ real-time mode, denoised as the hybrid mode is; a reference mode that gathers
 paths without a denoiser is #815.
 
 `tb_renderer_capabilities_of()` says whether rays can be traced
-(`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12 or
-Vulkan, a device with ray queries, and the full profile. Where they cannot be, the quality in
+(`ray_tracing`), and `ray_tracing_reason` why not: they need D3D12, Vulkan or
+Metal, a device with ray queries, and the full profile. Where they cannot be, the quality in
 use has the effects off, and the raster mode draws. Nothing is made for rays
 until a frame asks for them.
+
+**On a Mac before the M3** the GPU has no hardware for rays and follows them in its
+shaders, so they are for a still picture and not for play: the courtyard's fair, drawn
+1210 pixels wide on an M1 Max, takes 9 ms of the GPU's time in the raster mode, 60 with
+the rays of soft light shared and 91 without. `tb_rhi_device_info::rays_in_shaders` says
+so of a device, and a [graphics preset](settings.md#graphics) then leaves rays off;
+`graphics.lighting` turns them on all the same.
 
 ```c
 tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;

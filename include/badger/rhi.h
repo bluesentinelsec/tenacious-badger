@@ -270,6 +270,10 @@ typedef struct tb_rhi_device_info
      * laptops' do: slower than one of its own, as a rule. False on Metal and OpenGL,
      * which do not say, or whose answer says nothing of its speed. */
     bool integrated;
+    /** The GPU traces rays with the shaders it draws with, having no hardware for them: as
+     * an Apple GPU does before the M3's. What it traces is right, and slow. False where
+     * there are no ray queries, and on D3D12 and Vulkan, which do not say. */
+    bool rays_in_shaders;
     uint64_t video_memory;        /**< Bytes of the GPU's own memory. */
     uint32_t features;            /**< Bits of #tb_rhi_feature. */
     uint32_t shader_model;        /**< The highest, as 66 for 6.6; 0 if none. */

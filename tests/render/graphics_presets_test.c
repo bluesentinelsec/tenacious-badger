@@ -48,16 +48,17 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
     const tb_graphics_preset *const presets = tb_graphics_presets(&count);
 
     tb_engine_settings_add(settings, NULL, &engine);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 0), ==, count);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(NULL, 0, &engine, 0), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 0), ==, count);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(NULL, 0, &engine, NULL, 0), ==, 0);
     for (size_t index = 0; index < count; index++)
     {
         tb_renderer_quality quality = {0};
         tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
 
         TB_TEST_CONTEXT("%s", presets[index].name);
-        tb_graphics_preset_apply(&presets[index], &engine, 60000);
-        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, index);
+        tb_graphics_preset_apply(&presets[index], &engine, NULL, 60000);
+        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 60000), ==,
+                            index);
         tb_renderer_quality_from_settings(&engine, &quality);
         TB_TEST_EXPECT_FLOAT(quality.target_frame_rate, >=, 30.0f);
         TB_TEST_EXPECT_FLOAT(quality.lowest_render_scale, <=, quality.render_scale);
@@ -68,18 +69,20 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
                            (int64_t)quality.target_frame_rate);
 
         /* Without what it set, the settings are none of them again. */
-        tb_graphics_preset_values(&presets[index], &engine, 60000, values);
+        tb_graphics_preset_values(&presets[index], &engine, NULL, 60000, values);
         for (size_t value = 0; value < TB_GRAPHICS_PRESET_VALUES; value++)
         {
             tb_setting_clear(values[value].setting, TB_SETTING_LAYER_RUNTIME);
         }
-        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, count);
+        TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 60000), ==,
+                            count);
     }
-    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 60000);
+    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, NULL, 60000);
     TB_TEST_REQUIRE_UINT(tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_WATER],
                                                TB_GRAPHICS_QUALITY_ULTRA),
                          ==, TB_SETTING_OK);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 60000), ==, count);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 60000), ==,
+                        count);
     tb_settings_destroy(settings);
 }
 
@@ -99,6 +102,32 @@ TB_TEST(graphics_presets, a_device_begins_with_what_its_gpu_can_hold)
         ==, TB_GRAPHICS_PRESET_COUNT);
 }
 
+/* A preset's rays are for a GPU with hardware for them, and one without draws the rest
+ * of the preset and is still said to be drawing it. */
+TB_TEST(graphics_presets, rays_wait_for_a_gpu_with_hardware_for_them)
+{
+    const tb_rhi_device_info slow = {.backend = TB_RHI_BACKEND_METAL, .rays_in_shaders = true};
+    const tb_rhi_device_info fast = {.backend = TB_RHI_BACKEND_METAL};
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_renderer_quality quality = {0};
+    size_t count = 0;
+    const tb_graphics_preset *const presets = tb_graphics_presets(&count);
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_QUALITY], &engine, &slow, 60000);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(!quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, &slow, 60000), ==,
+                        TB_GRAPHICS_PRESET_QUALITY);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, &fast, 60000), ==,
+                        count);
+    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_QUALITY], &engine, &fast, 60000);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.ray_shadows && quality.ray_reflections && quality.ray_bounce);
+    tb_settings_destroy(settings);
+}
+
 /* What a program begins with gives way to everything a person set, and is what
  * their choices go back to. */
 TB_TEST(graphics_presets, one_begun_with_is_beneath_what_was_chosen)
@@ -113,18 +142,19 @@ TB_TEST(graphics_presets, one_begun_with_is_beneath_what_was_chosen)
     shadows = engine.graphics.quality[TB_QUALITY_GROUP_SHADOWS];
     TB_TEST_REQUIRE_UINT(tb_setting_parse(shadows, TB_SETTING_LAYER_PLAYER_FILE, "ultra", 5, NULL),
                          ==, TB_SETTING_OK);
-    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 90000);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, NULL, 90000);
     TB_TEST_EXPECT_UINT(tb_setting_choice(shadows), ==, TB_GRAPHICS_QUALITY_ULTRA);
     TB_TEST_EXPECT_INT(tb_setting_integer(engine.display.frame_limit), ==, 45);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==, count);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 90000), ==,
+                        count);
     tb_setting_clear(shadows, TB_SETTING_LAYER_PLAYER_FILE);
-    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, 90000);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==,
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_BALANCED], &engine, NULL, 90000);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 90000), ==,
                         TB_GRAPHICS_PRESET_BALANCED);
 
-    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_QUALITY], &engine, 90000);
-    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_PERFORMANCE], &engine, 90000);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, 90000), ==,
+    tb_graphics_preset_apply(&presets[TB_GRAPHICS_PRESET_QUALITY], &engine, NULL, 90000);
+    tb_graphics_preset_begin(&presets[TB_GRAPHICS_PRESET_PERFORMANCE], &engine, NULL, 90000);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_current(presets, count, &engine, NULL, 90000), ==,
                         TB_GRAPHICS_PRESET_QUALITY);
     tb_settings_destroy(settings);
 }
