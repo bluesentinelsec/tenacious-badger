@@ -1199,7 +1199,8 @@ settings:
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); `metalfx` is [Apple's](#apple-metalfx), by name only; the engine's own stands in for one that cannot run, and for `fsr` and `xess`, which are not written |
 
 **Presets.** The engine's [graphics presets](settings.md#graphics) set a frame rate
-and most of the above together: performance, balanced and quality.
+and most of the above together: performance, balanced and quality. The software renderer
+is asked for a third of their rates.
 
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low

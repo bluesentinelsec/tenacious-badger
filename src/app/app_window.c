@@ -785,7 +785,7 @@ static void tb_app_begin_preset(const tb_app *app)
     {
         return;
     }
-    /* coverage-off: the machines the tests run on begin with no preset */
+    /* coverage-off: no test opens a window on a device that begins with one */
     tb_window_state_of(app->window, &state);
     if (state.display < tb_window_system_display_count(app->system))
     {

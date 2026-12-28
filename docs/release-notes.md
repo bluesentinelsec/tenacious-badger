@@ -1672,7 +1672,8 @@ The engine draws with no GPU: `graphics.renderer` takes `software`, on every pla
 `auto` comes to it where nothing else can draw. It draws with the engine's own shaders,
 lit scenes, text and interfaces alike
 ([the software renderer](rhi.md#the-software-renderer)). An export carries
-`Shaders/software.tbsl` for it.
+`Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
+asks a third of its rate of it: 20, 13 or 10 frames a second.
 
 A window shows an image that the processor drew, with no graphics API:
 `tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
