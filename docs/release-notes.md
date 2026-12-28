@@ -1568,3 +1568,7 @@ faces.
 where `automatic` is set, finds the exposure from the scene and follows it as a camera
 does ([exposure](renderer.md#exposure)). Both are off until asked for. The courtyard
 demo has it on, and X turns it on and off.
+
+`tb_renderer_check_device()` takes a frame for the same when it is off by no more than a
+GPU's rounding, one step of a channel for each hundred thousand pixels, where it asked
+for it to be equal.

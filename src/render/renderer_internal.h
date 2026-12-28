@@ -819,6 +819,10 @@ tb_light tb_renderer_default_light(const tb_renderer *renderer);
 tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_lighting_destroy(tb_renderer *renderer);
 
+/* Whether two frames of so many pixels, of which some changed and whose channels
+ * differ by so much in all, are one to a GPU's rounding (device_check.c). */
+bool tb_device_frames_match(size_t pixels, size_t changed, uint64_t error);
+
 /* The RHI's texture behind a texture. */
 tb_rhi_texture tb_texture_rhi(const tb_texture *texture);
 

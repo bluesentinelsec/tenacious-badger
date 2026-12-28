@@ -615,6 +615,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/hdr_output_test.c
     render/light_grid_test.c
     render/light_pack_test.c
+    render/device_frames_test.c
     render/missing_shaders_test.c
     render/temporal_test.c
     rhi/rhi_choice_test.c

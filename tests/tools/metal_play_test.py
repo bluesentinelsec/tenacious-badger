@@ -63,6 +63,8 @@ def play_paused(executable, diagnostic, backend, options, directory):
     for line in (f'badger: drawing with {backend} on ', scene + 'pause', scene + 'resume'):
         if line not in output:
             raise AssertionError(output)
+    # Whether the two frames match, to a GPU's rounding, is badger's to judge: it exits
+    # with a failure where they do not, which draw() raises.
     hashes = re.search(r'paused frame ([0-9a-f]{16}) -> ([0-9a-f]{16})', output)
     software = re.search(r'restored software OpenGL, (\d+) of (\d+) pixels differ by over 4, '
                          r'total channel error (\d+)', output)
@@ -74,8 +76,6 @@ def play_paused(executable, diagnostic, backend, options, directory):
         edges, count, total = map(int, software.groups())
         if count == 0 or edges > count // 10000 or total > count // 5:
             raise AssertionError(output)
-    elif hashes[1] != hashes[2]:
-        raise AssertionError(output)
     if diagnostic.startswith('switch-renderer'):
         target = diagnostic.split('=')[1]
         middle = re.search(rf'drew the paused scene with {target}( on a software rasterizer)?, '

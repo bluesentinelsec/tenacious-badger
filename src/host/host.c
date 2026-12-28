@@ -605,6 +605,9 @@ static bool tb_host_draw(tb_host *host, const tb_host_frame *frame)
  * The check of the device at the first pause.
  * ------------------------------------------------------------------------- */
 
+/* Room for how the frames of the check differ, in words. */
+#define TB_HOST_CHECK_WHY_BYTES 192
+
 /* What a frame of the check draws: the host's frame, as it was. */
 typedef struct tb_host_check_frame
 {
@@ -717,7 +720,12 @@ static void tb_host_check_paused(tb_host *host, const tb_host_frame *frame)
     }
     if (!report.matches)
     {
-        tb_host_check_failed(host, "the frame after the change differs from the frame before");
+        char why[TB_HOST_CHECK_WHY_BYTES] = {0};
+        (void)tb_fmt_buffer(why, sizeof(why),
+                            "the frame after the change differs from the frame before: %zu of "
+                            "%zu pixels by over 4, total channel error %" PRIu64,
+                            report.changed, report.pixels, report.error);
+        tb_host_check_failed(host, why);
     }
 }
 
