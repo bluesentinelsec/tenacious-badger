@@ -1,5 +1,6 @@
 #include "badger/arena.h"
 #include "badger/platform.h"
+#include "badger/rhi_native.h"
 #include "badger/shader.h"
 #include "badger/str.h"
 #include "badger/window.h"
@@ -452,6 +453,47 @@ TB_TEST(rhi_metal, more_lists_than_can_be_sampled_still_run_and_never_go_back)
         }
     }
     tb_rhi_device_destroy(gpu.device);
+}
+
+/* Metal gives its own objects: a device, a queue, a texture, and a list's
+ * command buffer between passes, after which the list records on. It has no
+ * states, and nothing stands in front of its swap chains. */
+TB_TEST(rhi_metal, its_own_objects_are_given)
+{
+    tb_rhi_device *device = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_rhi_native_device native = {0};
+    tb_rhi_texture texture = {0};
+    uint64_t submission = 0;
+    const tb_rhi_result opened = tb_rhi_device_create_on(
+        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+    if (opened == TB_RHI_UNAVAILABLE)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device,
+                                               &(tb_rhi_texture_desc){
+                                                   .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                                   .width = 4,
+                                                   .height = 4,
+                                                   .usage = TB_RHI_TEXTURE_SAMPLED,
+                                               },
+                                               &texture, &error),
+                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE(tb_rhi_native_device_of(device, &native));
+    TB_TEST_EXPECT(native.device != NULL);
+    TB_TEST_EXPECT(native.queue != NULL);
+    TB_TEST_EXPECT(tb_rhi_native_texture(device, texture) != NULL);
+    TB_TEST_EXPECT_UINT(tb_rhi_native_state(device, TB_RHI_STATE_STORAGE), ==, 0u);
+    TB_TEST_EXPECT(!tb_rhi_device_hook_swap_chains(device, NULL));
+    tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
+    TB_TEST_EXPECT(tb_rhi_cmd_begin_native(list) != NULL);
+    tb_rhi_cmd_end_native(list);
+    TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
+    tb_rhi_texture_destroy(device, texture);
+    tb_rhi_device_destroy(device);
 }
 
 TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)

@@ -62,6 +62,12 @@ else()
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/dlss_generator_default.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/streamline/reflex_default.c")
 endif()
+# MetalFX, a framework of macOS.
+if(tb_render_platform STREQUAL "macos")
+    list(APPEND TB_RENDER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/metalfx/metalfx_macos.c")
+else()
+    list(APPEND TB_RENDER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/metalfx/metalfx_default.c")
+endif()
 set(TB_RENDER_SOURCES ${TB_RENDER_SOURCES} CACHE INTERNAL "Renderer sources")
 target_sources(badger PRIVATE ${TB_RENDER_SOURCES})
 target_sources(badger_static PRIVATE ${TB_RENDER_SOURCES})

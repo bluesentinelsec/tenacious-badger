@@ -55,6 +55,10 @@ void *tb_metal_list_begin(void *state)
     d->pool_pop(pool);
     return list;
 }
+void *tb_metal_list_commands(void *list)
+{
+    return ((metal_list *)list)->commands;
+}
 void tb_metal_list_discard(void *state, void *object)
 {
     metal_list *const list = object;

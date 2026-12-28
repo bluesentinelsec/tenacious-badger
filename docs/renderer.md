@@ -967,6 +967,36 @@ What to know of it:
 - With `custom`, the scale is the player's, which DLSS has no mode for, and the
   engine's own upscaler draws.
 
+#### Apple MetalFX
+
+`tb_upscaler_metalfx()` is the temporal scaler of Apple's MetalFX, which is part of
+macOS 13 and later, so nothing is fetched or shipped for it. It runs through Metal, and
+is unavailable everywhere else, with the reason. The application runner and the host
+give it to their renderers.
+
+**It is by name only** (`tb_upscaler::by_name_only`): `graphics.upscaler=metalfx`
+draws with it, and `auto` leaves a Mac to the engine's own, which costs less and holds
+a dynamic resolution. The two compared on an M1 Max, by the error of a picture from one
+of 64 samples a pixel, of 255 (`upscale_quality` tests), and by the whole frame of the
+courtyard's fair at 3840 by 2160:
+
+| Scale | Upscaler | Still | Turning | Uncovered | Sun just dimmed | GPU time of the frame |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | the engine's own | 4.4 | 6.8 | 5.5 | 8.2 | 28.5 ms |
+| 1 | MetalFX | 3.7 | 7.2 | 7.0 | 5.6 | 31.8 ms |
+| 2/3 | the engine's own | 8.5 | 12.0 | 10.9 | 13.4 | 16.0 ms |
+| 2/3 | MetalFX | 8.2 | 11.1 | 12.1 | 9.9 | 16.8 ms |
+| 1/2 | the engine's own | 12.6 | 17.0 | 15.4 | 17.8 | 12.15 ms |
+| 1/2 | MetalFX | 12.2 | 14.6 | 15.5 | 13.4 | 12.5 ms |
+
+What to know of it:
+
+- MetalFX is the better in motion and as the light changes, and the engine's own where
+  something has just been uncovered.
+- An Apple GPU enlarges by 3 at most each way, which is what `ultra_performance` asks.
+- Dynamic resolution does nothing while it runs, as with any upscaler that was given.
+- Its passes are not among the renderer's timed ones; the frame's time has them.
+
 ## Low latency
 
 A frame that begins too early waits for the GPU with its input already read,
@@ -1152,7 +1182,7 @@ settings:
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
-| `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
+| `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); `metalfx` is [Apple's](#apple-metalfx), by name only; the engine's own stands in for one that cannot run, and for `fsr` and `xess`, which are not written |
 
 **Presets.** The engine's [graphics presets](settings.md#graphics) set a frame rate
 and most of the above together: performance, balanced and quality.

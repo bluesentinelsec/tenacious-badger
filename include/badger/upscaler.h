@@ -89,7 +89,7 @@ typedef struct tb_upscaler_frame
      * #TB_RHI_STATE_SHADER_READ. */
     tb_rhi_texture motion;
     /** What it writes: `output_width` by `output_height`, in
-     * #TB_RHI_STATE_STORAGE. */
+     * #TB_RHI_STATE_STORAGE. Made to be a render target too. */
     tb_rhi_texture output;
     tb_upscaler_mode mode;  /**< As the render size was asked for. */
     uint32_t render_width;  /**< Pixels drawn, across. */
@@ -136,6 +136,9 @@ typedef struct tb_upscaler
     const char *name;  /**< What `graphics.upscaler` calls it: "dlss". Required. */
     const char *title; /**< What a player reads: "NVIDIA DLSS". Required. */
     uint32_t version;  /**< Its own, from 1. */
+    /** #TB_UPSCALER_AUTOMATIC passes it by: it runs only where it is asked for
+     * by its name, since the engine's own is the better choice. */
+    bool by_name_only;
     /** Whether it could run on a device, found without starting it, so that
      * an options menu may ask: the adapter is one it knows and its libraries
      * are there. On false, `error` says what is missing. Required. */
@@ -176,5 +179,22 @@ typedef struct tb_upscaler
  * @par Threading Thread-safe; the upscaler's functions are as #tb_upscaler says.
  */
 TB_API const tb_upscaler *tb_upscaler_dlss(void);
+
+/**
+ * @brief Apple MetalFX's temporal scaler, as an upscaler: "metalfx".
+ *
+ * It runs on macOS 13 and later, through Metal, on a GPU that Apple's
+ * framework supports. The framework is part of macOS and is loaded when it is
+ * first asked about. Anywhere else it is unavailable, and says why.
+ *
+ * It runs only where it is asked for by name: #TB_UPSCALER_AUTOMATIC leaves a
+ * Mac to the engine's own upscaler.
+ *
+ * The application runner and the host give it to the renderers they make. A
+ * program with a renderer of its own calls tb_renderer_add_upscaler().
+ * @return The upscaler, of static storage duration; never NULL.
+ * @par Threading Thread-safe; the upscaler's functions are as #tb_upscaler says.
+ */
+TB_API const tb_upscaler *tb_upscaler_metalfx(void);
 
 #endif

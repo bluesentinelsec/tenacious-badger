@@ -492,6 +492,9 @@ if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT TB_USE_DEFAULT_PLATFORM
         "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\"")
 endif()
 
+# Frames the renderer drew on WARP, looked at by eye (see docs/testing.md).
+tb_embed_test_data(TB_GOLDEN_SOURCE tb_golden_files golden "*.bmp")
+
 # Windowing is above the platform adapters, so its cases of one platform
 # are cases of the engine's tests.
 if(WIN32)
@@ -502,8 +505,6 @@ if(WIN32)
     # DXIL that tools/make_rhi_test_shaders.py compiled from tests/data/rhi, and
     # the sources, which the D3D11 cases compile for themselves.
     tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")
-    # Frames the renderer drew on WARP, looked at by eye (see docs/testing.md).
-    tb_embed_test_data(TB_GOLDEN_SOURCE tb_golden_files golden "*.bmp")
     list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c rhi/rhi_rays_d3d12_test.c
         ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
@@ -515,7 +516,7 @@ if(WIN32)
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
-        render/upscale_quality_d3d12_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
+        render/upscale_quality_test.c render/upscaler_d3d12_test.c render/viewport_d3d12_test.c shader/shader_library_d3d12_test.c
         shader/shader_library_d3d11_test.c
         gui/gui_d3d12_test.c
         gui/gui_look_d3d12_test.c)
@@ -523,6 +524,10 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND TB_TEST_CASE_SOURCES platform/linux/window_x11_test.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND TB_TEST_CASE_SOURCES platform/macos/window_events_test.c)
+    if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
+            render/upscale_quality_test.c)
+    endif()
     # Real output and wake checks are opt-in on the operator's Mac.
     set(tb_test_audio_display platform/macos/audio_display_state.c)
     add_executable(tb_macos_audio_probe platform/macos/audio_output_probe.c ${tb_test_audio_display})

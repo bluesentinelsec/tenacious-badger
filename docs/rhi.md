@@ -393,8 +393,9 @@ and what the API calls a state; and
 `tb_rhi_cmd_begin_native()` gives a command list's, to record into until
 `tb_rhi_cmd_end_native()`, which puts back the heaps and root signatures the
 RHI's commands rely on. `tb_rhi_device_hook_swap_chains()` lets a library that
-must see every present stand in front of the swap chains. D3D12 alone gives
-them today; elsewhere each function says so by what it returns.
+must see every present stand in front of the swap chains. D3D12 gives them all, and
+Metal all but a state, which it has none of, and that hook; elsewhere each function
+says so by what it returns.
 
 ## Capabilities
 
