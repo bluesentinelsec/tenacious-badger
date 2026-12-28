@@ -1,33 +1,9 @@
 /* Ambient occlusion: how much of the sky's light the scene around each pixel lets
  * in, traced through the depth buffer and filtered, in two passes before the
  * lighting pass, which reads it. AmbientOcclusion.hlsl says how. */
-#include "renderer_internal.h"
+#include "screen_space.h"
 
-#include "badger/assert.h"
-
-/* The frames after which the noise has turned every way it does. */
-#define TB_OCCLUSION_TURNS 12u
 #define TB_OCCLUSION_FORMAT TB_RHI_FORMAT_R8_UNORM
-
-/* What the shader reads, as its OcclusionConstants lays it out. */
-typedef struct tb_occlusion_constants
-{
-    uint32_t depth;
-    uint32_t normal;
-    uint32_t traced; /* what the filter reads; 0 for the pass that traces */
-    uint32_t turn;
-    tb_vec4 unproject;
-    tb_vec4 right;
-    tb_vec4 up;
-    tb_vec4 back;
-    tb_vec4 distance;
-    uint32_t slices;
-    uint32_t steps;
-    uint32_t unused[2];
-} tb_occlusion_constants;
-
-TB_STATIC_ASSERT(sizeof(tb_occlusion_constants) <= TB_RHI_PUSH_CONSTANT_BYTES,
-                 "the occlusion's constants as push constants");
 
 bool tb_renderer_occludes(const tb_renderer *renderer)
 {
@@ -36,55 +12,23 @@ bool tb_renderer_occludes(const tb_renderer *renderer)
            (renderer->rays.effects & (1u << TB_RAY_BOUNCE)) == 0;
 }
 
-static tb_vec4 tb_occlusion_axis(const tb_renderer *renderer, tb_vec3 axis, float beside)
-{
-    const tb_vec3 turned = tb_quat_rotate(renderer->camera.orientation, axis);
-
-    return (tb_vec4){turned.x, turned.y, turned.z, beside};
-}
-
-/* The frame's constants, but for what each pass reads. The projection's depth is
- * reversed; its last row says whether it is a perspective, whose clip w is the
- * distance, or not, whose clip w is 1. */
-static tb_occlusion_constants tb_occlusion_frame(const tb_renderer *renderer,
-                                                 const tb_mat4 *projection)
-{
-    const tb_vec4 *const columns = projection->columns;
-    const bool perspective = renderer->camera.projection == TB_CAMERA_PERSPECTIVE;
-    const float width = (float)renderer->render_width;
-    const float height = (float)renderer->render_height;
-    tb_occlusion_constants constants = {
-        .turn = renderer->quality.temporal_aa ? renderer->jitter_frame % TB_OCCLUSION_TURNS : 0u,
-        .slices = renderer->quality.occlusion_slices,
-        .steps = renderer->quality.occlusion_steps};
-
-    constants.right = tb_occlusion_axis(renderer, (tb_vec3){1, 0, 0}, 1.0f / width);
-    constants.up = tb_occlusion_axis(renderer, (tb_vec3){0, 1, 0}, 1.0f / height);
-    constants.back = tb_occlusion_axis(renderer, (tb_vec3){0, 0, 1}, columns[1].y * 0.5f * height);
-    constants.unproject = (tb_vec4){1.0f / columns[0].x, 1.0f / columns[1].y,
-                                    perspective ? columns[2].x : -columns[3].x,
-                                    perspective ? columns[2].y : -columns[3].y};
-    constants.distance = perspective
-                             ? (tb_vec4){columns[3].z, columns[2].z, 1.0f, 0.0f}
-                             : (tb_vec4){-1.0f / columns[2].z, columns[3].z / columns[2].z, 0, 0};
-    constants.distance.w = renderer->quality.occlusion_radius;
-    return constants;
-}
-
 static void tb_occlusion_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipeline pipeline,
                               bool filter)
 {
     const tb_occlusion_recording *const recording = pass->context;
     const tb_renderer *const renderer = recording->renderer;
-    tb_occlusion_constants constants = tb_occlusion_frame(renderer, &recording->projection);
+    tb_screen_constants constants = tb_screen_constants_of(renderer, &recording->projection,
+                                                           renderer->quality.occlusion_radius);
 
+    constants.slices = renderer->quality.occlusion_slices;
+    constants.steps = renderer->quality.occlusion_steps;
     constants.depth = tb_rhi_texture_index(
         renderer->device, tb_render_graph_rhi_texture(pass->graph, recording->depth));
     constants.normal = tb_rhi_texture_index(
         renderer->device, tb_render_graph_rhi_texture(pass->graph, recording->normal));
     if (filter)
     {
-        constants.traced = tb_rhi_texture_index(
+        constants.input = tb_rhi_texture_index(
             renderer->device, tb_render_graph_rhi_texture(pass->graph, recording->traced));
     }
     tb_rhi_cmd_pipeline(pass->list, pipeline);

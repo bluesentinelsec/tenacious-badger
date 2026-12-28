@@ -119,13 +119,16 @@ static void open_screen(screen *opened)
     open_screen_with(opened, TB_RENDERER_PROFILE_FULL);
 }
 
-/* Ask for temporal anti-aliasing at a render scale. */
+/* Ask for temporal anti-aliasing at a render scale, without the effects that would
+ * change what it smooths. */
 static void ask_temporal(screen *opened, float render_scale)
 {
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     quality.render_scale = render_scale;
     quality.shadow_size = 0;
+    quality.occlusion_slices = 0;
+    quality.reflection_steps = 0;
     tb_renderer_set_quality(opened->renderer, &quality);
 }
 
@@ -373,6 +376,104 @@ TB_TEST(lighting_frame, ambient_occlusion_darkens_what_a_block_stands_beside_on_
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
     ambient_occlusion_darkens_what_a_block_stands_beside_case();
+}
+
+/* A mirror in the middle of the view, turned to look along X, and a red panel that
+ * faces it. */
+typedef struct mirror_scene
+{
+    tb_material *mirror;
+    tb_material *red;
+} mirror_scene;
+
+/* The middle pixel, of the mirror, with the panel at a place, by so many steps. */
+static uint32_t middle_of_mirror(screen *opened, const mirror_scene *scene, tb_vec3 panel,
+                                 uint32_t steps)
+{
+    const tb_camera camera = tb_camera_orthographic(4.0f);
+    const tb_vec3 up = {0, 1, 0};
+    const tb_vec3 size = {0.4f, 0.4f, 0.4f};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    const uint8_t *pixels = NULL;
+    const uint8_t *bgra = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    quality.render_scale = 1.0f;
+    quality.temporal_aa = false;
+    quality.occlusion_slices = 0;
+    quality.reflection_steps = steps;
+    tb_renderer_set_quality(opened->renderer, &quality);
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh_material(
+        opened->renderer, opened->quad,
+        tb_mat4_from_trs((tb_vec3){0}, tb_quat_from_axis_angle(up, TB_PI / 4.0f), size),
+        scene->mirror);
+    tb_renderer_draw_mesh_material(
+        opened->renderer, opened->quad,
+        tb_mat4_from_trs(panel, tb_quat_from_axis_angle(up, -TB_PI / 4.0f), size), scene->red);
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    bgra = &pixels[((size_t)(height / 2u) * width + width / 2u) * 4u];
+    return (uint32_t)bgra[2] << 16 | (uint32_t)bgra[1] << 8 | (uint32_t)bgra[0];
+}
+
+/* The mirror shows the panel in its way. Without the steps, with the panel out of
+ * the ray's way behind it, or off the screen, it shows the ambient light. */
+static void a_mirror_shows_what_is_on_the_screen_case(void)
+{
+    const uint32_t red = display_rgb(0.8f, 0.0f, 0.0f);
+    const uint32_t ambient = display_rgb(0.0f, 0.0f, 0.5f);
+    screen opened = {0};
+    mirror_scene scene = {0};
+    tb_material_desc desc = TB_MATERIAL_DESC_INIT;
+    tb_light light = TB_LIGHT_INIT;
+    uint32_t color = 0;
+
+    open_screen(&opened);
+    light.intensity = 0.0f;
+    TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
+    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0.5f}, (tb_vec3){0, 0, 0.5f});
+    desc.metallic = 1.0f;
+    desc.roughness = 0.0f;
+    scene.mirror = tb_material_create(opened.renderer, &desc);
+    desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
+    desc.unlit = true;
+    desc.base_color_factor = (tb_vec4){0.8f, 0.0f, 0.0f, 1.0f};
+    scene.red = tb_material_create(opened.renderer, &desc);
+    color = middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, 0}, 24);
+    TB_TEST_CONTEXT("panel in the way: %06X, not %06X", (unsigned)color, (unsigned)red);
+    TB_TEST_EXPECT(near_color(color, red, 6));
+    color = middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, 0}, 0);
+    TB_TEST_CONTEXT("no steps: %06X, not %06X", (unsigned)color, (unsigned)ambient);
+    TB_TEST_EXPECT(near_color(color, ambient, 6));
+    TB_TEST_CONTEXT("panel behind the ray, or off the screen");
+    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, -2.0f}, 24), ==, color);
+    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, (tb_vec3){20.0f, 0, 0}, 24), ==, color);
+    tb_material_destroy(opened.renderer, scene.mirror);
+    tb_material_destroy(opened.renderer, scene.red);
+    close_screen(&opened);
+}
+
+TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    a_mirror_shows_what_is_on_the_screen_case();
+}
+
+TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    a_mirror_shows_what_is_on_the_screen_case();
+}
+
+TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_mirror_shows_what_is_on_the_screen_case();
 }
 
 /* ---------------------------------------------------------------------------

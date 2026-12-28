@@ -320,6 +320,8 @@ struct tb_renderer
     bool viewport_mode_said; /* that the viewport render mode needs bindless was logged */
     tb_rhi_pipeline occlusion_pipeline;
     tb_rhi_pipeline occlusion_filter_pipeline;
+    tb_rhi_pipeline reflection_pipeline;
+    tb_rhi_pipeline reflection_apply_pipeline;
     tb_rhi_pipeline upscale_opacity_pipeline; /* the same, to one channel */
     tb_renderer_hdr hdr;
     bool vsync;
@@ -822,6 +824,33 @@ bool tb_renderer_occludes(const tb_renderer *renderer);
 /* Add its passes, after the G-buffer's, to a recording of the projection, the depth
  * and the normals. */
 void tb_renderer_occlusion_record(tb_renderer *renderer, tb_occlusion_recording *recording);
+
+/* The reflections of what is on the screen, of a frame being recorded
+ * (reflection.c). */
+typedef struct tb_reflection_recording
+{
+    tb_renderer *renderer;
+    tb_mat4 projection;                 /* the scene's, jittered */
+    uint64_t lighting;                  /* the lighting pass's constants */
+    tb_render_graph_texture base_color; /* the G-buffer's, as the next three */
+    tb_render_graph_texture normal;
+    tb_render_graph_texture surface;
+    tb_render_graph_texture depth;
+    tb_render_graph_texture occlusion; /* what the lighting pass read; no id for none */
+    tb_render_graph_texture scene;     /* the lit scene, which is read and added to */
+    tb_render_graph_texture found;
+} tb_reflection_recording;
+
+tb_rhi_result tb_renderer_reflection_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_reflection_destroy(tb_renderer *renderer);
+
+/* Whether the frame has them: the quality asks for them, and no rays trace
+ * reflections. Valid once the frame's rays are prepared. */
+bool tb_renderer_reflects_screen(const tb_renderer *renderer);
+
+/* Add their passes, after the lighting pass, to a recording of all but what they
+ * find. */
+void tb_renderer_reflection_record(tb_renderer *renderer, tb_reflection_recording *recording);
 
 /* What the lighting pass reads, by bindless index. */
 typedef struct tb_renderer_gbuffer_indices

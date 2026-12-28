@@ -42,6 +42,10 @@
 /Engine/Private/RayGeometry.hlsl        compute   MainCS        @d3d12
 /Engine/Private/SceneBehind.hlsl         vertex    MainVS
 /Engine/Private/SceneBehind.hlsl         pixel     MainPS
+/Engine/Private/ScreenReflections.hlsl   vertex    MainVS
+/Engine/Private/ScreenReflections.hlsl   pixel     MainPS
+/Engine/Private/ScreenReflectionsApply.hlsl vertex MainVS
+/Engine/Private/ScreenReflectionsApply.hlsl pixel  MainPS
 /Engine/Private/Shadow.hlsl              vertex    MainVS
 /Engine/Private/Shadow.hlsl              pixel     MainPS
 /Engine/Private/Skinning.hlsl            compute   MainCS
