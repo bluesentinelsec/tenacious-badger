@@ -56,7 +56,7 @@ bool tb_rhi_device_hook_swap_chains(tb_rhi_device *device, const tb_rhi_swap_cha
 {
     TB_ASSERT(device != NULL);
     TB_ASSERT(hook == NULL || (hook->attach != NULL && hook->detach != NULL));
-    if (device->table->native == NULL)
+    if (device->table->native == NULL || device->table->native->hook_swap_chains == NULL)
     {
         return false;
     }

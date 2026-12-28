@@ -817,6 +817,7 @@ static bool tb_app_open_renderer(tb_app *app)
     }
     /* What `graphics.upscaler` names, where the machine has it. */
     (void)tb_renderer_add_upscaler(app->renderer, tb_upscaler_dlss());
+    (void)tb_renderer_add_upscaler(app->renderer, tb_upscaler_metalfx());
     (void)tb_renderer_add_latency_reducer(app->renderer, tb_latency_reflex());
     (void)tb_renderer_add_frame_generator(app->renderer, tb_frame_generator_dlss());
     tb_app_begin_preset(app);

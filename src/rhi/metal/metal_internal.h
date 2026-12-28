@@ -148,6 +148,8 @@ tb_rhi_result tb_metal_graphics_pipeline_create(void *state,
 void tb_metal_pipeline_destroy(void *state, void *object);
 void *tb_metal_list_begin(void *state);
 void tb_metal_list_discard(void *state, void *list);
+/* A list's id<MTLCommandBuffer>, borrowed. */
+void *tb_metal_list_commands(void *list);
 tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uint64_t submission);
 uint64_t tb_metal_completed(void *state);
 tb_rhi_result tb_metal_wait(void *state, uint64_t submission);

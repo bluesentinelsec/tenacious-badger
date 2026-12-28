@@ -48,9 +48,9 @@
  * destroyed, recreated or recovered. */
 typedef struct tb_rhi_native_device
 {
-    void *device;                                 /**< D3D12: an `ID3D12Device *`. */
-    void *queue;                                  /**< D3D12: its `ID3D12CommandQueue *`. */
-    uint8_t adapter[TB_RHI_NATIVE_ADAPTER_BYTES]; /**< The adapter's LUID. */
+    void *device; /**< D3D12: an `ID3D12Device *`. Metal: an `id<MTLDevice>`. */
+    void *queue;  /**< D3D12: its `ID3D12CommandQueue *`. Metal: its `id<MTLCommandQueue>`. */
+    uint8_t adapter[TB_RHI_NATIVE_ADAPTER_BYTES]; /**< D3D12: the adapter's LUID. */
 } tb_rhi_native_device;
 
 /**
@@ -89,8 +89,8 @@ TB_API bool tb_rhi_native_device_of(tb_rhi_device *device, tb_rhi_native_device 
  * @brief The object behind a texture.
  * @param device Required non-null.
  * @param texture A live texture of the device.
- * @return D3D12: an `ID3D12Resource *`, the texture's, valid until it is
- * destroyed. NULL where the backend gives none.
+ * @return D3D12: an `ID3D12Resource *`; Metal: an `id<MTLTexture>`. The
+ * texture's, valid until it is destroyed. NULL where the backend gives none.
  * @par Threading Thread-safe.
  */
 TB_API void *tb_rhi_native_texture(tb_rhi_device *device, tb_rhi_texture texture);
@@ -99,8 +99,8 @@ TB_API void *tb_rhi_native_texture(tb_rhi_device *device, tb_rhi_texture texture
  * @brief What the graphics API calls a state of the RHI.
  * @param device Required non-null.
  * @param state Any state.
- * @return D3D12: bits of `D3D12_RESOURCE_STATES`. 0 where the backend gives
- * no objects.
+ * @return D3D12: bits of `D3D12_RESOURCE_STATES`. 0 on Metal, which has no
+ * states, and where the backend gives no objects.
  * @par Threading Thread-safe.
  */
 TB_API uint32_t tb_rhi_native_state(tb_rhi_device *device, tb_rhi_state state);
@@ -110,7 +110,8 @@ TB_API uint32_t tb_rhi_native_state(tb_rhi_device *device, tb_rhi_state state);
  *
  * The caller leaves every resource in the state it found it in.
  * @param list Required non-null; outside a pass.
- * @return D3D12: an `ID3D12GraphicsCommandList *`, borrowed until
+ * @return D3D12: an `ID3D12GraphicsCommandList *`; Metal: an
+ * `id<MTLCommandBuffer>` with no encoder open, to be left so. Borrowed until
  * tb_rhi_cmd_end_native(). NULL where the backend gives none, and then
  * tb_rhi_cmd_end_native() is not called.
  * @par Threading Externally synchronized with the list.

@@ -192,7 +192,40 @@ done:
     return result;
 }
 
+static void metal_native_device(void *state, tb_rhi_native_device *native)
+{
+    const tb_metal_device *const d = state;
+    native->device = d->gpu;
+    native->queue = d->queue;
+}
+
+static void *metal_native_texture(void *object)
+{
+    return object;
+}
+
+/* Metal follows by itself how each resource is used. */
+static uint32_t metal_native_state(tb_rhi_state state)
+{
+    (void)state;
+    return 0;
+}
+
+/* Every encoder is told what it needs as it begins, so that none is left
+ * without after commands of a caller's own. */
+static void metal_native_end(void *list)
+{
+    (void)list;
+}
+
+static const tb_rhi_native_table metal_native = {.device = metal_native_device,
+                                                 .texture = metal_native_texture,
+                                                 .state = metal_native_state,
+                                                 .list_begin = tb_metal_list_commands,
+                                                 .list_end = metal_native_end};
+
 const tb_rhi_backend_table tb_rhi_metal_backend = {
+    .native = &metal_native,
     .backend = TB_RHI_BACKEND_METAL,
     .device_create = tb_metal_device_create,
     .device_destroy = tb_metal_device_destroy,

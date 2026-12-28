@@ -112,7 +112,8 @@ const tb_upscaler *tb_renderer_upscaler_automatic(const tb_renderer *renderer)
     TB_ASSERT(renderer != NULL);
     for (size_t index = 0; index < renderer->upscaler_count; index++)
     {
-        if (tb_renderer_upscaler_available(renderer, renderer->upscalers[index]->name, NULL))
+        if (!renderer->upscalers[index]->by_name_only &&
+            tb_renderer_upscaler_available(renderer, renderer->upscalers[index]->name, NULL))
         {
             return renderer->upscalers[index];
         }
@@ -203,9 +204,9 @@ static const tb_upscaler *tb_upscaler_start_any(tb_renderer *renderer)
     {
         const tb_upscaler *const next = renderer->upscalers[renderer->upscalers_passed];
 
-        if (renderer->upscaler == next ||
-            (tb_renderer_upscaler_available(renderer, next->name, NULL) &&
-             tb_upscaler_start(renderer, next)))
+        if (!next->by_name_only && (renderer->upscaler == next ||
+                                    (tb_renderer_upscaler_available(renderer, next->name, NULL) &&
+                                     tb_upscaler_start(renderer, next))))
         {
             found = next;
         }
@@ -473,7 +474,8 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
         renderer->graph,
         &(tb_rhi_texture_desc){.format = TB_UPSCALER_OUTPUT_FORMAT,
                                .width = renderer->scene_rect.width,
-                               .height = renderer->scene_rect.height},
+                               .height = renderer->scene_rect.height,
+                               .usage = TB_RHI_TEXTURE_RENDER_TARGET},
         "upscaled scene");
     if (renderer->reconstructing && recording->lighting != UINT64_MAX)
     {

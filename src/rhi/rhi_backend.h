@@ -115,7 +115,7 @@ typedef struct tb_rhi_native_table
     uint32_t (*state)(tb_rhi_state state);
     void *(*list_begin)(void *list);
     void (*list_end)(void *list);
-    void (*hook_swap_chains)(void *state, const tb_rhi_swap_chain_hook *hook);
+    void (*hook_swap_chains)(void *state, const tb_rhi_swap_chain_hook *hook); /* or NULL */
 } tb_rhi_native_table;
 
 /* A geometry, looked up; no buffers where only a size is asked. */

@@ -1,4 +1,5 @@
-/* How near the engine's own upscaler comes to the picture it stands for.
+/* How near an upscaler, the engine's own or Apple's, comes to the picture it
+ * stands for.
  * A scene of what temporal upscalers find hard (poles thinner than a pixel,
  * fine checks running to the horizon, a ball crossing in front of both) is
  * drawn upscaled, and compared with the same instant drawn with 64 samples a
@@ -12,6 +13,7 @@
 #include "badger/material.h"
 #include "badger/memory.h"
 #include "badger/sky.h"
+#include "badger/upscaler.h"
 #include "badger/window.h"
 #include "engine_test.h"
 
@@ -83,6 +85,10 @@ static void open_stage(stage *opened)
     uint8_t texels[CHECKS_SIDE * CHECKS_SIDE * 4] = {0};
 
     *opened = (stage){0};
+    if (!tb_rhi_backend_implemented(tb_test_backend))
+    {
+        TB_TEST_SKIP("%s is not a backend of this platform", tb_rhi_backend_name(tb_test_backend));
+    }
     golden_skip_without_backend(tb_test_backend);
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
@@ -93,11 +99,13 @@ static void open_stage(stage *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.profile = TB_RENDERER_PROFILE_FULL;
-    options.device = (tb_rhi_device_options){.backend = tb_test_backend,
-                                             .adapter = tb_test_backend == TB_RHI_BACKEND_OPENGL
-                                                            ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                            : TB_RHI_ADAPTER_SOFTWARE,
-                                             .validation = true};
+    options.device =
+        (tb_rhi_device_options){.backend = tb_test_backend,
+                                .adapter = tb_test_backend == TB_RHI_BACKEND_OPENGL ||
+                                                   tb_test_backend == TB_RHI_BACKEND_METAL
+                                               ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                               : TB_RHI_ADAPTER_SOFTWARE,
+                                .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -269,7 +277,9 @@ static void shine(stage *opened, float intensity)
     TB_TEST_REQUIRE(tb_renderer_set_light(opened->renderer, opened->sun_id, &opened->sun));
 }
 
-static marks measure(stage *opened, float render_scale)
+/* Measure the engine's own upscaler at a render scale, or a vendor's in the
+ * mode that draws at it. */
+static marks measure(stage *opened, float render_scale, const char *upscaler, tb_upscaler_mode mode)
 {
     const size_t size = (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
@@ -279,6 +289,8 @@ static marks measure(stage *opened, float render_scale)
     marks made = {0};
 
     quality.render_scale = render_scale;
+    quality.upscaler = upscaler;
+    quality.upscaler_mode = mode;
     quality.shadow_size = 0;
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_camera_cut(opened->renderer);
@@ -345,23 +357,19 @@ static marks measure(stage *opened, float render_scale)
 typedef struct limits
 {
     float scale;
+    tb_upscaler_mode mode; /* the one of that scale */
     marks most;
 } limits;
 
-static void the_upscaler_comes_near_the_picture_case(void)
-{
-    static const limits wanted[3] = {
-        {1.0f, {5.5, 1.0, 8.2, 6.8, 7.0, 10.0}},
-        {2.0f / 3.0f, {10.0, 0.9, 14.0, 13.2, 13.0, 15.5}},
-        {0.5f, {14.0, 2.4, 19.5, 17.5, 17.5, 19.5}},
-    };
-    stage opened = {0};
+#define SCALES 3
 
-    open_stage(&opened);
-    for (size_t index = 0; index < TB_TEST_COUNT_OF(wanted); index++)
+/* Hold an upscaler to its limits; NULL for the engine's own. */
+static void expect_near(stage *opened, const char *upscaler, const limits wanted[SCALES])
+{
+    for (size_t index = 0; index < SCALES; index++)
     {
         const marks *const most = &wanted[index].most;
-        const marks made = measure(&opened, wanted[index].scale);
+        const marks made = measure(opened, wanted[index].scale, upscaler, wanted[index].mode);
         TB_TEST_CONTEXT("at a scale of %.2f", (double)wanted[index].scale);
         TB_TEST_EXPECT_FLOAT(made.still, <, most->still);
         TB_TEST_EXPECT_FLOAT(made.shimmer, <, most->shimmer);
@@ -370,9 +378,54 @@ static void the_upscaler_comes_near_the_picture_case(void)
         TB_TEST_EXPECT_FLOAT(made.unnamed, <, most->unnamed);
         TB_TEST_EXPECT_FLOAT(made.dimmed, <, most->dimmed);
     }
+}
+
+static void the_upscaler_comes_near_the_picture_case(void)
+{
+    static const limits wanted[SCALES] = {
+        {1.0f, TB_UPSCALER_MODE_NATIVE, {5.5, 1.0, 8.2, 6.8, 7.0, 10.0}},
+        {2.0f / 3.0f, TB_UPSCALER_MODE_QUALITY, {10.0, 0.9, 14.0, 13.2, 13.0, 15.5}},
+        {0.5f, TB_UPSCALER_MODE_PERFORMANCE, {14.0, 2.4, 19.5, 17.5, 17.5, 19.5}},
+    };
+    stage opened = {0};
+
+    open_stage(&opened);
+    expect_near(&opened, NULL, wanted);
     close_stage(&opened);
 }
 
+TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    the_upscaler_comes_near_the_picture_case();
+}
+
+TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
+{
+    static const limits wanted[SCALES] = {
+        {1.0f, TB_UPSCALER_MODE_NATIVE, {5.5, 1.0, 8.2, 6.8, 7.0, 10.0}},
+        {2.0f / 3.0f, TB_UPSCALER_MODE_QUALITY, {10.0, 0.9, 14.0, 13.2, 13.0, 15.5}},
+        {0.5f, TB_UPSCALER_MODE_PERFORMANCE, {14.0, 2.4, 19.5, 17.5, 17.5, 19.5}},
+    };
+    const tb_upscaler *const metalfx = tb_upscaler_metalfx();
+    tb_renderer_upscaler_status status = {0};
+    tb_upscaler_error why = {0};
+    stage opened = {0};
+
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    open_stage(&opened);
+    TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, metalfx));
+    if (!tb_renderer_upscaler_available(opened.renderer, metalfx->name, &why))
+    {
+        close_stage(&opened);
+        TB_TEST_SKIP("%s", why.message);
+    }
+    expect_near(&opened, metalfx->name, wanted);
+    tb_renderer_upscaler_status_of(opened.renderer, &status);
+    TB_TEST_CONTEXT("%s", status.why_not.message);
+    TB_TEST_EXPECT(status.running == metalfx);
+    close_stage(&opened);
+}
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
@@ -455,6 +508,11 @@ static void sharpening_takes_back_what_upscaling_softened_case(void)
     tb_free(pictures);
 }
 
+TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    sharpening_takes_back_what_upscaling_softened_case();
+}
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
