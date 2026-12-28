@@ -1312,6 +1312,33 @@ static void tb_win32_native(const tb_window *window, tb_window_native *native)
     native->window = tb_win32_window_of(window)->handle;
 }
 
+static tb_window_result tb_win32_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                                tb_window_error *error)
+{
+    const HWND handle = tb_win32_window_of(window)->handle;
+    const HDC context = GetDC(handle);
+    /* A height below zero is an image from its top row down. */
+    const BITMAPINFO info = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER),
+                                           .biWidth = (LONG)(pixels->pitch / 4u),
+                                           .biHeight = -(LONG)pixels->height,
+                                           .biPlanes = 1,
+                                           .biBitCount = 32,
+                                           .biCompression = BI_RGB}};
+    int rows = 0;
+
+    if (context != NULL)
+    {
+        rows = SetDIBitsToDevice(context, 0, 0, pixels->width, pixels->height, 0, 0, 0,
+                                 pixels->height, pixels->pixels, &info, DIB_RGB_COLORS);
+        (void)ReleaseDC(handle, context);
+    }
+    if (rows == 0)
+    {
+        return tb_window_fail(error, TB_WINDOW_SYSTEM_ERROR, "Windows did not take the image");
+    }
+    return TB_WINDOW_OK;
+}
+
 static tb_window_result tb_win32_confirm(tb_window *window, const char *title, const char *message,
                                          bool *confirmed)
 {
@@ -1367,6 +1394,7 @@ static const tb_window_ops tb_win32_ops = {
     .configure = tb_win32_configure,
     .native = tb_win32_native,
     .confirm = tb_win32_confirm,
+    .present_pixels = tb_win32_present_pixels,
     .set_relative_mouse = tb_win32_set_relative_mouse,
     .update_cursor = tb_win32_update_cursor,
 };

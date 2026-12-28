@@ -118,6 +118,15 @@ tb_window_result tb_window_confirm(tb_window *window, const char *title, const c
     tb_default_not_implemented("platform.window", "tb_window_confirm");
 }
 
+tb_window_result tb_window_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                          tb_window_error *error)
+{
+    (void)window;
+    (void)pixels;
+    (void)error;
+    tb_default_not_implemented("platform.window", "tb_window_present_pixels");
+}
+
 const char *tb_window_backend_name(tb_window_backend backend)
 {
     (void)backend;

@@ -38,6 +38,9 @@ typedef struct tb_window_ops
      * one. */
     tb_window_result (*confirm)(tb_window *window, const char *title, const char *message,
                                 bool *confirmed);
+    /* Show an image whose size is within the window's, which is not minimized. */
+    tb_window_result (*present_pixels)(tb_window *window, const tb_window_pixels *pixels,
+                                       tb_window_error *error);
     /* Turn relative mouse mode on or off, before the front records it in
      * `window->state`. Turning it off succeeds. */
     tb_window_result (*set_relative_mouse)(tb_window *window, bool relative,

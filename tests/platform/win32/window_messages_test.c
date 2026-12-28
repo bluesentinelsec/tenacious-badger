@@ -602,6 +602,32 @@ TB_TEST(platform_win32_window, titles_are_utf8)
     close_window(&made);
 }
 
+/* An image is in the window as it was given: its rows from the top, its bytes blue, green and
+ * red, cut at the window's edge, and none in a minimized window. */
+TB_TEST(platform_win32_window, an_image_is_seen_in_the_window)
+{
+    static const uint32_t pixels[] = {0x00ff0000u, 0x0000ff00u, 0u, 0x000000ffu, 0x00102030u, 0u};
+    const tb_window_pixels image = {pixels, 2, 2, 12};
+    fixture made = open_window();
+    const HDC context = GetDC(made.handle);
+    tb_window_event event = {0};
+
+    /* The window is painted black before it shows an image. */
+    while (tb_window_system_poll(made.system, &event))
+    {
+    }
+    TB_TEST_REQUIRE_UINT(tb_window_present_pixels(made.window, &image, NULL), ==, TB_WINDOW_OK);
+    TB_TEST_EXPECT_UINT(GetPixel(context, 0, 0), ==, RGB(0xff, 0, 0));
+    TB_TEST_EXPECT_UINT(GetPixel(context, 1, 0), ==, RGB(0, 0xff, 0));
+    TB_TEST_EXPECT_UINT(GetPixel(context, 0, 1), ==, RGB(0, 0, 0xff));
+    TB_TEST_EXPECT_UINT(GetPixel(context, 1, 1), ==, RGB(0x10, 0x20, 0x30));
+    TB_TEST_EXPECT_UINT(GetPixel(context, 2, 0), ==, RGB(0, 0, 0));
+    (void)ReleaseDC(made.handle, context);
+    (void)ShowWindow(made.handle, SW_MINIMIZE);
+    TB_TEST_EXPECT_UINT(tb_window_present_pixels(made.window, &image, NULL), ==, TB_WINDOW_OK);
+    close_window(&made);
+}
+
 /* ---------------------------------------------------------------------------
  * Dragging: Windows holds the thread in a loop of its own.
  * ------------------------------------------------------------------------- */

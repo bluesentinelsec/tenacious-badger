@@ -242,6 +242,8 @@ AUTHORIZED = {
         {'mmap'}, 'implements optional native large pages'),
     'src/platform/macos/virtual_memory.c': (
         {'mmap'}, 'implements optional native large pages'),
+    'src/platform/linux/window_wayland.c': (
+        {'mmap', 'munmap'}, 'draws in memory it shares with the compositor'),
     # Native file adapters also build independently of the core allocator and
     # strings. Their small path/iterator allocations return resource errors.
     **{path: (set(names.split()),

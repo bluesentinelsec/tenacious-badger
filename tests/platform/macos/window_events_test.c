@@ -218,6 +218,42 @@ static bool received(fixture *made, tb_window_event_type type, tb_window_event *
     return found;
 }
 
+/* An image is the contents of the view's layer as it was given, its bytes blue, green and
+ * red, a pixel of it one of the display's; the next one takes its place. */
+TB_TEST(platform_cocoa_window, an_image_is_the_contents_of_the_view)
+{
+    static const uint32_t pixels[] = {0x00ff0000u, 0x0000ff00u, 0u, 0x000000ffu, 0x00102030u, 0u};
+    const tb_window_pixels image = {pixels, 2, 2, 12};
+    fixture made = open_window();
+    void *(*const provider_of)(void *) =
+        (void *(*)(void *))find(made.objc.graphics, "CGImageGetDataProvider");
+    void *(*const copy_data)(void *) =
+        (void *(*)(void *))find(made.objc.graphics, "CGDataProviderCopyData");
+    const uint8_t *(*const bytes_of)(void *) =
+        (const uint8_t *(*)(void *))find(made.objc.graphics, "CFDataGetBytePtr");
+
+    for (int time = 0; time < 2; time++)
+    {
+        TB_TEST_REQUIRE_UINT(tb_window_present_pixels(made.window, &image, NULL), ==, TB_WINDOW_OK);
+        const id layer = send(&made, made.view, "layer");
+        const id contents = send(&made, layer, "contents");
+        TB_TEST_REQUIRE(contents != NULL);
+        TB_TEST_EXPECT_FLOAT(
+            ((double (*)(id, sel))made.objc.send)(layer, made.objc.register_name("contentsScale")),
+            ==, made.scale);
+        void *const data = copy_data(provider_of(contents));
+        const uint8_t *const bytes = bytes_of(data);
+        const uint8_t expected[] = {0, 0, 0xff, 0, 0xff, 0, 0xff, 0, 0, 0x30, 0x20, 0x10};
+        for (size_t index = 0; index < TB_TEST_COUNT_OF(expected); index++)
+        {
+            TB_TEST_CONTEXT("byte %zu", index);
+            TB_TEST_EXPECT_UINT(bytes[index / 3u * 4u + index % 3u], ==, expected[index]);
+        }
+        made.objc.release(data);
+    }
+    close_window(&made);
+}
+
 TB_TEST(platform_cocoa_window, mouse_buttons_are_events_with_a_position)
 {
     fixture made = open_window();

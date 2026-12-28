@@ -578,13 +578,28 @@ typedef enum tb_wl_size_policy
     TB_WL_COMPOSITOR_SIZED /* Maximized or being resized by the player. */
 } tb_wl_size_policy;
 
+/* Images a window shows by turns, so that one is free while the compositor has the others. */
+#define TB_WL_PICTURES 3
+
+/* An image in memory shared with the compositor. */
+typedef struct tb_wl_picture
+{
+    tb_wl_proxy *buffer; /* NULL for none */
+    uint8_t *texels;
+    size_t size;
+    uint32_t width;
+    uint32_t height;
+    bool busy; /* The compositor has it, and did not release it. */
+} tb_wl_picture;
+
 typedef struct tb_wl_window
 {
     tb_wl_proxy *surface;
     tb_wl_proxy *xdg_surface;
     tb_wl_proxy *toplevel;
     tb_wl_proxy *decoration;
-    tb_array *buffers;        /* tb_wl_proxy *, attached and not yet released. */
+    tb_array *buffers; /* tb_wl_proxy *, attached and not yet released. */
+    tb_wl_picture pictures[TB_WL_PICTURES];
     tb_array *entered;        /* tb_wl_output *, the outputs the surface is on. */
     int32_t configured_width; /* As the compositor's last configure asked; 0 for the client's. */
     int32_t configured_height;
@@ -597,7 +612,7 @@ typedef struct tb_wl_window
     uint32_t height;
     int32_t scale;
     int32_t preferred_scale; /* From wl_surface.preferred_buffer_scale; 0 before one. */
-    bool rendering;          /* EGL owns the surface buffers. */
+    bool rendering;          /* EGL, or tb_window_present_pixels(), gives the surface buffers. */
     bool configured;
     tb_wl_proxy *locked_pointer; /* In relative mouse mode. */
 } tb_wl_window;
@@ -1659,10 +1674,11 @@ static struct
     void (*release)(void *, tb_wl_proxy *);
 } tb_wl_buffer_listener = {tb_wl_buffer_release};
 
-/* A black buffer of a size in pixels: a file of zeros in shared memory. */
-static tb_wl_proxy *tb_wl_black_buffer(tb_window *window, uint32_t width, uint32_t height)
+/* A buffer of a size in pixels, black: a file of zeros in shared memory. `texels`, unless
+ * NULL, receives the memory, which stays mapped. NULL without the memory. */
+static tb_wl_proxy *tb_wl_shared_buffer(tb_wl_system *native, uint32_t width, uint32_t height,
+                                        uint8_t **texels)
 {
-    tb_wl_system *const native = tb_wl_of(window->system);
     const uint32_t stride = width * 4u;
     const size_t size = (size_t)stride * height;
     tb_wl_proxy *pool = NULL;
@@ -1682,6 +1698,18 @@ static tb_wl_proxy *tb_wl_black_buffer(tb_window *window, uint32_t width, uint32
         return NULL;
         /* coverage-on */
     }
+    if (texels != NULL)
+    {
+        void *const mapped = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (mapped == MAP_FAILED)
+        {
+            /* coverage-off: only a process out of addresses cannot map it */
+            (void)close(fd);
+            return NULL;
+            /* coverage-on */
+        }
+        *texels = mapped;
+    }
     pool =
         native->wl.marshal_flags(native->shm, TB_WL_SHM_CREATE_POOL, native->core.shm_pool,
                                  native->wl.get_version(native->shm), 0, NULL, fd, (int32_t)size);
@@ -1691,8 +1719,20 @@ static tb_wl_proxy *tb_wl_black_buffer(tb_window *window, uint32_t width, uint32
     (void)native->wl.marshal_flags(pool, TB_WL_SHM_POOL_DESTROY, NULL, native->wl.get_version(pool),
                                    TB_WL_MARSHAL_DESTROY);
     (void)close(fd);
-    (void)native->wl.add_listener(buffer, (tb_wl_handler *)&tb_wl_buffer_listener, window);
-    (void)tb_array_push(tb_wl_window_of(window)->buffers, &buffer);
+    return buffer;
+}
+
+/* A black buffer, which the window holds until the compositor releases it. */
+static tb_wl_proxy *tb_wl_black_buffer(tb_window *window, uint32_t width, uint32_t height)
+{
+    tb_wl_system *const native = tb_wl_of(window->system);
+    tb_wl_proxy *const buffer = tb_wl_shared_buffer(native, width, height, NULL);
+
+    if (buffer != NULL)
+    {
+        (void)native->wl.add_listener(buffer, (tb_wl_handler *)&tb_wl_buffer_listener, window);
+        (void)tb_array_push(tb_wl_window_of(window)->buffers, &buffer);
+    }
     return buffer;
 }
 
@@ -1713,6 +1753,20 @@ static int32_t tb_wl_window_scale(const tb_window *window)
         scale = output->scale > scale ? output->scale : scale;
     }
     return scale;
+}
+
+/* Show a buffer all over the window. */
+static void tb_wl_attach(tb_window *window, tb_wl_proxy *buffer)
+{
+    tb_wl_system *const native = tb_wl_of(window->system);
+    const tb_wl_window *const record = tb_wl_window_of(window);
+    const uint32_t version = native->wl.get_version(record->surface);
+
+    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_ATTACH, NULL, version, 0, buffer,
+                                   0, 0);
+    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_DAMAGE, NULL, version, 0, 0, 0,
+                                   (int32_t)record->width, (int32_t)record->height);
+    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_COMMIT, NULL, version, 0);
 }
 
 /* Show the window at its logical size and scale, with a buffer to match. */
@@ -1740,11 +1794,93 @@ static void tb_wl_present(tb_window *window)
     {
         return;
     }
-    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_ATTACH, NULL, version, 0, buffer,
-                                   0, 0);
-    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_DAMAGE, NULL, version, 0, 0, 0,
-                                   (int32_t)record->width, (int32_t)record->height);
-    (void)native->wl.marshal_flags(record->surface, TB_WL_SURFACE_COMMIT, NULL, version, 0);
+    tb_wl_attach(window, buffer);
+}
+
+/* The compositor is done with an image, which may be drawn in again. */
+static void tb_wl_picture_release(void *data, tb_wl_proxy *buffer)
+{
+    tb_wl_picture *const picture = data;
+
+    (void)buffer;
+    picture->busy = false;
+}
+
+static struct
+{
+    void (*release)(void *, tb_wl_proxy *);
+} tb_wl_picture_listener = {tb_wl_picture_release};
+
+static void tb_wl_drop_picture(tb_wl_system *native, tb_wl_picture *picture)
+{
+    if (picture->buffer != NULL)
+    {
+        (void)native->wl.marshal_flags(picture->buffer, TB_WL_BUFFER_DESTROY, NULL,
+                                       native->wl.get_version(picture->buffer),
+                                       TB_WL_MARSHAL_DESTROY);
+        (void)munmap(picture->texels, picture->size);
+    }
+    *picture = (tb_wl_picture){0};
+}
+
+/* An image of the window's size that the compositor does not have; NULL while it has all. */
+static tb_wl_picture *tb_wl_free_picture(tb_window *window, uint32_t width, uint32_t height)
+{
+    tb_wl_system *const native = tb_wl_of(window->system);
+    tb_wl_window *const record = tb_wl_window_of(window);
+    tb_wl_picture *found = NULL;
+
+    for (size_t index = 0; index < TB_WL_PICTURES && found == NULL; index++)
+    {
+        found = record->pictures[index].busy ? NULL : &record->pictures[index];
+    }
+    if (found == NULL || (found->width == width && found->height == height))
+    {
+        return found;
+    }
+    tb_wl_drop_picture(native, found);
+    found->buffer = tb_wl_shared_buffer(native, width, height, &found->texels);
+    if (found->buffer == NULL)
+    {
+        /* coverage-off: see tb_wl_shared_buffer() */
+        return NULL;
+        /* coverage-on */
+    }
+    found->size = (size_t)width * 4u * height;
+    found->width = width;
+    found->height = height;
+    (void)native->wl.add_listener(found->buffer, (tb_wl_handler *)&tb_wl_picture_listener, found);
+    return found;
+}
+
+/* The compositor refuses a buffer whose size is not whole at the surface's scale, so the
+ * image is copied into one of the window's own size. */
+static tb_window_result tb_wl_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                             tb_window_error *error)
+{
+    tb_wl_system *const native = tb_wl_of(window->system);
+    tb_wl_window *const record = tb_wl_window_of(window);
+    const uint32_t width = record->width * (uint32_t)record->scale;
+    const uint32_t height = record->height * (uint32_t)record->scale;
+    const size_t bytes = (size_t)(pixels->width < width ? pixels->width : width) * 4u;
+    const uint32_t rows = pixels->height < height ? pixels->height : height;
+    tb_wl_picture *const picture = tb_wl_free_picture(window, width, height);
+
+    (void)error;
+    record->rendering = true;
+    if (picture == NULL)
+    {
+        return TB_WINDOW_OK;
+    }
+    for (uint32_t row = 0; row < rows; row++)
+    {
+        memcpy(picture->texels + (size_t)row * width * 4u,
+               (const uint8_t *)pixels->pixels + (size_t)row * pixels->pitch, bytes);
+    }
+    picture->busy = true;
+    tb_wl_attach(window, picture->buffer);
+    (void)native->wl.flush(native->display);
+    return TB_WINDOW_OK;
 }
 
 void tb_wl_rendering(tb_window *window, bool active)
@@ -2117,6 +2253,10 @@ static void tb_wl_destroy(tb_window *window)
         (void)native->wl.marshal_flags(buffer, TB_WL_BUFFER_DESTROY, NULL,
                                        native->wl.get_version(buffer), TB_WL_MARSHAL_DESTROY);
     }
+    for (size_t index = 0; index < TB_WL_PICTURES; index++)
+    {
+        tb_wl_drop_picture(native, &record->pictures[index]);
+    }
     (void)native->wl.flush(native->display);
     tb_array_destroy(record->entered);
     tb_array_destroy(record->buffers);
@@ -2337,6 +2477,7 @@ static const tb_window_ops tb_wl_ops = {
     .configure = tb_wl_configure,
     .native = tb_wl_native,
     .confirm = tb_linux_confirm,
+    .present_pixels = tb_wl_present_pixels,
     .set_relative_mouse = tb_wl_set_relative_mouse,
     .update_cursor = tb_wl_update_cursor,
 };

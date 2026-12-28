@@ -189,6 +189,59 @@ static bool wait_for(fixture *made, tb_window_event_type type, double pixel_x,
     return false;
 }
 
+/* The beginning of XImage. */
+typedef struct x_image
+{
+    int width;
+    int height;
+    int first_column;
+    int format;
+    char *data;
+    int byte_order;
+    int bitmap[3];
+    int depth;
+    int bytes_per_line;
+    int bits_per_pixel;
+} x_image;
+
+/* An image is in the window as it was given: its rows from the top, its bytes blue, green
+ * and red, and beside it what the window had. */
+TB_TEST(platform_x11_window, an_image_is_seen_in_the_window)
+{
+    static const uint32_t pixels[] = {0x00ff0000u, 0x0000ff00u, 0u, 0x000000ffu, 0x00102030u, 0u};
+    const tb_window_pixels image = {pixels, 2, 2, 12};
+    fixture made = open_window();
+    tb_library_function get_image = NULL;
+    tb_library_function free_data = NULL;
+    tb_window_event event = {0};
+
+    TB_TEST_REQUIRE_UINT(tb_library_find_function(made.xlib, "XGetImage", &get_image, NULL), ==,
+                         TB_LIBRARY_OK);
+    TB_TEST_REQUIRE_UINT(tb_library_find_function(made.xlib, "XFree", &free_data, NULL), ==,
+                         TB_LIBRARY_OK);
+    /* An event that comes back says that the window is there to be drawn in. */
+    send_input(&made, BUTTON_PRESS, 1, 10, 20, 0);
+    TB_TEST_REQUIRE(wait_for(&made, TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN, 10.0, &event));
+    TB_TEST_REQUIRE_UINT(tb_window_present_pixels(made.window, &image, NULL), ==, TB_WINDOW_OK);
+    x_image *const seen =
+        ((x_image * (*)(x_display *, unsigned long, int, int, unsigned, unsigned, unsigned long,
+                        int)) get_image)(made.display, made.handle, 0, 0, 3, 2, ~0ul, 2);
+    TB_TEST_REQUIRE(seen != NULL);
+    TB_TEST_REQUIRE_INT(seen->bits_per_pixel, ==, 32);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(pixels); index++)
+    {
+        const uint8_t *const at = (const uint8_t *)seen->data +
+                                  index / 3u * (size_t)seen->bytes_per_line + index % 3u * 4u;
+        TB_TEST_CONTEXT("pixel %zu", index);
+        TB_TEST_EXPECT_UINT(at[0], ==, pixels[index] & 0xffu);
+        TB_TEST_EXPECT_UINT(at[1], ==, (pixels[index] >> 8) & 0xffu);
+        TB_TEST_EXPECT_UINT(at[2], ==, (pixels[index] >> 16) & 0xffu);
+    }
+    (void)((int (*)(void *))free_data)(seen->data);
+    (void)((int (*)(void *))free_data)(seen);
+    close_window(&made);
+}
+
 TB_TEST(platform_x11_window, buttons_and_the_wheel_are_events)
 {
     fixture made = open_window();

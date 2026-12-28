@@ -1039,6 +1039,13 @@ TB_TEST(platform_default, tb_window_confirm)
     (void)tb_window_confirm(NULL, "title", "message", &confirmed);
 }
 
+TB_TEST(platform_default, tb_window_present_pixels)
+{
+    const tb_window_pixels pixels = {0};
+
+    (void)tb_window_present_pixels(NULL, &pixels, NULL);
+}
+
 TB_TEST(platform_default, tb_window_backend_name)
 {
     (void)tb_window_backend_name(TB_WINDOW_BACKEND_AUTOMATIC);

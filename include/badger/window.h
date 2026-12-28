@@ -446,6 +446,18 @@ typedef struct tb_window_native
     uint64_t x11_window; /**< X11: the Window; 0 elsewhere. */
 } tb_window_native;
 
+/** @brief An image in memory, for a window to show: tb_window_present_pixels(). */
+typedef struct tb_window_pixels
+{
+    /** The first row, the top one. A pixel is 4 bytes: blue, green, red, and one that is
+     * ignored. A row begins where a `uint32_t` may. */
+    const void *pixels;
+    uint32_t width;  /**< Pixels; more than 0. */
+    uint32_t height; /**< Pixels; more than 0. */
+    uint32_t pitch;  /**< Bytes from one row to the next: a multiple of 4, and at least 4 a
+                        pixel. */
+} tb_window_pixels;
+
 /* ---------------------------------------------------------------------------
  * The window system.
  * ------------------------------------------------------------------------- */
@@ -630,6 +642,29 @@ TB_API void tb_window_native_of(const tb_window *window, tb_window_native *nativ
  */
 TB_API tb_window_result tb_window_confirm(tb_window *window, const char *title, const char *message,
                                           bool *confirmed);
+
+/**
+ * @brief Show an image in a window: what a renderer on the CPU draws, with no graphics API.
+ *
+ * A primitive. The image goes to the window's top left corner, pixel for pixel, and is not
+ * stretched: draw it at the `pixel_width` and `pixel_height` of the window's state, and again
+ * once the window was resized. What is past the window's edge is not shown, and what the image
+ * leaves of the window is black, or what was there before.
+ *
+ * It does not wait for the display. While the system is busy with the images before, as a
+ * Wayland compositor may be, an image may be skipped; the one after it is shown. A minimized
+ * window shows nothing, which is no failure. A window shows either this or a renderer's swap
+ * chain, not both at once.
+ *
+ * @param window Required non-null.
+ * @param pixels The image; required. Copied before the call returns.
+ * @param[out] error Receives why it failed; NULL when nobody asks.
+ * @return #TB_WINDOW_OK; #TB_WINDOW_UNAVAILABLE on an X server whose screen has not 8 bits of
+ * each color; or #TB_WINDOW_SYSTEM_ERROR.
+ * @par Threading On the thread that opened the window system.
+ */
+TB_API tb_window_result tb_window_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                                 tb_window_error *error);
 
 /* ---------------------------------------------------------------------------
  * The mouse.

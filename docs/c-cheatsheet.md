@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3224 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3225 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -512,6 +512,7 @@ Windows and displays: the window a game draws into, the monitors it may fill, an
 - `void tb_window_state_of(const tb_window *window, tb_window_state *state)`: Where a window is, how large
 - `void tb_window_native_of(const tb_window *window, tb_window_native *native)`: The system's own handles of a window
 - `tb_window_result tb_window_confirm(window, title, message, confirmed)`: Ask the player a yes-or-no question in the system's own dialog, over a window
+- `tb_window_result tb_window_present_pixels(window, pixels, error)`: Show an image in a window
 - `tb_window_result tb_window_set_relative_mouse(window, relative, error)`: Turn relative mouse mode on or off
 - `void tb_window_set_cursor(tb_window *window, tb_cursor cursor)`: Give the cursor a shape while it is over a window's client area
 - `void tb_window_show_cursor(tb_window *window, bool shown)`: Show or hide the cursor while it is over a window's client area
