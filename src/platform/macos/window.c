@@ -161,8 +161,7 @@ typedef struct tb_cocoa_runtime
     void (*release_mode)(tb_id mode);
     int32_t (*associate_mouse)(bool connected);
     int32_t (*warp_cursor)(tb_cocoa_point point);
-    tb_id (*new_provider)(void *info, const void *data, size_t size,
-                          void (*release)(void *info, const void *data, size_t size));
+    tb_id (*new_provider)(tb_id data); /* CGDataProviderCreateWithCFData() */
     void (*release_provider)(tb_id provider);
     tb_id (*new_color_space)(void); /* CGColorSpaceCreateDeviceRGB() */
     void (*release_color_space)(tb_id space);
@@ -1271,7 +1270,7 @@ static tb_window_result tb_cocoa_load(tb_window_error *error)
         "CGDisplayModeRelease",
         "CGAssociateMouseAndMouseCursorPosition",
         "CGWarpMouseCursorPosition",
-        "CGDataProviderCreateWithData",
+        "CGDataProviderCreateWithCFData",
         "CGDataProviderRelease",
         "CGColorSpaceCreateDeviceRGB",
         "CGColorSpaceRelease",
@@ -1321,8 +1320,7 @@ static tb_window_result tb_cocoa_load(tb_window_error *error)
     tb_cocoa.release_mode = (void (*)(tb_id))graphics[5];
     tb_cocoa.associate_mouse = (int32_t (*)(bool))graphics[6];
     tb_cocoa.warp_cursor = (int32_t (*)(tb_cocoa_point))graphics[7];
-    tb_cocoa.new_provider = (tb_id (*)(void *, const void *, size_t,
-                                       void (*)(void *, const void *, size_t)))graphics[8];
+    tb_cocoa.new_provider = (tb_id (*)(tb_id))graphics[8];
     tb_cocoa.release_provider = (void (*)(tb_id))graphics[9];
     tb_cocoa.new_color_space = (tb_id (*)(void))graphics[10];
     tb_cocoa.release_color_space = (void (*)(tb_id))graphics[11];
@@ -1724,26 +1722,22 @@ static void tb_cocoa_native(const tb_window *window, tb_window_native *native)
     native->system = tb_send(handle, "contentView");
 }
 
-static void tb_cocoa_free_pixels(void *info, const void *data, size_t size)
-{
-    (void)data;
-    (void)size;
-    tb_free(info);
-}
-
-/* A CGImage of a copy of the pixels, which goes with it; NULL when CoreGraphics makes none. */
+/* A CGImage of a copy of the pixels, which is the system's: it may keep an image longer than
+ * the window that showed it. NULL when CoreGraphics makes none. */
 static tb_id tb_cocoa_new_image(const tb_window_pixels *pixels)
 {
     const size_t row = (size_t)pixels->width * 4u;
-    uint8_t *const copy = tb_malloc(row * pixels->height);
+    const tb_id data = ((tb_id (*)(tb_id, tb_sel, unsigned long))tb_cocoa.send)(
+        tb_class("NSMutableData"), tb_sel_of("dataWithLength:"), row * pixels->height);
+    uint8_t *const copy = (uint8_t *)tb_send(data, "mutableBytes");
 
     for (uint32_t index = 0; index < pixels->height; index++)
     {
         memcpy(copy + index * row, (const uint8_t *)pixels->pixels + (size_t)index * pixels->pitch,
                row);
     }
-    const tb_id provider =
-        tb_cocoa.new_provider(copy, copy, row * pixels->height, tb_cocoa_free_pixels);
+    /* An NSData is a CFData. */
+    const tb_id provider = tb_cocoa.new_provider(data);
     const tb_id space = tb_cocoa.new_color_space();
     const tb_id image = tb_cocoa.new_image(pixels->width, pixels->height, 8, 32, row, space,
                                            TB_COCOA_BLUE_FIRST_NO_ALPHA, provider, NULL, false, 0);
