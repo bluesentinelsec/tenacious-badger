@@ -612,6 +612,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     ${TB_FONT_DATA_SOURCE}
     render/frame_pacer_test.c
     render/resolution_pacer_test.c
+    render/exposure_test.c
     render/hdr_output_test.c
     render/light_grid_test.c
     render/light_pack_test.c

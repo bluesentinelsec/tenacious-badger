@@ -694,6 +694,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->output.lines,
                                        &renderer->output.canvas,
                                        &renderer->output.upscale,
+                                       &renderer->exposure_meter_pipeline,
+                                       &renderer->exposure_adapt_pipeline,
                                        &renderer->sky_filter_pipeline,
                                        &renderer->occlusion_pipeline,
                                        &renderer->occlusion_filter_pipeline,
@@ -791,6 +793,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     memset(renderer->skinned_state, 0, sizeof(renderer->skinned_state));
     tb_renderer_motion_forget(renderer);
     tb_renderer_sky_light_forget(renderer, false);
+    tb_renderer_exposure_forget(renderer, false);
     memset(renderer->history, 0, sizeof(renderer->history));
     memset(renderer->history_surface, 0, sizeof(renderer->history_surface));
     renderer->history_width = 0;
@@ -849,6 +852,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->skinned_state[0] = TB_RHI_STATE_COMMON;
     renderer->skinned_state[1] = TB_RHI_STATE_COMMON;
     tb_renderer_sky_light_forget(renderer, true);
+    tb_renderer_exposure_forget(renderer, true);
     tb_renderer_motion_forget(renderer);
     renderer->history_valid = false;
     renderer->history_state[0] = TB_RHI_STATE_COMMON;
@@ -950,6 +954,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_exposure_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_sky_light_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1011,6 +1020,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_occlusion_destroy(renderer);
         tb_renderer_reflection_destroy(renderer);
         tb_renderer_sky_light_destroy(renderer);
+        tb_renderer_exposure_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1287,8 +1297,8 @@ static double tb_renderer_inverse_aces(double shown)
 }
 
 /* The scene's value of one channel that the output transform shows as
- * `display`, an sRGB-encoded value clamped to 0 to 1. */
-static float tb_renderer_display_channel(float display)
+ * `display`, an sRGB-encoded value clamped to 0 to 1, under an exposure. */
+static float tb_renderer_display_channel(float display, float exposure)
 {
     double encoded = (double)display;
 
@@ -1302,7 +1312,7 @@ static float tb_renderer_display_channel(float display)
     }
     const double shown = tb_renderer_srgb_decode(encoded);
 
-    return (float)(tb_renderer_inverse_aces(shown) / (double)TB_RENDERER_EXPOSURE);
+    return (float)(tb_renderer_inverse_aces(shown) / (double)exposure);
 }
 
 tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display)
@@ -1315,8 +1325,10 @@ tb_vec4 tb_renderer_display_clear(const tb_renderer *renderer, tb_vec4 display)
         return display;
     }
     /* coverage-on */
-    return (tb_vec4){tb_renderer_display_channel(display.x), tb_renderer_display_channel(display.y),
-                     tb_renderer_display_channel(display.z), display.w};
+    const float exposure = tb_renderer_exposure_scale(renderer);
+    return (tb_vec4){tb_renderer_display_channel(display.x, exposure),
+                     tb_renderer_display_channel(display.y, exposure),
+                     tb_renderer_display_channel(display.z, exposure), display.w};
 }
 
 bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_vec4 clear)
@@ -1470,6 +1482,7 @@ typedef struct tb_renderer_recording
     tb_ray_recording rays;
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
+    tb_exposure_recording exposure;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
@@ -1862,11 +1875,12 @@ static void tb_renderer_record_tonemap(const tb_render_graph_pass_context *pass)
 {
     tb_renderer_recording *const recording = pass->context;
 
-    const tb_render_graph_texture source =
-        recording->temporal.constants != UINT64_MAX ? recording->temporal.output : recording->scene;
+    const bool metered = recording->exposure.output.id != 0;
+    const uint32_t stops = metered ? tb_renderer_graph_index(pass, recording->exposure.output) : 0u;
 
     tb_renderer_tonemap_record(recording->renderer, pass->list,
-                               tb_renderer_graph_index(pass, source));
+                               tb_renderer_graph_index(pass, recording->exposure.scene),
+                               metered ? &stops : NULL);
 }
 
 /* Both layers of lines over the tone-mapped output, in the viewport. */
@@ -2140,13 +2154,21 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
             tb_renderer_temporal_record(renderer, &recording->temporal);
         }
     }
+    recording->exposure = (tb_exposure_recording){
+        .scene = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
+                                                             : recording->scene};
+    tb_renderer_exposure_record(renderer, &recording->exposure);
     pass = (tb_render_graph_pass){
         .name = "tonemap", .execute = tb_renderer_record_tonemap, .context = recording};
-    pass.accesses[0] = (tb_render_graph_access){
-        .texture = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
-                                                               : recording->scene,
-        .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = (tb_render_graph_access){.texture = recording->exposure.scene,
+                                                .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
+    if (recording->exposure.output.id != 0)
+    {
+        pass.accesses[1] = (tb_render_graph_access){.texture = recording->exposure.output,
+                                                    .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count = 2;
+    }
     /* The bars beside the viewport are cleared to the policy's color; the
      * scene covers the whole of the viewport's target. */
     pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};

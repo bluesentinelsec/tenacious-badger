@@ -318,6 +318,14 @@ struct tb_renderer
      * the viewport's rectangle of the swap chain, or the whole target. */
     tb_rhi_rect scene_rect;
     bool viewport_mode_said; /* that the viewport render mode needs bindless was logged */
+    tb_renderer_exposure exposure;
+    tb_rhi_pipeline exposure_meter_pipeline;
+    tb_rhi_pipeline exposure_adapt_pipeline;
+    tb_rhi_texture exposure_kept[2]; /* none until it is automatic */
+    tb_rhi_state exposure_state[2];
+    uint32_t exposure_written; /* the one the next frame writes */
+    bool exposure_follows;     /* the other holds the last frame's */
+    uint64_t exposure_metered; /* when, by tb_platform_clock_nanoseconds() */
     tb_rhi_pipeline sky_filter_pipeline;
     tb_rhi_texture sky_light; /* the sky's cube map, filtered; none until there is one */
     tb_rhi_state sky_light_state;
@@ -912,11 +920,42 @@ void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *lis
 
 /* Tone map the scene's color, by its bindless index, into the scene's
  * rectangle of the output, inside the tonemap pass, filtered bilinearly
- * when its size is not the rectangle's. */
-/* What the scene's color is multiplied by before the tone map's curve. */
-#define TB_RENDERER_EXPOSURE 1.0f
+ * when its size is not the rectangle's, exposed by the stops in a texture too, by its
+ * bindless index, or NULL for none. */
+void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene,
+                                const uint32_t *stops);
 
-void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene);
+/* What the scene's color is multiplied by before the tone map's curve: the caller's
+ * stops, without those an automatic exposure finds. */
+float tb_renderer_exposure_scale(const tb_renderer *renderer);
+
+/* The automatic exposure of a frame being recorded (exposure.c). */
+typedef struct tb_exposure_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture scene;  /* what the output transform reads */
+    tb_render_graph_texture meter;  /* its light over a grid, in stops */
+    tb_render_graph_texture last;   /* the last frame's exposure, in stops */
+    tb_render_graph_texture output; /* this frame's; no id where it is not automatic */
+    bool follows;                   /* there is a last frame's */
+    float to_bright;                /* the share of the way to go */
+    float to_dark;
+} tb_exposure_recording;
+
+/* The share of the way to a new exposure that is gone in a time, at a speed a second,
+ * so that frames of any length come to the same; all of it at a speed of 0. */
+float tb_exposure_share(float speed, double seconds);
+
+tb_rhi_result tb_renderer_exposure_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_exposure_destroy(tb_renderer *renderer);
+
+/* Add the passes that find the exposure, where it is automatic, to a recording of the
+ * scene alone. */
+void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *recording);
+
+/* The device lost its textures' contents, or, where they are not kept, was replaced
+ * by another, which has none: find the exposure from nothing. */
+void tb_renderer_exposure_forget(tb_renderer *renderer, bool textures_kept);
 
 /* The i-th point of Halton's sequence of a base: the radical inverse of i,
  * from 0 to below 1 (temporal.c). */

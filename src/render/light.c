@@ -67,6 +67,8 @@ typedef struct tb_tonemap_constants
     float inverse[2]; /* one over the scene's rectangle's width and height */
     float origin[2];  /* its top left in the output's pixels */
     float sharpen;    /* how far a pixel goes from those beside it; 0 for not at all */
+    uint32_t metered; /* 1 where the exposure has stops found from the scene */
+    uint32_t stops;   /* the bindless index of the texel that holds them */
 } tb_tonemap_constants;
 
 /* A light of the scene, as the frame chooses which to shade. */
@@ -501,11 +503,12 @@ void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *lis
     tb_rhi_cmd_draw(list, 3, 1, 0, 0);
 }
 
-void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene)
+void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene,
+                                const uint32_t *stops)
 {
     const tb_tonemap_constants constants = {
         .scene = scene,
-        .exposure = TB_RENDERER_EXPOSURE,
+        .exposure = tb_renderer_exposure_scale(renderer),
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0]),
         .peak = renderer->hdr.on ? renderer->hdr.peak / renderer->hdr.white : 1.0f,
         .inverse = {1.0f / (float)renderer->scene_rect.width,
@@ -514,7 +517,9 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
         /* What no temporal pass softened is as sharp as it was drawn. */
         .sharpen = renderer->quality.temporal_aa
                        ? renderer->quality.sharpening * TB_TONEMAP_MOST_SHARPENING
-                       : 0.0f};
+                       : 0.0f,
+        .metered = stops != NULL ? 1u : 0u,
+        .stops = stops != NULL ? *stops : 0u};
 
     tb_renderer_cmd_viewport(renderer, list);
     tb_rhi_cmd_pipeline(list, tb_renderer_output(renderer)->tonemap);
