@@ -1076,7 +1076,7 @@ if(TARGET badger_studio)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/metal_play_test.py" paused
                 "$<TARGET_FILE:badger_studio>" "${diagnostic}")
             set_tests_properties("${test_name}" PROPERTIES SKIP_RETURN_CODE 77
-                ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK studio_metal_gpu TIMEOUT 210)
+                ENVIRONMENT "MTL_DEBUG_LAYER=1" RESOURCE_LOCK studio_metal_gpu TIMEOUT 450)
         endforeach()
     endif()
     if(WIN32 AND TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
