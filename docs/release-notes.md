@@ -1563,3 +1563,7 @@ were read from its averaged mip levels ([lighting](renderer.md#lighting)). A cub
 `tb_texture_from_rhi()` that its caller draws again is set again with
 `tb_renderer_set_sky()`. On OpenGL, cube maps no longer show the edges of their
 faces.
+
+`tb_renderer_check_device()` takes a frame for the same when it is off by no more than a
+GPU's rounding, one step of a channel for each hundred thousand pixels, where it asked
+for it to be equal.

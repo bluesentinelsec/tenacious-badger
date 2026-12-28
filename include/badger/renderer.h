@@ -669,9 +669,11 @@ typedef struct tb_renderer_device_report
     /** The frames were compared with a tolerance: a switch back to OpenGL on
      * a software rasterizer, whose draws vary even on one context, may
      * change at most a pixel in ten thousand and an error of a fifth of the
-     * pixels. Otherwise they match only when equal. */
+     * pixels. Otherwise they match when no pixel changed, and every channel's
+     * difference summed is at most one for each hundred thousand pixels, which
+     * is a GPU's rounding; a small frame must be equal. */
     bool tolerant;
-    bool matches; /**< The frame after is the frame before. */
+    bool matches; /**< The frame after is the frame before, as `tolerant` says. */
 } tb_renderer_device_report;
 
 /**

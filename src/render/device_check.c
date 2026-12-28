@@ -1,7 +1,7 @@
 /* Checks that a change of the graphics device keeps the frame: a frame
  * captured before the change and after, and compared. What the engine's
  * play tests run, on every backend, through a host or a game. */
-#include "badger/renderer.h"
+#include "renderer_internal.h"
 
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -23,6 +23,11 @@
  * of at most a pixel in TB_DEVICE_CHECK_SOFTWARE_ERROR. */
 #define TB_DEVICE_CHECK_SOFTWARE_PIXELS 10000u
 #define TB_DEVICE_CHECK_SOFTWARE_ERROR 5u
+
+/* A frame may be off by one step of one channel for this many of its pixels: a GPU's
+ * driver may compile a shader again while a program runs, or otherwise for a new
+ * device, and the two may round a value apart. */
+#define TB_DEVICE_CHECK_ROUNDED_PIXELS 100000u
 
 /* A frame captured: its pixels, owned, and their hash. */
 typedef struct tb_device_capture
@@ -208,7 +213,12 @@ static tb_rhi_result tb_device_change(tb_renderer *renderer, const tb_renderer_d
     /* coverage-on */
 }
 
-/* Whether the frames before and after match: exactly, or within a software
+bool tb_device_frames_match(size_t pixels, size_t changed, uint64_t error)
+{
+    return pixels > 0 && changed == 0 && error <= pixels / TB_DEVICE_CHECK_ROUNDED_PIXELS;
+}
+
+/* Whether the frames before and after match: to a GPU's rounding, or within a software
  * OpenGL rasterizer's variance after a switch back to it. */
 static void tb_device_judge(tb_renderer *renderer, const tb_renderer_device_check *check,
                             const tb_device_capture *before, const tb_device_capture *after,
@@ -233,7 +243,8 @@ static void tb_device_judge(tb_renderer *renderer, const tb_renderer_device_chec
             difference.error <= (uint64_t)difference.pixels / TB_DEVICE_CHECK_SOFTWARE_ERROR;
         return;
     }
-    report->matches = difference.pixels > 0 && difference.error == 0;
+    report->matches =
+        tb_device_frames_match(difference.pixels, difference.changed, difference.error);
 }
 
 tb_rhi_result tb_renderer_check_device(tb_renderer *renderer, const tb_renderer_device_check *check,
