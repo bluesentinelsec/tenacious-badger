@@ -377,9 +377,15 @@ engine has three:
 
 | Preset | Holds | Drawn at, before upscaling | Goes down to | Quality groups | Rays |
 | --- | --- | --- | --- | --- | --- |
-| `performance` | 60 frames a second | 0.58 of the output | 0.5 | `low`, but textures, reflections and lights `medium` | none |
-| `balanced` | 40 | 2/3 | 0.55 | `medium`, but lights `high` | none |
+| `performance` | 60 frames a second | all of the output | 0.5 | `medium` | none |
+| `balanced` | 40 | all of it | 0.55 | `high` | none |
 | `quality` | 30 | all of it | 0.65 | `high` | hybrid, where the device traces them, with `ray_spacing` 2 |
+
+Each asks for the whole of the output's size, and dynamic resolution draws as much of it
+as the frame's time allows ([dynamic resolution](renderer.md#resolution-and-anti-aliasing)).
+The heaviest scene of the demos, the courtyard's fair, is drawn at 1216 to 1280 of a
+Steam Deck's 1280 pixels across by the first two, and at about 2570 and 3075 of a 4K
+display's 3840 on an M1 Max.
 
 `tb_graphics_preset_apply()` sets the quality groups and the texture filtering,
 `graphics.upscaler_mode`, `graphics.dynamic_resolution`,

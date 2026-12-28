@@ -1615,3 +1615,8 @@ waited forever.
 
 Frames are paced evenly on macOS: `tb_platform_wait_until()`, and with it a game's frame
 limit, woke up to some 3 ms late there, because the system gathers timers.
+
+The performance and balanced presets look better, in time they left unused: performance has
+every quality group at medium and balanced at high, and both draw the scene at the output's
+size where the GPU has time for it. A game that wants them as they were gives its options
+menu a table of its own.
