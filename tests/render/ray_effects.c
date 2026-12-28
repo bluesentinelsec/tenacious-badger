@@ -1,5 +1,6 @@
 #include "ray_effects.h"
 
+#include "badger/fmt.h"
 #include "badger/light.h"
 #include "badger/log.h"
 #include "badger/material.h"
@@ -23,6 +24,8 @@ typedef struct screen
     tb_material *matte;
     tb_material *mirror;
     tb_log *log;
+    bool drawing;      /* the renderer is open */
+    char warning[256]; /* the first heard while it was opened; empty for none */
 } screen;
 
 /* What stands in front of the quad looked at. */
@@ -36,15 +39,26 @@ typedef struct things
     bool corner;                    /* a mirror there, and the red thing in it */
 } things;
 
-/* What validation warns of fails the case. */
+/* What validation warns of fails the case. A warning while the renderer opens is kept
+ * until it has: a system without the backend warns of that, and the case is skipped. */
 static bool hear(void *context, const tb_log_record *record, const char *text, size_t text_length)
 {
     (void)text;
     (void)text_length;
-    (void)context;
-    if (record->level >= TB_LOG_WARNING)
+    screen *const heard = context;
+
+    if (record->level < TB_LOG_WARNING)
+    {
+        return true;
+    }
+    if (heard->drawing)
     {
         TB_TEST_FAIL("validation: %.*s", (int)record->length, record->message);
+    }
+    else if (heard->warning[0] == '\0')
+    {
+        (void)tb_fmt_buffer(heard->warning, sizeof(heard->warning), "%.*s", (int)record->length,
+                            record->message);
     }
     return true;
 }
@@ -76,7 +90,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         TB_TEST_SKIP("no windowing here");
     }
     opened->window = golden_window(opened->system, "rays");
-    opened->log = tb_engine_test_log("test.rays", hear, NULL);
+    opened->log = tb_engine_test_log("test.rays", hear, opened);
     options.window = opened->window;
     options.log = opened->log;
     options.device = device_options(backend);
@@ -87,6 +101,11 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
+    }
+    opened->drawing = true;
+    if (opened->warning[0] != '\0')
+    {
+        TB_TEST_FAIL("validation: %s", opened->warning);
     }
     opened->quad = tb_mesh_create(opened->renderer, vertices, 4, indices, 6);
     opened->matte = tb_material_create(opened->renderer, &desc);
