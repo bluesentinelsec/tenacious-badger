@@ -201,7 +201,7 @@ are kept apart:
 - **A backend named outright that the platform does not build, or has not
   written yet,** is "not implemented": `tb_fatal()` ends the process, naming
   the backend, the platform and the next step: `rhi: tb_rhi_device_create:
-  the metal backend is not implemented on Windows; set
+  the metal backend is not implemented on Windows, which does not build it; set
   graphics.renderer to auto, or run with --renderer=auto`.
 
 ## Objects and handles
