@@ -310,21 +310,21 @@ static void check_questions(tb_rhi_device *device, const void *code, size_t size
         union {
             float numbers[16];
             uint32_t words[16];
-        } said = {0};
+        } answers = {0};
 
         instance.counter_clockwise = front == 1;
-        trace_instances(&made, &instance, 1, false, &said);
+        trace_instances(&made, &instance, 1, false, &answers);
         for (size_t index = 0; index < 14; index++)
         {
             if (index != 3)
             {
                 TB_TEST_CONTEXT("answer %zu", index);
-                TB_TEST_EXPECT_FLOAT_NEAR(said.numbers[index], expected[index], 1e-4f);
+                TB_TEST_EXPECT_FLOAT_NEAR(answers.numbers[index], expected[index], 1e-4f);
             }
         }
-        TB_TEST_EXPECT_UINT(said.words[3], ==, front);
-        TB_TEST_EXPECT_UINT(said.words[14], ==, 40);
-        TB_TEST_EXPECT_FLOAT_NEAR(said.numbers[15], 0.0f, 1e-3f);
+        TB_TEST_EXPECT_UINT(answers.words[3], ==, front);
+        TB_TEST_EXPECT_UINT(answers.words[14], ==, 40);
+        TB_TEST_EXPECT_FLOAT_NEAR(answers.numbers[15], 0.0f, 1e-3f);
     }
     close_tracer(&made);
 }
