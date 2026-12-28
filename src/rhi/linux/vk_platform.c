@@ -91,3 +91,17 @@ tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *
     /* coverage-on */
     return TB_RHI_OK;
 }
+
+bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_display *display)
+{
+    /* The compositor speaks through the surface, by the formats it offers. */
+    (void)device;
+    (void)window;
+    (void)display;
+    return false;
+}
+
+void tb_vk_platform_forget_display(vk_device *device)
+{
+    (void)device;
+}

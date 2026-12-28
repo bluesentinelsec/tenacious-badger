@@ -1,7 +1,9 @@
 /* Vulkan on Windows: the loader is vulkan-1.dll from System32, which GPU
  * drivers install, and windows are Win32 surfaces. */
 #include "../vulkan/vk_platform.h"
+#include "dxgi_display.h"
 
+#include "badger/library.h"
 #include "badger/memory.h"
 #include "badger/utf8.h"
 #include "badger/window.h"
@@ -75,4 +77,53 @@ tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *
     }
     /* coverage-on */
     return TB_RHI_OK;
+}
+
+/* What asks DXGI of a display. */
+typedef struct vk_dxgi
+{
+    tb_library *library;
+    tb_dxgi_create_factory create_factory;
+    tb_dxgi_display display;
+} vk_dxgi;
+
+bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_display *display)
+{
+    vk_dxgi *dxgi = device->platform_display;
+
+    if (dxgi == NULL)
+    {
+        dxgi = TB_NEW(vk_dxgi);
+        tb_library_binding binding[] = {
+            {"CreateDXGIFactory2", (tb_library_function *)&dxgi->create_factory, true}};
+        device->platform_display = dxgi;
+        if (tb_library_open("dxgi.dll", TB_LIBRARY_SEARCH_SYSTEM, &dxgi->library, NULL) ==
+            TB_LIBRARY_OK)
+        {
+            (void)tb_library_bind(dxgi->library, binding, 1, NULL);
+        }
+    }
+    *display = (tb_rhi_display){0};
+    if (dxgi->create_factory != NULL)
+    {
+        tb_dxgi_display_of(&dxgi->display, dxgi->create_factory, window, display);
+    }
+    return true;
+}
+
+void tb_vk_platform_forget_display(vk_device *device)
+{
+    vk_dxgi *const dxgi = device->platform_display;
+
+    if (dxgi == NULL)
+    {
+        return;
+    }
+    tb_dxgi_display_forget(&dxgi->display);
+    if (dxgi->library != NULL)
+    {
+        tb_library_close(dxgi->library);
+    }
+    tb_free(dxgi);
+    device->platform_display = NULL;
 }

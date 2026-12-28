@@ -9,6 +9,7 @@
 #include "badger/array.h"
 #include "badger/assert.h"
 #include "badger/memory.h"
+#include "badger/platform.h"
 #include "badger/window.h"
 
 #include <string.h>
@@ -17,6 +18,10 @@
 #define TB_VK_FRAMES 3u
 /* Images a Vulkan swap chain may have. */
 #define TB_VK_MAX_SWAP_IMAGES 8u
+/* Formats a surface may have, in every color space. */
+#define TB_VK_MAX_SURFACE_FORMATS 128u
+/* How long what a surface offers is taken to stay so: asking may go to the compositor. */
+#define TB_VK_DISPLAY_NANOSECONDS 1000000000u
 /* What a surface's current extent is when the window decides it: Wayland's. */
 #define TB_VK_EXTENT_UNDEFINED 0xFFFFFFFFu
 
@@ -68,24 +73,62 @@ static uint32_t tb_vk_present_mode(vk_device *device, VkSurfaceKHR surface, bool
     return VK_PRESENT_MODE_FIFO_KHR;
 }
 
-/* The surface's format nearest the RHI's: the same channels, in sRGB's
- * color space, then any of eight-bit channels. */
-static tb_rhi_result tb_vk_surface_format(vk_device *device, VkSurfaceKHR surface,
-                                          tb_rhi_format wanted, VkSurfaceFormatKHR *chosen,
-                                          tb_rhi_error *error)
+/* A surface's formats; how many, up to TB_VK_MAX_SURFACE_FORMATS. */
+static uint32_t tb_vk_surface_formats(const vk_device *device, VkSurfaceKHR surface,
+                                      VkSurfaceFormatKHR *formats)
 {
-    VkSurfaceFormatKHR formats[64] = {0};
-    uint32_t count = sizeof(formats) / sizeof(formats[0]);
+    uint32_t count = TB_VK_MAX_SURFACE_FORMATS;
     const VkResult result = device->api.vkGetPhysicalDeviceSurfaceFormatsKHR(
         device->physical, surface, &count, formats);
+    return result < VK_SUCCESS ? 0u : count;
+}
+
+/* One of a surface's formats that shows HDR10, with the RHI's channels if there is
+ * one; NULL for none. */
+static const VkSurfaceFormatKHR *tb_vk_hdr10_format(const VkSurfaceFormatKHR *formats,
+                                                    uint32_t count)
+{
+    const VkSurfaceFormatKHR *found = NULL;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const bool same = formats[i].format == VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+        if (formats[i].colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT &&
+            (same || (found == NULL && formats[i].format == VK_FORMAT_A2R10G10B10_UNORM_PACK32)))
+        {
+            found = &formats[i];
+        }
+    }
+    return found;
+}
+
+/* The surface's format nearest the RHI's: the same channels, in the color space
+ * asked for; for sRGB, else any of eight-bit channels. */
+static tb_rhi_result tb_vk_surface_format(vk_device *device, VkSurfaceKHR surface,
+                                          const tb_rhi_swap_chain_desc *desc,
+                                          VkSurfaceFormatKHR *chosen, tb_rhi_error *error)
+{
+    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = {0};
+    const uint32_t count = tb_vk_surface_formats(device, surface, formats);
     /* coverage-off: only a driver that refuses a call it takes on every device tested reaches this
      */
-    if (result < VK_SUCCESS || count == 0)
+    if (count == 0)
     {
-        return tb_vk_fail(error, result, "vkGetPhysicalDeviceSurfaceFormatsKHR");
+        return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "the window's Vulkan surface has no format");
     }
     /* coverage-on */
-    const VkFormat format = tb_vk_format(wanted);
+    if (desc->color_space == TB_RHI_COLOR_SPACE_HDR10)
+    {
+        const VkSurfaceFormatKHR *const hdr10 = tb_vk_hdr10_format(formats, count);
+        if (hdr10 == NULL)
+        {
+            return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "vulkan: HDR10 cannot be shown here");
+        }
+        /* coverage-off: only a display in its HDR mode has such a format */
+        *chosen = *hdr10;
+        return TB_RHI_OK;
+        /* coverage-on */
+    }
+    const VkFormat format = tb_vk_format(desc->format);
     *chosen = formats[0];
     for (uint32_t i = 0; i < count; i++)
     {
@@ -106,6 +149,63 @@ static tb_rhi_result tb_vk_surface_format(vk_device *device, VkSurfaceKHR surfac
         }
     }
     return TB_RHI_OK;
+}
+
+/* Whether a window's surface offers HDR10: its chain's, since a compositor may take
+ * a second surface for the window's new one; or one made to ask, where it has none. */
+static bool tb_vk_offers_hdr10(vk_device *device, struct tb_window *window)
+{
+    VkSurfaceFormatKHR formats[TB_VK_MAX_SURFACE_FORMATS] = {0};
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
+    VkSurfaceKHR own = VK_NULL_HANDLE;
+    bool offers = false;
+
+    tb_mutex_lock(&device->queue_lock);
+    for (const vk_chain *chain = device->chains; chain != NULL; chain = chain->next)
+    {
+        surface = chain->window == window ? chain->surface : surface;
+    }
+    tb_mutex_unlock(&device->queue_lock);
+    if (surface == VK_NULL_HANDLE)
+    {
+        if (tb_vk_platform_surface(device, window, &own, NULL) != TB_RHI_OK)
+        {
+            return false;
+        }
+        surface = own;
+    }
+    offers = tb_vk_hdr10_format(formats, tb_vk_surface_formats(device, surface, formats)) != NULL;
+    if (own != VK_NULL_HANDLE)
+    {
+        device->api.vkDestroySurfaceKHR(device->instance, own, NULL);
+    }
+    return offers;
+}
+
+void tb_vk_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
+{
+    vk_device *const device = state;
+    const uint64_t now = tb_platform_clock_nanoseconds();
+    tb_rhi_display told = {0};
+
+    *display = (tb_rhi_display){0};
+    if (!device->surfaces || !device->swapchains)
+    {
+        return;
+    }
+    /* Windows' drivers may offer HDR10 whatever mode the display is in. */
+    if (tb_vk_platform_display(device, window, &told) && !told.hdr)
+    {
+        return;
+    }
+    if (window != device->display_window || now - device->display_asked > TB_VK_DISPLAY_NANOSECONDS)
+    {
+        device->display_hdr10 = tb_vk_offers_hdr10(device, window);
+        device->display_window = window;
+        device->display_asked = now;
+    }
+    told.hdr = device->display_hdr10;
+    *display = told.hdr ? told : (tb_rhi_display){0};
 }
 
 /* Make the Vulkan swap chain for the surface's size, or the window's where
@@ -371,7 +471,7 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
     /* coverage-on */
     if (made == TB_RHI_OK)
     {
-        made = tb_vk_surface_format(device, chain->surface, desc->format, &chain->format, error);
+        made = tb_vk_surface_format(device, chain->surface, desc, &chain->format, error);
     }
     if (made == TB_RHI_OK)
     {

@@ -1,6 +1,6 @@
 /* What the display a window is on can show, from DXGI, and how bright Windows
  * draws white on it, from the display configuration. */
-#include "d3d12_internal.h"
+#include "dxgi_display.h"
 
 #include "badger/memory.h"
 #include "badger/window.h"
@@ -11,11 +11,11 @@
  * run on may have none */
 
 /* Nits to a thousand of DISPLAYCONFIG_SDR_WHITE_LEVEL's units. */
-#define TB_D3D12_NITS_PER_WHITE_LEVEL (80.0f / 1000.0f)
+#define TB_DXGI_NITS_PER_WHITE_LEVEL (80.0f / 1000.0f)
 
 /* The path of a display by the name GDI gives it; false for none. */
-static bool tb_d3d12_display_path(const WCHAR *name, const DISPLAYCONFIG_PATH_INFO *paths,
-                                  UINT32 count, DISPLAYCONFIG_PATH_INFO *found)
+static bool tb_dxgi_display_path(const WCHAR *name, const DISPLAYCONFIG_PATH_INFO *paths,
+                                 UINT32 count, DISPLAYCONFIG_PATH_INFO *found)
 {
     for (UINT32 index = 0; index < count; index++)
     {
@@ -36,7 +36,7 @@ static bool tb_d3d12_display_path(const WCHAR *name, const DISPLAYCONFIG_PATH_IN
 
 /* How many nits Windows shows a white of SDR at on a display in its HDR mode,
  * which its owner sets; 0 where it does not say. */
-static float tb_d3d12_sdr_white(const WCHAR *name)
+static float tb_dxgi_sdr_white(const WCHAR *name)
 {
     DISPLAYCONFIG_SDR_WHITE_LEVEL level = {0};
     DISPLAYCONFIG_PATH_INFO found = {0};
@@ -56,7 +56,7 @@ static float tb_d3d12_sdr_white(const WCHAR *name)
     modes = tb_calloc(mode_count, sizeof(*modes));
     if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths, &mode_count, modes, NULL) ==
             ERROR_SUCCESS &&
-        tb_d3d12_display_path(name, paths, path_count, &found))
+        tb_dxgi_display_path(name, paths, path_count, &found))
     {
         level.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL;
         level.header.size = sizeof(level);
@@ -64,7 +64,7 @@ static float tb_d3d12_sdr_white(const WCHAR *name)
         level.header.id = found.targetInfo.id;
         if (DisplayConfigGetDeviceInfo(&level.header) == ERROR_SUCCESS)
         {
-            nits = (float)level.SDRWhiteLevel * TB_D3D12_NITS_PER_WHITE_LEVEL;
+            nits = (float)level.SDRWhiteLevel * TB_DXGI_NITS_PER_WHITE_LEVEL;
         }
     }
     tb_free(modes);
@@ -73,7 +73,7 @@ static float tb_d3d12_sdr_white(const WCHAR *name)
 }
 
 /* Read the output of a monitor, if this is it. */
-static bool tb_d3d12_read_output(IDXGIOutput *output, HMONITOR monitor, tb_rhi_display *display)
+static bool tb_dxgi_read_output(IDXGIOutput *output, HMONITOR monitor, tb_rhi_display *display)
 {
     IDXGIOutput6 *output6 = NULL;
     DXGI_OUTPUT_DESC1 desc = {0};
@@ -88,7 +88,7 @@ static bool tb_d3d12_read_output(IDXGIOutput *output, HMONITOR monitor, tb_rhi_d
         found = true;
         display->hdr = desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
         display->peak = display->hdr ? desc.MaxLuminance : 0.0f;
-        display->sdr_white = display->hdr ? tb_d3d12_sdr_white(desc.DeviceName) : 0.0f;
+        display->sdr_white = display->hdr ? tb_dxgi_sdr_white(desc.DeviceName) : 0.0f;
     }
     (void)IDXGIOutput6_Release(output6);
     return found;
@@ -96,7 +96,7 @@ static bool tb_d3d12_read_output(IDXGIOutput *output, HMONITOR monitor, tb_rhi_d
 
 /* Look for a monitor among every adapter's outputs: on a laptop with two GPUs,
  * the display may be the other's. */
-static void tb_d3d12_find_display(IDXGIFactory6 *factory, HMONITOR monitor, tb_rhi_display *display)
+static void tb_dxgi_find_display(IDXGIFactory6 *factory, HMONITOR monitor, tb_rhi_display *display)
 {
     IDXGIAdapter1 *adapter = NULL;
     bool found = false;
@@ -108,16 +108,16 @@ static void tb_d3d12_find_display(IDXGIFactory6 *factory, HMONITOR monitor, tb_r
         for (UINT index = 0;
              !found && SUCCEEDED(IDXGIAdapter1_EnumOutputs(adapter, index, &output)); index++)
         {
-            found = tb_d3d12_read_output(output, monitor, display);
+            found = tb_dxgi_read_output(output, monitor, display);
             (void)IDXGIOutput_Release(output);
         }
         (void)IDXGIAdapter1_Release(adapter);
     }
 }
 
-void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
+void tb_dxgi_display_of(tb_dxgi_display *asked, tb_dxgi_create_factory create_factory,
+                        struct tb_window *window, tb_rhi_display *display)
 {
-    tb_d3d12_device *const device = state;
     tb_window_native native = {0};
     HMONITOR monitor = NULL;
 
@@ -129,37 +129,32 @@ void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *
     }
     monitor = MonitorFromWindow((HWND)native.window, MONITOR_DEFAULTTONEAREST);
     /* A factory goes stale when a display comes, goes or changes its mode. */
-    if (device->display_factory != NULL && !IDXGIFactory6_IsCurrent(device->display_factory))
+    if (asked->factory != NULL && !IDXGIFactory6_IsCurrent(asked->factory))
     {
-        (void)IDXGIFactory6_Release(device->display_factory);
-        device->display_factory = NULL;
+        tb_dxgi_display_forget(asked);
     }
-    if (device->display_factory == NULL)
+    if (asked->factory == NULL &&
+        FAILED(create_factory(0, &IID_IDXGIFactory6, (void **)&asked->factory)))
     {
-        if (FAILED(
-                device->create_factory(0, &IID_IDXGIFactory6, (void **)&device->display_factory)))
-        {
-            device->display_factory = NULL;
-            return;
-        }
-        device->display_monitor = NULL;
+        asked->factory = NULL;
+        return;
     }
-    if (monitor != device->display_monitor)
+    if (monitor != asked->monitor)
     {
-        device->display = (tb_rhi_display){0};
-        tb_d3d12_find_display(device->display_factory, monitor, &device->display);
-        device->display_monitor = monitor;
+        asked->found = (tb_rhi_display){0};
+        tb_dxgi_find_display(asked->factory, monitor, &asked->found);
+        asked->monitor = monitor;
     }
-    *display = device->display;
+    *display = asked->found;
 }
 
 /* coverage-on */
 
-void tb_d3d12_forget_display(tb_d3d12_device *device)
+void tb_dxgi_display_forget(tb_dxgi_display *asked)
 {
-    if (device->display_factory != NULL)
+    if (asked->factory != NULL)
     {
-        (void)IDXGIFactory6_Release(device->display_factory);
-        device->display_factory = NULL;
+        (void)IDXGIFactory6_Release(asked->factory);
     }
+    *asked = (tb_dxgi_display){0};
 }

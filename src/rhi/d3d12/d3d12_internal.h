@@ -7,6 +7,7 @@
 #define TB_RHI_D3D12_INTERNAL_H
 
 #include "../rhi_backend.h"
+#include "../win32/dxgi_display.h"
 
 #include "badger/library.h"
 #include "badger/thread.h"
@@ -32,7 +33,6 @@ typedef HRESULT(WINAPI *tb_d3d12_create_device)(IUnknown *, D3D_FEATURE_LEVEL, R
 typedef HRESULT(WINAPI *tb_d3d12_get_debug_interface)(REFIID, void **);
 typedef HRESULT(WINAPI *tb_d3d12_serialize_root_signature)(
     const D3D12_VERSIONED_ROOT_SIGNATURE_DESC *, ID3DBlob **, ID3DBlob **);
-typedef HRESULT(WINAPI *tb_dxgi_create_factory)(UINT, REFIID, void **);
 
 typedef struct tb_d3d12_list tb_d3d12_list;
 typedef struct tb_d3d12_chain tb_d3d12_chain;
@@ -77,10 +77,8 @@ typedef struct tb_d3d12_device
     size_t idle_capacity;
     tb_mutex messages_lock; /* one drain of validation messages at a time */
 
-    tb_d3d12_chain *chains;         /* the swap chains alive, each pointing at the next */
-    IDXGIFactory6 *display_factory; /* what is asked of displays; NULL until asked */
-    HMONITOR display_monitor;       /* the one `display` tells of */
-    tb_rhi_display display;
+    tb_d3d12_chain *chains; /* the swap chains alive, each pointing at the next */
+    tb_dxgi_display display;
     tb_rhi_swap_chain_hook hook; /* what stands in front of them; attach NULL for none */
 } tb_d3d12_device;
 
@@ -178,8 +176,6 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
 void tb_d3d12_pipeline_destroy(void *state, void *object);
 
 /* What the display a window is on can show, in d3d12_display.c. */
-void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *display);
-void tb_d3d12_forget_display(tb_d3d12_device *device);
 
 tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,

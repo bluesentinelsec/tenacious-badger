@@ -266,6 +266,12 @@ static tb_rhi_result tb_vk_create_instance(vk_device *device, bool validation, t
             enabled[enabled_count++] = surface[i];
         }
     }
+    /* Without it a surface offers sRGB alone. */
+    if (device->surfaces &&
+        tb_vk_has_extension(extensions, available, "VK_EXT_swapchain_colorspace"))
+    {
+        enabled[enabled_count++] = "VK_EXT_swapchain_colorspace";
+    }
     const bool layer = validation && tb_vk_has_layer(device, tb_vk_validation_layer);
     device->debug_utils =
         validation && tb_vk_has_extension(extensions, available, "VK_EXT_debug_utils");
@@ -921,6 +927,7 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
 static void tb_vk_device_destroy(void *state)
 {
     vk_device *const device = state;
+    tb_vk_platform_forget_display(device);
     if (device->device != NULL)
     {
         (void)device->api.vkDeviceWaitIdle(device->device);
@@ -1372,6 +1379,7 @@ const tb_rhi_backend_table tb_rhi_vulkan_backend = {
     .graphics_pipeline_create = tb_vk_graphics_pipeline_create,
     .compute_pipeline_create = tb_vk_compute_pipeline_create,
     .pipeline_destroy = tb_vk_pipeline_destroy,
+    .display_of = tb_vk_display_of,
     .swap_chain_create = tb_vk_swap_chain_create,
     .swap_chain_destroy = tb_vk_swap_chain_destroy,
     .swap_chain_current = tb_vk_swap_chain_current,

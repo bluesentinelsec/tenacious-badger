@@ -94,6 +94,12 @@ typedef struct vk_device
     bool lost;
     vk_chain *chains; /* Live swap chains, guarded by queue_lock. */
 
+    /* What was last found of a window's display, asked again after a while. */
+    const struct tb_window *display_window;
+    uint64_t display_asked;
+    bool display_hdr10;
+    void *platform_display; /* the platform's, to ask by */
+
     VkDescriptorSetLayout heap_layout;
     VkDescriptorSetLayout constant_layout;
     VkPipelineLayout layout;
@@ -246,6 +252,7 @@ tb_rhi_result tb_vk_copy_resources(vk_device *old, vk_device *fresh,
 tb_rhi_result tb_vk_device_copy(void *old, void *fresh, const tb_rhi_device_copy *copies,
                                 size_t count, tb_rhi_error *error);
 
+void tb_vk_display_of(void *state, struct tb_window *window, tb_rhi_display *display);
 tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
                                       const tb_rhi_swap_chain_desc *desc, void **chain,
                                       tb_rhi_swap_chain_images *images, tb_rhi_error *error);

@@ -1,5 +1,6 @@
-/* High dynamic range output on D3D12, on WARP, which is told that its display is
- * in such a mode: what is drawn is the same as in standard range up to the
+/* High dynamic range output on D3D12, on WARP, and on Vulkan, on the GPU, each told
+ * that its display is in such a mode; a case is skipped where the system then shows
+ * none: what is drawn is the same as in standard range up to the
  * interface's white, and the scene alone goes on past it, to the peak. */
 #include "badger/canvas.h"
 #include "badger/renderer.h"
@@ -41,10 +42,11 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
     (void)text;
     (void)text_length;
     (void)context;
-    /* Each case clears one texture to several colors; and a system that shows no
-     * HDR10 skips the case. */
+    /* Each case clears one texture to several colors; and a system without the
+     * backend, or that shows no HDR10, skips the case. */
     if (record->level >= TB_LOG_WARNING &&
         tb_str_find(record->message, 0, record->length, "clear values") == TB_STR_NOT_FOUND &&
+        tb_str_find(record->message, 0, record->length, "is unavailable") == TB_STR_NOT_FOUND &&
         tb_str_find(record->message, 0, record->length, "no high dynamic range") ==
             TB_STR_NOT_FOUND)
     {
@@ -93,7 +95,16 @@ static void take_device(void)
     opened.renderer->device->table = &opened.table;
 }
 
-static void open_screen(void)
+static tb_rhi_device_options device_options(tb_rhi_backend backend)
+{
+    return (tb_rhi_device_options){.backend = backend,
+                                   .adapter = backend == TB_RHI_BACKEND_VULKAN
+                                                  ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
+                                                  : TB_RHI_ADAPTER_SOFTWARE,
+                                   .validation = true};
+}
+
+static void open_screen(tb_rhi_backend backend)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
@@ -115,8 +126,7 @@ static void open_screen(void)
     options.shader_library_only = true;
     options.window = opened.window;
     options.log = opened.log;
-    options.device = (tb_rhi_device_options){
-        .backend = TB_RHI_BACKEND_D3D12, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+    options.device = device_options(backend);
     if (tb_renderer_create(&options, &opened.renderer, &error) != TB_RHI_OK ||
         !opened.renderer->deferred)
     {
@@ -166,12 +176,12 @@ static void draw(bool hdr, float light, float interface_gray, float white, int *
 
 /* Half of white and less is the same in both ranges, and so is the interface up
  * to its white. */
-TB_TEST(hdr_output_d3d12, both_ranges_agree_up_to_half_of_white)
+static void both_ranges_agree_up_to_half_of_white(tb_rhi_backend backend)
 {
     static const float lights[] = {0.02f, 0.1f, 0.3f, 0.55f};
     static const float grays[] = {0.0f, 0.2f, 0.6f, 1.0f};
 
-    open_screen();
+    open_screen(backend);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(lights); index++)
     {
         int standard_scene = 0;
@@ -190,12 +200,12 @@ TB_TEST(hdr_output_d3d12, both_ranges_agree_up_to_half_of_white)
 
 /* A light far past white reaches the peak, where the interface's white stays a
  * fifth of it: sRGB's 0.485 where the peak is 1. */
-TB_TEST(hdr_output_d3d12, the_scene_goes_past_the_interfaces_white)
+static void the_scene_goes_past_the_interfaces_white(tb_rhi_backend backend)
 {
     int scene = 0;
     int interface = 0;
 
-    open_screen();
+    open_screen(backend);
     draw(true, 100.0f, 1.0f, PEAK, &scene, &interface);
     TB_TEST_EXPECT_FLOAT_NEAR(scene, 255.0, ROUNDING);
     TB_TEST_EXPECT_FLOAT_NEAR(interface, 124.0, ROUNDING);
@@ -203,15 +213,14 @@ TB_TEST(hdr_output_d3d12, the_scene_goes_past_the_interfaces_white)
 }
 
 /* It goes on after a move to another device, whose pipelines are its own. */
-TB_TEST(hdr_output_d3d12, it_goes_on_after_a_switch_of_device)
+static void it_goes_on_after_a_switch_of_device(tb_rhi_backend backend)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const tb_rhi_device_options options = {
-        .backend = TB_RHI_BACKEND_D3D12, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
+    const tb_rhi_device_options options = device_options(backend);
     int scene = 0;
     int interface = 0;
 
-    open_screen();
+    open_screen(backend);
     draw(true, 100.0f, 1.0f, WHITE, &scene, &interface);
     TB_TEST_REQUIRE_UINT(tb_renderer_switch_device(opened.renderer, &options, opened.vfs, &error),
                          ==, TB_RHI_OK);
@@ -224,16 +233,56 @@ TB_TEST(hdr_output_d3d12, it_goes_on_after_a_switch_of_device)
 }
 
 /* A display's own answer, whatever it is, agrees with itself. */
-TB_TEST(hdr_output_d3d12, a_display_is_asked)
+static void a_display_is_asked(tb_rhi_backend backend)
 {
     tb_rhi_display first = {0};
     tb_rhi_display second = {0};
 
-    open_screen();
+    open_screen(backend);
     opened.table.display_of = opened.own->display_of;
     TB_TEST_EXPECT(tb_rhi_display_of(opened.renderer->device, opened.window, &first));
     TB_TEST_EXPECT(tb_rhi_display_of(opened.renderer->device, opened.window, &second));
     TB_TEST_EXPECT(first.hdr == second.hdr);
     TB_TEST_EXPECT(first.hdr || first.peak == 0.0f);
     close_screen();
+}
+
+TB_TEST(hdr_output_d3d12, both_ranges_agree_up_to_half_of_white)
+{
+    both_ranges_agree_up_to_half_of_white(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_vulkan, both_ranges_agree_up_to_half_of_white)
+{
+    both_ranges_agree_up_to_half_of_white(TB_RHI_BACKEND_VULKAN);
+}
+
+TB_TEST(hdr_output_d3d12, the_scene_goes_past_the_interfaces_white)
+{
+    the_scene_goes_past_the_interfaces_white(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_vulkan, the_scene_goes_past_the_interfaces_white)
+{
+    the_scene_goes_past_the_interfaces_white(TB_RHI_BACKEND_VULKAN);
+}
+
+TB_TEST(hdr_output_d3d12, it_goes_on_after_a_switch_of_device)
+{
+    it_goes_on_after_a_switch_of_device(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_vulkan, it_goes_on_after_a_switch_of_device)
+{
+    it_goes_on_after_a_switch_of_device(TB_RHI_BACKEND_VULKAN);
+}
+
+TB_TEST(hdr_output_d3d12, a_display_is_asked)
+{
+    a_display_is_asked(TB_RHI_BACKEND_D3D12);
+}
+
+TB_TEST(hdr_output_vulkan, a_display_is_asked)
+{
+    a_display_is_asked(TB_RHI_BACKEND_VULKAN);
 }

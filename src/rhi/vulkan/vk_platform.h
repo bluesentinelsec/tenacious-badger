@@ -30,4 +30,12 @@ size_t tb_vk_platform_surface_extensions(const char **names, size_t capacity);
 tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *window,
                                      VkSurfaceKHR *surface, tb_rhi_error *error);
 
+/* What the system says of the display a window is on, where it says more than the
+ * window's surface does. False where it says nothing: a surface that offers HDR10 is
+ * then taken to be shown so, and `display` is as it was. */
+bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_display *display);
+
+/* Release what tb_vk_platform_display() kept in the device. */
+void tb_vk_platform_forget_display(vk_device *device);
+
 #endif

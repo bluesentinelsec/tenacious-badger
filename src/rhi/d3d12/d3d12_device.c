@@ -457,7 +457,7 @@ static void tb_d3d12_device_destroy(void *state)
 
     tb_d3d12_release_lists(device);
     tb_d3d12_drain_messages(device);
-    tb_d3d12_forget_display(device);
+    tb_dxgi_display_forget(&device->display);
     TB_D3D12_RELEASE(device->root, ID3D12RootSignature_Release)
     TB_D3D12_RELEASE(device->samplers, ID3D12DescriptorHeap_Release)
     TB_D3D12_RELEASE(device->resources, ID3D12DescriptorHeap_Release)
@@ -558,6 +558,13 @@ static const tb_rhi_native_table tb_d3d12_native = {.device = tb_d3d12_native_de
                                                     .list_begin = tb_d3d12_native_list,
                                                     .list_end = tb_d3d12_native_list_end,
                                                     .hook_swap_chains = tb_d3d12_hook_swap_chains};
+
+static void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
+{
+    tb_d3d12_device *const device = state;
+
+    tb_dxgi_display_of(&device->display, device->create_factory, window, display);
+}
 
 const tb_rhi_backend_table tb_rhi_d3d12_backend = {
     .backend = TB_RHI_BACKEND_D3D12,
