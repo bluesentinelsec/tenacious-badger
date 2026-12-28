@@ -521,7 +521,7 @@ The compiler reads HLSL into a form of its own and writes what each backend take
 | Vulkan | SPIR-V | the driver |
 | OpenGL | GLSL | the driver |
 | Metal | Metal Shading Language | the OS |
-| Software | the compiler's own form | the software renderer, on the CPU |
+| Software | C, built into the engine (decision 0053) | the compiler the engine is built with |
 
 DXC is the only compiler that writes DXIL, so D3D12 goes through it and gets each new shader model as Microsoft ships it. DXC is not part of Windows, and the engine does not ship it. It loads DXC from the game's directory, then from the Windows SDK's redistributable directory, so development builds hot-reload shaders on D3D12; shipped shaders are compiled at build time, so D3D12 needs no DXC on players' machines. A shader made at run time where DXC is missing is unavailable on D3D12, and the engine falls back to another backend. SPIR-V, GLSL and Metal are written by our compiler, so compiling at run time needs no SDK on Linux, the Steam Deck or macOS.
 

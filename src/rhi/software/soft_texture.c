@@ -17,28 +17,6 @@ typedef struct raw_texels
     tb_lanes word[TEXEL_WORDS];
 } raw_texels;
 
-static uint32_t texel_bytes(tb_rhi_format format)
-{
-    switch (format)
-    {
-    case TB_RHI_FORMAT_R8_UNORM:
-        return 1;
-    case TB_RHI_FORMAT_R8G8_UNORM:
-    case TB_RHI_FORMAT_R16_FLOAT:
-    case TB_RHI_FORMAT_R16_UINT:
-        return 2;
-    case TB_RHI_FORMAT_R16G16B16A16_FLOAT:
-    case TB_RHI_FORMAT_R32G32_FLOAT:
-        return 8;
-    case TB_RHI_FORMAT_R32G32B32_FLOAT:
-        return 12;
-    case TB_RHI_FORMAT_R32G32B32A32_FLOAT:
-        return 16;
-    default:
-        return 4;
-    }
-}
-
 static bool is_srgb(tb_rhi_format format)
 {
     return format == TB_RHI_FORMAT_R8G8B8A8_SRGB || format == TB_RHI_FORMAT_B8G8R8A8_SRGB;
@@ -202,6 +180,7 @@ static tb_lanes4 decode(tb_rhi_format format, const raw_texels *raw)
     case TB_RHI_FORMAT_R16_UINT:
     case TB_RHI_FORMAT_R32_UINT:
     case TB_RHI_FORMAT_UNKNOWN:
+    case TB_RHI_FORMAT_COUNT:
     default:
         break;
     }
@@ -337,7 +316,7 @@ static tb_lanes4 read_beside(tb_rhi_format format, const tb_rhi_sampler_desc *sa
 {
     const uint32_t inside = read_lanes(sampler, from, x, y);
     const raw_texels raw =
-        gather(from, texel_bytes(format), within(sampler->address_u, x, from->last_x),
+        gather(from, tb_rhi_format_size(format), within(sampler->address_u, x, from->last_x),
                within(sampler->address_v, y, from->last_y), inside);
     tb_lanes4 texel = decode(format, &raw);
 
@@ -545,7 +524,8 @@ tb_lanes4 tb_soft_texel(const tb_soft_resource *texture, tb_lanes x, tb_lanes y,
     const tb_lanes outside =
         tb_lanes_or(tb_lanes_lt_u(chosen.last_x, x), tb_lanes_lt_u(chosen.last_y, y));
     const tb_lanes inside = tb_lanes_and(there, tb_lanes_not(outside));
-    const raw_texels raw = gather(&chosen, texel_bytes(of->format), x, y, tb_lanes_set(inside));
+    const raw_texels raw =
+        gather(&chosen, tb_rhi_format_size(of->format), x, y, tb_lanes_set(inside));
     tb_lanes4 texel = decode(of->format, &raw);
 
     if (is_srgb(of->format))
