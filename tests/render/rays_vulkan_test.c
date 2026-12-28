@@ -28,6 +28,11 @@ TB_TEST(renderer_rays_vulkan, reflect_and_bounce_what_the_camera_does_not_see)
     ray_effects_reflect_and_bounce_what_the_camera_does_not_see(TB_RHI_BACKEND_VULKAN);
 }
 
+TB_TEST(renderer_rays_vulkan, share_rays_of_soft_light)
+{
+    ray_effects_share_rays_of_soft_light(TB_RHI_BACKEND_VULKAN);
+}
+
 TB_TEST(renderer_rays_vulkan, reflect_and_shadow_what_is_seen_through)
 {
     ray_effects_reflect_and_shadow_what_is_seen_through(TB_RHI_BACKEND_VULKAN);

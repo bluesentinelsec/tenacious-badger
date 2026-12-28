@@ -440,6 +440,10 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
     engine->graphics.ray_traced_bounce =
         tb_engine_boolean(settings, "graphics.ray_traced_bounce",
                           "Hybrid lighting traces the light that bounces between surfaces.", true);
+    engine->graphics.ray_spacing = tb_engine_integer(
+        settings, "graphics.ray_spacing",
+        "Pixels a side that share a ray of bounced light and of the lesser lights' shadows.", 1, 1,
+        2);
     engine->graphics.anti_aliasing = TB_ENGINE_CHOICE(
         settings, "graphics.anti_aliasing", "How edges are smoothed when nothing upscales.",
         tb_engine_anti_aliasing, TB_ENGINE_ANTI_ALIASING_TAA);

@@ -1,5 +1,5 @@
 // The effects of the ray-traced lighting modes, a ray or a few for each
-// pixel, which the denoisers then smooth over time and space:
+// pixel, or for each cell of Ray.Spacing pixels a side, which the denoisers then smooth over time and space:
 //
 // - ShadowsCS: how much of each light with a channel reaches the pixel, by
 //   one ray to a point of the light, so that shadows soften with distance.
@@ -49,7 +49,7 @@ void ShadowsCS(uint3 thread : SV_DispatchThreadID)
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     float4 visible = float4(1, 1, 1, 1);
     if (!pixel.Any)
     {
@@ -94,7 +94,7 @@ void LightsCS(uint3 thread : SV_DispatchThreadID)
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
     ByteAddressBuffer lights = ResourceDescriptorHeap[Lighting.Lights.x];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     output[thread.xy] = float4(1, 1, 1, 1);
     if (!pixel.Any)
     {
@@ -102,8 +102,8 @@ void LightsCS(uint3 thread : SV_DispatchThreadID)
     }
     Texture2D<float4> base_map = ResourceDescriptorHeap[Ray.BaseColor];
     Texture2D<float4> surface_map = ResourceDescriptorHeap[Ray.Surface];
-    const float3 base = base_map.Load(int3(thread.xy, 0)).rgb;
-    const float metallic = surface_map.Load(int3(thread.xy, 0)).r;
+    const float3 base = base_map.Load(int3(PixelOf(int2(thread.xy)), 0)).rgb;
+    const float metallic = surface_map.Load(int3(PixelOf(int2(thread.xy)), 0)).r;
     const float3 diffuse = base * (1.0 - metallic);
     const float3 specular = lerp(float3(0.04, 0.04, 0.04), base, metallic);
     const float3 view = ViewFrom(pixel.World);
@@ -172,7 +172,7 @@ void ReflectionsCS(uint3 thread : SV_DispatchThreadID)
         return;
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     if (!pixel.Any || pixel.Roughness >= RAY_ROUGHEST)
     {
         output[thread.xy] = float4(0, 0, 0, 0);
@@ -199,7 +199,7 @@ void BounceCS(uint3 thread : SV_DispatchThreadID)
         return;
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     if (!pixel.Any)
     {
         output[thread.xy] = float4(0, 0, 0, 0);
@@ -318,7 +318,7 @@ void PathReflectionsCS(uint3 thread : SV_DispatchThreadID)
         return;
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     if (!pixel.Any)
     {
         output[thread.xy] = float4(0, 0, 0, 0);
@@ -337,7 +337,7 @@ void PathBounceCS(uint3 thread : SV_DispatchThreadID)
         return;
     }
     RWTexture2D<float4> output = ResourceDescriptorHeap[Ray.Output];
-    const Pixel pixel = ReadPixel(int2(thread.xy));
+    const Pixel pixel = ReadPixel(PixelOf(int2(thread.xy)));
     if (!pixel.Any)
     {
         output[thread.xy] = float4(0, 0, 0, 0);

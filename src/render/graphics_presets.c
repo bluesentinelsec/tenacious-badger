@@ -6,6 +6,13 @@
 #include <math.h>
 #include <stdbool.h>
 
+/* The choices of `graphics.lighting` a preset makes. */
+enum
+{
+    TB_PRESET_LIGHTING_RASTER,
+    TB_PRESET_LIGHTING_HYBRID
+};
+
 /* Every group at one level. */
 #define TB_PRESET_ALL(level)                                                                       \
     {level, level, level, level, level, level, level, level, level, level, level}
@@ -43,7 +50,9 @@ static const tb_graphics_preset tb_preset_table[TB_GRAPHICS_PRESET_COUNT] = {
      .frame_rate = 30,
      .upscaler_mode = TB_UPSCALER_MODE_NATIVE,
      .lowest_render_scale = 0.65,
-     .quality = TB_PRESET_ALL(TB_GRAPHICS_QUALITY_HIGH)},
+     .quality = TB_PRESET_ALL(TB_GRAPHICS_QUALITY_HIGH),
+     .ray_tracing = true,
+     .ray_spacing = 2},
 };
 
 const tb_graphics_preset *tb_graphics_presets(size_t *count)
@@ -101,6 +110,11 @@ void tb_graphics_preset_values(const tb_graphics_preset *preset, const tb_engine
     /* 2x at low to 16x at ultra, as the overall quality sets it. */
     others[4] =
         (tb_graphics_preset_value){engine->graphics.anisotropic_filtering, (double)textures + 1.0};
+    others[5] = (tb_graphics_preset_value){
+        engine->graphics.lighting,
+        (double)(preset->ray_tracing ? TB_PRESET_LIGHTING_HYBRID : TB_PRESET_LIGHTING_RASTER)};
+    others[6] = (tb_graphics_preset_value){
+        engine->graphics.ray_spacing, preset->ray_spacing == 0 ? 1.0 : (double)preset->ray_spacing};
 }
 
 void tb_graphics_preset_apply(const tb_graphics_preset *preset, const tb_engine_settings *engine,

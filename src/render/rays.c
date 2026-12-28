@@ -23,6 +23,10 @@
 /* The least scratch memory made, and the fewest instances made room for. */
 #define TB_RAY_MIN_SCRATCH ((uint64_t)1024 * 1024)
 #define TB_RAY_MIN_INSTANCES 256u
+/* Frames between two builds of a bent mesh's structure, which is moved in the others:
+ * that takes a fraction of the time, and rays find their way through it more slowly the
+ * farther its triangles are from where they were built. */
+#define TB_RAY_BUILD_EVERY 64u
 
 /* What the rays' passes read by index, as the shaders' RayIndices. */
 typedef struct tb_ray_indices
@@ -37,8 +41,9 @@ typedef struct tb_ray_indices
     uint32_t input;
     uint32_t history;
     uint32_t output;
-    uint32_t signal; /* a tb_ray_effect */
-    uint32_t step;   /* pixels between the filter's taps */
+    uint32_t signal;  /* a tb_ray_effect */
+    uint32_t step;    /* cells between the filter's taps */
+    uint32_t spacing; /* pixels a side of a cell */
 } tb_ray_indices;
 
 /* The frame's, as the shaders' RayConstants. */
@@ -51,7 +56,8 @@ typedef struct tb_ray_constants
     tb_vec4 cone;
 } tb_ray_constants;
 
-/* How many times each effect is filtered, by twice the distance each. */
+/* How many times each effect is filtered, by twice the distance each; one of two
+ * pixels a cell once less, which reaches as far. */
 static const uint32_t tb_ray_filters[TB_RAY_EFFECT_COUNT] = {
     [TB_RAY_SHADOWS] = 3u, [TB_RAY_REFLECTIONS] = 3u, [TB_RAY_BOUNCE] = 5u, [TB_RAY_LIGHTS] = 3u};
 
@@ -75,7 +81,8 @@ static tb_rhi_result tb_rays_make_pipelines(tb_renderer *renderer, tb_rhi_error 
         [TB_RAY_PIPELINE_PATH_BOUNCE] = {"/Engine/Private/RayEffects.hlsl", "PathBounceCS"},
         [TB_RAY_PIPELINE_GEOMETRY] = {"/Engine/Private/RayGeometry.hlsl", "MainCS"},
         [TB_RAY_PIPELINE_ACCUMULATE] = {"/Engine/Private/Denoise.hlsl", "AccumulateCS"},
-        [TB_RAY_PIPELINE_FILTER] = {"/Engine/Private/Denoise.hlsl", "FilterCS"}};
+        [TB_RAY_PIPELINE_FILTER] = {"/Engine/Private/Denoise.hlsl", "FilterCS"},
+        [TB_RAY_PIPELINE_UPSAMPLE] = {"/Engine/Private/Denoise.hlsl", "UpsampleCS"}};
     tb_rhi_result result = TB_RHI_OK;
 
     for (size_t index = 0; index < TB_RAY_PIPELINE_COUNT && result == TB_RHI_OK; index++)
@@ -154,7 +161,10 @@ static void tb_rays_destroy_histories(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
 
-    tb_rays_destroy_history(renderer, &rays->geometry);
+    for (size_t grid = 0; grid < TB_RAY_GRIDS; grid++)
+    {
+        tb_rays_destroy_history(renderer, &rays->geometry[grid]);
+    }
     for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
         tb_rays_destroy_history(renderer, &rays->signals[effect]);
@@ -284,14 +294,16 @@ static tb_rhi_acceleration tb_rays_make_bottom(tb_renderer *renderer,
         tb_fatal("renderer: no memory for a mesh's acceleration structure: %s", error.message);
     }
     tb_rhi_acceleration_sizes(renderer->device, &desc, &sizes);
-    *scratch = (sizes.build_scratch + TB_RHI_RAY_SCRATCH_ALIGNMENT - 1u) &
-               ~(uint64_t)(TB_RHI_RAY_SCRATCH_ALIGNMENT - 1u);
+    const uint64_t most =
+        sizes.build_scratch > sizes.update_scratch ? sizes.build_scratch : sizes.update_scratch;
+    *scratch =
+        (most + TB_RHI_RAY_SCRATCH_ALIGNMENT - 1u) & ~(uint64_t)(TB_RHI_RAY_SCRATCH_ALIGNMENT - 1u);
     return made;
 }
 
-/* Have the frame build a bottom structure, with scratch of its own. */
+/* Have the frame build a bottom structure, or update it, with scratch of its own. */
 static void tb_rays_add_build(tb_rays *rays, tb_rhi_acceleration target,
-                              const tb_rhi_ray_geometry *geometry, uint64_t scratch)
+                              const tb_rhi_ray_geometry *geometry, uint64_t scratch, bool update)
 {
     if (rays->build_count == rays->build_capacity)
     {
@@ -300,8 +312,11 @@ static void tb_rays_add_build(tb_rays *rays, tb_rhi_acceleration target,
         rays->geometries =
             tb_realloc_array(rays->geometries, rays->build_capacity, sizeof(*rays->geometries));
     }
-    rays->builds[rays->build_count] = (tb_rhi_acceleration_build){
-        .target = target, .geometry_count = 1, .scratch_offset = rays->build_scratch};
+    rays->builds[rays->build_count] =
+        (tb_rhi_acceleration_build){.target = target,
+                                    .geometry_count = 1,
+                                    .scratch_offset = rays->build_scratch,
+                                    .update = update};
     rays->geometries[rays->build_count] = *geometry;
     rays->build_scratch += scratch;
     rays->build_count++;
@@ -319,18 +334,21 @@ static tb_rhi_acceleration tb_rays_still(tb_renderer *renderer, const tb_mesh *m
     }
     if (!kept->built)
     {
-        tb_rays_add_build(&renderer->rays, kept->structure, geometry, kept->scratch);
+        tb_rays_add_build(&renderer->rays, kept->structure, geometry, kept->scratch, false);
         kept->built = true;
     }
     return kept->structure;
 }
 
-/* The structure of the frame's skinned draw of an index, built each frame. */
+/* The structure of the frame's skinned draw of an index. Only its vertices may differ
+ * from those it was built of for it to be updated; and the frames' builds are spread
+ * over the draws, so that no frame has them all. */
 static tb_rhi_acceleration tb_rays_bent(tb_renderer *renderer, size_t index,
                                         const tb_rhi_ray_geometry *geometry)
 {
     tb_rays *const rays = &renderer->rays;
     tb_ray_skin *skin = NULL;
+    bool update = (rays->frame + index) % TB_RAY_BUILD_EVERY != 0;
 
     if (index == rays->skin_capacity)
     {
@@ -347,11 +365,15 @@ static tb_rhi_acceleration tb_rays_bent(tb_renderer *renderer, size_t index,
     {
         tb_rhi_acceleration_destroy(renderer->device, skin->structure);
         skin->structure =
-            tb_rays_make_bottom(renderer, geometry, TB_RHI_ACCELERATION_DYNAMIC, &skin->scratch);
+            tb_rays_make_bottom(renderer, geometry, TB_RHI_ACCELERATION_UPDATABLE, &skin->scratch);
         skin->vertex_count = geometry->vertex_count;
         skin->index_count = geometry->index_count;
+        update = false;
     }
-    tb_rays_add_build(rays, skin->structure, geometry, skin->scratch);
+    update = update && skin->indices.index == geometry->indices.index &&
+             skin->indices.generation == geometry->indices.generation;
+    skin->indices = geometry->indices;
+    tb_rays_add_build(rays, skin->structure, geometry, skin->scratch, update);
     return skin->structure;
 }
 
@@ -500,16 +522,53 @@ static size_t tb_rays_gather(tb_renderer *renderer, uint64_t cpu_skinned, uint64
     return count;
 }
 
+/* The pixels a side that share a ray of an effect. What a mirror shows and the edges
+ * of the first lights' shadows are too fine to share one, and an upscaler that
+ * denoises is given a ray for every pixel. */
+static uint32_t tb_rays_spacing(const tb_renderer *renderer, tb_ray_effect effect)
+{
+    const bool soft = effect == TB_RAY_BOUNCE || effect == TB_RAY_LIGHTS;
+
+    return soft && renderer->quality.ray_spacing == 2u && !renderer->reconstructing ? 2u : 1u;
+}
+
+/* The cells a side of a grid over so many pixels. */
+static uint32_t tb_rays_cells(uint32_t pixels, uint32_t spacing)
+{
+    return (pixels + spacing - 1u) / spacing;
+}
+
+static void tb_rays_make_history(tb_renderer *renderer, tb_ray_history *history, uint32_t spacing)
+{
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+
+    if (history->textures[0].generation != 0)
+    {
+        return;
+    }
+    for (size_t index = 0; index < 2; index++)
+    {
+        if (tb_rhi_texture_create(
+                renderer->device,
+                &(tb_rhi_texture_desc){.format = TB_RAY_FORMAT,
+                                       .width = tb_rays_cells(renderer->render_width, spacing),
+                                       .height = tb_rays_cells(renderer->render_height, spacing),
+                                       .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE,
+                                       .name = "ray history"},
+                &history->textures[index], &error) != TB_RHI_OK)
+        {
+            tb_fatal("renderer: no memory for the rays' histories: %s", error.message);
+        }
+    }
+}
+
 /* Make the histories of the frame's size and effects, when they are not. */
 static void tb_rays_size_histories(tb_renderer *renderer)
 {
     tb_rays *const rays = &renderer->rays;
-    tb_ray_history *histories[TB_RAY_EFFECT_COUNT + 2u] = {&rays->geometry};
     /* An upscaler that denoises keeps what it needs of the frames before. */
     const uint32_t kept = (renderer->reconstructing ? 0u : rays->effects) |
                           (rays->settles_behind ? 1u << TB_RAY_SIGNAL_BEHIND : 0u);
-    tb_rhi_error error = TB_RHI_ERROR_INIT;
-    size_t count = 1;
 
     if (kept == 0)
     {
@@ -517,7 +576,8 @@ static void tb_rays_size_histories(tb_renderer *renderer)
         return;
     }
     if (rays->history_width == renderer->render_width &&
-        rays->history_height == renderer->render_height && rays->history_effects == kept)
+        rays->history_height == renderer->render_height && rays->history_effects == kept &&
+        rays->history_spacing == renderer->quality.ray_spacing)
     {
         return;
     }
@@ -526,32 +586,20 @@ static void tb_rays_size_histories(tb_renderer *renderer)
     {
         if ((kept & (1u << effect)) != 0)
         {
-            histories[count] = &rays->signals[effect];
-            count++;
+            const uint32_t spacing = tb_rays_spacing(renderer, (tb_ray_effect)effect);
+            tb_rays_make_history(renderer, &rays->signals[effect], spacing);
+            tb_rays_make_history(renderer, &rays->geometry[spacing - 1u], spacing);
         }
     }
     if (rays->settles_behind)
     {
-        histories[count] = &rays->behind;
-        count++;
-    }
-    for (size_t index = 0; index < count * 2u; index++)
-    {
-        if (tb_rhi_texture_create(
-                renderer->device,
-                &(tb_rhi_texture_desc){.format = TB_RAY_FORMAT,
-                                       .width = renderer->render_width,
-                                       .height = renderer->render_height,
-                                       .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE,
-                                       .name = "ray history"},
-                &histories[index / 2u]->textures[index % 2u], &error) != TB_RHI_OK)
-        {
-            tb_fatal("renderer: no memory for the rays' histories: %s", error.message);
-        }
+        tb_rays_make_history(renderer, &rays->behind, 1);
+        tb_rays_make_history(renderer, &rays->geometry[0], 1);
     }
     rays->history_width = renderer->render_width;
     rays->history_height = renderer->render_height;
     rays->history_effects = kept;
+    rays->history_spacing = renderer->quality.ray_spacing;
 }
 
 /* The radians a pixel spans, down the middle of the view; for an
@@ -680,39 +728,49 @@ static uint32_t tb_rays_storage(const tb_ray_recording *recording,
                                         tb_render_graph_rhi_texture(pass->graph, texture));
 }
 
-/* The indices every pass of the frame shares. */
+/* The indices every pass over a grid of the frame shares. */
 static tb_ray_indices tb_rays_shared(const tb_ray_recording *recording,
-                                     const tb_render_graph_pass_context *pass)
+                                     const tb_render_graph_pass_context *pass, uint32_t spacing)
 {
+    const tb_ray_grid *const grid = &recording->grids[spacing - 1u];
+
     return (tb_ray_indices){.base_color = tb_rays_index(recording, pass, recording->base_color),
                             .normal = tb_rays_index(recording, pass, recording->normal),
                             .surface = tb_rays_index(recording, pass, recording->surface),
                             .depth = tb_rays_index(recording, pass, recording->depth),
                             .motion = tb_rays_index(recording, pass, recording->motion),
+                            .geometry = tb_rays_index(recording, pass, grid->geometry),
                             .geometry_before =
-                                tb_rays_index(recording, pass, recording->geometry_before)};
+                                tb_rays_index(recording, pass, grid->geometry_before),
+                            .spacing = spacing};
 }
 
 static void tb_rays_dispatch(const tb_ray_recording *recording, tb_rhi_command_list *list,
                              tb_ray_pipeline pipeline, const tb_ray_indices *indices)
 {
     const tb_renderer *const renderer = recording->renderer;
+    /* Every pass writes a cell a thread, but for the one that makes pixels of them. */
+    const uint32_t spacing = pipeline == TB_RAY_PIPELINE_UPSAMPLE ? 1u : indices->spacing;
+    const uint32_t width = tb_rays_cells(renderer->render_width, spacing);
+    const uint32_t height = tb_rays_cells(renderer->render_height, spacing);
     const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
 
     tb_rhi_cmd_pipeline(list, renderer->rays.pipelines[pipeline]);
     tb_rhi_cmd_push_constants(list, indices, sizeof(*indices));
     tb_rhi_cmd_constant_buffer(list, 0, uploads, recording->lighting);
     tb_rhi_cmd_constant_buffer(list, 1, uploads, recording->constants);
-    tb_rhi_cmd_dispatch(list, (renderer->render_width + TB_RAY_GROUP - 1u) / TB_RAY_GROUP,
-                        (renderer->render_height + TB_RAY_GROUP - 1u) / TB_RAY_GROUP, 1);
+    tb_rhi_cmd_dispatch(list, (width + TB_RAY_GROUP - 1u) / TB_RAY_GROUP,
+                        (height + TB_RAY_GROUP - 1u) / TB_RAY_GROUP, 1);
 }
 
 static void tb_rays_execute_geometry(const tb_render_graph_pass_context *pass)
 {
-    const tb_ray_recording *const recording = pass->context;
-    tb_ray_indices indices = tb_rays_shared(recording, pass);
+    const tb_ray_grid *const grid = pass->context;
+    const tb_ray_recording *const recording = grid->recording;
+    tb_ray_indices indices = tb_rays_shared(recording, pass, grid->spacing);
 
-    indices.output = tb_rays_storage(recording, pass, recording->geometry);
+    indices.geometry = 0; /* it is what this pass writes */
+    indices.output = tb_rays_storage(recording, pass, grid->geometry);
     tb_rays_dispatch(recording, pass->list, TB_RAY_PIPELINE_GEOMETRY, &indices);
 }
 
@@ -725,7 +783,7 @@ static void tb_rays_execute_trace(const tb_render_graph_pass_context *pass)
         [TB_RAY_LIGHTS] = {TB_RAY_PIPELINE_LIGHTS, TB_RAY_PIPELINE_LIGHTS}};
     const tb_ray_signal *const signal = pass->context;
     const bool paths = (signal->recording->renderer->rays.effects & TB_RAY_PATHS) != 0;
-    tb_ray_indices indices = tb_rays_shared(signal->recording, pass);
+    tb_ray_indices indices = tb_rays_shared(signal->recording, pass, signal->spacing);
 
     indices.output = tb_rays_storage(signal->recording, pass, signal->traced);
     tb_rays_dispatch(signal->recording, pass->list, pipelines[signal->effect][paths ? 1 : 0],
@@ -741,6 +799,11 @@ static void tb_rays_turn(const tb_render_graph_pass_context *pass, tb_render_gra
                                       .after = after});
 }
 
+static uint32_t tb_rays_filters(tb_ray_effect effect, uint32_t spacing)
+{
+    return tb_ray_filters[effect] - (spacing - 1u);
+}
+
 /* Accumulate a signal, then filter it back and forth between two textures.
  * The graph gives the pass what it writes to be stored in, and is given it
  * back so. */
@@ -748,16 +811,16 @@ static void tb_rays_execute_denoise(const tb_render_graph_pass_context *pass)
 {
     const tb_ray_signal *const signal = pass->context;
     const tb_ray_recording *const recording = signal->recording;
-    tb_ray_indices indices = tb_rays_shared(recording, pass);
+    tb_ray_indices indices = tb_rays_shared(recording, pass, signal->spacing);
+    const uint32_t filters = tb_rays_filters(signal->effect, signal->spacing);
     tb_render_graph_texture source = signal->now;
 
     indices.signal = (uint32_t)signal->effect;
-    indices.geometry = tb_rays_index(recording, pass, recording->geometry);
     indices.input = tb_rays_index(recording, pass, signal->traced);
     indices.history = tb_rays_index(recording, pass, signal->before);
     indices.output = tb_rays_storage(recording, pass, signal->now);
     tb_rays_dispatch(recording, pass->list, TB_RAY_PIPELINE_ACCUMULATE, &indices);
-    for (uint32_t index = 0; index < tb_ray_filters[signal->effect]; index++)
+    for (uint32_t index = 0; index < filters; index++)
     {
         const tb_render_graph_texture target = signal->filtered[index % 2u];
         tb_rays_turn(pass, source, TB_RHI_STATE_STORAGE, TB_RHI_STATE_SHADER_READ);
@@ -770,6 +833,19 @@ static void tb_rays_execute_denoise(const tb_render_graph_pass_context *pass)
     }
 }
 
+/* Make pixels of a signal's cells. */
+static void tb_rays_execute_upsample(const tb_render_graph_pass_context *pass)
+{
+    const tb_ray_signal *const signal = pass->context;
+    const tb_ray_recording *const recording = signal->recording;
+    const uint32_t filters = tb_rays_filters(signal->effect, signal->spacing);
+    tb_ray_indices indices = tb_rays_shared(recording, pass, signal->spacing);
+
+    indices.input = tb_rays_index(recording, pass, signal->filtered[(filters - 1u) % 2u]);
+    indices.output = tb_rays_storage(recording, pass, signal->upsampled);
+    tb_rays_dispatch(recording, pass->list, TB_RAY_PIPELINE_UPSAMPLE, &indices);
+}
+
 static void tb_rays_access(tb_render_graph_pass *pass, tb_render_graph_texture texture,
                            tb_rhi_state state)
 {
@@ -778,27 +854,31 @@ static void tb_rays_access(tb_render_graph_pass *pass, tb_render_graph_texture t
     pass->access_count++;
 }
 
-/* What every pass over the G-buffer reads. */
-static void tb_rays_read_gbuffer(const tb_ray_recording *recording, tb_render_graph_pass *pass)
+/* What every pass over a grid of the G-buffer reads. */
+static void tb_rays_read_gbuffer(const tb_ray_recording *recording, uint32_t spacing,
+                                 tb_render_graph_pass *pass)
 {
+    const tb_render_graph_texture before = recording->grids[spacing - 1u].geometry_before;
+
     tb_rays_access(pass, recording->base_color, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->normal, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->surface, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->depth, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(pass, recording->motion, TB_RHI_STATE_SHADER_READ);
-    if (recording->geometry_before.id != 0)
+    if (before.id != 0)
     {
-        tb_rays_access(pass, recording->geometry_before, TB_RHI_STATE_SHADER_READ);
+        tb_rays_access(pass, before, TB_RHI_STATE_SHADER_READ);
     }
 }
 
-static tb_render_graph_texture tb_rays_target(tb_renderer *renderer, const char *name)
+static tb_render_graph_texture tb_rays_target(tb_renderer *renderer, uint32_t spacing,
+                                              const char *name)
 {
     return tb_render_graph_create_texture(
         renderer->graph,
         &(tb_rhi_texture_desc){.format = TB_RAY_FORMAT,
-                               .width = renderer->render_width,
-                               .height = renderer->render_height,
+                               .width = tb_rays_cells(renderer->render_width, spacing),
+                               .height = tb_rays_cells(renderer->render_height, spacing),
                                .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE},
         name);
 }
@@ -816,11 +896,13 @@ static tb_render_graph_texture tb_rays_import(tb_renderer *renderer, tb_ray_hist
 static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recording,
                                   tb_ray_effect effect)
 {
-    static const char *const names[TB_RAY_EFFECT_COUNT][2] = {
-        [TB_RAY_SHADOWS] = {"ray shadows", "denoise shadows"},
-        [TB_RAY_REFLECTIONS] = {"ray reflections", "denoise reflections"},
-        [TB_RAY_BOUNCE] = {"ray bounce", "denoise bounce"},
-        [TB_RAY_LIGHTS] = {"ray lights", "denoise lights"}};
+    static const char *const names[TB_RAY_EFFECT_COUNT][3] = {
+        [TB_RAY_SHADOWS] = {"ray shadows", "denoise shadows", "upsample shadows"},
+        [TB_RAY_REFLECTIONS] = {"ray reflections", "denoise reflections", "upsample reflections"},
+        [TB_RAY_BOUNCE] = {"ray bounce", "denoise bounce", "upsample bounce"},
+        [TB_RAY_LIGHTS] = {"ray lights", "denoise lights", "upsample lights"}};
+    const uint32_t spacing = tb_rays_spacing(renderer, effect);
+    const uint32_t filters = tb_rays_filters(effect, spacing);
     tb_rays *const rays = &renderer->rays;
     tb_ray_signal *const signal = &recording->signals[effect];
     tb_render_graph_pass pass = {
@@ -828,8 +910,9 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
 
     signal->recording = recording;
     signal->effect = effect;
-    signal->traced = tb_rays_target(renderer, "traced");
-    tb_rays_read_gbuffer(recording, &pass);
+    signal->spacing = spacing;
+    signal->traced = tb_rays_target(renderer, spacing, "traced");
+    tb_rays_read_gbuffer(recording, spacing, &pass);
     tb_rays_access(&pass, signal->traced, TB_RHI_STATE_STORAGE);
     tb_render_graph_add_pass(renderer->graph, &pass);
     if (renderer->reconstructing)
@@ -838,38 +921,60 @@ static void tb_rays_record_signal(tb_renderer *renderer, tb_ray_recording *recor
         return;
     }
 
-    signal->filtered[0] = tb_rays_target(renderer, "filtered");
-    signal->filtered[1] = tb_rays_target(renderer, "filtered back");
-    signal->output = signal->filtered[(tb_ray_filters[effect] - 1u) % 2u];
+    signal->filtered[0] = tb_rays_target(renderer, spacing, "filtered");
+    signal->filtered[1] = tb_rays_target(renderer, spacing, "filtered back");
+    signal->output = signal->filtered[(filters - 1u) % 2u];
     signal->before = tb_rays_import(renderer, &rays->signals[effect], 1u - rays->history_written,
                                     "signal before");
     signal->now =
         tb_rays_import(renderer, &rays->signals[effect], rays->history_written, "signal now");
     pass = (tb_render_graph_pass){
         .name = names[effect][1], .execute = tb_rays_execute_denoise, .context = signal};
-    tb_rays_read_gbuffer(recording, &pass);
-    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_SHADER_READ);
+    tb_rays_read_gbuffer(recording, spacing, &pass);
+    tb_rays_access(&pass, recording->grids[spacing - 1u].geometry, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, signal->traced, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, signal->before, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, signal->now, TB_RHI_STATE_STORAGE);
     tb_rays_access(&pass, signal->filtered[0], TB_RHI_STATE_STORAGE);
     tb_rays_access(&pass, signal->filtered[1], TB_RHI_STATE_STORAGE);
     tb_render_graph_add_pass(renderer->graph, &pass);
+    if (spacing == 1)
+    {
+        return;
+    }
+
+    pass = (tb_render_graph_pass){
+        .name = names[effect][2], .execute = tb_rays_execute_upsample, .context = signal};
+    tb_rays_read_gbuffer(recording, spacing, &pass);
+    tb_rays_access(&pass, recording->grids[spacing - 1u].geometry, TB_RHI_STATE_SHADER_READ);
+    tb_rays_access(&pass, signal->output, TB_RHI_STATE_SHADER_READ);
+    signal->upsampled = tb_rays_target(renderer, 1, "upsampled");
+    signal->output = signal->upsampled;
+    tb_rays_access(&pass, signal->upsampled, TB_RHI_STATE_STORAGE);
+    tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
-/* What the denoisers know a surface by, of this frame and of the last. */
-static void tb_rays_record_geometry(tb_renderer *renderer, tb_ray_recording *recording)
+/* What the denoisers know the surfaces of a grid by, of this frame and of the last. */
+static void tb_rays_record_geometry(tb_renderer *renderer, tb_ray_recording *recording,
+                                    uint32_t spacing)
 {
     tb_rays *const rays = &renderer->rays;
+    tb_ray_history *const history = &rays->geometry[spacing - 1u];
+    tb_ray_grid *const grid = &recording->grids[spacing - 1u];
     tb_render_graph_pass pass = {
-        .name = "ray history", .execute = tb_rays_execute_geometry, .context = recording};
+        .name = "ray history", .execute = tb_rays_execute_geometry, .context = grid};
 
-    recording->geometry_before = tb_rays_import(renderer, &rays->geometry,
-                                                1u - rays->history_written, "ray geometry before");
-    recording->geometry =
-        tb_rays_import(renderer, &rays->geometry, rays->history_written, "ray geometry");
-    tb_rays_read_gbuffer(recording, &pass);
-    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_STORAGE);
+    if (history->textures[0].generation == 0)
+    {
+        return; /* no effect of the frame has cells of that size */
+    }
+    grid->recording = recording;
+    grid->spacing = spacing;
+    grid->geometry_before =
+        tb_rays_import(renderer, history, 1u - rays->history_written, "ray geometry before");
+    grid->geometry = tb_rays_import(renderer, history, rays->history_written, "ray geometry");
+    tb_rays_read_gbuffer(recording, spacing, &pass);
+    tb_rays_access(&pass, grid->geometry, TB_RHI_STATE_STORAGE);
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
@@ -906,7 +1011,10 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
 
     if (!renderer->reconstructing || rays->settles_behind)
     {
-        tb_rays_record_geometry(renderer, recording);
+        for (uint32_t spacing = 1; spacing <= TB_RAY_GRIDS; spacing++)
+        {
+            tb_rays_record_geometry(renderer, recording, spacing);
+        }
     }
     for (uint32_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
@@ -920,10 +1028,9 @@ void tb_renderer_rays_record(tb_renderer *renderer, tb_ray_recording *recording)
 static void tb_rays_execute_settle(const tb_render_graph_pass_context *pass)
 {
     const tb_ray_recording *const recording = pass->context;
-    tb_ray_indices indices = tb_rays_shared(recording, pass);
+    tb_ray_indices indices = tb_rays_shared(recording, pass, 1);
 
     indices.signal = TB_RAY_SIGNAL_BEHIND;
-    indices.geometry = tb_rays_index(recording, pass, recording->geometry);
     indices.input = tb_rays_index(recording, pass, recording->lit);
     indices.history = tb_rays_index(recording, pass, recording->behind_before);
     indices.output = tb_rays_storage(recording, pass, recording->behind);
@@ -946,8 +1053,8 @@ tb_render_graph_texture tb_renderer_rays_settle(tb_renderer *renderer, tb_ray_re
         tb_rays_import(renderer, &rays->behind, 1u - rays->history_written, "light behind before");
     recording->behind =
         tb_rays_import(renderer, &rays->behind, rays->history_written, "light behind now");
-    tb_rays_read_gbuffer(recording, &pass);
-    tb_rays_access(&pass, recording->geometry, TB_RHI_STATE_SHADER_READ);
+    tb_rays_read_gbuffer(recording, 1, &pass);
+    tb_rays_access(&pass, recording->grids[0].geometry, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, recording->lit, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, recording->behind_before, TB_RHI_STATE_SHADER_READ);
     tb_rays_access(&pass, recording->behind, TB_RHI_STATE_STORAGE);

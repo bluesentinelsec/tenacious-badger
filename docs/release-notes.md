@@ -1581,3 +1581,18 @@ structures. The shader compiler writes `RayQuery` for Vulkan.
 A shader manifest keeps a shader to several backends, as `@d3d12,vulkan`. So
 `tb_shader_manifest_entry` has `backends` and `backend_count` in place of `backend`;
 instead of comparing that, ask `tb_shader_manifest_entry_is_for()`.
+
+The quality preset draws with the hybrid lighting where rays can be traced, and holds 30
+frames a second with it on the Steam Deck ([presets](settings.md#graphics)). The other
+two set the raster lighting. So a preset now sets `graphics.lighting`, and
+`TB_GRAPHICS_PRESET_VALUES` is two more. A game's own table of presets says so by the new
+members `ray_tracing` and `ray_spacing` of `tb_graphics_preset`; left out, a preset draws
+without rays, where before it left the lighting as the player had it.
+
+`ray_spacing` of `tb_renderer_quality`, or `graphics.ray_spacing`, at 2 traces bounced
+light and the lesser lights' shadows for one pixel of four
+([rays that pixels share](renderer.md#shared-rays)).
+
+Rays cost less without a visible change: a skinned mesh's acceleration structure is
+fitted to its new vertices and not built each frame, and what is seen through traces a
+shadow only for a light that would be seen on it.

@@ -44,6 +44,7 @@ typedef enum tb_ray_pipeline
     TB_RAY_PIPELINE_GEOMETRY,
     TB_RAY_PIPELINE_ACCUMULATE,
     TB_RAY_PIPELINE_FILTER,
+    TB_RAY_PIPELINE_UPSAMPLE,
     TB_RAY_PIPELINE_COUNT
 } tb_ray_pipeline;
 
@@ -56,14 +57,19 @@ typedef struct tb_ray_mesh
     bool built;       /* on the GPU, or will be by the frame recorded */
 } tb_ray_mesh;
 
-/* A skinned draw's, built each frame from the frame's skinned vertices. */
+/* A skinned draw's, moved each frame to the frame's skinned vertices, and built from
+ * them again every so often. */
 typedef struct tb_ray_skin
 {
     tb_rhi_acceleration structure;
-    uint64_t scratch;
+    uint64_t scratch;      /* bytes, to build or to update it */
+    tb_rhi_buffer indices; /* of the mesh it was built of */
     uint32_t vertex_count;
     uint32_t index_count;
 } tb_ray_skin;
+
+/* The pixels a side that may share a ray are 1 or 2: a grid of each. */
+#define TB_RAY_GRIDS 2u
 
 /* A texture of this frame and one of the last, that a denoiser reads. */
 typedef struct tb_ray_history
@@ -100,13 +106,14 @@ typedef struct tb_rays
     tb_rhi_ray_instance *instances;
     size_t instance_capacity;
     /* The denoisers' histories, of a size and of some effects. */
-    tb_ray_history geometry;
+    tb_ray_history geometry[TB_RAY_GRIDS]; /* of a pixel a cell, and of two a side */
     tb_ray_history signals[TB_RAY_EFFECT_COUNT];
     tb_ray_history behind; /* the lit scene, where glass shows it before it is denoised */
     bool settles_behind;   /* this frame keeps it */
     uint32_t history_width;
     uint32_t history_height;
     uint32_t history_effects; /* those with a history, and a bit past them for `behind` */
+    uint32_t history_spacing; /* pixels a side that share a ray, of what may */
     uint32_t history_written; /* which of each two this frame writes */
     bool history_valid;       /* the other holds the last frame */
     tb_vec2 previous_jitter;  /* in pixels */
@@ -118,12 +125,23 @@ typedef struct tb_ray_signal
 {
     struct tb_ray_recording *recording;
     tb_ray_effect effect;
+    uint32_t spacing; /* pixels a side of what shares one of its rays */
     tb_render_graph_texture traced;
     tb_render_graph_texture before; /* accumulated, of the last frame */
     tb_render_graph_texture now;    /* and of this */
     tb_render_graph_texture filtered[2];
-    tb_render_graph_texture output; /* one of `filtered` */
+    tb_render_graph_texture output; /* one of `filtered`, or `upsampled` */
+    tb_render_graph_texture upsampled;
 } tb_ray_signal;
+
+/* What a grid of cells shows, for the denoisers: of this frame and of the last. */
+typedef struct tb_ray_grid
+{
+    struct tb_ray_recording *recording;
+    uint32_t spacing;
+    tb_render_graph_texture geometry;
+    tb_render_graph_texture geometry_before;
+} tb_ray_grid;
 
 /* The rays of a frame being recorded. */
 typedef struct tb_ray_recording
@@ -142,8 +160,7 @@ typedef struct tb_ray_recording
     tb_render_graph_texture surface;
     tb_render_graph_texture depth;
     tb_render_graph_texture motion;
-    tb_render_graph_texture geometry;
-    tb_render_graph_texture geometry_before;
+    tb_ray_grid grids[TB_RAY_GRIDS]; /* by the pixels a side of a cell, less one */
     tb_ray_signal signals[TB_RAY_EFFECT_COUNT];
     /* The lit scene as traced, as settled in the last frame, and in this. */
     tb_render_graph_texture lit;

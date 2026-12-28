@@ -33,6 +33,7 @@
 /Engine/Private/Mesh.hlsl                pixel     MainPS
 /Engine/Private/Denoise.hlsl            compute   AccumulateCS  @d3d12,vulkan
 /Engine/Private/Denoise.hlsl            compute   FilterCS      @d3d12,vulkan
+/Engine/Private/Denoise.hlsl            compute   UpsampleCS    @d3d12,vulkan
 /Engine/Private/RayEffects.hlsl         compute   BounceCS      @d3d12,vulkan
 /Engine/Private/RayEffects.hlsl         compute   PathBounceCS  @d3d12,vulkan
 /Engine/Private/RayEffects.hlsl         compute   PathReflectionsCS @d3d12,vulkan
