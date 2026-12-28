@@ -1655,3 +1655,7 @@ have arrays and matrices that are not square in its functions; and for Metal `St
 Direct3D 11 and OpenGL time the GPU: they have `TB_RHI_FEATURE_TIMESTAMPS`, so
 `graphics.dynamic_resolution` and the graphics presets hold their frame rates there, and
 the render graph gives each pass's time. Apple's OpenGL has no clock to read; Metal does.
+
+OpenGL draws a heavy scene several times faster: it no longer waits for the GPU at the end
+of each submission, nor sets again what is set. A command the driver refuses is named in
+the log only with validation on; without it, the log names the submission.

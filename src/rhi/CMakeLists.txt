@@ -49,7 +49,9 @@ if(tb_rhi_platform STREQUAL "linux")
 endif()
 if(tb_rhi_platform MATCHES "^(win32|linux|macos)$")
     list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_device.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_buffers.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_commands.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_replay.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/opengl/gl_timing.c")
 endif()
 # Vulkan, on Windows and Linux: not a macOS backend, which has Metal.

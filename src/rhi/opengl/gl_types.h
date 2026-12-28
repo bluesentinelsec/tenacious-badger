@@ -21,6 +21,12 @@ typedef void GLvoid;
 typedef ptrdiff_t GLsizeiptr;
 typedef intptr_t GLintptr;
 typedef uint64_t GLuint64;
+typedef struct tb_gl_sync *GLsync;
+#define GL_CONDITION_SATISFIED 0x911C
+#define GL_ALREADY_SIGNALED 0x911A
+#define GL_SYNC_FLUSH_COMMANDS_BIT 0x00000001
+#define GL_SYNC_GPU_COMMANDS_COMPLETE 0x9117
+#define GL_WAIT_FAILED 0x911D
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_DEBUG_OUTPUT 0x92E0
 #define GL_DEBUG_OUTPUT_SYNCHRONOUS 0x8242
@@ -83,8 +89,6 @@ typedef uint64_t GLuint64;
 #define GL_LINE_STRIP 0x0003
 #define GL_LINK_STATUS 0x8B82
 #define GL_MAJOR_VERSION 0x821B
-#define GL_MAP_READ_BIT 0x0001
-#define GL_MAP_WRITE_BIT 0x0002
 #define GL_MAX 0x8008
 #define GL_MAX_TEXTURE_SIZE 0x0D33
 #define GL_MIN 0x8007
@@ -158,6 +162,7 @@ typedef uint64_t GLuint64;
 #define GL_TRIANGLE_STRIP 0x0005
 #define GL_TRUE 1
 #define GL_UNIFORM_BUFFER 0x8A11
+#define GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT 0x8A34
 #define GL_UNPACK_ALIGNMENT 0x0CF5
 #define GL_UNPACK_ROW_LENGTH 0x0CF2
 #define GL_UNSIGNED_BYTE 0x1401

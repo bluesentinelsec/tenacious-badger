@@ -1,6 +1,7 @@
 #ifndef TB_GL_INTERNAL_H
 #define TB_GL_INTERNAL_H
 #include "../rhi_backend.h"
+#include "badger/array.h"
 #include "badger/thread.h"
 #include "gl_context.h"
 #include "gl_types.h"
@@ -26,6 +27,29 @@ typedef struct gl_stamp
     uint64_t submission;
 } gl_stamp;
 
+/* A submission, and what the GPU says of its end. */
+typedef struct gl_pending
+{
+    GLsync fence;
+    uint64_t submission;
+} gl_pending;
+
+typedef struct gl_texture gl_texture;
+
+/* What a pass draws to. */
+typedef struct gl_target_key
+{
+    const gl_texture *textures[TB_RHI_COLOR_TARGETS + 1]; /* the last is the depth */
+    uint32_t mips[TB_RHI_COLOR_TARGETS];
+    uint32_t layers[TB_RHI_COLOR_TARGETS];
+} gl_target_key;
+
+typedef struct gl_target
+{
+    gl_target_key key;
+    GLuint framebuffer;
+} gl_target;
+
 typedef struct gl_view
 {
     GLuint name;
@@ -38,11 +62,22 @@ typedef struct gl_device
     tb_mutex lock;
     tb_gl_current previous;
     GLuint vao, push, empty_cube;
+    uint32_t push_stride; /* bytes from one draw's push constants to the next's */
+    uint8_t *pushes;      /* a submission's, as the buffer takes them */
+    size_t push_capacity;
+    uint32_t enabled; /* vertex attributes left on, a bit each */
     GLuint no_pixels; /* the fragment shader of a pipeline that has none */
     uint64_t completed;
-    tb_condition finished;
+    gl_pending *pending; /* submissions the GPU has not been seen to finish */
+    size_t pending_count, pending_capacity;
+    gl_buffer **uploads; /* upload memory the GPU reads */
+    size_t upload_count, upload_capacity;
+    gl_target *targets; /* framebuffers, kept while their textures live */
+    size_t target_count, target_capacity;
     struct tb_log *log;
     bool lost;
+    bool validation; /* ask for an error after each command */
+    bool copies;     /* the driver copies between buffers; Apple's refuses */
     gl_view *views;
     GLuint *samplers;
     uint32_t view_count, sampler_count;
@@ -57,13 +92,16 @@ struct gl_buffer
     GLuint name, texture;
     uint32_t index;
     uint64_t size;
+    tb_rhi_memory memory;
+    uint8_t *cpu; /* its bytes, of upload memory and a constant buffer; else NULL */
+    uint64_t dirty_begin, dirty_end; /* written since the last submission */
 };
-typedef struct gl_texture
+struct gl_texture
 {
     gl_view view;
     uint32_t index;
     tb_rhi_texture_desc desc;
-} gl_texture;
+};
 typedef struct gl_format
 {
     GLint internal;
@@ -93,17 +131,99 @@ typedef struct gl_pipeline
 {
     GLuint name;
     GLint first_instance;
+    uint32_t first_instance_set; /* what the program holds there */
     tb_rhi_graphics_pipeline_desc desc;
     tb_rhi_vertex_attribute attributes[TB_RHI_VERTEX_ATTRIBUTES];
     GLint locations[TB_RHI_VERTEX_ATTRIBUTES];
     gl_stage stages[2];
 } gl_pipeline;
 
+/* A list keeps each draw's bindings by value. Only a submission touches the
+ * context, so that lists are recorded on any threads at once. */
+typedef struct gl_range
+{
+    gl_buffer *buffer;
+    uint64_t offset;
+} gl_range;
+typedef struct gl_push
+{
+    uint8_t bytes[TB_RHI_PUSH_CONSTANT_BYTES];
+} gl_push;
+typedef struct gl_draw_state
+{
+    gl_pipeline *pipeline;
+    uint32_t push; /* the list's block of push constants, by its place */
+    gl_range constants[TB_RHI_CONSTANT_BUFFER_SLOTS], vertices[TB_RHI_VERTEX_BUFFERS], indices;
+    tb_rhi_format index_format;
+} gl_draw_state;
+typedef struct gl_draw
+{
+    gl_draw_state state;
+    uint32_t count, instances, first, first_instance;
+    int32_t base;
+    bool indexed;
+} gl_draw;
+typedef struct gl_buffer_copy
+{
+    gl_range dest, source;
+    uint64_t bytes;
+} gl_buffer_copy;
+typedef enum gl_operation
+{
+    GL_BEGIN_PASS,
+    GL_END_PASS,
+    GL_VIEWPORT_OP,
+    GL_SCISSOR_OP,
+    GL_DRAW_OP,
+    GL_COPY_BUFFER_OP,
+    GL_UPLOAD_OP,
+    GL_READ_OP,
+    GL_STAMP_OP
+} gl_operation;
+typedef struct gl_command
+{
+    gl_operation operation;
+    union {
+        tb_rhi_pass_ref pass;
+        float viewport[6];
+        tb_rhi_rect scissor;
+        gl_draw draw;
+        gl_buffer_copy copy;
+        tb_rhi_texture_copy_ref image;
+        gl_range stamp;
+    } data;
+} gl_command;
+typedef struct gl_list
+{
+    tb_array *commands;
+    tb_array *pushes; /* gl_push, one for each run of draws that share it */
+    gl_push push;     /* what the next draw has */
+    bool push_fresh;  /* it differs from the last of `pushes` */
+    gl_draw_state state;
+} gl_list;
+
 void tb_gl_enter(gl_device *d);
 void tb_gl_leave(gl_device *d);
 gl_format tb_gl_format(tb_rhi_format format);
 void tb_gl_attach_image(gl_device *d, GLenum target, GLenum attachment, const gl_texture *texture,
                         uint32_t mip, uint32_t layer);
+tb_rhi_result tb_gl_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
+                                  tb_rhi_indices indices, void **object, tb_rhi_error *error);
+void tb_gl_buffer_destroy(void *state, void *object);
+void tb_gl_buffer_write(void *state, void *object, uint64_t offset, const void *data, size_t size);
+void tb_gl_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size);
+/* What follows, to the lists, is called inside the context.
+ * Bring the GPU's copy of each upload buffer up to date with the CPU's. */
+void tb_gl_flush_uploads(gl_device *d);
+/* Whether the driver copies between buffers. */
+bool tb_gl_can_copy(gl_device *d);
+void tb_gl_copy_buffer(gl_device *d, const gl_buffer_copy *copy);
+/* Delete the framebuffers a texture is part of: it is going. */
+void tb_gl_forget_target(gl_device *d, const gl_texture *texture);
+/* The bytes between push constants, of a driver's alignment of a range. */
+uint32_t tb_gl_push_stride(uint32_t alignment);
+/* Free what replaying keeps; its objects go with the context. */
+void tb_gl_release_replay(gl_device *d);
 void *tb_gl_list_begin(void *state);
 void tb_gl_list_discard(void *state, void *object);
 void tb_gl_cmd_begin_pass(void *l, const tb_rhi_pass_ref *pass);
