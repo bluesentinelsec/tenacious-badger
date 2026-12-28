@@ -18,6 +18,12 @@ typedef struct tb_metal_resident
     unsigned long usage;
 } tb_metal_resident;
 
+/* The sample buffers a device has (metal_timing.c). */
+#define TB_METAL_SAMPLE_BUFFERS 2
+
+/* The samples a list's encoders take and the timestamps asked of it. */
+typedef struct tb_metal_timing tb_metal_timing;
+
 typedef struct tb_metal_device
 {
     tb_library *metal;
@@ -38,7 +44,10 @@ typedef struct tb_metal_device
     tb_array *running; /* what the queue has not been seen to finish (metal_queue.c) */
     uint64_t completed;
     bool lost;
-    tb_log *log; /* the options', borrowed; NULL for none */
+    void *sample_buffers[TB_METAL_SAMPLE_BUFFERS]; /* the first is NULL without a clock */
+    uint64_t sample_chunks;                        /* a bit for each part of them that is free */
+    uint64_t last_end; /* when the GPU finished the last list read, by its clock */
+    tb_log *log;       /* the options', borrowed; NULL for none */
 } tb_metal_device;
 
 typedef struct tb_metal_bindings
@@ -97,10 +106,33 @@ void tb_metal_queue_open(tb_metal_device *d);
 void tb_metal_queue_close(tb_metal_device *d);
 /* Commit a command buffer, or NULL for none, and return without waiting for it.
  * Once it and all before it are done, submission `completes` is; 0 for none.
+ * Takes `timing`, NULL for none, and writes its timestamps before then.
  * Thread-safe. */
-void tb_metal_queue_commit(tb_metal_device *d, void *commands, uint64_t completes);
+void tb_metal_queue_commit(tb_metal_device *d, void *commands, tb_metal_timing *timing,
+                           uint64_t completes);
 /* Whether something the queue ran has failed; the reason is then in the log. */
 bool tb_metal_queue_lost(tb_metal_device *d);
+/* Make the sample buffers, and give the clock's ticks a second; 0 where the GPU
+ * has no clock to read. */
+uint64_t tb_metal_timing_open(tb_metal_device *d);
+void tb_metal_timing_close(tb_metal_device *d);
+/* A list's timing, or NULL on a device without a clock. */
+tb_metal_timing *tb_metal_timing_create(const tb_metal_device *d);
+/* Free it and nothing of the device's, whose sample buffers go with it. */
+void tb_metal_timing_destroy(tb_metal_device *d, tb_metal_timing *timing);
+/* Free the timing of a list that never ran. */
+void tb_metal_timing_discard(tb_metal_device *d, tb_metal_timing *timing);
+/* Have the render pass of a descriptor sample its ends; nothing for a NULL timing. */
+void tb_metal_timing_render(tb_metal_device *d, tb_metal_timing *timing, void *desc);
+/* Begin a compute encoder, or a blit one, that samples its ends; a plain one for
+ * a NULL timing. */
+void *tb_metal_timing_encoder(tb_metal_device *d, tb_metal_timing *timing, void *commands,
+                              bool compute);
+void tb_metal_timing_stamp(tb_metal_device *d, tb_metal_timing *timing, void *dest,
+                           uint64_t offset);
+/* Write the timestamps of a list the GPU is done with, and free its timing. Called
+ * under the lock, a list after another in the order they were committed. */
+void tb_metal_timing_finish(tb_metal_device *d, tb_metal_timing *timing);
 tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error);
 void tb_metal_buffer_write(void *state, void *object, uint64_t offset, const void *data,
@@ -134,6 +166,7 @@ void tb_metal_cmd_copy_buffer(void *list, void *dest, uint64_t dest_offset, void
                               uint64_t source_offset, uint64_t size);
 void tb_metal_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_ref *copy);
 void tb_metal_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy);
+void tb_metal_cmd_timestamp(void *list, void *dest, uint64_t dest_offset);
 void tb_metal_cmd_begin_marker(void *list, const char *name);
 void tb_metal_cmd_end_marker(void *list);
 void tb_metal_release(void *state, void *object);

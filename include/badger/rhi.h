@@ -1315,7 +1315,9 @@ TB_API void tb_rhi_cmd_dispatch(tb_rhi_command_list *list, uint32_t x, uint32_t 
 /** @brief Write the GPU's clock to a buffer once the GPU has finished what
  * the list holds so far. The difference of two, over the device's
  * tb_rhi_device_info::timestamp_frequency, is the seconds between them. The
- * render graph's tb_render_graph_timings() does this for every pass.
+ * render graph's tb_render_graph_timings() does this for every pass. A GPU that
+ * reads its clock only between passes, as Apple's do, gives the end of the pass
+ * for one asked for in it.
  * @param list Required non-null; in a pass or out of any. It takes at most
  * #TB_RHI_LIST_TIMESTAMPS.
  * @param dest A live buffer of the list's device, of

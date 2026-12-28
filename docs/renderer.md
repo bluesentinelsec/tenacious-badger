@@ -870,7 +870,7 @@ than the render scale while the GPU takes too long, down to
   nothing is seen of it but a little more or less detail. The histories of what
   rays trace are of the scene's size, and start again.
 - It needs the GPU's clock (`tb_renderer_capabilities::dynamic_resolution`),
-  which the D3D12 and Vulkan backends have; the resolution is fixed elsewhere,
+  which the D3D12, Vulkan and Metal backends have; the resolution is fixed elsewhere,
   and while an upscaler that was given runs.
 - `tb_renderer_render_size()` says what the scene is drawn at.
 

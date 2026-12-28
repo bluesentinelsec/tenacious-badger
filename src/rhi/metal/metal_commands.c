@@ -24,6 +24,7 @@ typedef struct metal_list
 {
     tb_metal_device *device;
     void *commands;
+    tb_metal_timing *timing; /* NULL on a device without a clock */
     void *render;
     tb_metal_pipeline *pipeline;
     unsigned char constants[TB_RHI_PUSH_CONSTANT_BYTES];
@@ -50,6 +51,7 @@ void *tb_metal_list_begin(void *state)
     void *const pool = d->pool_push();
     list->commands = tb_metal_get(d, tb_metal_get(d, d->queue, "commandBuffer"), "retain");
     TB_ASSERT_MSG(list->commands != NULL, "Metal could not allocate a command buffer");
+    list->timing = tb_metal_timing_create(d);
     d->pool_pop(pool);
     return list;
 }
@@ -60,6 +62,7 @@ void tb_metal_list_discard(void *state, void *object)
     {
         tb_metal_cmd_end_pass(list);
     }
+    tb_metal_timing_discard(state, list->timing);
     tb_metal_release(state, list->commands);
     tb_free(list);
 }
@@ -71,12 +74,13 @@ tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uin
     for (size_t index = 0; index < count; index++)
     {
         metal_list *const list = lists[index];
-        tb_metal_queue_commit(d, list->commands, index + 1 == count ? submission : 0);
+        tb_metal_queue_commit(d, list->commands, list->timing, index + 1 == count ? submission : 0);
+        list->timing = NULL;
         tb_metal_list_discard(d, list);
     }
     if (count == 0)
     {
-        tb_metal_queue_commit(d, NULL, submission);
+        tb_metal_queue_commit(d, NULL, NULL, submission);
     }
     d->pool_pop(pool);
     return tb_metal_queue_lost(d) ? TB_RHI_DEVICE_LOST : TB_RHI_OK;
@@ -120,6 +124,7 @@ void tb_metal_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
         TB_METAL_METHOD(d, void, double)(attachment, d->selector("setClearDepth:"),
                                          (double)pass->depth.clear);
     }
+    tb_metal_timing_render(d, list->timing, desc);
     list->width = pass->width;
     list->height = pass->height;
     void *const encoder = TB_METAL_METHOD(d, void *, void *)(
@@ -361,7 +366,7 @@ void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_get(d, list->commands, "computeCommandEncoder");
+    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, true);
     tb_metal_set(d, encoder, "setComputePipelineState:", list->pipeline->state);
     bind_stage(list, encoder, TB_RHI_STAGE_COMPUTE);
     declare_residency(list, encoder, true);
@@ -408,7 +413,7 @@ void tb_metal_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, vo
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_get(d, list->commands, "blitCommandEncoder");
+    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, false);
     TB_METAL_METHOD(d, void, void *, unsigned long, void *, unsigned long, unsigned long)(
         encoder, d->selector("copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:"),
         source, source_offset, dest, dest_offset, size);
@@ -421,7 +426,7 @@ static void texture_copy(void *object, const tb_rhi_texture_copy_ref *copy, bool
     metal_list *const list = object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
-    void *const encoder = tb_metal_get(d, list->commands, "blitCommandEncoder");
+    void *const encoder = tb_metal_timing_encoder(d, list->timing, list->commands, false);
     const metal_extent origin = {(unsigned long)copy->region.x, (unsigned long)copy->region.y, 0};
     const metal_extent extent = {copy->region.width, copy->region.height, 1};
     if (upload)
@@ -455,6 +460,11 @@ void tb_metal_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_r
 void tb_metal_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy)
 {
     texture_copy(list, copy, false);
+}
+void tb_metal_cmd_timestamp(void *object, void *dest, uint64_t dest_offset)
+{
+    metal_list *const list = object;
+    tb_metal_timing_stamp(list->device, list->timing, dest, dest_offset);
 }
 void tb_metal_cmd_begin_marker(void *object, const char *name)
 {

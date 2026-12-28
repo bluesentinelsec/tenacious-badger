@@ -467,7 +467,7 @@ driver checks what the shader compiler wrote.
 
 ## Not yet
 
-- Timestamps on backends other than D3D12 and Vulkan; indirect draws,
+- Timestamps on D3D11 and OpenGL; indirect draws,
   and queries of other kinds.
 - Async compute and copy queues: one queue does everything for now.
 - Rebuilding every object on another backend while the game runs (#218).
@@ -548,7 +548,14 @@ constant-buffer offset of each draw-uniform index. The encoder reads those
 indices from CPU-visible constants and binds the named resources directly to
 the stage. A shader that computes its own index requires Tier 2. Raster and compute pipelines support the deferred renderer, the canvas,
 mesh skinning and mip generation. Set `MTL_DEBUG_LAYER=1` to turn on Metal
-API validation. Ray tracing, GPU timestamps and multisampling are unavailable.
+API validation. Ray tracing and multisampling are unavailable.
+
+Apple's own GPUs have timestamps. They read their clock only where an encoder
+begins or ends, and run encoders beside each other, so each encoder samples its
+end, and a timestamp is the latest end of those before it: the times of a list's
+passes add up to the whole, and work done side by side is counted once. A
+timestamp in a pass is that pass's end. The samples cost a few hundredths of the
+frame (#875).
 
 A Metal swap chain attaches a CAMetalLayer to the window's Cocoa view.
 It uses the window's backing-pixel size for its images and the display's
