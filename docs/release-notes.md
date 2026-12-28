@@ -1626,3 +1626,6 @@ Apple's MetalFX upscales on a Mac where `graphics.upscaler=metalfx` asks for it
 `tb_upscaler_metalfx()`. `auto` leaves a Mac to the engine's own upscaler, as it does for
 any whose new member `by_name_only` is set. `badger/rhi_native.h` gives Metal's own
 objects.
+
+The studio begins with the quality preset on a Mac, and so does a game that asks for its
+device's (`tb_app_desc::device_preset`).

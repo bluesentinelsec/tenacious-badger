@@ -2,6 +2,7 @@
  * it, the options applied to the renderer each frame, and the keys. */
 #include "courtyard.h"
 
+#include "badger/graphics_presets.h"
 #include "badger/math.h"
 #include "badger/memory.h"
 #include "badger/viewport.h"
@@ -68,6 +69,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
 
     *state = scene;
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
+    const bool has_preset = tb_graphics_preset_for_device(&info) != TB_GRAPHICS_PRESET_COUNT;
     scene->options =
         (courtyard_options){.shadows = COURTYARD_HIGH,
                             .ray_tracing = COURTYARD_HIGH,
@@ -81,8 +83,8 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
                             .sky = COURTYARD_SKY_DAY,
-                            .output_4k = !info.software && !info.integrated,
-                            .by_settings = info.integrated,
+                            .output_4k = !info.software && !has_preset,
+                            .by_settings = has_preset,
                             .moving = true,
                             .tour = true};
     scene->other = scene->options;

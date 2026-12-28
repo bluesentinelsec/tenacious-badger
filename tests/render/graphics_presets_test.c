@@ -83,10 +83,13 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
     tb_settings_destroy(settings);
 }
 
-/* A device begins with a preset where its GPU is a processor's own, and none where
- * it is a card or no GPU at all. */
-TB_TEST(graphics_presets, an_integrated_gpu_begins_with_balanced)
+/* A device begins with a preset where its GPU is a Mac's or a processor's own, and
+ * none where it is a card or no GPU at all. */
+TB_TEST(graphics_presets, a_device_begins_with_what_its_gpu_can_hold)
 {
+    TB_TEST_EXPECT_UINT(
+        tb_graphics_preset_for_device(&(tb_rhi_device_info){.backend = TB_RHI_BACKEND_METAL}), ==,
+        TB_GRAPHICS_PRESET_QUALITY);
     TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true}),
                         ==, TB_GRAPHICS_PRESET_BALANCED);
     TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){0}), ==,
