@@ -176,7 +176,7 @@ static ink_box find_ink(const uint8_t *pixels, uint32_t width, uint32_t height)
 static void a_string_lands_its_ink_where_its_layout_says_case(void)
 {
     screen opened = {0};
-    tb_arena *const arena = tb_arena_create(0);
+    tb_arena *arena = NULL;
     tb_font_layout layout = {0};
     const tb_vec2 origin = {12.25f, 30.0f};
     int32_t expected_left = INT32_MAX;
@@ -189,6 +189,7 @@ static void a_string_lands_its_ink_where_its_layout_says_case(void)
     ink_box ink = {0};
 
     open_screen(&opened, 0);
+    arena = tb_arena_create(0);
     tb_font_layout_text(opened.roboto, TB_TEXT("Hello, AV"), 28.0f, NULL, arena, &layout);
     for (size_t index = 0; index < layout.glyph_count; index++)
     {
@@ -302,7 +303,7 @@ static void pixel_fonts_draw_their_exact_pixels_case(void)
     static const int amber[3] = {0, 128, 255};
     static const int white[3] = {255, 255, 255};
     screen opened = {0};
-    tb_arena *const arena = tb_arena_create(0);
+    tb_arena *arena = NULL;
     const tb_font_layout_options pixel = {.pixel_size = 16.0f};
     tb_font_layout layout = {0};
     const uint8_t *pixels = NULL;
@@ -312,6 +313,7 @@ static void pixel_fonts_draw_their_exact_pixels_case(void)
     int32_t doubled_ascent = 0;
 
     open_screen(&opened, 0);
+    arena = tb_arena_create(0);
     tb_font_layout_text(opened.vga, TB_TEXT("A"), 16.0f, &pixel, arena, &layout);
     ascent = (int32_t)layout.ascent;
     tb_font_layout_text(opened.vga, TB_TEXT("A"), 32.0f, &pixel, arena, &layout);
@@ -363,7 +365,7 @@ static void glyphs_drawn_before_the_atlas_clears_are_drawn_right_case(void)
 {
     static const int white[3] = {255, 255, 255};
     screen opened = {0};
-    tb_arena *const arena = tb_arena_create(0);
+    tb_arena *arena = NULL;
     const tb_font_layout_options pixel = {.pixel_size = 16.0f};
     tb_font_layout layout = {0};
     const uint8_t *pixels = NULL;
@@ -371,6 +373,7 @@ static void glyphs_drawn_before_the_atlas_clears_are_drawn_right_case(void)
     uint32_t height = 0;
 
     open_screen(&opened, 128);
+    arena = tb_arena_create(0);
     tb_font_layout_text(opened.vga, TB_TEXT("A"), 16.0f, &pixel, arena, &layout);
     /* A large glyph fills most of the atlas, far off the frame. */
     begin(&opened);

@@ -10,8 +10,10 @@
 
 #include <math.h>
 
-/* The first level's texels a side; the last reflection's are an eighth. */
+/* The first level's texels a side; the last reflection's are an eighth. A processor
+ * draws a quarter as many, or a sky that changes would hold it up for a while. */
 #define TB_SKY_LIGHT_SIDE 128u
+#define TB_SKY_LIGHT_SIDE_SOFTWARE 64u
 /* The levels of reflections, from the roughness of SKY_FIRST in Lighting.hlsli to 1,
  * and one more of the light that arrives. */
 #define TB_SKY_LIGHT_REFLECTIONS 4u
@@ -35,10 +37,13 @@ typedef struct tb_sky_filter_constants
 static void tb_sky_light_make(tb_renderer *renderer)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
+    const uint32_t side = renderer->info.backend == TB_RHI_BACKEND_SOFTWARE
+                              ? TB_SKY_LIGHT_SIDE_SOFTWARE
+                              : TB_SKY_LIGHT_SIDE;
     const tb_rhi_texture_desc desc = {.kind = TB_RHI_TEXTURE_CUBE,
                                       .format = TB_SKY_LIGHT_FORMAT,
-                                      .width = TB_SKY_LIGHT_SIDE,
-                                      .height = TB_SKY_LIGHT_SIDE,
+                                      .width = side,
+                                      .height = side,
                                       .layers = TB_SKY_LIGHT_FACES,
                                       .mips = TB_SKY_LIGHT_LEVELS,
                                       .usage =

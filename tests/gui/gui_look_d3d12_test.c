@@ -223,17 +223,19 @@ static void themes_match_their_golden_images_case(void)
      * is no whole number; pixel art at its own size, two pixels a texel. */
     static const float scales[] = {1.0f, 0.6f, 1.0f};
     look_screen opened = {0};
-    tb_font_catalog *const catalog = tb_font_catalog_create(NULL);
+    tb_font_catalog *catalog = NULL;
     size_t found = 0;
 
+    open_look_screen(&opened);
+    catalog = tb_font_catalog_create(NULL);
     if (!tb_font_catalog_find_role(catalog, TB_FONT_ROLE_HEADING, &found) ||
         !tb_font_catalog_find_role(catalog, TB_FONT_ROLE_BODY, &found) ||
         !tb_font_catalog_find_role(catalog, TB_FONT_ROLE_PIXEL, &found))
     {
         tb_font_catalog_destroy(catalog);
+        close_look_screen(&opened);
         TB_TEST_SKIP("this build carries no fonts of the game theme's roles");
     }
-    open_look_screen(&opened);
     tb_theme *const themes[] = {tb_theme_create_light(),
                                 tb_theme_create_game(opened.renderer, TB_THEME_GAME_FANTASY),
                                 tb_theme_create_game(opened.renderer, TB_THEME_GAME_RETRO)};
