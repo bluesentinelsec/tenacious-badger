@@ -80,8 +80,11 @@ function(_badger_shader_backends_of_build output)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         list(APPEND backends opengl vulkan)
     endif()
-    # The software renderer draws on every platform.
-    list(APPEND backends software)
+    # The software renderer draws on every platform, once the platform has an
+    # adapter: badger-shaderc writes no file through the default one.
+    if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        list(APPEND backends software)
+    endif()
     set(${output} "${backends}" PARENT_SCOPE)
 endfunction()
 
