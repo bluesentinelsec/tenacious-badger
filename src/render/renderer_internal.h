@@ -971,8 +971,8 @@ typedef struct tb_bloom_size
 } tb_bloom_size;
 
 /* The sizes of the levels of bloom for a scene shown at a size, the finest first:
- * how many there are, none for one too small to need any. */
-uint32_t tb_bloom_levels(uint32_t width, uint32_t height, tb_bloom_size sizes[TB_BLOOM_LEVELS]);
+ * how many there are, up to #TB_BLOOM_LEVELS, none for one too small to need any. */
+uint32_t tb_bloom_levels(uint32_t width, uint32_t height, tb_bloom_size *sizes);
 
 struct tb_bloom_recording;
 

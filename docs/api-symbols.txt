@@ -1912,6 +1912,7 @@ tb_renderer_latency_from_settings
 tb_renderer_latency_reducer_available
 tb_renderer_latency_status_of
 tb_renderer_light_count
+tb_renderer_picture_of
 tb_renderer_quality_from_settings
 tb_renderer_quality_of
 tb_renderer_recover_device
@@ -1927,6 +1928,7 @@ tb_renderer_set_hdr_output
 tb_renderer_set_latency
 tb_renderer_set_light
 tb_renderer_set_object
+tb_renderer_set_picture
 tb_renderer_set_quality
 tb_renderer_set_sky
 tb_renderer_set_viewport_policy
