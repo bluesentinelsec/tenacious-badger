@@ -79,9 +79,10 @@ VertexOut MainVS(uint vertex : SV_VertexID)
 float3 Weigh(float3 light)
 {
     const float3 c = max(light, 0.0);
-    const float3 y = float3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b,
-                            -0.25 * c.r + 0.5 * c.g - 0.25 * c.b);
-    return y / (1.0 + y.x);
+    const float green = 0.5 * c.g;
+    const float others = 0.25 * (c.r + c.b);
+    const float luma = green + others;
+    return float3(luma, 0.5 * (c.r - c.b), green - others) * (1.0 / (1.0 + luma));
 }
 float3 Unweigh(float3 weighed)
 {
@@ -110,14 +111,12 @@ PixelOut MainPS(VertexOut input)
     float3 detail = float3(0, 0, 0);
     float3 wide = float3(0, 0, 0);
     float3 around = float3(0, 0, 0);
-    float detail_weight = 0.0;
-    float wide_weight = 0.0;
-    float around_weight = 0.0;
     float3 low = float3(1e30, 1e30, 1e30);
     float3 high = float3(-1e30, -1e30, -1e30);
     float nearest = 0.0;
     int3 nearest_at = int3(middle, 0);
-    // Each Gaussian is the product of one along x and one along y.
+    // Each Gaussian is the product of one along x and one along y, so a row is
+    // summed by the first, and the rows by the second.
     const float3 falloff = float3(DetailFalloff * ratio * ratio, WideFalloff, AroundFalloff);
     const float2 to_middle = float2(middle) + 0.5 - place;
     const float2 to_left = to_middle - 1.0;
@@ -130,18 +129,17 @@ PixelOut MainPS(VertexOut input)
     const float3 row2 = exp(-falloff * (to_right.y * to_right.y));
     for (int y = -1; y <= 1; y++)
     {
+        float3 detail_row = float3(0, 0, 0);
+        float3 wide_row = float3(0, 0, 0);
+        float3 around_row = float3(0, 0, 0);
         for (int x = -1; x <= 1; x++)
         {
             const int3 at = int3(clamp(middle + int2(x, y), int2(0, 0), last), 0);
             const float3 color = Weigh(scene.Load(at).rgb);
-            const float3 shares = (x < 0 ? column0 : (x == 0 ? column1 : column2)) *
-                                  (y < 0 ? row0 : (y == 0 ? row1 : row2));
-            detail += color * shares.x;
-            detail_weight += shares.x;
-            wide += color * shares.y;
-            wide_weight += shares.y;
-            around += color * shares.z;
-            around_weight += shares.z;
+            const float3 share = x < 0 ? column0 : (x == 0 ? column1 : column2);
+            detail_row += color * share.x;
+            wide_row += color * share.y;
+            around_row += color * share.z;
             low = min(low, color);
             high = max(high, color);
             // The middle's depth and the corners' find an edge as all nine do.
@@ -152,10 +150,16 @@ PixelOut MainPS(VertexOut input)
                 nearest_at = at;
             }
         }
+        const float3 share = y < 0 ? row0 : (y == 0 ? row1 : row2);
+        detail += detail_row * share.x;
+        wide += wide_row * share.y;
+        around += around_row * share.z;
     }
+    const float3 weights = (column0 + column1 + column2) * (row0 + row1 + row2);
+    const float detail_weight = weights.x;
     detail /= max(detail_weight, 1e-6);
-    wide /= wide_weight;
-    around /= around_weight;
+    wide /= weights.y;
+    around /= weights.z;
     const float spread = (high.x - low.x) * DeviationOfRange;
 
     const float2 ndc = float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
