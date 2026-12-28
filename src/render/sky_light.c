@@ -10,10 +10,13 @@
 
 #include <math.h>
 
-/* The first level's texels a side; the last reflection's are an eighth. A processor
- * draws a quarter as many, or a sky that changes would hold it up for a while. */
+/* The first level's texels a side; the last reflection's are an eighth. */
 #define TB_SKY_LIGHT_SIDE 128u
-#define TB_SKY_LIGHT_SIDE_SOFTWARE 64u
+/* The ways into the sky each texel is the average of. A processor looks fewer ways for
+ * reflections, whose texels are many, or a sky that changes would hold it up for a
+ * while. The light that arrives needs them all, to come evenly from every side. */
+#define TB_SKY_LIGHT_WAYS 128u
+#define TB_SKY_LIGHT_WAYS_SOFTWARE 32u
 /* The levels of reflections, from the roughness of SKY_FIRST in Lighting.hlsli to 1,
  * and one more of the light that arrives. */
 #define TB_SKY_LIGHT_REFLECTIONS 4u
@@ -31,19 +34,17 @@ typedef struct tb_sky_filter_constants
     float roughness; /* 0 for the light that arrives */
     float source_side;
     float source_mips;
-    float unused[2];
+    uint32_t ways;
+    float unused;
 } tb_sky_filter_constants;
 
 static void tb_sky_light_make(tb_renderer *renderer)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const uint32_t side = renderer->info.backend == TB_RHI_BACKEND_SOFTWARE
-                              ? TB_SKY_LIGHT_SIDE_SOFTWARE
-                              : TB_SKY_LIGHT_SIDE;
     const tb_rhi_texture_desc desc = {.kind = TB_RHI_TEXTURE_CUBE,
                                       .format = TB_SKY_LIGHT_FORMAT,
-                                      .width = side,
-                                      .height = side,
+                                      .width = TB_SKY_LIGHT_SIDE,
+                                      .height = TB_SKY_LIGHT_SIDE,
                                       .layers = TB_SKY_LIGHT_FACES,
                                       .mips = TB_SKY_LIGHT_LEVELS,
                                       .usage =
@@ -76,6 +77,9 @@ static void tb_sky_light_filter(tb_renderer *renderer, const tb_texture *sky)
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t mips = 0;
+    const uint32_t reflection_ways = renderer->info.backend == TB_RHI_BACKEND_SOFTWARE
+                                         ? TB_SKY_LIGHT_WAYS_SOFTWARE
+                                         : TB_SKY_LIGHT_WAYS;
     uint64_t submission = 0;
 
     tb_texture_size(sky, &width, &height, &mips);
@@ -94,6 +98,7 @@ static void tb_sky_light_filter(tb_renderer *renderer, const tb_texture *sky)
                                   .color_count = 1};
         constants.face = image % TB_SKY_LIGHT_FACES;
         constants.roughness = tb_sky_light_roughness(level);
+        constants.ways = constants.roughness > 0.0f ? reflection_ways : TB_SKY_LIGHT_WAYS;
         tb_rhi_cmd_begin_pass(list, &pass);
         tb_rhi_cmd_pipeline(list, renderer->sky_filter_pipeline);
         tb_rhi_cmd_push_constants(list, &constants, sizeof(constants));
