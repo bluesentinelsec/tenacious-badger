@@ -344,8 +344,8 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `off` | the renderer, to come |
 | `graphics.depth_of_field` | boolean | `true` | the renderer, to come |
 | `graphics.bloom` | boolean | `true` | [the renderer](renderer.md#bloom): whether a scene may have the bloom its game gives it |
-| `graphics.chromatic_aberration` | boolean | `true` | the renderer, to come |
-| `graphics.film_grain` | number, 0 to 1 | `1.0`, as the game was made | the renderer, to come |
+| `graphics.chromatic_aberration` | boolean | `true` | [the renderer](renderer.md#the-picture): whether a scene may have the fringes of color its game gives it |
+| `graphics.film_grain` | number, 0 to 1 | `1.0`, as the game was made | [the renderer](renderer.md#the-picture) |
 
 **Renderer.** `graphics.renderer` names the graphics API, its choices in the
 order of `tb_rhi_backend`, and `tb_engine_settings_device_options()` turns it

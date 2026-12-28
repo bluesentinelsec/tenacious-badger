@@ -150,6 +150,8 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.occlusion_slices =
         capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.occlusion_slices : 0u;
     quality.bloom = quality.bloom && capabilities->profile == TB_RENDERER_PROFILE_FULL;
+    quality.chromatic_aberration =
+        quality.chromatic_aberration && capabilities->profile == TB_RENDERER_PROFILE_FULL;
     quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
     quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
     quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
@@ -180,6 +182,8 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "a lowest render scale of 0.25 or more");
     TB_ASSERT_MSG(quality->sharpening >= 0.0f && quality->sharpening <= 1.0f,
                   "sharpening from 0 to 1");
+    TB_ASSERT_MSG(quality->film_grain >= 0.0f && quality->film_grain <= 1.0f,
+                  "film grain from 0 to 1");
     TB_ASSERT_MSG(quality->max_lights >= 1, "at least one light");
     TB_ASSERT_MSG(quality->shadow_size <= TB_RENDERER_MAX_SHADOW_SIZE,
                   "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
@@ -322,6 +326,8 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->bloom = tb_setting_boolean(engine->graphics.bloom);
+    quality->chromatic_aberration = tb_setting_boolean(engine->graphics.chromatic_aberration);
+    quality->film_grain = (float)tb_setting_number(engine->graphics.film_grain);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);
     if (upscaler != TB_QUALITY_UPSCALER_NATIVE && mode < TB_QUALITY_UPSCALER_MODE_CUSTOM)
     {

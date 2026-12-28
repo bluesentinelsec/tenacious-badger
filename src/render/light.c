@@ -71,7 +71,11 @@ typedef struct tb_tonemap_constants
     uint32_t stops;   /* the bindless index of the texel that holds them */
     uint32_t bloom;   /* the bindless index of the light a lens spreads */
     float spread;     /* the share of the scene's that it is; 0 for no bloom */
+    tb_picture_grade grade;
 } tb_tonemap_constants;
+
+TB_STATIC_ASSERT(sizeof(tb_tonemap_constants) <= TB_RHI_PUSH_CONSTANT_BYTES,
+                 "the output transform's constants as push constants");
 
 /* A light of the scene, as the frame chooses which to shade. */
 typedef struct tb_light_choice
@@ -523,7 +527,9 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
         .metered = stops != NULL ? 1u : 0u,
         .stops = stops != NULL ? *stops : 0u,
         .bloom = bloom != NULL ? *bloom : 0u,
-        .spread = bloom != NULL ? renderer->picture.bloom : 0.0f};
+        .spread = bloom != NULL ? renderer->picture.bloom : 0.0f,
+        .grade = tb_picture_grade_of(&renderer->picture, &renderer->quality,
+                                     renderer->scene_rect.height, renderer->picture_frame++)};
 
     tb_renderer_cmd_viewport(renderer, list);
     tb_rhi_cmd_pipeline(list, tb_renderer_output(renderer)->tonemap);

@@ -590,6 +590,40 @@ does not darken the room around it.
 The canvas and the debug lines are not exposed. `tb_renderer_display_clear()` knows
 the stops that were set, and not those that were found.
 
+### The picture
+
+What a lens and a film do to a scene on its way to the screen is the picture, a
+`tb_picture` (`badger/picture.h`), which a game sets for a scene or a mood:
+
+```c
+tb_picture picture = TB_PICTURE_FILM_INIT; /* a little of everything, ready to use */
+picture.temperature = -0.3f;               /* colder */
+tb_renderer_set_picture(renderer, &picture);
+```
+
+| Member | From, to | What it does |
+| --- | --- | --- |
+| `bloom`, `bloom_width` | 0, 1 | The glow about what is bright, [below](#bloom) |
+| `temperature` | -1 cold, 1 warm | Balances the colors for another white, along daylight's; a gray stays as bright |
+| `tint` | -1 green, 1 magenta | The same, across daylight's |
+| `contrast` | -1 flat, 1 harsh | Parts the bright from the dark, about a middle gray |
+| `saturation` | -1 gray, 1 twice the color | Moves each color from its gray |
+| `shadows`, `highlights` | -1, 1 for each color | Tints the dark, and the bright |
+| `vignette` | 0, 1 | Darkens toward the corners, as a wide lens does |
+| `film_grain` | 0, 1 | Grain, new each frame, as large at any resolution |
+| `chromatic_aberration` | 0, 1 | Parts red from blue toward the corners |
+
+Every member but `bloom_width` changes nothing at 0, which is how a renderer begins.
+`tb_picture_mix()` goes from one picture to another, as into a cellar, or into what a
+wounded player sees.
+
+The output transform does all of it but bloom, on the scene's light before the filmic
+curve: a lamp brighter than white keeps its hue through a grade, and a display in high
+dynamic range shows the same one. It costs a branch where nothing is asked for. A player
+has the last word on what makes some of them unwell: `graphics.bloom`,
+`graphics.chromatic_aberration` and `graphics.film_grain`, which are members of
+`tb_renderer_quality`. The low profile leaves out bloom and chromatic aberration.
+
 ### Bloom
 
 A lens spreads a small share of every light over the picture, which shows as a glow about

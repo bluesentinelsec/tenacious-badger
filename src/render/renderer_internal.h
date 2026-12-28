@@ -328,6 +328,7 @@ struct tb_renderer
     bool exposure_follows;     /* the other holds the last frame's */
     uint64_t exposure_metered; /* when, by tb_platform_clock_nanoseconds() */
     tb_picture picture;
+    uint32_t picture_frame; /* frames pictured, which the grain changes with */
     tb_rhi_pipeline bloom_down_pipeline;
     tb_rhi_pipeline bloom_up_pipeline;
     tb_rhi_pipeline sky_filter_pipeline;
@@ -960,6 +961,28 @@ void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *r
 /* The device lost its textures' contents, or, where they are not kept, was replaced
  * by another, which has none: find the exposure from nothing. */
 void tb_renderer_exposure_forget(tb_renderer *renderer, bool textures_kept);
+
+/* What of the picture the output transform does, as the end of its constants lays it out:
+ * numbers a shader can use as they are. */
+typedef struct tb_picture_grade
+{
+    float vignette;
+    float grain;  /* the share of the most there is, the quality's part taken */
+    float fringe; /* the same, of the chromatic aberration */
+    tb_vec3 balance;
+    float contrast; /* the power of a color over middle gray */
+    tb_vec3 shadows;
+    float saturation; /* 0 for gray, 1 as it was lit */
+    tb_vec3 highlights;
+    float unused;
+    uint32_t frame;
+    uint32_t grain_side; /* pixels a side of a grain */
+    uint32_t graded;     /* 1 where any of the colors change */
+} tb_picture_grade;
+
+/* A picture as the output transform takes it, for a frame of a number and a height. */
+tb_picture_grade tb_picture_grade_of(const tb_picture *picture, const tb_renderer_quality *quality,
+                                     uint32_t height, uint32_t frame);
 
 /* The most levels of bloom: enough to spread light across a 4K picture. */
 #define TB_BLOOM_LEVELS 8u

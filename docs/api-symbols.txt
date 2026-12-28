@@ -1738,6 +1738,7 @@ tb_path_rooted_join
 tb_path_rooted_join_new
 tb_path_to_native
 tb_path_to_native_new
+tb_picture_mix
 tb_plane_from_point_normal
 tb_plane_from_points
 tb_plane_signed_distance

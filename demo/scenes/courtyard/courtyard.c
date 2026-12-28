@@ -23,8 +23,6 @@
 /* The tour: how far it swings each way, and seconds to swing over and back. */
 #define COURTYARD_SWING 0.62f
 #define COURTYARD_SWING_SECONDS 36.0
-/* The share of every light that glows about it. */
-#define COURTYARD_BLOOM 0.05f
 /* Stops brighter than a middle gray that the exposure is found for. */
 #define COURTYARD_EXPOSURE_STOPS 0.5f
 
@@ -82,7 +80,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .occlusion = true,
                             .screen_reflections = true,
                             .exposure = true,
-                            .bloom = true,
+                            .film = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -172,6 +170,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_renderer_hdr_output hdr = {0};
+    const tb_picture film = TB_PICTURE_FILM_INIT;
     tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
@@ -209,9 +208,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     /* What stands here is white for the most part, not gray. */
     exposure.stops = scene->options.exposure ? COURTYARD_EXPOSURE_STOPS : 0.0f;
     tb_renderer_set_exposure(renderer, &exposure);
-    tb_renderer_set_picture(
-        renderer,
-        &(tb_picture){.bloom = scene->options.bloom ? COURTYARD_BLOOM : 0.0f, .bloom_width = 0.8f});
+    tb_renderer_set_picture(renderer, scene->options.film ? &film : NULL);
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -323,7 +320,7 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     }
     else if (key == TB_KEY_B)
     {
-        options->bloom = !options->bloom;
+        options->film = !options->film;
     }
     else if (key == TB_KEY_O)
     {

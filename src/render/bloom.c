@@ -1,10 +1,7 @@
-/* The picture a renderer is asked for, and its bloom: the scene's light in levels, each
- * half the size of the one before, then blended back from the widest up, so that the
- * finest holds light spread over every width. The output transform mixes it with the
- * scene. BloomDown.hlsl and BloomUp.hlsl say how. */
+/* A picture's bloom: the scene's light in levels, each half the size of the one before, then
+ * blended back from the widest up, so that the finest holds light spread over every width. The
+ * output transform mixes it with the scene. BloomDown.hlsl and BloomUp.hlsl say how. */
 #include "renderer_internal.h"
-
-#include "badger/assert.h"
 
 /* Colors of any brightness in 4 bytes: finer than bloom, which is smooth, can show. */
 #define TB_BLOOM_FORMAT TB_RHI_FORMAT_R11G11B10_FLOAT
@@ -21,22 +18,6 @@ typedef struct tb_bloom_constants
     float exposure;
     float share;
 } tb_bloom_constants;
-
-void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *picture)
-{
-    TB_ASSERT(renderer != NULL);
-    renderer->picture = picture != NULL ? *picture : (tb_picture)TB_PICTURE_INIT;
-    TB_ASSERT_MSG(renderer->picture.bloom >= 0.0f && renderer->picture.bloom <= 1.0f,
-                  "a share of the light for bloom, from 0 to 1");
-    TB_ASSERT_MSG(renderer->picture.bloom_width >= 0.0f && renderer->picture.bloom_width <= 1.0f,
-                  "a bloom's width from 0 to 1");
-}
-
-void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *picture)
-{
-    TB_ASSERT(renderer != NULL && picture != NULL);
-    *picture = renderer->picture;
-}
 
 bool tb_renderer_blooms(const tb_renderer *renderer)
 {
