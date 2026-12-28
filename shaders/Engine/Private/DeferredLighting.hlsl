@@ -8,7 +8,8 @@
 // the half they face as a surface roughens; reflections are scaled by
 // Karis's analytical fit of the environment BRDF; without reflections, the
 // specular takes the ambient light the surface faces, so that metals do not
-// go black. Point and spot lights
+// go black. The sky's part of both is kept to what the scene around the pixel lets
+// in, where that was found (AmbientOcclusion.hlsl). Point and spot lights
 // fall off by the inverse square of their distance, windowed to nothing at
 // their range; a spot's cone fades between its angles, squared, as
 // Unreal's do. The sun's light is shadowed by the first cascade of its map
@@ -24,7 +25,7 @@ struct GBufferIndices
 {
     uint BaseColor; uint Normal; uint Surface; uint Depth; uint Emissive; uint Shadows;
     uint TracedShadows; uint TracedReflections; uint TracedBounce;
-    uint TracedLights;
+    uint TracedLights; uint Occlusion;
 };
 ConstantBuffer<GBufferIndices> GBuffer : register(b0);
 #include "Lighting.hlsli"
@@ -45,6 +46,23 @@ float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
 #define SUN_SHADOW_MAP GBuffer.Shadows
 #include "SunShadow.hlsli"
 #endif
+// What of the sky's light arrives where a part of it is open: more on a bright
+// surface, whose surroundings, taken to be like it, send light on (Jimenez et al.,
+// 2016).
+float3 OpenToLight(float open, float3 albedo)
+{
+    const float3 a = 2.0404 * albedo - 0.3324;
+    const float3 b = -4.7951 * albedo + 0.6417;
+    const float3 c = 2.7552 * albedo + 0.6903;
+    return max(open, ((open * a + b) * open + c) * open);
+}
+// The same of what a surface reflects, which comes from fewer ways the smoother it
+// is (Lagarde and de Rousiers, "Moving Frostbite to Physically Based Rendering",
+// 2014).
+float OpenToReflection(float open, float n_dot_v, float a)
+{
+    return saturate(pow(n_dot_v + open, exp2(-16.0 * a - 1.0)) - 1.0 + open);
+}
 float4 MainPS(VertexOut input) : SV_Target
 {
     const int3 texel = int3(input.Position.xy, 0);
@@ -128,12 +146,19 @@ float4 MainPS(VertexOut input) : SV_Target
         Texture2D<float4> bounce_map = ResourceDescriptorHeap[GBuffer.TracedBounce];
         ambient = bounce_map.Load(texel).rgb;
     }
+    float open = 1.0; // how much of the sky the scene around lets in
+    if ((Lighting.Lights.w & LIGHTING_OCCLUDED) != 0)
+    {
+        Texture2D<float> occlusion_map = ResourceDescriptorHeap[GBuffer.Occlusion];
+        open = occlusion_map.Load(texel);
+        ambient *= OpenToLight(open, diffuse);
+    }
     float3 reflection = ambient;
     const uint traces_both = LIGHTING_RAY_BOUNCE | LIGHTING_RAY_REFLECTIONS;
     if ((Lighting.Lights.w & LIGHTING_REFLECTS_SKY) != 0 &&
         (Lighting.Lights.w & traces_both) != traces_both)
     {
-        reflection = SkyLight(reflect(-view, normal), roughness);
+        reflection = SkyLight(reflect(-view, normal), roughness) * OpenToReflection(open, n_dot_v, a);
     }
     if ((Lighting.Lights.w & LIGHTING_RAY_REFLECTIONS) != 0)
     {

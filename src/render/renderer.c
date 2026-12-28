@@ -694,6 +694,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->output.lines,
                                        &renderer->output.canvas,
                                        &renderer->output.upscale,
+                                       &renderer->occlusion_pipeline,
+                                       &renderer->occlusion_filter_pipeline,
                                        &renderer->upscale_opacity_pipeline,
                                        &renderer->upscaler_motion_pipeline,
                                        &renderer->upscaler_guides_pipeline,
@@ -943,6 +945,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_occlusion_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_temporal_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -986,6 +993,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_render_graph_destroy(renderer->graph);
         tb_renderer_upscale_destroy(renderer);
         tb_renderer_temporal_destroy(renderer);
+        tb_renderer_occlusion_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1443,6 +1451,7 @@ typedef struct tb_renderer_recording
                                        uploads; UINT64_MAX for none */
     tb_shadow_recording shadows;
     tb_ray_recording rays;
+    tb_occlusion_recording occlusion;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
@@ -1811,6 +1820,10 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
                 tb_renderer_graph_index(pass, recording->rays.signals[effect].output);
         }
     }
+    if (recording->occlusion.output.id != 0)
+    {
+        indices.occlusion = tb_renderer_graph_index(pass, recording->occlusion.output);
+    }
     tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices,
                                 recording->shadows.side != 0);
 }
@@ -2023,6 +2036,10 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     recording->rays.depth = recording->depth;
     recording->rays.motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION];
     tb_renderer_rays_record(renderer, &recording->rays);
+    recording->occlusion.projection = recording->projection;
+    recording->occlusion.depth = recording->depth;
+    recording->occlusion.normal = recording->gbuffer[1];
+    tb_renderer_occlusion_record(renderer, &recording->occlusion);
     recording->scene = tb_renderer_target(renderer, TB_RENDERER_SCENE_FORMAT, "scene color");
     pass = (tb_render_graph_pass){
         .name = "lighting", .execute = tb_renderer_record_lighting, .context = recording};
@@ -2049,6 +2066,12 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
                                          .state = TB_RHI_STATE_SHADER_READ};
             pass.access_count++;
         }
+    }
+    if (recording->occlusion.output.id != 0)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->occlusion.output, .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
     }
     pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_ANY};
     if (recording->lighting == UINT64_MAX)

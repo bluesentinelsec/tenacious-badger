@@ -37,6 +37,7 @@ struct courtyard_panel
     tb_var upscaling;
     tb_var dlss;
     tb_var reconstruction;
+    tb_var occlusion;
     tb_var generation;
     tb_var latency_mode;
     tb_var hdr;
@@ -121,6 +122,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_int(panel->upscaling, (int32_t)options->upscaling);
     (void)tb_var_set_int(panel->dlss, (int32_t)options->dlss);
     (void)tb_var_set_bool(panel->reconstruction, options->reconstruction);
+    (void)tb_var_set_bool(panel->occlusion, options->occlusion);
     (void)tb_var_set_int(panel->generation, (int32_t)panel_generation_choice(options->generation));
     (void)tb_var_set_int(panel->latency_mode, (int32_t)options->latency);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
@@ -158,6 +160,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->upscaling = (courtyard_level)tb_var_get_int(panel->upscaling);
     options->dlss = (courtyard_level)tb_var_get_int(panel->dlss);
     options->reconstruction = tb_var_get_bool(panel->reconstruction);
+    options->occlusion = tb_var_get_bool(panel->occlusion);
     options->generation = panel_generations[tb_var_get_int(panel->generation)];
     options->latency = (tb_latency_mode)tb_var_get_int(panel->latency_mode);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
@@ -234,6 +237,7 @@ static void panel_build(courtyard_panel *panel)
     panel->upscaling = tb_var_int(panel->gui, 0);
     panel->dlss = tb_var_int(panel->gui, 0);
     panel->reconstruction = tb_var_bool(panel->gui, false);
+    panel->occlusion = tb_var_bool(panel->gui, false);
     panel->generation = tb_var_int(panel->gui, 0);
     panel->latency_mode = tb_var_int(panel->gui, 0);
     panel->sky = tb_var_int(panel->gui, 0);
@@ -258,6 +262,8 @@ static void panel_build(courtyard_panel *panel)
     panel_add_choice(panel, form, row++, "Sky (K)", "Day\nSunset\nNight", panel->sky);
     panel_add_switch(panel, form, row++, "DLSS denoises the rays: Ray Reconstruction (N)",
                      panel->reconstruction);
+    panel_add_switch(panel, form, row++, "Ambient occlusion, where rays trace no bounced light (A)",
+                     panel->occlusion);
     panel_add_switch(panel, form, row++, "High dynamic range (O)", panel->hdr);
     panel_add_switch(panel, form, row++, "The fair: many lights, visitors and glass (F)",
                      panel->fair);

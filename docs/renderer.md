@@ -525,7 +525,8 @@ environment BRDF. Without a sky, `tb_renderer_set_ambient(renderer, sky,
 ground)` sets the colors of the gradient (0.25 and 0.08 gray by default).
 This is image-based lighting at its cheapest: a prefiltered cube map,
 and spherical harmonics come with the hybrid mode's needs. A material's
-occlusion texture darkens this ambient light and no other.
+occlusion texture darkens this ambient light and no other, and so does
+[ambient occlusion](#ambient-occlusion).
 
 **Shadows** are the sun's: the brightest directional light whose
 `casts_shadow` is set (it is by default), or the default light, is shadowed
@@ -615,6 +616,30 @@ time, across what has the same normal and depth. An upscaler that denoises
 ([Ray Reconstruction](#nvidia-dlss)) does it instead, where one runs. An effect takes a few
 frames to settle after a cut.
 
+### Ambient occlusion
+
+The sky's light reaches less of a corner, of the inside of a helmet, or of the
+ground under a crate than of an open floor. Ambient occlusion finds how much from
+the depth buffer, after Jimenez et al., "Practical Real-Time Strategies for Accurate
+Indirect Occlusion" (2016), so it needs no ray tracing and runs on every backend
+that draws the full profile.
+
+`tb_renderer_quality::occlusion_slices` is how many directions each pixel looks both
+ways along, and 0 turns it off; `occlusion_steps` how many places it looks at each
+way; and `occlusion_radius` how far, in meters, 1 by default. More slices and steps
+make less noise, which a filter over 4 by 4 pixels and temporal anti-aliasing take
+out, and not another picture. On a Steam Deck at 853 by 533 pixels, one slice of four
+steps takes 0.75 ms with its filter, and two take 1.1 ms.
+
+- **It darkens the sky's light and no other.** Lamps and the sun have shadows. A
+  bright surface is darkened less, as its surroundings send light on, and what a
+  smooth one reflects less than what a rough one does.
+- **Rays that trace bounced light take its place** (`ray_bounce`), as that light is
+  dark in corners by itself.
+- **It knows what is on the screen.** What is out of view, or behind something else,
+  hides no sky, and a thin thing is taken to be solid behind.
+- **What is seen through has none**, as it is not in the depth buffer.
+
 ### How it draws
 
 | Pass | Writes | Reads |
@@ -626,7 +651,9 @@ frames to settle after a cut.
 | `ray history` | each pixel's normal, depth and age | the G-buffer, the last frame's |
 | `ray shadows`, `ray reflections`, `ray bounce` | what a ray a pixel found | the scene to trace, the G-buffer, lights, materials' textures |
 | `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
-| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; lights and constants from the frame's uploads |
+| `ambient occlusion` | how much of the sky each pixel sees (`R8_UNORM`) | depth and normals; only where the quality asks for it and no rays trace bounced light, as the next |
+| `occlusion filter` | the same, without its noise | it, depth and normals |
+| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; the ambient occlusion; lights and constants from the frame's uploads |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
@@ -1024,7 +1051,8 @@ A `tb_renderer_quality` holds what the quality settings set, as Unreal's
 scalability groups set console variables: the render scale (0.25 to 2),
 TAA, the most lights shaded a frame (the directional lights first, then
 the nearest to the camera), reflections of the sky (without, the
-specular takes the ambient light the surface faces), and the sun's shadows.
+specular takes the ambient light the surface faces), the sun's shadows, and
+[ambient occlusion](#ambient-occlusion).
 `tb_renderer_quality_from_settings()` reads them from the engine's
 settings:
 
@@ -1034,6 +1062,7 @@ settings:
 | `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA; `fxaa` is not yet, and is off |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections, unless `low` |
+| `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
 | `graphics.shadows` | the sun's shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); the engine's own stands in for one that cannot run, and for `fsr`, `xess` and `metalfx`, which are not written |
@@ -1044,7 +1073,8 @@ and most of the above together: performance, balanced and quality.
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low
 profile by itself, as the author's CPU fallback: at most half the output's
-resolution, filtered up, with no TAA, reflections or shadows and 16 lights
+resolution, filtered up, with no TAA, reflections, shadows or ambient occlusion
+and 16 lights
 at most,
 so that a software adapter still draws a playable frame. A device without
 bindless resources is low too, without the raster lighting mode.

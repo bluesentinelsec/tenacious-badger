@@ -1543,3 +1543,10 @@ On macOS, Metal is told of a frame's resources once a pass, where it was told of
 them all at every draw, and the CPU prepares a frame while the GPU draws the one
 before, as on the other backends. A frame of many draws is several times faster: on
 an M1 Max the courtyard's fair takes 8 ms at the lowest quality, where it took 50.
+
+Corners, and the ground under what stands on it, are darker, as less of the sky's
+light reaches them: ambient occlusion, on every backend and without ray tracing
+([ambient occlusion](renderer.md#ambient-occlusion)).
+`graphics.directional_occlusion_quality` sets it, and `low` turns it off, as do 0
+`occlusion_slices` in a `tb_renderer_quality`. The courtyard demo turns it on and off
+on A.

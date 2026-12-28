@@ -318,6 +318,8 @@ struct tb_renderer
      * the viewport's rectangle of the swap chain, or the whole target. */
     tb_rhi_rect scene_rect;
     bool viewport_mode_said; /* that the viewport render mode needs bindless was logged */
+    tb_rhi_pipeline occlusion_pipeline;
+    tb_rhi_pipeline occlusion_filter_pipeline;
     tb_rhi_pipeline upscale_opacity_pipeline; /* the same, to one channel */
     tb_renderer_hdr hdr;
     bool vsync;
@@ -799,6 +801,28 @@ tb_light tb_renderer_default_light(const tb_renderer *renderer);
 tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_lighting_destroy(tb_renderer *renderer);
 
+/* The ambient occlusion of a frame being recorded (occlusion.c). */
+typedef struct tb_occlusion_recording
+{
+    tb_renderer *renderer;
+    tb_mat4 projection;             /* the scene's, jittered */
+    tb_render_graph_texture depth;  /* the G-buffer's */
+    tb_render_graph_texture normal; /* the same */
+    tb_render_graph_texture traced;
+    tb_render_graph_texture output; /* what the lighting pass reads; no id for none */
+} tb_occlusion_recording;
+
+tb_rhi_result tb_renderer_occlusion_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_occlusion_destroy(tb_renderer *renderer);
+
+/* Whether the frame has ambient occlusion: the quality asks for it, and no rays
+ * trace the light that bounces. Valid once the frame's rays are prepared. */
+bool tb_renderer_occludes(const tb_renderer *renderer);
+
+/* Add its passes, after the G-buffer's, to a recording of the projection, the depth
+ * and the normals. */
+void tb_renderer_occlusion_record(tb_renderer *renderer, tb_occlusion_recording *recording);
+
 /* What the lighting pass reads, by bindless index. */
 typedef struct tb_renderer_gbuffer_indices
 {
@@ -810,6 +834,7 @@ typedef struct tb_renderer_gbuffer_indices
     uint32_t shadows; /* the sun's shadow map, where the constants say there is one */
     /* What rays found, where the constants say they were traced. */
     uint32_t traced[TB_RAY_EFFECT_COUNT];
+    uint32_t occlusion; /* the ambient occlusion, likewise */
 } tb_renderer_gbuffer_indices;
 
 /* Write the lighting pass's constants, and the frame's lights (at most the

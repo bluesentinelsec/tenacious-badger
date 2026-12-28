@@ -49,6 +49,11 @@ static const float tb_quality_shadow_distances[] = {40.0f, 70.0f, 100.0f, 150.0f
 static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
                                                               TB_RENDERER_MAX_LIGHTS};
 
+/* The directions of ambient occlusion, and the places each way along them, at each
+ * level of `graphics.directional_occlusion_quality`. */
+static const uint32_t tb_quality_occlusion_slices[TB_QUALITY_LEVELS] = {0u, 1u, 2u, 4u};
+static const uint32_t tb_quality_occlusion_steps[TB_QUALITY_LEVELS] = {4u, 4u, 4u, 6u};
+
 /* Whether a device that draws the full profile traces rays, and why not. */
 static void tb_quality_check_rays(const tb_rhi_device_info *info,
                                   tb_renderer_capabilities *capabilities)
@@ -137,6 +142,9 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
                                                                        : capabilities->max_lights;
     quality.reflections = quality.reflections && capabilities->reflections;
     quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
+    /* The low profile's devices could draw it, and not in time. */
+    quality.occlusion_slices =
+        capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.occlusion_slices : 0u;
     quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
     quality.ray_reflections = quality.ray_reflections && capabilities->ray_tracing;
     quality.ray_bounce = quality.ray_bounce && capabilities->ray_tracing;
@@ -171,6 +179,13 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
     TB_ASSERT_MSG(quality->shadow_size == 0 || quality->shadow_distance >= 1.0f,
                   "shadows that reach a meter or more");
+    TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
+                  "ambient occlusion of at most TB_RENDERER_MAX_OCCLUSION_SLICES directions");
+    TB_ASSERT_MSG(quality->occlusion_slices == 0 ||
+                      (quality->occlusion_steps >= 1 &&
+                       quality->occlusion_steps <= TB_RENDERER_MAX_OCCLUSION_STEPS &&
+                       quality->occlusion_radius > 0.0f),
+                  "ambient occlusion of a step or more, over a radius");
 }
 
 void tb_renderer_set_quality(tb_renderer *renderer, const tb_renderer_quality *quality)
@@ -271,6 +286,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t lights = 0;
     size_t reflections = 0;
     size_t shadows = 0;
+    size_t occlusion = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
     bool taa = false;
@@ -282,6 +298,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     lights = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_LIGHTS]);
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
+    occlusion = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION]);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
@@ -308,6 +325,11 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->shadow_size = tb_quality_shadow_sizes[shadows];
         quality->shadow_distance = tb_quality_shadow_distances[shadows];
+    }
+    if (occlusion < TB_QUALITY_LEVELS)
+    {
+        quality->occlusion_slices = tb_quality_occlusion_slices[occlusion];
+        quality->occlusion_steps = tb_quality_occlusion_steps[occlusion];
     }
     if (!tb_setting_boolean(engine->graphics.shadows))
     {

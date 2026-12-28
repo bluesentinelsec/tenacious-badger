@@ -204,6 +204,17 @@ typedef struct tb_renderer_quality
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
     uint32_t shadow_size;
     float shadow_distance; /**< Meters from the camera shadows reach, from 1. */
+    /** Ambient occlusion: how much of the sky's light the scene around each
+     * pixel lets in, so that corners and what stands on the ground are darker.
+     * The directions each pixel looks both ways along, from 1, the more the less
+     * noise; 0 for none; at most #TB_RENDERER_MAX_OCCLUSION_SLICES. Where rays
+     * trace the light that bounces (`ray_bounce`), it has none, as that light is
+     * darker there by itself. */
+    uint32_t occlusion_slices;
+    /** The places looked at each way along a direction, from 1 to
+     * #TB_RENDERER_MAX_OCCLUSION_STEPS. */
+    uint32_t occlusion_steps;
+    float occlusion_radius; /**< Meters around a pixel that are looked at, over 0. */
     /** Shadows traced by rays, in the map's place: of every light that casts
      * them, softer the larger the light. */
     bool ray_shadows;
@@ -223,9 +234,14 @@ typedef struct tb_renderer_quality
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */
 #define TB_RENDERER_MAX_SHADOW_SIZE 8192u
+/** @brief The most directions of ambient occlusion. */
+#define TB_RENDERER_MAX_OCCLUSION_SLICES 8u
+/** @brief The most places each way along a direction of ambient occlusion. */
+#define TB_RENDERER_MAX_OCCLUSION_STEPS 16u
 
 /** @brief The full quality: the output's resolution, temporal
- * anti-aliasing, 256 lights, reflections, and the sun's shadows. */
+ * anti-aliasing, 256 lights, reflections, the sun's shadows, and ambient
+ * occlusion. */
 #define TB_RENDERER_QUALITY_INIT                                                                   \
     {.render_scale = 1.0f,                                                                         \
      .lowest_render_scale = 0.5f,                                                                  \
@@ -234,6 +250,9 @@ typedef struct tb_renderer_quality
      .reflections = true,                                                                          \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
+     .occlusion_slices = 2u,                                                                       \
+     .occlusion_steps = 4u,                                                                        \
+     .occlusion_radius = 1.0f,                                                                     \
      .ray_reconstruction = true}
 
 /** @brief What a renderer can draw, and why not, as its profile decides. */
@@ -1077,8 +1096,9 @@ TB_API void tb_renderer_camera_cut(tb_renderer *renderer);
  * `graphics.upscaler_mode` (native 1, quality 2/3, balanced 0.58,
  * performance 1/2, ultra_performance 1/3, custom `graphics.render_scale`);
  * temporal anti-aliasing when it upsamples or `graphics.anti_aliasing` is
- * taa; lights from `graphics.light_quality` (16, 64, 256, 1024); and
- * reflections unless `graphics.reflection_quality` is low.
+ * taa; lights from `graphics.light_quality` (16, 64, 256, 1024);
+ * reflections unless `graphics.reflection_quality` is low; and ambient
+ * occlusion unless `graphics.directional_occlusion_quality` is low.
  * @param engine Required; the engine's settings.
  * @param quality Required; receives the quality.
  * @par Threading Thread-safe, as reading settings is.
