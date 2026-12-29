@@ -100,6 +100,10 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
     info->features = TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE |
                      TB_RHI_FEATURE_HEAP_INDICES |
                      (d->argument_buffers ? TB_RHI_FEATURE_BINDLESS : 0u);
+    info->features |=
+        ((bool (*)(void *, void *))d->send)(d->gpu, d->selector("supportsBCTextureCompression"))
+            ? TB_RHI_FEATURE_BLOCK_COMPRESSION
+            : 0u;
     info->timestamp_frequency = tb_metal_timing_open(d);
     info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
     tb_metal_rays_open(d, info);

@@ -307,6 +307,9 @@ tb_bitmap_wrap_region
 tb_bitmap_write_bmp
 tb_bitmap_write_png
 tb_bitmap_write_tga
+tb_block_compress
+tb_block_compressed_size
+tb_block_decompress
 tb_broadphase2d_clear
 tb_broadphase2d_count
 tb_broadphase2d_create
@@ -2022,6 +2025,7 @@ tb_rhi_device_report_loss
 tb_rhi_device_stage_resources
 tb_rhi_device_stage_resources_for_window
 tb_rhi_display_of
+tb_rhi_format_block_side
 tb_rhi_format_is_depth
 tb_rhi_format_size
 tb_rhi_graphics_pipeline_create
@@ -2769,6 +2773,7 @@ tb_texture_create
 tb_texture_create_cube
 tb_texture_destroy
 tb_texture_from_rhi
+tb_texture_is_compressed
 tb_texture_size
 tb_theme_add_image
 tb_theme_clear

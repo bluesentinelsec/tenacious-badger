@@ -55,7 +55,8 @@ static tb_rhi_result tb_rhi_null_device_create(struct tb_window *window,
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s", "null");
     info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
                      TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE |
-                     TB_RHI_FEATURE_TIMESTAMPS | TB_RHI_FEATURE_RAY_QUERY;
+                     TB_RHI_FEATURE_TIMESTAMPS | TB_RHI_FEATURE_RAY_QUERY |
+                     TB_RHI_FEATURE_BLOCK_COMPRESSION;
     info->timestamp_frequency = TB_RHI_NULL_FREQUENCY;
     info->shader_model = 66;
     info->max_texture_size = 16384;

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3251 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3256 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -972,6 +972,7 @@ Textures and materials for meshes: base color, normal, roughness and metallic, f
 - `tb_texture *tb_texture_from_rhi(tb_renderer *renderer, tb_rhi_texture texture)`: Make a texture of one a caller made through the RHI
 - `void tb_texture_destroy(tb_renderer *renderer, tb_texture *texture)`: Destroy a texture, after the materials that use it and outside a frame that draws them
 - `void tb_texture_size(texture, width, height, mips)`: A texture's size
+- `bool tb_texture_is_compressed(const tb_texture *texture)`: Whether a texture was made of compressed blocks
 - `tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *desc)`: Make a material
 - `void tb_material_set_offsets(tb_material *material, tb_vec2 uv_offset, tb_vec2 detail_uv_offset)`: Move a material's textures over its surface
 - `void tb_material_destroy(tb_renderer *renderer, tb_material *material)`: Destroy a material, outside a frame that draws it
@@ -1178,6 +1179,7 @@ The render graph: a frame's passes, the resources they read and write, and the b
 The render hardware interface: one interface to every graphics API.
 
 - `uint32_t tb_rhi_format_size(tb_rhi_format format)`: Bytes of one element of a format
+- `uint32_t tb_rhi_format_block_side(tb_rhi_format format)`: Texels a side of a format's element
 - `bool tb_rhi_format_is_depth(tb_rhi_format format)`: Whether a format holds depth
 - `uint32_t tb_rhi_mip_count(uint32_t width, uint32_t height)`: Levels of a full mip chain for a size
 - `uint32_t tb_rhi_mip_size(uint32_t size, uint32_t mip)`: Texels of a side at a level
@@ -2527,6 +2529,14 @@ Base64 (RFC 4648): bytes as text, and text back to bytes.
 - `tb_base64_result tb_base64_encode_alloc(bytes, length, flags, allocator, text, text_length)`: Encode bytes as text in memory of its own
 - `tb_base64_result tb_base64_decode_alloc(text, length, flags, allocator, bytes, byte_length, error_offset)`: Decode text into bytes in memory of their own
 - `const char *tb_base64_result_name(tb_base64_result result)`: Name a result
+
+### `badger/block_compression.h`
+
+Block compression of images: the formats that graphics hardware samples as they are, at a byte a texel, a quarter of what plain RGBA takes.
+
+- `size_t tb_block_compressed_size(uint32_t width, uint32_t height)`: Bytes an image takes compressed
+- `void tb_block_compress(format, pixels, width, height, row_pitch, blocks, size)`: Compress an image
+- `bool tb_block_decompress(format, blocks, size, width, height, pixels, row_pitch)`: Read an image back from its blocks
 
 ### `badger/checksum.h`
 

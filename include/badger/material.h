@@ -81,7 +81,8 @@ typedef enum tb_texture_content
     /** Values read as they are: roughness, metallic, masks. */
     TB_TEXTURE_DATA,
     /** Tangent-space normals, each channel from -1 at 0 to 1 at 255, +Z out
-     * of the surface (0.5, 0.5, 1 is flat): renormalized in each level. */
+     * of the surface (0.5, 0.5, 1 is flat): renormalized in each level. Red and green are
+     * read, and the third part is what is left of a unit length. */
     TB_TEXTURE_NORMAL,
     /** Light: linear color with no upper limit, each channel 16 bits of
      * floating point (tb_half_from_float()), 8 bytes a texel in the machine's
@@ -97,6 +98,14 @@ typedef struct tb_texture_desc
     tb_texture_content content; /**< What its pixels hold. */
     bool no_mipmaps;            /**< Keep the first level alone; else make the full chain. */
     const char *name;           /**< For debuggers; may be NULL; copied. */
+    /** Compress it in blocks (badger/block_compression.h), which take a quarter of the GPU's
+     * memory, and of what a lost device is restored from, for a little detail lost and the time
+     * compressing takes. It is left plain, which tb_texture_is_compressed() says, where it is
+     * #TB_TEXTURE_LIGHT, a side is no multiple of 4, or the device samples no blocks. Leave
+     * out pixel art and what a surface shows as large as the image. */
+    bool compressed;
+    /** What compresses it on several threads; NULL for the calling one alone. */
+    struct tb_jobs *jobs;
 } tb_texture_desc;
 
 /**
@@ -163,6 +172,13 @@ TB_API void tb_texture_destroy(tb_renderer *renderer, tb_texture *texture);
  */
 TB_API void tb_texture_size(const tb_texture *texture, uint32_t *width, uint32_t *height,
                             uint32_t *mips);
+
+/** @brief Whether a texture was made of compressed blocks, as tb_texture_desc::compressed asks.
+ * @param texture Required.
+ * @return false for one left plain, and one of tb_texture_from_rhi(). One that was stays so
+ * while its renderer is on a device that samples no blocks, where it takes a plain one's
+ * memory. */
+TB_API bool tb_texture_is_compressed(const tb_texture *texture);
 
 /** @brief A material to make. Start from #TB_MATERIAL_DESC_INIT, whose
  * factors are those of a plain white, rough surface, then set what differs. */

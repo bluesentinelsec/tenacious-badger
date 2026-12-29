@@ -904,11 +904,13 @@ static void tb_d3d11_replay_upload_texture(tb_d3d11_replay *replay,
                                            const tb_d3d11_texture_copy *copy)
 {
     const tb_d3d11_texture *const texture = copy->texture;
+    const uint32_t side = tb_rhi_format_block_side(texture->desc.format);
+    /* In whole blocks: a level smaller than one has one all the same. */
     const D3D11_BOX box = {(UINT)copy->region.x,
                            (UINT)copy->region.y,
                            0,
-                           (UINT)copy->region.x + copy->region.width,
-                           (UINT)copy->region.y + copy->region.height,
+                           (UINT)copy->region.x + (copy->region.width + side - 1u) / side * side,
+                           (UINT)copy->region.y + (copy->region.height + side - 1u) / side * side,
                            1};
 
     if (copy->buffer->cpu == NULL || copy->buffer->memory != TB_RHI_MEMORY_UPLOAD ||

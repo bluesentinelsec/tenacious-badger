@@ -106,6 +106,7 @@ failed:
 /* The texture of an image read one way, made when first asked for; NULL for
  * no image. */
 static const tb_texture *tb_render_model_texture(tb_renderer *renderer, tb_render_model *model,
+                                                 const tb_render_model_options *options,
                                                  uint32_t image, tb_texture_content content)
 {
     if (image == TB_MODEL_NONE)
@@ -123,11 +124,15 @@ static const tb_texture *tb_render_model_texture(tb_renderer *renderer, tb_rende
     tb_bitmap *const packed = tb_bitmap_convert(source->bitmap, TB_BITMAP_RGBA8, NULL);
     tb_bitmap_info info = {0};
     tb_bitmap_info_of(packed, &info);
-    *slot = tb_texture_create(
-        renderer,
-        &(tb_texture_desc){
-            .width = info.width, .height = info.height, .content = content, .name = source->name},
-        tb_bitmap_const_pixels(packed), (size_t)info.width * info.height * 4u);
+    *slot =
+        tb_texture_create(renderer,
+                          &(tb_texture_desc){.width = info.width,
+                                             .height = info.height,
+                                             .content = content,
+                                             .name = source->name,
+                                             .compressed = !options->plain_textures,
+                                             .jobs = options->jobs},
+                          tb_bitmap_const_pixels(packed), (size_t)info.width * info.height * 4u);
     tb_bitmap_destroy(packed);
     return *slot;
 }
@@ -153,12 +158,15 @@ static tb_material *tb_render_model_material(tb_renderer *renderer, tb_render_mo
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     desc.base_color =
-        tb_render_model_texture(renderer, model, source->base_color, TB_TEXTURE_COLOR);
-    desc.metallic_roughness =
-        tb_render_model_texture(renderer, model, source->metallic_roughness, TB_TEXTURE_DATA);
-    desc.normal = tb_render_model_texture(renderer, model, source->normal, TB_TEXTURE_NORMAL);
-    desc.occlusion = tb_render_model_texture(renderer, model, source->occlusion, TB_TEXTURE_DATA);
-    desc.emissive = tb_render_model_texture(renderer, model, source->emissive, TB_TEXTURE_COLOR);
+        tb_render_model_texture(renderer, model, options, source->base_color, TB_TEXTURE_COLOR);
+    desc.metallic_roughness = tb_render_model_texture(renderer, model, options,
+                                                      source->metallic_roughness, TB_TEXTURE_DATA);
+    desc.normal =
+        tb_render_model_texture(renderer, model, options, source->normal, TB_TEXTURE_NORMAL);
+    desc.occlusion =
+        tb_render_model_texture(renderer, model, options, source->occlusion, TB_TEXTURE_DATA);
+    desc.emissive =
+        tb_render_model_texture(renderer, model, options, source->emissive, TB_TEXTURE_COLOR);
     desc.base_color_factor = source->base_color_factor;
     desc.emissive_factor = source->emissive_factor;
     desc.metallic = source->metallic;

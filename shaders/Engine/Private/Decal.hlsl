@@ -17,6 +17,7 @@ struct DecalIndices
 };
 ConstantBuffer<DecalIndices> Indices : register(b0);
 #define SKY_SAMPLER Indices.Sampler
+#include "UnpackNormal.hlsli"
 #include "Lighting.hlsli"
 struct DecalData
 {
@@ -150,7 +151,7 @@ GBuffer MainPS(VertexOut input)
     }
     const float alpha = saturate(base.a) * shown;
     const float4 surface = surface_map.SampleGrad(filter, uv, du, dv);
-    float3 bent = normal_map.SampleGrad(filter, uv, du, dv).xyz * 2.0 - 1.0;
+    float3 bent = UnpackNormal(normal_map.SampleGrad(filter, uv, du, dv).xy);
     bent.xy *= decal.Surface.z;
     // The box's own across and up, laid on the surface.
     const float3 box_x = decal.ToBox[0].xyz;

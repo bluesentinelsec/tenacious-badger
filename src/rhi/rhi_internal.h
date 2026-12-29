@@ -62,7 +62,10 @@ typedef struct tb_rhi_slot
     bool alive;
     bool chain_owned; /* a swap chain's image: the chain destroys it */
     bool compute;     /* a compute pipeline */
-    void *object;     /* the backend's */
+    /* Of a texture that stands in plain texels because its device samples no blocks: the
+     * format of blocks it has on one that does. */
+    tb_rhi_format blocks;
+    void *object; /* the backend's */
     tb_rhi_indices indices;
     union {
         tb_rhi_buffer_desc buffer;

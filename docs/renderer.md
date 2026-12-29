@@ -214,6 +214,30 @@ texture) need no per-level states, and no pipeline per format is needed. Each
 texel averages the 2x2 texels under it, clamped at the edge; a level of
 odd size leaves out the last row or column of the one before.
 
+**Compressed textures** take a quarter of the memory: `tb_texture_desc::compressed` makes
+one of [blocks](codecs.md#texture-blocks), color and data in BC7 and normals in BC5, its
+levels made and compressed on the CPU. A model's textures are compressed unless
+`tb_render_model_options::plain_textures` says otherwise. The blocks are also what a lost
+device is restored from, in place of the pixels.
+
+- **It costs loading time**: a color texture of 2048 by 2048 with its levels takes about
+  0.29 s on one thread of an i9-14900HX, and 0.07 s on all of them, which `jobs` in either
+  description gives it. Normals take a quarter of that.
+- **It saves memory rather than time.** With a floor of 4096 by 4096 texels the demo's
+  courtyard took 23.5 ms of a Steam Deck's GPU in place of 23.6 ms, and no less that could be
+  measured on an RTX 4090.
+- **It is left plain** where the device samples no blocks (the software renderer, and an
+  OpenGL driver without `GL_ARB_texture_compression_bptc`, as Apple's is), where a side is no
+  multiple of 4, and for light. `tb_texture_is_compressed()` says which. A renderer that
+  switches to such a device reads the blocks back into texels, and has them as blocks again
+  on the next one that samples them.
+- **What it loses** is least in pictures whose colors go together within 4 by 4 texels, and
+  most where red, green and blue each go their own way. The courtyard's textures are off by
+  about half a level of 255. Pixel art, and data that must be exact, are better plain.
+
+**Normal maps are read for two channels.** Red and green hold how far a normal leans, and the
+shader finds the third part from them, compressed or not. So blue is not read.
+
 **Filtering** is trilinear, repeating, and anisotropic: the renderer's
 options and `tb_renderer_set_anisotropy()` take the `graphics.anisotropic_filtering`
 setting through `tb_engine_settings_anisotropy()`, and a change takes
@@ -1790,7 +1814,8 @@ the same way, but no library holds it.
 - FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
   runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).
-- Precomputed tangents, texture compression, and streaming of mip levels.
+- Precomputed tangents, and streaming of mip levels.
+- Textures compressed ahead of time, and compressed light (BC6H).
 - Debug drawing that lasts more than one frame.
 - Images with rounded or smoothed edges, gradients and polygons in 2D;
   a 2D pass into targets other than the frame, and 2D in the world.

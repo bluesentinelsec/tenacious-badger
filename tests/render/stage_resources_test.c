@@ -149,6 +149,10 @@ static void check_staging(tb_rhi_backend destination_backend)
         TB_LIST_ENTRY(tb_list_last(&renderer->sources), tb_renderer_source, link)->texture;
     tb_rhi_texture_desc cube_desc = {0};
     tb_rhi_texture_desc_of(renderer->device, cube_handle, &cube_desc);
+    uint8_t slab[8][8][4] = {0};
+    tb_texture *const compressed =
+        tb_texture_create(renderer, &(tb_texture_desc){.width = 8, .height = 8, .compressed = true},
+                          &slab[0][0][0], sizeof(slab));
     tb_mesh_vertex mesh_data[3] = {0};
     mesh_data[0].position.x = 7;
     uint32_t indices[] = {2, 0, 1};
@@ -192,7 +196,9 @@ static void check_staging(tb_rhi_backend destination_backend)
     TB_TEST_EXPECT_POINTER(renderer->device, ==, original);
     capture_sprite(renderer, image, &after);
     TB_TEST_EXPECT_UINT(after, ==, before);
-    const tb_rhi_device_options route[] = {destination, options.device};
+    /* By way of the software renderer, which samples no blocks. */
+    const tb_rhi_device_options route[] = {
+        destination, {.backend = TB_RHI_BACKEND_SOFTWARE}, destination, options.device};
     for (size_t i = 0; i < TB_TEST_COUNT_OF(route); i++)
     {
         const tb_rhi_result switched = tb_renderer_switch_device(renderer, &route[i], vfs, &error);
@@ -205,6 +211,7 @@ static void check_staging(tb_rhi_backend destination_backend)
         TB_TEST_EXPECT_UINT(after, ==, before);
     }
     tb_mesh_destroy(renderer, mesh);
+    tb_texture_destroy(renderer, compressed);
     tb_texture_destroy(renderer, cube);
     tb_image_destroy(renderer, image);
     tb_renderer_destroy(renderer);

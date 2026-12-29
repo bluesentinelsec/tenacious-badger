@@ -1680,6 +1680,13 @@ one mesh in one material go out as one call, and the camera and each light draw 
 they see ([how it draws](renderer.md#how-it-draws)). 10,000 meshes, most of them alike, take
 between a third and a fifth of the time they did.
 
+Textures can be [compressed](renderer.md#materials), to a quarter of their memory, and a
+model's are unless `tb_render_model_options::plain_textures` is set. Compressing takes time
+while a model loads: give `tb_render_model_options::jobs` a job system to do it on every
+thread. A normal map's blue is no longer read, since red and green say all of a normal's
+direction. A map made to rely on its blue, with normals not of unit length, looks different: make them
+of unit length. `badger/block_compression.h` compresses images by itself.
+
 Depth of field: `tb_picture::aperture` and `tb_picture::focus` open a lens so wide, in
 millimeters, and focus it so far away, in meters; what is nearer and farther is out of focus,
 on every backend ([depth of field](renderer.md#depth-of-field)). `graphics.depth_of_field`,

@@ -551,13 +551,15 @@ static void tb_d3d12_copy_locations(const tb_rhi_texture_copy_ref *copy,
                                     D3D12_TEXTURE_COPY_LOCATION *texture)
 {
     const tb_d3d12_texture *const d3d12_texture = copy->texture.object;
+    const uint32_t side = tb_rhi_format_block_side(copy->texture.desc->format);
 
     buffer->pResource = ((const tb_d3d12_buffer *)copy->buffer)->resource;
     buffer->Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     buffer->PlacedFootprint.Offset = copy->offset;
     buffer->PlacedFootprint.Footprint.Format = tb_d3d12_format(copy->texture.desc->format);
-    buffer->PlacedFootprint.Footprint.Width = copy->region.width;
-    buffer->PlacedFootprint.Footprint.Height = copy->region.height;
+    /* In whole blocks: a level smaller than one has one all the same. */
+    buffer->PlacedFootprint.Footprint.Width = (copy->region.width + side - 1u) / side * side;
+    buffer->PlacedFootprint.Footprint.Height = (copy->region.height + side - 1u) / side * side;
     buffer->PlacedFootprint.Footprint.Depth = 1;
     buffer->PlacedFootprint.Footprint.RowPitch = copy->row_pitch;
     texture->pResource = d3d12_texture->resource;

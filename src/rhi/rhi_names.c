@@ -54,13 +54,24 @@ uint32_t tb_rhi_format_size(tb_rhi_format format)
                                                        [TB_RHI_FORMAT_R32G32B32_FLOAT] = 12,
                                                        [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 16,
                                                        [TB_RHI_FORMAT_D32_FLOAT] = 4,
-                                                       [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = 4};
+                                                       [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = 4,
+                                                       [TB_RHI_FORMAT_BC5_UNORM] = 16,
+                                                       [TB_RHI_FORMAT_BC7_UNORM] = 16,
+                                                       [TB_RHI_FORMAT_BC7_SRGB] = 16};
 
     if ((unsigned)format >= TB_RHI_FORMAT_COUNT)
     {
         return 0;
     }
     return sizes[format];
+}
+
+uint32_t tb_rhi_format_block_side(tb_rhi_format format)
+{
+    const bool blocks = format == TB_RHI_FORMAT_BC5_UNORM || format == TB_RHI_FORMAT_BC7_UNORM ||
+                        format == TB_RHI_FORMAT_BC7_SRGB;
+
+    return blocks ? 4u : 1u;
 }
 
 bool tb_rhi_format_is_depth(tb_rhi_format format)

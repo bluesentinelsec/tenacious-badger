@@ -48,6 +48,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/sky.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sky_light.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/exposure.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/texture_blocks.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/transparent.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sky_load.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/temporal.c"

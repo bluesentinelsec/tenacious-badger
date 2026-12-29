@@ -24,7 +24,10 @@ unsigned long tb_metal_pixel_format(tb_rhi_format format)
         [TB_RHI_FORMAT_R32_FLOAT] = 55,
         [TB_RHI_FORMAT_R32G32_FLOAT] = 105,
         [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 125,
-        [TB_RHI_FORMAT_D32_FLOAT] = 252};
+        [TB_RHI_FORMAT_D32_FLOAT] = 252,
+        [TB_RHI_FORMAT_BC5_UNORM] = 142,
+        [TB_RHI_FORMAT_BC7_UNORM] = 152,
+        [TB_RHI_FORMAT_BC7_SRGB] = 153};
     return formats[format];
 }
 

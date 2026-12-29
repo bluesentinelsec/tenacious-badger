@@ -60,7 +60,10 @@ VkFormat tb_vk_format(tb_rhi_format format)
         [TB_RHI_FORMAT_R32G32B32_FLOAT] = VK_FORMAT_R32G32B32_SFLOAT,
         [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = VK_FORMAT_R32G32B32A32_SFLOAT,
         [TB_RHI_FORMAT_D32_FLOAT] = VK_FORMAT_D32_SFLOAT,
-        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = VK_FORMAT_D24_UNORM_S8_UINT};
+        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = VK_FORMAT_D24_UNORM_S8_UINT,
+        [TB_RHI_FORMAT_BC5_UNORM] = VK_FORMAT_BC5_UNORM_BLOCK,
+        [TB_RHI_FORMAT_BC7_UNORM] = VK_FORMAT_BC7_UNORM_BLOCK,
+        [TB_RHI_FORMAT_BC7_SRGB] = VK_FORMAT_BC7_SRGB_BLOCK};
     return (size_t)format < TB_RHI_FORMAT_COUNT ? formats[format] : VK_FORMAT_UNDEFINED;
 }
 
@@ -637,6 +640,7 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features.pNext = &v11;
     features.features.samplerAnisotropy = has->samplerAnisotropy;
+    features.features.textureCompressionBC = has->textureCompressionBC;
     features.features.fillModeNonSolid = has->fillModeNonSolid;
     features.features.independentBlend = has->independentBlend;
     features.features.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
@@ -686,6 +690,7 @@ static tb_rhi_result tb_vk_create_logical(vk_device *device, tb_vk_candidate *ch
     device->swapchains = chosen->swapchain && device->surfaces;
     device->rays = chosen->rays;
     device->anisotropy = has->samplerAnisotropy != 0;
+    device->blocks = has->textureCompressionBC != 0;
     device->wireframe = has->fillModeNonSolid != 0;
     device->independent_blend = has->independentBlend != 0;
     device->api.vkGetPhysicalDeviceMemoryProperties(device->physical, &device->memory_properties);
@@ -913,6 +918,7 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
     }
     info->features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES |
                      TB_RHI_FEATURE_DEVICE_RECOVERY | TB_RHI_FEATURE_DEVICE_RECREATE;
+    info->features |= device->blocks ? TB_RHI_FEATURE_BLOCK_COMPRESSION : 0u;
     if (device->rays)
     {
         info->features |= TB_RHI_FEATURE_RAY_QUERY;

@@ -105,6 +105,7 @@ set_source_files_properties(font/font_catalog_test.c PROPERTIES
 # selects a module (tb_tests "core_*") or a feature (tb_tests "core_sum.*").
 set(TB_TEST_CASE_SOURCES
     codec/base64_test.c
+    codec/block_compression_test.c
     codec/chacha20_test.c
     codec/checksum_test.c
     codec/deflate_test.c
@@ -537,7 +538,7 @@ if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
     list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
         render/batches_d3d12_test.c render/canvas_d3d12_test.c render/decals_d3d12_test.c render/fog_d3d12_test.c
         render/lighting_d3d12_test.c render/light_shadows_d3d12_test.c render/material_d3d12_test.c
-        render/particles_d3d12_test.c
+        render/compressed_textures_d3d12_test.c render/particles_d3d12_test.c
         render/picture_d3d12_test.c render/render_model_d3d12_test.c render/renderer_d3d12_test.c
         render/skinning_d3d12_test.c render/sky_d3d12_test.c render/text_d3d12_test.c
         render/viewport_d3d12_test.c gui/gui_d3d12_test.c gui/gui_look_d3d12_test.c)
@@ -642,6 +643,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/frame_pacer_test.c
     render/resolution_pacer_test.c
     render/batches_test.c
+    render/compressed_textures_test.c
     render/bloom_test.c
     render/decals_test.c
     render/fog_test.c
