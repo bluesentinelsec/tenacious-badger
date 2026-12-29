@@ -10,6 +10,7 @@ beside its player's settings. Whatever is given after the program is how it
 draws; without it, it draws nothing. Where there is no display, what needs a
 window is skipped, and the test exits with 77.
 """
+from contextlib import ExitStack
 import os
 from pathlib import Path
 import platform
@@ -31,7 +32,13 @@ def expect(condition, message, output=''):
         raise AssertionError(f'{message}\n--- output:\n{output}')
 
 
-with tempfile.TemporaryDirectory(prefix='tb-program-') as temporary:
+def put_back(home, kept):
+    shutil.rmtree(home, ignore_errors=True)
+    if kept.exists():
+        shutil.move(kept, home)
+
+
+with tempfile.TemporaryDirectory(prefix='tb-program-') as temporary, ExitStack() as undo:
     root = Path(temporary).resolve()
     alone = root / 'alone'
     home = root / 'home'
@@ -39,7 +46,8 @@ with tempfile.TemporaryDirectory(prefix='tb-program-') as temporary:
     home.mkdir()
     program = alone / SOURCE.name
     shutil.copy2(SOURCE, program)
-    # A player's directory of the test's own.
+    # A player's directory of the test's own. Windows asks its shell for it, which no
+    # variable moves: there it is the user's, put aside while the test runs.
     environment = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(home),
                    'APPDATA': str(home)}
 
@@ -48,6 +56,13 @@ with tempfile.TemporaryDirectory(prefix='tb-program-') as temporary:
                                 cwd=alone, env=environment, **options)
         return (result.returncode, result.stdout.decode('utf-8', 'replace'),
                 result.stderr.decode('utf-8', 'replace'))
+
+    if platform.system() == 'Windows':
+        home = Path(os.environ['APPDATA']) / program.stem
+        kept = root / 'kept'
+        if home.exists():
+            shutil.move(home, kept)
+        undo.callback(put_back, home, kept)
 
     needed = beyond_base(program)
     expect(needed == [], f'it is linked to {needed}')
