@@ -1888,15 +1888,14 @@ the same way, but no library holds it.
 
 ## Not yet
 
-- Skinned meshes in ray tracing, dual-quaternion skinning, more than four joints a vertex, and normals of non-uniformly
+- Dual-quaternion skinning, more than four joints a vertex, and normals of non-uniformly
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
 - High dynamic range on OpenGL.
 - Dynamic resolution where the GPU is not timed or a vendor's upscaler
-  runs (#850), and the
-  vendors' upscalers as [upscalers](#other-upscalers).
+  runs (#850), and FSR and XeSS as [upscalers](#other-upscalers).
 - Precomputed tangents, and streaming of mip levels.
 - Levels of detail of skinned meshes, and levels made ahead of time.
 - Textures compressed ahead of time, and compressed light (BC6H).
