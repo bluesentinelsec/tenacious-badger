@@ -365,6 +365,13 @@ void tb_bench_layers(tb_bench *bench);
 
 /** @brief 10,000 sprites through the canvas, on the null backend. */
 void tb_bench_scale_sprites(tb_bench *bench);
+
+/**
+ * @brief Meshes drawn through the renderer, on the null backend
+ * (benchmarks/render/draws_bench.c).
+ * @param bench The run; required non-null.
+ */
+void tb_bench_scale_draws(tb_bench *bench);
 /** @brief 10,000 types in the data model's registry, and 10,000 settings. */
 void tb_bench_scale_registry(tb_bench *bench);
 /** @brief 100 MB of JSON written and read, as a stream and as a tree. */

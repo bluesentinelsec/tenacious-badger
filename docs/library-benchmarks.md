@@ -403,7 +403,7 @@ target.
 | 10,000 sprites; a registry of 10,000 entries; 100 MB serialized; 1 GB streamed; 10,000 assets | Measured (`tb_bench --scale`, `benchmarks.every_case_at_scale_runs`), with findings (#685): assets are files through the VFS, and the data model's document is 50 MB, since `tb_data_load()` stops at 64 MiB |
 | Strings at 16 B to 1 MiB against the C library | Met for ASCII validation, search, comparison and appends; partial for other UTF-8 and unmeasured on x64 (R.4, #770, #771) |
 | Regular expressions at 16 B to 1 MiB, linear on adversarial patterns | Met for linear time and literals (as fast as `memchr`); patterns with classes at 13 to 42 ns a byte await a lazy DFA, and x64 is unmeasured (S.3, #774) |
-| 100,000 instances drawn | Not met: no instancing |
+| 100,000 instances drawn | Partial: draws that are alike are instanced, 10,000 of them timed by `tb_bench scale_draws`; a frame's uploads hold about 85,000 |
 | 100,000 and 1,000,000 entities | Waits: the ECS is an open question |
 
 ## The milestones

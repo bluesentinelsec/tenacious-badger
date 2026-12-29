@@ -159,6 +159,17 @@ capsule, each in a unit box, facing outward. `tb_mesh_generate()` gives a
 shape's triangles to a caller that keeps its own. A mesh is drawn with a
 transform and a color, lit by the scene's [lights](#lighting) or flat.
 
+**Draw the same mesh as often as a scene needs.** Draws of one mesh with one material, or in
+one color, are found and [drawn in one call](#how-it-draws), wherever in the frame they are
+made. So a level of many pieces is cheapest made of few meshes in few materials. What is
+skinned or blended is drawn a call each. A frame's uploads hold about 85,000 draws; more are
+left out.
+
+**Draw what the camera does not see too**, where it may cast a shadow into the view, or be
+in a reflection that rays trace: the renderer leaves out of each view what is outside of it.
+What a program knows to be far from everything seen it may still leave out itself, which
+saves what each draw costs.
+
 ## Materials
 
 `badger/material.h` gives meshes textures, after glTF's metallic-roughness
@@ -929,9 +940,9 @@ quality.ray_bounce = true;
 tb_renderer_set_quality(renderer, &quality);
 ```
 
-Rays meet every mesh drawn in the frame, whether or not the camera sees it, so
-a program that culls by what the camera sees takes things out of reflections
-and shadows too. A mesh's [acceleration structure](rhi.md#acceleration-structures)
+Rays meet every mesh drawn in the frame, whether or not the camera sees it. So
+a program leaves it to the renderer to leave out what the camera does not see: what
+it does not draw is gone from reflections and shadows too. A mesh's [acceleration structure](rhi.md#acceleration-structures)
 is built once. A skinned mesh's is fitted each frame to the frame's vertices, which
 takes less than building it, and is built again every 64th frame, a different frame
 for each, since one that is only fitted grows slower to trace. The scene's is built
@@ -1064,6 +1075,23 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   distance over the distance, so that its precision is best near the light. A pixel is
   moved off its surface the more the light grazes it, and filters nine texels, as the
   sun's does.
+- **Draws that are alike are one call** (`src/render/batches.c`). Each draw has a row in the
+  frame's uploads: its transforms, this frame's and the last's, 96 bytes. Draws that share
+  mesh, material, color, shading and whether they are mirrored make a batch, by a hash of
+  those. The camera, each cascade of the sun's and each light's tile that is drawn has a list
+  of the rows it sees, batch after batch, by the sphere around each draw; a batch is then one
+  instanced call, whose vertex shader finds its row by the instance's place in the list. A
+  skinned mesh's sphere holds those that each of its joints moves the mesh's to, so it is
+  never too small, whatever the clip. 10,000 meshes of 8 kinds in 4 materials, a part of them
+  in view, with the sun's shadows, take this much of the CPU's time a frame on an i9-14900HX,
+  beside a call for each:
+
+  | | A call for each | As it is | As it is, with no two alike |
+  | --- | --- | --- | --- |
+  | D3D12 | 4.9 ms | 1.4 ms | 3.6 ms |
+  | Vulkan | 5.2 ms | 1.5 ms | 3.4 ms |
+  | D3D11 | 7.9 ms | 1.6 ms | 7.2 ms |
+  | OpenGL | 16 ms | 3.8 ms | 9.9 ms |
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
@@ -1752,7 +1780,6 @@ the same way, but no library holds it.
 
 ## Not yet
 
-- Instanced draws.
 - Skinned meshes in ray tracing, dual-quaternion skinning, more than four joints a vertex, and normals of non-uniformly
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the

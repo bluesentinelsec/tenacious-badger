@@ -1389,7 +1389,10 @@ typedef enum tb_mesh_shading
 } tb_mesh_shading;
 
 /**
- * @brief Draw a mesh this frame.
+ * @brief Draw a mesh this frame. Draws of one mesh in one color, or with one material, are put
+ * together wherever in the frame they are made, and what a view does not see is left out of
+ * it: draw what is out of the camera's view too, where its shadow or its reflection may be in
+ * it. Draws past what the frame's uploads hold, about 85,000, are left out.
  * @param renderer Required; inside a frame.
  * @param mesh Required.
  * @param transform From the mesh's space to the world's.

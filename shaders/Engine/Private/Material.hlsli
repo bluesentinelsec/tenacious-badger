@@ -19,11 +19,13 @@
 // itself, since not every backend's samplers can.
 #ifndef TB_MATERIAL_HLSLI
 #define TB_MATERIAL_HLSLI
+#include "Instance.hlsli"
 struct MaterialConstants
 {
-    float4x4 Clip; float4x4 Model; float4 Color; float4 Surface; float4 UV; uint4 Textures;
-    float4 Emissive; float4 Extra; uint4 More; float4x4 Previous;
-    float4 Through; float4 Attenuation; float4 DetailUV;
+    // From the world to the view, now and in the last frame.
+    float4x4 Clip; float4x4 Previous; float4 Color; float4 Surface; float4 UV; uint4 Textures;
+    float4 Emissive; float4 Extra; uint4 More; float4 Through; float4 Attenuation; float4 DetailUV;
+    uint4 Instances; // the frame's uploads, and the batch's part of the view's list in them
 };
 #define FLAG_TWO_SIDED 1u
 #define FLAG_MIRRORED 2u
@@ -58,14 +60,16 @@ struct SurfaceAt
     float3 Emissive;
     bool Lit;
 };
-VertexOut MainVS(VertexIn input)
+VertexOut MainVS(VertexIn input, uint instance : SV_InstanceID)
 {
+    ByteAddressBuffer uploads = ResourceDescriptorHeap[Draw.Instances.x];
+    const InstanceAt at = ReadInstance(uploads, Draw.Instances.y, instance);
     VertexOut output;
-    output.Position = mul(Draw.Clip, float4(input.Position, 1));
-    output.World = mul(Draw.Model, float4(input.Position, 1)).xyz;
-    const float3 row0 = Draw.Model[0].xyz;
-    const float3 row1 = Draw.Model[1].xyz;
-    const float3 row2 = Draw.Model[2].xyz;
+    output.World = InstancePlace(at.Now0, at.Now1, at.Now2, input.Position);
+    output.Position = mul(Draw.Clip, float4(output.World, 1));
+    const float3 row0 = at.Now0.xyz;
+    const float3 row1 = at.Now1.xyz;
+    const float3 row2 = at.Now2.xyz;
     const float3 normal =
         float3(dot(cross(row1, row2), input.Normal), dot(cross(row2, row0), input.Normal),
                dot(cross(row0, row1), input.Normal));
@@ -73,7 +77,8 @@ VertexOut MainVS(VertexIn input)
     output.UV = input.UV * Draw.UV.xy + Draw.UV.zw;
     output.DetailUV = input.UV * Draw.DetailUV.xy + Draw.DetailUV.zw;
     const float4 now = output.Position;
-    const float4 before = mul(Draw.Previous, float4(input.Previous, 1));
+    const float3 was = InstancePlace(at.Before0, at.Before1, at.Before2, input.Previous);
+    const float4 before = mul(Draw.Previous, float4(was, 1));
     output.Now = float3(now.xy - Draw.Extra.yz * now.w, now.w);
     output.Before = float3(before.xy, before.w);
     return output;

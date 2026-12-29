@@ -22,18 +22,18 @@
 /* Texels a surface is moved off itself along its normal, against shadows
  * of its own texels. */
 #define TB_SHADOW_NORMAL_TEXELS 1.5f
-/* How much more room than its bound pose a skinned mesh is given. */
-#define TB_SHADOW_SKINNED_ROOM 2.0f
 
 /* What the shadow shader reads, as its ShadowConstants lays it out. */
 typedef struct tb_shadow_constants
 {
-    tb_mat4 clip;
+    tb_mat4 clip;     /* from the world */
     tb_vec4 uv;       /* the scale of the texture coordinates, then their offset */
     uint32_t texture; /* the bindless index of what cuts the surface out */
     uint32_t sampler;
     float cutoff;
     float alpha; /* what the texture's alpha is multiplied by */
+    uint32_t uploads;
+    uint32_t list; /* where in the uploads the batch's part of the view's list is */
 } tb_shadow_constants;
 
 TB_STATIC_ASSERT(sizeof(tb_shadow_constants) <= TB_RHI_PUSH_CONSTANT_BYTES,
@@ -74,17 +74,15 @@ static tb_shadow_sphere tb_shadow_slice(const tb_camera *camera, const tb_mat4 *
     return sphere;
 }
 
-tb_shadow_sphere tb_shadow_draw_bounds(const tb_renderer_draw *draw)
+tb_shadow_sphere tb_sphere_transformed(const tb_mat4 *transform, tb_shadow_sphere sphere)
 {
-    const tb_vec4 *const columns = draw->transform.columns;
+    const tb_vec4 *const columns = transform->columns;
     const float x = tb_vec3_length((tb_vec3){columns[0].x, columns[0].y, columns[0].z});
     const float y = tb_vec3_length((tb_vec3){columns[1].x, columns[1].y, columns[1].z});
     const float z = tb_vec3_length((tb_vec3){columns[2].x, columns[2].y, columns[2].z});
-    const float room = draw->skinned ? TB_SHADOW_SKINNED_ROOM : 1.0f;
 
-    return (tb_shadow_sphere){
-        .center = tb_mat4_transform_point(draw->transform, draw->mesh->bound_center),
-        .radius = draw->mesh->bound_radius * room * fmaxf(x, fmaxf(y, z))};
+    return (tb_shadow_sphere){.center = tb_mat4_transform_point(*transform, sphere.center),
+                              .radius = sphere.radius * fmaxf(x, fmaxf(y, z))};
 }
 
 tb_shadow_cascade tb_shadow_fit(tb_shadow_sphere slice, tb_vec3 way, float nearest, uint32_t side)
@@ -143,6 +141,27 @@ static tb_packed_cascade tb_shadow_pack(const tb_shadow_cascade *cascade)
         .bias = {cascade->texel * TB_SHADOW_NORMAL_TEXELS, cascade->depth_texel, 0.0f, 0.0f}};
 }
 
+/* A part of the map, and the radius of the slice it holds. */
+typedef struct tb_cascade_reach
+{
+    const tb_shadow_cascade *cascade;
+    float radius;
+} tb_cascade_reach;
+
+/* Whether a draw casts, and its bounds reach into a cascade's square. */
+static bool tb_shadow_reaches(const void *context, const tb_renderer *renderer, uint32_t draw)
+{
+    const tb_cascade_reach *const into = context;
+    const tb_shadow_cascade *const cascade = into->cascade;
+    const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
+    const tb_vec3 at = tb_mat4_transform_point(cascade->clip, bounds.center);
+    const float reach = 1.0f + bounds.radius / into->radius;
+    const float deep = bounds.radius * cascade->depth_texel / cascade->texel;
+
+    return fabsf(at.x) <= reach && fabsf(at.y) <= reach && at.z >= -deep &&
+           !tb_material_is_transparent(renderer->draws[draw].material);
+}
+
 void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *recording)
 {
     const tb_mat4 projection = tb_renderer_projection(renderer);
@@ -175,7 +194,7 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
         {
             continue;
         }
-        const tb_shadow_sphere bounds = tb_shadow_draw_bounds(&renderer->draws[index]);
+        const tb_shadow_sphere bounds = renderer->draws[index].bounds;
         nearest = fminf(nearest, tb_vec3_dot(bounds.center, way) - bounds.radius);
     }
     recording->side = renderer->quality.shadow_size;
@@ -192,75 +211,72 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     if (recording->offset == UINT64_MAX)
     {
         recording->side = 0;
-    }
-}
-
-/* Whether a draw's bounds reach into a cascade's square. */
-static bool tb_shadow_reaches(const tb_shadow_cascade *cascade, float radius,
-                              const tb_shadow_sphere *bounds)
-{
-    const tb_vec3 at = tb_mat4_transform_point(cascade->clip, bounds->center);
-    const float reach = 1.0f + bounds->radius / radius;
-    const float deep = bounds->radius * cascade->depth_texel / cascade->texel;
-
-    return fabsf(at.x) <= reach && fabsf(at.y) <= reach && at.z >= -deep;
-}
-
-void tb_shadow_draw(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
-                    const tb_skinned_sources *skinned, const tb_mat4 *clip,
-                    const tb_renderer_draw *draw, tb_rhi_pipeline *bound)
-{
-    tb_shadow_constants constants = {.clip = tb_mat4_mul(*clip, draw->transform)};
-    tb_rhi_pipeline pipeline = renderer->shadow_pipeline;
-    tb_rhi_buffer vertices = {0};
-    uint64_t offset = 0;
-
-    if (!tb_renderer_draw_vertices(renderer, pass->graph, skinned, draw, &vertices, &offset))
-    {
         return;
     }
-    if (tb_material_cutout(draw->material, &constants.texture, &constants.uv, &constants.cutoff))
+    for (uint32_t index = 0; index < TB_SHADOW_CASCADES; index++)
     {
-        pipeline = renderer->shadow_cutout_pipeline;
-        constants.sampler = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
-        constants.alpha = draw->color.w;
+        const tb_cascade_reach into = {.cascade = &recording->cascades[index],
+                                       .radius = recording->cascades[index].texel *
+                                                 (float)recording->side * 0.5f};
+        recording->seen[index] = tb_renderer_batches_see(renderer, tb_shadow_reaches, &into);
     }
-    if (pipeline.index != bound->index || pipeline.generation != bound->generation)
+}
+
+void tb_shadow_draw_view(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
+                         const tb_skinned_sources *skinned, const tb_mat4 *clip,
+                         const tb_batch_view *view, tb_rhi_pipeline bound)
+{
+    const uint32_t uploads =
+        tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
+
+    for (size_t index = 0; index < view->run_count; index++)
     {
-        tb_rhi_cmd_pipeline(pass->list, pipeline);
-        *bound = pipeline;
+        const tb_batch_run *const run = tb_renderer_batch_run(renderer, view, index);
+        const tb_renderer_draw *const draw = &renderer->draws[run->draw];
+        tb_shadow_constants constants = {
+            .clip = *clip,
+            .uploads = uploads,
+            .list = (uint32_t)(view->list + run->first * sizeof(uint32_t))};
+        tb_rhi_pipeline pipeline = renderer->shadow_pipeline;
+        tb_rhi_buffer vertices = {0};
+        uint64_t offset = 0;
+        if (!tb_renderer_draw_vertices(renderer, pass->graph, skinned, draw, &vertices, &offset))
+        {
+            continue; /* the frame's uploads ran out */
+        }
+        if (tb_material_cutout(draw->material, &constants.texture, &constants.uv,
+                               &constants.cutoff))
+        {
+            pipeline = renderer->shadow_cutout_pipeline;
+            constants.sampler = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
+            constants.alpha = draw->color.w;
+        }
+        if (pipeline.index != bound.index || pipeline.generation != bound.generation)
+        {
+            tb_rhi_cmd_pipeline(pass->list, pipeline);
+            bound = pipeline;
+        }
+        tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
+        tb_rhi_cmd_vertex_buffer(pass->list, 0, vertices, offset);
+        tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
+        tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, run->count, 0, 0, 0);
     }
-    tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
-    tb_rhi_cmd_vertex_buffer(pass->list, 0, vertices, offset);
-    tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
-    tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, 1, 0, 0, 0);
 }
 
 static void tb_shadow_execute(const tb_render_graph_pass_context *pass)
 {
     const tb_shadow_recording *const recording = pass->context;
-    const tb_renderer *const renderer = recording->renderer;
     const uint32_t side = recording->side;
-    tb_rhi_pipeline bound = {0};
 
     for (uint32_t index = 0; index < TB_SHADOW_CASCADES; index++)
     {
-        const tb_shadow_cascade *const cascade = &recording->cascades[index];
-        const float radius = cascade->texel * (float)side * 0.5f;
         const uint32_t x = (index & 1u) * side;
         const uint32_t y = (index >> 1u) * side;
         tb_rhi_cmd_viewport(pass->list, (float)x, (float)y, (float)side, (float)side, 0.0f, 1.0f);
         tb_rhi_cmd_scissor(pass->list, (tb_rhi_rect){(int32_t)x, (int32_t)y, side, side});
-        for (size_t draw = 0; draw < renderer->draw_count; draw++)
-        {
-            const tb_shadow_sphere bounds = tb_shadow_draw_bounds(&renderer->draws[draw]);
-            if (!tb_material_is_transparent(renderer->draws[draw].material) &&
-                tb_shadow_reaches(cascade, radius, &bounds))
-            {
-                tb_shadow_draw(renderer, pass, &recording->skinned, &cascade->clip,
-                               &renderer->draws[draw], &bound);
-            }
-        }
+        tb_shadow_draw_view(recording->renderer, pass, &recording->skinned,
+                            &recording->cascades[index].clip, &recording->seen[index],
+                            (tb_rhi_pipeline){0});
     }
 }
 

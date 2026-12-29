@@ -110,6 +110,40 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
     }
 }
 
+/* A mesh drawn many times in one call asks which of them a vertex is of, beside what the
+ * vertex buffer gives. */
+TB_TEST(shader_msl, a_vertex_shader_learns_its_instance_beside_its_vertex)
+{
+    static const char text[] =
+        "struct In { float3 Position : POSITION; float2 UV : TEXCOORD0; };\n"
+        "struct Out { float4 Position : SV_Position; float2 UV : TEXCOORD0; };\n"
+        "Out MainVS(In input, uint instance : SV_InstanceID)\n"
+        "{\n"
+        "    Out output;\n"
+        "    output.Position = float4(input.Position, 1) + float4(float(instance), 0, 0, 0);\n"
+        "    output.UV = input.UV;\n"
+        "    return output;\n"
+        "}\n";
+    static const char *const names[] = {"[[stage_in]]", "[[attribute(0)]]", "[[attribute(1)]]",
+                                        "[[instance_id]]"};
+    const tb_shader_file file = {"/Engine/Private/Many.hlsl", text, sizeof(text) - 1};
+    const tb_shader_compile_request request = {
+        .source = {.path = file.path, .files = &file, .file_count = 1},
+        .entry_point = "MainVS",
+        .stage = TB_SHADER_STAGE_VERTEX,
+        .target = TB_SHADER_TARGET_MSL};
+    tb_arena *const arena = tb_arena_create(0);
+    tb_shader_compiled compiled = {0};
+
+    TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
+    {
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, names[index]), !=, TB_TEXT_NOT_FOUND);
+    }
+    tb_arena_destroy(arena);
+}
+
 /* A bias is added to the level a sampler would take, and is not a level. */
 TB_TEST(shader_msl, a_biased_sample_is_not_one_of_a_level)
 {

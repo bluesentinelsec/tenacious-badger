@@ -339,6 +339,7 @@ build/local-release/bin/tb_bench --memory scale_json  # what it holds
 | Module | The workload | What is, and is not, in the number |
 | --- | --- | --- |
 | `scale_sprites` | 10,000 sprites drawn through the canvas: of one sheet, of 16 images in turn, and on 100 layers out of order; and a frame with none. | The CPU's work to build and batch a frame, on the null backend. **No GPU time is in it**: the null backend draws nothing. It opens a window, which a renderer needs, and is left out where there is no windowing. |
+| `scale_draws` | 10,000 meshes: of 8 kinds in 4 materials, which the renderer puts together; and each of a color of its own, which it cannot. Seen by a camera and by the sun's shadows. And a frame with none. | As `scale_sprites`: the CPU's work on the null backend, with **no GPU time and no driver's** in it. |
 | `scale_registry` | 10,000 types defined in the data model's registry, found by name and removed. 10,000 settings added, found, set from text, written as a file's text and loaded from it. | Nanoseconds for one entry, in an order shuffled from a seed. |
 | `scale_json` | 100 MB of records written as JSON and read: a value at a time, and as a tree. A data-model document of 50 MB loaded and saved. | Megabytes a second. The writer is given a sink that keeps nothing, so it holds only its own buffer. The reader takes its text whole, in memory. `tb_data_load()` takes at most 64 MiB, so the data model's document is half the scale. |
 | `scale_stream` | A gibibyte through a stream, 64 KiB at a time: from memory, into memory that grows, to a file and from it. | Mebibytes a second. In memory the gibibyte is 64 MiB sixteen times over. The file is in the temporary directory and is removed; it is left out, with a line that says so, where the disk has under 4 GiB free. Nothing is flushed, and the file is read from the system's cache: **this is the stream and the system's copy, not the disk**. |
@@ -441,7 +442,8 @@ What the performance section asks for and nothing here gives is #688.
 - **Entities.** The benchmarks ask for 100,000 and 1,000,000 entities
   iterated. There is no ECS: whether there is to be one is an open
   question of the author's.
-- **Instances.** 100,000 instances drawn: the renderer has no instancing.
+- **Instances.** 100,000 instances drawn: `scale_draws` draws 10,000, and a frame's uploads
+  hold about 85,000.
 - **GPU time and GPU utilization.** Every rendering case here is on the
   null backend, and is the CPU's part alone. A GPU's time for a frame is
   #622.

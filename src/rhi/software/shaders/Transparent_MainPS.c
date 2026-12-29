@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Transparent_MainPS
-#define TB_SOFT_HASH UINT64_C(0x4a556cf502f4d61b)
+#define TB_SOFT_HASH UINT64_C(0xafc2c19e39c9ee04)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -56,7 +56,7 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v307 = tb_lanes_and(v305, tb_lanes_bits(0x4u));
     const tb_lanes v308 = tb_lanes_ne_i(v307, tb_lanes_bits(0x0u));
     const tb_lanes v317 = tb_soft_constant(context, 1, 220);
-    const tb_lanes v332 = tb_soft_constant(context, 1, 332);
+    const tb_lanes v332 = tb_soft_constant(context, 1, 268);
     const tb_lanes v350 = tb_soft_constant(context, 1, 232);
     const tb_lanes v352 = tb_lanes_and(v350, tb_lanes_bits(0x1u));
     const tb_lanes v353 = tb_lanes_ne_i(v352, tb_lanes_bits(0x0u));
@@ -89,10 +89,10 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v751 = tb_soft_constant(context, 2, 64);
     const tb_lanes v752 = tb_soft_constant(context, 2, 68);
     const tb_lanes v753 = tb_soft_constant(context, 2, 72);
-    const tb_lanes v785 = tb_soft_constant(context, 1, 304);
-    const tb_lanes v790 = tb_soft_constant(context, 1, 308);
+    const tb_lanes v785 = tb_soft_constant(context, 1, 240);
+    const tb_lanes v790 = tb_soft_constant(context, 1, 244);
     const tb_lanes v793 = tb_lanes_sub_f(v790, tb_lanes_bits(0x3f800000u));
-    const tb_lanes v795 = tb_soft_constant(context, 1, 308);
+    const tb_lanes v795 = tb_soft_constant(context, 1, 244);
     const tb_lanes v798 = tb_lanes_add_f(v795, tb_lanes_bits(0x3f800000u));
     const tb_lanes v799 = tb_lanes_div_f(v793, v798);
     const tb_lanes v800 = tb_lanes_mul_f(v799, v799);
@@ -339,7 +339,7 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v2758 = tb_lanes_lt_f(tb_lanes_bits(0x0u), v785);
     const tb_lanes v2855 = tb_soft_constant(context, 2, 168);
     const tb_lanes v2856 = tb_soft_constant(context, 2, 172);
-    const tb_lanes v2861 = tb_soft_constant(context, 1, 312);
+    const tb_lanes v2861 = tb_soft_constant(context, 1, 248);
     const tb_lanes v2897 = tb_soft_constant(context, 2, 160);
     const tb_lanes v2898 = tb_soft_constant(context, 2, 164);
     const tb_lanes v2944 = tb_soft_constant(context, 2, 0);
@@ -362,7 +362,7 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v2972 = tb_lanes_mul_f(v2951, tb_lanes_bits(0x3f800000u));
     const tb_lanes v2979 = tb_lanes_mul_f(v2955, tb_lanes_bits(0x3f800000u));
     const tb_lanes v2986 = tb_lanes_mul_f(v2959, tb_lanes_bits(0x3f800000u));
-    const tb_lanes v3024 = tb_soft_constant(context, 1, 308);
+    const tb_lanes v3024 = tb_soft_constant(context, 1, 244);
     const tb_lanes v3027 = tb_lanes_max_f(v3024, tb_lanes_bits(0x3f800000u));
     const tb_lanes v3028 = tb_lanes_div_f(tb_lanes_bits(0x3f800000u), v3027);
     const tb_lanes v3040 = tb_lanes_mul_f(v3028, v3028);
@@ -450,12 +450,12 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v3744 = tb_lanes_mul_f(tb_lanes_bits(0x3f000000u), v3742);
     const tb_lanes v3745 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v3743);
     const tb_lanes v3746 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v3744);
-    const tb_lanes v3801 = tb_soft_constant(context, 1, 316);
+    const tb_lanes v3801 = tb_soft_constant(context, 1, 252);
     const tb_lanes v3802 = tb_lanes_lt_f(tb_lanes_bits(0x0u), v3801);
-    const tb_lanes v3807 = tb_soft_constant(context, 1, 316);
-    const tb_lanes v3812 = tb_soft_constant(context, 1, 320);
-    const tb_lanes v3813 = tb_soft_constant(context, 1, 324);
-    const tb_lanes v3814 = tb_soft_constant(context, 1, 328);
+    const tb_lanes v3807 = tb_soft_constant(context, 1, 252);
+    const tb_lanes v3812 = tb_soft_constant(context, 1, 256);
+    const tb_lanes v3813 = tb_soft_constant(context, 1, 260);
+    const tb_lanes v3814 = tb_soft_constant(context, 1, 264);
     const tb_lanes v3816 = tb_lanes_max_f(v3812, tb_lanes_bits(0x38d1b717u));
     const tb_lanes v3817 = tb_lanes_max_f(v3813, tb_lanes_bits(0x38d1b717u));
     const tb_lanes v3818 = tb_lanes_max_f(v3814, tb_lanes_bits(0x38d1b717u));
@@ -584,9 +584,9 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v6601 = tb_lanes_mul_f(tb_lanes_bits(0x40000000u), v5679.part[3]);
     const tb_lanes v6605 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v6599);
     const tb_lanes v6626 = tb_lanes_select(tb_lanes_bits(0x0u), v5685.part[3], tb_lanes_bits(0x3f800000u));
-    const tb_lanes v6640 = tb_soft_constant(context, 1, 304);
+    const tb_lanes v6640 = tb_soft_constant(context, 1, 240);
     const tb_lanes v6644 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v6640);
-    const tb_lanes v6710 = tb_soft_constant(context, 1, 304);
+    const tb_lanes v6710 = tb_soft_constant(context, 1, 240);
     const tb_lanes v6714 = tb_lanes_sub_f(tb_lanes_bits(0x3f800000u), v6710);
     for (size_t at = 0; at < count; at++)
     {
