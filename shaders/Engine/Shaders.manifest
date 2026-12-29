@@ -12,6 +12,10 @@
 
 /Engine/Private/AmbientOcclusion.hlsl    vertex    MainVS
 /Engine/Private/AmbientOcclusion.hlsl    pixel     MainPS
+/Engine/Private/BloomDown.hlsl           vertex    MainVS
+/Engine/Private/BloomDown.hlsl           pixel     MainPS
+/Engine/Private/BloomUp.hlsl             vertex    MainVS
+/Engine/Private/BloomUp.hlsl             pixel     MainPS
 /Engine/Private/Canvas.hlsl              vertex    MainVS
 /Engine/Private/Canvas.hlsl              pixel     MainPS
 /Engine/Private/Canvas.hlsl              pixel     OpacityPS

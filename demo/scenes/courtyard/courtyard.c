@@ -5,6 +5,7 @@
 #include "badger/graphics_presets.h"
 #include "badger/math.h"
 #include "badger/memory.h"
+#include "badger/picture.h"
 #include "badger/viewport.h"
 
 #include <math.h>
@@ -22,6 +23,8 @@
 /* The tour: how far it swings each way, and seconds to swing over and back. */
 #define COURTYARD_SWING 0.62f
 #define COURTYARD_SWING_SECONDS 36.0
+/* The share of every light that glows about it. */
+#define COURTYARD_BLOOM 0.05f
 /* Stops brighter than a middle gray that the exposure is found for. */
 #define COURTYARD_EXPOSURE_STOPS 0.5f
 
@@ -79,6 +82,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .occlusion = true,
                             .screen_reflections = true,
                             .exposure = true,
+                            .bloom = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -123,6 +127,7 @@ static void courtyard_destroy(tb_host_context *context, void *state)
     courtyard_panel_destroy(context, scene->panel);
     courtyard_world_destroy(scene->world);
     tb_renderer_set_exposure(tb_host_context_renderer(context), NULL);
+    tb_renderer_set_picture(tb_host_context_renderer(context), NULL);
     tb_free(scene);
 }
 
@@ -204,6 +209,9 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     /* What stands here is white for the most part, not gray. */
     exposure.stops = scene->options.exposure ? COURTYARD_EXPOSURE_STOPS : 0.0f;
     tb_renderer_set_exposure(renderer, &exposure);
+    tb_renderer_set_picture(
+        renderer,
+        &(tb_picture){.bloom = scene->options.bloom ? COURTYARD_BLOOM : 0.0f, .bloom_width = 0.8f});
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -312,6 +320,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_X)
     {
         options->exposure = !options->exposure;
+    }
+    else if (key == TB_KEY_B)
+    {
+        options->bloom = !options->bloom;
     }
     else if (key == TB_KEY_O)
     {

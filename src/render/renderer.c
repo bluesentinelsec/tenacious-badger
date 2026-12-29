@@ -697,6 +697,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->output.upscale,
                                        &renderer->exposure_meter_pipeline,
                                        &renderer->exposure_adapt_pipeline,
+                                       &renderer->bloom_down_pipeline,
+                                       &renderer->bloom_up_pipeline,
                                        &renderer->sky_filter_pipeline,
                                        &renderer->occlusion_pipeline,
                                        &renderer->occlusion_filter_pipeline,
@@ -960,6 +962,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_bloom_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_sky_light_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1022,6 +1029,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_reflection_destroy(renderer);
         tb_renderer_sky_light_destroy(renderer);
         tb_renderer_exposure_destroy(renderer);
+        tb_renderer_bloom_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1484,6 +1492,7 @@ typedef struct tb_renderer_recording
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
     tb_exposure_recording exposure;
+    tb_bloom_recording bloom;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
@@ -1878,10 +1887,12 @@ static void tb_renderer_record_tonemap(const tb_render_graph_pass_context *pass)
 
     const bool metered = recording->exposure.output.id != 0;
     const uint32_t stops = metered ? tb_renderer_graph_index(pass, recording->exposure.output) : 0u;
+    const bool blooms = recording->bloom.output.id != 0;
+    const uint32_t bloom = blooms ? tb_renderer_graph_index(pass, recording->bloom.output) : 0u;
 
     tb_renderer_tonemap_record(recording->renderer, pass->list,
                                tb_renderer_graph_index(pass, recording->exposure.scene),
-                               metered ? &stops : NULL);
+                               metered ? &stops : NULL, blooms ? &bloom : NULL);
 }
 
 /* Both layers of lines over the tone-mapped output, in the viewport. */
@@ -2159,6 +2170,8 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         .scene = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
                                                              : recording->scene};
     tb_renderer_exposure_record(renderer, &recording->exposure);
+    recording->bloom = (tb_bloom_recording){.scene = recording->exposure.scene};
+    tb_renderer_bloom_record(renderer, &recording->bloom);
     pass = (tb_render_graph_pass){
         .name = "tonemap", .execute = tb_renderer_record_tonemap, .context = recording};
     pass.accesses[0] = (tb_render_graph_access){.texture = recording->exposure.scene,
@@ -2169,6 +2182,12 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         pass.accesses[1] = (tb_render_graph_access){.texture = recording->exposure.output,
                                                     .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count = 2;
+    }
+    if (recording->bloom.output.id != 0)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->bloom.output, .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
     }
     /* The bars beside the viewport are cleared to the policy's color; the
      * scene covers the whole of the viewport's target. */

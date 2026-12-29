@@ -69,6 +69,8 @@ typedef struct tb_tonemap_constants
     float sharpen;    /* how far a pixel goes from those beside it; 0 for not at all */
     uint32_t metered; /* 1 where the exposure has stops found from the scene */
     uint32_t stops;   /* the bindless index of the texel that holds them */
+    uint32_t bloom;   /* the bindless index of the light a lens spreads */
+    float spread;     /* the share of the scene's that it is; 0 for no bloom */
 } tb_tonemap_constants;
 
 /* A light of the scene, as the frame chooses which to shade. */
@@ -504,7 +506,7 @@ void tb_renderer_lighting_record(tb_renderer *renderer, tb_rhi_command_list *lis
 }
 
 void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list, uint32_t scene,
-                                const uint32_t *stops)
+                                const uint32_t *stops, const uint32_t *bloom)
 {
     const tb_tonemap_constants constants = {
         .scene = scene,
@@ -519,7 +521,9 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
                        ? renderer->quality.sharpening * TB_TONEMAP_MOST_SHARPENING
                        : 0.0f,
         .metered = stops != NULL ? 1u : 0u,
-        .stops = stops != NULL ? *stops : 0u};
+        .stops = stops != NULL ? *stops : 0u,
+        .bloom = bloom != NULL ? *bloom : 0u,
+        .spread = bloom != NULL ? renderer->picture.bloom : 0.0f};
 
     tb_renderer_cmd_viewport(renderer, list);
     tb_rhi_cmd_pipeline(list, tb_renderer_output(renderer)->tonemap);

@@ -1,5 +1,6 @@
 # The renderer: the render graph, and what draws through it.
 set(TB_RENDER_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/bloom.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/camera.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/camera2d.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/canvas.c"
