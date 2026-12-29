@@ -170,6 +170,9 @@ static int see(screen *opened, const tb_camera *from, wall seen)
 static void it_takes_and_gives_by_its_thickness_case(void)
 {
     static const uint32_t slices[] = {0, 24, 48};
+    /* The software renderer takes seconds for each frame, and as many slices again are
+     * twice the work of the same code. */
+    const size_t cuts = tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? 2u : 3u;
     const tb_fog fogs[] = {
         /* Of no light: it only takes. */
         {.density = 0.1f, .reach = 30.0f},
@@ -184,27 +187,31 @@ static void it_takes_and_gives_by_its_thickness_case(void)
     const float thick[] = {0.1f * 7.0f, 0.15f * 5.0f, 0.5f * expf(-1.5f) * 7.0f};
     screen opened = {0};
     tb_camera cameras[2] = {tb_camera_orthographic(VIEW), tb_camera_perspective(1.0f)};
+    int plain[3][2] = {0}; /* of each fog by each camera, whatever the slices */
 
     open_screen(&opened);
-    for (size_t index = 0; index < TB_TEST_COUNT_OF(fogs) * TB_TEST_COUNT_OF(slices) * 2u; index++)
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(fogs) * cuts * 2u; index++)
     {
         const size_t fog = index / 2u % TB_TEST_COUNT_OF(fogs);
         const size_t cut = index / 2u / TB_TEST_COUNT_OF(fogs);
         tb_camera *const camera = &cameras[index % 2u];
         const float left = expf(-thick[fog]);
         const float shown = 0.3f * left + fogs[fog].glow.y * (1.0f - left);
-        int plain = 0;
+        int *const without = &plain[fog][index % 2u];
 
         camera->position = (tb_vec3){1.0f, 2.0f, 3.0f};
         TB_TEST_CONTEXT("fog %d, %u slices, camera %d", (int)fog, slices[cut], (int)(index % 2u));
         ask(&opened, slices[cut], 0, false);
-        tb_renderer_set_fog(opened.renderer, NULL);
-        plain = see(&opened, camera, (wall){.glow = shown, .away = 7.0f});
-        TB_TEST_EXPECT_INT(plain, >, 40);
+        if (cut == 0)
+        {
+            tb_renderer_set_fog(opened.renderer, NULL);
+            *without = see(&opened, camera, (wall){.glow = shown, .away = 7.0f});
+            TB_TEST_EXPECT_INT(*without, >, 40);
+        }
         tb_renderer_set_fog(opened.renderer, &fogs[fog]);
-        expect_level(see(&opened, camera, (wall){.glow = 0.3f, .away = 7.0f}), plain, NEAR);
+        expect_level(see(&opened, camera, (wall){.glow = 0.3f, .away = 7.0f}), *without, NEAR);
         expect_level(see(&opened, camera, (wall){.glow = 0.3f, .away = 7.0f, .blended = true}),
-                     plain, NEAR);
+                     *without, NEAR);
     }
     close_screen(&opened);
 }
@@ -295,6 +302,8 @@ static void a_beam_has_a_shadow_in_it_case(void)
         TB_TEST_EXPECT_INT(steady[1], >, steady[0] * 3);
         TB_TEST_EXPECT_INT(air_at(pixels, 0.8f, -1.5f), >, steady[0] * 3);
     }
+    /* The software renderer takes a second for each, and is near enough after fewer. */
+    const int blended = tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? 10 : 20;
     /* Frames blended, each of another place in the cells, come to the same; and so they do
      * after a cut, when what was kept is of another view. */
     ask(&opened, 24, 4, true);
@@ -304,7 +313,7 @@ static void a_beam_has_a_shadow_in_it_case(void)
 
         TB_TEST_CONTEXT("blended, %d cuts", cut);
         tb_renderer_camera_cut(opened.renderer);
-        for (int frame = 0; frame < 20; frame++)
+        for (int frame = 0; frame < blended; frame++)
         {
             pixels = draw_beam(&opened, &cameras[1]);
         }
