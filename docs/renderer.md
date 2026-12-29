@@ -794,9 +794,14 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   from the other side is not reflected, and the sky is in its place. Reflections fade
   toward the screen's edge, so that this does not show as a line.
 - **It reflects solid surfaces.** The sky is reflected as it was before, and what is
-  seen through and custom draws are not. What is seen through reflects
-  the sky alone (#864).
-- **It fades between a roughness of 0.35 and 0.5**, past which the sky's reflection is
+  seen through and custom draws are not.
+- **Water and glass reflect it too**, and any lit `blended` material that is smooth. A
+  pixel of theirs follows its ray as it is drawn, across the copy of the scene that
+  light goes through, so there is no filter after it: it fades between a roughness of
+  0.2 and 0.35, and temporal anti-aliasing smooths what is left. In the courtyard, with
+  a pool, panes and bubbles, 24 steps take 0.65 ms of a Steam Deck's frame at 1280 by
+  800, and 1 ms of an M1 Max's at 3456 by 2000.
+- **A solid surface's fades between a roughness of 0.35 and 0.5**, past which the sky's reflection is
   too blurred to tell.
 - **A mirror in a mirror shows the sky.**
 - **Rays take its place** (`ray_reflections`), where they trace reflections.
@@ -820,7 +825,7 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `apply reflections` | the scene's light, what was found in the sky's place | what was found, the G-buffer and depth, the ambient occlusion |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
-| `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
+| `scene behind` | copies of the scene's light and depth | both, for materials that light goes through, and smooth ones that reflect [the screen](#reflections-of-the-screen); only where a frame draws any |
 | `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow maps, or the scene that rays meet; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 16 by 16) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |

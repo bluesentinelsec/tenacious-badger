@@ -606,6 +606,12 @@ bool tb_material_is_transmissive(const tb_material *material)
     return material != NULL && material->transmission > 0.0f;
 }
 
+bool tb_material_is_glossy(const tb_material *material)
+{
+    return tb_material_is_transparent(material) && !material->unlit &&
+           material->roughness < TB_TRANSPARENT_ROUGHEST;
+}
+
 bool tb_material_is_cut_out(const tb_material *material)
 {
     return material->alpha_cutoff > 0.0f;

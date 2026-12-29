@@ -20,6 +20,10 @@
 // surface is left out. What the light has gone through takes its color, by
 // Beer's law. The model is glTF's: KHR_materials_transmission, _ior, _volume.
 //
+// A smooth one reflects what else is on the screen, as solid surfaces do, found in the
+// same copy; ScreenMarch.hlsli says how. Nothing filters what it finds, so it fades to
+// the sky's reflection where a solid surface's is still blurred.
+//
 // The passes of ray tracing trace from the solid surfaces of the G-buffer alone,
 // so none of what they found is for this one. TransparentTraced.hlsl is this
 // shader where rays can be: each pixel follows its own, to what it reflects and
@@ -31,7 +35,9 @@
 struct TransparentConstants
 {
     float4x4 WorldToClip; uint Shadows; uint LightBehind; uint DepthBehind; uint Frame;
-    uint4 Scene; float4 Cone; // RayConstants', where rays are traced
+    // RayConstants', where rays are traced; but Scene.w is how many places a ray looks
+    // for what is on the screen, 0 for none.
+    uint4 Scene; float4 Cone;
 };
 ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define SUN_SHADOW_MAP Inputs.Shadows
@@ -42,6 +48,14 @@ ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define TRACING_CONE Inputs.Cone
 #include "RayScene.hlsli"
 #endif
+// Meters straight ahead of the camera, less what is the same for every depth.
+float MetersAhead(float depth)
+{
+    const float4 place = mul(Lighting.ClipToWorld, float4(0, 0, depth, 1));
+    return dot(place.xyz / place.w, Lighting.Forward.xyz);
+}
+#define SCREEN_DISTANCE(depth) MetersAhead(depth)
+#include "ScreenMarch.hlsli"
 struct Blended
 {
     float4 Color : SV_Target0;
@@ -54,6 +68,11 @@ struct Blended
 #define BLUR_WIDEST 0.1
 // How far it is, in meters, to a scene that has nothing there.
 #define FARTHEST 1e6
+// Reflections of the screen are followed up to a roughness, and fade before it.
+#define SEEN_FADES_FROM 0.2
+#define SEEN_ROUGHEST 0.35
+// Meters a reflection is followed: past any view's end.
+#define SEEN_REACH 1000.0
 float2 PlaceOf(float3 world)
 {
     const float4 clip = mul(Inputs.WorldToClip, float4(world, 1));
@@ -90,6 +109,15 @@ float3 LightBehind(float2 place)
     const float2 inside = clamp(Within(place), 0.5 * Lighting.Size.zw, 1.0 - 0.5 * Lighting.Size.zw);
     return scene.SampleLevel(filter, inside, 0).rgb;
 }
+// Interleaved gradient noise, from 0 to 1: each pixel's own, and each frame's where a
+// temporal pass will find their middle.
+float NoiseAt(float4 position)
+{
+    const float along = dot(position.xy + 5.588238 * (float)Inputs.Frame,
+                            float2(0.06711056, 0.00583715));
+    const float noise = 52.9829189 * (along - floor(along));
+    return noise - floor(noise);
+}
 float3 Transmitted(SurfaceAt at, float4 position, float3 world, float3 view)
 {
     const float2 straight = position.xy * Lighting.Size.zw;
@@ -122,14 +150,10 @@ float3 Transmitted(SurfaceAt at, float4 position, float3 world, float3 view)
     float3 light = LightBehind(place);
     if (radius > Lighting.Size.w)
     {
-        // Each pixel turns the disc by its own angle (interleaved gradient
-        // noise), and each frame by another where a temporal pass will find their
-        // middle: 16 taps leave noise and no rings, and none is of the center,
-        // which would show through as a sharp picture.
-        const float along = dot(position.xy + 5.588238 * (float)Inputs.Frame,
-                                float2(0.06711056, 0.00583715));
-        const float noise = 52.9829189 * (along - floor(along));
-        const float turn = 6.2831853 * (noise - floor(noise));
+        // Each pixel turns the disc by its own angle: 16 taps leave noise and no
+        // rings, and none is of the center, which would show through as a sharp
+        // picture.
+        const float turn = 6.2831853 * NoiseAt(position);
         float3 blurred = float3(0, 0, 0);
         float weight = 0.0;
         for (int tap = 0; tap < BLUR_TAPS; tap++)
@@ -180,6 +204,27 @@ float Reaches(LightAt light, float3 world, float3 normal, ByteAddressBuffer ligh
     }
     return 1.0;
 }
+// What of the screen shows in a surface: light, and how much it is to be trusted.
+float4 SeenIn(float4 position, float3 world, float3 way, float roughness)
+{
+    const float4 begin = mul(Inputs.WorldToClip, float4(world, 1));
+    const float4 along = mul(Inputs.WorldToClip, float4(way, 0));
+    // As far as the reach, and before the plane of the camera.
+    const float reach = along.w < 0.0 ? min(SEEN_REACH, 0.9 * begin.w / -along.w) : SEEN_REACH;
+    const float4 end = begin + along * reach;
+    const float3 from = begin.xyz / begin.w;
+    const float3 path = MarchPath(from, end.xyz / end.w - from);
+    Texture2D<float> depths = ResourceDescriptorHeap[Inputs.DepthBehind];
+    const float met = March(depths, Lighting.Size.xy, from, path, Inputs.Scene.w,
+                            NoiseAt(position) * 0.9 + 0.1);
+    if (met < 0.0)
+    {
+        return float4(0, 0, 0, 0);
+    }
+    const float2 ndc = from.xy + path.xy * met;
+    return float4(min(LightBehind(float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)), MARCH_BRIGHTEST),
+                  MarchTrust(ndc) * (1.0 - smoothstep(SEEN_FADES_FROM, SEEN_ROUGHEST, roughness)));
+}
 // The light from where a surface reflects, less how much it reflects.
 float3 Mirrored(SurfaceAt at, float4 position, float3 world, float3 view, float3 ambient)
 {
@@ -204,6 +249,12 @@ float3 Mirrored(SurfaceAt at, float4 position, float3 world, float3 view, float3
         }
     }
 #endif
+    if (Inputs.Scene.w != 0 && roughness < SEEN_ROUGHEST)
+    {
+        const float3 facing = dot(at.Normal, view) < 0.0 ? -at.Normal : at.Normal;
+        const float4 seen = SeenIn(position, world, reflect(-view, facing), roughness);
+        sky = lerp(sky, seen.rgb, seen.a);
+    }
     return sky;
 }
 float3 LightSurface(SurfaceAt at, float4 position, float3 world)
