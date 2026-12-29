@@ -179,6 +179,12 @@ TB_TEST(light_shadows, a_tile_is_drawn_again_when_what_it_shows_changes)
     TB_TEST_EXPECT_UINT(draw(&opened, (tb_vec3){0, 0, -40}), ==, 1);
     TB_TEST_EXPECT_UINT(draw(&opened, (tb_vec3){0, 0, -41}), ==, 0);
 
+    /* The texture goes with its device, and everything in it is drawn again. */
+    tb_rhi_device_report_loss(opened.renderer->device);
+    TB_TEST_REQUIRE_UINT(tb_renderer_recover_device(opened.renderer, NULL), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(draw(&opened, (tb_vec3){0, 0, -41}), ==, 6);
+    TB_TEST_EXPECT_UINT(draw(&opened, (tb_vec3){0, 0, -41}), ==, 0);
+
     light.position.y = 0.25f;
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, point, &light));
     TB_TEST_EXPECT_UINT(draw(&opened, (tb_vec3){0, 0, -41}), ==, 6);

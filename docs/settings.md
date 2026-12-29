@@ -330,7 +330,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine the sun's shadows are, and how far they reach |
+| `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine shadows are, how far the sun's reach, and how many other lights cast them |
 | `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low`, and [of what is on the screen](renderer.md#reflections-of-the-screen), finer at each level |
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
 | `graphics.directional_occlusion_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#ambient-occlusion): ambient occlusion unless `low`, with less noise at each level |
@@ -338,7 +338,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.decal_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.water_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.volumetric_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.shadows` | boolean | `true` | [the renderer](renderer.md#quality-and-profiles): whether the sun casts shadows |
+| `graphics.shadows` | boolean | `true` | [the renderer](renderer.md#quality-and-profiles): whether lights cast shadows |
 | `graphics.anisotropic_filtering` | `off`, `2x`, `4x`, `8x`, `16x` | `8x` | the renderer's materials (`tb_engine_settings_anisotropy()`) |
 | `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | the renderer, to come |
 | `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `off` | the renderer, to come |
