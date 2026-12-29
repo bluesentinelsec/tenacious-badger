@@ -1659,3 +1659,5 @@ the render graph gives each pass's time. Apple's OpenGL has no clock to read; Me
 OpenGL draws a heavy scene several times faster: it no longer waits for the GPU at the end
 of each submission, nor sets again what is set. A command the driver refuses is named in
 the log only with validation on; without it, the log names the submission.
+
+Direct3D 11 shows high dynamic range, as Direct3D 12 does, on a display in its HDR mode.

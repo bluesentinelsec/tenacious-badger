@@ -1162,7 +1162,7 @@ tb_renderer_set_hdr_output(renderer, &(tb_renderer_hdr_output){.enabled = true})
   display's mode, which is its owner's.
 - **What cannot is said.** `tb_renderer_hdr_output_status_of()` tells whether it
   runs, at what levels, and why not; `tb_renderer_hdr_output_available()` whether
-  to offer it. It runs on D3D12 and Vulkan, with the raster lighting mode or rays. The
+  to offer it. It runs on D3D12, D3D11 and Vulkan, with the raster lighting mode or rays. The
   other backends draw in standard range.
 - **On the Steam Deck** gamescope shows it to a game that Steam starts, where the
   display takes it and the Deck's settings have it on. Its Vulkan layer says so, and
@@ -1464,8 +1464,8 @@ the same way, but no library holds it.
   thread that renders.
 - Shadows of point and spot lights (#326).
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
-- `display.brightness`, and high dynamic range on OpenGL,
-  Metal and D3D11 (#842).
+- `display.brightness`, and high dynamic range on OpenGL
+  and Metal (#842).
 - FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
   runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).

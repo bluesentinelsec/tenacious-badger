@@ -32,6 +32,7 @@
 
 #include "../../shader/shader_dxbc_format.h"
 #include "../rhi_backend.h"
+#include "../win32/dxgi_display.h"
 
 #include "badger/library.h"
 #include "badger/thread.h"
@@ -59,7 +60,6 @@ typedef HRESULT(WINAPI *tb_d3d11_create_device)(IDXGIAdapter *, D3D_DRIVER_TYPE,
                                                 const D3D_FEATURE_LEVEL *, UINT, UINT,
                                                 ID3D11Device **, D3D_FEATURE_LEVEL *,
                                                 ID3D11DeviceContext **);
-typedef HRESULT(WINAPI *tb_d3d11_create_factory)(UINT, REFIID, void **);
 
 /* What a bindless index names: a view, and what it is a view of, which
  * decides the registers it may be bound to. */
@@ -114,7 +114,8 @@ typedef struct tb_d3d11_device
     tb_library *d3d11;
     tb_library *dxgi;
     tb_d3d11_create_device create_device;
-    tb_d3d11_create_factory create_factory;
+    tb_dxgi_create_factory create_factory;
+    tb_dxgi_display display;
 
     IDXGIFactory2 *factory;
     IDXGIAdapter1 *adapter;

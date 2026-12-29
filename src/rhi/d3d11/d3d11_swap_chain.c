@@ -94,6 +94,47 @@ static tb_rhi_result tb_d3d11_chain_images(tb_d3d11_chain *chain, tb_rhi_swap_ch
     return TB_RHI_OK;
 }
 
+/* Say what the images' numbers mean. */
+static tb_rhi_result tb_d3d11_chain_color(tb_d3d11_chain *chain, tb_rhi_color_space space,
+                                          tb_rhi_error *error)
+{
+    const DXGI_COLOR_SPACE_TYPE hdr10 = DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+    IDXGISwapChain3 *chain3 = NULL;
+    HRESULT result = S_OK;
+    UINT support = 0;
+
+    if (space != TB_RHI_COLOR_SPACE_HDR10)
+    {
+        return TB_RHI_OK; /* a new chain's own */
+    }
+    result = IDXGISwapChain1_QueryInterface(chain->chain, &IID_IDXGISwapChain3, (void **)&chain3);
+    if (FAILED(result))
+    {
+        /* coverage-off: Windows 10 and later have it */
+        return tb_d3d11_fail(error, result, "a swap chain that knows of color spaces");
+        /* coverage-on */
+    }
+    result = IDXGISwapChain3_CheckColorSpaceSupport(chain3, hdr10, &support);
+    if (SUCCEEDED(result) && (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) != 0)
+    {
+        result = IDXGISwapChain3_SetColorSpace1(chain3, hdr10);
+    }
+    else
+    {
+        /* coverage-off: a display and a driver of today take it */
+        support = 0;
+        /* coverage-on */
+    }
+    (void)IDXGISwapChain3_Release(chain3);
+    if (support == 0)
+    {
+        /* coverage-off: as above */
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "d3d11: HDR10 cannot be shown here");
+        /* coverage-on */
+    }
+    return FAILED(result) ? tb_d3d11_fail(error, result, "a swap chain's color space") : TB_RHI_OK;
+}
+
 tb_rhi_result tb_d3d11_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,
                                          tb_rhi_swap_chain_images *images, tb_rhi_error *error)
@@ -147,7 +188,11 @@ tb_rhi_result tb_d3d11_swap_chain_create(void *state, struct tb_window *window,
     }
     (void)IDXGIFactory2_MakeWindowAssociation(device->factory, (HWND)native.window,
                                               DXGI_MWA_NO_ALT_ENTER);
-    images_made = tb_d3d11_chain_images(made, images, error);
+    images_made = tb_d3d11_chain_color(made, desc->color_space, error);
+    if (images_made == TB_RHI_OK)
+    {
+        images_made = tb_d3d11_chain_images(made, images, error);
+    }
     if (images_made != TB_RHI_OK)
     {
         (void)IDXGISwapChain1_Release(made->chain);
