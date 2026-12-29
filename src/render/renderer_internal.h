@@ -83,6 +83,14 @@ typedef struct tb_renderer_source
                             tb_rhi_error *error);
 } tb_renderer_source;
 
+/* A level of detail: a part of a mesh's indices. */
+typedef struct tb_mesh_part
+{
+    uint32_t first_index;
+    uint32_t index_count;
+    float error; /* as tb_mesh_level's */
+} tb_mesh_part;
+
 struct tb_mesh
 {
     tb_renderer_source source;
@@ -92,7 +100,9 @@ struct tb_mesh
     tb_rhi_state vertex_state;
     tb_rhi_buffer vertices;
     tb_rhi_buffer indices;
-    uint32_t index_count;
+    uint32_t index_count; /* of the full mesh, whose indices are the first */
+    tb_mesh_part levels[TB_MESH_MAX_LEVELS];
+    uint32_t level_count;
     /* A sphere around its vertices, in its space; as bound, when skinned. */
     tb_vec3 bound_center;
     float bound_radius;
@@ -379,6 +389,7 @@ typedef struct tb_renderer_draw
     tb_vec4 color;
     tb_mesh_shading shading;
     tb_shadow_sphere bounds; /* around what it draws, in the world */
+    uint32_t level;          /* of the mesh, by how large the camera sees it */
     /* Its batch's, where in the frame's uploads; UINT64_MAX when they ran out, or the camera
      * does not see it. */
     uint64_t constants;
@@ -767,8 +778,12 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                       tb_rhi_error *error);
 
 void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *vertices,
-                           size_t vertex_bytes, const uint32_t *indices, size_t index_count,
+                           size_t vertex_bytes, const tb_mesh_level *levels, size_t level_count,
                            bool skinned);
+/* Choose the level of detail each of the frame's draws is drawn in (mesh_detail.c). */
+void tb_renderer_choose_levels(tb_renderer *renderer);
+/* The indices a draw's level has. */
+tb_mesh_part tb_renderer_draw_part(const tb_renderer_draw *draw);
 void tb_renderer_mesh_release(tb_renderer *renderer, tb_mesh *mesh);
 void tb_render_graph_discard_pool(tb_render_graph *graph);
 

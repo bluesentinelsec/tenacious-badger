@@ -170,6 +170,58 @@ in a reflection that rays trace: the renderer leaves out of each view what is ou
 What a program knows to be far from everything seen it may still leave out itself, which
 saves what each draw costs.
 
+### Levels of detail
+
+A mesh that is far away is a few pixels, whose triangles cost what they do near. A mesh can
+have levels: fewer triangles between the same vertices, each with its **error**, how far what
+it shows is from what the full mesh does. The renderer draws the coarsest whose error, from
+where the camera is, is no more than `tb_renderer_quality::mesh_error` pixels of the output.
+
+```c
+tb_mesh_levels levels = TB_MESH_LEVELS_INIT;
+
+tb_mesh_levels_make(vertices, vertex_count, indices, index_count, &levels);
+mesh = tb_mesh_create_levels(renderer, vertices, vertex_count, levels.levels, levels.count);
+tb_mesh_levels_release(&levels);
+```
+
+- **A [model's](#models) meshes have levels** unless `tb_render_model_options::full_meshes` is
+  set. A mesh made by `tb_mesh_create()` or `tb_mesh_create_shape()` has none.
+- **`badger/mesh_levels.h` makes them**, each of half the triangles of the one before.
+  `tb_mesh_simplify()` beneath makes one mesh of as many triangles as it is asked for, and
+  `tb_mesh_create_levels()` takes levels that an artist made as well.
+- **The error is measured**, not estimated: how far each vertex that went is from the surface
+  left, how far its texture slid there, or how large the surface is that is lit wrong.
+- **Borders, seams of texture coordinates and hard edges stay**, and none opens. A vertex
+  where three or more of them meet stays too, so a mesh whose every face has normals of its
+  own does not become simpler.
+- **Shadows take the camera's level**, so that no surface is in its own shade. Rays meet the
+  full mesh; while they trace, a level may be off by no more than half a millimeter for each
+  meter it is away, less than a pixel.
+- **They are made on the CPU, once**, at about 8 microseconds a triangle on one thread of an
+  i9-14900HX: half a second for 65,000. Making them needs no renderer, so it may be done on
+  another thread.
+- **What a skin moves has none.**
+
+They pay where a scene has many detailed meshes far away. 3,600 spheres, rings and capsules of
+about 4,000 triangles, over a field 96 meters deep, take this much of an RTX 4090's time a
+frame, at 2559 by 1527:
+
+| | In full | A pixel off | 3 pixels off |
+| --- | --- | --- | --- |
+| Triangles | 15.1 million | 3.8 million | 1.4 million |
+| D3D12 | 10.0 ms | 8.7 ms | 8.2 ms |
+| Vulkan | 9.6 ms | 8.3 ms | 7.0 ms |
+| D3D11 | 9.3 ms | 8.4 ms | 8.0 ms |
+| OpenGL | 10.0 ms | 7.6 ms | 7.0 ms |
+
+On the Steam Deck, 1,600 of them at 1280 by 800, on Vulkan, take 23.2 ms in full, 19.9 ms a
+pixel off and 18.2 ms at 3 pixels. On an M1 Max, 3,600 at 3456 by 2000, on Metal, take
+29.4 ms, 26.8 ms and 25.5 ms.
+
+The `courtyard` demo, whose models are small and near, has 8% fewer triangles and takes no
+less time.
+
 ## Materials
 
 `badger/material.h` gives meshes textures, after glTF's metallic-roughness
@@ -359,6 +411,8 @@ tb_renderer_draw_model(renderer, &(tb_render_model_draw){
 - **Materials are the file's, unless the caller says.** The options'
   `material` function is given each before it is made, to change: a kit whose
   exporter wrote every surface as metal is made matte there.
+- **Its meshes are drawn simpler far away**, by their
+  [levels of detail](#levels-of-detail).
 - **Read on another thread.** `tb_model_load()` may run on any thread, and
   `tb_render_model_create()` makes what it read ready to draw, on the thread
   that renders.
@@ -1101,8 +1155,8 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   sun's does.
 - **Draws that are alike are one call** (`src/render/batches.c`). Each draw has a row in the
   frame's uploads: its transforms, this frame's and the last's, 96 bytes. Draws that share
-  mesh, material, color, shading and whether they are mirrored make a batch, by a hash of
-  those. The camera, each cascade of the sun's and each light's tile that is drawn has a list
+  mesh, level of detail, material, color, shading and whether they are mirrored make a batch,
+  by a hash of those. The camera, each cascade of the sun's and each light's tile that is drawn has a list
   of the rows it sees, batch after batch, by the sphere around each draw; a batch is then one
   instanced call, whose vertex shader finds its row by the instance's place in the list. A
   skinned mesh's sphere holds those that each of its joints moves the mesh's to, so it is
@@ -1116,6 +1170,9 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   | Vulkan | 5.2 ms | 1.5 ms | 3.4 ms |
   | D3D11 | 7.9 ms | 1.6 ms | 7.2 ms |
   | OpenGL | 16 ms | 3.8 ms | 9.9 ms |
+- **A mesh's levels are parts of one index buffer** (`src/render/mesh_detail.c`), made by
+  collapsing edges in the order that quadrics say (`src/render/mesh_simplify.c`). Each frame
+  every draw takes its level, by the nearest that the sphere around it comes to the camera.
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
@@ -1539,6 +1596,7 @@ settings:
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
 | `graphics.volumetric_quality` | [beams of light in fog](#fog), by the slices of cells the view is cut in: none, 24, 48, 64 |
+| `graphics.geometry_quality` | [levels of detail](#levels-of-detail), by how many pixels one may be off: 3, 1.5, 1, 0.5 |
 | `graphics.decal_quality` | [decals](#decals), by how many pixels across the smallest drawn is: 32, 16, 8, 3 |
 | `graphics.shadows` | shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m; and those of point and spot lights: 8 and 16 lights in a texture of 2048, 32 and 64 in one of 4096 |
@@ -1815,6 +1873,7 @@ the same way, but no library holds it.
   runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, and streaming of mip levels.
+- Levels of detail of skinned meshes, and levels made ahead of time.
 - Textures compressed ahead of time, and compressed light (BC6H).
 - Debug drawing that lasts more than one frame.
 - Images with rounded or smoothed edges, gradients and polygons in 2D;

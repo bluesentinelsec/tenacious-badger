@@ -49,6 +49,13 @@ static void tb_shape_triangle(tb_shape *shape, uint32_t a, uint32_t b, uint32_t 
     shape->index_count += 3;
 }
 
+/* How far round a circle one of `parts` parts begins. The last ends where the first begins,
+ * exactly, so that a surface that goes round is closed. */
+static float tb_shape_angle(uint32_t part, uint32_t parts)
+{
+    return TB_TAU * (float)(part % parts) / (float)parts;
+}
+
 /* Join a grid of `rows` by `columns` vertices, made row after row from
  * `first`, into quads of two triangles. */
 static void tb_shape_grid(tb_shape *shape, uint32_t first, uint32_t rows, uint32_t columns)
@@ -76,7 +83,7 @@ static void tb_shape_cap(tb_shape *shape, float y, float radius, uint32_t segmen
 
     for (uint32_t segment = 0; segment <= segments; segment++)
     {
-        const float angle = TB_TAU * (float)segment / (float)segments;
+        const float angle = tb_shape_angle(segment, segments);
         const float x = cosf(angle);
         const float z = sinf(angle);
         (void)tb_shape_vertex(shape, (tb_vec3){x * radius, y, z * radius}, normal,
@@ -141,13 +148,14 @@ static void tb_shape_rings(tb_shape *shape, float radius, float stretch, uint32_
         for (uint32_t copy = 0; copy < copies; copy++)
         {
             const float polar = TB_PI * (float)ring / (float)rings;
+            /* A pole is one point, where the sine of a rounded pi is not 0. */
+            const float out = ring == rings ? 0.0f : sinf(polar);
             const bool upper = ring * 2u < rings || (ring * 2u == rings && copy == 0);
             const float offset = upper ? stretch : -stretch;
             for (uint32_t segment = 0; segment <= segments; segment++)
             {
-                const float angle = TB_TAU * (float)segment / (float)segments;
-                const tb_vec3 normal = {sinf(polar) * cosf(angle), cosf(polar),
-                                        sinf(polar) * sinf(angle)};
+                const float angle = tb_shape_angle(segment, segments);
+                const tb_vec3 normal = {out * cosf(angle), cosf(polar), out * sinf(angle)};
                 const tb_vec3 position =
                     tb_vec3_add(tb_vec3_scale(normal, radius), (tb_vec3){0.0f, offset, 0.0f});
                 (void)tb_shape_vertex(
@@ -174,7 +182,7 @@ static void tb_shape_side(tb_shape *shape, float bottom, float top, uint32_t seg
         const float y = row == 0 ? 0.5f : -0.5f;
         for (uint32_t segment = 0; segment <= segments; segment++)
         {
-            const float angle = TB_TAU * (float)segment / (float)segments;
+            const float angle = tb_shape_angle(segment, segments);
             const tb_vec3 normal = {cosf(angle), rise, sinf(angle)};
             (void)tb_shape_vertex(shape, (tb_vec3){cosf(angle) * radius, y, sinf(angle) * radius},
                                   normal, (tb_vec2){(float)segment / (float)segments, (float)row});
@@ -193,11 +201,11 @@ static void tb_shape_torus(tb_shape *shape, uint32_t segments)
 
     for (uint32_t ring = 0; ring <= segments; ring++)
     {
-        const float around = TB_TAU * (float)ring / (float)segments;
+        const float around = tb_shape_angle(ring, segments);
         const tb_vec3 center = {cosf(around) * major, 0.0f, sinf(around) * major};
         for (uint32_t side = 0; side <= sides; side++)
         {
-            const float tube = TB_TAU * (float)side / (float)sides;
+            const float tube = tb_shape_angle(side, sides);
             const tb_vec3 normal = {cosf(around) * cosf(tube), sinf(tube),
                                     sinf(around) * cosf(tube)};
             (void)tb_shape_vertex(

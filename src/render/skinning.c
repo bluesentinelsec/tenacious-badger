@@ -71,7 +71,8 @@ tb_skinned_mesh *tb_skinned_mesh_create(tb_renderer *renderer, const tb_skinned_
     tb_skinned_mesh *const mesh = tb_calloc(1, sizeof(*mesh));
     mesh->vertex_count = (uint32_t)vertex_count;
     tb_renderer_mesh_init(renderer, &mesh->mesh, vertices, vertex_count * sizeof(*vertices),
-                          indices, index_count, true);
+                          &(tb_mesh_level){.indices = indices, .index_count = index_count}, 1,
+                          true);
     mesh->source_index = tb_rhi_buffer_index(renderer->device, mesh->mesh.vertices);
     return mesh;
 }

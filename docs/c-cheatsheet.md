@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3256 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3261 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -761,6 +761,8 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `void tb_renderer_capture_next_frame(tb_renderer *renderer)`: Save the next frame's pixels when it ends
 - `const uint8_t *tb_renderer_captured(renderer, width, height)`: The pixels the last captured frame ended with
 - `tb_mesh *tb_mesh_create(renderer, vertices, vertex_count, indices, index_count)`: Make a mesh from triangles
+- `tb_mesh *tb_mesh_create_levels(renderer, vertices, vertex_count, levels, level_count)`: Make a mesh with levels of detail
+- `size_t tb_mesh_level_count(const tb_mesh *mesh)`: How many levels of detail a mesh has
 - `tb_mesh *tb_mesh_create_shape(tb_renderer *renderer, tb_mesh_shape shape, uint32_t detail)`: Make a mesh of a shape
 - `void tb_mesh_generate(shape, detail, vertices, vertex_count, indices, index_count)`: Generate a shape's triangles without making a mesh
 - `void tb_mesh_destroy(tb_renderer *renderer, tb_mesh *mesh)`: Destroy a mesh
@@ -777,6 +779,14 @@ The renderer: frames drawn to a window from a camera, meshes, and debug drawing,
 - `void tb_debug_arrow(renderer, from, to, color, flags)`: An arrow from `from` to `to`, its head a fifth of its length
 - `void tb_renderer_set_debug_font(tb_renderer *renderer, const struct tb_font *font, float size)`: Choose the font labels are drawn in (tb_debug_text())
 - `void tb_debug_text(tb_renderer *renderer, tb_vec3 position, tb_text text, tb_vec4 color)`: A label at a point in the world this frame
+
+### `badger/mesh_levels.h`
+
+Levels of detail: a mesh in fewer and fewer triangles, for when it is far away.
+
+- `void tb_mesh_levels_make(vertices, vertex_count, indices, index_count, levels)`: Make a mesh's levels
+- `void tb_mesh_levels_release(tb_mesh_levels *levels)`: Release levels
+- `size_t tb_mesh_simplify(vertices, vertex_count, indices, index_count, wanted, simplified, error)`: Show a mesh in fewer triangles, between vertices that it has
 
 ### `badger/canvas.h`
 

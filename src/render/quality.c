@@ -58,6 +58,9 @@ static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u,
 /* The least a decal is seen at, at each level of `graphics.decal_quality`; and the slices
  * the fog is cut in, at each level of `graphics.volumetric_quality`. */
 static const float tb_quality_decal_pixels[TB_QUALITY_LEVELS] = {32.0f, 16.0f, 8.0f, 3.0f};
+/* How many pixels a level of detail may be off by, at each level of
+ * `graphics.geometry_quality`. */
+static const float tb_quality_mesh_errors[TB_QUALITY_LEVELS] = {3.0f, 1.5f, 1.0f, 0.5f};
 static const uint32_t tb_quality_fog_slices[TB_QUALITY_LEVELS] = {0u, 24u, 48u, 64u};
 /* The places motion blur looks at along a pixel's way, at each choice of
  * `graphics.motion_blur`: off, low, medium and high. */
@@ -225,6 +228,7 @@ static void tb_quality_check(const tb_renderer_quality *quality)
     TB_ASSERT_MSG(quality->fog_slices <= TB_RENDERER_MAX_FOG_SLICES,
                   "fog of at most TB_RENDERER_MAX_FOG_SLICES slices");
     TB_ASSERT_MSG(quality->decal_pixels >= 0.0f, "decals of 0 pixels or more");
+    TB_ASSERT_MSG(quality->mesh_error >= 0.0f, "levels of detail off by 0 pixels or more");
     TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
                   "ambient occlusion of at most TB_RENDERER_MAX_OCCLUSION_SLICES directions");
     TB_ASSERT_MSG(quality->occlusion_slices == 0 ||
@@ -338,6 +342,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t blur = 0;
     size_t shading = 0;
     size_t decals = 0;
+    size_t geometry = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
     bool taa = false;
@@ -351,6 +356,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
     occlusion = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION]);
     decals = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DECALS]);
+    geometry = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_GEOMETRY]);
     volumetrics = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_VOLUMETRICS]);
     shading = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADING]);
     blur = tb_setting_choice(engine->graphics.motion_blur);
@@ -408,6 +414,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     if (decals < TB_QUALITY_LEVELS)
     {
         quality->decal_pixels = tb_quality_decal_pixels[decals];
+    }
+    if (geometry < TB_QUALITY_LEVELS)
+    {
+        quality->mesh_error = tb_quality_mesh_errors[geometry];
     }
     if (volumetrics < TB_QUALITY_LEVELS)
     {

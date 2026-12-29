@@ -133,7 +133,7 @@ static const struct
     const char *description;
 } tb_engine_quality_groups[] = {
     {"graphics.texture_quality", "The detail of textures."},
-    {"graphics.geometry_quality", "The detail of models, and how far it reaches."},
+    {"graphics.geometry_quality", "How far away models keep their detail."},
     {"graphics.shading_quality", "The detail of how surfaces take light."},
     {"graphics.shadow_quality", "The detail of shadows."},
     {"graphics.reflection_quality", "The detail of reflections."},

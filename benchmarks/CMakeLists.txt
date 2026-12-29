@@ -69,6 +69,7 @@ add_executable(tb_bench
     media/png_bench.c
     render/canvas_bench.c
     render/draws_bench.c
+    render/mesh_levels_bench.c
     scale/json_scale.c
     scale/registry_scale.c
     scale/stream_scale.c

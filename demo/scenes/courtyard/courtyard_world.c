@@ -15,6 +15,7 @@
 #include "badger/material.h"
 #include "badger/math.h"
 #include "badger/memory.h"
+#include "badger/mesh_levels.h"
 #include "badger/render_model.h"
 #include "badger/sky.h"
 #include "badger/vfs.h"
@@ -434,6 +435,25 @@ tb_texture *courtyard_load_texture(tb_host_context *context, const char *path,
     return texture;
 }
 
+/* A shape that is drawn simpler the farther away it is. */
+static tb_mesh *yard_make_shape(tb_renderer *renderer, tb_mesh_shape shape, uint32_t detail)
+{
+    tb_mesh_vertex *vertices = NULL;
+    uint32_t *indices = NULL;
+    size_t vertex_count = 0;
+    size_t index_count = 0;
+    tb_mesh_levels levels = TB_MESH_LEVELS_INIT;
+    tb_mesh *mesh = NULL;
+
+    tb_mesh_generate(shape, detail, &vertices, &vertex_count, &indices, &index_count);
+    tb_mesh_levels_make(vertices, vertex_count, indices, index_count, &levels);
+    mesh = tb_mesh_create_levels(renderer, vertices, vertex_count, levels.levels, levels.count);
+    tb_mesh_levels_release(&levels);
+    tb_free(vertices);
+    tb_free(indices);
+    return mesh;
+}
+
 courtyard_world *courtyard_world_create(tb_host_context *context)
 {
     static const tb_mesh_shape shapes[YARD_MESH_COUNT] = {TB_MESH_CUBE,     TB_MESH_SPHERE,
@@ -449,9 +469,9 @@ courtyard_world *courtyard_world_create(tb_host_context *context)
     world->renderer = tb_host_context_renderer(context);
     for (size_t index = 0; index < YARD_MESH_COUNT; index++)
     {
-        world->meshes[index] = tb_mesh_create_shape(world->renderer, shapes[index], 48);
+        world->meshes[index] = yard_make_shape(world->renderer, shapes[index], 48);
     }
-    world->lantern = tb_mesh_create_shape(world->renderer, TB_MESH_SPHERE, YARD_LANTERN_SEGMENTS);
+    world->lantern = yard_make_shape(world->renderer, TB_MESH_SPHERE, YARD_LANTERN_SEGMENTS);
     yard_make_materials(world, jobs);
     for (size_t index = 0; loaded && index < YARD_MODEL_COUNT; index++)
     {

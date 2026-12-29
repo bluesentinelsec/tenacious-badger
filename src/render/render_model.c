@@ -8,6 +8,7 @@
 #include "badger/bitmap.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
+#include "badger/mesh_levels.h"
 #include "badger/rhi.h"
 #include "badger/skinning.h"
 
@@ -194,8 +195,11 @@ static tb_material *tb_render_model_material(tb_renderer *renderer, tb_render_mo
     return tb_material_create(renderer, &desc);
 }
 
-static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_primitive *source)
+static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_primitive *source,
+                                      bool full)
 {
+    tb_mesh_levels levels = TB_MESH_LEVELS_INIT;
+    tb_mesh *mesh = NULL;
     tb_mesh_vertex *const vertices = tb_calloc(source->vertex_count, sizeof(*vertices));
 
     for (size_t index = 0; index < source->vertex_count; index++)
@@ -204,8 +208,19 @@ static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_prim
                                            .normal = source->normals[index],
                                            .uv = source->uvs[index]};
     }
-    tb_mesh *const mesh = tb_mesh_create(renderer, vertices, source->vertex_count, source->indices,
-                                         source->index_count);
+    if (full)
+    {
+        mesh = tb_mesh_create(renderer, vertices, source->vertex_count, source->indices,
+                              source->index_count);
+    }
+    else
+    {
+        tb_mesh_levels_make(vertices, source->vertex_count, source->indices, source->index_count,
+                            &levels);
+        mesh = tb_mesh_create_levels(renderer, vertices, source->vertex_count, levels.levels,
+                                     levels.count);
+        tb_mesh_levels_release(&levels);
+    }
     tb_free(vertices);
     return mesh;
 }
@@ -236,7 +251,8 @@ static bool tb_render_model_is_skinned(const tb_model_node *node, const tb_model
     return node->skin != TB_MODEL_NONE && part->joints != NULL;
 }
 
-static void tb_render_model_make_parts(tb_renderer *renderer, tb_render_model *model)
+static void tb_render_model_make_parts(tb_renderer *renderer, tb_render_model *model,
+                                       bool full_meshes)
 {
     const tb_model_contents *const contents = model->contents;
 
@@ -266,8 +282,9 @@ static void tb_render_model_make_parts(tb_renderer *renderer, tb_render_model *m
                                                       : tb_render_model_skinned(renderer, source);
                 continue;
             }
-            made->rigid =
-                made->rigid != NULL ? made->rigid : tb_render_model_rigid(renderer, source);
+            made->rigid = made->rigid != NULL
+                              ? made->rigid
+                              : tb_render_model_rigid(renderer, source, full_meshes);
         }
     }
 }
@@ -311,7 +328,7 @@ tb_model_result tb_render_model_create(tb_renderer *renderer, const tb_model *so
         made->materials[index] = tb_render_model_material(
             renderer, made, &contents->materials[index], options != NULL ? options : &defaults);
     }
-    tb_render_model_make_parts(renderer, made);
+    tb_render_model_make_parts(renderer, made, options != NULL && options->full_meshes);
     tb_render_model_make_scratch(made);
     *model = made;
     return TB_MODEL_OK;

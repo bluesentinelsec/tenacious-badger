@@ -117,6 +117,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"native", tb_bench_native, false},
     {"layers", tb_bench_layers, false},
     {"scale_sprites", tb_bench_scale_sprites, true},
+    {"mesh_levels", tb_bench_mesh_levels, false},
     {"scale_draws", tb_bench_scale_draws, true},
     {"scale_registry", tb_bench_scale_registry, true},
     {"scale_json", tb_bench_scale_json, true},

@@ -1680,6 +1680,13 @@ one mesh in one material go out as one call, and the camera and each light draw 
 they see ([how it draws](renderer.md#how-it-draws)). 10,000 meshes, most of them alike, take
 between a third and a fifth of the time they did.
 
+Meshes can have [levels of detail](renderer.md#levels-of-detail), and a model's do unless
+`tb_render_model_options::full_meshes` is set: far away, fewer triangles are drawn, no more
+than a pixel off. `graphics.geometry_quality`, which did nothing, says how many pixels.
+`badger/mesh_levels.h` makes the levels of any mesh, and `tb_mesh_create_levels()` a mesh of
+them. A model takes a little longer to load. The shapes that go round, of
+`tb_mesh_generate()`, now end exactly where they begin.
+
 Textures can be [compressed](renderer.md#materials), to a quarter of their memory, and a
 model's are unless `tb_render_model_options::plain_textures` is set. Compressing takes time
 while a model loads: give `tb_render_model_options::jobs` a job system to do it on every
