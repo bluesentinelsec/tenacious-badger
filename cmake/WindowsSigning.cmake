@@ -55,7 +55,7 @@ function(tb_add_windows_signing_tests)
                 -BuildDirectory "${CMAKE_BINARY_DIR}"
                 -SigningDirectory "${TB_SIGNING_DIRECTORY}"
                 -Publisher "${TB_SIGNING_PUBLISHER}")
-        # The contract builds the engine three times over. Alongside the rest
+        # The contract builds the engine's library three times over. Alongside the rest
         # of a parallel ctest, those builds outlast the test. Alone, a slow
         # runner still needs more than ctest's 300 second default: a Release
         # run was killed at that cap, and the Debug run of the same test took
