@@ -1219,6 +1219,9 @@ Tests and agents may run on the author's real devices.
 | Hybrid (lighting mode) | The raster mode's G-buffer lit with effects that rays trace: shadows, reflections and bounced light, each on or off by itself |
 | Picture | What a lens does to a scene's light on its way to the screen, as its game wants it to look (`badger/picture.h`) |
 | Motion blur | What moves drawn along the way it went while the shutter was open (`tb_picture::shutter`) |
+| Depth of field | How near and far of what a lens is focused on is sharp; what is not is spread over a disc (`tb_picture::aperture`, `tb_picture::focus`) |
+| Aperture | How wide a lens is open, in millimeters: the wider, the less of a scene is sharp |
+| Reach (of a blur) | How far a blur spreads a pixel each way |
 | Shutter | What a picture's motion blur is given: the seconds that a camera sees a frame for, whatever the frame rate |
 | Bloom | The glow about what is bright: the share of every light that a lens spreads over the picture |
 | Exposure | How bright a scene is shown, in stops: a number, or, automatic, found from the scene as a camera finds it (`tb_renderer_set_exposure()`) |

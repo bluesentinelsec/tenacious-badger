@@ -36,6 +36,10 @@ void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *picture)
     TB_ASSERT_MSG(tb_picture_within(asked.bloom, 0.0f, 1.0f) &&
                       tb_picture_within(asked.bloom_width, 0.0f, 1.0f),
                   "a bloom's share of the light and its width, each from 0 to 1");
+    TB_ASSERT_MSG(tb_picture_within(asked.aperture, 0.0f, TB_PICTURE_MAX_APERTURE),
+                  "an aperture from 0 to TB_PICTURE_MAX_APERTURE millimeters");
+    TB_ASSERT_MSG(asked.aperture <= 0.0f || asked.focus > 0.0f,
+                  "a focus of some meters, for a lens with an aperture");
     TB_ASSERT_MSG(tb_picture_within(asked.shutter, 0.0f, TB_PICTURE_MAX_SHUTTER),
                   "a shutter open from 0 to TB_PICTURE_MAX_SHUTTER seconds");
     TB_ASSERT_MSG(tb_picture_within(asked.temperature, -1.0f, 1.0f) &&
@@ -63,6 +67,8 @@ tb_picture tb_picture_mix(const tb_picture *from, const tb_picture *to, float sh
     TB_ASSERT(from != NULL && to != NULL);
     return (tb_picture){.bloom = tb_lerp(from->bloom, to->bloom, share),
                         .bloom_width = tb_lerp(from->bloom_width, to->bloom_width, share),
+                        .aperture = tb_lerp(from->aperture, to->aperture, share),
+                        .focus = tb_lerp(from->focus, to->focus, share),
                         .shutter = tb_lerp(from->shutter, to->shutter, share),
                         .temperature = tb_lerp(from->temperature, to->temperature, share),
                         .tint = tb_lerp(from->tint, to->tint, share),

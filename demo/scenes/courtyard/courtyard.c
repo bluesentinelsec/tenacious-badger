@@ -26,6 +26,8 @@
 #define COURTYARD_SWING_SECONDS 36.0
 /* Stops brighter than a middle gray that the exposure is found for. */
 #define COURTYARD_EXPOSURE_STOPS 0.5f
+/* How wide the lens is open, in millimeters: as one of 135 mm is at f/2. */
+#define COURTYARD_APERTURE 68.0f
 
 const courtyard_preset courtyard_presets[COURTYARD_PRESET_COUNT] = {
     {"Native", COURTYARD_HIGH, COURTYARD_OFF, COURTYARD_OFF, COURTYARD_OFF},
@@ -85,6 +87,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .mist = true,
                             .fire = true,
                             .marks = true,
+                            .lens = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -177,6 +180,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_renderer_hdr_output hdr = {0};
+    tb_picture picture = TB_PICTURE_INIT;
     const tb_picture film = TB_PICTURE_FILM_INIT;
     const tb_fog mist = TB_FOG_MIST_INIT;
     tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
@@ -217,7 +221,17 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     /* What stands here is white for the most part, not gray. */
     exposure.stops = scene->options.exposure ? COURTYARD_EXPOSURE_STOPS : 0.0f;
     tb_renderer_set_exposure(renderer, &exposure);
-    tb_renderer_set_picture(renderer, scene->options.film ? &film : NULL);
+    if (scene->options.film)
+    {
+        picture = film;
+    }
+    if (scene->options.lens)
+    {
+        /* On what stands in the middle, by a long lens, wide open. */
+        picture.aperture = COURTYARD_APERTURE;
+        picture.focus = scene->distance;
+    }
+    tb_renderer_set_picture(renderer, &picture);
     tb_renderer_set_fog(renderer, scene->options.mist ? &mist : NULL);
     if (scene->options.output_4k)
     {
@@ -339,6 +353,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_I)
     {
         options->fire = !options->fire;
+    }
+    else if (key == TB_KEY_Q)
+    {
+        options->lens = !options->lens;
     }
     else if (key == TB_KEY_Z)
     {

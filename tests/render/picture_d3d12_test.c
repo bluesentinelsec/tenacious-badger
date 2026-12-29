@@ -61,6 +61,7 @@ static void ask(screen *opened, bool bloom)
                                                                      .bloom = bloom,
                                                                      .chromatic_aberration = true,
                                                                      .film_grain = 1.0f,
+                                                                     .depth_of_field_samples = 64u,
                                                                      .motion_blur_samples = 24u});
 }
 
@@ -443,6 +444,122 @@ static void grain_and_fringes_are_a_lenss_and_a_films_case(void)
     close_screen(&opened);
 }
 
+/* What a frame of a lamp out of focus is drawn with. */
+typedef struct focused
+{
+    float aperture; /* in millimeters */
+    float focus;    /* in meters: the lamp is 4 away */
+    bool before;    /* a dark square 2 meters away, whose left edge is at the lamp's middle */
+    bool flat;      /* seen by a camera with no perspective */
+} focused;
+
+/* Draw a lamp 20 pixels wide in the middle: the pixels. */
+static const uint8_t *draw_focused(screen *opened, const focused *how)
+{
+    tb_camera camera =
+        how->flat ? tb_camera_orthographic(4.0f) : tb_camera_perspective(tb_radians(53.1301f));
+    const tb_vec3 size = {0.2222f, 0.2222f, 1.0f};
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    tb_material *const lamp = tb_material_create(
+        opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
+                                              .roughness = 1.0f,
+                                              .emissive_factor = {0.4f, 0.4f, 0.4f}});
+    tb_material *const dark =
+        tb_material_create(opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
+                                                                 .roughness = 1.0f});
+
+    camera.position = (tb_vec3){0, 0, 4.0f};
+    tb_renderer_set_picture(opened->renderer,
+                            &(tb_picture){.aperture = how->aperture, .focus = how->focus});
+    tb_renderer_camera_cut(opened->renderer);
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.05f, 0.05f, 0.05f, 1}));
+    tb_renderer_draw_mesh_material(opened->renderer, opened->quad, tb_mat4_scaling(size), lamp);
+    if (how->before)
+    {
+        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
+                                       tb_mat4_mul(tb_mat4_translation((tb_vec3){0.5f, 0, 2.0f}),
+                                                   tb_mat4_scaling((tb_vec3){0.5f, 0.5f, 1.0f})),
+                                       dark);
+    }
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    tb_material_destroy(opened->renderer, dark);
+    tb_material_destroy(opened->renderer, lamp);
+    return pixels;
+}
+
+/* A lens open for 267 mm, focused where 1 / the meters differs by a quarter from what is 4
+ * meters away, spreads it by 6 of 180 lines each way. */
+#define WIDE_OPEN 267.0f
+
+static void what_is_out_of_focus_is_spread_case(void)
+{
+    screen opened = {0};
+    const uint8_t *pixels = NULL;
+    int lit = 0;
+    int unlit = 0;
+    int dark = 0;
+    int edge = 0;
+
+    open_screen(&opened);
+    /* What the lens is focused on is as sharp as with no lens. */
+    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 4.0f});
+    lit = green(pixels, 0, 0);
+    unlit = green(pixels, -40, 0);
+    TB_TEST_CONTEXT("lit %d, unlit %d", lit, unlit);
+    TB_TEST_REQUIRE_INT(lit, >, unlit + 60);
+    TB_TEST_EXPECT(abs(green(pixels, 8, 0) - lit) <= 2);
+    TB_TEST_EXPECT(abs(green(pixels, 0, -8) - lit) <= 2);
+    TB_TEST_EXPECT(abs(green(pixels, 12, 0) - unlit) <= 2);
+    TB_TEST_EXPECT(abs(green(pixels, 0, -13) - unlit) <= 2);
+
+    /* What is behind what is sharp is spread to every side, by so much and no more, and what
+     * is nearer than what is sharp is too, over what is behind it. */
+    for (int nearer = 0; nearer < 2; nearer++)
+    {
+        pixels = draw_focused(
+            &opened, &(focused){.aperture = WIDE_OPEN, .focus = nearer == 1 ? 1000.0f : 2.0f});
+        edge = green(pixels, 13, 0);
+        TB_TEST_CONTEXT("nearer %d: %d and %d, edge %d, across %d, far %d", nearer, edge,
+                        green(pixels, -14, 0), green(pixels, 10, 0), green(pixels, 0, -14),
+                        green(pixels, 20, 0));
+        TB_TEST_EXPECT_INT(edge, >, unlit + 10);
+        TB_TEST_EXPECT_INT(edge, <, lit - 10);
+        TB_TEST_EXPECT(abs(green(pixels, -14, 0) - edge) <= 12);
+        TB_TEST_EXPECT(abs(green(pixels, 0, -14) - edge) <= 12);
+        /* Half of the light is at its edge: 125, between 38 and 163, as displays show it. */
+        TB_TEST_EXPECT(abs(green(pixels, 10, 0) - 125) <= 20);
+        TB_TEST_EXPECT(abs(green(pixels, 0, 0) - lit) <= 4);
+        TB_TEST_EXPECT(abs(green(pixels, 20, 0) - unlit) <= 2);
+    }
+
+    /* What is sharp takes no light from what is spread behind it. */
+    pixels =
+        draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f, .before = true});
+    dark = green(pixels, 30, 0);
+    TB_TEST_CONTEXT("dark %d, by the edge %d, beside it %d", dark, green(pixels, 3, 0),
+                    green(pixels, -4, 0));
+    TB_TEST_EXPECT(abs(green(pixels, 3, 0) - dark) <= 6);
+    TB_TEST_EXPECT_INT(green(pixels, -4, 0), >, dark + 40);
+
+    /* No lens spreads anything with no opening, with no perspective, or where the player
+     * will have none. */
+    pixels = draw_focused(&opened, &(focused){.aperture = 0.0f, .focus = 2.0f});
+    TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
+    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f, .flat = true});
+    TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
+    tb_renderer_set_quality(opened.renderer,
+                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f});
+    TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
+    close_screen(&opened);
+}
+
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
@@ -563,4 +680,45 @@ TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_software)
 {
     tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_out_of_focus_is_spread_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_out_of_focus_is_spread_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_out_of_focus_is_spread_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_vulkan)
+{
+    tb_test_backend = TB_RHI_BACKEND_VULKAN;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_out_of_focus_is_spread_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    golden_skip_without_backend(tb_test_backend);
+    what_is_out_of_focus_is_spread_case();
+}
+
+TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    what_is_out_of_focus_is_spread_case();
 }

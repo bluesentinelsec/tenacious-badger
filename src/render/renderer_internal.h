@@ -502,9 +502,13 @@ struct tb_renderer
     uint64_t blur_drawn; /* when motion was last blurred, by tb_platform_clock_nanoseconds();
                             0 where the last frame's was not */
     tb_rhi_pipeline blur_pixels_pipeline;
-    tb_rhi_pipeline blur_tiles_pipeline;
-    tb_rhi_pipeline blur_near_pipeline;
     tb_rhi_pipeline blur_pipeline;
+    tb_rhi_pipeline reach_tiles_pipeline;
+    tb_rhi_pipeline reach_near_pipeline;
+    tb_rhi_pipeline lens_half_pipeline;
+    tb_rhi_pipeline lens_blur_pipeline;
+    tb_rhi_pipeline lens_fill_pipeline;
+    tb_rhi_pipeline lens_apply_pipeline;
     tb_frame_decals decals;
     tb_rhi_pipeline decal_pipeline;
     tb_rhi_pipeline decal_guide_pipeline;
@@ -1346,6 +1350,78 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
 tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_bloom_destroy(tb_renderer *renderer);
 
+/* The passes that find how far anything about each part of a picture is spread by a blur
+ * (reach_tiles.c). */
+typedef struct tb_reach_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture input; /* how far each pixel is spread, in its red and green */
+    uint32_t width;                /* the input's */
+    uint32_t height;
+    uint32_t tile;                  /* pixels a side, and the farthest that one is spread */
+    tb_render_graph_texture across; /* the farthest of each row of a tile */
+    tb_render_graph_texture tiles;
+} tb_reach_recording;
+
+/* How many tiles so many pixels take. */
+uint32_t tb_reach_tiles_along(uint32_t pixels, uint32_t tile);
+
+/* Add the passes for a recording of an input, its size and a tile alone. Returns the
+ * texture, a pixel a tile, of the farthest reach of a tile and of those about it. */
+tb_render_graph_texture tb_renderer_reach_record(tb_renderer *renderer,
+                                                 tb_reach_recording *recording);
+
+tb_rhi_result tb_renderer_reach_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_reach_destroy(tb_renderer *renderer);
+
+/* What the passes of a picture's effects share, each a triangle over a target. */
+/* Add a pass that reads textures and draws a new one, which is returned. */
+tb_render_graph_texture tb_renderer_picture_pass(tb_renderer *renderer, void *context,
+                                                 tb_render_graph_execute_function *execute,
+                                                 const char *name, const tb_rhi_texture_desc *desc,
+                                                 const tb_render_graph_texture *inputs,
+                                                 uint32_t count);
+/* Draw one, by its pipeline and constants. */
+void tb_renderer_picture_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipeline pipeline,
+                              const void *constants, uint32_t size);
+/* The index by which its shader finds a texture of the frame's. */
+uint32_t tb_renderer_picture_index(const tb_renderer *renderer,
+                                   const tb_render_graph_pass_context *pass,
+                                   tb_render_graph_texture texture);
+tb_rhi_result tb_renderer_picture_pipeline(tb_renderer *renderer, const char *path,
+                                           const char *name, tb_rhi_format format,
+                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error);
+
+/* How many pixels of a picture so high a lens spreads what is infinitely far each way, were
+ * what is a meter away sharp: its opening is in millimeters, and `projection` is the height
+ * of the camera's projection. What is d meters away is spread by it times 1 / the meters
+ * that are sharp - 1 / d. */
+float tb_lens_spread(float aperture, float projection, float height);
+
+/* The depth of field of a frame being recorded (lens_blur.c). */
+typedef struct tb_lens_recording
+{
+    tb_renderer *renderer;
+    tb_mat4 projection;
+    tb_render_graph_texture scene; /* at the output's size */
+    tb_render_graph_texture depth;
+    uint32_t width; /* of the half */
+    uint32_t height;
+    tb_render_graph_texture half;
+    tb_reach_recording reach;
+    tb_render_graph_texture around; /* the farthest reach about each tile */
+    tb_render_graph_texture blurred;
+    tb_render_graph_texture filled;
+    tb_render_graph_texture output; /* no id for none */
+} tb_lens_recording;
+
+/* Add the passes that blur what is out of focus in a recording of the scene, its depth and
+ * the camera's projection alone, where the picture and the quality ask for it. */
+void tb_renderer_lens_record(tb_renderer *renderer, tb_lens_recording *recording);
+
+tb_rhi_result tb_renderer_lens_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_lens_destroy(tb_renderer *renderer);
+
 /* How many frames a shutter open for some seconds spans, a frame taking `seconds`: at most
  * a few, and none where a frame took no time. */
 float tb_motion_blur_frames(float shutter, double seconds);
@@ -1363,15 +1439,10 @@ typedef struct tb_motion_blur_recording
     tb_render_graph_texture depth;
     tb_render_graph_texture motion;
     tb_mat4 projection;
-    tb_mat4 to_previous; /* this frame's unjittered clip to the last's */
-    float frames;        /* that the shutter is open for */
-    uint32_t tile;
-    uint32_t tiles_wide;
-    uint32_t tiles_high;
-    tb_render_graph_texture pixels;
-    tb_render_graph_texture across; /* the farthest of each row of a tile */
-    tb_render_graph_texture tiles;
-    tb_render_graph_texture around; /* the farthest of a tile and those about it */
+    tb_mat4 to_previous;            /* this frame's unjittered clip to the last's */
+    float frames;                   /* that the shutter is open for */
+    tb_reach_recording reach;       /* of how far each pixel is spread, with how far away it is */
+    tb_render_graph_texture around; /* the farthest reach about each tile */
     tb_render_graph_texture output; /* no id for none */
 } tb_motion_blur_recording;
 

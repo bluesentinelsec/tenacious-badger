@@ -43,6 +43,7 @@ struct courtyard_panel
     tb_var film;
     tb_var mist;
     tb_var fire;
+    tb_var lens;
     tb_var marks;
     tb_var generation;
     tb_var latency_mode;
@@ -134,6 +135,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_bool(panel->film, options->film);
     (void)tb_var_set_bool(panel->mist, options->mist);
     (void)tb_var_set_bool(panel->fire, options->fire);
+    (void)tb_var_set_bool(panel->lens, options->lens);
     (void)tb_var_set_bool(panel->marks, options->marks);
     (void)tb_var_set_int(panel->generation, (int32_t)panel_generation_choice(options->generation));
     (void)tb_var_set_int(panel->latency_mode, (int32_t)options->latency);
@@ -178,6 +180,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->film = tb_var_get_bool(panel->film);
     options->mist = tb_var_get_bool(panel->mist);
     options->fire = tb_var_get_bool(panel->fire);
+    options->lens = tb_var_get_bool(panel->lens);
     options->marks = tb_var_get_bool(panel->marks);
     options->generation = panel_generations[tb_var_get_int(panel->generation)];
     options->latency = (tb_latency_mode)tb_var_get_int(panel->latency_mode);
@@ -261,6 +264,7 @@ static void panel_build(courtyard_panel *panel)
     panel->film = tb_var_bool(panel->gui, false);
     panel->mist = tb_var_bool(panel->gui, false);
     panel->fire = tb_var_bool(panel->gui, false);
+    panel->lens = tb_var_bool(panel->gui, false);
     panel->marks = tb_var_bool(panel->gui, false);
     panel->generation = tb_var_int(panel->gui, 0);
     panel->latency_mode = tb_var_int(panel->gui, 0);
@@ -293,6 +297,7 @@ static void panel_build(courtyard_panel *panel)
     panel_add_switch(panel, form, row++, "Automatic exposure (X)", panel->exposure);
     panel_add_switch(panel, form, row++, "Film camera: bloom, blur, grading, grain (B)",
                      panel->film);
+    panel_add_switch(panel, form, row++, "Lens: only the middle is sharp (Q)", panel->lens);
     panel_add_switch(panel, form, row++, "Mist, and beams of light in it (J)", panel->mist);
     panel_add_switch(panel, form, row++, "Fire, sparks, smoke and dust (I)", panel->fire);
     panel_add_switch(panel, form, row++, "Marks: scorches, puddles, chips, footprints (Z)",
