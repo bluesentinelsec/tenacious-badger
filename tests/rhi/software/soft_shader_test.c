@@ -345,18 +345,18 @@ TB_TEST(soft_shader, a_texture_is_filtered_and_addressed)
 TB_TEST(soft_shader, a_missing_texture_or_sampler_reads_as_zeros)
 {
     static const colors zeros = {{{0.0f}}};
-    const tb_soft_shader *const shaders[] = {&tb_soft_shader_SoftTest_SamplePS,
-                                             &tb_soft_shader_SoftTest_SampleLevelPS,
-                                             &tb_soft_shader_SoftTest_CubePS};
+    const tb_soft_shader *const shaders[] = {
+        &tb_soft_shader_SoftTest_SamplePS, &tb_soft_shader_SoftTest_SampleLevelPS,
+        &tb_soft_shader_SoftTest_SampleGradPS, &tb_soft_shader_SoftTest_CubePS};
     const tb_rhi_sampler_desc sampler = {0};
 
-    for (size_t index = 0; index < 3; index++)
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(shaders); index++)
     {
         quad q = make_quad();
         run(shaders[index], &q);
         expect(&q, &zeros, 0.0);
         /* A texture that is no cube, sampled as one, is none either. */
-        bind(shaders[index], &q, index == 2 ? &four_texture : NULL, &sampler, NULL, 0);
+        bind(shaders[index], &q, index == 3 ? &four_texture : NULL, &sampler, NULL, 0);
         run(shaders[index], &q);
         expect(&q, &zeros, 0.0);
     }
@@ -395,6 +395,35 @@ TB_TEST(soft_shader, a_quads_steps_choose_the_level)
         run(shader, &q);
         TB_TEST_EXPECT_FLOAT_NEAR((double)q.out[0][2] * 255.0, (double)wanted[index], 1.0e-4);
         sampler.anisotropy = 0;
+    }
+}
+
+/* The steps given choose it, whatever the quad's own are: here, none. */
+TB_TEST(soft_shader, steps_given_choose_the_level)
+{
+    static const uint8_t whole[4][4] = {
+        {10, 10, 10, 10}, {10, 10, 10, 10}, {10, 10, 10, 10}, {10, 10, 10, 10}};
+    static const uint8_t half[2][2] = {{20, 20}, {20, 20}};
+    static const uint8_t last[1] = {30};
+    const tb_soft_level levels[3] = {{whole[0], 4, 4, 4}, {half[0], 2, 2, 2}, {last, 1, 1, 1}};
+    const tb_soft_texture texture = {TB_RHI_FORMAT_R8_UNORM, 3, 1, levels};
+    /* Across, and down, a lane each. */
+    static const float across[4] = {0.25f, 0.5f, 0.25f, 1.0f};
+    static const float down[4] = {0.25f, 0.25f, 1.0f, 8.0f};
+    static const float wanted[4] = {10.0f, 20.0f, 30.0f, 30.0f};
+    const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_SampleGradPS;
+    const tb_rhi_sampler_desc sampler = {0};
+    quad q = make_quad();
+
+    memset(q.a, 0, sizeof(q.a));
+    memcpy(q.a[2], across, sizeof(across));
+    memcpy(q.a[3], down, sizeof(down));
+    bind(shader, &q, &texture, &sampler, NULL, 0);
+    run(shader, &q);
+    for (int lane = 0; lane < 4; lane++)
+    {
+        TB_TEST_CONTEXT("lane %d", lane);
+        TB_TEST_EXPECT_FLOAT_NEAR((double)q.out[0][lane] * 255.0, (double)wanted[lane], 1.0e-4);
     }
 }
 

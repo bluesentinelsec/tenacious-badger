@@ -242,12 +242,10 @@ static tb_lanes sum_of_squares(tb_lanes a, tb_lanes b)
     return tb_lanes_add_f(tb_lanes_mul_f(a, a), tb_lanes_mul_f(b, b));
 }
 
-/* The level at which the quad steps a texel from pixel to pixel, for steps in
- * texels of the first level across and down. */
-static tb_lanes level_of_steps(const tb_rhi_sampler_desc *sampler, tb_lanes u, tb_lanes v)
+/* The level at which a step from pixel to pixel is a texel, for the squares of the steps
+ * across and down in texels of the first level. */
+static tb_lanes level_of_squares(const tb_rhi_sampler_desc *sampler, tb_lanes across, tb_lanes down)
 {
-    const tb_lanes across = sum_of_squares(tb_lanes_ddx_f(u), tb_lanes_ddx_f(v));
-    const tb_lanes down = sum_of_squares(tb_lanes_ddy_f(u), tb_lanes_ddy_f(v));
     const tb_lanes half = tb_lanes_number(0.5f);
 
     if (sampler->anisotropy > 1)
@@ -258,6 +256,13 @@ static tb_lanes level_of_steps(const tb_rhi_sampler_desc *sampler, tb_lanes u, t
         return tb_lanes_mul_f(tb_lanes_log2_f(product), tb_lanes_number(0.25f));
     }
     return tb_lanes_mul_f(tb_lanes_log2_f(tb_lanes_max_f(across, down)), half);
+}
+
+/* That of a quad, by where its pixels are in texels of the first level. */
+static tb_lanes level_of_steps(const tb_rhi_sampler_desc *sampler, tb_lanes u, tb_lanes v)
+{
+    return level_of_squares(sampler, sum_of_squares(tb_lanes_ddx_f(u), tb_lanes_ddx_f(v)),
+                            sum_of_squares(tb_lanes_ddy_f(u), tb_lanes_ddy_f(v)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -498,6 +503,25 @@ tb_lanes4 tb_soft_sample(const tb_soft_resource *texture, const tb_soft_resource
                        tb_lanes_mul_f(v, tb_lanes_number((float)whole->height)));
     const tb_lanes added = tb_lanes_add_f(bias, tb_lanes_number(sampler->sampler->mip_bias));
     return tb_soft_sample_level(texture, sampler, u, v, tb_lanes_add_f(level, added));
+}
+
+tb_lanes4 tb_soft_sample_grad(const tb_soft_resource *texture, const tb_soft_resource *sampler,
+                              tb_lanes u, tb_lanes v, tb_lanes across_u, tb_lanes across_v,
+                              tb_lanes down_u, tb_lanes down_v)
+{
+    if (!can_sample(texture, sampler, 1))
+    {
+        return nothing();
+    }
+    const tb_lanes width = tb_lanes_number((float)texture->texture->levels[0].width);
+    const tb_lanes height = tb_lanes_number((float)texture->texture->levels[0].height);
+    const tb_lanes across =
+        sum_of_squares(tb_lanes_mul_f(across_u, width), tb_lanes_mul_f(across_v, height));
+    const tb_lanes down =
+        sum_of_squares(tb_lanes_mul_f(down_u, width), tb_lanes_mul_f(down_v, height));
+    const tb_lanes level = level_of_squares(sampler->sampler, across, down);
+    return tb_soft_sample_level(texture, sampler, u, v,
+                                tb_lanes_add_f(level, tb_lanes_number(sampler->sampler->mip_bias)));
 }
 
 /* ---------------------------------------------------------------------------

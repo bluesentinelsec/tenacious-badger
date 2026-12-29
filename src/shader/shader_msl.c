@@ -205,6 +205,25 @@ static bool stores_bytes(uint32_t method)
     return method == TB_SHADER_METHOD_STORE || method == TB_SHADER_METHOD_STORE2 ||
            method == TB_SHADER_METHOD_STORE3 || method == TB_SHADER_METHOD_STORE4;
 }
+/* `t.SampleGrad(s, uv, ddx, ddy)`, of a flat texture or a cube. */
+static const char *gradient_sample(msl_writer *w, uint32_t first, const char *object,
+                                   const char *suffix)
+{
+    const tb_shader_object kind = tb_shader_form_type_at(w->form, arg(w, first, 0)->type)->object;
+    const char *const at = arg_value(w, first, 2);
+    const char *const across = arg_value(w, first, 3);
+    const char *const down = arg_value(w, first, 4);
+
+    if (w->glsl)
+    {
+        return tb_fmt_string(&w->allocator, "textureGrad(%s,%s,%s,%s)%s", object, at, across, down,
+                             suffix);
+    }
+    const char *const sampler = resource(w, arg(w, first, 1), arg_value(w, first, 1));
+    return tb_fmt_string(&w->allocator, "%s.sample(%s,%s,%s(%s,%s))%s", object, sampler, at,
+                         kind == TB_SHADER_OBJECT_TEXTURE_CUBE ? "gradientcube" : "gradient2d",
+                         across, down, suffix);
+}
 static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
 {
     const uint32_t first = expr->first_operand;
@@ -281,6 +300,10 @@ static const char *method(msl_writer *w, const tb_shader_form_expression *expr)
                 : "";
         return tb_fmt_string(&w->allocator, "%s.sample(%s,%s%s)%s", object, sampler,
                              arg_value(w, first, 2), level, suffix);
+    }
+    if (id == TB_SHADER_METHOD_SAMPLE_GRAD && expr->operand_count == 5)
+    {
+        return gradient_sample(w, first, object, suffix);
     }
     w->reason = tb_fmt_string(&w->allocator, "unsupported Metal resource method %s",
                               tb_shader_method_info_of((tb_shader_method)id)->name);

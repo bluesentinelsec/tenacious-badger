@@ -749,6 +749,54 @@ reflections and glass do not show them. The courtyard's fire, its smoke and 500 
 dust took 0.2 ms of an RTX 4090 at 2559 pixels wide, 0.5 ms of an M1 Max at 3456 by 2000,
 and 0.3 ms of a Steam Deck at 1280 by 800.
 
+### Decals
+
+`badger/decals.h` projects materials on what a scene is made of, with no change to its
+meshes: bullet holes, blood, footprints, scorched ground, puddles, signs and cracks, on
+every backend whose device has bindless resources.
+
+```c
+// One that a level has, drawn each frame:
+tb_decal sign = TB_DECAL_INIT;
+sign.material = painted;
+sign.transform = tb_decal_on(hit, normal, 0.0f, (tb_vec3){2, 1, 0.2f});
+tb_renderer_draw_decal(renderer, &sign);
+
+// Marks that a game makes, of which the oldest go:
+tb_decals *holes = tb_decals_create(256, NULL);
+tb_decals_add(holes, &hole, 30.0f);
+tb_decals_update(holes, seconds); // each tick
+tb_decals_draw(holes, renderer);  // each frame
+```
+
+**`tb_renderer_draw_decal()` is the primitive**: a box, whose material is seen on every
+surface in it, as if a projector shone it from the box's +Z face. It takes the place of the
+surface's color, roughness and metal, and bends its normal, as much as its alpha says, and
+the light it gives is added. That happens before the scene is lit, so a decal is lit,
+shadowed and reflected in as any surface is, in every lighting mode, and costs the same
+however many lights there are. `tb_decal_on()` lays one on a surface that a ray hit, upright
+on a wall.
+
+**A `tb_decals` is the productivity layer**: a fixed number of marks that last a time and
+fade over its last quarter, of which the oldest makes room for a new one.
+
+| Member | What it is |
+| --- | --- |
+| `transform` | The box: how far it reaches through a surface matters, since it marks all that is in it, and no more |
+| `material` | Its base color, normal, metallic and roughness, and emissive light; one texture holds many pictures by the material's `uv_scale` and `uv_offset` |
+| `opacity` | Multiplies its alpha |
+| `angle` | How far a surface may turn away from it before there is none: what keeps it from smearing down the sides of a step |
+
+**What moves takes none.** A material's `no_decals` keeps them off it, and a
+[model](#models) with a skin or clips has it set, so that a character who walks over a stain
+does not wear it. Blended and transmissive materials take none either, and rays that meet a
+surface do not find the decals on it: a traced reflection shows it clean.
+
+One seen smaller than `tb_renderer_quality::decal_pixels` across is not drawn, and fades
+before it is. The courtyard's 7 marks and about 80 footprints took 0.1 ms of an RTX 4090 at
+2559 pixels wide, 0.3 ms of an M1 Max at 3456 by 2000, and 0.2 ms of a Steam Deck at 1280
+by 800.
+
 ### Ray tracing
 
 The hybrid lighting mode draws the G-buffer as the raster mode does, and
@@ -898,6 +946,8 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `shadows` | the sun's shadow map, four cascades in one depth texture | the frame's meshes, skinned vertices, the textures that cut out |
 | `light shadows` | the maps of point and spot lights, in one depth texture kept between frames | as `shadows`; only the maps in which something changed |
 | `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), motion (`R16G16_FLOAT`), depth | meshes, materials' textures, the last frame's skinned vertices |
+| `decal guide` | each surface's normal, and whether it takes decals (`R16G16B16A16_FLOAT`) | the G-buffer; only where [decals](#decals) are drawn, as the next |
+| `decals` | the G-buffer, blended, but for its motion | depth, the guide, the decals' textures and what the frame's uploads say of them |
 | `ray scene` | the acceleration structures | the frame's meshes and skinned vertices; hybrid only, as the next three |
 | `ray history` | each pixel's normal, depth and age | the G-buffer, the last frame's |
 | `ray shadows`, `ray reflections`, `ray bounce` | what a ray a pixel found | the scene to trace, the G-buffer, lights, materials' textures |
@@ -1374,6 +1424,7 @@ settings:
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
 | `graphics.volumetric_quality` | [beams of light in fog](#fog), by the slices of cells the view is cut in: none, 24, 48, 64 |
+| `graphics.decal_quality` | [decals](#decals), by how many pixels across the smallest drawn is: 32, 16, 8, 3 |
 | `graphics.shadows` | shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m; and those of point and spot lights: 8 and 16 lights in a texture of 2048, 32 and 64 in one of 4096 |
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); `metalfx` is [Apple's](#apple-metalfx), by name only; the engine's own stands in for one that cannot run, and for `fsr` and `xess`, which are not written |

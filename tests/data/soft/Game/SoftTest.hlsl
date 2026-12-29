@@ -140,6 +140,12 @@ float4 SampleLevelPS(PixelIn input) : SV_Target
     SamplerState filter = SamplerDescriptorHeap[Push.Sampler];
     return image.SampleLevel(filter, input.A.xy, input.A.z);
 }
+float4 SampleGradPS(PixelIn input) : SV_Target
+{
+    Texture2D<float4> image = ResourceDescriptorHeap[Push.Image];
+    SamplerState filter = SamplerDescriptorHeap[Push.Sampler];
+    return image.SampleGrad(filter, input.A.xy, float2(input.A.z, 0), float2(0, input.A.w));
+}
 float4 LoadPS(PixelIn input) : SV_Target
 {
     Texture2D<float4> image = ResourceDescriptorHeap[Push.Image];

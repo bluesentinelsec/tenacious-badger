@@ -77,7 +77,8 @@ typedef struct tb_render_model_options
 {
     tb_model_decode_options decode; /**< How tb_render_model_load() reads the file. */
     /** Called for each material before it is made; NULL makes them as the
-     * file has them. */
+     * file has them. Those of a model with a skin or clips, which moves, take no
+     * decals (tb_material_desc::no_decals) unless this says otherwise. */
     tb_render_model_material_function *material;
     void *context; /**< Given to `material`. */
 } tb_render_model_options;

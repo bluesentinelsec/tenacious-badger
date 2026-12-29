@@ -1,5 +1,5 @@
 // A mesh's surface into the G-buffer, which the lighting pass lights: its
-// base color; its normal, octahedrally encoded (Cigolle et al., "A Survey of
+// base color, and whether decals show on it; its normal, octahedrally encoded (Cigolle et al., "A Survey of
 // Efficient Representations for Independent Unit Vectors", 2014); its
 // metallic, roughness, ambient occlusion, and whether it is lit; the light it
 // gives; and its motion.
@@ -20,7 +20,7 @@ GBuffer WriteSurface(VertexOut input, bool front, float4 base)
 {
     const SurfaceAt at = ReadSurface(input, front, base);
     GBuffer output;
-    output.BaseColor = float4(at.Base, 1);
+    output.BaseColor = float4(at.Base, (Draw.More.z & FLAG_NO_DECALS) != 0 ? 0.0 : 1.0);
     output.Normal = EncodeNormal(at.Normal);
     output.Surface = float4(at.Metallic, at.Roughness, at.Occlusion, Draw.Surface.w);
     output.Emissive = float4(at.Emissive, 1);

@@ -335,7 +335,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
 | `graphics.directional_occlusion_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#ambient-occlusion): ambient occlusion unless `low`, with less noise at each level |
 | `graphics.particle_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.decal_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.decal_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Decals](renderer.md#decals): how small one is still drawn |
 | `graphics.water_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.volumetric_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Fog](renderer.md#fog): whether lights show in it as beams, and how finely |
 | `graphics.shadows` | boolean | `true` | [the renderer](renderer.md#quality-and-profiles): whether lights cast shadows |

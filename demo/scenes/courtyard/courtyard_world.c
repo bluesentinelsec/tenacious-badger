@@ -54,10 +54,8 @@
 /* The fair's lanterns are small and many, and are drawn as round as they look. */
 #define YARD_LANTERN_RADIUS 0.08f
 #define YARD_LANTERN_SEGMENTS 12
-#define YARD_WALKERS 4
-/* The circle the characters walk, and how fast: a walk that does not slide. */
+/* The circle the characters walk. */
 #define YARD_WALK_RADIUS 4.3f
-#define YARD_WALK_SPEED 1.15f
 #define YARD_CHARACTER_SCALE 1.7f
 /* The visitors are smaller, to have room on their rings. */
 #define YARD_VISITOR_SCALE 1.05f
@@ -215,6 +213,7 @@ struct courtyard_world
     tb_material *materials[YARD_MATERIAL_COUNT];
     tb_render_model *models[YARD_MODEL_COUNT];
     courtyard_fire *fire;
+    courtyard_marks *marks;
     tb_sky_image photograph; /* of the sky set, when it is one */
     tb_light_id sun;
     tb_light_id lamps[YARD_LAMPS];
@@ -400,6 +399,33 @@ static void yard_make_materials(courtyard_world *world)
     }
 }
 
+tb_texture *courtyard_load_texture(tb_host_context *context, const char *path,
+                                   tb_texture_content content)
+{
+    tb_bitmap *bitmap = NULL;
+    tb_bitmap *rgba = NULL;
+    tb_bitmap_info info = {0};
+    tb_bitmap_error error = {0};
+    tb_texture *texture = NULL;
+
+    if (tb_bitmap_load(tb_host_context_files(context), path, NULL, NULL, &bitmap, &error) !=
+        TB_BITMAP_OK)
+    {
+        tb_host_context_log(context, "%s", error.message);
+        return NULL;
+    }
+    rgba = tb_bitmap_convert(bitmap, TB_BITMAP_RGBA8, NULL);
+    tb_bitmap_info_of(rgba, &info);
+    texture = tb_texture_create(
+        tb_host_context_renderer(context),
+        &(tb_texture_desc){
+            .width = info.width, .height = info.height, .content = content, .name = path},
+        tb_bitmap_const_pixels(rgba), info.size);
+    tb_bitmap_destroy(rgba);
+    tb_bitmap_destroy(bitmap);
+    return texture;
+}
+
 courtyard_world *courtyard_world_create(tb_host_context *context)
 {
     static const tb_mesh_shape shapes[YARD_MESH_COUNT] = {TB_MESH_CUBE,     TB_MESH_SPHERE,
@@ -428,7 +454,8 @@ courtyard_world *courtyard_world_create(tb_host_context *context)
         }
     }
     world->fire = courtyard_fire_create(context);
-    if (world->fire == NULL)
+    world->marks = courtyard_marks_create(context);
+    if (world->fire == NULL || world->marks == NULL)
     {
         courtyard_world_destroy(world);
         return NULL;
@@ -458,6 +485,7 @@ void courtyard_world_destroy(courtyard_world *world)
     }
     yard_put_out_lanterns(world);
     courtyard_fire_destroy(world->fire);
+    courtyard_marks_destroy(world->marks);
     tb_renderer_set_sky(world->renderer, NULL);
     tb_sky_unload(world->renderer, &world->photograph);
     for (size_t index = 0; index < YARD_MODEL_COUNT; index++)
@@ -567,6 +595,7 @@ void courtyard_world_place_lights(courtyard_world *world, double seconds,
         }
     }
     courtyard_fire_update(world->fire, seconds, options->fire);
+    courtyard_marks_update(world->marks, seconds);
     if (options->fair)
     {
         yard_place_lanterns(world, seconds);
@@ -714,17 +743,30 @@ static void yard_draw_pool(yard_frame *frame, double seconds)
                (tb_vec3){YARD_POOL_WIDTH, YARD_POOL_WATER, YARD_POOL_DEPTH});
 }
 
+/* How far round the yard a walker is, in radians. */
+static float yard_walker_angle(int walker, double seconds)
+{
+    const double round = seconds * (double)(COURTYARD_WALK_SPEED / YARD_WALK_RADIUS);
+
+    return (float)round + (float)walker * TB_PI * 2.0f / (float)COURTYARD_WALKERS;
+}
+
+tb_vec3 courtyard_walker_place(int walker, double seconds)
+{
+    const float angle = yard_walker_angle(walker, seconds);
+
+    return (tb_vec3){YARD_WALK_RADIUS * cosf(angle), 0.0f,
+                     -0.4f - YARD_WALK_RADIUS * 0.8f * sinf(angle)};
+}
+
 static void yard_draw_characters(yard_frame *frame, double seconds)
 {
-    const double round = seconds * (double)(YARD_WALK_SPEED / YARD_WALK_RADIUS);
-
-    for (int walker = 0; walker < YARD_WALKERS; walker++)
+    for (int walker = 0; walker < COURTYARD_WALKERS; walker++)
     {
-        const float angle = (float)round + (float)walker * TB_PI * 2.0f / (float)YARD_WALKERS;
-        const tb_vec3 place = {YARD_WALK_RADIUS * cosf(angle), 0.0f,
-                               -0.4f - YARD_WALK_RADIUS * 0.8f * sinf(angle)};
-        yard_draw_model(frame, (yard_model)(YARD_OOBI + walker), place, angle + TB_PI,
-                        YARD_CHARACTER_SCALE, "walk", seconds + 0.13 * (double)walker);
+        yard_draw_model(frame, (yard_model)(YARD_OOBI + walker),
+                        courtyard_walker_place(walker, seconds),
+                        yard_walker_angle(walker, seconds) + TB_PI, YARD_CHARACTER_SCALE, "walk",
+                        seconds + 0.13 * (double)walker);
     }
     /* Two in the shade of the colonnade, who stand and talk. */
     yard_draw_model(frame, YARD_OODI, (tb_vec3){-3.2f, 0.0f, -6.4f}, 1.3f, YARD_CHARACTER_SCALE,
@@ -773,8 +815,9 @@ static void yard_draw_fair(yard_frame *frame, double seconds)
     for (size_t visitor = 0; visitor < FAIR_VISITORS; visitor++)
     {
         const fair_place on_ring = fair_visitor(visitor, seconds);
-        yard_draw_model(frame, (yard_model)(YARD_OOBI + visitor % YARD_WALKERS), on_ring.position,
-                        on_ring.turn, YARD_VISITOR_SCALE, "walk", seconds + 0.17 * (double)visitor);
+        yard_draw_model(frame, (yard_model)(YARD_OOBI + visitor % COURTYARD_WALKERS),
+                        on_ring.position, on_ring.turn, YARD_VISITOR_SCALE, "walk",
+                        seconds + 0.17 * (double)visitor);
     }
 }
 
@@ -821,6 +864,10 @@ void courtyard_world_draw(const courtyard_world *world, double seconds,
             (tb_vec3){2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS});
     }
     yard_draw_brazier(&frame);
+    if (options->marks)
+    {
+        courtyard_marks_draw(world->marks);
+    }
     if (options->fire)
     {
         courtyard_fire_draw(world->fire);

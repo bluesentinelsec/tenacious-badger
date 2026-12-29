@@ -55,7 +55,9 @@ static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
 /* The places a ray of the screen's reflections looks, at each level of
  * `graphics.reflection_quality`. */
 static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u, 24u, 48u};
-/* The slices the fog is cut in, at each level of `graphics.volumetric_quality`. */
+/* The least a decal is seen at, at each level of `graphics.decal_quality`; and the slices
+ * the fog is cut in, at each level of `graphics.volumetric_quality`. */
+static const float tb_quality_decal_pixels[TB_QUALITY_LEVELS] = {32.0f, 16.0f, 8.0f, 3.0f};
 static const uint32_t tb_quality_fog_slices[TB_QUALITY_LEVELS] = {0u, 24u, 48u, 64u};
 /* The directions of ambient occlusion, and the places each way along them, at each
  * level of `graphics.directional_occlusion_quality`. */
@@ -208,6 +210,7 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps");
     TB_ASSERT_MSG(quality->fog_slices <= TB_RENDERER_MAX_FOG_SLICES,
                   "fog of at most TB_RENDERER_MAX_FOG_SLICES slices");
+    TB_ASSERT_MSG(quality->decal_pixels >= 0.0f, "decals of 0 pixels or more");
     TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
                   "ambient occlusion of at most TB_RENDERER_MAX_OCCLUSION_SLICES directions");
     TB_ASSERT_MSG(quality->occlusion_slices == 0 ||
@@ -318,6 +321,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t shadows = 0;
     size_t occlusion = 0;
     size_t volumetrics = 0;
+    size_t decals = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
     bool taa = false;
@@ -330,6 +334,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
     occlusion = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION]);
+    decals = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DECALS]);
     volumetrics = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_VOLUMETRICS]);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
@@ -371,6 +376,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->occlusion_slices = tb_quality_occlusion_slices[occlusion];
         quality->occlusion_steps = tb_quality_occlusion_steps[occlusion];
+    }
+    if (decals < TB_QUALITY_LEVELS)
+    {
+        quality->decal_pixels = tb_quality_decal_pixels[decals];
     }
     if (volumetrics < TB_QUALITY_LEVELS)
     {

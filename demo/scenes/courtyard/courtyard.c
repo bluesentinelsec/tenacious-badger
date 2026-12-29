@@ -84,6 +84,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .film = true,
                             .mist = true,
                             .fire = true,
+                            .marks = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -338,6 +339,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_I)
     {
         options->fire = !options->fire;
+    }
+    else if (key == TB_KEY_Z)
+    {
+        options->marks = !options->marks;
     }
     else if (key == TB_KEY_O)
     {

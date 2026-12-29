@@ -54,6 +54,7 @@ struct tb_material
     float alpha_cutoff;
     bool double_sided;
     bool unlit;
+    bool no_decals;
     bool blended;
     float transmission;
     float index_of_refraction;
@@ -91,6 +92,7 @@ typedef struct tb_material_constants
 #define TB_MATERIAL_FLAG_MIRRORED 2u
 #define TB_MATERIAL_FLAG_DETAILED 4u
 #define TB_MATERIAL_FLAG_BLENDED 8u
+#define TB_MATERIAL_FLAG_NO_DECALS 16u
 
 TB_STATIC_ASSERT(sizeof(tb_material_constants) <= 2u * TB_RHI_CONSTANT_ALIGNMENT,
                  "a draw's constants in two alignments");
@@ -536,6 +538,7 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     material->alpha_cutoff = desc->alpha_cutoff;
     material->double_sided = desc->double_sided;
     material->unlit = desc->unlit;
+    material->no_decals = desc->no_decals;
     material->blended = desc->blended;
     material->transmission = desc->transmission;
     material->index_of_refraction = desc->index_of_refraction;
@@ -646,6 +649,23 @@ tb_ray_record tb_renderer_material_record(const tb_renderer *renderer, const tb_
     return record;
 }
 
+tb_decal_look tb_material_decal_look(const tb_material *material)
+{
+    return (tb_decal_look){.base_color = material->base_color,
+                           .normal = material->normal,
+                           .metallic_roughness = material->metallic_roughness,
+                           .emissive = material->emissive,
+                           .color = material->base_color_factor,
+                           .roughness = material->roughness,
+                           .metallic = material->metallic,
+                           .normal_scale = material->normal_scale,
+                           .uv = {material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+                                  material->uv_offset.y},
+                           .emissive_color = {material->emissive_factor.x,
+                                              material->emissive_factor.y,
+                                              material->emissive_factor.z, material->alpha_cutoff}};
+}
+
 bool tb_transform_mirrors(const tb_mat4 *transform)
 {
     const tb_vec4 *const columns = transform->columns;
@@ -723,6 +743,7 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
         constants.more[2] |= TB_MATERIAL_FLAG_TWO_SIDED;
     }
     constants.more[2] |= material->blended ? TB_MATERIAL_FLAG_BLENDED : 0u;
+    constants.more[2] |= material->no_decals ? TB_MATERIAL_FLAG_NO_DECALS : 0u;
     constants.more[2] |= material->detailed ? TB_MATERIAL_FLAG_DETAILED : 0u;
     constants.more[3] = material->detail_normal;
     constants.through = (tb_vec4){material->transmission, material->index_of_refraction,

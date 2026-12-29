@@ -1675,6 +1675,16 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Marks on surfaces: `badger/decals.h` projects a material on what a scene is made of, for
+bullet holes, blood, footprints, puddles and signs, lit as the surface is, on every backend
+([decals](renderer.md#decals)). `tb_renderer_draw_decal()` draws one, `tb_decal_on()` lays
+it on a surface, and a `tb_decals` keeps marks that fade and make room for new ones. What
+should wear none sets `tb_material_desc::no_decals`, which a model with a skin or clips has
+from the start. `graphics.decal_quality`, which did nothing, says how small one is still
+drawn, by `tb_renderer_quality::decal_pixels`. The `courtyard` demo has them on the key Z.
+
+A shader's `SampleGrad` compiles for OpenGL, Metal and the software renderer too.
+
 Smoke, fire, sparks and dust: `badger/particles.h` draws particles on every backend, lit by
 the scene's lights and shadows, soft where they meet a surface and behind its fog
 ([particles](renderer.md#particles)). A `tb_particles` is an effect that gives birth to them

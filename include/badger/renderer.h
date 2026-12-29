@@ -216,6 +216,9 @@ typedef struct tb_renderer_quality
      * for fog that the sky and the sun light evenly; at most
      * #TB_RENDERER_MAX_FOG_SLICES. */
     uint32_t fog_slices;
+    /** The pixels of the output's height that a decal (badger/decals.h) is at least, to be
+     * drawn; it fades from twice as many. 0 draws every one. */
+    float decal_pixels;
     /** The sun's shadows: pixels a side of each of the four parts of their
      * map, the nearest the finest; 0 for no shadows, and at most
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
@@ -296,6 +299,7 @@ typedef struct tb_renderer_quality
      .reflections = true,                                                                          \
      .reflection_steps = 24u,                                                                      \
      .fog_slices = 48u,                                                                            \
+     .decal_pixels = 8.0f,                                                                         \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
      .light_shadows = 32u,                                                                         \

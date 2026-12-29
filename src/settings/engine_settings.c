@@ -141,7 +141,7 @@ static const struct
     {"graphics.directional_occlusion_quality",
      "The detail of ambient occlusion: the shade of creases, corners and contact."},
     {"graphics.particle_quality", "The detail and number of particles."},
-    {"graphics.decal_quality", "The detail of decals, and how long they last."},
+    {"graphics.decal_quality", "How small and how far away a mark on a surface is still drawn."},
     {"graphics.water_quality", "The detail of water."},
     {"graphics.volumetric_quality", "The detail of fog, smoke and light shafts."},
 };

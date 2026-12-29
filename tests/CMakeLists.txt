@@ -535,7 +535,7 @@ endif()
 # backend that this platform has not skips, and the software renderer's run on all.
 if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
     list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
-        render/canvas_d3d12_test.c render/fog_d3d12_test.c
+        render/canvas_d3d12_test.c render/decals_d3d12_test.c render/fog_d3d12_test.c
         render/lighting_d3d12_test.c render/light_shadows_d3d12_test.c render/material_d3d12_test.c
         render/particles_d3d12_test.c
         render/picture_d3d12_test.c render/render_model_d3d12_test.c render/renderer_d3d12_test.c
@@ -642,6 +642,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/frame_pacer_test.c
     render/resolution_pacer_test.c
     render/bloom_test.c
+    render/decals_test.c
     render/fog_test.c
     render/particles_test.c
     render/picture_test.c

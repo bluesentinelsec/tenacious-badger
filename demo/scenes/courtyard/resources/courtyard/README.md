@@ -11,6 +11,10 @@ and Tim2501 for its filter templates. Each is a sheet made of its pictures' alph
 white, at 256 texels a frame with a clear edge: `smoke_04`, `smoke_05`, `smoke_07` and
 `smoke_08`, and `fire_01` and `fire_02`.
 
+`marks.png` and `marks_normal.png` are a sheet of four pictures of 256 texels and their
+normals. The scorch is made of `scorch_03` and the chips of `dirt_03`, both of the Particle
+Pack; the puddle and the shoe's print were drawn for this demo.
+
 `fetched/` is not in the repository. `python tools/fetch_demo_assets.py` fills
 it with photographs of the sky from Poly Haven (polyhaven.com), also CC0:
 `kloofendal_48d_partly_cloudy_puresky`, `venice_sunset` and `moonless_golf`.

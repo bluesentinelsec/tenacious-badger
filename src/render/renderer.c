@@ -701,6 +701,8 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->exposure_adapt_pipeline,
                                        &renderer->bloom_down_pipeline,
                                        &renderer->bloom_up_pipeline,
+                                       &renderer->decal_pipeline,
+                                       &renderer->decal_guide_pipeline,
                                        &renderer->particle_pipeline,
                                        &renderer->fog_light_pipeline,
                                        &renderer->fog_gather_pipeline,
@@ -980,6 +982,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_decals_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_particles_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1055,6 +1062,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_bloom_destroy(renderer);
         tb_renderer_fog_destroy(renderer);
         tb_renderer_particles_destroy(renderer);
+        tb_renderer_decals_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1398,6 +1406,7 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     renderer->glossy_count = 0;
     renderer->custom_count = 0;
     tb_renderer_particles_begin_frame(renderer);
+    renderer->decals.count = 0;
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
                           renderer->viewport.target_width, renderer->viewport.target_height);
     tb_renderer_text_begin_frame(renderer);
@@ -1518,6 +1527,7 @@ typedef struct tb_renderer_recording
     tb_shadow_recording shadows;
     tb_light_shadow_recording light_shadows;
     tb_ray_recording rays;
+    tb_decal_recording decals;
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
     tb_exposure_recording exposure;
@@ -1593,6 +1603,7 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         draw->constants = tb_renderer_forward_upload(
             renderer, draw, tb_mat4_mul(recording->clip, draw->transform), light.direction);
     }
+    tb_renderer_decals_upload(renderer, recording->projection, recording->clip);
     tb_renderer_particles_upload(renderer, &seen);
     tb_renderer_sky_light_prepare(renderer);
     recording->sky = tb_renderer_sky_upload(renderer);
@@ -2157,6 +2168,10 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     recording->light_shadows.skinned = recording->shadows.skinned;
     tb_renderer_light_shadows_record(renderer, &recording->light_shadows);
     tb_renderer_add_gbuffer_pass(renderer, recording);
+    memcpy(recording->decals.gbuffer, recording->gbuffer, sizeof(recording->decals.gbuffer));
+    recording->decals.depth = recording->depth;
+    recording->decals.lighting = recording->lighting;
+    tb_renderer_decals_record(renderer, &recording->decals);
     recording->rays.skinned = recording->skinning.vertices;
     recording->rays.base_color = recording->gbuffer[0];
     recording->rays.normal = recording->gbuffer[1];

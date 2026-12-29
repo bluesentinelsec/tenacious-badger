@@ -8,6 +8,7 @@
 /Game/SoftTest.hlsl pixel DiscardPS
 /Game/SoftTest.hlsl pixel SamplePS
 /Game/SoftTest.hlsl pixel SampleLevelPS
+/Game/SoftTest.hlsl pixel SampleGradPS
 /Game/SoftTest.hlsl pixel LoadPS
 /Game/SoftTest.hlsl pixel CubePS
 /Game/SoftTest.hlsl pixel StepsPS

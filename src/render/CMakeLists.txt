@@ -25,6 +25,8 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/occlusion.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/picture.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/quality.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/decal_draw.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/decals.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fog.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/particle_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/particles.c"

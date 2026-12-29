@@ -589,6 +589,15 @@ tb_debug_grid
 tb_debug_line
 tb_debug_sphere
 tb_debug_text
+tb_decal_on
+tb_decals_add
+tb_decals_at
+tb_decals_clear
+tb_decals_count
+tb_decals_create
+tb_decals_destroy
+tb_decals_draw
+tb_decals_update
 tb_decimal_parse
 tb_decimal_result_name
 tb_decimal_shortest
@@ -1901,6 +1910,7 @@ tb_renderer_destroy
 tb_renderer_device
 tb_renderer_display_clear
 tb_renderer_draw_custom
+tb_renderer_draw_decal
 tb_renderer_draw_mesh
 tb_renderer_draw_mesh_material
 tb_renderer_draw_mesh_shaded

@@ -22,6 +22,10 @@
 /Engine/Private/FogGather.hlsl           pixel     MainPS
 /Engine/Private/FogApply.hlsl            vertex    MainVS
 /Engine/Private/FogApply.hlsl            pixel     MainPS
+/Engine/Private/DecalGuide.hlsl          vertex    MainVS
+/Engine/Private/DecalGuide.hlsl          pixel     MainPS
+/Engine/Private/Decal.hlsl               vertex    MainVS
+/Engine/Private/Decal.hlsl               pixel     MainPS
 /Engine/Private/Particles.hlsl           vertex    MainVS
 /Engine/Private/Particles.hlsl           pixel     MainPS
 /Engine/Private/Canvas.hlsl              vertex    MainVS

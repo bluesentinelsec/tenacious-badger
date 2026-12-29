@@ -8,6 +8,7 @@
 #include "resolution_pacer.h"
 
 #include "badger/arena.h"
+#include "badger/decals.h"
 #include "badger/fog.h"
 #include "badger/font_catalog.h"
 #include "badger/font_raster.h"
@@ -55,6 +56,7 @@ struct tb_shader_library;
  * coordinates; TB_RENDERER_NO_MOTION where no mesh was drawn. */
 #define TB_RENDERER_BEHIND_FORMAT TB_RHI_FORMAT_R32_FLOAT /* depth, copied to be read */
 #define TB_RENDERER_SEEN_THROUGH_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
+#define TB_RENDERER_GUIDE_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT /* what decals are told */
 #define TB_RENDERER_MOTION_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_NO_MOTION 4.0f
 #define TB_RENDERER_GBUFFER_TARGETS 5u
@@ -213,6 +215,39 @@ typedef struct tb_light_tile_draw
 } tb_light_tile_draw;
 
 /* The shadows of point and spot lights, kept from frame to frame. */
+/* What a decal shows of its material: bindless indices, and what multiplies them. */
+typedef struct tb_decal_look
+{
+    uint32_t base_color;
+    uint32_t normal;
+    uint32_t metallic_roughness;
+    uint32_t emissive;
+    tb_vec4 color;
+    float roughness;
+    float metallic;
+    float normal_scale;
+    tb_vec4 uv;             /* the scale, then the offset */
+    tb_vec4 emissive_color; /* and the alpha cutoff */
+} tb_decal_look;
+
+tb_decal_look tb_material_decal_look(const tb_material *material);
+
+/* A decal of a frame (decal_draw.c). */
+typedef struct tb_frame_decal
+{
+    tb_decal decal;
+    tb_decal_look look;
+    uint64_t offset; /* in the frame's uploads; UINT64_MAX when it is not drawn */
+} tb_frame_decal;
+
+typedef struct tb_frame_decals
+{
+    tb_frame_decal *all;
+    size_t count;
+    size_t capacity;
+    size_t drawn; /* of them, those that are in the frame's uploads */
+} tb_frame_decals;
+
 /* Particles drawn by one call of a frame (particle_draw.c). */
 typedef struct tb_particle_group
 {
@@ -463,6 +498,9 @@ struct tb_renderer
     uint32_t picture_frame; /* frames pictured, which the grain changes with */
     tb_rhi_pipeline bloom_down_pipeline;
     tb_rhi_pipeline bloom_up_pipeline;
+    tb_frame_decals decals;
+    tb_rhi_pipeline decal_pipeline;
+    tb_rhi_pipeline decal_guide_pipeline;
     tb_frame_particles particles;
     tb_rhi_pipeline particle_pipeline;
     tb_fog fog;
@@ -1019,6 +1057,26 @@ void tb_renderer_fog_destroy(tb_renderer *renderer);
 
 /* The device is another, or its textures' states are lost: what was kept is not. */
 void tb_renderer_fog_forget(tb_renderer *renderer, bool textures_kept);
+
+/* Write the frame's decals to its uploads, seen through a projection, whose product with
+ * the view is `clip`. */
+void tb_renderer_decals_upload(tb_renderer *renderer, tb_mat4 projection, tb_mat4 clip);
+
+/* What the passes of the decals are of. */
+typedef struct tb_decal_recording
+{
+    tb_renderer *renderer;
+    tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_MOTION];
+    tb_render_graph_texture depth;
+    tb_render_graph_texture guide; /* made by the passes */
+    uint64_t lighting;             /* the lighting's constants in the frame's uploads */
+} tb_decal_recording;
+
+/* Add the passes that draw the frame's decals over its G-buffer; none when it has none. */
+void tb_renderer_decals_record(tb_renderer *renderer, tb_decal_recording *recording);
+
+tb_rhi_result tb_renderer_decals_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_decals_destroy(tb_renderer *renderer);
 
 /* Empty the frame's particles. */
 void tb_renderer_particles_begin_frame(tb_renderer *renderer);
