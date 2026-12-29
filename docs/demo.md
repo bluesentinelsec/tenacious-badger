@@ -607,8 +607,8 @@ over a tenth longer than their rate allows:
 | | Balanced, 40 | 19.7 ms | 2592 to 3283 | 0.5% |
 | | Quality, 30 | 24.3 ms | 3283 to 3456 | 0.5% |
 
-The RTX 4090's late frames are not for want of its GPU, which was idle most of each: its window
-had not the focus, and a GPU with little to do lowers its clock. The Steam Deck drew for a
+The RTX 4090's late frames are not for want of its GPU, which was idle for most of each; what
+makes them late is not known. The Steam Deck drew for a
 display of 1080p, and draws less for its own of 800p.
 
 ## The ui demo
