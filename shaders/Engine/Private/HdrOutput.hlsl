@@ -4,23 +4,13 @@
 // what is brighter is the scene's highlights. Blending in that encoding is what
 // makes the interface look as it does in standard range.
 #include "Brightness.hlsli"
+#include "Srgb.hlsli"
 struct HdrConstants
 {
     uint Source; float White; float Peak; float Power; // White and Peak in nits
 };
 ConstantBuffer<HdrConstants> Output : register(b0);
-struct VertexOut { float4 Position : SV_Position; };
-VertexOut MainVS(uint vertex : SV_VertexID)
-{
-    const float2 corner = float2((vertex << 1) & 2, vertex & 2);
-    VertexOut output;
-    output.Position = float4(corner * float2(2, -2) + float2(-1, 1), 0, 1);
-    return output;
-}
-float3 FromSRGB(float3 c)
-{
-    return select(c <= 0.04045, c / 12.92, pow((max(c, 0.04045) + 0.055) / 1.055, 2.4));
-}
+#include "FullScreen.hlsli"
 // SMPTE ST 2084: 1 is 10,000 nits.
 float3 ToPQ(float3 part)
 {

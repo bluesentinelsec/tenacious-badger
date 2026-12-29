@@ -42,14 +42,8 @@ struct ToneConstants
     uint Graded;    // 1 where the balance to the highlights change anything
 };
 ConstantBuffer<ToneConstants> Tone : register(b0);
-struct VertexOut { float4 Position : SV_Position; };
-VertexOut MainVS(uint vertex : SV_VertexID)
-{
-    const float2 corner = float2((vertex << 1) & 2, vertex & 2);
-    VertexOut output;
-    output.Position = float4(corner * float2(2, -2) + float2(-1, 1), 0, 1);
-    return output;
-}
+#include "FullScreen.hlsli"
+#include "Srgb.hlsli"
 float3 FilmicACES(float3 color)
 {
     const float3 x = color * 0.6;
@@ -64,10 +58,6 @@ float3 FilmicToPeak(float3 color, float peak)
     const float3 past = max(color - SHOULDER_FROM, 0.0);
     const float3 shoulder = 0.5 + room * (1.0 - exp(-past * SHOULDER_SLOPE / room));
     return select(color <= SHOULDER_FROM, FilmicACES(color), shoulder);
-}
-float3 ToSRGB(float3 c)
-{
-    return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
 }
 float3 Even(float3 light, float exposure)
 {
