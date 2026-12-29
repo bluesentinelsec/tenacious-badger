@@ -1675,6 +1675,14 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Point and spot lights cast shadows without ray tracing, on every backend that casts the
+sun's ([lighting](renderer.md#lighting)): the largest in the view, as many as
+`graphics.shadow_quality` allows, each map drawn again only when something in it moves.
+`tb_renderer_quality` gains `light_shadows` and `light_shadow_size`; a quality written out
+without `TB_RENDERER_QUALITY_INIT` has none. What is within a light's `source_radius`
+casts no shadow from it, so a light inside a lamp's glass needs the glass's radius. A light
+that should cast none sets `casts_shadow` to false.
+
 A game grades its picture: `tb_picture` (`badger/picture.h`) has a temperature, a tint,
 contrast, saturation, tints of the shadows and the highlights, a vignette, film grain and
 chromatic aberration, on every backend and in high dynamic range, and `tb_picture_mix()`

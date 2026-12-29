@@ -47,9 +47,13 @@ typedef struct tb_lighting_constants
     tb_vec4 size;          /* the G-buffer's pixels, and one over each */
     uint32_t lights[4];    /* the uploads' bindless index, the lights' offset, count, flags */
     uint32_t sky[4];       /* 1 for a cube map, its index, its sampler's, its levels */
-    uint32_t shadows[4];   /* the cascades, their offset in the uploads, and a part's side */
-    uint32_t grid[4];      /* the offset of the lights' masks (light_grid.h), and a mask's words */
-    tb_vec4 slices;        /* a tb_light_slicing */
+    /* the cascades, their offset in the uploads, a part's side; and the texture of the
+     * tiles of lights with maps of their own */
+    uint32_t shadows[4];
+    /* the offset of the lights' masks (light_grid.h), a mask's words; and the offset of the
+     * tiles */
+    uint32_t grid[4];
+    tb_vec4 slices; /* a tb_light_slicing */
 } tb_lighting_constants;
 
 TB_STATIC_ASSERT(sizeof(tb_lighting_constants) <= 256u, "the lighting's constants in 256 bytes");
@@ -300,7 +304,8 @@ static int tb_light_choice_compare(const void *left, const void *right, void *co
  * the traced shadows. The map's light has the first channel, and `next` is
  * the one for the next light that casts, which stays past the last once each
  * is taken. */
-static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caster, uint32_t *next,
+static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caster,
+                          const tb_light_shadow_recording *maps, uint32_t *next,
                           tb_packed_light *packed)
 {
     if (slot == caster)
@@ -309,6 +314,7 @@ static void tb_light_mark(const tb_renderer *renderer, size_t slot, size_t caste
         packed->cone.w = renderer->rays.effects != 0 ? 1.0f : 0.0f;
         return;
     }
+    packed->cone.z = tb_light_shadow_mark(maps, slot);
     if (renderer->rays.effects != 0 && renderer->lights[slot].light.casts_shadow)
     {
         packed->cone.w = (float)*next;
@@ -352,8 +358,9 @@ static void tb_lights_choose_nearest(const tb_renderer *renderer, tb_light_choic
 }
 
 /* Pack the frame's lights, or its default light when it has none, the one of the
- * shadow map marked: how many. */
-static size_t tb_lights_pack(tb_renderer *renderer, size_t caster)
+ * sun's shadow map and those with maps of their own marked: how many. */
+static size_t tb_lights_pack(tb_renderer *renderer, size_t caster,
+                             const tb_light_shadow_recording *maps)
 {
     const size_t most = renderer->light_count + 1u;
     uint32_t channel = caster == SIZE_MAX ? 1u : 2u;
@@ -381,7 +388,7 @@ static size_t tb_lights_pack(tb_renderer *renderer, size_t caster)
         {
             tb_packed_light *const packed = &renderer->packed_lights[count];
             *packed = tb_light_pack(&renderer->lights[choices[count].slot].light);
-            tb_light_mark(renderer, choices[count].slot, caster, &channel, packed);
+            tb_light_mark(renderer, choices[count].slot, caster, maps, &channel, packed);
         }
         tb_free(choices);
         return count;
@@ -392,7 +399,7 @@ static size_t tb_lights_pack(tb_renderer *renderer, size_t caster)
         {
             tb_packed_light *const packed = &renderer->packed_lights[count];
             *packed = tb_light_pack(&renderer->lights[slot].light);
-            tb_light_mark(renderer, slot, caster, &channel, packed);
+            tb_light_mark(renderer, slot, caster, maps, &channel, packed);
             count++;
         }
     }
@@ -455,11 +462,12 @@ static void tb_lighting_sky(const tb_renderer *renderer, tb_lighting_constants *
 }
 
 uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
-                                     const tb_shadow_recording *shadows)
+                                     const tb_shadow_recording *shadows,
+                                     const tb_light_shadow_recording *light_shadows)
 {
     const tb_camera *const camera = &renderer->camera;
     tb_lighting_constants constants = {0};
-    const size_t count = tb_lights_pack(renderer, shadows->caster);
+    const size_t count = tb_lights_pack(renderer, shadows->caster, light_shadows);
     const uint64_t lights =
         tb_renderer_upload(renderer, renderer->packed_lights,
                            count * sizeof(*renderer->packed_lights), TB_PACKED_LIGHT_BYTES);
@@ -489,6 +497,12 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
         constants.shadows[0] = TB_SHADOW_CASCADES;
         constants.shadows[1] = (uint32_t)shadows->offset;
         constants.shadows[2] = shadows->side;
+    }
+    if (light_shadows->map_count > 0)
+    {
+        constants.shadows[3] =
+            tb_rhi_texture_index(renderer->device, renderer->light_shadows.atlas);
+        constants.grid[2] = (uint32_t)light_shadows->offset;
     }
     tb_lighting_sky(renderer, &constants);
     return tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);

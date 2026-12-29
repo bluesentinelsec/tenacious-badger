@@ -44,6 +44,9 @@ static const float tb_quality_mode_scales[] = {1.0f, 2.0f / 3.0f, 0.58f, 0.5f, 1
  * reach, at each level of `graphics.shadow_quality`. */
 static const uint32_t tb_quality_shadow_sizes[] = {1024u, 1536u, 2048u, 4096u};
 static const float tb_quality_shadow_distances[] = {40.0f, 70.0f, 100.0f, 150.0f};
+/* Of point and spot lights: how many cast one, and the side of the texture they share. */
+static const uint32_t tb_quality_light_shadows[] = {8u, 16u, 32u, TB_RENDERER_MAX_LIGHT_SHADOWS};
+static const uint32_t tb_quality_light_shadow_sizes[] = {2048u, 2048u, 4096u, 4096u};
 /* The lights of each level of `graphics.light_quality`, low to ultra. */
 #define TB_QUALITY_LEVELS 4u
 static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
@@ -146,6 +149,7 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.reflections = quality.reflections && capabilities->reflections;
     quality.reflection_steps = quality.reflections ? quality.reflection_steps : 0u;
     quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
+    quality.light_shadows = capabilities->shadows ? quality.light_shadows : 0u;
     /* The low profile's devices could draw it, and not in time. */
     quality.occlusion_slices =
         capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.occlusion_slices : 0u;
@@ -189,6 +193,13 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "shadows of at most TB_RENDERER_MAX_SHADOW_SIZE pixels a side");
     TB_ASSERT_MSG(quality->shadow_size == 0 || quality->shadow_distance >= 1.0f,
                   "shadows that reach a meter or more");
+    TB_ASSERT_MSG(quality->light_shadows <= TB_RENDERER_MAX_LIGHT_SHADOWS,
+                  "at most TB_RENDERER_MAX_LIGHT_SHADOWS shadows of lights");
+    TB_ASSERT_MSG(quality->light_shadows == 0 ||
+                      (quality->light_shadow_size >= TB_RENDERER_MIN_LIGHT_SHADOW_SIZE &&
+                       quality->light_shadow_size <= TB_RENDERER_MAX_LIGHT_SHADOW_SIZE &&
+                       (quality->light_shadow_size & (quality->light_shadow_size - 1u)) == 0),
+                  "shadows of lights in a texture of a power of two, from 1024 to 8192");
     TB_ASSERT_MSG(quality->reflection_steps <= TB_RENDERER_MAX_REFLECTION_STEPS,
                   "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps");
     TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
@@ -341,6 +352,8 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->shadow_size = tb_quality_shadow_sizes[shadows];
         quality->shadow_distance = tb_quality_shadow_distances[shadows];
+        quality->light_shadows = tb_quality_light_shadows[shadows];
+        quality->light_shadow_size = tb_quality_light_shadow_sizes[shadows];
     }
     if (reflections < TB_QUALITY_LEVELS)
     {
@@ -354,6 +367,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     if (!tb_setting_boolean(engine->graphics.shadows))
     {
         quality->shadow_size = 0;
+        quality->light_shadows = 0;
     }
     quality->ray_spacing = (uint32_t)tb_setting_integer(engine->graphics.ray_spacing);
     if (lighting != TB_QUALITY_LIGHTING_RASTER)

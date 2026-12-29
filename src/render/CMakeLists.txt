@@ -19,6 +19,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/latency.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/light.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/light_grid.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/light_shadows.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/mesh_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/occlusion.c"

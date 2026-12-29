@@ -91,12 +91,15 @@ typedef struct tb_light
     float inner_angle;
     /** Spot: radians from its axis where its light ends; less than π/2. */
     float outer_angle;
-    /** What it lights casts shadows. Without ray tracing, only the brightest
-     * directional light that may does; with it, every light does, the first
-     * three others with the least noise. */
+    /** What it lights casts shadows. Without ray tracing, that is the brightest
+     * directional light that may, and as many point and spot lights as the renderer's
+     * quality says (tb_renderer_quality::light_shadows), those that are largest in the
+     * view first; with it, every light does, the first three others with the least
+     * noise. */
     bool casts_shadow;
     /** Point and spot: meters from its middle to its edge, which soften the
-     * shadows that rays trace; a ray to it ends there. 0 or more. */
+     * shadows that rays trace. What is inside it casts no shadow of it, as the
+     * glass of a bulb. 0 or more. */
     float source_radius;
     /** Directional: radians from its middle to its edge, as it is seen: what
      * softens its traced shadows. 0 or more, less than π/4. */

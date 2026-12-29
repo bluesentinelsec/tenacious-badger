@@ -36,6 +36,7 @@ struct TransparentConstants
 ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define SUN_SHADOW_MAP Inputs.Shadows
 #include "SunShadow.hlsli"
+#include "LightShadow.hlsli"
 #ifdef TRANSPARENT_TRACED
 #define TRACING_SCENE Inputs.Scene
 #define TRACING_CONE Inputs.Cone
@@ -172,6 +173,10 @@ float Reaches(LightAt light, float3 world, float3 normal, ByteAddressBuffer ligh
     if (light.Mapped && Lighting.Shadows.x != 0)
     {
         return SunVisible(world, normal, lights);
+    }
+    if (light.Tiled)
+    {
+        return LightVisible(light.Map, light.Size, light.ToLight, world, normal, lights);
     }
     return 1.0;
 }

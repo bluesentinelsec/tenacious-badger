@@ -539,13 +539,28 @@ itself. The last level holds the light that arrives at a surface facing each way
 by the cosine. A frame reads one texel, or two, of it for a pixel, so what it costs
 is paid once for a sky.
 
-**Shadows** are the sun's: the brightest directional light whose
-`casts_shadow` is set (it is by default), or the default light, is shadowed
-by cascaded shadow maps; the other lights cast some only by
-[ray tracing](#ray-tracing) (#326). How fine
-the shadows are and how far they reach are the quality's `shadow_size` and
-`shadow_distance`; a size of 0 draws none. A material's alpha cutoff cuts
-its shadow out too. Custom draws and the canvas cast none.
+**Shadows** are cast by every light whose `casts_shadow` is set, as it is by
+default. A material's alpha cutoff cuts its shadow out too. Custom draws and the
+canvas cast none.
+
+- **The sun**, the brightest directional light that casts one, or the default light,
+  is shadowed by cascaded shadow maps. How fine they are and how far they reach are the
+  quality's `shadow_size` and `shadow_distance`; a size of 0 draws none. Other
+  directional lights cast some only by [ray tracing](#ray-tracing).
+- **Point and spot lights** have maps that share one texture, of `light_shadow_size`
+  pixels a side: as many lights as `light_shadows` says, those that are largest in the
+  view first, and the larger the finer. A map is kept from frame to frame, and drawn
+  again only when something it shows has moved, so a lamp in a room where nothing moves
+  costs only its reading. What is within a light's `source_radius` is the lamp itself,
+  and casts nothing: give a bulb's light the bulb's radius.
+- **Ray tracing** takes the place of both, for every light (`ray_shadows`).
+
+In the courtyard with its fair, where characters walk under every lamp and most maps are
+drawn again each frame, 32 lights' shadows take 1.2 ms of an RTX 4090's frame at 3840 by
+2064, 3.2 ms of an M1 Max's at 3456 by 2000, and 1.7 ms of a Steam Deck's at 1280 by 800.
+
+A light that needs no shadow, such as one that fills a corner, leaves the maps to the
+others with `casts_shadow` false.
 
 **Shading** is Unreal's default lit model: a Lambert diffuse, and a GGX
 specular with Smith's joint visibility (approximated) and Schlick's
@@ -792,6 +807,7 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | --- | --- | --- |
 | `skinning` | the frame's skinned vertices, kept for the next | skinned meshes, joint matrices |
 | `shadows` | the sun's shadow map, four cascades in one depth texture | the frame's meshes, skinned vertices, the textures that cut out |
+| `light shadows` | the maps of point and spot lights, in one depth texture kept between frames | as `shadows`; only the maps in which something changed |
 | `gbuffer` | base color (`R8G8B8A8_SRGB`), normal (`R16G16_FLOAT`, octahedral), surface (`R8G8B8A8_UNORM`: metallic, roughness, occlusion, lit), emissive (`R11G11B10_FLOAT`), motion (`R16G16_FLOAT`), depth | meshes, materials' textures, the last frame's skinned vertices |
 | `ray scene` | the acceleration structures | the frame's meshes and skinned vertices; hybrid only, as the next three |
 | `ray history` | each pixel's normal, depth and age | the G-buffer, the last frame's |
@@ -799,13 +815,13 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
 | `denoise shadows`, `denoise reflections`, `denoise bounce` | each effect, accumulated and filtered | what was traced, the last frames' |
 | `ambient occlusion` | how much of the sky each pixel sees (`R8_UNORM`) | depth and normals; only where the quality asks for it and no rays trace bounced light, as the next |
 | `occlusion filter` | the same, without its noise | it, depth and normals |
-| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow map; the ambient occlusion; lights and constants from the frame's uploads |
+| `lighting` | the scene's light (`R16G16B16A16_FLOAT`) | the G-buffer and depth; the shadow maps; the ambient occlusion; lights and constants from the frame's uploads |
 | `screen reflections` | what each smooth surface reflects of the screen, and how sure it is (`R16G16B16A16_FLOAT`) | the scene's light, depth, normal and surface; only where the quality asks for it and no rays trace reflections, as the next |
 | `apply reflections` | the scene's light, what was found in the sky's place | what was found, the G-buffer and depth, the ambient occlusion |
 | `forward` | the scene's light, and depth | custom draws, then the sky |
 | `settle behind` | the scene's light, gathered over the last frames | it, and the last frame's; only for materials that light goes through where an upscaler denoises, which it does after they are drawn |
 | `scene behind` | copies of the scene's light and depth | both, for materials that light goes through; only where a frame draws any |
-| `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow map, or the scene that rays meet; lights and constants from the frame's uploads |
+| `transparent` | the scene's light, motion, and what surface was drawn | blended materials and those light goes through, back to front; depth; the copies; the shadow maps, or the scene that rays meet; lights and constants from the frame's uploads |
 | `temporal anti-aliasing` | a history, at the output's size | the scene's light, depth and motion, the last history |
 | `exposure meter` | the scene's light over a grid (`R16_FLOAT`, 16 by 16) | what `tonemap` reads; only where [the exposure](#exposure) is automatic, as the next |
 | `exposure` | the stops to show it at (`R16_FLOAT`, 1 by 1), kept for the next frame | the grid, and the last frame's |
@@ -833,6 +849,19 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   lighting pass takes the first quarter that holds a pixel, moves the pixel
   off its surface by a texel and a half against shadows of itself, and
   filters nine texels. Shadows fade out at the end of the last quarter.
+- **The maps of point and spot lights** (`src/render/light_shadows.c`) are 352 tiles of
+  one depth texture: 32 of an eighth of its side, 64 of a sixteenth and 256 of a
+  thirty-second. A spot takes one tile; a point light, or a spot whose cone is wider
+  than 60 degrees from its axis, takes six, the faces of a cube. Each frame the lights
+  whose reach is in the view are put in order of their size in it, and each takes tiles
+  of the size that suits it, or of another where those are gone. A light keeps the tiles
+  it has while they are from about half to twice what suits it, so that a camera that
+  moves does not draw them all again. A tile remembers a hash of its light's view and of
+  the place, mesh and cutout of everything that reaches it, and is drawn when that
+  changes; a skinned mesh changes it every frame. Depth is stored as the nearest
+  distance over the distance, so that its precision is best near the light. A pixel is
+  moved off its surface the more the light grazes it, and filters nine texels, as the
+  sun's does.
 - **The lighting pass** is one triangle over the view. Each pixel loads
   its depth, and where nothing was drawn writes the frame's clear color;
   elsewhere it rebuilds its place in the world through the inverse of the
@@ -1243,7 +1272,7 @@ A `tb_renderer_quality` holds what the quality settings set, as Unreal's
 scalability groups set console variables: the render scale (0.25 to 2),
 TAA, the most lights shaded a frame (the directional lights first, then
 the nearest to the camera), reflections of the sky (without, the
-specular takes the ambient light the surface faces), the sun's shadows, and
+specular takes the ambient light the surface faces), shadows, and
 [ambient occlusion](#ambient-occlusion).
 `tb_renderer_quality_from_settings()` reads them from the engine's
 settings:
@@ -1255,8 +1284,8 @@ settings:
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
-| `graphics.shadows` | the sun's shadows, or none |
-| `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m |
+| `graphics.shadows` | shadows, or none |
+| `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m; and those of point and spot lights: 8 and 16 lights in a texture of 2048, 32 and 64 in one of 4096 |
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); `metalfx` is [Apple's](#apple-metalfx), by name only; the engine's own stands in for one that cannot run, and for `fsr` and `xess`, which are not written |
 
 **Presets.** The engine's [graphics presets](settings.md#graphics) set a frame rate
@@ -1524,7 +1553,6 @@ the same way, but no library holds it.
   scaled joints (transformed by the inverse transpose).
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
-- Shadows of point and spot lights (#326).
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
 - `display.brightness`, and high dynamic range on OpenGL
   and Metal (#842).

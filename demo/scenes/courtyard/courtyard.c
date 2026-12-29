@@ -161,6 +161,8 @@ static void courtyard_place_camera(courtyard_scene *scene, double seconds)
 static void courtyard_apply(tb_host_context *context, const courtyard_scene *scene)
 {
     static const uint32_t sizes[COURTYARD_LEVEL_COUNT] = {0, 1024, 2048, 3072, 4096};
+    static const uint32_t lights[COURTYARD_LEVEL_COUNT] = {0, 8, 16, 32,
+                                                           TB_RENDERER_MAX_LIGHT_SHADOWS};
     static const tb_upscaler_mode modes[COURTYARD_LEVEL_COUNT] = {
         [COURTYARD_LOW] = TB_UPSCALER_MODE_PERFORMANCE,
         [COURTYARD_MEDIUM] = TB_UPSCALER_MODE_BALANCED,
@@ -187,6 +189,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     }
     quality.shadow_size = sizes[scene->options.shadows];
     quality.shadow_distance = 45.0f;
+    quality.light_shadows = lights[scene->options.shadows];
     quality.occlusion_slices = scene->options.occlusion ? quality.occlusion_slices : 0u;
     quality.reflection_steps = scene->options.screen_reflections ? quality.reflection_steps : 0u;
     quality.ray_shadows = scene->options.ray_tracing >= COURTYARD_LOW;
