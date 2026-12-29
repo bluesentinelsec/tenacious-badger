@@ -41,6 +41,7 @@ struct courtyard_panel
     tb_var screen_reflections;
     tb_var exposure;
     tb_var film;
+    tb_var mist;
     tb_var generation;
     tb_var latency_mode;
     tb_var hdr;
@@ -129,6 +130,7 @@ void courtyard_panel_refresh(courtyard_panel *panel)
     (void)tb_var_set_bool(panel->screen_reflections, options->screen_reflections);
     (void)tb_var_set_bool(panel->exposure, options->exposure);
     (void)tb_var_set_bool(panel->film, options->film);
+    (void)tb_var_set_bool(panel->mist, options->mist);
     (void)tb_var_set_int(panel->generation, (int32_t)panel_generation_choice(options->generation));
     (void)tb_var_set_int(panel->latency_mode, (int32_t)options->latency);
     (void)tb_var_set_int(panel->sky, (int32_t)options->sky);
@@ -170,6 +172,7 @@ static void panel_on_change(const tb_gui_event *event, void *user)
     options->screen_reflections = tb_var_get_bool(panel->screen_reflections);
     options->exposure = tb_var_get_bool(panel->exposure);
     options->film = tb_var_get_bool(panel->film);
+    options->mist = tb_var_get_bool(panel->mist);
     options->generation = panel_generations[tb_var_get_int(panel->generation)];
     options->latency = (tb_latency_mode)tb_var_get_int(panel->latency_mode);
     options->sky = (courtyard_sky)tb_var_get_int(panel->sky);
@@ -250,6 +253,7 @@ static void panel_build(courtyard_panel *panel)
     panel->screen_reflections = tb_var_bool(panel->gui, false);
     panel->exposure = tb_var_bool(panel->gui, false);
     panel->film = tb_var_bool(panel->gui, false);
+    panel->mist = tb_var_bool(panel->gui, false);
     panel->generation = tb_var_int(panel->gui, 0);
     panel->latency_mode = tb_var_int(panel->gui, 0);
     panel->sky = tb_var_int(panel->gui, 0);
@@ -280,6 +284,7 @@ static void panel_build(courtyard_panel *panel)
                      panel->screen_reflections);
     panel_add_switch(panel, form, row++, "Automatic exposure (X)", panel->exposure);
     panel_add_switch(panel, form, row++, "Film camera: bloom, grading, grain (B)", panel->film);
+    panel_add_switch(panel, form, row++, "Mist, and beams of light in it (J)", panel->mist);
     panel_add_switch(panel, form, row++, "High dynamic range (O)", panel->hdr);
     panel_add_switch(panel, form, row++, "The fair: many lights, visitors and glass (F)",
                      panel->fair);

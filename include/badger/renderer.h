@@ -211,6 +211,11 @@ typedef struct tb_renderer_quality
      * What is out of view is not reflected. Where rays trace reflections
      * (`ray_reflections`), they take its place. */
     uint32_t reflection_steps;
+    /** Lights and their shadows show in fog (badger/fog.h), as beams: the
+     * slices the fog is cut in away from the camera, each twice as many cells high; 0
+     * for fog that the sky and the sun light evenly; at most
+     * #TB_RENDERER_MAX_FOG_SLICES. */
+    uint32_t fog_slices;
     /** The sun's shadows: pixels a side of each of the four parts of their
      * map, the nearest the finest; 0 for no shadows, and at most
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
@@ -270,6 +275,8 @@ typedef struct tb_renderer_quality
 #define TB_RENDERER_MAX_LIGHT_SHADOW_SIZE 8192u
 /** @brief The most places a ray of the screen's reflections looks. */
 #define TB_RENDERER_MAX_REFLECTION_STEPS 128u
+/** @brief The most slices of fog. */
+#define TB_RENDERER_MAX_FOG_SLICES 128u
 /** @brief The most directions of ambient occlusion. */
 #define TB_RENDERER_MAX_OCCLUSION_SLICES 8u
 /** @brief The most places each way along a direction of ambient occlusion. */
@@ -288,6 +295,7 @@ typedef struct tb_renderer_quality
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
      .reflection_steps = 24u,                                                                      \
+     .fog_slices = 48u,                                                                            \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
      .light_shadows = 32u,                                                                         \

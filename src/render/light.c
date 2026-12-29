@@ -504,6 +504,15 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
             tb_rhi_texture_index(renderer->device, renderer->light_shadows.atlas);
         constants.grid[2] = (uint32_t)light_shadows->offset;
     }
+    if (tb_renderer_has_fog(renderer))
+    {
+        const uint64_t fog = tb_renderer_fog_upload(renderer);
+        if (fog == UINT64_MAX)
+        {
+            return UINT64_MAX;
+        }
+        constants.grid[3] = (uint32_t)fog + 1u;
+    }
     tb_lighting_sky(renderer, &constants);
     return tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RHI_CONSTANT_ALIGNMENT);
 }

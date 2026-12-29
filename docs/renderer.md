@@ -665,6 +665,50 @@ player turns bloom off with `graphics.bloom`, which is `tb_renderer_quality::blo
 the low profile leaves it out. The courtyard's took 0.18 ms of an RTX 4090 at 3840 by
 2064, 0.69 ms of an M1 Max at 3456 by 2000, and 0.29 ms of a Steam Deck at 1280 by 800.
 
+### Fog
+
+Mist, dust or smoke that thickens with distance and thins with height, lit by the scene's
+lights. `tb_renderer_set_fog()` (`badger/fog.h`) sets it from the next frame on; a renderer
+begins with none:
+
+```c
+tb_fog fog = TB_FOG_INIT;
+fog.density = 0.02f; /* a wall 50 meters away keeps a third of its light */
+fog.falloff = 0.2f;  /* thinner by a factor of e each 5 meters up */
+tb_renderer_set_fog(renderer, &fog);
+```
+
+| Member | At first | What it is |
+| --- | --- | --- |
+| `density`, `height`, `falloff` | 0, 0, 0 | How thick it is at a height, and how fast it thins above; 0 for the same at every height |
+| `start` | 0 | Meters from the camera at which it begins |
+| `color` | white | Of the light that falls on it, what it sends on |
+| `glow` | none | Light of its own |
+| `sky_light` | 1 | How much of the sky's light reaches it: 0 indoors, where nothing else tells it of the roof |
+| `forward` | 0.4 | Whether it sends light onward, back, or every way alike: the farther onward, the brighter about a light looked at |
+| `over_sky` | 1 | How much of it is before the sky |
+| `reach` | 60 | Meters to which beams and lamps show in it |
+
+`TB_FOG_MIST_INIT` is a mist ready to use, and `tb_fog_mix()` goes from one fog to another.
+
+**How thick it is** along a pixel's ray has an exact answer (Wenzel 2006), which every
+quality has: it lies before solid surfaces, what is seen through, custom draws and the sky.
+
+**Beams of light** show where `tb_renderer_quality::fog_slices`, which is
+`graphics.volumetric_quality`, asks for them. The view is cut into cells, slices of them
+away from the camera, thinner near it, and each cell is lit by the lights that reach it,
+looked up in the [shadow maps](#lighting), which are drawn for it even where rays trace the
+shadows of surfaces. A frame looks at one place in each cell and keeps nine tenths of what
+the frames before found, wherever the camera has gone since (Wronski 2014). A second pass
+sums the cells from the camera on, and a surface of any kind reads the sum at its own
+depth. It needs no compute shaders. Without the slices, and on the low profile, the sky and
+the sun light the fog evenly, as if nothing were in the sun's way.
+
+A beam is no sharper than a cell, and a shorter `reach` makes cells finer. Light leaks a
+cell's depth past a thin wall. What moves fast is lit in the fog a few frames late. In the courtyard,
+among the fair's 112 lanterns, `high` took 0.5 ms of an RTX 4090 at 2559 pixels wide, 1.6
+ms of an M1 Max at 3456 by 2000, and 3.8 ms of a Steam Deck at 1280 by 800.
+
 ### Ray tracing
 
 The hybrid lighting mode draws the G-buffer as the raster mode does, and
@@ -1289,6 +1333,7 @@ settings:
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
+| `graphics.volumetric_quality` | [beams of light in fog](#fog), by the slices of cells the view is cut in: none, 24, 48, 64 |
 | `graphics.shadows` | shadows, or none |
 | `graphics.shadow_quality` | the sun's shadows, by the pixels a side of each cascade and how far they reach: 1024 to 40 m, 1536 to 70 m, 2048 to 100 m, 4096 to 150 m; and those of point and spot lights: 8 and 16 lights in a texture of 2048, 32 and 64 in one of 4096 |
 | `graphics.upscaler` | which upscaler draws: `auto` is the first given to the renderer that runs, or the engine's own; `native` is the engine's own; `dlss` is [NVIDIA's](#nvidia-dlss); `metalfx` is [Apple's](#apple-metalfx), by name only; the engine's own stands in for one that cannot run, and for `fsr` and `xess`, which are not written |
@@ -1300,7 +1345,7 @@ is asked for a third of their rates.
 **Profiles.** The renderer takes what its profile allows of the quality
 asked. A device whose GPU runs on the CPU (WARP) takes the low
 profile by itself, as the author's CPU fallback: at most half the output's
-resolution, filtered up, with no TAA, reflections, shadows or ambient occlusion
+resolution, filtered up, with no TAA, reflections, shadows, beams in fog or ambient occlusion
 and 16 lights
 at most,
 so that a software adapter still draws a playable frame. A device without

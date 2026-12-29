@@ -2,6 +2,7 @@
  * it, the options applied to the renderer each frame, and the keys. */
 #include "courtyard.h"
 
+#include "badger/fog.h"
 #include "badger/graphics_presets.h"
 #include "badger/math.h"
 #include "badger/memory.h"
@@ -81,6 +82,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .screen_reflections = true,
                             .exposure = true,
                             .film = true,
+                            .mist = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -126,6 +128,7 @@ static void courtyard_destroy(tb_host_context *context, void *state)
     courtyard_world_destroy(scene->world);
     tb_renderer_set_exposure(tb_host_context_renderer(context), NULL);
     tb_renderer_set_picture(tb_host_context_renderer(context), NULL);
+    tb_renderer_set_fog(tb_host_context_renderer(context), NULL);
     tb_free(scene);
 }
 
@@ -173,6 +176,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_renderer_hdr_output hdr = {0};
     const tb_picture film = TB_PICTURE_FILM_INIT;
+    const tb_fog mist = TB_FOG_MIST_INIT;
     tb_renderer_exposure exposure = TB_RENDERER_EXPOSURE_INIT;
 
     quality.render_scale = courtyard_render_scale(scene->options.upscaling);
@@ -212,6 +216,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     exposure.stops = scene->options.exposure ? COURTYARD_EXPOSURE_STOPS : 0.0f;
     tb_renderer_set_exposure(renderer, &exposure);
     tb_renderer_set_picture(renderer, scene->options.film ? &film : NULL);
+    tb_renderer_set_fog(renderer, scene->options.mist ? &mist : NULL);
     if (scene->options.output_4k)
     {
         policy.design_width = COURTYARD_WIDTH;
@@ -324,6 +329,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_B)
     {
         options->film = !options->film;
+    }
+    else if (key == TB_KEY_J)
+    {
+        options->mist = !options->mist;
     }
     else if (key == TB_KEY_O)
     {

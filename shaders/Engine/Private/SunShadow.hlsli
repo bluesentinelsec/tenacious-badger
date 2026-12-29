@@ -51,4 +51,26 @@ float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
     }
     return 1.0;
 }
+// The same of a place in the air, by one texel: 0 or 1.
+float SunVisibleInAir(float3 world, ByteAddressBuffer uploads)
+{
+    Texture2D<float> map = ResourceDescriptorHeap[SUN_SHADOW_MAP];
+    const float side = (float)Lighting.Shadows.z;
+    const float4 place = float4(world, 1);
+    for (uint cascade = 0; cascade < Lighting.Shadows.x; cascade++)
+    {
+        const uint at = Lighting.Shadows.y + cascade * 64;
+        const float2 ndc = float2(dot(uploads.Load<float4>(at), place),
+                                  dot(uploads.Load<float4>(at + 16), place));
+        const float depth = dot(uploads.Load<float4>(at + 32), place);
+        if (max(abs(ndc.x), abs(ndc.y)) >= 1.0 - 2.0 / side || depth <= 0.0)
+        {
+            continue;
+        }
+        const int2 texel = int2((ndc * float2(0.5, -0.5) + 0.5) * side) +
+                           int2((int)(cascade & 1), (int)(cascade >> 1)) * (int)Lighting.Shadows.z;
+        return map.Load(int3(texel, 0)) > depth ? 0.0 : 1.0;
+    }
+    return 1.0;
+}
 #endif

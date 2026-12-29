@@ -40,6 +40,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
     TB_TEST_EXPECT_FLOAT(quality.shadow_distance, ==, 100.0f);
     TB_TEST_EXPECT_UINT(quality.occlusion_slices, ==, 2);
     TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 24);
+    TB_TEST_EXPECT_UINT(quality.fog_slices, ==, 48);
     TB_TEST_EXPECT(!quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
     tb_settings_destroy(settings);
 }
@@ -117,6 +118,7 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     TB_TEST_EXPECT_FLOAT(quality.shadow_distance, ==, 40.0f);
     TB_TEST_EXPECT_UINT(quality.occlusion_slices, ==, 0);
     TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 0);
+    TB_TEST_EXPECT_UINT(quality.fog_slices, ==, 0);
     TB_TEST_REQUIRE_UINT(
         tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_LIGHTS], QUALITY_ULTRA), ==,
         TB_SETTING_OK);
@@ -373,6 +375,7 @@ TB_TEST(renderer_quality, the_low_profile_caps_the_quality)
     TB_TEST_EXPECT_UINT(quality.light_shadows, ==, 0);
     TB_TEST_EXPECT_UINT(quality.occlusion_slices, ==, 0);
     TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 0);
+    TB_TEST_EXPECT_UINT(quality.fog_slices, ==, 0);
     TB_TEST_EXPECT(!capabilities.ray_tracing);
     TB_TEST_EXPECT(capabilities.ray_tracing_reason[0] != '\0');
     draw_frame(&opened);

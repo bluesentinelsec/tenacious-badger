@@ -67,4 +67,24 @@ float LightVisible(uint map, float size, float3 to_light, float3 world, float3 n
     }
     return lit * 0.25;
 }
+// The same of a place in the air, by one texel: 0 or 1.
+float LightVisibleInAir(uint map, float size, float3 to_light, float3 world,
+                        ByteAddressBuffer uploads)
+{
+    const uint tile = (map >> 1) + ((map & 1) != 0 ? CubeFace(-to_light) : 0);
+    const uint at = Lighting.Grid.z + tile * 64;
+    const float4 from = float4(world, 1);
+    const float away = dot(uploads.Load<float4>(at + 32), from);
+    const float nearest = max(size * LIGHT_SHADOW_PAST, LIGHT_SHADOW_NEAREST);
+    if (away <= nearest)
+    {
+        return 1.0;
+    }
+    const float4 place = uploads.Load<float4>(at + 48);
+    const float2 ndc = float2(dot(uploads.Load<float4>(at), from),
+                              dot(uploads.Load<float4>(at + 16), from)) / away;
+    const float2 texel = clamp((ndc * float2(0.5, -0.5) + 0.5) * place.z, 0.0, place.z - 1.0);
+    Texture2D<float> atlas = ResourceDescriptorHeap[Lighting.Shadows.w];
+    return atlas.Load(int3(int2(texel + place.xy), 0)) > nearest / away ? 0.0 : 1.0;
+}
 #endif

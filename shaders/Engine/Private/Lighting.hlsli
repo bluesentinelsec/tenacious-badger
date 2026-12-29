@@ -30,8 +30,9 @@ struct LightingConstants
     float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
     // The sun's cascades (SunShadow.hlsli); w: the texture of LightShadow.hlsli.
     uint4 Shadows;
-    // The offset of the lights' masks, a mask's words, and the offset of the tiles of
-    // LightShadow.hlsli; and how a depth is a slice: light_grid.h's tb_light_slicing.
+    // The offset of the lights' masks, a mask's words, the offset of the tiles of
+    // LightShadow.hlsli, and one more than that of the fog of Fog.hlsli, or 0 for none;
+    // and how a depth is a slice: light_grid.h's tb_light_slicing.
     uint4 Grid; float4 Slices;
 };
 // A shader whose first constant buffer is another says where this one is.
