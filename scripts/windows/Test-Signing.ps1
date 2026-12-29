@@ -98,13 +98,15 @@ try {
         -CertificateThumbprint $overrideCertificate.Thumbprint
     Assert-VerificationResult -Path $overrideBinary -Thumbprint $overrideCertificate.Thumbprint -ShouldSucceed
 
+    # Only the library is built: it is what these checks look at, and each build with another
+    # signer compiles every source again.
     $controlledBuild = Join-Path $tempDirectory 'certificate controls build'
     $sourceDirectory = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     & cmake -S $sourceDirectory -B $controlledBuild `
         "-DTB_WINDOWS_SIGNING_THUMBPRINT=$($overrideCertificate.Thumbprint)" `
         -DTB_BUILD_TESTS=OFF
     if ($LASTEXITCODE -ne 0) { throw 'Existing-certificate configure failed.' }
-    & cmake --build $controlledBuild --config Release --parallel
+    & cmake --build $controlledBuild --config Release --parallel --target badger
     if ($LASTEXITCODE -ne 0) { throw 'Existing-certificate build failed.' }
     $controlledLibrary = Join-Path $controlledBuild 'bin/badger.dll'
     Assert-VerificationResult -Path $controlledLibrary -Thumbprint $overrideCertificate.Thumbprint -ShouldSucceed
@@ -112,13 +114,13 @@ try {
     & cmake -S $sourceDirectory -B $controlledBuild `
         "-DTB_WINDOWS_SIGNING_THUMBPRINT=$expectedThumbprint"
     if ($LASTEXITCODE -ne 0) { throw 'Replacement-certificate configure failed.' }
-    & cmake --build $controlledBuild --config Release --parallel
+    & cmake --build $controlledBuild --config Release --parallel --target badger
     if ($LASTEXITCODE -ne 0) { throw 'Incremental replacement-certificate build failed.' }
     Assert-VerificationResult -Path $controlledLibrary -Thumbprint $expectedThumbprint -ShouldSucceed
 
     & cmake -S $sourceDirectory -B $controlledBuild -DTB_WINDOWS_SELF_SIGN=OFF
     if ($LASTEXITCODE -ne 0) { throw 'Opt-out configure failed.' }
-    & cmake --build $controlledBuild --config Release --parallel
+    & cmake --build $controlledBuild --config Release --parallel --target badger
     if ($LASTEXITCODE -ne 0) { throw 'Opt-out build failed.' }
     if ((Get-AuthenticodeSignature -LiteralPath $controlledLibrary).Status -ne 'NotSigned') {
         throw 'The opt-out must produce an unsigned engine DLL.'
