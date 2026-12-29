@@ -1,7 +1,7 @@
-/* The shadows of point and spot lights as they are seen, on D3D12, D3D11, OpenGL and the
- * software renderer: a light beside a small square before a wall darkens the wall where
- * the square is in its way and nowhere else, whichever way the wall is; the shadow
- * follows the square; and what is seen through has it too. */
+/* The shadows of point and spot lights as they are seen, on every backend: a light beside
+ * a small square before a wall darkens the wall where the square is in its way and
+ * nowhere else, whichever way the wall is; the shadow follows the square; and what is
+ * seen through has it too. */
 #include "badger/light.h"
 #include "badger/material.h"
 #include "badger/renderer.h"
@@ -13,8 +13,6 @@
 
 /* The view's height, in meters. */
 #define VIEW 4.0f
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -79,11 +77,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.light_shadows", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){.backend = tb_test_backend,
-                                             .adapter = tb_test_backend == TB_RHI_BACKEND_OPENGL
-                                                            ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                            : TB_RHI_ADAPTER_SOFTWARE,
-                                             .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -216,27 +211,30 @@ static void a_shadow_falls_away_from_a_light_case(void)
 
 TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_shadow_falls_away_from_a_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_shadow_falls_away_from_a_light_case);
 }
 
 TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_shadow_falls_away_from_a_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_shadow_falls_away_from_a_light_case);
 }
 
 TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_shadow_falls_away_from_a_light_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_shadow_falls_away_from_a_light_case);
+}
+
+TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_shadow_falls_away_from_a_light_case);
+}
+
+TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_shadow_falls_away_from_a_light_case);
 }
 
 TB_TEST(light_shadow_frame, a_shadow_falls_away_from_a_light_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_shadow_falls_away_from_a_light_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_shadow_falls_away_from_a_light_case);
 }

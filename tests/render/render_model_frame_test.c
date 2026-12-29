@@ -1,6 +1,5 @@
-/* Models on D3D12, on WARP, where Windows builds it: a part its node places
- * and a part a joint places land where the file says, and a clip moves the
- * second alone. */
+/* Models, on every backend: a part its node places and a part a joint places land where
+ * the file says, and a clip moves the second alone. */
 #include "badger/log.h"
 #include "badger/render_model.h"
 #include "badger/window.h"
@@ -9,19 +8,6 @@
 #include "golden.h"
 #include "render_model_sample.h"
 #include "tb_test.h"
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 typedef struct screen
 {
@@ -67,7 +53,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -102,6 +88,11 @@ static void close_screen(screen *opened)
     tb_window_system_close(opened->system);
 }
 
+/* A channel of a square's own color is over the one, and any other under the other: the
+ * green one is seen through by a quarter, and shown at about 200. */
+#define FULL 150
+#define NONE 50
+
 /* Draw the sample some seconds into its clip; which of its squares are
  * seen where they stand at rest. */
 static void draw_sample(screen *opened, const tb_render_model *model, float time, bool *red,
@@ -125,8 +116,10 @@ static void draw_sample(screen *opened, const tb_render_model *model, float time
     const uint8_t *const row = &pixels[(size_t)(height / 2u) * width * 4u];
     const uint8_t *const left = &row[(size_t)(width / 2u - offset) * 4u];
     const uint8_t *const right = &row[(size_t)(width / 2u + offset) * 4u];
-    *red = left[2] > 200 && left[1] < 100;
-    *green = right[1] > 200 && right[2] < 100;
+    TB_TEST_CONTEXT("left %d %d %d, right %d %d %d", left[2], left[1], left[0], right[2], right[1],
+                    right[0]);
+    *red = left[2] > FULL && left[1] < NONE;
+    *green = right[1] > FULL && right[2] < NONE;
 }
 
 static void nodes_and_joints_place_parts_case(void)
@@ -153,27 +146,30 @@ static void nodes_and_joints_place_parts_case(void)
 
 TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    nodes_and_joints_place_parts_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, nodes_and_joints_place_parts_case);
 }
 
 TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    nodes_and_joints_place_parts_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, nodes_and_joints_place_parts_case);
 }
 
 TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    nodes_and_joints_place_parts_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, nodes_and_joints_place_parts_case);
+}
+
+TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, nodes_and_joints_place_parts_case);
+}
+
+TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, nodes_and_joints_place_parts_case);
 }
 
 TB_TEST(render_model_frame, nodes_and_joints_place_parts_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    nodes_and_joints_place_parts_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, nodes_and_joints_place_parts_case);
 }

@@ -1,6 +1,6 @@
-/* Levels of detail as they are seen, on every backend there is and the software renderer: the
- * level that is chosen is the one that is drawn, by the camera and in shadows, and a scene
- * drawn in levels a pixel off at most looks as it does in full. */
+/* Levels of detail as they are seen, on every backend: the level that is chosen is the
+ * one that is drawn, by the camera and in shadows, and a scene drawn in levels a pixel
+ * off at most looks as it does in full. */
 #include "badger/light.h"
 #include "badger/memory.h"
 #include "badger/mesh_levels.h"
@@ -15,8 +15,6 @@
 #include <string.h>
 
 #define PIXELS ((size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT)
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -61,13 +59,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.levels", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_D3D12 ||
-                                                   tb_test_backend == TB_RHI_BACKEND_D3D11
-                                               ? TB_RHI_ADAPTER_SOFTWARE
-                                               : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -216,41 +209,30 @@ static void levels_are_drawn_and_not_seen_case(void)
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, levels_are_drawn_and_not_seen_case);
 }
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, levels_are_drawn_and_not_seen_case);
 }
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, levels_are_drawn_and_not_seen_case);
 }
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, levels_are_drawn_and_not_seen_case);
 }
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, levels_are_drawn_and_not_seen_case);
 }
 
 TB_TEST(mesh_levels_frame, are_drawn_and_not_seen_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    levels_are_drawn_and_not_seen_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, levels_are_drawn_and_not_seen_case);
 }

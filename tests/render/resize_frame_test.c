@@ -1,10 +1,9 @@
-/* Live resizing on D3D12, on WARP: while the player drags a window's border,
- * the renderer resizes its swap chain at nearly every frame. A swap chain
- * resizes many times in a row and presents at each size, also into a window
- * larger than its images, which it shows unscaled; and the renderer follows
- * a window through many sizes, with its viewport recomputed for each,
- * renders nothing while it is minimized, and renders again once it is
- * restored, without losing its device. */
+/* Live resizing, on every backend: while the player drags a window's border, the renderer
+ * resizes its swap chain at nearly every frame. A swap chain resizes many times in a row
+ * and presents at each size, also into a window larger than its images, which it shows
+ * unscaled; and the renderer follows a window through many sizes, with its viewport
+ * recomputed for each, renders nothing while it is minimized, and renders again once it
+ * is restored, without losing its device. */
 #include "badger/renderer.h"
 #include "badger/rhi.h"
 #include "badger/viewport.h"
@@ -15,19 +14,6 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 /* The sizes a drag passes through, in a row. */
 #define RESIZES 40u
@@ -108,8 +94,8 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
     tb_rhi_texture_desc desc = {0};
 
     open_screen(&opened);
-    if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = tb_test_backend,
-                                                      .adapter = tb_test_adapter(),
+    if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = golden_backend(),
+                                                      .adapter = golden_adapter(),
                                                       .validation = true},
                              &device, &error) != TB_RHI_OK)
     {
@@ -148,29 +134,32 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
 
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_swap_chain_resizes_many_times_in_a_row_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_swap_chain_resizes_many_times_in_a_row_case);
 }
 
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_swap_chain_resizes_many_times_in_a_row_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_swap_chain_resizes_many_times_in_a_row_case);
 }
 
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_swap_chain_resizes_many_times_in_a_row_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_swap_chain_resizes_many_times_in_a_row_case);
+}
+
+TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_swap_chain_resizes_many_times_in_a_row_case);
+}
+
+TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_swap_chain_resizes_many_times_in_a_row_case);
 }
 
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_swap_chain_resizes_many_times_in_a_row_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_swap_chain_resizes_many_times_in_a_row_case);
 }
 
 /* Begin and end a frame, saying whether it began. */
@@ -218,7 +207,7 @@ static void follows_a_window_through_many_sizes_case(void)
     open_screen(&opened);
     options.window = opened.window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
         close_screen(&opened);
@@ -270,27 +259,30 @@ static void follows_a_window_through_many_sizes_case(void)
 
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    follows_a_window_through_many_sizes_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, follows_a_window_through_many_sizes_case);
 }
 
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    follows_a_window_through_many_sizes_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, follows_a_window_through_many_sizes_case);
 }
 
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    follows_a_window_through_many_sizes_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, follows_a_window_through_many_sizes_case);
+}
+
+TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, follows_a_window_through_many_sizes_case);
+}
+
+TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, follows_a_window_through_many_sizes_case);
 }
 
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    follows_a_window_through_many_sizes_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, follows_a_window_through_many_sizes_case);
 }

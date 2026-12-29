@@ -244,14 +244,16 @@ whole window sizes reach at display scales of 100%, 125%, 150%, 200% and
 the units of a light, read single pixels instead, through
 `tests/render/display_color.h`, which repeats the output transform.
 
-The same cases run on D3D11 on WARP, on OpenGL and on the software renderer,
-against the same golden images and tolerances. A case of a backend that the
-platform has not skips, so that on Linux and macOS it is OpenGL's and the
-software renderer's that run. Where the software renderer draws more simply by
-design, its golden image is its own (`lighting_software.bmp`). OpenGL draws on whatever driver is installed: Mesa's
-llvmpipe in the Windows Release and coverage jobs, the vendor's driver on a
-desktop. Without an OpenGL 4.1 core driver, as on the hosted Debug runner,
-those cases skip.
+The same cases run on every backend, against the same golden images and tolerances:
+`tests/render/*_frame_test.c` hold them, one `TB_TEST` for each backend, which gives the
+case to `golden_draw_on()`. A case makes its device with `golden_backend()` and
+`golden_adapter()`: WARP for D3D12 and D3D11, and the GPU for Vulkan, Metal and OpenGL.
+One of a backend that the platform has not skips: Linux runs Vulkan's, OpenGL's and the
+software renderer's, and macOS Metal's, OpenGL's and the software renderer's. Where the
+software renderer draws more simply by design, its golden image is its own
+(`lighting_software.bmp`). Vulkan and OpenGL draw on whatever driver is installed: Mesa's
+on the processor in CI, the vendor's on a desktop. Without one, as on the hosted Debug
+runner of Windows, those cases skip.
 
 ### Pictures of a demo
 

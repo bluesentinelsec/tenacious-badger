@@ -1,10 +1,9 @@
-/* Text on D3D12, on WARP, where Windows builds it: a string lands its ink
- * where its layout and glyph measures say, pixel fonts draw the exact
- * pixels the CPU rasterizes, colors multiply coverage, glyphs drawn before
- * the atlas clears partway through a frame are drawn right, and labels sit
- * on their points. On displays of high density: text in logical units is
- * drawn at the display's own pixels, on whole rows, and pixel fonts at
- * whole multiples of their size. */
+/* Text, on every backend: a string lands its ink where its layout and glyph measures say,
+ * pixel fonts draw the exact pixels the CPU rasterizes, colors multiply coverage, glyphs
+ * drawn before the atlas clears partway through a frame are drawn right, and labels sit
+ * on their points. On displays of high density: text in logical units is drawn at the
+ * display's own pixels, on whole rows, and pixel fonts at whole multiples of their size.
+ * */
 #include "badger/arena.h"
 #include "badger/canvas.h"
 #include "badger/font.h"
@@ -21,19 +20,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 extern const tb_test_file tb_font_files[];
 extern const size_t tb_font_files_count;
@@ -94,7 +80,7 @@ static void open_screen(screen *opened, uint32_t atlas)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     options.glyph_atlas_size = atlas;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -234,29 +220,32 @@ static void a_string_lands_its_ink_where_its_layout_says_case(void)
 
 TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_string_lands_its_ink_where_its_layout_says_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_string_lands_its_ink_where_its_layout_says_case);
 }
 
 TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_string_lands_its_ink_where_its_layout_says_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_string_lands_its_ink_where_its_layout_says_case);
 }
 
 TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_string_lands_its_ink_where_its_layout_says_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_string_lands_its_ink_where_its_layout_says_case);
+}
+
+TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_string_lands_its_ink_where_its_layout_says_case);
+}
+
+TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_string_lands_its_ink_where_its_layout_says_case);
 }
 
 TB_TEST(canvas_text_frame, a_string_lands_its_ink_where_its_layout_says_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_string_lands_its_ink_where_its_layout_says_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_string_lands_its_ink_where_its_layout_says_case);
 }
 
 /* Check that a pixel font's glyph drawn by the canvas is, pixel for pixel,
@@ -334,29 +323,32 @@ static void pixel_fonts_draw_their_exact_pixels_case(void)
 
 TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    pixel_fonts_draw_their_exact_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, pixel_fonts_draw_their_exact_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    pixel_fonts_draw_their_exact_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, pixel_fonts_draw_their_exact_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    pixel_fonts_draw_their_exact_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, pixel_fonts_draw_their_exact_pixels_case);
+}
+
+TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, pixel_fonts_draw_their_exact_pixels_case);
+}
+
+TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, pixel_fonts_draw_their_exact_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, pixel_fonts_draw_their_exact_pixels_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    pixel_fonts_draw_their_exact_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, pixel_fonts_draw_their_exact_pixels_case);
 }
 
 /* A glyph drawn before the atlas clears, in the same frame, is placed again
@@ -396,29 +388,35 @@ static void glyphs_drawn_before_the_atlas_clears_are_drawn_right_case(void)
 
 TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
 }
 
 TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
 }
 
 TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL,
+                   glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
+}
+
+TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN,
+                   glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
+}
+
+TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
 }
 
 TB_TEST(canvas_text_frame, glyphs_drawn_before_the_atlas_clears_are_drawn_right_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    glyphs_drawn_before_the_atlas_clears_are_drawn_right_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE,
+                   glyphs_drawn_before_the_atlas_clears_are_drawn_right_case);
 }
 
 /* A label is centered on where its point is drawn: the origin, seen from
@@ -448,29 +446,32 @@ static void labels_are_centered_on_their_points_case(void)
 
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    labels_are_centered_on_their_points_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, labels_are_centered_on_their_points_case);
 }
 
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    labels_are_centered_on_their_points_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, labels_are_centered_on_their_points_case);
 }
 
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    labels_are_centered_on_their_points_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, labels_are_centered_on_their_points_case);
+}
+
+TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, labels_are_centered_on_their_points_case);
+}
+
+TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, labels_are_centered_on_their_points_case);
 }
 
 TB_TEST(canvas_text_frame, labels_are_centered_on_their_points_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    labels_are_centered_on_their_points_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, labels_are_centered_on_their_points_case);
 }
 
 /* ---------------------------------------------------------------------------
@@ -565,29 +566,32 @@ static void logical_text_is_rasterized_at_the_displays_pixels_case(void)
 
 TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    logical_text_is_rasterized_at_the_displays_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, logical_text_is_rasterized_at_the_displays_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    logical_text_is_rasterized_at_the_displays_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, logical_text_is_rasterized_at_the_displays_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    logical_text_is_rasterized_at_the_displays_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, logical_text_is_rasterized_at_the_displays_pixels_case);
+}
+
+TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, logical_text_is_rasterized_at_the_displays_pixels_case);
+}
+
+TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, logical_text_is_rasterized_at_the_displays_pixels_case);
 }
 
 TB_TEST(canvas_text_frame, logical_text_is_rasterized_at_the_displays_pixels_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    logical_text_is_rasterized_at_the_displays_pixels_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, logical_text_is_rasterized_at_the_displays_pixels_case);
 }
 
 /* Text placed at a fraction of a pixel at 150% has its baseline on the
@@ -628,29 +632,35 @@ static void text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case(void)
 
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
 }
 
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
 }
 
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL,
+                   text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
+}
+
+TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN,
+                   text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
+}
+
+TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
 }
 
 TB_TEST(canvas_text_frame, text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE,
+                   text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case);
 }
 
 /* The pixel font, at 16 logical pixels to the em on displays at 125%,
@@ -706,27 +716,33 @@ static void the_pixel_font_lands_on_whole_multiples_at_any_scale_case(void)
 
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
 }
 
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
 }
 
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL,
+                   the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
+}
+
+TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN,
+                   the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
+}
+
+TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
 }
 
 TB_TEST(canvas_text_frame, the_pixel_font_lands_on_whole_multiples_at_any_scale_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    the_pixel_font_lands_on_whole_multiples_at_any_scale_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE,
+                   the_pixel_font_lands_on_whole_multiples_at_any_scale_case);
 }

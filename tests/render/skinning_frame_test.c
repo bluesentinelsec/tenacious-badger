@@ -1,8 +1,7 @@
-/* Skinning on D3D12, on WARP, where Windows builds it: a cylinder of two
- * bones, bent at its middle by the compute pass, is drawn where the same
- * vertices skinned on the CPU project, in a color and with a material; and
- * the renderer forced to skin on the CPU draws the same pixels as the GPU's
- * pass, within a tolerance. */
+/* Skinning, on every backend: a cylinder of two bones, bent at its middle by the compute
+ * pass, is drawn where the same vertices skinned on the CPU project, in a color and with
+ * a material; and the renderer forced to skin on the CPU draws the same pixels as the
+ * GPU's pass, within a tolerance. */
 #include "badger/anim.h"
 #include "badger/material.h"
 #include "badger/memory.h"
@@ -15,19 +14,6 @@
 
 #include <math.h>
 #include <string.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 /* Rings along the cylinder, and segments around it. */
 #define RINGS 9u
@@ -61,7 +47,7 @@ static void open_screen(screen *opened)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -239,29 +225,32 @@ static void a_bent_cylinder_lands_where_the_cpu_skins_it_case(void)
 
 TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_bent_cylinder_lands_where_the_cpu_skins_it_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
 }
 
 TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_bent_cylinder_lands_where_the_cpu_skins_it_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
 }
 
 TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_bent_cylinder_lands_where_the_cpu_skins_it_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
+}
+
+TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
+}
+
+TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
 }
 
 TB_TEST(skinning_frame, a_bent_cylinder_lands_where_the_cpu_skins_it_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_bent_cylinder_lands_where_the_cpu_skins_it_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_bent_cylinder_lands_where_the_cpu_skins_it_case);
 }
 
 /* A channel's difference past which two pictures differ at a pixel: the
@@ -363,14 +352,10 @@ static void the_cpu_path_draws_what_the_gpu_path_draws_case(void)
 
 TB_TEST(skinning_frame, the_cpu_path_draws_what_the_gpu_path_draws_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    the_cpu_path_draws_what_the_gpu_path_draws_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, the_cpu_path_draws_what_the_gpu_path_draws_case);
 }
 
 TB_TEST(skinning_frame, the_cpu_path_draws_what_the_gpu_path_draws_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    the_cpu_path_draws_what_the_gpu_path_draws_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, the_cpu_path_draws_what_the_gpu_path_draws_case);
 }

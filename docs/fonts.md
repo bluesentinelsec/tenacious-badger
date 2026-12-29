@@ -590,7 +590,7 @@ measures: pens and widths from `tb_font_get_glyph_metrics` and
 `tb_font_get_kerning`, lines broken at spaces, inside long words and at
 `\n`, alignment, spacing, measuring that matches the layout, carets and
 hits, U+FFFD for bad UTF-8, empty text, and pixel fonts on whole pixels.
-`tests/render/text_d3d12_test.c` draws text on D3D12 on WARP: a string's ink
+`tests/render/text_frame_test.c` draws text on D3D12 on WARP: a string's ink
 lies in the box its layout and glyph measures give, the VGA font's pixels
 are exactly its aliased bitmap at 16 and 32 pixels, and glyphs drawn before
 the atlas clears within a frame are still drawn right. For displays of high

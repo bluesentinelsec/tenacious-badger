@@ -1,6 +1,6 @@
 /* The canvas: views fit a frame and map points both ways; pixels made in
  * memory are what they say; and on the null backend, a frame's quads are
- * drawn in one draw and counted. canvas_d3d12_test.c checks the pixels. */
+ * drawn in one draw and counted. canvas_frame_test.c checks the pixels. */
 #include "badger/assert.h"
 #include "badger/canvas.h"
 #include "badger/memory.h"

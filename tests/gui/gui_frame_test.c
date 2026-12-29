@@ -1,7 +1,7 @@
-/* The retained GUI drawn on D3D12, on WARP, where Windows builds it: a row
- * of cells of equal weight across a width no scale divides evenly lands on
- * whole pixels, each pixel of one cell's color or the next's, with neither
- * a gap nor a blended edge between them, at a scale of 1 and of 1.5. */
+/* The retained GUI, on every backend: a row of cells of equal weight across a width no
+ * scale divides evenly lands on whole pixels, each pixel of one cell's color or the
+ * next's, with neither a gap nor a blended edge between them, at a scale of 1 and of 1.5.
+ * */
 #include "badger/canvas.h"
 #include "badger/gui.h"
 #include "badger/window.h"
@@ -11,19 +11,6 @@
 
 #include <math.h>
 #include <stddef.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 /* Cells across the row. */
 #define CELLS 7
@@ -152,7 +139,7 @@ static void cells_land_on_whole_pixels_with_no_gaps_case(void)
         ==, TB_WINDOW_OK);
     options.window = window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(window);
@@ -171,27 +158,30 @@ static void cells_land_on_whole_pixels_with_no_gaps_case(void)
 
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    cells_land_on_whole_pixels_with_no_gaps_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, cells_land_on_whole_pixels_with_no_gaps_case);
 }
 
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    cells_land_on_whole_pixels_with_no_gaps_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, cells_land_on_whole_pixels_with_no_gaps_case);
 }
 
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    cells_land_on_whole_pixels_with_no_gaps_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, cells_land_on_whole_pixels_with_no_gaps_case);
+}
+
+TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, cells_land_on_whole_pixels_with_no_gaps_case);
+}
+
+TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, cells_land_on_whole_pixels_with_no_gaps_case);
 }
 
 TB_TEST(gui_frame, cells_land_on_whole_pixels_with_no_gaps_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    cells_land_on_whole_pixels_with_no_gaps_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, cells_land_on_whole_pixels_with_no_gaps_case);
 }

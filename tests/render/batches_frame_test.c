@@ -1,6 +1,6 @@
-/* Draws put together, and draws out of view, as they are seen on every backend there is and
- * the software renderer: a field of meshes drawn as one looks as it does with each drawn
- * alone, and what the camera does not see still casts its shadow into view. */
+/* Draws put together, and draws out of view, as they are seen on every backend: a field
+ * of meshes drawn as one looks as it does with each drawn alone, and what the camera does
+ * not see still casts its shadow into view. */
 #include "badger/light.h"
 #include "badger/renderer.h"
 #include "badger/window.h"
@@ -14,8 +14,6 @@
 
 /* What a level may be off by, of 255: a rounding or two. */
 #define NEAR 2
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -64,13 +62,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.batches", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_D3D12 ||
-                                                   tb_test_backend == TB_RHI_BACKEND_D3D11
-                                               ? TB_RHI_ADAPTER_SOFTWARE
-                                               : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -203,82 +196,60 @@ static void what_is_out_of_view_casts_shadows_case(void)
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, draws_put_together_look_as_each_alone_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    draws_put_together_look_as_each_alone_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, draws_put_together_look_as_each_alone_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, what_is_out_of_view_casts_shadows_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, what_is_out_of_view_casts_shadows_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, what_is_out_of_view_casts_shadows_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, what_is_out_of_view_casts_shadows_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, what_is_out_of_view_casts_shadows_case);
 }
 
 TB_TEST(batches_frame, what_is_out_of_view_casts_shadows_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    what_is_out_of_view_casts_shadows_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_is_out_of_view_casts_shadows_case);
 }

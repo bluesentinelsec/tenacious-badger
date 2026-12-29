@@ -23,9 +23,6 @@
 #include <math.h>
 #include <string.h>
 
-/* The backend the case runs on. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
 #define POLES 9
 /* Frames before the one compared, enough for the history to settle. */
 #define SETTLED 48
@@ -85,11 +82,6 @@ static void open_stage(stage *opened)
     uint8_t texels[CHECKS_SIDE * CHECKS_SIDE * 4] = {0};
 
     *opened = (stage){0};
-    if (!tb_rhi_backend_implemented(tb_test_backend))
-    {
-        TB_TEST_SKIP("%s is not a backend of this platform", tb_rhi_backend_name(tb_test_backend));
-    }
-    golden_skip_without_backend(tb_test_backend);
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -99,13 +91,8 @@ static void open_stage(stage *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.profile = TB_RENDERER_PROFILE_FULL;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_OPENGL ||
-                                                   tb_test_backend == TB_RHI_BACKEND_METAL
-                                               ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                               : TB_RHI_ADAPTER_SOFTWARE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -122,7 +109,7 @@ static void open_stage(stage *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no bindless resources on this device, so no raster lighting mode");
     }
-    if (tb_test_backend == TB_RHI_BACKEND_OPENGL && info.software &&
+    if (golden_backend() == TB_RHI_BACKEND_OPENGL && info.software &&
         tb_rhi_backend_implemented(TB_RHI_BACKEND_METAL))
     {
         /* Apple's takes seconds for each of hundreds of frames, and Metal draws them here. */
@@ -404,10 +391,14 @@ static void the_upscaler_comes_near_the_picture_case(void)
     close_stage(&opened);
 }
 
+TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, the_upscaler_comes_near_the_picture_case);
+}
+
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    the_upscaler_comes_near_the_picture_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, the_upscaler_comes_near_the_picture_case);
 }
 
 TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
@@ -423,7 +414,7 @@ TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
     tb_upscaler_error why = {0};
     stage opened = {0};
 
-    tb_test_backend = TB_RHI_BACKEND_METAL;
+    golden_use(TB_RHI_BACKEND_METAL);
     open_stage(&opened);
     TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened.renderer, metalfx));
     if (!tb_renderer_upscaler_available(opened.renderer, metalfx->name, &why))
@@ -444,20 +435,17 @@ TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
 
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    the_upscaler_comes_near_the_picture_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, the_upscaler_comes_near_the_picture_case);
 }
 
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    the_upscaler_comes_near_the_picture_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, the_upscaler_comes_near_the_picture_case);
 }
 
 TB_TEST(upscale_quality, the_upscaler_comes_near_the_picture_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    the_upscaler_comes_near_the_picture_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, the_upscaler_comes_near_the_picture_case);
 }
 
 /* The still scene once it has settled, at a quality. */
@@ -524,26 +512,27 @@ static void sharpening_takes_back_what_upscaling_softened_case(void)
     tb_free(pictures);
 }
 
+TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, sharpening_takes_back_what_upscaling_softened_case);
+}
+
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    sharpening_takes_back_what_upscaling_softened_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, sharpening_takes_back_what_upscaling_softened_case);
 }
 
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    sharpening_takes_back_what_upscaling_softened_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, sharpening_takes_back_what_upscaling_softened_case);
 }
 
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    sharpening_takes_back_what_upscaling_softened_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, sharpening_takes_back_what_upscaling_softened_case);
 }
 
 TB_TEST(upscale_quality, sharpening_takes_back_what_upscaling_softened_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    sharpening_takes_back_what_upscaling_softened_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, sharpening_takes_back_what_upscaling_softened_case);
 }

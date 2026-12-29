@@ -1,9 +1,9 @@
-/* The picture as it is seen, on D3D12, D3D11, OpenGL and the software renderer: bloom
- * leaves an even scene as it is, glows about what is brighter than white, by how much
- * and as widely as it is asked to, and is the quality's to turn off; what moves is drawn
- * along its way, by the time the shutter is open and whatever the frame rate; and a grade,
- * a vignette, grain and fringes each change what they say and nothing else; and the
- * player's brightness is of the scene and the interface alike. */
+/* The picture as it is seen, on every backend: bloom leaves an even scene as it is, glows
+ * about what is brighter than white, by how much and as widely as it is asked to, and is
+ * the quality's to turn off; what moves is drawn along its way, by the time the shutter
+ * is open and whatever the frame rate; and a grade, a vignette, grain and fringes each
+ * change what they say and nothing else; and the player's brightness is of the scene and
+ * the interface alike. */
 #include "badger/canvas.h"
 #include "badger/material.h"
 #include "badger/picture.h"
@@ -16,8 +16,6 @@
 
 #include <math.h>
 #include <stdlib.h>
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -39,13 +37,6 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
         TB_TEST_FAIL("validation: %.*s", (int)record->length, record->message);
     }
     return true;
-}
-
-/* Whether the backend has no adapter of software to test with. */
-static bool drawn_by_hardware(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL || tb_test_backend == TB_RHI_BACKEND_VULKAN ||
-           tb_test_backend == TB_RHI_BACKEND_METAL;
 }
 
 static void close_screen(screen *opened)
@@ -88,9 +79,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend,
-        .adapter = drawn_by_hardware() ? TB_RHI_ADAPTER_HIGH_PERFORMANCE : TB_RHI_ADAPTER_SOFTWARE,
-        .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -624,204 +613,180 @@ static void brightness_is_of_all_that_is_shown_case(void)
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    brightness_is_of_all_that_is_shown_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, brightness_is_of_all_that_is_shown_case);
 }
 
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    bloom_glows_about_what_is_bright_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, bloom_glows_about_what_is_bright_case);
 }
 
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    bloom_glows_about_what_is_bright_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, bloom_glows_about_what_is_bright_case);
 }
 
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    bloom_glows_about_what_is_bright_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, bloom_glows_about_what_is_bright_case);
+}
+
+TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, bloom_glows_about_what_is_bright_case);
+}
+
+TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, bloom_glows_about_what_is_bright_case);
 }
 
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    bloom_glows_about_what_is_bright_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, bloom_glows_about_what_is_bright_case);
 }
 
 TB_TEST(picture_frame, a_grade_changes_what_it_says_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_grade_changes_what_it_says_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_grade_changes_what_it_says_case);
 }
 
 TB_TEST(picture_frame, a_grade_changes_what_it_says_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_grade_changes_what_it_says_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_grade_changes_what_it_says_case);
 }
 
 TB_TEST(picture_frame, a_grade_changes_what_it_says_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_grade_changes_what_it_says_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_grade_changes_what_it_says_case);
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_grade_changes_what_it_says_case);
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_grade_changes_what_it_says_case);
 }
 
 TB_TEST(picture_frame, a_grade_changes_what_it_says_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_grade_changes_what_it_says_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_grade_changes_what_it_says_case);
 }
 
 TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    grain_and_fringes_are_a_lenss_and_a_films_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, grain_and_fringes_are_a_lenss_and_a_films_case);
 }
 
 TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    grain_and_fringes_are_a_lenss_and_a_films_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, grain_and_fringes_are_a_lenss_and_a_films_case);
 }
 
 TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    grain_and_fringes_are_a_lenss_and_a_films_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, grain_and_fringes_are_a_lenss_and_a_films_case);
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, grain_and_fringes_are_a_lenss_and_a_films_case);
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, grain_and_fringes_are_a_lenss_and_a_films_case);
 }
 
 TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    grain_and_fringes_are_a_lenss_and_a_films_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, grain_and_fringes_are_a_lenss_and_a_films_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    what_moves_is_drawn_along_its_way_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_moves_is_drawn_along_its_way_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, what_is_out_of_focus_is_spread_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, what_is_out_of_focus_is_spread_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, what_is_out_of_focus_is_spread_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, what_is_out_of_focus_is_spread_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, what_is_out_of_focus_is_spread_case);
 }
 
 TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    what_is_out_of_focus_is_spread_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_is_out_of_focus_is_spread_case);
 }

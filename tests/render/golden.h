@@ -24,6 +24,19 @@ tb_window *golden_window(tb_window_system *system, const char *title);
  * the golden image. */
 void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint32_t height);
 
+/* Draw a case on a backend: it is skipped where golden_skip_without_backend() says,
+ * and asks golden_backend() and golden_adapter() what to make its device with. */
+void golden_draw_on(tb_rhi_backend backend, void (*picture)(void));
+
+/* The first half of it, for a case whose picture is its own body. */
+void golden_use(tb_rhi_backend backend);
+
+/* What the case draws with: the backend it asked for, and WARP for Direct3D, whose
+ * pixels are the same on every machine, or the GPU. OpenGL's and Vulkan's is the driver
+ * installed, which is Mesa's in CI. */
+tb_rhi_backend golden_backend(void);
+tb_rhi_adapter_preference golden_adapter(void);
+
 /* Skip the case, before it opens anything, where this platform has no such
  * backend, or the backend is OpenGL and the machine has no OpenGL 4.1 core
  * driver, as the hosted runners' stock Windows has not: the warning the

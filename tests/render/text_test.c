@@ -1,7 +1,7 @@
 /* Text on the canvas, on the null backend: a glyph quad for each glyph
  * with ink, measured as the font module measures, labels at points in the
  * world, and the glyph atlas cleared partway through a frame or too small
- * for a frame's glyphs. text_d3d12_test.c checks the pixels. */
+ * for a frame's glyphs. text_frame_test.c checks the pixels. */
 #include "badger/assert.h"
 #include "badger/canvas.h"
 #include "badger/font.h"

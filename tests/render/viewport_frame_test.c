@@ -1,9 +1,8 @@
-/* The viewport render mode on D3D12, on WARP, where Windows builds it: what
- * is drawn in the design's units lands in the viewport's target at a pixel
- * a unit, and is upscaled into the viewport, in whole blocks at whole
- * pixels a unit and filtered linearly otherwise; the bars are the policy's
- * color exactly; and what is drawn in a view of the frame is drawn over
- * the upscaled frame at its own pixels. */
+/* The viewport render mode, on every backend: what is drawn in the design's units lands
+ * in the viewport's target at a pixel a unit, and is upscaled into the viewport, in whole
+ * blocks at whole pixels a unit and filtered linearly otherwise; the bars are the
+ * policy's color exactly; and what is drawn in a view of the frame is drawn over the
+ * upscaled frame at its own pixels. */
 #include "badger/canvas.h"
 #include "badger/memory.h"
 #include "badger/window.h"
@@ -13,19 +12,6 @@
 
 #include <math.h>
 #include <stdlib.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 /* The frame the cases ask for: 1280 by 720, four times a 320 by 180
  * design. A display that gives another size changes only how many pixels
@@ -64,7 +50,7 @@ static void open_screen(screen *opened)
                          ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
@@ -246,29 +232,32 @@ static void whole_pixels_a_unit_upscale_into_exact_blocks_case(void)
 
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, whole_pixels_a_unit_upscale_into_exact_blocks_case);
 }
 
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, whole_pixels_a_unit_upscale_into_exact_blocks_case);
 }
 
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, whole_pixels_a_unit_upscale_into_exact_blocks_case);
+}
+
+TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, whole_pixels_a_unit_upscale_into_exact_blocks_case);
+}
+
+TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, whole_pixels_a_unit_upscale_into_exact_blocks_case);
 }
 
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, whole_pixels_a_unit_upscale_into_exact_blocks_case);
 }
 
 /* The red a linear filter gives at a pixel of the frame, along a ramp of
@@ -352,27 +341,33 @@ static void fractional_scales_filter_linearly_between_exact_bars_case(void)
 
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    fractional_scales_filter_linearly_between_exact_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, fractional_scales_filter_linearly_between_exact_bars_case);
 }
 
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    fractional_scales_filter_linearly_between_exact_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, fractional_scales_filter_linearly_between_exact_bars_case);
 }
 
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    fractional_scales_filter_linearly_between_exact_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL,
+                   fractional_scales_filter_linearly_between_exact_bars_case);
+}
+
+TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN,
+                   fractional_scales_filter_linearly_between_exact_bars_case);
+}
+
+TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, fractional_scales_filter_linearly_between_exact_bars_case);
 }
 
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    fractional_scales_filter_linearly_between_exact_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE,
+                   fractional_scales_filter_linearly_between_exact_bars_case);
 }

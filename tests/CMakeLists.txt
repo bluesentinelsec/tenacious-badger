@@ -514,7 +514,7 @@ if(WIN32)
         ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c
-        render/resize_d3d12_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
+        render/resize_frame_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
         render/reflex_d3d12_test.c
         render/dlss_generator_d3d12_test.c
         render/frame_generation_d3d12_test.c
@@ -539,13 +539,13 @@ endif()
 # backend that this platform has not skips, and the software renderer's run on all.
 if(WIN32 OR (TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER))
     list(APPEND TB_TEST_CASE_SOURCES render/golden.c ${TB_GOLDEN_SOURCE}
-        render/batches_d3d12_test.c render/canvas_d3d12_test.c render/decals_d3d12_test.c render/fog_d3d12_test.c
-        render/lighting_d3d12_test.c render/light_shadows_d3d12_test.c render/material_d3d12_test.c
-        render/compressed_textures_d3d12_test.c render/mesh_levels_d3d12_test.c
-        render/particles_d3d12_test.c
-        render/picture_d3d12_test.c render/render_model_d3d12_test.c render/renderer_d3d12_test.c
-        render/skinning_d3d12_test.c render/sky_d3d12_test.c render/text_d3d12_test.c
-        render/viewport_d3d12_test.c gui/gui_d3d12_test.c gui/gui_look_d3d12_test.c)
+        render/batches_frame_test.c render/canvas_frame_test.c render/decals_frame_test.c render/fog_frame_test.c
+        render/lighting_frame_test.c render/light_shadows_frame_test.c render/material_frame_test.c
+        render/compressed_textures_frame_test.c render/mesh_levels_frame_test.c
+        render/particles_frame_test.c
+        render/picture_frame_test.c render/render_model_frame_test.c render/renderer_frame_test.c
+        render/skinning_frame_test.c render/sky_frame_test.c render/text_frame_test.c
+        render/viewport_frame_test.c gui/gui_frame_test.c gui/gui_look_frame_test.c)
 endif()
 
 list(APPEND TB_TEST_CASE_SOURCES ${tb_test_audio_display})
@@ -565,7 +565,7 @@ endif()
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
-set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/ray_effects.c render/sky_d3d12_test.c
+set_source_files_properties(shader/shader_library_msl_test.c shader/shader_library_d3d12_test.c shader/shader_library_d3d11_test.c render/ray_effects.c render/sky_frame_test.c
     PROPERTIES COMPILE_DEFINITIONS
     "TB_TEST_SHADER_MANIFEST=\"${PROJECT_SOURCE_DIR}/shaders/Engine/Shaders.manifest\";TB_TEST_SHADER_DIRECTORY=\"${PROJECT_BINARY_DIR}/bin\"")
 if(TB_BUILD_SHADERS)
