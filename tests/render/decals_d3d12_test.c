@@ -296,7 +296,7 @@ static void their_picture_is_the_right_way_round_case(void)
     const tb_texture_desc desc = {.width = 2, .height = 2, .no_mipmaps = true, .name = "corners"};
     const tb_material_desc wall = plain(0.2f, 1.0f);
     tb_material_desc hung = plain(1.0f, 1.0f);
-    tb_decals *const kept = tb_decals_create(1, NULL);
+    tb_decals *kept = NULL;
     tb_material *material = NULL;
     tb_texture *texture = NULL;
     tb_camera cameras[2];
@@ -304,6 +304,7 @@ static void their_picture_is_the_right_way_round_case(void)
 
     make_cameras(cameras);
     open_screen(&opened);
+    kept = tb_decals_create(1, NULL);
     texture = tb_texture_create(opened.renderer, &desc, colors, sizeof(colors));
     hung.base_color = texture;
     material = tb_material_create(opened.renderer, &hung);
