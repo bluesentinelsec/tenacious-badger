@@ -1,5 +1,5 @@
-/* A program for tests/platform/process_run_test.c to run, in standard C so
- * that it is the same on every platform. Its first argument says what it
+/* A program for tests/platform/process_run_test.c to run, in standard C but
+ * for what it asks the engine of its own streams. Its first argument says what it
  * does:
  *
  *   echo ARGUMENTS...   each argument on its own line, in brackets
@@ -10,7 +10,11 @@
  *   read FILE           the contents of FILE, relative to where it started
  *   env NAME            the value of NAME, or "(unset)"
  *   input               how many bytes standard input held, as "read N"
+ *   discarded           exit with 1 when standard output is discarded, and 2
+ *                       more when standard error is
  *   spin                run until it is ended */
+#include "badger/process.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,6 +122,11 @@ int main(int count, char **values)
     if (strcmp(verb, "input") == 0)
     {
         return child_input();
+    }
+    if (strcmp(verb, "discarded") == 0)
+    {
+        return (tb_process_is_discarded(TB_PROCESS_OUTPUT) ? 1 : 0) +
+               (tb_process_is_discarded(TB_PROCESS_ERROR) ? 2 : 0);
     }
     if (strcmp(verb, "spin") == 0)
     {

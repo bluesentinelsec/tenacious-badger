@@ -21,7 +21,6 @@ endif()
 # The engine's shader libraries, beside the installed badger, which finds
 # them there as any program that draws does. A consumer's program takes
 # them from here with badger_target_shaders() (cmake/BadgerShaders.cmake).
-include("${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake")
 if(TB_BUILD_SHADERS)
     file(MAKE_DIRECTORY "${PROJECT_BINARY_DIR}/bin/Shaders")
     install(DIRECTORY "${PROJECT_BINARY_DIR}/bin/Shaders/" DESTINATION bin/Shaders

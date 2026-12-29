@@ -1,0 +1,237 @@
+/* A game's main (tb_host_play()): one scene in the host's shell, with its
+ * settings in their layers and a few options.
+ *
+ * It names nothing of the studio's commands (host_main.c), the project
+ * toolchain or Ruby, so that a game linked with the static library holds
+ * none of them. */
+#include "badger/host.h"
+
+#include "host_commands.h"
+#include "host_layers.h"
+
+#include "badger/assert.h"
+#include "badger/cli.h"
+#include "badger/crash.h"
+#include "badger/fmt.h"
+#include "badger/fs.h"
+#include "badger/memory.h"
+#include "badger/process.h"
+#include "badger/str.h"
+#include "badger/version.h"
+
+#include <stdlib.h>
+
+/* The most --set options one command line may give. */
+#define TB_HOST_MOST_VALUES 64
+
+/* The home screen's one row, which a game never shows. */
+static const char *const tb_host_play_categories[] = {"Games"};
+
+/* The command line's choices, and the game they are for. */
+typedef struct tb_host_play_cli
+{
+    const tb_host_game *game;
+    const char *values[TB_HOST_MOST_VALUES];
+    size_t value_count;
+    const char *renderer;
+    int64_t frames;
+    const char *capture;
+    const char *navigation;
+    const char *settings_file;
+    const char *log_file;
+    bool no_audio;
+    bool software;
+    bool selftest;
+} tb_host_play_cli;
+
+/* Run the game, or check that it is whole. */
+static int tb_host_play_run(const tb_host_play_cli *cli)
+{
+    const tb_host_game *const game = cli->game;
+    const char *const title = game->title != NULL ? game->title : game->name;
+    const tb_host_entry entry = {.name = game->name,
+                                 .title = title,
+                                 .category = tb_host_play_categories[0],
+                                 .description = game->description != NULL ? game->description : "",
+                                 .backends = "",
+                                 .scene = game->scene};
+    /* A check reads and saves no player's file. */
+    const tb_host_layers layers = {.program = game->name,
+                                   .developer = game->developer,
+                                   .in_place_of_player = cli->selftest ? "" : NULL,
+                                   .settings_file = cli->settings_file,
+                                   .values = cli->values,
+                                   .value_count = cli->value_count,
+                                   .renderer = cli->renderer,
+                                   .frames = cli->frames};
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_host_settings host = {0};
+    char *player_path = NULL;
+    int status = tb_host_layers_load(&layers, settings, &engine, &host, &player_path);
+
+    if (status == EXIT_SUCCESS)
+    {
+        const tb_host_options options = {.name = game->name,
+                                         .title = title,
+                                         .settings = settings,
+                                         .engine = &engine,
+                                         .host = &host,
+                                         .player_path = player_path,
+                                         .entries = &entry,
+                                         .entry_count = 1,
+                                         .categories = tb_host_play_categories,
+                                         .category_count = 1,
+                                         .content_directory = game->content_directory,
+                                         .archive = game->files,
+                                         .start = game->name,
+                                         .direct = true,
+                                         .navigate = cli->navigation,
+                                         .capture = cli->capture,
+                                         .developer = game->developer,
+                                         .software = cli->software,
+                                         .audio = !cli->no_audio,
+                                         .trace = cli->navigation != NULL,
+                                         .launch = {.ui_scale = 1.0f}};
+        status = cli->selftest ? tb_host_check_content(&options) : tb_host_run(&options);
+    }
+    tb_str_free(NULL, player_path);
+    tb_settings_destroy(settings);
+    return tb_fmt_flush() ? status : EXIT_FAILURE;
+}
+
+/* Keep what a game started from a desktop writes, whose output goes nowhere:
+ * in log.txt beside the player's settings file. */
+static void tb_host_play_keep_log(const tb_host_game *game, const char *version)
+{
+    char *path = NULL;
+
+    if (!tb_process_is_discarded(TB_PROCESS_OUTPUT) || !tb_process_is_discarded(TB_PROCESS_ERROR) ||
+        tb_settings_player_file_path(game->name, NULL, &path) != TB_FS_OK)
+    {
+        return;
+    }
+    const size_t slash = tb_str_rfind_any(path, 0, TB_STR_END, "/\\");
+    if (slash != TB_STR_NOT_FOUND)
+    {
+        char *const directory = tb_str_sub(NULL, path, 0, slash);
+        char *const log = tb_fmt_string(NULL, "%s/log.txt", directory);
+        (void)tb_fs_make_directories((tb_path_view){directory, slash});
+        if (tb_process_write_output_to(log))
+        {
+            (void)tb_fmt_print("%s %s\n", game->name, version);
+        }
+        tb_str_free(NULL, log);
+        tb_str_free(NULL, directory);
+    }
+    tb_str_free(NULL, path);
+}
+
+/* Read the command line, send the output where --log-file says before
+ * anything is written, and run. */
+static int tb_host_play_read(tb_host_play_cli *cli, size_t count, const char *const *arguments)
+{
+    const tb_host_game *const game = cli->game;
+    const tb_cli_option options[] = {
+        {.long_name = "set",
+         .name = "NAME=VALUE",
+         .texts = cli->values,
+         .capacity = TB_HOST_MOST_VALUES,
+         .count = &cli->value_count,
+         .help = "Give a setting a value for this session; may be given more than once."},
+        {.long_name = "renderer",
+         .name = "NAME",
+         .text = &cli->renderer,
+         .help = "The graphics API to draw through: auto, d3d12, d3d11, vulkan, opengl, metal, "
+                 "software, or null; the same as --set graphics.renderer=NAME."},
+        {.long_name = "frames",
+         .name = "COUNT",
+         .integer = &cli->frames,
+         .minimum = 1,
+         .maximum = INT64_MAX,
+         .help = "Stop after this many frames, as tests do."},
+        {.long_name = "capture",
+         .name = "FILE",
+         .text = &cli->capture,
+         .help = "With --frames, save the last frame as this file: BMP when it ends in .bmp, PNG "
+                 "otherwise."},
+        {.long_name = "navigate",
+         .name = "ACTIONS",
+         .text = &cli->navigation,
+         .help = "Give the menus these actions, one a frame, as tests do: up, down, left, right, "
+                 "accept, back, menu or wait, joined by commas; each screen is then written out."},
+        {.long_name = "settings-file",
+         .name = "FILE",
+         .text = &cli->settings_file,
+         .help = "Use this settings file in place of the player's usual one."},
+        {.long_name = "no-audio",
+         .flag = &cli->no_audio,
+         .help = "Open no audio device: sounds play to nothing."},
+        {.long_name = "software",
+         .flag = &cli->software,
+         .help = "Ask for a software graphics adapter."},
+        {.long_name = "log-file",
+         .name = "FILE",
+         .text = &cli->log_file,
+         .help = "Write the log and all other output to this file, made or emptied, in place of "
+                 "standard output and standard error."},
+        {.long_name = "selftest",
+         .flag = &cli->selftest,
+         .help = "Check that this program is whole, without opening a window, and exit."},
+    };
+    const tb_cli_command command = {.name = game->name,
+                                    .version =
+                                        game->version != NULL ? game->version : TB_VERSION_STRING,
+                                    .description = game->description,
+                                    .options = options,
+                                    .option_count = TB_CLI_COUNT_OF(options)};
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+
+    if (tb_cli_parse(&command, count, arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_cli_finish(&outcome);
+    }
+    if (cli->log_file != NULL && !tb_process_write_output_to(cli->log_file))
+    {
+        (void)tb_fmt_print_error("%s: error: --log-file %s: the file could not be made\n",
+                                 game->name, cli->log_file);
+        return EXIT_FAILURE;
+    }
+    if (cli->log_file == NULL)
+    {
+        tb_host_play_keep_log(game, command.version);
+    }
+    return tb_host_play_run(cli);
+}
+
+int tb_host_play_command(const tb_host_game *game, size_t count, const char *const *arguments)
+{
+    tb_host_play_cli *const cli = tb_calloc(1, sizeof(*cli));
+    int status = EXIT_FAILURE;
+
+    cli->game = game;
+    status = tb_host_play_read(cli, count, arguments);
+    tb_free(cli);
+    return status;
+}
+
+int tb_host_play(const tb_host_game *game, int count, char **values)
+{
+    tb_arguments arguments = TB_ARGUMENTS_INIT;
+    int status = EXIT_FAILURE;
+
+    TB_ASSERT(game != NULL && game->name != NULL && game->scene != NULL);
+    TB_ASSERT(game->files != NULL || game->content_directory != NULL);
+    tb_crash_catch();
+    (void)tb_crash_write_dumps(NULL);
+    /* coverage-off: only a system out of memory cannot give them */
+    if (!tb_process_get_arguments(count, values, &arguments))
+    {
+        (void)tb_fmt_print_error("%s: the command line could not be read\n", game->name);
+        return EXIT_FAILURE;
+    }
+    /* coverage-on */
+    status = tb_host_play_command(game, arguments.count, arguments.values);
+    tb_process_release_arguments(&arguments);
+    return status;
+}

@@ -1,0 +1,22 @@
+/* @DEMO_NAME@ as a program of its own, written by demo/CMakeLists.txt from
+ * its badger_demo_add(). Not edited by hand. */
+#include "badger/host.h"
+
+#include <stddef.h>
+
+extern const tb_host_scene demo_scene_@DEMO_NAME@;
+/* The host's screens, the demo's files and the shader libraries, which the
+ * build packs and links in (cmake/BadgerFiles.cmake). */
+extern const tb_vfs_archive demo_files_@DEMO_NAME@;
+
+int main(int count, char **values)
+{
+    const tb_host_game game = {.name = "@DEMO_NAME@",
+                               .title = "@DEMO_TITLE@",
+                               .description = "@DEMO_DESCRIPTION@\n\n",
+                               .scene = &demo_scene_@DEMO_NAME@,
+                               .files = &demo_files_@DEMO_NAME@,
+                               .developer = DEMO_DEVELOPER};
+
+    return tb_host_play(&game, count, values);
+}

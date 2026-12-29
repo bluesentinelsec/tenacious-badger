@@ -99,6 +99,20 @@ bool tb_process_error_is_terminal(void)
     return isatty(STDERR_FILENO) == 1;
 }
 
+bool tb_process_is_discarded(tb_process_stream stream)
+{
+    const int file = stream == TB_PROCESS_ERROR ? STDERR_FILENO : STDOUT_FILENO;
+    struct stat written = {0};
+    struct stat null_device = {0};
+
+    if (fstat(file, &written) != 0)
+    {
+        return errno == EBADF;
+    }
+    return S_ISCHR(written.st_mode) && stat("/dev/null", &null_device) == 0 &&
+           written.st_rdev == null_device.st_rdev;
+}
+
 /* A terminal of Linux or macOS shows escape sequences as it is. */
 bool tb_process_enable_escapes(tb_process_stream stream)
 {

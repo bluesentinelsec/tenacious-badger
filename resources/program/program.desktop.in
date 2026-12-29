@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=@TB_PROGRAM_TITLE@
+Comment=@TB_PROGRAM_SUMMARY@
+Exec=@TB_PROGRAM_NAME@
+Icon=@TB_PROGRAM_ID@
+Terminal=false
+Categories=Game;
+StartupNotify=false
+X-AppVersion=@PROJECT_VERSION@
+X-Publisher=@TB_PUBLISHER@

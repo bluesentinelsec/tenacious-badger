@@ -26,6 +26,11 @@
  * }
  * @endcode
  *
+ * **A game** is a host of one scene, with no home screen and no commands:
+ * tb_host_play() gives a scene the same shell, and starts in it. With the
+ * files it needs inside it (badger/vfs.h, #tb_vfs_archive) and the runtime
+ * linked statically, it is one executable.
+ *
  * **Scenes and their lifecycle.** A host scene is a table of functions,
  * tb_host_scene, which the host calls in this order, as Unreal calls a
  * world's actors and Godot a scene tree's nodes:
@@ -446,6 +451,7 @@ typedef struct tb_host_options
     /** Required: the host's name, its window's title, and what its messages
      * begin with: "badger". */
     const char *name;
+    const char *title;                /**< The window's title; NULL for `name`. */
     tb_settings *settings;            /**< Required: the registry. */
     const tb_engine_settings *engine; /**< Required: the engine's settings in it. */
     const tb_host_settings *host;     /**< Required: the host's settings in it. */
@@ -456,12 +462,19 @@ typedef struct tb_host_options
      * every entry's category begins with one of them. */
     const char *const *categories;
     size_t category_count; /**< Number of `categories`. */
-    /** Required: the directory beside the executable that holds the host's
+    /** The directory beside the executable that holds the host's
      * content (`Content/UI/`), each entry's files (`Demos/<name>/`) and the
      * cards (`Cards/<name>.png`): "Demo". In a macOS application bundle,
      * whose executable is in `Contents/MacOS`, it is found in
-     * `Contents/Resources`, as the shader libraries are. */
+     * `Contents/Resources`, as the shader libraries are. Required without
+     * `archive`; NULL for none beside it. */
     const char *content_directory;
+    /** What the program carries inside it (badger/vfs.h), or NULL: the
+     * host's content (`Content/UI/`), the shader libraries (`Shaders/`),
+     * and, at its root, the files of every entry. It is read over what is
+     * beside the executable, and under `source_content`. Borrowed for the
+     * call. */
+    const tb_vfs_archive *archive;
     /** In a developer build, directories mounted over the content, the
      * last highest, so that the host's files load again as an author saves
      * them: the source tree's. NULL at count zero. */
@@ -469,8 +482,8 @@ typedef struct tb_host_options
     size_t source_content_count; /**< Number of `source_content`. */
     const char *start;           /**< A scene to play at once, by name; NULL for home. */
     /** Play `start` at once, with no home screen before it and no fade, and
-     * exit when it ends: a scene run by itself, as a test or a card's
-     * capture runs it. */
+     * exit when it ends: a scene run by itself, as a game, a test or a
+     * card's capture runs it. Its pause menu has no return to home. */
     bool direct;
     /** Run on a clock of one tick a frame, whatever the time, so that frame N
      * shows the scene at the same simulated time on every run: what a
@@ -501,13 +514,12 @@ typedef struct tb_host_options
  * shell and the game loop, and run until the player exits, or
  * developer.frame_count frames have run.
  * @param options Required, with each field it calls required (`name`, `settings`, `engine`,
- * `host`, `content_directory`), which are asserted.
+ * `host`, and `content_directory` or `archive`), which are asserted.
  * @return The process's exit status: EXIT_SUCCESS; TB_CLI_EXIT_USAGE for a
  * `start` no entry has, a `direct` run without one, or a `navigate` that is
  * not a script of actions; EXIT_FAILURE when there is no window or renderer,
- * the shell's files are missing, a capture cannot be written, or a scene
- * run `direct` could not be shown. Each failure is written to standard
- * error.
+ * the shell's files are missing, the archive cannot be read, a capture cannot be written, or a
+ * scene run `direct` could not be shown. Each failure is written to standard error.
  */
 TB_API int tb_host_run(const tb_host_options *options);
 
@@ -596,5 +608,56 @@ typedef struct tb_host_program
  * for help, the version and the list.
  */
 TB_API int tb_host_main(const tb_host_program *program, int count, char **values);
+
+/** @brief A game: what tb_host_play() runs. Each pointer is borrowed for the
+ * call. */
+typedef struct tb_host_game
+{
+    /** Required: the game's name in lower case, for its help, its messages,
+     * and the directory of the player's settings file in the user's
+     * configuration directory: "foundry". */
+    const char *name;
+    const char *title;           /**< Its window's title: "Foundry"; NULL for `name`. */
+    const char *description;     /**< Paragraphs for its help; NULL for none. */
+    const char *version;         /**< What `--version` says; NULL for the engine's. */
+    const tb_host_scene *scene;  /**< Required: what it plays. */
+    const tb_vfs_archive *files; /**< As tb_host_options::archive; NULL for none. */
+    /** As tb_host_options::content_directory; required without `files`. */
+    const char *content_directory;
+    /** A developer build: the engine's developer settings. */
+    bool developer;
+} tb_host_game;
+
+/**
+ * @brief A game's main: play one scene, with the shell every host scene has
+ * (pause, options, exit), and no home screen and no commands.
+ *
+ * It is a productivity layer over tb_host_run(), as tb_host_main() is: it
+ * reads the settings (the engine's, the host's, its defaults, then the
+ * player's file, then the command line's), begins with the graphics preset
+ * for the player's GPU, and runs until the player exits or the scene ends.
+ * It uses nothing of the toolchain, so a game linked with the static library
+ * holds neither the studio's commands nor Ruby.
+ *
+ * Its options are `[--set NAME=VALUE]... [--renderer NAME] [--frames COUNT]
+ * [--capture FILE] [--navigate ACTIONS] [--settings-file FILE] [--no-audio]
+ * [--software] [--log-file FILE] [--selftest]`, which mean what the
+ * studio's do (tb_host_main()); `--selftest` checks, with no window, that the
+ * game carries the files it needs, and exits.
+ *
+ * What it writes, its log and its failures, goes to standard output and
+ * error; where both are discarded (tb_process_is_discarded()), as for a game
+ * started from a desktop, to `log.txt` beside the player's settings file.
+ *
+ * It catches crashes (tb_crash_catch()) and writes their dumps.
+ * @param game Required.
+ * @param count The number of `values`, as main() has it; at least 1.
+ * @param values As tb_host_main()'s.
+ * @return The process's exit status: as tb_host_run()'s;
+ * TB_CLI_EXIT_USAGE for a wrong command line; EXIT_SUCCESS for help and the
+ * version. Each failure is written to standard error.
+ * @par Threading Stage-owned: called on the main thread, once at a time.
+ */
+TB_API int tb_host_play(const tb_host_game *game, int count, char **values);
 
 #endif
