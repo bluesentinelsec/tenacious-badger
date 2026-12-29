@@ -1362,6 +1362,7 @@ typedef struct tb_motion_blur_recording
     tb_render_graph_texture scene; /* at the output's size */
     tb_render_graph_texture depth;
     tb_render_graph_texture motion;
+    tb_mat4 projection;
     tb_mat4 to_previous; /* this frame's unjittered clip to the last's */
     float frames;        /* that the shutter is open for */
     uint32_t tile;

@@ -280,7 +280,10 @@ static void what_moves_is_drawn_along_its_way_case(void)
     TB_TEST_EXPECT_INT(edge, >, unlit + 10);
     TB_TEST_EXPECT_INT(edge, <, lit - 10);
     TB_TEST_EXPECT_INT(green(pixels, -12, 0), >, unlit + 10);
-    TB_TEST_EXPECT_INT(green(pixels, 7, 0), <, lit - 5);
+    /* Where its edge is, it was for half of the time: half of the light, which is shown as
+     * 125 between the 38 of none of it and the 163 of all. */
+    TB_TEST_EXPECT(abs(green(pixels, -9, 0) - 125) <= 20);
+    TB_TEST_EXPECT(abs(green(pixels, 9, 0) - 125) <= 20);
     TB_TEST_EXPECT(abs(green(pixels, 0, 0) - lit) <= 3);
     TB_TEST_EXPECT(abs(green(pixels, 16, 0) - unlit) <= 1);
     TB_TEST_EXPECT(abs(green(pixels, 0, -11) - unlit) <= 1);

@@ -2,6 +2,7 @@
  * of each square tile of pixels and of the tiles about it, and then the scene's light
  * gathered along it. MotionBlur.hlsl says how. */
 #include "renderer_internal.h"
+#include "screen_space.h"
 
 #include "badger/assert.h"
 #include "badger/platform.h"
@@ -21,6 +22,7 @@ typedef struct tb_blur_pixels
 {
     tb_mat4 to_previous;
     float size[4];
+    tb_vec4 distance;
     tb_vec2 jitter;
     float shutter;
     float most;
@@ -105,6 +107,8 @@ static void tb_blur_pixels_execute(const tb_render_graph_pass_context *pass)
     const float height = (float)renderer->render_height;
     const tb_blur_pixels constants = {.to_previous = recording->to_previous,
                                       .size = {width, height, 1.0f / width, 1.0f / height},
+                                      .distance =
+                                          tb_screen_distance(renderer, &recording->projection),
                                       .jitter = recording->jitter,
                                       .shutter = recording->frames,
                                       .most = (float)recording->tile,
@@ -283,7 +287,7 @@ tb_rhi_result tb_renderer_motion_blur_create(tb_renderer *renderer, tb_rhi_error
          renderer->deferred && result == TB_RHI_OK && index < sizeof(made) / sizeof(made[0]);
          index++)
     {
-        const tb_rhi_graphics_pipeline_desc desc = {
+        tb_rhi_graphics_pipeline_desc desc = {
             .name = made[index].name, .color_count = 1, .colors = {made[index].format}};
         result = tb_renderer_pipeline(renderer, made[index].path, NULL, &desc, made[index].pipeline,
                                       error);

@@ -2283,7 +2283,8 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
                                                              : recording->scene};
     tb_renderer_exposure_record(renderer, &recording->exposure);
     recording->motion_blur =
-        (tb_motion_blur_recording){.jitter = recording->temporal.jitter,
+        (tb_motion_blur_recording){.projection = recording->projection,
+                                   .jitter = recording->temporal.jitter,
                                    .scene = recording->exposure.scene,
                                    .depth = recording->depth,
                                    .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION]};
