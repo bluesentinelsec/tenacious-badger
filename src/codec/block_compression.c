@@ -73,7 +73,8 @@ static uint32_t tb_bits_take(const uint8_t *bytes, uint32_t *at, uint32_t count)
 
     for (uint32_t bit = 0; bit < count; bit++)
     {
-        value |= (uint32_t)((bytes[*at >> 3u] >> (*at & 7u)) & 1u) << bit;
+        const uint32_t byte = bytes[*at >> 3u];
+        value |= ((byte >> (*at & 7u)) & 1u) << bit;
         (*at)++;
     }
     return value;
