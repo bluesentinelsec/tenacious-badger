@@ -13,7 +13,8 @@ import sys
 
 # What every machine of the platform has: the base system decision 0055 names.
 BASE = {
-    'Windows': ['kernel32.dll'],
+    'Windows': ['kernel32.dll', 'user32.dll', 'gdi32.dll', 'shell32.dll', 'ole32.dll',
+                'advapi32.dll'],
     'Darwin': ['libsystem.b.dylib'],
     # glibc before 2.34 kept these apart.
     'Linux': ['libc.so.6', 'libm.so.6', 'libpthread.so.0', 'libdl.so.2'],
