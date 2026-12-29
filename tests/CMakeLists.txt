@@ -381,6 +381,7 @@ set(TB_TEST_CASE_SOURCES
     terminal/screen_test.c
     terminal/terminal_test.c
     terminal/vt_test.c
+    shader/shader_c_test.c
     shader/shader_cache_test.c
     shader/shader_compile_test.c
     ${TB_SHADER_REFLECTION_SOURCE}
@@ -582,6 +583,20 @@ target_compile_definitions(tb_memory_checked_tests PRIVATE TB_TEST_CHECK_MEMORY)
 # sources in place of linking the library: tb_internal_tests. A source of the
 # engine is named here as it is named within the engine, such as
 # "jobs/deque.h".
+# The software renderer's lanes, with this processor's kernel and the portable
+# one, and what shaders written as C give: those of data/soft, as
+# badger-shaderc wrote them.
+file(GLOB tb_soft_test_shaders CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/rhi/software/shaders/*.c")
+set(TB_SOFT_TEST_SOURCES rhi/software/soft_lanes_test.c rhi/software/soft_lanes_portable_test.c
+    rhi/software/soft_shader_test.c ${tb_soft_test_shaders})
+set_source_files_properties(${TB_SOFT_SOURCES} ${TB_SOFT_TEST_SOURCES}
+    PROPERTIES INCLUDE_DIRECTORIES "${TB_SOFT_INCLUDE_DIRECTORIES}")
+# The engine has a table of the same name.
+set_source_files_properties(${tb_soft_test_shaders} rhi/software/soft_shader_test.c
+    PROPERTIES COMPILE_DEFINITIONS "tb_soft_shaders=tb_soft_test_shaders")
+set_source_files_properties(${TB_SOFT_SHADERS} ${tb_soft_test_shaders}
+    PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_INTERNAL_TEST_CASE_SOURCES
     builder/build_icon_test.c
     builder/build_target_test.c
@@ -626,6 +641,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/missing_shaders_test.c
     render/temporal_test.c
     rhi/rhi_choice_test.c
+    ${TB_SOFT_TEST_SOURCES}
     rhi/rhi_device_test.c
     rhi/rhi_stage_test.c
     rhi/rhi_shader_library_test.c

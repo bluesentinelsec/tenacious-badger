@@ -37,6 +37,8 @@ const char *tb_shader_compiler_name(const tb_shader_compile_request *request)
         return "badger-msl";
     case TB_SHADER_TARGET_SPIRV:
         return "badger-spirv";
+    case TB_SHADER_TARGET_C:
+        return "badger-c";
     case TB_SHADER_TARGET_NONE:
         break;
     }

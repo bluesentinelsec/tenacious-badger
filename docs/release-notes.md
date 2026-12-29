@@ -1661,3 +1661,9 @@ of each submission, nor sets again what is set. A command the driver refuses is 
 the log only with validation on; without it, the log names the submission.
 
 Direct3D 11 shows high dynamic range, as Direct3D 12 does, on a display in its HDR mode.
+
+The shader compiler writes C: `TB_SHADER_TARGET_C` gives a vertex or a pixel shader as a
+portable C function that runs it for four pixels or vertices at once, for the software
+renderer to be built with, and `badger-shaderc --backend software --sources` writes a
+manifest's shaders as C files
+([compiling for the software renderer](shaders.md#compiling-for-the-software-renderer)).

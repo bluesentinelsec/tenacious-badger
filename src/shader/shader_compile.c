@@ -2,6 +2,7 @@
  * its form one entry point runs, and what that entry point takes, gives and
  * binds. Every step works in an arena of its own; the output is copied into
  * the caller's arena at the end, so only that copy can run out of room. */
+#include "shader_c.h"
 #include "shader_check.h"
 #include "shader_dxbc.h"
 #include "shader_dxil.h"
@@ -308,11 +309,38 @@ static bool reflect_entry(compile *state, const tb_shader_compile_request *reque
  * Writing for a target.
  * ------------------------------------------------------------------------- */
 
+/* Write the entry point as source of a language another compiler reads. */
+static bool write_source(compile *state, tb_shader_target target,
+                         const tb_shader_reflection *reflection)
+{
+    tb_shader_location location = {0};
+    const char *reason = NULL;
+    const char *source = NULL;
+    const bool written =
+        target == TB_SHADER_TARGET_C
+            ? tb_shader_write_c(&state->entry, reflection, state->scratch, &source,
+                                &state->code_size, &location, &reason)
+            : tb_shader_write_native(target, &state->entry, reflection, state->scratch, &source,
+                                     &state->code_size, &location, &reason);
+    if (!written)
+    {
+        const char *const path =
+            location.file < state->unit.file_count ? state->unit.files[location.file] : "";
+        const tb_shader_diagnostic diagnostic = {TB_SHADER_ERROR, path, location.line,
+                                                 location.column, reason};
+        add_diagnostics(state, &diagnostic, 1);
+        return false;
+    }
+    state->code = source;
+    return true;
+}
+
 /* What is wrong with the request's target, or NULL when nothing is. */
 static const char *check_target(const tb_shader_compile_request *request)
 {
     if (request->target == TB_SHADER_TARGET_NONE || request->target == TB_SHADER_TARGET_MSL ||
-        request->target == TB_SHADER_TARGET_GLSL || request->target == TB_SHADER_TARGET_SPIRV)
+        request->target == TB_SHADER_TARGET_GLSL || request->target == TB_SHADER_TARGET_SPIRV ||
+        request->target == TB_SHADER_TARGET_C)
     {
         return NULL;
     }
@@ -443,25 +471,11 @@ tb_shader_result tb_shader_compile(const tb_shader_compile_request *request, tb_
     {
         result = TB_SHADER_FAILED;
     }
-    else if (request->target == TB_SHADER_TARGET_MSL || request->target == TB_SHADER_TARGET_GLSL)
+    else if ((request->target == TB_SHADER_TARGET_MSL || request->target == TB_SHADER_TARGET_GLSL ||
+              request->target == TB_SHADER_TARGET_C) &&
+             !write_source(&state, request->target, &reflection))
     {
-        tb_shader_location location = {0};
-        const char *reason = NULL;
-        const char *source = NULL;
-        if (tb_shader_write_native(request->target, &state.entry, &reflection, state.scratch,
-                                   &source, &state.code_size, &location, &reason))
-        {
-            state.code = source;
-        }
-        else
-        {
-            const char *path =
-                location.file < state.unit.file_count ? state.unit.files[location.file] : "";
-            const tb_shader_diagnostic diagnostic = {TB_SHADER_ERROR, path, location.line,
-                                                     location.column, reason};
-            add_diagnostics(&state, &diagnostic, 1);
-            result = TB_SHADER_FAILED;
-        }
+        result = TB_SHADER_FAILED;
     }
     else if (request->target == TB_SHADER_TARGET_SPIRV && !write_spirv(&state, &reflection))
     {

@@ -13,13 +13,18 @@ string(TOLOWER "${tb_math_processor}" tb_math_processor)
 if(tb_math_processor MATCHES "^(x86_64|amd64|x64)$")
     set(tb_math_kernels math_sse2.c)
     set(tb_utf8_kernels utf8_sse2.c)
+    set(tb_kernel sse2)
 elseif(tb_math_processor MATCHES "^(arm64|aarch64)$")
     set(tb_math_kernels math_neon.c)
     set(tb_utf8_kernels utf8_neon.c)
+    set(tb_kernel neon)
 else()
     set(tb_math_kernels math_kernel_portable.c)
     set(tb_utf8_kernels utf8_kernel_portable.c)
+    set(tb_kernel portable)
 endif()
+# Which kernels other modules take: sse2, neon or portable.
+set(TB_KERNEL "${tb_kernel}" CACHE INTERNAL "The kind of processor kernels are built for")
 message(STATUS "badger: kernels for '${tb_math_processor}': ${tb_math_kernels} ${tb_utf8_kernels}")
 
 set(TB_CORE_SOURCES

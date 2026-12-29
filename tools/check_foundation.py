@@ -214,8 +214,8 @@ FILES = rule('badger/file.h', 'docs/files.md', {
 })
 
 SIMD = rule('badger/math.h', 'docs/math.md', {
-    'badger/math.h, or a kernel in src/core/math_kernels.h or src/core/utf8_kernels.h for the '
-    'build to choose by processor':
+    'badger/math.h, or a kernel in src/core/math_kernels.h, src/core/utf8_kernels.h or '
+    'src/rhi/software/lanes for the build to choose by processor':
         '<xmmintrin.h> <emmintrin.h> <pmmintrin.h> <tmmintrin.h> <smmintrin.h> <nmmintrin.h> '
         '<immintrin.h> <intrin.h> <arm_neon.h>',
 })
@@ -312,6 +312,10 @@ AUTHORIZED = {
         {'<emmintrin.h>'}, 'implements the validation kernel of badger/utf8.h for x64'),
     'src/core/utf8_neon.c': (
         {'<arm_neon.h>'}, 'implements the validation kernel of badger/utf8.h for 64-bit ARM'),
+    'src/rhi/software/lanes/sse2/soft_lanes_kernel.h': (
+        {'<emmintrin.h>'}, "implements the software renderer's lanes for x64"),
+    'src/rhi/software/lanes/neon/soft_lanes_kernel.h': (
+        {'<arm_neon.h>'}, "implements the software renderer's lanes for 64-bit ARM"),
     'include/badger/assert.h': (
         {'_Static_assert'},
         'defines TB_STATIC_ASSERT'),

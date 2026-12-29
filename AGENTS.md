@@ -521,7 +521,7 @@ The compiler reads HLSL into a form of its own and writes what each backend take
 | Vulkan | SPIR-V | the driver |
 | OpenGL | GLSL | the driver |
 | Metal | Metal Shading Language | the OS |
-| Software | the compiler's own form | the software renderer, on the CPU |
+| Software | C, built into the engine (decision 0053) | the compiler the engine is built with |
 
 DXC is the only compiler that writes DXIL, so D3D12 goes through it and gets each new shader model as Microsoft ships it. DXC is not part of Windows, and the engine does not ship it. It loads DXC from the game's directory, then from the Windows SDK's redistributable directory, so development builds hot-reload shaders on D3D12; shipped shaders are compiled at build time, so D3D12 needs no DXC on players' machines. A shader made at run time where DXC is missing is unavailable on D3D12, and the engine falls back to another backend. SPIR-V, GLSL and Metal are written by our compiler, so compiling at run time needs no SDK on Linux, the Steam Deck or macOS.
 
@@ -1169,6 +1169,7 @@ Tests and agents may run on the author's real devices.
 | Splitter | A value that holds what is left of a text being split, giving the next part between separators as a view |
 | Scalar reference | The plain loop, a byte or a scalar at a time, that a fast path is tested against and measured beside |
 | Kernel | The form of an operation for one kind of processor, SSE2, NEON or portable C, chosen by the build |
+| Lane | One of the four pixels or vertices the software renderer runs a shader for at once |
 | Pattern (regular expression) | A regular expression compiled once into an immutable `tb_regex`, which any number of threads match with |
 | Matcher | The state one thread matches a pattern in, `tb_regex_matcher`: made once, reused for every search, allocating nothing once warm |
 | Span | A match or a group as the byte offsets of its start and end in the caller's text; `TB_REGEX_NO_MATCH` for a group that did not take part |

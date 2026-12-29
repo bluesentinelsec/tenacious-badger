@@ -46,7 +46,7 @@ and writes each backend's input from that:
 | Vulkan | SPIR-V 1.6, written from the compiler's own form | the driver |
 | OpenGL | GLSL 4.10 core on Linux and macOS | the driver |
 | Metal | Metal Shading Language | the OS |
-| Software | the compiler's own form | the software renderer, on the CPU |
+| Software | C, built into the engine | the compiler the engine is built with |
 
 DXC is the only compiler that writes DXIL, so D3D12 goes through it, and gets
 each new shader model as Microsoft ships it (see
@@ -351,8 +351,8 @@ work-graph nodes and `HitObject` come with the shader models that bring them.
 
 A checked shader is lowered into the compiler's own form
 (`src/shader/shader_form.h`), from which every backend's output is written:
-HLSL for D3D12 and D3D11, SPIR-V, GLSL and Metal, and what the CPU runs for
-the software renderer. The form follows Naga's and Tint's, which serve the
+HLSL for D3D12 and D3D11, SPIR-V, GLSL and Metal, and C for the software
+renderer. The form follows Naga's and Tint's, which serve the
 same backends:
 
 - **Structured statements.** A function's body is a tree of blocks, `if`,
@@ -846,3 +846,31 @@ variables link by HLSL semantic, and pixel outputs retain their color-target
 numbers. The vertex wrapper converts depth to OpenGL clip space and orients
 the private targets so shader coordinates, uploads and readbacks use the
 engine’s top-left origin. Presentation flips the final blit into the window.
+
+### Compiling for the software renderer
+
+`TB_SHADER_TARGET_C` writes a vertex or a pixel shader as C, which the engine
+is built with: the software renderer has no compiler as it runs (decision
+[0053](decisions/0053-a-software-renderer-in-c.md)). Its text is a function
+that runs the shader for four lanes at once, a quad of pixels or four
+vertices, and a table of what the shader takes, gives and reads
+(`src/rhi/software/soft_shader.h`).
+
+- **Lanes** are floats, integers or masks of 32 bits, and their operations are
+  `src/rhi/software/soft_lanes.h`'s, over a kernel the build chooses: SSE2,
+  NEON or portable C.
+- **Branches** run for the lanes that take them. A block no lane takes is
+  passed over, and a short one is run for all and chosen from.
+- **What is the same for a whole draw**, such as anything made of constants
+  alone, is made once, before the pixels.
+- **Refused**, each with its place and a reason: a stage but these two,
+  `switch`, numbers but those of 32 bits, writes to resources, a resource whose
+  index is not one of the draw's constants, and the intrinsics it has no form
+  of.
+
+The C is in the source tree, in `src/rhi/software/shaders/`, so that the
+engine builds where `badger-shaderc` was never built. **After a change to an
+engine shader**, or to the compiler, build the target `badger_soft_shaders`,
+which writes it again, and commit what changed. The test
+`shaderc.the_c_in_src_rhi_software_shaders_is_up_to_date` says when it was
+forgotten.

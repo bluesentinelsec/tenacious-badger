@@ -39,13 +39,19 @@ def analysis_arguments(compilation, output):
     return arguments[:1] + ['--analyze', '--analyzer-output', 'text', '-o', output] + arguments[1:]
 
 
+# Sources that badger-shaderc wrote: a finding there is the tool's.
+WRITTEN = ('src', 'rhi', 'software', 'shaders')
+
+
 def is_engine_source(path, root):
-    """Whether a source is the engine's own: under src/ of the repository."""
+    """Whether a source is the engine's own: under src/ of the repository, and
+    written by hand."""
     try:
         relative = Path(path).resolve().relative_to(root)
     except ValueError:
         return False
-    return relative.parts[:1] == ('src',) and relative.suffix == '.c'
+    written = relative.parts[:len(WRITTEN)] == WRITTEN
+    return relative.parts[:1] == ('src',) and relative.suffix == '.c' and not written
 
 
 def compilations(database, root):

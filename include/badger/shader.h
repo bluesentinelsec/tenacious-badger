@@ -485,7 +485,13 @@ typedef enum tb_shader_target
      * pixel or compute stage: one module whose entry point is `main`, which
      * reaches resources through the descriptor heaps as the Vulkan backend
      * binds them (docs/shaders.md, Compiling for Vulkan). */
-    TB_SHADER_TARGET_SPIRV
+    TB_SHADER_TARGET_SPIRV,
+    /** UTF-8 C for the software renderer, for a vertex or a pixel stage: a
+     * function that runs the shader for four lanes at once, and a table that
+     * describes it. No program compiles C as it runs, so a shader is one the
+     * software renderer has only where its C was built into the program
+     * (docs/shaders.md, Compiling for the software renderer). */
+    TB_SHADER_TARGET_C
 } tb_shader_target;
 
 /** @brief A shader model, as its major and minor versions: `TB_SHADER_MODEL(6, 6)`. */
