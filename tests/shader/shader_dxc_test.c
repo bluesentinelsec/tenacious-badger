@@ -8,6 +8,7 @@
 #include "badger/array.h"
 #include "badger/dxc.h"
 #include "badger/fmt.h"
+#include "badger/memory.h"
 #include "badger/shader.h"
 #include "badger/str.h"
 #include "shader/shader_dxil.h"
@@ -138,10 +139,28 @@ static void render_source(rendered_source *out, const char *main_text, const cha
     out->diagnostics = TB_ARRAY_CREATE(&allocator, tb_shader_diagnostic);
 }
 
+/* A block of a text's bytes and nothing after them, so that the address sanitizer
+ * reports a read past its end. */
+static char *copy_unterminated(const char *text, size_t length)
+{
+    char *const copy = tb_malloc(length);
+    memcpy(copy, text, length);
+    return copy;
+}
+
+/* Read messages as DXC and the preprocessor give theirs: with a length, and no terminator. */
 static size_t read_messages(rendered_source *source, const char *messages)
 {
-    return tb_shader_dxc_diagnostics(messages, tb_str_length(messages), MAIN_PATH,
-                                     &source->rendered, source->arena, source->diagnostics);
+    const size_t length = tb_str_length(messages);
+    char *const unterminated = copy_unterminated(messages, length);
+    char *const text = copy_unterminated(source->rendered.text, source->rendered.length);
+    tb_shader_rendered rendered = source->rendered;
+    rendered.text = text;
+    const size_t errors = tb_shader_dxc_diagnostics(unterminated, length, MAIN_PATH, &rendered,
+                                                    source->arena, source->diagnostics);
+    tb_free(text);
+    tb_free(unterminated);
+    return errors;
 }
 
 static void expect_diagnostic(const rendered_source *source, size_t index,

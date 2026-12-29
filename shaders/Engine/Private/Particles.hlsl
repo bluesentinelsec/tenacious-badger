@@ -86,7 +86,7 @@ VertexOut MainVS(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
     const float4 middle = uploads.Load<float4>(at);
     const float4 color = uploads.Load<float4>(at + 16);
     const float4 velocity = uploads.Load<float4>(at + 32);
-    const float2 corner = float2((float)((0x1A >> vertex) & 1), (float)((0x34 >> vertex) & 1));
+    const float2 corner = float2((float)((0x1Au >> vertex) & 1), (float)((0x34u >> vertex) & 1));
     const float2 place = corner * float2(2, -2) + float2(-1, 1);
     // Across and along the square, in the plane that faces the camera.
     float2 along = float2(-sin(velocity.w), cos(velocity.w));
