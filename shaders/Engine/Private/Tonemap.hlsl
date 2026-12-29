@@ -11,6 +11,15 @@
 // darkest and the brightest of the five, so an edge grows steeper and gains no
 // outline.
 //
+// Before the curve, the picture as its game wants it (badger/picture.h). The fringes of
+// a lens: red is read a little nearer the middle and blue a little farther out, by the
+// cube of the way to it. Bloom. A vignette, as a wide lens darkens its corners, by the
+// fourth power of a cosine. Then the grade, on light and not on what is shown, so that
+// what is brighter than white keeps its color: the balance of the three colors, contrast
+// as a power about a middle gray, saturation about the luminance, and a tint of the dark
+// and of the bright. Film grain comes last, on the encoded color, strongest in the
+// middle tones and new each frame.
+//
 // In high dynamic range, Peak is how many times brighter than the interface's
 // white the display can be: the curve is the same up to half of white, and goes on
 // from there in a shoulder that ends at the peak in white's place. The encoding
@@ -23,6 +32,14 @@ struct ToneConstants
     uint Stops;   // the texture of one texel that holds them
     uint Bloom;   // the scene's light, spread by the lens (BloomUp.hlsl)
     float Spread; // the share of the scene's that it is
+    // The picture, as src/render/picture.c works it out.
+    float Vignette; float Grain; float Fringe;
+    float4 Balance;    // w: the contrast
+    float4 Shadows;    // w: the saturation
+    float4 Highlights; // w: nothing
+    uint Frame;
+    uint GrainSide; // pixels a side of a grain
+    uint Graded;    // 1 where the balance to the highlights change anything
 };
 ConstantBuffer<ToneConstants> Tone : register(b0);
 struct VertexOut { float4 Position : SV_Position; };
@@ -72,6 +89,44 @@ float3 Sharpened(Texture2D<float4> scene, SamplerState filter, float2 uv, float 
     const float3 even = clamp(middle + (middle - beside) * Tone.Sharpen, low, high);
     return even / (1.0 - max(even.r, max(even.g, even.b)));
 }
+#define MIDDLE_GRAY 0.18
+// How far the most aberration moves red and blue at a corner, as a share of the picture.
+#define FRINGE_MOST 0.02
+// The most grain, of the encoded color.
+#define GRAIN_MOST 0.12
+float Luminance(float3 color)
+{
+    return dot(color, float3(0.2126, 0.7152, 0.0722));
+}
+float3 Graded(float3 light)
+{
+    light = max(light * Tone.Balance.rgb, 0.0);
+    light = MIDDLE_GRAY * pow(light / MIDDLE_GRAY, Tone.Balance.w);
+    light = max(lerp(Luminance(light).xxx, light, Tone.Shadows.w), 0.0);
+    const float luminance = Luminance(light);
+    const float bright = luminance / (luminance + MIDDLE_GRAY);
+    return light * (1.0 + lerp(Tone.Shadows.rgb, Tone.Highlights.rgb, bright));
+}
+// Two numbers from 0 to 1 for a pixel of a frame: Jarzynski and Olano's pcg3d ("Hash
+// Functions for GPU Rendering", 2020).
+float2 Noise(uint3 v)
+{
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v = v ^ (v >> 16u);
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    return float2(v.xy >> 8u) * (1.0 / 16777215.0);
+}
+float3 Grained(float3 encoded, float2 pixel)
+{
+    const float2 noise = Noise(uint3((uint2)pixel / Tone.GrainSide, Tone.Frame));
+    const float shown = saturate(Luminance(encoded));
+    const float felt = 0.25 + 3.0 * shown * (1.0 - shown);
+    return max(encoded + (noise.x - noise.y) * felt * Tone.Grain * GRAIN_MOST, 0.0);
+}
 float4 MainPS(VertexOut input) : SV_Target
 {
     Texture2D<float4> scene = ResourceDescriptorHeap[Tone.Scene];
@@ -92,14 +147,40 @@ float4 MainPS(VertexOut input) : SV_Target
     {
         light = max(scene.SampleLevel(filter, uv, 0).rgb, 0.0) * exposure;
     }
+    const float2 out_from = uv - 0.5;
+    const float beyond = dot(out_from, out_from) * 2.0; // 1 at a corner
+    if (Tone.Fringe > 0.0)
+    {
+        const float2 apart = out_from * (beyond * Tone.Fringe * FRINGE_MOST);
+        const float3 here = scene.SampleLevel(filter, uv, 0).rgb;
+        const float red = scene.SampleLevel(filter, uv - apart, 0).r;
+        const float blue = scene.SampleLevel(filter, uv + apart, 0).b;
+        light += float3(red - here.r, 0.0, blue - here.b) * exposure;
+        light = max(light, 0.0);
+    }
     if (Tone.Spread > 0.0)
     {
         Texture2D<float4> bloom = ResourceDescriptorHeap[Tone.Bloom];
         light = lerp(light, bloom.SampleLevel(filter, uv, 0).rgb * exposure, Tone.Spread);
     }
+    const float narrowed = 1.0 + Tone.Vignette * Tone.Vignette * beyond;
+    light /= narrowed * narrowed;
+    if (Tone.Graded != 0)
+    {
+        light = Graded(light);
+    }
+    float3 shown = float3(0, 0, 0);
     if (Tone.Peak > 1.0)
     {
-        return float4(ToSRGB(FilmicToPeak(light, Tone.Peak)), 1);
+        shown = ToSRGB(FilmicToPeak(light, Tone.Peak));
     }
-    return float4(ToSRGB(FilmicACES(light)), 1);
+    else
+    {
+        shown = ToSRGB(FilmicACES(light));
+    }
+    if (Tone.Grain > 0.0)
+    {
+        shown = Grained(shown, input.Position.xy);
+    }
+    return float4(shown, 1);
 }

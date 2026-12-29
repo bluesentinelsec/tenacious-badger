@@ -196,6 +196,10 @@ typedef struct tb_renderer_quality
     float sharpening;
     /** Let the picture have the bloom it is given (tb_picture::bloom). */
     bool bloom;
+    /** Let it have the fringes of color it is given (tb_picture::chromatic_aberration). */
+    bool chromatic_aberration;
+    /** How much of the grain it is given it has (tb_picture::film_grain), from 0 to 1. */
+    float film_grain;
     /** The lights shaded a frame at most, from 1: the directional lights
      * first, then the nearest to the camera. */
     uint32_t max_lights;
@@ -263,6 +267,8 @@ typedef struct tb_renderer_quality
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
      .bloom = true,                                                                                \
+     .chromatic_aberration = true,                                                                 \
+     .film_grain = 1.0f,                                                                           \
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
      .reflection_steps = 24u,                                                                      \

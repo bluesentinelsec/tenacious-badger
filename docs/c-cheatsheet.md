@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3227 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3228 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -999,10 +999,11 @@ The sky behind a renderer's scene: a procedural sky of a gradient and a sun, com
 
 ### `badger/picture.h`
 
-The picture: what a lens does to a scene's light on its way to the screen, as the makers of a game want it to look.
+The picture: what a lens does to a scene's light on its way to the screen, as the makers of a game want it to look: bloom, the grading of its colors, a vignette, film grain and the fringes of a lens.
 
 - `void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *picture)`: Set how the scene is pictured, from the next frame until it is set again
 - `void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *picture)`: The picture as it was set, whatever of it the quality leaves out
+- `tb_picture tb_picture_mix(const tb_picture *from, const tb_picture *to, float share)`: A picture between two, each of its members in a line from one's to the other's
 
 ### `badger/skinning.h`
 

@@ -1,6 +1,7 @@
 /* The picture as it is seen, on D3D12, D3D11, OpenGL and the software renderer: bloom
  * leaves an even scene as it is, glows about what is brighter than white, by how much
- * and as widely as it is asked to, and is the quality's to turn off. */
+ * and as widely as it is asked to, and is the quality's to turn off; and a grade, a
+ * vignette, grain and fringes each change what they say and nothing else. */
 #include "badger/material.h"
 #include "badger/picture.h"
 #include "badger/renderer.h"
@@ -47,9 +48,11 @@ static void close_screen(screen *opened)
 
 static void ask(screen *opened, bool bloom)
 {
-    tb_renderer_set_quality(
-        opened->renderer,
-        &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16, .bloom = bloom});
+    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
+                                                                     .max_lights = 16,
+                                                                     .bloom = bloom,
+                                                                     .chromatic_aberration = true,
+                                                                     .film_grain = 1.0f});
 }
 
 static void open_screen(screen *opened)
@@ -87,9 +90,9 @@ static void open_screen(screen *opened)
     ask(opened, true);
 }
 
-/* Draw a frame of a gray, with a lamp of a brightness in the middle, a tenth of the
+/* Draw a frame of a gray, with a lamp of a brightness at a place, a tenth of the
  * picture's height, where that is over 0. The pixels are the renderer's until its next. */
-static const uint8_t *draw(screen *opened, float gray, float lamp)
+static const uint8_t *draw_lamp(screen *opened, float gray, float lamp, tb_vec3 at)
 {
     const tb_camera camera = tb_camera_orthographic(2.0f);
     const uint8_t *pixels = NULL;
@@ -106,8 +109,10 @@ static const uint8_t *draw(screen *opened, float gray, float lamp)
         tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
     if (lamp > 0.0f)
     {
-        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
-                                       tb_mat4_scaling((tb_vec3){0.1f, 0.1f, 1.0f}), material);
+        tb_renderer_draw_mesh_material(
+            opened->renderer, opened->quad,
+            tb_mat4_mul(tb_mat4_translation(at), tb_mat4_scaling((tb_vec3){0.1f, 0.1f, 1.0f})),
+            material);
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -116,6 +121,12 @@ static const uint8_t *draw(screen *opened, float gray, float lamp)
     TB_TEST_REQUIRE_UINT(height, ==, GOLDEN_HEIGHT);
     tb_material_destroy(opened->renderer, material);
     return pixels;
+}
+
+/* The same with the lamp in the middle. */
+static const uint8_t *draw(screen *opened, float gray, float lamp)
+{
+    return draw_lamp(opened, gray, lamp, (tb_vec3){0, 0, 0});
 }
 
 /* The green of a pixel so far right and down of the middle. */
@@ -173,6 +184,131 @@ static void bloom_glows_about_what_is_bright_case(void)
     close_screen(&opened);
 }
 
+/* Draw a gray through a picture, and keep a pixel's red, green and blue. */
+static void show_gray(screen *opened, float gray, const tb_picture *picture, bool corner,
+                      int color[3])
+{
+    const uint8_t *pixels = NULL;
+    const size_t at = corner ? 0u : ((GOLDEN_HEIGHT / 2u) * GOLDEN_WIDTH + GOLDEN_WIDTH / 2u) * 4u;
+
+    tb_renderer_set_picture(opened->renderer, picture);
+    pixels = draw(opened, gray, 0.0f);
+    for (size_t channel = 0; channel < 3; channel++)
+    {
+        color[channel] = pixels[at + 2u - channel]; /* captured as BGRA */
+    }
+}
+
+static void a_grade_changes_what_it_says_case(void)
+{
+    screen opened = {0};
+    int plain[3] = {0};
+    int shown[3] = {0};
+    int corner[3] = {0};
+
+    open_screen(&opened);
+    show_gray(&opened, 0.18f, NULL, false, plain);
+    show_gray(&opened, 0.18f, NULL, true, corner);
+    TB_TEST_EXPECT_INT(corner[1], ==, plain[1]);
+
+    show_gray(&opened, 0.18f, &(tb_picture){.temperature = 0.5f}, false, shown);
+    TB_TEST_CONTEXT("warm %d %d %d of %d", shown[0], shown[1], shown[2], plain[1]);
+    TB_TEST_EXPECT(shown[0] > plain[0] + 5 && shown[2] < plain[2] - 5);
+
+    /* Contrast leaves middle gray, and parts what is over it from what is under. */
+    show_gray(&opened, 0.18f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    TB_TEST_EXPECT(abs(shown[1] - plain[1]) <= 1);
+    show_gray(&opened, 0.05f, NULL, false, plain);
+    show_gray(&opened, 0.05f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    TB_TEST_CONTEXT("dark %d, was %d", shown[1], plain[1]);
+    TB_TEST_EXPECT_INT(shown[1], <, plain[1] - 5);
+    show_gray(&opened, 0.5f, NULL, false, plain);
+    show_gray(&opened, 0.5f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    TB_TEST_CONTEXT("light %d, was %d", shown[1], plain[1]);
+    TB_TEST_EXPECT_INT(shown[1], >, plain[1] + 5);
+
+    /* The dark takes the tint of the shadows, and the light hardly. */
+    const tb_picture blue = {.shadows = {0.0f, 0.0f, 0.5f}};
+    show_gray(&opened, 0.02f, NULL, false, plain);
+    show_gray(&opened, 0.02f, &blue, false, shown);
+    TB_TEST_EXPECT_INT(shown[1], ==, plain[1]);
+    TB_TEST_EXPECT_INT(shown[2], >, plain[2] + 5);
+    show_gray(&opened, 3.0f, NULL, false, plain);
+    show_gray(&opened, 3.0f, &blue, false, shown);
+    TB_TEST_EXPECT(abs(shown[2] - plain[2]) <= 3);
+
+    /* A vignette darkens a corner and not the middle. */
+    show_gray(&opened, 0.18f, NULL, false, plain);
+    show_gray(&opened, 0.18f, &(tb_picture){.vignette = 0.8f}, false, shown);
+    show_gray(&opened, 0.18f, &(tb_picture){.vignette = 0.8f}, true, corner);
+    TB_TEST_EXPECT(abs(shown[1] - plain[1]) <= 1);
+    TB_TEST_EXPECT_INT(corner[1], <, plain[1] - 20);
+    close_screen(&opened);
+}
+
+/* How far the greens of a picture are from a level: their average, and the average of
+ * their distances. */
+static void spread_of(const uint8_t *pixels, int level, double *mean, double *apart)
+{
+    *mean = 0.0;
+    *apart = 0.0;
+    for (size_t pixel = 0; pixel < (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT; pixel++)
+    {
+        const int away = (int)pixels[pixel * 4u + 1u] - level;
+        *mean += away;
+        *apart += abs(away);
+    }
+    *mean /= (double)GOLDEN_WIDTH * GOLDEN_HEIGHT;
+    *apart /= (double)GOLDEN_WIDTH * GOLDEN_HEIGHT;
+}
+
+static void grain_and_fringes_are_a_lenss_and_a_films_case(void)
+{
+    screen opened = {0};
+    int plain[3] = {0};
+    int first[3] = {0};
+    double mean = 0.0;
+    double apart = 0.0;
+    size_t moved = 0;
+    size_t red = 0;
+    const uint8_t *pixels = NULL;
+
+    open_screen(&opened);
+    /* Grain is about the color it is on, and new in the next frame. */
+    show_gray(&opened, 0.18f, NULL, false, plain);
+    tb_renderer_set_picture(opened.renderer, &(tb_picture){.film_grain = 1.0f});
+    pixels = draw(&opened, 0.18f, 0.0f);
+    spread_of(pixels, plain[1], &mean, &apart);
+    TB_TEST_CONTEXT("mean %.3f, apart %.3f", mean, apart);
+    TB_TEST_EXPECT(mean > -0.6 && mean < 0.6);
+    TB_TEST_EXPECT(apart > 4.0 && apart < 14.0);
+    for (size_t channel = 0; channel < 3; channel++)
+    {
+        first[channel] = pixels[channel * 40u + 1u];
+    }
+    pixels = draw(&opened, 0.18f, 0.0f);
+    for (size_t channel = 0; channel < 3; channel++)
+    {
+        moved += first[channel] != pixels[channel * 40u + 1u];
+    }
+    TB_TEST_EXPECT_UINT(moved, >, 0);
+
+    /* The fringes part red from blue at an edge away from the middle, and leave what has
+     * no edge. */
+    tb_renderer_set_picture(opened.renderer, &(tb_picture){.chromatic_aberration = 1.0f});
+    pixels = draw(&opened, 0.18f, 0.0f);
+    spread_of(pixels, plain[1], &mean, &apart);
+    TB_TEST_EXPECT(apart < 0.01);
+    pixels = draw_lamp(&opened, 0.0f, 1.0f, (tb_vec3){0.9f, 0.7f, 0.0f});
+    for (size_t pixel = 0; pixel < (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT; pixel++)
+    {
+        red += abs((int)pixels[pixel * 4u] - (int)pixels[pixel * 4u + 2u]) > 40;
+    }
+    TB_TEST_CONTEXT("%d pixels in color", (int)red);
+    TB_TEST_EXPECT_UINT(red, >, 4);
+    close_screen(&opened);
+}
+
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
@@ -198,4 +334,58 @@ TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_software)
 {
     tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     bloom_glows_about_what_is_bright_case();
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    a_grade_changes_what_it_says_case();
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    a_grade_changes_what_it_says_case();
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_grade_changes_what_it_says_case();
+}
+
+TB_TEST(picture_frame, a_grade_changes_what_it_says_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    a_grade_changes_what_it_says_case();
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    grain_and_fringes_are_a_lenss_and_a_films_case();
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    grain_and_fringes_are_a_lenss_and_a_films_case();
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    grain_and_fringes_are_a_lenss_and_a_films_case();
+}
+
+TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    grain_and_fringes_are_a_lenss_and_a_films_case();
 }

@@ -640,6 +640,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/frame_pacer_test.c
     render/resolution_pacer_test.c
     render/bloom_test.c
+    render/picture_test.c
     render/exposure_test.c
     render/hdr_output_test.c
     render/light_grid_test.c
