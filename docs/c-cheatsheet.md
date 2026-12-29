@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3240 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3250 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1026,6 +1026,21 @@ Particles: many small pictures that face the camera, which together are smoke, f
 - `void tb_particles_update(tb_particles *particles, float seconds)`: Move an effect on by a time
 - `void tb_particles_draw(tb_particles *particles, tb_renderer *renderer)`: Draw an effect's particles this frame
 - `const tb_particle *tb_particles_alive(const tb_particles *particles, size_t *count)`: The particles alive
+
+### `badger/decals.h`
+
+Decals: materials projected on what a scene is made of.
+
+- `tb_mat4 tb_decal_on(tb_vec3 position, tb_vec3 normal, float turn, tb_vec3 size)`: Where a decal is that lies on a surface
+- `void tb_renderer_draw_decal(tb_renderer *renderer, const tb_decal *decal)`: Draw a decal this frame, over those drawn before it
+- `tb_decals *tb_decals_create(size_t most, const tb_allocator *allocator)`: Make room for marks
+- `void tb_decals_destroy(tb_decals *decals)`: Destroy the marks
+- `void tb_decals_add(tb_decals *decals, const tb_decal *decal, float seconds)`: Add a mark
+- `void tb_decals_update(tb_decals *decals, float seconds)`: Let time pass for the marks
+- `void tb_decals_draw(const tb_decals *decals, tb_renderer *renderer)`: Draw the marks this frame, the oldest first
+- `void tb_decals_clear(tb_decals *decals)`: Take every mark away
+- `size_t tb_decals_count(const tb_decals *decals)`: How many marks there are
+- `tb_decal tb_decals_at(const tb_decals *decals, size_t index)`: One of the marks
 
 ### `badger/skinning.h`
 

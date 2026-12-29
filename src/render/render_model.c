@@ -177,6 +177,8 @@ static tb_material *tb_render_model_material(tb_renderer *renderer, tb_render_mo
     desc.double_sided = source->double_sided;
     desc.unlit = source->unlit;
     desc.name = source->name;
+    /* What moves would pass under the decals of the ground it is on. */
+    desc.no_decals = model->contents->skin_count > 0 || model->contents->clip_count > 0;
     if (options->material != NULL)
     {
         options->material(options->context, source, &desc);

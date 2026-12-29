@@ -2,7 +2,6 @@
  * dust that hangs in the yard's air. */
 #include "courtyard.h"
 
-#include "badger/bitmap.h"
 #include "badger/light.h"
 #include "badger/memory.h"
 #include "badger/particles.h"
@@ -40,31 +39,6 @@ struct courtyard_fire
     double seconds; /* the yard's time that the effects are at */
 };
 
-static tb_texture *fire_load(tb_host_context *context, const char *path)
-{
-    tb_bitmap *bitmap = NULL;
-    tb_bitmap *rgba = NULL;
-    tb_bitmap_info info = {0};
-    tb_bitmap_error error = {0};
-    tb_texture *texture = NULL;
-
-    if (tb_bitmap_load(tb_host_context_files(context), path, NULL, NULL, &bitmap, &error) !=
-        TB_BITMAP_OK)
-    {
-        tb_host_context_log(context, "%s", error.message);
-        return NULL;
-    }
-    rgba = tb_bitmap_convert(bitmap, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap_info_of(rgba, &info);
-    texture = tb_texture_create(
-        tb_host_context_renderer(context),
-        &(tb_texture_desc){.width = info.width, .height = info.height, .name = path},
-        tb_bitmap_const_pixels(rgba), info.size);
-    tb_bitmap_destroy(rgba);
-    tb_bitmap_destroy(bitmap);
-    return texture;
-}
-
 static void fire_advance(courtyard_fire *fire, float seconds)
 {
     for (float left = seconds; left > 0.0f; left -= FIRE_STEP)
@@ -86,8 +60,8 @@ courtyard_fire *courtyard_fire_create(tb_host_context *context)
     courtyard_fire *const fire = tb_calloc(1, sizeof(*fire));
 
     fire->renderer = tb_host_context_renderer(context);
-    fire->puffs = fire_load(context, "courtyard/smoke.png");
-    fire->bursts = fire_load(context, "courtyard/fire.png");
+    fire->puffs = courtyard_load_texture(context, "courtyard/smoke.png", TB_TEXTURE_COLOR);
+    fire->bursts = courtyard_load_texture(context, "courtyard/fire.png", TB_TEXTURE_COLOR);
     if (fire->puffs == NULL || fire->bursts == NULL)
     {
         courtyard_fire_destroy(fire);

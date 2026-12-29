@@ -229,6 +229,9 @@ typedef struct tb_material_desc
     float detail_normal_scale; /**< How strongly they bend the surface. */
     tb_vec2 detail_uv_scale;   /**< Multiplies the mesh's texture coordinates for them. */
     tb_vec2 detail_uv_offset;  /**< Added to those, after the scale. */
+    /** Decals (badger/decals.h) do not show on it: for what moves through a scene, which
+     * would pass under them. */
+    bool no_decals;
     /** Draw its base color alone, unlit, as #TB_MESH_FLAT draws a color:
      * screens, signs, and tests that read exact texels. */
     bool unlit;

@@ -12,6 +12,7 @@ const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT] = {
     &tb_soft_shader_SoftTest_DiscardPS,
     &tb_soft_shader_SoftTest_SamplePS,
     &tb_soft_shader_SoftTest_SampleLevelPS,
+    &tb_soft_shader_SoftTest_SampleGradPS,
     &tb_soft_shader_SoftTest_LoadPS,
     &tb_soft_shader_SoftTest_CubePS,
     &tb_soft_shader_SoftTest_StepsPS,

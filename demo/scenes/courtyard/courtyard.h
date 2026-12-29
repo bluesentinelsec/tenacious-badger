@@ -12,6 +12,7 @@
 
 #include "badger/gui.h"
 #include "badger/host.h"
+#include "badger/material.h"
 #include "badger/renderer.h"
 
 #include <stdbool.h>
@@ -54,6 +55,7 @@ typedef struct courtyard_options
     bool film;               /* pictured as by a film camera: bloom, grading, grain */
     bool mist;               /* on the ground, with the lights' beams in it */
     bool fire;               /* the brazier's flames, sparks and smoke, and dust in the air */
+    bool marks;              /* scorches, puddles, chips and footprints */
     bool hdr;                /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
     bool fair;        /* lanterns, visitors, hills and glass: many times the work */
@@ -107,6 +109,17 @@ void courtyard_world_place_lights(courtyard_world *world, double seconds,
 void courtyard_world_draw(const courtyard_world *world, double seconds,
                           const courtyard_options *options);
 
+/* Those who walk round the yard; how fast, in meters a second, so that their feet do not
+ * slide; and where one is at a time. */
+#define COURTYARD_WALKERS 4
+#define COURTYARD_WALK_SPEED 1.15f
+tb_vec3 courtyard_walker_place(int walker, double seconds);
+
+/* A texture of an image among the demo's files; NULL, having logged why, when it is
+ * missing. */
+tb_texture *courtyard_load_texture(tb_host_context *context, const char *path,
+                                   tb_texture_content content);
+
 /* ---------------------------------------------------------------------------
  * The fire.
  * ------------------------------------------------------------------------- */
@@ -126,6 +139,23 @@ void courtyard_fire_update(courtyard_fire *fire, double seconds, bool burning);
 
 /* Draw it, inside a frame. */
 void courtyard_fire_draw(courtyard_fire *fire);
+
+/* ---------------------------------------------------------------------------
+ * The marks.
+ * ------------------------------------------------------------------------- */
+
+typedef struct courtyard_marks courtyard_marks;
+
+/* Make what has marked the yard; NULL, having logged why, when a file of the demo's own is
+ * missing. */
+courtyard_marks *courtyard_marks_create(tb_host_context *context);
+void courtyard_marks_destroy(courtyard_marks *marks);
+
+/* Move the footprints on to a time: new ones are made, and old ones dry. */
+void courtyard_marks_update(courtyard_marks *marks, double seconds);
+
+/* Draw them, inside a frame. */
+void courtyard_marks_draw(const courtyard_marks *marks);
 
 /* ---------------------------------------------------------------------------
  * The panel.

@@ -41,6 +41,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
     TB_TEST_EXPECT_UINT(quality.occlusion_slices, ==, 2);
     TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 24);
     TB_TEST_EXPECT_UINT(quality.fog_slices, ==, 48);
+    TB_TEST_EXPECT_FLOAT(quality.decal_pixels, ==, 8.0f);
     TB_TEST_EXPECT(!quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
     tb_settings_destroy(settings);
 }

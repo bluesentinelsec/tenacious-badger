@@ -29,6 +29,7 @@ struct MaterialConstants
 #define FLAG_MIRRORED 2u
 #define FLAG_DETAILED 4u
 #define FLAG_BLENDED 8u
+#define FLAG_NO_DECALS 16u
 ConstantBuffer<MaterialConstants> Draw : register(b1);
 struct VertexIn
 {

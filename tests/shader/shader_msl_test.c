@@ -149,6 +149,53 @@ TB_TEST(shader_msl, a_biased_sample_is_not_one_of_a_level)
     }
 }
 
+/* Steps of the coordinates choose a level where the pixels' own would be wrong. */
+TB_TEST(shader_msl, a_sample_takes_steps_in_place_of_the_pixels_own)
+{
+    static const char text[] =
+        "struct Constants { uint Map; uint Filter; uint Sky; };\n"
+        "ConstantBuffer<Constants> Draw : register(b0);\n"
+        "struct In { float4 Position : SV_Position; float2 UV : TEXCOORD0; float3 Way : TEXCOORD1; "
+        "};\n"
+        "float4 MainPS(In input) : SV_Target\n"
+        "{\n"
+        "    Texture2D<float4> map = ResourceDescriptorHeap[Draw.Map];\n"
+        "    SamplerState filter = SamplerDescriptorHeap[Draw.Filter];\n"
+        "    return map.SampleGrad(filter, input.UV, float2(0.5, 0), float2(0, 0.25));\n"
+        "}\n"
+        "float4 CubePS(In input) : SV_Target\n"
+        "{\n"
+        "    TextureCube<float4> sky = ResourceDescriptorHeap[Draw.Sky];\n"
+        "    SamplerState filter = SamplerDescriptorHeap[Draw.Filter];\n"
+        "    return sky.SampleGrad(filter, input.Way, float3(0.5, 0, 0), float3(0, 0.25, 0));\n"
+        "}\n";
+    static const struct
+    {
+        const char *entry;
+        tb_shader_target target;
+        const char *wanted;
+    } cases[] = {{"MainPS", TB_SHADER_TARGET_MSL, "gradient2d("},
+                 {"MainPS", TB_SHADER_TARGET_GLSL, "textureGrad("},
+                 {"CubePS", TB_SHADER_TARGET_MSL, "gradientcube("},
+                 {"CubePS", TB_SHADER_TARGET_GLSL, "textureGrad("}};
+    const tb_shader_file file = {"/Engine/Private/Grad.hlsl", text, sizeof(text) - 1};
+
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
+    {
+        tb_arena *const arena = tb_arena_create(0);
+        tb_shader_compiled compiled = {0};
+        const tb_shader_compile_request request = {
+            .source = {.path = file.path, .files = &file, .file_count = 1},
+            .entry_point = cases[index].entry,
+            .stage = TB_SHADER_STAGE_PIXEL,
+            .target = cases[index].target};
+        TB_TEST_CONTEXT("%s, %s", cases[index].entry, cases[index].wanted);
+        TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
+        TB_TEST_EXPECT_UINT(find_code(&compiled, cases[index].wanted), !=, TB_TEXT_NOT_FOUND);
+        tb_arena_destroy(arena);
+    }
+}
+
 /* HLSL's index of a matrix is a row, and a matrix is made of its rows; the
  * native languages' are columns. */
 TB_TEST(shader_msl, an_index_of_a_matrix_is_its_row)

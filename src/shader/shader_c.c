@@ -784,9 +784,16 @@ static void sample(writer *w, const tb_shader_form_expression *expression, bool 
     const uint32_t *const at = operand_leaves(w, first, 2);
     const bool level = expression->method == TB_SHADER_METHOD_SAMPLE_LEVEL;
     const uint32_t axes = cube ? 3u : 2u;
-    uint32_t operands[6] = {operand_leaves(w, first, 0)[0], operand_leaves(w, first, 1)[0]};
+    uint32_t operands[8] = {operand_leaves(w, first, 0)[0], operand_leaves(w, first, 1)[0]};
 
     memcpy(&operands[2], at, axes * sizeof(uint32_t));
+    if (expression->method == TB_SHADER_METHOD_SAMPLE_GRAD)
+    {
+        memcpy(&operands[4], operand_leaves(w, first, 3), 2 * sizeof(uint32_t));
+        memcpy(&operands[6], operand_leaves(w, first, 4), 2 * sizeof(uint32_t));
+        tb_c_call4(&w->text, "tb_soft_sample_grad", operands, 8, values);
+        return;
+    }
     /* A level, or how many levels to add to the one the derivatives give. */
     operands[2u + axes] = expression->operand_count == 4 ? operand_leaves(w, first, 3)[0] : zero(w);
     tb_c_call4(&w->text, functions[cube][level], operands, 3u + axes, values);
@@ -807,6 +814,11 @@ static result resource_method(writer *w, const tb_shader_form_expression *expres
     const bool loads = method == TB_SHADER_METHOD_LOAD_BYTES || method == TB_SHADER_METHOD_LOAD2 ||
                        method == TB_SHADER_METHOD_LOAD3 || method == TB_SHADER_METHOD_LOAD4;
 
+    if (method == TB_SHADER_METHOD_SAMPLE_GRAD && flat && operands == 5)
+    {
+        sample(w, expression, false, given.leaves);
+        return given;
+    }
     if (samples && (flat || object == TB_SHADER_OBJECT_TEXTURE_CUBE))
     {
         sample(w, expression, !flat, given.leaves);

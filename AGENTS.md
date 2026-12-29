@@ -1208,6 +1208,8 @@ Tests and agents may run on the author's real devices.
 | Object (of a frame) | What a caller names draws by, a number kept from frame to frame, so that the renderer matches them with the last frame's |
 | Cascade | One of the parts of the sun's shadow map, each covering a farther and deeper slice of the view |
 | Particle | One of many small pictures that face the camera and together are smoke, fire or dust; an effect gives birth to them, moves them and lets them die (`badger/particles.h`) |
+| Decal | A material projected on the surfaces in a box, before they are lit: a bullet hole, a stain, a sign (`badger/decals.h`) |
+| Mark | A decal that a program keeps for a time, which fades and makes room for newer ones |
 | Fog cell | One of the cells the view is cut in to light fog: so many right, down and away from the camera, each lit once a frame |
 | Shadow tile | A square of the texture that point and spot lights' shadow maps share: one for a spot, six for a point light, drawn again only when what it shows has changed |
 | Upscaler | What makes a frame of the output's size from one drawn smaller and those before it: the renderer's own, or a `tb_upscaler` it is given |

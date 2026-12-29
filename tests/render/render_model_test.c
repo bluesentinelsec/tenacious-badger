@@ -55,6 +55,7 @@ typedef struct heard
 {
     size_t count;
     char last[64];
+    bool no_decals;
 } heard;
 
 /* Note each material, and make it matte. */
@@ -64,6 +65,7 @@ static void hear_material(void *context, const tb_model_material *source, tb_mat
 
     notes->count++;
     (void)tb_fmt_buffer(notes->last, sizeof(notes->last), "%s", source->name);
+    notes->no_decals = desc->no_decals;
     desc->roughness = 1.0f;
 }
 
@@ -87,6 +89,45 @@ TB_TEST(render_model, a_caller_changes_each_material)
     /* A borrowed model outlives what was made of it. */
     TB_TEST_EXPECT_UINT(tb_model_contents_of(source)->clip_count, ==, 1);
     tb_model_destroy(source);
+    close_screen(&opened);
+}
+
+/* What has a skin or clips moves, and wears no decals; what has neither does. */
+TB_TEST(render_model, only_what_stands_still_takes_decals)
+{
+    /* A triangle, its corners in the file itself. */
+    static const char still[] =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{"
+        "\"mesh\":0}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],"
+        "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+        "\"bufferViews\":[{\"buffer\":0,\"byteLength\":36}],\"buffers\":[{\"byteLength\":36,"
+        "\"uri\":"
+        "\"data:application/octet-stream;base64,"
+        "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA\"}]}";
+    screen opened = {0};
+    tb_model *sources[2] = {0};
+
+    open_screen(&opened);
+    sources[0] = render_model_sample();
+    TB_TEST_REQUIRE_UINT(
+        tb_model_decode(still, sizeof(still) - 1u, NULL, NULL, NULL, &sources[1], NULL), ==,
+        TB_MODEL_OK);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(sources); index++)
+    {
+        tb_render_model *model = NULL;
+        heard notes = {0};
+        const tb_render_model_options options = {.material = hear_material, .context = &notes};
+
+        TB_TEST_CONTEXT("model %d", (int)index);
+        TB_TEST_REQUIRE_UINT(
+            tb_render_model_create(opened.renderer, sources[index], &options, &model, NULL), ==,
+            TB_MODEL_OK);
+        TB_TEST_REQUIRE_UINT(notes.count, >=, 1);
+        TB_TEST_EXPECT(notes.no_decals == (index == 0));
+        tb_render_model_destroy(opened.renderer, model);
+        tb_model_destroy(sources[index]);
+    }
     close_screen(&opened);
 }
 

@@ -141,6 +141,10 @@ tb_lanes4 tb_soft_sample(const tb_soft_resource *texture, const tb_soft_resource
                          tb_lanes u, tb_lanes v, tb_lanes bias);
 tb_lanes4 tb_soft_sample_level(const tb_soft_resource *texture, const tb_soft_resource *sampler,
                                tb_lanes u, tb_lanes v, tb_lanes level);
+/* At the level that steps of the coordinates from pixel to pixel give: across, then down. */
+tb_lanes4 tb_soft_sample_grad(const tb_soft_resource *texture, const tb_soft_resource *sampler,
+                              tb_lanes u, tb_lanes v, tb_lanes across_u, tb_lanes across_v,
+                              tb_lanes down_u, tb_lanes down_v);
 /* As those, of a cube, by a direction of any length. */
 tb_lanes4 tb_soft_sample_cube(const tb_soft_resource *texture, const tb_soft_resource *sampler,
                               tb_lanes x, tb_lanes y, tb_lanes z, tb_lanes bias);
