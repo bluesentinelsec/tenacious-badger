@@ -96,7 +96,7 @@ static void options_build_graphics(gui_options *options, tb_widget form,
                                    const tb_engine_settings *engine)
 {
     tb_gui *const gui = form.gui;
-    static const char *const smoothing[] = {"off", "fxaa", "taa"};
+    static const char *const smoothing[] = {"off", "taa"};
     const tb_gui_value nothing = tb_gui_text(TB_TEXT(""));
     const tb_gui_value ninety = tb_gui_float(90.0f);
     const tb_gui_value none = tb_gui_int(0);

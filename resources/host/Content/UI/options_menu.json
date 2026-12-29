@@ -685,7 +685,7 @@
                   {
                     "kind": "combobox",
                     "name": "anti_aliasing",
-                    "properties": {"variable": "anti_aliasing", "values": "Off\nFXAA\nTAA", "width": 18},
+                    "properties": {"variable": "anti_aliasing", "values": "Off\nTAA", "width": 18},
                     "grid": {"row": 9, "column": 1, "sticky": ["w"], "pady": [6, 6]}
                   },
                   {

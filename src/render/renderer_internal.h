@@ -612,6 +612,9 @@ struct tb_renderer
     tb_rhi_pipeline lighting_pipeline;            /* with bindless resources */
     tb_rhi_pipeline lighting_unshadowed_pipeline; /* of a frame with no shadow map */
     tb_output_pipelines output;                   /* with bindless resources */
+    tb_rhi_pipeline brightness_pipeline;          /* made when a brightness is first asked for */
+    bool brightness_refused;                      /* it could not be, on this device */
+    bool finishing;                               /* this frame ends with a pass of its own */
     tb_light_slot *lights;                        /* the scene's, by slot */
     size_t light_slots;                           /* in use or freed */
     size_t light_capacity;
@@ -1310,6 +1313,8 @@ void tb_renderer_reflection_destroy(tb_renderer *renderer);
 /* Whether the frame has them: the quality asks for them, and no rays trace
  * reflections. Valid once the frame's rays are prepared. */
 bool tb_renderer_reflects_screen(const tb_renderer *renderer);
+/* The same of what is seen through, whose shader follows its own. */
+bool tb_renderer_seen_through_reflects(const tb_renderer *renderer);
 
 /* Add their passes, after the lighting pass, to a recording of all but what they
  * find. */
@@ -1839,12 +1844,12 @@ void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_record
 void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *recording,
                              tb_render_graph_texture source, tb_render_graph_texture image);
 
-/* The pass that writes HDR10, as it is recorded. */
-typedef struct tb_hdr_recording
+/* The last pass of a frame, which writes what was drawn as it is shown. */
+typedef struct tb_finish_recording
 {
     tb_renderer *renderer;
     tb_render_graph_texture source;
-} tb_hdr_recording;
+} tb_finish_recording;
 
 /* The pipelines and the format that draw into what the frame shows. */
 const tb_output_pipelines *tb_renderer_output(const tb_renderer *renderer);
@@ -1871,8 +1876,22 @@ void tb_renderer_hdr_refuse(tb_renderer *renderer, const char *why);
  * may show it turns it on again. */
 void tb_renderer_hdr_stop(tb_renderer *renderer);
 /* Add the pass that writes `source`, drawn in TB_RENDERER_HDR_FORMAT, as HDR10. */
-void tb_renderer_hdr_record(tb_renderer *renderer, tb_hdr_recording *recording,
+void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recording,
                             tb_render_graph_texture source, tb_render_graph_texture output);
+/* The power of what is shown that is the player's brightness: 1 as the game was made. */
+float tb_renderer_brightness_power(const tb_renderer *renderer);
+/* Whether a frame in standard range has a last pass for it, whose pipeline is made the
+ * first time. */
+bool tb_renderer_brightens(tb_renderer *renderer);
+/* Its pipeline gone, with the GPU idle and the device alive. */
+void tb_renderer_brightness_stop(tb_renderer *renderer);
+/* Add the pass that writes `source` brightened into `output`, both of the swap chain's
+ * format. */
+void tb_renderer_brightness_record(tb_renderer *renderer, tb_finish_recording *recording,
+                                   tb_render_graph_texture source, tb_render_graph_texture output);
+/* Add whichever pass ends the frame: HDR10's, or the brightness's. */
+void tb_renderer_finish_record(tb_renderer *renderer, tb_finish_recording *recording,
+                               tb_render_graph_texture source, tb_render_graph_texture output);
 /* HDR10's pixels as BGRA in sRGB, in place, whose white is `white` nits: what is
  * brighter is white. */
 void tb_hdr_to_standard(uint8_t *pixels, size_t count, float white);
@@ -1889,7 +1908,7 @@ typedef struct tb_generation_recording
     tb_upscale_recording scene_upscale;
     tb_upscale_recording opacity_upscale;
     tb_render_graph_texture target_opacity;
-    tb_hdr_recording encode; /* of the scene, as the swap chain has it */
+    tb_finish_recording finish; /* of the scene, as the swap chain has it */
     const tb_temporal_recording *temporal;
 } tb_generation_recording;
 

@@ -345,6 +345,112 @@ static void a_lamp_lights_them_case(void)
     close_screen(&opened);
 }
 
+/* The columns of a row of particles that are lit, where a part of them is drawn. */
+static size_t lit_columns(screen *opened, tb_particles *particles, float share,
+                          bool lit[GOLDEN_WIDTH])
+{
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    tb_camera cameras[2];
+    const uint8_t *pixels = NULL;
+    size_t count = 0;
+
+    make_cameras(cameras);
+    quality.temporal_aa = false;
+    quality.bloom = false;
+    quality.particle_share = share;
+    tb_renderer_set_quality(opened->renderer, &quality);
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &cameras[0], (tb_vec4){0, 0, 0, 1}));
+    tb_particles_draw(particles, opened->renderer);
+    pixels = finish(opened);
+    for (size_t column = 0; column < GOLDEN_WIDTH; column++)
+    {
+        lit[column] = pixels[(GOLDEN_HEIGHT / 2u * GOLDEN_WIDTH + column) * 4u + 1u] > 20;
+        count += lit[column] ? 1u : 0u;
+    }
+    return count;
+}
+
+/* The quality's part of an effect is drawn: fewer for less, each of them one that a larger
+ * part has too, and as many live whatever is drawn. */
+static void a_part_of_them_is_drawn_case(void)
+{
+    const tb_particle_effect effect = {.most = 24u,
+                                       .life_least = 100.0f,
+                                       .life_most = 100.0f,
+                                       .size_least = 0.03f,
+                                       .size_most = 0.03f,
+                                       .grows = 1.0f,
+                                       .box = {VIEW * 0.45f, 0, 0},
+                                       .colors = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}},
+                                       .look = {.columns = 1, .rows = 1}};
+    static const float shares[] = {1.0f, 0.65f, 0.35f};
+    bool lit[3][GOLDEN_WIDTH] = {{0}};
+    size_t counts[3] = {0};
+    size_t alive = 0;
+    screen opened = {0};
+
+    open_screen(&opened);
+    tb_particles *const particles = tb_particles_create(&effect, NULL);
+    TB_TEST_REQUIRE_UINT(tb_particles_burst(particles, 24u), ==, 24u);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(shares); index++)
+    {
+        counts[index] = lit_columns(&opened, particles, shares[index], lit[index]);
+    }
+    TB_TEST_CONTEXT("lit %d, %d, %d", (int)counts[0], (int)counts[1], (int)counts[2]);
+    TB_TEST_EXPECT(counts[0] > counts[1] && counts[1] > counts[2] && counts[2] > 0);
+    for (size_t column = 0; column < GOLDEN_WIDTH; column++)
+    {
+        TB_TEST_EXPECT(lit[0][column] || !lit[1][column]);
+        TB_TEST_EXPECT(lit[1][column] || !lit[2][column]);
+    }
+    (void)tb_particles_alive(particles, &alive);
+    TB_TEST_EXPECT_UINT(alive, ==, 24u);
+    tb_particles_destroy(particles);
+    close_screen(&opened);
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    a_part_of_them_is_drawn_case();
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    a_part_of_them_is_drawn_case();
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    a_part_of_them_is_drawn_case();
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_vulkan)
+{
+    tb_test_backend = TB_RHI_BACKEND_VULKAN;
+    golden_skip_without_backend(tb_test_backend);
+    a_part_of_them_is_drawn_case();
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    golden_skip_without_backend(tb_test_backend);
+    a_part_of_them_is_drawn_case();
+}
+
+TB_TEST(particles_frame, a_part_of_them_is_drawn_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    a_part_of_them_is_drawn_case();
+}
+
 TB_TEST(particles_frame, they_cover_and_add_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;

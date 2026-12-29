@@ -276,10 +276,10 @@ Games add their own, such as difficulty.
 | `display.fullscreen_height` | integer, 0 to 16384 | `0`, the display's own | [the window](windows.md) |
 | `display.aspect_ratio` | `auto`, `16_9`, `16_10`, `21_9`, `32_9`, `4_3` | `auto`, the display's own | [the display policy](display.md#the-players-aspect-ratio), through `tb_viewport_aspect_ratio_from_settings()` |
 | `display.refresh_rate` | integer, 0 to 1000 | `0`, the display's own | [the window](windows.md) |
-| `display.vsync` | `off`, `on`, `adaptive` | `on` | the renderer, to come |
+| `display.vsync` | `off`, `on`, `adaptive` | `on` | the renderer: whether a frame waits for the display (`tb_renderer_set_vsync()`); `adaptive` waits as `on` does |
 | `display.frame_limit` | integer, 0 to 1000 | `0`, no limit | [the game loop](game-loop.md) |
 | `display.background_frame_limit` | integer, 0 to 1000 | `30` | [the game loop](game-loop.md) |
-| `display.brightness` | number, 0.5 to 2 | `1.0` | the renderer, to come |
+| `display.brightness` | number, 0.5 to 2 | `1.0`, as the game was made | [the renderer](renderer.md#brightness): of the scene and the interface alike |
 | `display.hdr` | boolean | `false` | [the renderer](renderer.md#high-dynamic-range), where the display is in its HDR mode |
 | `display.hdr_white` | number, 0 to 1000 | `0`, the system's | [the renderer](renderer.md#high-dynamic-range): the nits of the interface's white |
 | `display.hdr_peak` | number, 0 to 10000 | `0`, the display's | [the renderer](renderer.md#high-dynamic-range): the nits of the brightest highlight |
@@ -287,7 +287,7 @@ Games add their own, such as difficulty.
 | `display.design_height` | integer, 0 to 16384 | `1080` | [the display policy](display.md) |
 | `display.stretch_aspect` | `keep`, `keep_width`, `keep_height`, `expand`, `ignore` | `expand` | [the display policy](display.md#aspects) |
 | `display.stretch_scale_mode` | `fractional`, `integer` | `fractional` | [the display policy](display.md#scale-modes) |
-| `display.stretch_render_mode` | `canvas`, `viewport` | `canvas` | [the display policy](display.md#render-modes): `viewport` is drawn as `canvas` until it comes |
+| `display.stretch_render_mode` | `canvas`, `viewport` | `canvas` | [the display policy](display.md#render-modes), and [the renderer](renderer.md#the-viewport-render-mode) |
 | `display.stretch_scale` | number, 0.25 to 8 | `1.0` | [the display policy](display.md) |
 | `display.bar_color` | text, `#rrggbb` | `"#000000"` | [the renderer's bars](display.md); any other text is black |
 
@@ -326,21 +326,21 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.ray_traced_reflections` | boolean | `true` | the renderer: in `hybrid`, whether rays trace reflections |
 | `graphics.ray_traced_bounce` | boolean | `true` | the renderer: in `hybrid`, whether rays trace the light that bounces between surfaces |
 | `graphics.ray_spacing` | 1 or 2 | `1` | [the renderer](renderer.md#shared-rays): the pixels a side that share a ray of bounced light and of the lesser lights' shadows |
-| `graphics.anti_aliasing` | `off`, `fxaa`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): `taa`; `fxaa` is not yet, and is off |
-| `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.anti_aliasing` | `off`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): how edges are smoothed when nothing upscales |
+| `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how large a texture made from then on may be, so a scene shows a change once it is loaded again |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Levels of detail](renderer.md#levels-of-detail): how far away models keep their detail |
 | `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | How finely [depth of field](renderer.md#depth-of-field) is drawn |
 | `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine shadows are, how far the sun's reach, and how many other lights cast them |
 | `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low`, and [of what is on the screen](renderer.md#reflections-of-the-screen), finer at each level |
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
 | `graphics.directional_occlusion_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#ambient-occlusion): ambient occlusion unless `low`, with less noise at each level |
-| `graphics.particle_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.particle_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Particles](renderer.md#particles): how many of an effect's are drawn |
 | `graphics.decal_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Decals](renderer.md#decals): how small one is still drawn |
-| `graphics.water_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.water_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#reflections-of-the-screen): how finely water, glass and what else is seen through reflect what is on the screen |
 | `graphics.volumetric_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Fog](renderer.md#fog): whether lights show in it as beams, and how finely |
 | `graphics.shadows` | boolean | `true` | [the renderer](renderer.md#quality-and-profiles): whether lights cast shadows |
 | `graphics.anisotropic_filtering` | `off`, `2x`, `4x`, `8x`, `16x` | `8x` | the renderer's materials (`tb_engine_settings_anisotropy()`) |
-| `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | the renderer, to come |
+| `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | a first-person camera, through `tb_first_person_vertical_fov()`: the degrees across a 16 by 9 view |
 | `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `medium` | [Motion blur](renderer.md#motion-blur): how finely what moves blurs, where a game has it blur |
 | `graphics.depth_of_field` | boolean | `true` | [Depth of field](renderer.md#depth-of-field), where a game has a lens out of focus |
 | `graphics.bloom` | boolean | `true` | [the renderer](renderer.md#bloom): whether a scene may have the bloom its game gives it |

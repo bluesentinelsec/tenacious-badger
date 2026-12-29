@@ -20,11 +20,22 @@ typedef struct tb_reflection_indices
     uint32_t unused[2];
 } tb_reflection_indices;
 
-bool tb_renderer_reflects_screen(const tb_renderer *renderer)
+/* Whether reflections are found on the screen, rather than traced or not at all. */
+static bool tb_reflections_are_of_the_screen(const tb_renderer *renderer)
 {
     return renderer->deferred && renderer->quality.reflections &&
-           renderer->quality.reflection_steps > 0 &&
            (renderer->rays.effects & (1u << TB_RAY_REFLECTIONS)) == 0;
+}
+
+bool tb_renderer_reflects_screen(const tb_renderer *renderer)
+{
+    return tb_reflections_are_of_the_screen(renderer) && renderer->quality.reflection_steps > 0;
+}
+
+bool tb_renderer_seen_through_reflects(const tb_renderer *renderer)
+{
+    return tb_reflections_are_of_the_screen(renderer) && renderer->quality.seen_through_steps > 0 &&
+           renderer->glossy_count > 0;
 }
 
 static uint32_t tb_reflection_index(const tb_render_graph_pass_context *pass,

@@ -755,6 +755,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_renderer_upscaler_stop(renderer);
     tb_renderer_latency_stop(renderer);
     tb_renderer_hdr_stop(renderer);
+    tb_renderer_brightness_stop(renderer);
     /* Flip-model swap chains require exclusive ownership of their window.
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
@@ -1104,6 +1105,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         }
         tb_rhi_buffer_destroy(renderer->device, renderer->capture);
         tb_renderer_hdr_stop(renderer);
+        tb_renderer_brightness_stop(renderer);
         tb_renderer_output_pipelines_destroy(renderer, &renderer->output);
         tb_rhi_pipeline_destroy(renderer->device, renderer->mesh_pipeline);
         tb_rhi_pipeline_destroy(renderer->device, renderer->line_pipeline);
@@ -1926,12 +1928,6 @@ static void tb_renderer_draw_faces(const tb_render_graph_pass_context *pass,
     tb_rhi_cmd_draw_indexed(pass->list, part.index_count, 1, part.first_index, 0, 0);
 }
 
-/* Whether what is seen through shows reflections of the screen this frame. */
-static bool tb_renderer_seen_through_reflects(const tb_renderer *renderer)
-{
-    return renderer->glossy_count > 0 && tb_renderer_reflects_screen(renderer);
-}
-
 /* Whether what is seen through reads the scene behind it: for the light it lets through,
  * for what it reflects, or for how near it is. */
 static bool tb_renderer_reads_behind(const tb_renderer *renderer)
@@ -1963,7 +1959,7 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         shared.cone = recording->rays.cone;
     }
     shared.scene[3] =
-        tb_renderer_seen_through_reflects(renderer) ? renderer->quality.reflection_steps : 0u;
+        tb_renderer_seen_through_reflects(renderer) ? renderer->quality.seen_through_steps : 0u;
     if (recording->shadows.side != 0)
     {
         shared.shadows = tb_renderer_graph_index(pass, recording->shadows.map);
@@ -2493,7 +2489,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_renderer_capturing capturing = {0};
     tb_canvas_recording canvas = {0};
     tb_generation_recording generation = {0};
-    tb_hdr_recording encode = {0};
+    tb_finish_recording finish = {0};
     tb_render_graph_texture chain = {0};
     tb_render_graph_texture image = {0};
     tb_render_graph_texture scene = {0};
@@ -2513,14 +2509,15 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         tb_render_graph_import_texture(renderer->graph, tb_rhi_swap_chain_current(renderer->chain),
                                        TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT, "back buffer");
     image = chain;
-    if (renderer->hdr.on)
+    renderer->finishing = renderer->hdr.on || tb_renderer_brightens(renderer);
+    if (renderer->finishing)
     {
-        image =
-            tb_render_graph_create_texture(renderer->graph,
-                                           &(tb_rhi_texture_desc){.format = TB_RENDERER_HDR_FORMAT,
-                                                                  .width = renderer->width,
-                                                                  .height = renderer->height},
-                                           "output past white");
+        image = tb_render_graph_create_texture(
+            renderer->graph,
+            &(tb_rhi_texture_desc){.format = tb_renderer_output_format(renderer),
+                                   .width = renderer->width,
+                                   .height = renderer->height},
+            "output to finish");
     }
     tb_renderer_skinning_record(renderer, &recording.skinning);
     recording.shadows.skinned.vertices = recording.skinning.vertices;
@@ -2547,9 +2544,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     }
     tb_renderer_canvas_record(renderer, &canvas, TB_CANVAS_TARGET_FRAME, image, renderer->width,
                               renderer->height);
-    if (renderer->hdr.on)
+    if (renderer->finishing)
     {
-        tb_renderer_hdr_record(renderer, &encode, image, chain);
+        tb_renderer_finish_record(renderer, &finish, image, chain);
     }
     if (generating)
     {

@@ -194,6 +194,17 @@ typedef struct tb_renderer_quality
      * temporal anti-aliasing or an upscaler softened, and nothing that
      * neither drew. */
     float sharpening;
+    /** How bright all that is shown is, the interface with the scene, from 0.5 to 2: 1, and
+     * 0, as the game was made. Black and white stay as they are, and what is between them is
+     * raised to a power. */
+    float brightness;
+    /** The most texels a side of a texture made from then on with mipmaps (tb_texture_create()):
+     * a larger one is halved until it is not, which takes less memory; 0 for any size. Light
+     * and cubes are left as they are. */
+    uint32_t texture_side;
+    /** The part of an effect's particles that are drawn (tb_particles_draw()), over 0 and up
+     * to 1; 0 is 1. What an effect does stays the same. */
+    float particle_share;
     /** Let the picture have the bloom it is given (tb_picture::bloom). */
     bool bloom;
     /** How finely the depth of field it is given (tb_picture::aperture) is drawn: the
@@ -219,6 +230,9 @@ typedef struct tb_renderer_quality
      * What is out of view is not reflected. Where rays trace reflections
      * (`ray_reflections`), they take its place. */
     uint32_t reflection_steps;
+    /** What light goes through, as water and glass, reflects what is on the screen too, as
+     * `reflection_steps` has solid surfaces do, and with the same most; 0 for the sky alone. */
+    uint32_t seen_through_steps;
     /** Lights and their shadows show in fog (badger/fog.h), as beams: the
      * slices the fog is cut in away from the camera, each twice as many cells high; 0
      * for fog that the sky and the sun light evenly; at most
@@ -309,6 +323,8 @@ typedef struct tb_renderer_quality
     {.render_scale = 1.0f,                                                                         \
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
+     .brightness = 1.0f,                                                                           \
+     .particle_share = 1.0f,                                                                       \
      .bloom = true,                                                                                \
      .depth_of_field_samples = 48u,                                                                \
      .motion_blur_samples = 12u,                                                                   \
@@ -317,6 +333,7 @@ typedef struct tb_renderer_quality
      .max_lights = 256u,                                                                           \
      .reflections = true,                                                                          \
      .reflection_steps = 24u,                                                                      \
+     .seen_through_steps = 24u,                                                                    \
      .fog_slices = 48u,                                                                            \
      .decal_pixels = 8.0f,                                                                         \
      .mesh_error = 1.0f,                                                                           \

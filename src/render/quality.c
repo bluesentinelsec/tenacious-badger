@@ -23,7 +23,6 @@ enum
 enum
 {
     TB_QUALITY_ANTI_ALIASING_OFF,
-    TB_QUALITY_ANTI_ALIASING_FXAA,
     TB_QUALITY_ANTI_ALIASING_TAA
 };
 
@@ -55,6 +54,12 @@ static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
 /* The places a ray of the screen's reflections looks, at each level of
  * `graphics.reflection_quality`. */
 static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u, 24u, 48u};
+/* The same of what is seen through, at each level of `graphics.water_quality`. */
+static const uint32_t tb_quality_seen_through_steps[TB_QUALITY_LEVELS] = {0u, 12u, 24u, 48u};
+/* The part of an effect's particles drawn at each level of `graphics.particle_quality`, and
+ * the most texels a side of a texture at each of `graphics.texture_quality`; 0 for any. */
+static const float tb_quality_particle_shares[TB_QUALITY_LEVELS] = {0.35f, 0.65f, 1.0f, 1.0f};
+static const uint32_t tb_quality_texture_sides[TB_QUALITY_LEVELS] = {512u, 1024u, 4096u, 0u};
 /* The least a decal is seen at, at each level of `graphics.decal_quality`; and the slices
  * the fog is cut in, at each level of `graphics.volumetric_quality`. */
 static const float tb_quality_decal_pixels[TB_QUALITY_LEVELS] = {32.0f, 16.0f, 8.0f, 3.0f};
@@ -161,6 +166,9 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
                                                                        : capabilities->max_lights;
     quality.reflections = quality.reflections && capabilities->reflections;
     quality.reflection_steps = quality.reflections ? quality.reflection_steps : 0u;
+    quality.seen_through_steps = quality.reflections ? quality.seen_through_steps : 0u;
+    quality.brightness = quality.brightness > 0.0f ? quality.brightness : 1.0f;
+    quality.particle_share = quality.particle_share > 0.0f ? quality.particle_share : 1.0f;
     quality.shadow_size = capabilities->shadows ? quality.shadow_size : 0u;
     quality.light_shadows = capabilities->shadows ? quality.light_shadows : 0u;
     /* The low profile's devices could draw it, and not in time. */
@@ -225,6 +233,14 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "shadows of lights in a texture of a power of two, from 1024 to 8192");
     TB_ASSERT_MSG(quality->reflection_steps <= TB_RENDERER_MAX_REFLECTION_STEPS,
                   "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps");
+    TB_ASSERT_MSG(quality->seen_through_steps <= TB_RENDERER_MAX_REFLECTION_STEPS,
+                  "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps in what is "
+                  "seen through");
+    TB_ASSERT_MSG(quality->brightness <= 0.0f ||
+                      (quality->brightness >= 0.5f && quality->brightness <= 2.0f),
+                  "a brightness from 0.5 to 2, or 0");
+    TB_ASSERT_MSG(quality->particle_share >= 0.0f && quality->particle_share <= 1.0f,
+                  "a part of the particles, from 0 to 1");
     TB_ASSERT_MSG(quality->fog_slices <= TB_RENDERER_MAX_FOG_SLICES,
                   "fog of at most TB_RENDERER_MAX_FOG_SLICES slices");
     TB_ASSERT_MSG(quality->decal_pixels >= 0.0f, "decals of 0 pixels or more");
@@ -343,6 +359,9 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t shading = 0;
     size_t decals = 0;
     size_t geometry = 0;
+    size_t textures = 0;
+    size_t particles = 0;
+    size_t water = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
     bool taa = false;
@@ -359,6 +378,9 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     geometry = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_GEOMETRY]);
     volumetrics = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_VOLUMETRICS]);
     shading = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADING]);
+    textures = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_TEXTURES]);
+    particles = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_PARTICLES]);
+    water = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_WATER]);
     blur = tb_setting_choice(engine->graphics.motion_blur);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
@@ -373,6 +395,19 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
      * own, and the engine's stands in for one that cannot run. */
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
+    quality->brightness = (float)tb_setting_number(engine->display.brightness);
+    if (textures < TB_QUALITY_LEVELS)
+    {
+        quality->texture_side = tb_quality_texture_sides[textures];
+    }
+    if (particles < TB_QUALITY_LEVELS)
+    {
+        quality->particle_share = tb_quality_particle_shares[particles];
+    }
+    if (water < TB_QUALITY_LEVELS)
+    {
+        quality->seen_through_steps = tb_quality_seen_through_steps[water];
+    }
     quality->bloom = tb_setting_boolean(engine->graphics.bloom);
     if (shading < TB_QUALITY_LEVELS)
     {

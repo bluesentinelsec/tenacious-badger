@@ -1783,3 +1783,14 @@ for a program that runs the host itself. `tb_process_is_discarded()` says whethe
 program writes is lost, as when it is started from a desktop.
 
 `--navigate` given with `--demo` no longer loses its first action while the scene loads.
+
+Every graphics setting of a game's options does what it says. `display.brightness` is of all
+that is shown, on every backend and in high dynamic range ([brightness](renderer.md#brightness));
+`graphics.texture_quality` is the most texels a side of the textures made from then on;
+`graphics.particle_quality` is the part of an effect's particles that are drawn; and
+`graphics.water_quality` is how finely water and glass reflect the screen. They are the members
+`brightness`, `texture_side`, `particle_share` and `seen_through_steps` of `tb_renderer_quality`.
+A quality written out without `TB_RENDERER_QUALITY_INIT` has no reflections in what is seen
+through until it sets `seen_through_steps`, which was `reflection_steps` before.
+
+`graphics.anti_aliasing` no longer has `fxaa`, which did nothing: it is `off` or `taa`.

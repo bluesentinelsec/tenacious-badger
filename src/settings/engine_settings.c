@@ -99,7 +99,7 @@ static const char *const tb_engine_frame_generation[] = {"off", "2x", "3x",  "4x
                                                          "5x",  "6x", "auto"};
 static const char *const tb_engine_low_latency[] = {"off", "on", "boost"};
 static const char *const tb_engine_lighting[] = {"raster", "hybrid", "path_tracing"};
-static const char *const tb_engine_anti_aliasing[] = {"off", "fxaa", "taa"};
+static const char *const tb_engine_anti_aliasing[] = {"off", "taa"};
 static const char *const tb_engine_quality[] = {"low", "medium", "high", "ultra"};
 static const char *const tb_engine_anisotropy[] = {"off", "2x", "4x", "8x", "16x"};
 static const char *const tb_engine_aspect_ratios[] = {"auto", "16_9", "16_10",
@@ -155,7 +155,7 @@ enum
     TB_ENGINE_FRAME_GENERATION_OFF = 0,
     TB_ENGINE_LOW_LATENCY_ON = 1,
     TB_ENGINE_LIGHTING_RASTER = 0,
-    TB_ENGINE_ANTI_ALIASING_TAA = 2,
+    TB_ENGINE_ANTI_ALIASING_TAA = 1,
     TB_ENGINE_QUALITY_HIGH = 2,
     TB_ENGINE_ANISOTROPY_8X = 3,
     TB_ENGINE_UPSCALER_MODE_QUALITY = 1,

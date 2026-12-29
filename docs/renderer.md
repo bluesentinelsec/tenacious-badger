@@ -882,6 +882,10 @@ and color through their lives. `TB_PARTICLE_SMOKE_INIT`, `TB_PARTICLE_FIRE_INIT`
 them is there to change. It runs on the CPU, needs no renderer until it is drawn, and gives
 the same particles for the same seed and updates.
 
+`tb_particles_draw()` draws the part of them that `tb_renderer_quality::particle_share` says,
+which `graphics.particle_quality` sets. As many live and move whatever it is, and each is
+drawn or not for all its life, so none comes and goes. The primitive draws all it is given.
+
 **`tb_renderer_draw_particles()` is the primitive**: it draws an array of particles that a
 caller moves as it likes, and keeps none. How they look is a `tb_particle_look`:
 
@@ -1079,7 +1083,8 @@ temporal anti-aliasing average them. On a Steam Deck, in the courtyard's fair at
   toward the screen's edge, so that this does not show as a line.
 - **It reflects solid surfaces.** The sky is reflected as it was before, and what is
   seen through and custom draws are not.
-- **Water and glass reflect it too**, and any lit `blended` material that is smooth. A
+- **Water and glass reflect it too**, and any lit `blended` material that is smooth, by
+  `seen_through_steps`, a number of their own. A
   pixel of theirs follows its ray as it is drawn, across the copy of the scene that
   light goes through, so there is no filter after it: it fades between a roughness of
   0.2 and 0.35, and temporal anti-aliasing smooths what is left. In the courtyard, with
@@ -1581,6 +1586,19 @@ the swap chain as HDR10: BT.2020 and PQ, ten bits a channel, which frame
 generation takes too. The primitives are `tb_rhi_display_of()` and
 `TB_RHI_COLOR_SPACE_HDR10` ([the RHI](rhi.md)).
 
+## Brightness
+
+`tb_renderer_quality::brightness`, which `display.brightness` sets, is a player's own: from
+0.5 to 2, and 1 as the game was made. It is for a display or a room too dark or too bright
+for the picture, where the [exposure](#exposure) is the game's. What is shown, encoded as
+sRGB is, is raised to a power of one over it: black and white stay, and what is between
+grows brighter or darker, the interface with the scene.
+
+At 1 it costs nothing. At any other a frame is drawn into a texture, and a last pass writes
+it into the swap chain; the values between are those of 8 bits a channel, so a dark, smooth
+gradient made much brighter shows its steps. In high dynamic range the pass that writes
+HDR10 does it, and what is brighter than the interface's white is left as it is.
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -1595,7 +1613,11 @@ settings:
 | Setting | Renderer value |
 | --- | --- |
 | `graphics.upscaler_mode` | the render scale: `native` 1, `quality` 2/3, `balanced` 0.58, `performance` 1/2, `ultra_performance` 1/3, `custom` `graphics.render_scale` |
-| `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA; `fxaa` is not yet, and is off |
+| `graphics.anti_aliasing` | TAA when `taa`, or whenever the render scale is below 1, since the engine's upscaler is TAA |
+| `graphics.texture_quality` | the most texels a side of a texture made with mipmaps from then on (`texture_side`), a larger one being halved until it fits: 512, 1024, 4096, or any |
+| `graphics.particle_quality` | the part of an effect's [particles](#particles) that are drawn: 0.35, 0.65, 1, 1 |
+| `graphics.water_quality` | reflections of the screen in what is [seen through](#what-is-seen-through), by the places a ray looks: none, 12, 24, 48; none where `graphics.reflection_quality` is `low` |
+| `display.brightness` | [the brightness](#brightness) of all that is shown |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |
@@ -1871,8 +1893,8 @@ the same way, but no library holds it.
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
-- `display.brightness`, and high dynamic range on OpenGL.
-- FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
+- High dynamic range on OpenGL.
+- Dynamic resolution where the GPU is not timed or a vendor's upscaler
   runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).
 - Precomputed tangents, and streaming of mip levels.
