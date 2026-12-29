@@ -56,4 +56,17 @@ foreach(backend IN LISTS fetch_shader_backends)
     set_tests_properties(shared.fetch_content_window_has_its_${backend}_shader_library PROPERTIES
         PASS_REGULAR_EXPRESSION "Shaders/${backend}.tbsl holds [1-9][0-9]* shaders")
 endforeach()
+
+# A program that carries its files inside it, the engine's shader libraries
+# among them (badger_target_files()): the packer is built here, on demand.
+add_executable(fetch_carried_files "${TB_SOURCE_ROOT}/examples/carried_files/main.c")
+target_link_libraries(fetch_carried_files PRIVATE TenaciousBadger::badger_static)
+set_target_properties(fetch_carried_files PROPERTIES
+    C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+badger_target_files(fetch_carried_files NAME carried_files_archive SHADERS
+    FILES "texts=${TB_SOURCE_ROOT}/examples/carried_files/files")
+tb_sign_windows_target(fetch_carried_files)
+add_test(NAME shared.fetch_content_carried_files COMMAND fetch_carried_files)
+set_tests_properties(shared.fetch_content_carried_files PROPERTIES
+    PASS_REGULAR_EXPRESSION "Carried inside the program")
 tb_add_windows_signing_tests()

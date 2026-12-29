@@ -1765,6 +1765,11 @@ macOS.
 Frames are shown in high dynamic range on Metal too, on a Mac whose display goes past
 white, as a MacBook Pro's does ([high dynamic range](renderer.md#high-dynamic-range)).
 
+A program can be one file: `badger_target_files()` in CMake packs its data and the engine's
+shader libraries and links them into it, and `tb_app_desc::archive` reads them as files
+beside the executable ([a program that is one file](consuming.md#a-program-that-is-one-file)).
+The SDK carries the tool that packs them, `badger-pack`.
+
 The studio has a map to walk through: `badger studio --demo=foundry`, corridors and halls
 over lava, lit by lamps, with fog, shadows, water, glass, embers and marks, on every backend
 ([the foundry demo](demo.md#the-foundry-demo)).

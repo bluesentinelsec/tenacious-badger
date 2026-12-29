@@ -116,6 +116,20 @@ typedef struct tb_vfs_source
     void *state;                              /**< Passed to every function. */
 } tb_vfs_source;
 
+/**
+ * @brief An archive a program carries inside it, so that the program is one
+ * file. `badger_target_files()` in CMake (docs/consuming.md) packs files and
+ * defines one; a program hands it to the application runner
+ * (tb_app_desc::archive), or mounts it itself with
+ * tb_vfs_mount_archive_memory().
+ */
+typedef struct tb_vfs_archive
+{
+    const void *bytes;  /**< The archive, which lasts as long as what it is given to. */
+    size_t size;        /**< Bytes of `bytes`. */
+    const uint8_t *key; /**< As tb_vfs_mount_archive_file()'s; NULL for none. */
+} tb_vfs_archive;
+
 /* -------------------------------------------------------------------------
  * The VFS.
  * ------------------------------------------------------------------------- */

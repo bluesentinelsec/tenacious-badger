@@ -7,6 +7,10 @@ else()
 endif()
 install(TARGETS ${tb_installed_libraries} EXPORT TenaciousBadgerTargets
     RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
+# badger-pack, which badger_target_files() runs in a consumer's build.
+if(PROJECT_IS_TOP_LEVEL)
+    install(TARGETS badger-pack EXPORT TenaciousBadgerTargets RUNTIME DESTINATION bin)
+endif()
 # badger, the command and the studio. Its shared library is the one above:
 # beside the executable on Windows, and in lib/ on macOS and Linux, where the
 # executable's rpath looks (cmake/DesktopExports.cmake).
@@ -50,6 +54,7 @@ install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerPackageKey.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerModule.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/BadgerFiles.cmake"
     DESTINATION lib/cmake/TenaciousBadger)
 
 if(MSVC)

@@ -79,6 +79,7 @@ include(cmake/WindowsSigning.cmake)
 # tb_add_package_key, for the engine's tests and for games that build it in their tree.
 include(cmake/BadgerPackageKey.cmake)
 include(cmake/BadgerModule.cmake)
+include(cmake/BadgerFiles.cmake)
 include(cmake/StaticAnalysis.cmake)
 include(cmake/Coverage.cmake)
 include(cmake/GpuPreference.cmake)
@@ -104,6 +105,13 @@ if(TB_SCRIPT_DEBUGGER)
     add_compile_definitions("$<$<NOT:$<CONFIG:Release>>:TB_SCRIPT_DEBUGGER>")
 endif()
 add_subdirectory(src)
+# badger-pack, which badger_target_files() runs. A project that builds the
+# engine in its own tree builds it only where it calls that.
+if(PROJECT_IS_TOP_LEVEL)
+    add_subdirectory(tools/pack)
+else()
+    add_subdirectory(tools/pack EXCLUDE_FROM_ALL)
+endif()
 if(TB_BUILD_STUDIO)
     # The native plugins first: the studio's registry lists them.
     add_subdirectory(plugins)

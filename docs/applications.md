@@ -418,6 +418,7 @@ ticking, the sound open (`tests/app/app_hatch_test.c`).
 | The input mapping | `input`, a `tb_input` of the application's; `no_input` for none | `app_hatch.an_input_of_the_callers_is_fed_and_ticked_in_place_of_the_runners` |
 | The gamepads | `gamepads`, a `tb_gamepad_system`; `no_gamepads` | `app_hatch.gamepads_of_the_callers_are_polled_in_place_of_the_platforms` |
 | Where resources are loaded from | `vfs`, a `tb_vfs` of the application's, handed back by `tb_app_vfs()` | `app_hatch.a_vfs_of_the_callers_is_where_the_runner_reads_from` |
+| Files beside the executable | `archive`, files [the program carries](consuming.md#a-program-that-is-one-file) | `app_hatch.an_archive_is_read_as_the_files_beside_the_program_are` |
 | The frame's drawing | The `render` callback, made of `tb_app_begin_frame()`, `tb_app_draw_scene()`, `tb_app_draw_gui()` and `tb_app_end_frame()`, in the order it wants, any of them left out | `app_hatch.a_render_callback_draws_the_frame_from_the_runners_steps` |
 | The allocator | `allocator`, given to what the runner makes that takes one | `app_hatch.an_allocator_of_the_callers_serves_what_the_runner_makes` |
 

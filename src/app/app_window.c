@@ -388,10 +388,13 @@ static bool tb_app_beside(const char *relative, char path[TB_APP_PATH_CAPACITY])
 
 /* The VFS: the caller's, or the runner's own, with what a build puts
  * beside the executable, or in a macOS bundle's Resources, at its root:
- * the shader libraries, and the application's data. And the user's shader
- * cache, while shaders may be compiled at run time. */
-static void tb_app_open_files(tb_app *app)
+ * the shader libraries, and the application's data; and over it, the files
+ * the program carries. And the user's shader cache, while shaders may be
+ * compiled at run time. False, having said why, when what the program
+ * carries cannot be read. */
+static bool tb_app_open_files(tb_app *app)
 {
+    const tb_vfs_archive *const archive = app->desc->archive;
     char directory[TB_APP_PATH_CAPACITY] = {0};
     char bundled[TB_APP_PATH_CAPACITY] = {0};
     char cache[TB_APP_PATH_CAPACITY] = {0};
@@ -405,7 +408,13 @@ static void tb_app_open_files(tb_app *app)
     app->vfs = app->desc->vfs;
     if (app->vfs != NULL)
     {
-        return;
+        if (archive != NULL)
+        {
+            tb_app_fail(app, TB_APP_INVALID, "the application's files",
+                        "give a VFS or an archive, not both: mount the archive on the VFS");
+            return false;
+        }
+        return true;
     }
     app->vfs = tb_vfs_create(&app->allocator);
     app->owns_vfs = true;
@@ -419,6 +428,18 @@ static void tb_app_open_files(tb_app *app)
     {
         (void)tb_vfs_mount_directory(app->vfs, "", 0, directory, 0);
     }
+    if (archive != NULL)
+    {
+        const tb_vfs_result mounted = tb_vfs_mount_archive_memory(app->vfs, "", 0, archive->bytes,
+                                                                  archive->size, archive->key, 1);
+        if (mounted != TB_VFS_OK)
+        {
+            tb_app_fail(app, TB_APP_INVALID, "the files the program carries",
+                        tb_vfs_result_name(mounted));
+            return false;
+        }
+    }
+    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -801,7 +822,10 @@ static bool tb_app_open_renderer(tb_app *app)
     tb_renderer_options options = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    tb_app_open_files(app);
+    if (!tb_app_open_files(app))
+    {
+        return false;
+    }
     options.window = app->window;
     options.device.adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE;
     options.vsync = tb_setting_choice(app->engine->display.vsync) != 0;

@@ -19,22 +19,22 @@
 /* A TAR header's data begins one block after it. */
 #define TB_VFS_TAR_BLOCK UINT64_C(512)
 
-typedef enum tb_vfs_archive_kind
+typedef enum tb_vfs_mounted_kind
 {
     TB_VFS_ARCHIVE_PACKAGE,
     TB_VFS_ARCHIVE_ZIP,
     TB_VFS_ARCHIVE_TAR
-} tb_vfs_archive_kind;
+} tb_vfs_mounted_kind;
 
-typedef struct tb_vfs_archive
+typedef struct tb_vfs_mounted
 {
     tb_allocator allocator;
     tb_stream stream; /* Owned. */
-    tb_vfs_archive_kind kind;
+    tb_vfs_mounted_kind kind;
     tb_package *package;
     tb_zip_archive *zip;
     tb_vfs_index index; /* Locators: an entry's index, or for TAR its data's offset. */
-} tb_vfs_archive;
+} tb_vfs_mounted;
 
 static tb_vfs_result tb_vfs_from_package(tb_package_result result)
 {
@@ -106,7 +106,7 @@ static tb_vfs_result tb_vfs_from_tar(tb_tar_result result)
  * Indexing each kind.
  * ------------------------------------------------------------------------- */
 
-static tb_vfs_result tb_vfs_index_package(tb_vfs_archive *archive, const uint8_t *key)
+static tb_vfs_result tb_vfs_index_package(tb_vfs_mounted *archive, const uint8_t *key)
 {
     const tb_vfs_result opened = tb_vfs_from_package(
         tb_package_open(&archive->stream, key, NULL, &archive->allocator, &archive->package));
@@ -128,7 +128,7 @@ static tb_vfs_result tb_vfs_index_package(tb_vfs_archive *archive, const uint8_t
     return TB_VFS_OK;
 }
 
-static tb_vfs_result tb_vfs_index_zip(tb_vfs_archive *archive)
+static tb_vfs_result tb_vfs_index_zip(tb_vfs_mounted *archive)
 {
     const tb_vfs_result opened =
         tb_vfs_from_zip(tb_zip_open(&archive->stream, NULL, &archive->allocator, &archive->zip));
@@ -156,7 +156,7 @@ static tb_vfs_result tb_vfs_index_zip(tb_vfs_archive *archive)
     return TB_VFS_OK;
 }
 
-static tb_vfs_result tb_vfs_index_tar(tb_vfs_archive *archive)
+static tb_vfs_result tb_vfs_index_tar(tb_vfs_mounted *archive)
 {
     tb_tar_reader *const reader = tb_tar_reader_create(&archive->stream, NULL, &archive->allocator);
     tb_vfs_result result = TB_VFS_OK;
@@ -196,7 +196,7 @@ static tb_vfs_result tb_vfs_index_tar(tb_vfs_archive *archive)
 }
 
 /* Which kind the bytes are, by their start. */
-static tb_vfs_result tb_vfs_probe(tb_vfs_archive *archive, tb_vfs_archive_kind *kind)
+static tb_vfs_result tb_vfs_probe(tb_vfs_mounted *archive, tb_vfs_mounted_kind *kind)
 {
     unsigned char start[TB_VFS_PROBE_SIZE] = {0};
     uint64_t size = 0;
@@ -240,7 +240,7 @@ static tb_vfs_result tb_vfs_probe(tb_vfs_archive *archive, tb_vfs_archive_kind *
 static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t length,
                                          const tb_allocator *allocator, tb_stream *stream)
 {
-    tb_vfs_archive *const archive = state;
+    tb_vfs_mounted *const archive = state;
     const tb_vfs_node *const node = tb_vfs_index_find(&archive->index, name, length);
     if (length == 0 || (node != NULL && node->kind == TB_VFS_DIRECTORY))
     {
@@ -270,26 +270,26 @@ static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t l
 static tb_vfs_result tb_vfs_archive_query(void *state, const char *name, size_t length,
                                           tb_vfs_info *info)
 {
-    const tb_vfs_archive *const archive = state;
+    const tb_vfs_mounted *const archive = state;
     return tb_vfs_index_query(&archive->index, name, length, info);
 }
 
 static tb_vfs_result tb_vfs_archive_list(void *state, const char *directory, size_t length,
                                          tb_vfs_list_function *function, void *context)
 {
-    const tb_vfs_archive *const archive = state;
+    const tb_vfs_mounted *const archive = state;
     return tb_vfs_index_list(&archive->index, directory, length, function, context);
 }
 
 static void tb_vfs_archive_release(void *state)
 {
-    tb_vfs_archive *const archive = state;
+    tb_vfs_mounted *const archive = state;
     const tb_allocator allocator = archive->allocator;
     tb_package_close(archive->package);
     tb_zip_close(archive->zip);
     tb_vfs_index_free(&archive->index);
     (void)tb_stream_close(&archive->stream);
-    TB_ALLOCATOR_DELETE(&allocator, tb_vfs_archive, archive);
+    TB_ALLOCATOR_DELETE(&allocator, tb_vfs_mounted, archive);
 }
 
 static const tb_vfs_source_functions tb_vfs_archive_functions = {
@@ -303,7 +303,7 @@ tb_vfs_result tb_vfs_archive_source(const tb_allocator *allocator, tb_stream *st
                                     const uint8_t *key, tb_vfs_source *source)
 {
     const tb_allocator resolved = tb_allocator_resolve(allocator);
-    tb_vfs_archive *const archive = TB_ALLOCATOR_NEW(&resolved, tb_vfs_archive);
+    tb_vfs_mounted *const archive = TB_ALLOCATOR_NEW(&resolved, tb_vfs_mounted);
     tb_vfs_result result = TB_VFS_OK;
     archive->allocator = resolved;
     archive->stream = *stream;

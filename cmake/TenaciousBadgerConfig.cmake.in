@@ -8,4 +8,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/BadgerModule.cmake")
 # libraries, which this SDK holds, copied beside a program that draws.
 set_property(GLOBAL PROPERTY BADGER_SHADERS_INSTALLED "${PACKAGE_PREFIX_DIR}/bin/Shaders")
 include("${CMAKE_CURRENT_LIST_DIR}/BadgerShaders.cmake")
+# badger_target_files: a program that carries its files inside it.
+include("${CMAKE_CURRENT_LIST_DIR}/BadgerFiles.cmake")
 check_required_components(TenaciousBadger)
