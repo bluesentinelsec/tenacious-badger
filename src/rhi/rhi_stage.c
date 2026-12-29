@@ -31,6 +31,35 @@ static bool reserve_index(tb_rhi_index_pool *pool, bool *used, uint32_t index)
     return true;
 }
 
+static tb_rhi_format plain_format(tb_rhi_format blocks)
+{
+    return blocks == TB_RHI_FORMAT_BC7_SRGB ? TB_RHI_FORMAT_R8G8B8A8_SRGB
+                                            : TB_RHI_FORMAT_R8G8B8A8_UNORM;
+}
+
+/* A slot as the destination can hold it: blocks as plain texels where it samples none, and
+ * as blocks again where it does. */
+static tb_rhi_slot fitted_slot(const tb_rhi_device *device, tb_rhi_kind kind,
+                               const tb_rhi_slot *from)
+{
+    tb_rhi_slot to = *from; /* buffer, texture and sampler descriptions own no pointers */
+
+    if (kind != TB_RHI_KIND_TEXTURE)
+    {
+        return to;
+    }
+    const tb_rhi_format blocks = tb_rhi_format_block_side(from->desc.texture.format) > 1
+                                     ? from->desc.texture.format
+                                     : from->blocks;
+    if (blocks != TB_RHI_FORMAT_UNKNOWN)
+    {
+        const bool sampled = (device->info.features & TB_RHI_FEATURE_BLOCK_COMPRESSION) != 0;
+        to.desc.texture.format = sampled ? blocks : plain_format(blocks);
+        to.blocks = sampled ? TB_RHI_FORMAT_UNKNOWN : blocks;
+    }
+    return to;
+}
+
 static tb_rhi_result stage_slot(stage *work, tb_rhi_kind kind, uint32_t index, uint32_t generation,
                                 tb_rhi_error *error)
 {
@@ -67,11 +96,12 @@ static tb_rhi_result stage_slot(stage *work, tb_rhi_kind kind, uint32_t index, u
                            "Descriptor index for %s exceeds the destination heap", from->name);
     }
     void *object = NULL;
+    const tb_rhi_slot fitted = fitted_slot(device, kind, from);
     const tb_rhi_result result =
-        tb_rhi_rebuild_object(device->table, device->state, kind, from, &object, error);
+        tb_rhi_rebuild_object(device->table, device->state, kind, &fitted, &object, error);
     if (result == TB_RHI_OK)
     {
-        *to = *from; /* buffer, texture and sampler descriptions own no pointers */
+        *to = fitted;
         to->object = object;
     }
     return result;

@@ -6,6 +6,7 @@ add_executable(tb_bench
     harness/tb_bench.c
     harness/tb_bench_memory.c
     codec/base64_bench.c
+    codec/block_compression_bench.c
     codec/chacha20_bench.c
     codec/checksum_bench.c
     codec/deflate_bench.c

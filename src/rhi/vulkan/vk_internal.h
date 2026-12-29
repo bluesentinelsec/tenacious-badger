@@ -84,6 +84,7 @@ typedef struct vk_device
     bool wireframe;
     bool independent_blend;
     bool timestamps; /* The queue writes the GPU's clock. */
+    bool blocks;     /* Compressed formats, BC1 to BC7, are sampled. */
     bool rays;       /* Acceleration structures and ray queries, and buffers have addresses. */
     VkDevice device;
     VkQueue queue;

@@ -55,7 +55,10 @@ DXGI_FORMAT tb_d3d11_format(tb_rhi_format format)
         [TB_RHI_FORMAT_R32G32B32_FLOAT] = DXGI_FORMAT_R32G32B32_FLOAT,
         [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = DXGI_FORMAT_R32G32B32A32_FLOAT,
         [TB_RHI_FORMAT_D32_FLOAT] = DXGI_FORMAT_D32_FLOAT,
-        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = DXGI_FORMAT_D24_UNORM_S8_UINT};
+        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = DXGI_FORMAT_D24_UNORM_S8_UINT,
+        [TB_RHI_FORMAT_BC5_UNORM] = DXGI_FORMAT_BC5_UNORM,
+        [TB_RHI_FORMAT_BC7_UNORM] = DXGI_FORMAT_BC7_UNORM,
+        [TB_RHI_FORMAT_BC7_SRGB] = DXGI_FORMAT_BC7_UNORM_SRGB};
 
     return (unsigned)format < TB_RHI_FORMAT_COUNT ? formats[format] : DXGI_FORMAT_UNKNOWN;
 }
@@ -287,7 +290,8 @@ static void tb_d3d11_describe(tb_d3d11_device *device, tb_rhi_device_info *info)
     /* Bindless resources are emulated for indices the same for a whole
      * draw: what HEAP_INDICES says, and not BINDLESS. D3D11 has no ray
      * tracing, mesh shaders or explicit barriers. */
-    info->features = TB_RHI_FEATURE_HEAP_INDICES;
+    /* Feature level 11.0 has every format of blocks. */
+    info->features = TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_BLOCK_COMPRESSION;
     info->features |= device->tearing ? TB_RHI_FEATURE_TEARING : 0u;
     info->timestamp_frequency = tb_d3d11_clock(device);
     info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;

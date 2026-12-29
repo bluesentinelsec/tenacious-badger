@@ -25,7 +25,8 @@
 struct tb_texture
 {
     tb_renderer_source source;
-    uint8_t *pixels; /* packed base level, all faces */
+    uint8_t *pixels; /* packed base level, all faces; or every level's blocks */
+    bool compressed;
     tb_texture_content content;
     bool owned; /* made here, not borrowed from a caller */
     bool cube;  /* six faces, sampled as a TextureCube */
@@ -152,10 +153,21 @@ static void tb_texture_record_mips(tb_renderer_upload_target target, tb_rhi_comm
 /* The raster-only path uses the same clamped 2x2 footprint, color transfer
  * and normal renormalization as GenerateMips.hlsl. The previous level has
  * already been quantized, just as a storage texture would have been. */
-static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t width, uint32_t height,
-                            tb_texture_content content, uint8_t *next, size_t next_pitch)
+void tb_texture_shrink_rows(const tb_texture_level *from, tb_texture_content content, uint8_t *next,
+                            size_t next_pitch, uint32_t first, uint32_t count)
 {
-    for (uint32_t y = 0; y < tb_rhi_mip_size(height, 1); y++)
+    const uint8_t *const previous = from->pixels;
+    const size_t pitch = from->pitch;
+    const uint32_t width = from->width;
+    const uint32_t height = from->height;
+    float linear[256] = {0};
+
+    for (unsigned level = 0; level < 256u && content == TB_TEXTURE_COLOR; level++)
+    {
+        const float v = (float)level / 255.0f;
+        linear[level] = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+    }
+    for (uint32_t y = first; y < first + count; y++)
     {
         for (uint32_t x = 0; x < tb_rhi_mip_size(width, 1); x++)
         {
@@ -170,7 +182,7 @@ static void downsample_rgba(const uint8_t *previous, size_t pitch, uint32_t widt
                     float v = (float)pixel[c] / 255.0f;
                     if (c < 3 && content == TB_TEXTURE_COLOR)
                     {
-                        v = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+                        v = linear[pixel[c]];
                     }
                     if (c < 3 && content == TB_TEXTURE_NORMAL)
                     {
@@ -242,7 +254,8 @@ static void downsample(const uint8_t *previous, size_t pitch, uint32_t width, ui
         downsample_light(previous, pitch, width, height, next, next_pitch);
         return;
     }
-    downsample_rgba(previous, pitch, width, height, content, next, next_pitch);
+    tb_texture_shrink_rows(&(tb_texture_level){previous, pitch, width, height}, content, next,
+                           next_pitch, 0, tb_rhi_mip_size(height, 1));
 }
 
 /* Bytes of a texel: four halves of light, or four bytes. */
@@ -345,6 +358,11 @@ static tb_rhi_result tb_texture_restore(tb_renderer_upload_target target,
                                         tb_renderer_source *source, tb_rhi_error *error)
 {
     const tb_texture *const texture = TB_LIST_ENTRY(source, tb_texture, source);
+    if (texture->compressed)
+    {
+        return tb_texture_blocks_upload(target.device, texture->source.texture, texture->content,
+                                        texture->pixels, error);
+    }
     return tb_texture_upload(target, texture, texture->content, texture->cube ? 6u : 1u,
                              texture->pixels, error);
 }
@@ -389,17 +407,22 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     texture->cube = kind == TB_RHI_TEXTURE_CUBE;
     texture->width = desc->width;
     texture->height = desc->height;
-    texture->mips = desc->no_mipmaps || (!light && !tb_texture_can_make_mips(renderer))
+    texture->compressed = tb_texture_blocks_fit(renderer, desc);
+    texture->content = desc->content;
+    /* The levels of light and of blocks are made on the CPU, whatever the device does. */
+    const bool on_cpu = light || texture->compressed;
+    texture->mips = desc->no_mipmaps || (!on_cpu && !tb_texture_can_make_mips(renderer))
                         ? 1u
                         : tb_rhi_mip_count(desc->width, desc->height);
     made.kind = kind;
-    made.format = tb_texture_format(desc->content);
+    made.format = texture->compressed ? tb_texture_blocks_format(desc->content)
+                                      : tb_texture_format(desc->content);
     made.width = desc->width;
     made.height = desc->height;
     made.layers = layers;
     made.mips = texture->mips;
     made.usage =
-        TB_RHI_TEXTURE_SAMPLED | (texture->mips > 1 && !light ? TB_RHI_TEXTURE_STORAGE : 0u);
+        TB_RHI_TEXTURE_SAMPLED | (texture->mips > 1 && !on_cpu ? TB_RHI_TEXTURE_STORAGE : 0u);
     made.name = desc->name != NULL ? desc->name : "texture";
     if (tb_rhi_texture_create(renderer->device, &made, &texture->source.texture, &error) !=
         TB_RHI_OK)
@@ -407,16 +430,22 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
         tb_fatal("renderer: no memory for a texture: %s", error.message);
     }
     texture->index = tb_rhi_texture_index(renderer->device, texture->source.texture);
-    if (tb_texture_upload((tb_renderer_upload_target){renderer->device, renderer->mip_pipeline},
-                          texture, desc->content, layers, pixels, &error) != TB_RHI_OK)
+    if (texture->compressed)
+    {
+        texture->pixels = tb_texture_blocks_make(desc, texture->mips, layers, pixels);
+    }
+    else
+    {
+        texture->pixels = tb_malloc(size);
+        memcpy(texture->pixels, pixels, size);
+    }
+    texture->source.mipmapped = texture->mips > 1 && !on_cpu;
+    texture->source.upload = tb_texture_restore;
+    if (tb_texture_restore((tb_renderer_upload_target){renderer->device, renderer->mip_pipeline},
+                           &texture->source, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for a texture's pixels: %s", error.message);
     }
-    texture->source.mipmapped = texture->mips > 1 && !light;
-    texture->pixels = tb_malloc(size);
-    memcpy(texture->pixels, pixels, size);
-    texture->content = desc->content;
-    texture->source.upload = tb_texture_restore;
     tb_list_push_back(&renderer->sources, &texture->source.link);
     return texture;
 }
@@ -482,6 +511,12 @@ uint32_t tb_texture_bindless_index(const tb_texture *texture)
 bool tb_texture_is_borrowed(const tb_texture *texture)
 {
     return !texture->owned;
+}
+
+bool tb_texture_is_compressed(const tb_texture *texture)
+{
+    TB_ASSERT(texture != NULL);
+    return texture->compressed;
 }
 
 bool tb_texture_is_cube(const tb_texture *texture)

@@ -723,6 +723,10 @@ static void tb_rhi_texture_check(const tb_rhi_texture_desc *desc)
     TB_ASSERT_MSG(desc->mips <= TB_RHI_MAX_MIPS &&
                       desc->mips <= tb_rhi_mip_count(desc->width, desc->height),
                   "more levels than the texture has");
+    TB_ASSERT_MSG(tb_rhi_format_block_side(desc->format) == 1 ||
+                      (desc->width % 4u == 0 && desc->height % 4u == 0 && desc->samples == 1 &&
+                       desc->usage == TB_RHI_TEXTURE_SAMPLED),
+                  "a texture of blocks has sides of whole blocks, and is only sampled");
 }
 
 tb_rhi_result tb_rhi_texture_create(tb_rhi_device *device, const tb_rhi_texture_desc *desc,
@@ -744,6 +748,12 @@ tb_rhi_result tb_rhi_texture_create(tb_rhi_device *device, const tb_rhi_texture_
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "a texture of %ux%u is larger than the %u this device allows",
                            filled.width, filled.height, device->info.max_texture_size);
+    }
+    if (tb_rhi_format_block_side(filled.format) > 1 &&
+        (device->info.features & TB_RHI_FEATURE_BLOCK_COMPRESSION) == 0)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                           "this device samples no compressed blocks; give it plain texels");
     }
     tb_mutex_lock(&device->lock);
     result = tb_rhi_indices_take(&device->resources, (filled.usage & TB_RHI_TEXTURE_SAMPLED) != 0,

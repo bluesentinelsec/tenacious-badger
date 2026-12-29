@@ -81,6 +81,11 @@ typedef struct tb_render_model_options
      * decals (tb_material_desc::no_decals) unless this says otherwise. */
     tb_render_model_material_function *material;
     void *context; /**< Given to `material`. */
+    /** Leave its textures plain. They are compressed otherwise, where they can be
+     * (tb_texture_desc::compressed). */
+    bool plain_textures;
+    /** What compresses them on several threads; NULL for the calling one alone. */
+    struct tb_jobs *jobs;
 } tb_render_model_options;
 
 /**

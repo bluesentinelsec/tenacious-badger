@@ -20,6 +20,7 @@
 #ifndef TB_MATERIAL_HLSLI
 #define TB_MATERIAL_HLSLI
 #include "Instance.hlsli"
+#include "UnpackNormal.hlsli"
 struct MaterialConstants
 {
     // From the world to the view, now and in the last frame.
@@ -140,13 +141,14 @@ SurfaceAt ReadSurface(VertexOut input, bool front, float4 base)
     Texture2D<float4> occlusion_map = ResourceDescriptorHeap[Draw.More.x];
     Texture2D<float4> emissive_map = ResourceDescriptorHeap[Draw.More.y];
     SamplerState filter = SamplerDescriptorHeap[Draw.Textures.w];
-    float3 bent = normal_map.SampleBias(filter, input.UV, Draw.Extra.w).xyz * 2.0 - 1.0;
+    float3 bent = UnpackNormal(normal_map.SampleBias(filter, input.UV, Draw.Extra.w).xy);
     bent.xy *= Draw.Surface.z;
     if ((Draw.More.z & FLAG_DETAILED) != 0)
     {
         // Two bent normals together, as Whiteout blending adds them.
         Texture2D<float4> detail_map = ResourceDescriptorHeap[Draw.More.w];
-        const float3 detail = detail_map.SampleBias(filter, input.DetailUV, Draw.Extra.w).xyz * 2.0 - 1.0;
+        const float3 detail =
+            UnpackNormal(detail_map.SampleBias(filter, input.DetailUV, Draw.Extra.w).xy);
         bent = float3(bent.xy + detail.xy * Draw.Attenuation.w, bent.z * detail.z);
     }
     float3 facing = normalize(input.Normal);

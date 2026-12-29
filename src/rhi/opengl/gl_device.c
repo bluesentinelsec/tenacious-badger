@@ -144,10 +144,15 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     g->GetIntegerv(GL_NUM_EXTENSIONS, &extensions);
     for (GLint i = 0; i < extensions; i++)
     {
-        if (tb_str_equal((const char *)g->GetStringi(GL_EXTENSIONS, (GLuint)i),
-                         "GL_EXT_texture_filter_anisotropic"))
+        const char *const name = (const char *)g->GetStringi(GL_EXTENSIONS, (GLuint)i);
+        if (tb_str_equal(name, "GL_EXT_texture_filter_anisotropic"))
         {
             g->GetFloatv(0x84ff, &d->max_anisotropy);
+        }
+        /* OpenGL 4.1 has BC5 itself, and BC7 by this. */
+        if (tb_str_equal(name, "GL_ARB_texture_compression_bptc"))
+        {
+            info->features |= TB_RHI_FEATURE_BLOCK_COMPRESSION;
         }
     }
     /* An optional sky can leave its cube index unset. Keep the sampler
@@ -221,7 +226,11 @@ gl_format tb_gl_format(tb_rhi_format format)
         [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = {GL_RGBA32F, GL_RGBA, GL_FLOAT, 4},
         [TB_RHI_FORMAT_D32_FLOAT] = {GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 1},
         [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL,
-                                             GL_UNSIGNED_INT_24_8, 1}};
+                                             GL_UNSIGNED_INT_24_8, 1},
+        [TB_RHI_FORMAT_BC5_UNORM] = {GL_COMPRESSED_RG_RGTC2, GL_RG, GL_UNSIGNED_BYTE, 2},
+        [TB_RHI_FORMAT_BC7_UNORM] = {GL_COMPRESSED_RGBA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE, 4},
+        [TB_RHI_FORMAT_BC7_SRGB] = {GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE,
+                                    4}};
     return formats[format];
 }
 static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc,
@@ -232,6 +241,12 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "OpenGL raster targets support single-sample images and six-face cubes");
+    }
+    const uint32_t side = tb_rhi_format_block_side(desc->format);
+    if (side > 1 && desc->kind != TB_RHI_TEXTURE_CUBE && desc->layers > 1)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
+                           "OpenGL compresses images and cubes, and no arrays of images");
     }
     const gl_format fmt = tb_gl_format(desc->format);
     gl_texture *const t = TB_NEW(gl_texture);
@@ -263,9 +278,19 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
         {
             for (uint32_t face = 0; face < desc->layers; face++)
             {
-                g->TexImage2D(target == GL_TEXTURE_CUBE_MAP ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face
-                                                            : target,
-                              (GLint)mip, fmt.internal, w, h, 0, fmt.channels, fmt.type, NULL);
+                const GLenum image =
+                    target == GL_TEXTURE_CUBE_MAP ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + face : target;
+                if (side > 1)
+                {
+                    g->CompressedTexImage2D(image, (GLint)mip, (GLenum)fmt.internal, w, h, 0,
+                                            (GLsizei)(((uint32_t)w + side - 1u) / side *
+                                                      (((uint32_t)h + side - 1u) / side) *
+                                                      tb_rhi_format_size(desc->format)),
+                                            NULL);
+                    continue;
+                }
+                g->TexImage2D(image, (GLint)mip, fmt.internal, w, h, 0, fmt.channels, fmt.type,
+                              NULL);
             }
         }
     }

@@ -431,6 +431,15 @@ skinning. A missing feature is never a
 failure: the renderer reads these and falls back. A texture larger than the
 device allows is `TB_RHI_UNAVAILABLE`.
 
+**Textures of blocks.** `TB_RHI_FEATURE_BLOCK_COMPRESSION` says that a device samples
+`TB_RHI_FORMAT_BC5_UNORM`, `TB_RHI_FORMAT_BC7_UNORM` and `TB_RHI_FORMAT_BC7_SRGB`, which hold 4
+by 4 texels in 16 bytes (`tb_rhi_format_block_side()`). Such a texture has sides of whole
+blocks, is only sampled, and is filled by copies of rows of blocks. D3D12, D3D11 and the null
+backend always have it; Vulkan, Metal and OpenGL where the driver does; the software renderer
+does not. On OpenGL it is an image or a cube, not an array of images. Making one elsewhere is
+`TB_RHI_UNAVAILABLE`. Staging resources on a device without it gives them plain texels under
+the same handles, which their description says, and blocks again on the next device with it.
+
 ## Threading
 
 Everything is thread-safe but these: a command list is recorded by one

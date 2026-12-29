@@ -425,6 +425,7 @@ static tb_rhi_texture_copy_ref tb_rhi_copy_ref_of(tb_rhi_command_list *list,
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t texel = 0;
+    uint32_t side = 1;
 
     TB_ASSERT(copy != NULL);
     TB_ASSERT_MSG(!list->in_pass, "a copy inside a pass");
@@ -450,11 +451,18 @@ static tb_rhi_texture_copy_ref tb_rhi_copy_ref_of(tb_rhi_command_list *list,
                       (uint64_t)ref.region.y + ref.region.height <= height,
                   "a copy past the texture's edge");
     texel = tb_rhi_format_size(ref.texture.desc->format);
-    TB_ASSERT_MSG((uint64_t)ref.region.width * texel <= copy->row_pitch,
-                  "a row pitch shorter than a row");
+    side = tb_rhi_format_block_side(ref.texture.desc->format);
+    TB_ASSERT_MSG(
+        (uint32_t)ref.region.x % side == 0 && (uint32_t)ref.region.y % side == 0 &&
+            (ref.region.width % side == 0 || (uint32_t)ref.region.x + ref.region.width == width) &&
+            (ref.region.height % side == 0 || (uint32_t)ref.region.y + ref.region.height == height),
+        "a copy of a part of a block");
+    /* Elements across, and rows of them. */
+    width = (ref.region.width + side - 1u) / side;
+    height = (ref.region.height + side - 1u) / side;
+    TB_ASSERT_MSG((uint64_t)width * texel <= copy->row_pitch, "a row pitch shorter than a row");
     TB_ASSERT_MSG(copy->offset <= buffer_size &&
-                      (uint64_t)copy->row_pitch * (ref.region.height - 1) +
-                              (uint64_t)ref.region.width * texel <=
+                      (uint64_t)copy->row_pitch * (height - 1) + (uint64_t)width * texel <=
                           buffer_size - copy->offset,
                   "a copy past the buffer's end");
     return ref;
@@ -475,6 +483,8 @@ void tb_rhi_cmd_copy_texture_to_buffer(tb_rhi_command_list *list, const tb_rhi_t
 
     TB_ASSERT(list != NULL);
     ref = tb_rhi_copy_ref_of(list, copy);
+    TB_ASSERT_MSG(tb_rhi_format_block_side(ref.texture.desc->format) == 1,
+                  "a texture of blocks is not copied from");
     list->device->table->cmd_copy_texture_to_buffer(list->backend, &ref);
 }
 

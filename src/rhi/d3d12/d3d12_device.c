@@ -47,7 +47,10 @@ DXGI_FORMAT tb_d3d12_format(tb_rhi_format format)
         [TB_RHI_FORMAT_R32G32B32_FLOAT] = DXGI_FORMAT_R32G32B32_FLOAT,
         [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = DXGI_FORMAT_R32G32B32A32_FLOAT,
         [TB_RHI_FORMAT_D32_FLOAT] = DXGI_FORMAT_D32_FLOAT,
-        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = DXGI_FORMAT_D24_UNORM_S8_UINT};
+        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = DXGI_FORMAT_D24_UNORM_S8_UINT,
+        [TB_RHI_FORMAT_BC5_UNORM] = DXGI_FORMAT_BC5_UNORM,
+        [TB_RHI_FORMAT_BC7_UNORM] = DXGI_FORMAT_BC7_UNORM,
+        [TB_RHI_FORMAT_BC7_SRGB] = DXGI_FORMAT_BC7_UNORM_SRGB};
 
     return (unsigned)format < TB_RHI_FORMAT_COUNT ? formats[format] : DXGI_FORMAT_UNKNOWN;
 }
@@ -255,6 +258,7 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
     info->integrated = architecture.UMA != FALSE && !info->software;
     device->bindless =
         info->shader_model >= 66 && options.ResourceBindingTier >= D3D12_RESOURCE_BINDING_TIER_3;
+    info->features |= TB_RHI_FEATURE_BLOCK_COMPRESSION;
     info->features |= device->bindless ? TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES : 0u;
     if (options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 &&
         SUCCEEDED(ID3D12Device_QueryInterface(device->device, &IID_ID3D12Device5,

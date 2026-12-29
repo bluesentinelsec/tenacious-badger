@@ -59,6 +59,10 @@ TB_TEST(rhi, formats_know_their_sizes)
     TB_TEST_EXPECT_UINT(tb_rhi_format_size(TB_RHI_FORMAT_R16G16B16A16_FLOAT), ==, 8);
     TB_TEST_EXPECT_UINT(tb_rhi_format_size(TB_RHI_FORMAT_R32G32B32_FLOAT), ==, 12);
     TB_TEST_EXPECT_UINT(tb_rhi_format_size(TB_RHI_FORMAT_COUNT), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_rhi_format_size(TB_RHI_FORMAT_BC7_SRGB), ==, 16);
+    TB_TEST_EXPECT_UINT(tb_rhi_format_block_side(TB_RHI_FORMAT_BC5_UNORM), ==, 4);
+    TB_TEST_EXPECT_UINT(tb_rhi_format_block_side(TB_RHI_FORMAT_R8G8B8A8_UNORM), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_rhi_format_block_side(TB_RHI_FORMAT_COUNT), ==, 1);
     TB_TEST_EXPECT(tb_rhi_format_is_depth(TB_RHI_FORMAT_D32_FLOAT));
     TB_TEST_EXPECT(tb_rhi_format_is_depth(TB_RHI_FORMAT_D24_UNORM_S8_UINT));
     TB_TEST_EXPECT(!tb_rhi_format_is_depth(TB_RHI_FORMAT_R32_FLOAT));

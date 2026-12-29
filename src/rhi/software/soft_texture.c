@@ -180,6 +180,9 @@ static tb_lanes4 decode(tb_rhi_format format, const raw_texels *raw)
     case TB_RHI_FORMAT_R16_UINT:
     case TB_RHI_FORMAT_R32_UINT:
     case TB_RHI_FORMAT_UNKNOWN:
+    case TB_RHI_FORMAT_BC5_UNORM:
+    case TB_RHI_FORMAT_BC7_UNORM:
+    case TB_RHI_FORMAT_BC7_SRGB:
     case TB_RHI_FORMAT_COUNT:
     default:
         break;

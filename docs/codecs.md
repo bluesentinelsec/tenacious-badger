@@ -253,3 +253,26 @@ and a mix of them, so a change made for speed cannot change a byte.
 | Text | 4.7 | 25.7 | 127 to 147 |
 | Random bytes | 11.1 | 11.6 | 11.7 |
 | Zeros | 1.25 | 1.25 | 1.25 |
+
+## Texture blocks
+
+`badger/block_compression.h` compresses images into the blocks of 4 by 4 texels that GPUs
+sample as they are, 16 bytes each, a quarter of RGBA of 8 bits a channel:
+
+| Format | Holds | For |
+| --- | --- | --- |
+| `TB_BLOCK_BC7` | Red, green, blue and alpha | Colors, and data of up to four channels |
+| `TB_BLOCK_BC5` | Red and green, each by itself | Normals, whose third part follows from the two |
+
+`tb_block_compress()` writes rows of blocks, and no block depends on another: a caller with
+several threads gives each some rows, in multiples of 4 texels. An image whose sides are no
+multiple of 4 has its last texels repeated to fill its last blocks. `tb_block_decompress()`
+reads them back as a GPU would.
+
+**One of BC7's eight modes is written, and read**: mode 6, one line of colors a block, with 16
+steps along it. It is the mode that suits most blocks, and the quickest to find. A block of
+three unrelated colors loses more than in an encoder that tries every mode. Blocks of the other
+modes, which other encoders write, are refused.
+
+A thread of an i9-14900HX writes about 20 million texels of BC7 a second and 77 million of
+BC5; all of them, 86 and 290 million (`tb_bench block_compression`).

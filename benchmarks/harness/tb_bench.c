@@ -104,6 +104,7 @@ static const tb_bench_module tb_bench_modules[] = {
     {"chacha20", tb_bench_chacha20, false},
     {"checksum", tb_bench_checksum, false},
     {"base64", tb_bench_base64, false},
+    {"block_compression", tb_bench_block_compression, false},
     {"inflate", tb_bench_inflate, false},
     {"deflate", tb_bench_deflate, false},
     {"sha256", tb_bench_sha256, false},

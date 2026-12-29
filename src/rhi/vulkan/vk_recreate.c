@@ -159,6 +159,7 @@ static bool tb_vk_transfer_regions(const vk_texture *texture, vk_transfer_region
         const size_t texel =
             aspect == VK_IMAGE_ASPECT_STENCIL_BIT ? 1u : tb_rhi_format_size(desc->format);
         const size_t alignment = texel < 4u ? 4u : texel;
+        const uint32_t side = tb_rhi_format_block_side(desc->format);
         for (uint32_t mip = 0; mip < desc->mips; mip++)
         {
             uint32_t width = desc->width >> mip;
@@ -167,7 +168,7 @@ static bool tb_vk_transfer_regions(const vk_texture *texture, vk_transfer_region
             height = height == 0 ? 1u : height;
             const size_t padding = (alignment - regions->bytes % alignment) % alignment;
             size_t offset = 0, size = 0;
-            if (!tb_size_multiply(width, height, &size) ||
+            if (!tb_size_multiply((width + side - 1u) / side, (height + side - 1u) / side, &size) ||
                 !tb_size_multiply(size, desc->layers, &size) ||
                 !tb_size_multiply(size, texel, &size) ||
                 !tb_size_add(regions->bytes, padding, &offset) ||

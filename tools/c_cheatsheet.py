@@ -53,7 +53,7 @@ GROUPS = [
      ['audio.h', 'mixer.h', 'sound.h', 'wav.h', 'audio_device.h']),
     ('Files and data', 'Files, paths, streams, archives, JSON and the data model.',
      ['vfs.h', 'fs.h', 'file.h', 'path.h', 'stream.h', 'watcher.h', 'watch.h', 'json.h',
-      'data.h', 'package.h', 'zip.h', 'tar.h', 'deflate.h', 'base64.h', 'checksum.h',
+      'data.h', 'package.h', 'zip.h', 'tar.h', 'deflate.h', 'base64.h', 'block_compression.h', 'checksum.h',
       'sha256.h', 'chacha20.h']),
     ('Saved games', 'Slots that survive a crash, and saves as documents.', ['save.h']),
     ('Background work', 'Jobs, threads, and being told to stop.',

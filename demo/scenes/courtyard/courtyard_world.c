@@ -10,6 +10,7 @@
 #include "courtyard_fair.h"
 
 #include "badger/bitmap.h"
+#include "badger/jobs.h"
 #include "badger/light.h"
 #include "badger/material.h"
 #include "badger/math.h"
@@ -226,7 +227,7 @@ struct courtyard_world
 
 /* Light and dark slabs of stone with a thin joint between them, each slab a
  * shade of its own. */
-static tb_texture *yard_make_slabs(tb_renderer *renderer)
+static tb_texture *yard_make_slabs(tb_renderer *renderer, tb_jobs *jobs)
 {
     const uint32_t slab = FLOOR_SIDE / FLOOR_SLABS;
     const size_t size = (size_t)FLOOR_SIDE * FLOOR_SIDE * 4u;
@@ -253,17 +254,20 @@ static tb_texture *yard_make_slabs(tb_renderer *renderer)
             texel[3] = 255u;
         }
     }
-    texture = tb_texture_create(
-        renderer,
-        &(tb_texture_desc){.width = FLOOR_SIDE, .height = FLOOR_SIDE, .name = "courtyard slabs"},
-        pixels, size);
+    texture = tb_texture_create(renderer,
+                                &(tb_texture_desc){.width = FLOOR_SIDE,
+                                                   .height = FLOOR_SIDE,
+                                                   .name = "courtyard slabs",
+                                                   .compressed = true,
+                                                   .jobs = jobs},
+                                pixels, size);
     tb_free(pixels);
     return texture;
 }
 
 /* The normals of water that a little wind moves: waves of several lengths and
  * ways, each a whole number of times across, so that the texture repeats. */
-static tb_texture *yard_make_ripples(tb_renderer *renderer)
+static tb_texture *yard_make_ripples(tb_renderer *renderer, tb_jobs *jobs)
 {
     static const struct
     {
@@ -304,7 +308,9 @@ static tb_texture *yard_make_ripples(tb_renderer *renderer)
                                 &(tb_texture_desc){.width = RIPPLE_SIDE,
                                                    .height = RIPPLE_SIDE,
                                                    .content = TB_TEXTURE_NORMAL,
-                                                   .name = "courtyard ripples"},
+                                                   .name = "courtyard ripples",
+                                                   .compressed = true,
+                                                   .jobs = jobs},
                                 pixels, size);
     tb_free(pixels);
     return texture;
@@ -312,7 +318,7 @@ static tb_texture *yard_make_ripples(tb_renderer *renderer)
 
 /* What light goes through: a clear ball, a frosted pane, an amber one, and the
  * pool's water. */
-static void yard_make_glass(courtyard_world *world)
+static void yard_make_glass(courtyard_world *world, tb_jobs *jobs)
 {
     tb_material_desc glass = TB_MATERIAL_DESC_INIT;
     tb_material_desc water = TB_MATERIAL_DESC_INIT;
@@ -328,7 +334,7 @@ static void yard_make_glass(courtyard_world *world)
     glass.roughness = 0.4f;
     world->materials[YARD_FROSTED] = tb_material_create(world->renderer, &glass);
 
-    world->ripples = yard_make_ripples(world->renderer);
+    world->ripples = yard_make_ripples(world->renderer, jobs);
     water.transmission = 1.0f;
     water.roughness = 0.03f;
     water.index_of_refraction = 1.33f;
@@ -356,7 +362,7 @@ static tb_material *yard_surface(tb_renderer *renderer, tb_vec3 color, float rou
     return tb_material_create(renderer, &desc);
 }
 
-static void yard_make_materials(courtyard_world *world)
+static void yard_make_materials(courtyard_world *world, tb_jobs *jobs)
 {
     static const struct
     {
@@ -378,7 +384,7 @@ static void yard_make_materials(courtyard_world *world)
     };
     tb_material_desc floor = TB_MATERIAL_DESC_INIT;
 
-    world->slabs = yard_make_slabs(world->renderer);
+    world->slabs = yard_make_slabs(world->renderer, jobs);
     floor.base_color = world->slabs;
     floor.roughness = 0.18f;
     floor.uv_scale = (tb_vec2){4.0f, 4.0f};
@@ -389,7 +395,7 @@ static void yard_make_materials(courtyard_world *world)
             yard_surface(world->renderer, surfaces[index].color, surfaces[index].roughness,
                          surfaces[index].metallic);
     }
-    yard_make_glass(world);
+    yard_make_glass(world, jobs);
     for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
     {
         tb_material_desc desc = TB_MATERIAL_DESC_INIT;
@@ -416,11 +422,13 @@ tb_texture *courtyard_load_texture(tb_host_context *context, const char *path,
     }
     rgba = tb_bitmap_convert(bitmap, TB_BITMAP_RGBA8, NULL);
     tb_bitmap_info_of(rgba, &info);
-    texture = tb_texture_create(
-        tb_host_context_renderer(context),
-        &(tb_texture_desc){
-            .width = info.width, .height = info.height, .content = content, .name = path},
-        tb_bitmap_const_pixels(rgba), info.size);
+    texture = tb_texture_create(tb_host_context_renderer(context),
+                                &(tb_texture_desc){.width = info.width,
+                                                   .height = info.height,
+                                                   .content = content,
+                                                   .name = path,
+                                                   .compressed = true},
+                                tb_bitmap_const_pixels(rgba), info.size);
     tb_bitmap_destroy(rgba);
     tb_bitmap_destroy(bitmap);
     return texture;
@@ -432,6 +440,10 @@ courtyard_world *courtyard_world_create(tb_host_context *context)
                                                           TB_MESH_CYLINDER, TB_MESH_CONE,
                                                           TB_MESH_TORUS,    TB_MESH_CAPSULE};
     courtyard_world *const world = tb_calloc(1, sizeof(*world));
+    /* What compresses the textures, while they load. */
+    tb_jobs *const jobs = tb_jobs_create(NULL);
+    const tb_render_model_options models = {.jobs = jobs};
+    bool loaded = true;
 
     world->context = context;
     world->renderer = tb_host_context_renderer(context);
@@ -440,22 +452,22 @@ courtyard_world *courtyard_world_create(tb_host_context *context)
         world->meshes[index] = tb_mesh_create_shape(world->renderer, shapes[index], 48);
     }
     world->lantern = tb_mesh_create_shape(world->renderer, TB_MESH_SPHERE, YARD_LANTERN_SEGMENTS);
-    yard_make_materials(world);
-    for (size_t index = 0; index < YARD_MODEL_COUNT; index++)
+    yard_make_materials(world, jobs);
+    for (size_t index = 0; loaded && index < YARD_MODEL_COUNT; index++)
     {
         tb_model_error error = {0};
         if (tb_render_model_load(world->renderer, tb_host_context_files(context),
-                                 yard_model_files[index], NULL, &world->models[index],
+                                 yard_model_files[index], &models, &world->models[index],
                                  &error) != TB_MODEL_OK)
         {
             tb_host_context_log(context, "%s: %s", yard_model_files[index], error.message);
-            courtyard_world_destroy(world);
-            return NULL;
+            loaded = false;
         }
     }
+    tb_jobs_destroy(jobs);
     world->fire = courtyard_fire_create(context);
     world->marks = courtyard_marks_create(context);
-    if (world->fire == NULL || world->marks == NULL)
+    if (!loaded || world->fire == NULL || world->marks == NULL)
     {
         courtyard_world_destroy(world);
         return NULL;

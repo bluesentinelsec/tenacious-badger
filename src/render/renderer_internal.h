@@ -986,6 +986,33 @@ void tb_renderer_materials_begin_frame(tb_renderer *renderer);
 tb_renderer_draw tb_renderer_material_draw(const tb_mesh *mesh, tb_mat4 transform,
                                            const tb_material *material);
 
+/* A level of a texture's, four bytes a texel. */
+typedef struct tb_texture_level
+{
+    const uint8_t *pixels;
+    size_t pitch; /* bytes from a row to the next */
+    uint32_t width;
+    uint32_t height;
+} tb_texture_level;
+
+/* Make some rows of the level after one, each texel of the four under it, as the content
+ * says to average them. */
+void tb_texture_shrink_rows(const tb_texture_level *from, tb_texture_content content, uint8_t *next,
+                            size_t next_pitch, uint32_t first, uint32_t count);
+
+/* Textures of compressed blocks (texture_blocks.c). Whether one asked for is made of them:
+ * the device samples them, and the texture's sides are of whole blocks. */
+bool tb_texture_blocks_fit(const tb_renderer *renderer, const tb_texture_desc *desc);
+tb_rhi_format tb_texture_blocks_format(tb_texture_content content);
+/* The blocks of every level of every layer, one after another, for tb_free(). Never NULL. */
+uint8_t *tb_texture_blocks_make(const tb_texture_desc *desc, uint32_t mips, uint32_t layers,
+                                const uint8_t *pixels);
+/* Copy them into a texture just made, as plain texels where it is of those, and leave it to
+ * be sampled. */
+tb_rhi_result tb_texture_blocks_upload(tb_rhi_device *device, tb_rhi_texture texture,
+                                       tb_texture_content content, const uint8_t *blocks,
+                                       tb_rhi_error *error);
+
 /* What the G-buffer's draws of a frame are seen through. */
 typedef struct tb_renderer_view
 {

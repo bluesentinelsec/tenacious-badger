@@ -252,7 +252,10 @@ typedef enum tb_rhi_feature
     TB_RHI_FEATURE_DEVICE_RECOVERY = 1u
                                      << 9, /**< Restore objects after loss on the same adapter. */
     TB_RHI_FEATURE_RASTER_ONLY =
-        1u << 10 /**< Raster stages only. Use CPU skinning and mip generation. */
+        1u << 10, /**< Raster stages only. Use CPU skinning and mip generation. */
+    /** Textures of the formats of blocks, #TB_RHI_FORMAT_BC5_UNORM to #TB_RHI_FORMAT_BC7_SRGB:
+     * every desktop GPU of the last ten years, but not every driver of OpenGL's. */
+    TB_RHI_FEATURE_BLOCK_COMPRESSION = 1u << 11
 } tb_rhi_feature;
 
 /** @brief Bytes of an adapter's name, its NUL included. */
@@ -306,14 +309,29 @@ typedef enum tb_rhi_format
     TB_RHI_FORMAT_R32G32B32A32_FLOAT, /**< Four floats. */
     TB_RHI_FORMAT_D32_FLOAT,          /**< Depth, as a float. */
     TB_RHI_FORMAT_D24_UNORM_S8_UINT,  /**< Depth and stencil. */
-    TB_RHI_FORMAT_COUNT               /**< How many formats there are. */
+    /** Blocks of 4 by 4 texels in 16 bytes (badger/block_compression.h), of a device with
+     * #TB_RHI_FEATURE_BLOCK_COMPRESSION: two channels. */
+    TB_RHI_FORMAT_BC5_UNORM,
+    TB_RHI_FORMAT_BC7_UNORM, /**< As above, four channels. */
+    TB_RHI_FORMAT_BC7_SRGB,  /**< As above, color in sRGB. */
+    TB_RHI_FORMAT_COUNT      /**< How many formats there are. */
 } tb_rhi_format;
 
-/** @brief Bytes of one element of a format.
+/** @brief Bytes of one element of a format: of a texel, or of a block of them.
  * @param format Any value.
  * @return 0 for #TB_RHI_FORMAT_UNKNOWN or a value out of range.
  * @par Threading Thread-safe. */
 TB_API uint32_t tb_rhi_format_size(tb_rhi_format format);
+
+/** @brief Texels a side of a format's element: 4 for one of blocks, and 1 for any other.
+ *
+ * A texture of blocks is only sampled. Its sides are multiples of 4, it is filled by
+ * tb_rhi_cmd_copy_buffer_to_texture() with rows of blocks in place of rows of texels, and it
+ * is not copied from.
+ * @param format Any value.
+ * @return 1 or 4.
+ * @par Threading Thread-safe. */
+TB_API uint32_t tb_rhi_format_block_side(tb_rhi_format format);
 
 /** @brief Whether a format holds depth.
  * @param format Any value.
@@ -692,11 +710,13 @@ typedef struct tb_rhi_texture_copy
 {
     tb_rhi_buffer buffer;   /**< The buffer. */
     uint64_t offset;        /**< Bytes into it; a multiple of 512. */
-    uint32_t row_pitch;     /**< Bytes from a row to the next; a multiple of 256. */
+    uint32_t row_pitch;     /**< Bytes from a row, or a row of blocks, to the next; a
+                                 multiple of 256. */
     tb_rhi_texture texture; /**< The texture. */
     uint32_t mip;           /**< Its level. */
     uint32_t layer;         /**< Its image. */
-    tb_rhi_rect region;     /**< Its texels; zero size is the whole level. */
+    tb_rhi_rect region;     /**< Its texels; zero size is the whole level. Of a format of
+                                 blocks, whole ones, but at the level's edge. */
 } tb_rhi_texture_copy;
 
 /** @brief Alignment of a texture copy's offset into a buffer. */
@@ -769,6 +789,9 @@ typedef struct tb_rhi_resource_set
  * @param resources Required selection. Repeated handles select one resource.
  * @param staged Receives an independent device, or NULL on any failure. Destroy it with
  * tb_rhi_device_destroy(). Its buffers and textures need their contents uploaded before use.
+ * A texture of blocks has a format of plain texels, four channels of 8 bits, where the
+ * destination lacks #TB_RHI_FEATURE_BLOCK_COMPRESSION, and its blocks again on the next device
+ * that has it: tb_rhi_texture_desc_of() says which.
  * @param error Optional diagnostic, including when the destination cannot represent the layout.
  * @return #TB_RHI_OK or a destination allocation or capability error. The source stays usable.
  * @par Threading Externally synchronized. Call between frames with exclusive access to the source.

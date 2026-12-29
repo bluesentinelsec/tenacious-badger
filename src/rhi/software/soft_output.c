@@ -136,6 +136,9 @@ tb_lanes4 tb_soft_encode(tb_rhi_format format, const tb_lanes4 *color)
     case TB_RHI_FORMAT_R16_UINT:
     case TB_RHI_FORMAT_R32_UINT:
     case TB_RHI_FORMAT_UNKNOWN:
+    case TB_RHI_FORMAT_BC5_UNORM:
+    case TB_RHI_FORMAT_BC7_UNORM:
+    case TB_RHI_FORMAT_BC7_SRGB:
     case TB_RHI_FORMAT_COUNT:
     default:
         break;

@@ -457,12 +457,29 @@ static void draw_geometry(replay *r, const gl_draw *draw)
  * Copies of textures.
  * ------------------------------------------------------------------------- */
 
+/* Rows of texels, or of blocks, that lie together. */
 static void upload_rows(gl_api *g, const tb_rhi_texture_copy_ref *copy, uint32_t first,
                         uint32_t rows, const void *pixels)
 {
     const gl_texture *const t = copy->texture.object;
     const gl_format fmt = tb_gl_format(t->desc.format);
-    const GLint y = copy->region.y + (GLint)first;
+    const uint32_t side = tb_rhi_format_block_side(t->desc.format);
+    const GLint y = copy->region.y + (GLint)(first * side);
+    const GLenum image = t->view.target == GL_TEXTURE_CUBE_MAP
+                             ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + copy->layer
+                             : GL_TEXTURE_2D;
+    if (side > 1)
+    {
+        const uint32_t left = copy->region.height - first * side;
+        const uint32_t height = rows * side < left ? rows * side : left;
+        g->CompressedTexSubImage2D(image, (GLint)copy->mip, copy->region.x, y,
+                                   (GLsizei)copy->region.width, (GLsizei)height,
+                                   (GLenum)fmt.internal,
+                                   (GLsizei)((copy->region.width + side - 1u) / side * rows *
+                                             tb_rhi_format_size(t->desc.format)),
+                                   pixels);
+        return;
+    }
     if (t->view.target == GL_TEXTURE_2D_ARRAY)
     {
         g->TexSubImage3D(t->view.target, (GLint)copy->mip, copy->region.x, y, (GLint)copy->layer,
@@ -470,10 +487,7 @@ static void upload_rows(gl_api *g, const tb_rhi_texture_copy_ref *copy, uint32_t
                          pixels);
         return;
     }
-    g->TexSubImage2D(t->view.target == GL_TEXTURE_CUBE_MAP
-                         ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + copy->layer
-                         : GL_TEXTURE_2D,
-                     (GLint)copy->mip, copy->region.x, y, (GLsizei)copy->region.width,
+    g->TexSubImage2D(image, (GLint)copy->mip, copy->region.x, y, (GLsizei)copy->region.width,
                      (GLsizei)rows, fmt.channels, fmt.type, pixels);
 }
 
@@ -485,8 +499,10 @@ static void upload_image(gl_device *d, const tb_rhi_texture_copy_ref *copy)
     gl_api *const g = &d->api;
     const gl_texture *const t = copy->texture.object;
     const gl_buffer *const b = copy->buffer;
-    const uint32_t rows = copy->region.height;
-    const size_t row = (size_t)copy->region.width * tb_rhi_format_size(t->desc.format);
+    const uint32_t side = tb_rhi_format_block_side(t->desc.format);
+    const uint32_t rows = (copy->region.height + side - 1u) / side;
+    const size_t row =
+        (size_t)((copy->region.width + side - 1u) / side) * tb_rhi_format_size(t->desc.format);
     g->BindTexture(t->view.target, t->view.name);
     g->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
     if (b->cpu == NULL)

@@ -554,7 +554,9 @@ static VkBufferImageCopy tb_vk_copy_region(const tb_rhi_texture_copy_ref *copy)
     const uint32_t texel = tb_rhi_format_size(copy->texture.desc->format);
     VkBufferImageCopy region = {0};
     region.bufferOffset = copy->offset;
-    region.bufferRowLength = texel == 0 ? 0u : copy->row_pitch / texel;
+    region.bufferRowLength =
+        texel == 0 ? 0u
+                   : copy->row_pitch / texel * tb_rhi_format_block_side(copy->texture.desc->format);
     region.imageSubresource.aspectMask = texture->aspect & ~(VkFlags)VK_IMAGE_ASPECT_STENCIL_BIT;
     region.imageSubresource.mipLevel = copy->mip;
     region.imageSubresource.baseArrayLayer = copy->layer;
