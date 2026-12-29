@@ -1,5 +1,6 @@
 // The average of what a pixel and the eight about it gathered in LensBlur, each at places of
-// its own, of those that are spread about as much.
+// its own: of those that are spread about as much, and across an edge whose nearer side is
+// spread, and which is so soft. What is sharp mixes with nothing behind it.
 struct LensFill
 {
     uint Blurred; uint Half;
@@ -21,11 +22,11 @@ float4 MainPS(VertexOut input) : SV_Target
         {
             const int2 at = clamp(place + int2(x, y), int2(0, 0), int2(Lens.Last));
             const float reach = half_image.Load(int3(at, 0)).a;
-            // What is sharp keeps to itself: it gathered nothing but its own light.
-            const float share = saturate(1.5 - 0.5 * abs(reach - own)) * saturate(abs(reach));
+            const float alike = saturate(1.5 - 0.5 * abs(reach - own));
+            const float share = max(alike, saturate(abs(min(reach, own))));
             sum += image.Load(int3(at, 0)) * share;
             total += share;
         }
     }
-    return total > 0.0 ? sum / total : image.Load(int3(place, 0));
+    return sum / total;
 }
