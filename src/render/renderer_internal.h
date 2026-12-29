@@ -15,6 +15,7 @@
 #include "badger/light.h"
 #include "badger/list.h"
 #include "badger/material.h"
+#include "badger/particles.h"
 #include "badger/picture.h"
 #include "badger/render_graph.h"
 #include "badger/renderer.h"
@@ -212,6 +213,29 @@ typedef struct tb_light_tile_draw
 } tb_light_tile_draw;
 
 /* The shadows of point and spot lights, kept from frame to frame. */
+/* Particles drawn by one call of a frame (particle_draw.c). */
+typedef struct tb_particle_group
+{
+    tb_particle_look look;
+    size_t first; /* of the frame's */
+    size_t count;
+    float away;      /* meters from the camera to the middle of them, straight ahead */
+    uint64_t offset; /* in the frame's uploads; UINT64_MAX when there was no room */
+} tb_particle_group;
+
+/* A frame's particles, of every group one after another. */
+typedef struct tb_frame_particles
+{
+    tb_particle *all;
+    size_t count;
+    size_t capacity;
+    tb_particle_group *groups;
+    size_t group_count;
+    size_t group_capacity;
+    bool soft; /* some fade where they meet what is solid */
+    bool lit;  /* some are lit by the scene */
+} tb_frame_particles;
+
 /* The cells a view is cut in to light its fog, as Fog.hlsli reads them; none of any for
  * fog without lamps. */
 typedef struct tb_fog_grid
@@ -439,6 +463,8 @@ struct tb_renderer
     uint32_t picture_frame; /* frames pictured, which the grain changes with */
     tb_rhi_pipeline bloom_down_pipeline;
     tb_rhi_pipeline bloom_up_pipeline;
+    tb_frame_particles particles;
+    tb_rhi_pipeline particle_pipeline;
     tb_fog fog;
     tb_fog_kept fog_kept;
     tb_rhi_pipeline fog_light_pipeline;
@@ -971,8 +997,7 @@ typedef struct tb_fog_recording
     tb_render_graph_texture gathered; /* from the eye to each; none where no lamps light it */
 } tb_fog_recording;
 
-/* Whether the frame has fog, and whether lamps and their shadows show in it: their maps
- * are then drawn even where rays trace the shadows of surfaces. */
+/* Whether the frame has fog, and whether lamps and their shadows show in it. */
 bool tb_renderer_has_fog(const tb_renderer *renderer);
 bool tb_renderer_lights_fog(const tb_renderer *renderer);
 
@@ -995,16 +1020,33 @@ void tb_renderer_fog_destroy(tb_renderer *renderer);
 /* The device is another, or its textures' states are lost: what was kept is not. */
 void tb_renderer_fog_forget(tb_renderer *renderer, bool textures_kept);
 
-/* What is seen through: the frame's blended draws, the farthest first. */
+/* Empty the frame's particles. */
+void tb_renderer_particles_begin_frame(tb_renderer *renderer);
+
+/* Whether something in the air is lit by lamps and their shadows, fog or particles: their
+ * maps are then drawn even where rays trace the shadows of surfaces. */
+bool tb_renderer_lights_air(const tb_renderer *renderer);
+
+/* Write the frame's particles to its uploads, and find how far each group is. */
+void tb_renderer_particles_upload(tb_renderer *renderer, const tb_renderer_view *view);
+
+/* Draw a group in the transparent pass, whose constants say what it may read. */
+void tb_renderer_particles_record(tb_renderer *renderer, tb_rhi_command_list *list, size_t index,
+                                  uint64_t lighting, const tb_transparent_constants *shared);
+
+tb_rhi_result tb_renderer_particles_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_particles_destroy(tb_renderer *renderer);
+
+/* What is seen through: the frame's blended draws and its particles, the farthest first. */
 typedef struct tb_transparent_order
 {
-    uint32_t draw; /* its index in the frame's draws */
+    uint32_t draw; /* its index in the frame's draws; past them, in its groups of particles */
     float away;    /* meters from the camera to its middle, straight ahead */
 } tb_transparent_order;
 
 /* Write the frame's blended draws in the order they are drawn in, by where the
  * middles of their bounds are, those as far away in the order they came: how
- * many. `order` has room for the renderer's `transparent_count`. */
+ * many. `order` has room for the renderer's `transparent_count` and its groups of particles. */
 size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_order *order);
 
 tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error);

@@ -214,6 +214,7 @@ struct courtyard_world
     tb_texture *ripples;
     tb_material *materials[YARD_MATERIAL_COUNT];
     tb_render_model *models[YARD_MODEL_COUNT];
+    courtyard_fire *fire;
     tb_sky_image photograph; /* of the sky set, when it is one */
     tb_light_id sun;
     tb_light_id lamps[YARD_LAMPS];
@@ -426,6 +427,12 @@ courtyard_world *courtyard_world_create(tb_host_context *context)
             return NULL;
         }
     }
+    world->fire = courtyard_fire_create(context);
+    if (world->fire == NULL)
+    {
+        courtyard_world_destroy(world);
+        return NULL;
+    }
     return world;
 }
 
@@ -450,6 +457,7 @@ void courtyard_world_destroy(courtyard_world *world)
         tb_renderer_remove_light(world->renderer, world->lamps[lamp]);
     }
     yard_put_out_lanterns(world);
+    courtyard_fire_destroy(world->fire);
     tb_renderer_set_sky(world->renderer, NULL);
     tb_sky_unload(world->renderer, &world->photograph);
     for (size_t index = 0; index < YARD_MODEL_COUNT; index++)
@@ -541,7 +549,8 @@ static void yard_place_lanterns(courtyard_world *world, double seconds)
     }
 }
 
-void courtyard_world_place_lights(courtyard_world *world, double seconds, bool fair)
+void courtyard_world_place_lights(courtyard_world *world, double seconds,
+                                  const courtyard_options *options)
 {
     for (int lamp = 0; lamp < YARD_LAMPS; lamp++)
     {
@@ -557,7 +566,8 @@ void courtyard_world_place_lights(courtyard_world *world, double seconds, bool f
             world->lamps[lamp] = tb_renderer_add_light(world->renderer, &light);
         }
     }
-    if (fair)
+    courtyard_fire_update(world->fire, seconds, options->fire);
+    if (options->fair)
     {
         yard_place_lanterns(world, seconds);
     }
@@ -768,7 +778,21 @@ static void yard_draw_fair(yard_frame *frame, double seconds)
     }
 }
 
-void courtyard_world_draw(const courtyard_world *world, double seconds, bool fair)
+/* The brazier: a bowl of stone on a foot, its coals below its rim. */
+static void yard_draw_brazier(yard_frame *frame)
+{
+    const tb_vec3 coals = courtyard_fire_place();
+
+    yard_still(frame, YARD_CYLINDER, YARD_STONE, (tb_vec3){coals.x, 0.06f, coals.z},
+               (tb_vec3){0.7f, 0.12f, 0.7f});
+    yard_still(frame, YARD_CYLINDER, YARD_STONE, (tb_vec3){coals.x, coals.y * 0.5f, coals.z},
+               (tb_vec3){0.25f, coals.y, 0.25f});
+    yard_still(frame, YARD_CYLINDER, YARD_COPPER, (tb_vec3){coals.x, coals.y - 0.1f, coals.z},
+               (tb_vec3){0.8f, 0.2f, 0.8f});
+}
+
+void courtyard_world_draw(const courtyard_world *world, double seconds,
+                          const courtyard_options *options)
 {
     yard_frame frame = {.world = world};
 
@@ -796,7 +820,12 @@ void courtyard_world_draw(const courtyard_world *world, double seconds, bool fai
             yard_lamp_place(lamp, seconds),
             (tb_vec3){2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS, 2.0f * YARD_LAMP_RADIUS});
     }
-    if (fair)
+    yard_draw_brazier(&frame);
+    if (options->fire)
+    {
+        courtyard_fire_draw(world->fire);
+    }
+    if (options->fair)
     {
         yard_draw_fair(&frame, seconds);
     }

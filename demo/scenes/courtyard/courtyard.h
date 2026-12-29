@@ -5,6 +5,7 @@
  *   renderer, and the keys.
  * - courtyard_world.c is what stands in the yard, and courtyard_fair.c where the
  *   fair's things are, when it is on.
+ * - courtyard_fire.c is its brazier's fire, and the dust in its air.
  * - courtyard_panel.c is the panel over it. */
 #ifndef COURTYARD_H
 #define COURTYARD_H
@@ -52,6 +53,7 @@ typedef struct courtyard_options
     bool exposure;           /* found from the scene, as a camera does */
     bool film;               /* pictured as by a film camera: bloom, grading, grain */
     bool mist;               /* on the ground, with the lights' beams in it */
+    bool fire;               /* the brazier's flames, sparks and smoke, and dust in the air */
     bool hdr;                /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
     bool fair;        /* lanterns, visitors, hills and glass: many times the work */
@@ -96,12 +98,34 @@ void courtyard_world_destroy(courtyard_world *world);
 /* Set the sky and its sun; a photograph where it has been fetched. */
 void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky);
 
-/* Move the lamps to where they are at a time, and the fair's lanterns when it is
- * on, before the frame begins. */
-void courtyard_world_place_lights(courtyard_world *world, double seconds, bool fair);
+/* Move the lamps and the fire to where they are at a time, and the fair's lanterns
+ * when it is on, before the frame begins. */
+void courtyard_world_place_lights(courtyard_world *world, double seconds,
+                                  const courtyard_options *options);
 
-/* Draw everything as it is at a time, inside a frame; the fair too when it is on. */
-void courtyard_world_draw(const courtyard_world *world, double seconds, bool fair);
+/* Draw everything as it is at a time, inside a frame; the fair and the fire when they are on. */
+void courtyard_world_draw(const courtyard_world *world, double seconds,
+                          const courtyard_options *options);
+
+/* ---------------------------------------------------------------------------
+ * The fire.
+ * ------------------------------------------------------------------------- */
+
+typedef struct courtyard_fire courtyard_fire;
+
+/* Make the brazier's fire, under way; NULL, having logged why, when a file of the
+ * demo's own is missing. */
+courtyard_fire *courtyard_fire_create(tb_host_context *context);
+void courtyard_fire_destroy(courtyard_fire *fire);
+
+/* Where its coals are. */
+tb_vec3 courtyard_fire_place(void);
+
+/* Move it, and its light, on to a time; put its light out where it is not burning. */
+void courtyard_fire_update(courtyard_fire *fire, double seconds, bool burning);
+
+/* Draw it, inside a frame. */
+void courtyard_fire_draw(courtyard_fire *fire);
 
 /* ---------------------------------------------------------------------------
  * The panel.

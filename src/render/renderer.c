@@ -701,6 +701,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->exposure_adapt_pipeline,
                                        &renderer->bloom_down_pipeline,
                                        &renderer->bloom_up_pipeline,
+                                       &renderer->particle_pipeline,
                                        &renderer->fog_light_pipeline,
                                        &renderer->fog_gather_pipeline,
                                        &renderer->fog_apply_pipeline,
@@ -979,6 +980,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_particles_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_fog_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1048,6 +1054,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_exposure_destroy(renderer);
         tb_renderer_bloom_destroy(renderer);
         tb_renderer_fog_destroy(renderer);
+        tb_renderer_particles_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1390,6 +1397,7 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     renderer->transmissive_count = 0;
     renderer->glossy_count = 0;
     renderer->custom_count = 0;
+    tb_renderer_particles_begin_frame(renderer);
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
                           renderer->viewport.target_width, renderer->viewport.target_height);
     tb_renderer_text_begin_frame(renderer);
@@ -1585,6 +1593,7 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         draw->constants = tb_renderer_forward_upload(
             renderer, draw, tb_mat4_mul(recording->clip, draw->transform), light.direction);
     }
+    tb_renderer_particles_upload(renderer, &seen);
     tb_renderer_sky_light_prepare(renderer);
     recording->sky = tb_renderer_sky_upload(renderer);
     if (renderer->deferred)
@@ -1831,10 +1840,11 @@ static bool tb_renderer_seen_through_reflects(const tb_renderer *renderer)
 }
 
 /* Whether what is seen through reads the scene behind it: for the light it lets through,
- * or for what it reflects. */
+ * for what it reflects, or for how near it is. */
 static bool tb_renderer_reads_behind(const tb_renderer *renderer)
 {
-    return renderer->transmissive_count > 0 || tb_renderer_seen_through_reflects(renderer);
+    return renderer->transmissive_count > 0 || renderer->particles.soft ||
+           tb_renderer_seen_through_reflects(renderer);
 }
 
 /* What is seen through, the farthest first, and of a surface with two sides
@@ -1844,7 +1854,8 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
     tb_renderer_recording *const recording = pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
-    tb_transparent_order *const order = tb_calloc(renderer->transparent_count, sizeof(*order));
+    tb_transparent_order *const order =
+        tb_calloc(renderer->transparent_count + renderer->particles.group_count, sizeof(*order));
     const size_t count = tb_renderer_transparent_sort(renderer, order);
     tb_transparent_constants shared = {.world_to_clip = recording->clip,
                                        .frame = renderer->jitter_frame % TB_TRANSPARENT_TURNS};
@@ -1875,6 +1886,13 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
     }
     for (size_t index = 0; index < count; index++)
     {
+        if (order[index].draw >= renderer->draw_count)
+        {
+            tb_renderer_particles_record(renderer, pass->list,
+                                         order[index].draw - renderer->draw_count,
+                                         recording->lighting, &shared);
+            continue;
+        }
         const tb_renderer_draw *const draw = &renderer->draws[order[index].draw];
         const bool mirrored = tb_transform_mirrors(&draw->transform);
         const tb_rhi_pipeline toward = pipelines[mirrored ? 1 : 0];
@@ -2092,7 +2110,8 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
     tb_render_graph_pass pass = {
         .name = "transparent", .execute = tb_renderer_record_transparent, .context = recording};
 
-    if (renderer->transparent_count == 0 || recording->lighting == UINT64_MAX)
+    if (renderer->transparent_count + renderer->particles.group_count == 0 ||
+        recording->lighting == UINT64_MAX)
     {
         return;
     }

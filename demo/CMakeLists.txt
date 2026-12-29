@@ -154,9 +154,10 @@ foreach(name IN LISTS demo_names)
     # says when it must be captured again.
     set(demo_card_files ${demo_SOURCES})
     if(demo_RESOURCES)
-        file(GLOB_RECURSE demo_resource_files "${demo_RESOURCES}/*")
+        file(GLOB_RECURSE demo_resource_files CONFIGURE_DEPENDS "${demo_RESOURCES}/*")
         list(SORT demo_resource_files)
         list(APPEND demo_card_files ${demo_resource_files})
+        list(APPEND demo_all_resource_files ${demo_resource_files})
     endif()
     list(JOIN demo_card_files "|" demo_card_files)
     string(APPEND demo_card_lines "${name}|${demo_CARD_TIME}|${demo_card_files}\n")
@@ -264,7 +265,7 @@ add_custom_command(OUTPUT "${demo_content_stamp}"
         "$<TARGET_FILE_DIR:badger_studio>/Demo/Content"
     ${demo_resource_commands}
     COMMAND "${CMAKE_COMMAND}" -E touch "${demo_content_stamp}"
-    DEPENDS ${demo_content_files}
+    DEPENDS ${demo_content_files} ${demo_all_resource_files}
     COMMENT "Copying badger's content"
     VERBATIM)
 add_custom_target(badger_demo_content ALL DEPENDS "${demo_content_stamp}")
