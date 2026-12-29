@@ -26,7 +26,7 @@ VertexOut MainVS(uint vertex : SV_VertexID, uint instance : SV_InstanceID)
     const float4 uv = quads.Load<float4>(base + 32);
     const float2 size = float2(length(geometry.zw), length(shape.xy));
     const uint flags = quads.Load<uint4>(base + 80).z;
-    const float2 corner = float2((0x1A >> vertex) & 1, (0x34 >> vertex) & 1);
+    const float2 corner = float2((0x1Au >> vertex) & 1, (0x34u >> vertex) & 1);
     const float grow = (flags & 1) != 0 ? 1.0 : 0.0;
     const float2 local = corner * size + (corner * 2.0 - 1.0) * grow;
     const float2 along = local / max(size, 0.000001);
