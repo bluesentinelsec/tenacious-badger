@@ -147,8 +147,8 @@ TB_API void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *pict
  * @brief Say how much time passes in the scene from each frame to the next.
  *
  * Motion blur divides a frame's motion by it, and an automatic exposure adapts for so long.
- * The renderer measures it, which is right for a game shown as it is played. A program that draws frames at a pace of its own, to record a
- * film or to test, says it here instead.
+ * The renderer measures it, which is right for a game shown as it is played. A program that draws
+ * frames at a pace of its own, to record a film or to test, says it here instead.
  *
  * @param renderer Required.
  * @param seconds From one frame to the next, until it is said again; 0 to measure it, as a

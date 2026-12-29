@@ -6,7 +6,8 @@
 
 OPTIONS are badger's: --renderer vulkan. The clock moves a tick a frame, so that every run draws
 the same moment. The frame is averaged down to the size of a reference, so that what is compared is
-what the picture shows, whatever the window's scale and however each GPU rounds.
+what the picture shows, however each GPU rounds. The window has one size, small enough for any
+display: fine detail averages to other colors when it is drawn at another.
 
 The frame has to match one of the references. A demo has more than one where the engine draws it
 otherwise on purpose: with less on a processor than on a GPU.
@@ -25,6 +26,8 @@ REFERENCE_HEIGHT = 45
 # Of 255: how far the picture may be on average, and any of its parts.
 MOST_ON_AVERAGE = 1.0
 MOST_ANYWHERE = 24.0
+WINDOW = ['--set', 'display.window_mode=windowed', '--set', 'display.window_width=640',
+          '--set', 'display.window_height=360']
 
 
 def read_bitmap(path):
@@ -85,7 +88,7 @@ def draw(badger, demo, frames, options):
     with tempfile.TemporaryDirectory() as directory:
         path = os.path.join(directory, 'frame.bmp')
         command = [os.path.abspath(badger), 'studio', '--demo', demo, '--card', '--frames', frames,
-                   '--capture', path] + options
+                   '--capture', path] + WINDOW + options
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               check=False)
         output = done.stdout.decode('utf-8', 'replace')
