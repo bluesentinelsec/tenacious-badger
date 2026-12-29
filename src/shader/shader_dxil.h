@@ -27,7 +27,7 @@ void tb_shader_dxil_profile(tb_shader_stage stage, unsigned shader_model, char *
 typedef struct tb_shader_rendered
 {
     const tb_shader_unit *unit;
-    const char *text;
+    const char *text; /* `length` bytes, with no terminator after them. */
     size_t length;
     const size_t *offsets; /* One for each of the unit's tokens, ascending. */
 } tb_shader_rendered;
@@ -37,8 +37,8 @@ typedef struct tb_shader_rendered
  * in `name`, the name it gave the rendered text, is placed instead where the
  * token at that line and column came from, in the shader's own files.
  * DXC's notes, its excerpts of the source, and its summary of validation
- * errors, which the errors themselves follow, are left out. Returns the
- * errors appended. */
+ * errors, which the errors themselves follow, are left out. `messages` needs no
+ * terminator. Returns the errors appended. */
 size_t tb_shader_dxc_diagnostics(const char *messages, size_t length, const char *name,
                                  const tb_shader_rendered *rendered, tb_arena *arena,
                                  tb_array *diagnostics);
