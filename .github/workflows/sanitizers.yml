@@ -88,6 +88,7 @@ jobs:
       # Under a sanitizer, and above all under ThreadSanitizer on macOS, every
       # test process is slow to start, so the tests run side by side on every
       # core of the runner. A test that outlives the limit fails by name, rather
-      # than the job running out of time with no test to blame.
+      # than the job running out of time with no test to blame. The tests of the
+      # ordinary programs, which are built here too, are the CI workflow's to run.
       - name: Test
-        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300
+        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$"
