@@ -17,6 +17,19 @@
 /* Lines of the picture that a grain of film is as tall as one of. */
 #define TB_GRAIN_LINES 1080u
 
+void tb_renderer_set_frame_seconds(tb_renderer *renderer, float seconds)
+{
+    TB_ASSERT(renderer != NULL);
+    TB_ASSERT_MSG(seconds >= 0.0f, "the seconds of a frame, or 0 to measure them");
+    renderer->frame_seconds = seconds;
+}
+
+double tb_renderer_frame_seconds(const tb_renderer *renderer, uint64_t before, uint64_t now)
+{
+    return renderer->frame_seconds > 0.0f ? (double)renderer->frame_seconds
+                                          : (double)(now - before) * 1e-9;
+}
+
 static bool tb_picture_within(float value, float least, float most)
 {
     return value >= least && value <= most;

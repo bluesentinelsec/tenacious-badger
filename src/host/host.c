@@ -24,6 +24,7 @@
 #include "badger/material.h"
 #include "badger/memory.h"
 #include "badger/path.h"
+#include "badger/picture.h"
 #include "badger/renderer.h"
 #include "badger/shader_cache.h"
 #include "badger/skinning.h"
@@ -1185,6 +1186,11 @@ static void tb_host_open_loop(tb_host *host)
                                  .context = &host->fixed_clock};
 
     host->fixed_clock.step = (uint64_t)(TB_HOST_NANOSECONDS / (rate > 0.0 ? rate : 60.0));
+    if (host->options->fixed_clock && host->renderer != NULL)
+    {
+        tb_renderer_set_frame_seconds(
+            host->renderer, (float)((double)host->fixed_clock.step / TB_HOST_NANOSECONDS));
+    }
     host->loop = tb_game_loop_create(
         &(tb_game_loop_options){.system = host->system,
                                 .window = host->window,

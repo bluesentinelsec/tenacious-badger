@@ -43,13 +43,6 @@ typedef struct tb_blur_constants
     uint32_t last_tile[2];
 } tb_blur_constants;
 
-void tb_renderer_set_frame_seconds(tb_renderer *renderer, float seconds)
-{
-    TB_ASSERT(renderer != NULL);
-    TB_ASSERT_MSG(seconds >= 0.0f, "the seconds of a frame, or 0 to measure them");
-    renderer->frame_seconds = seconds;
-}
-
 float tb_motion_blur_frames(float shutter, double seconds)
 {
     const double frames = seconds > 0.0 ? (double)shutter / seconds : 0.0;
@@ -110,8 +103,7 @@ static float tb_blur_begin(tb_renderer *renderer, tb_motion_blur_recording *reco
 {
     const uint64_t now = tb_platform_clock_nanoseconds();
     const uint64_t before = renderer->blur_drawn;
-    const double seconds = renderer->frame_seconds > 0.0f ? (double)renderer->frame_seconds
-                                                          : (double)(now - before) * 1e-9;
+    const double seconds = tb_renderer_frame_seconds(renderer, before, now);
     tb_mat4 to_world = {0};
 
     renderer->blur_drawn = now;

@@ -688,7 +688,8 @@ does not darken the room around it.
 - `least` and `most` bound how far it goes, two stops each way at first, so that a
   night is still darker than a day.
 - `to_bright` and `to_dark` are how fast it follows a change, by the clock and not by
-  the frame: faster to a brighter scene, as eyes are.
+  the frame: faster to a brighter scene, as eyes are. A program that draws at a pace of its
+  own says how long a frame is with `tb_renderer_set_frame_seconds()`.
 - The first frame, and the first after `tb_renderer_camera_cut()`, is right at once.
 
 The canvas and the debug lines are not exposed. `tb_renderer_display_clear()` knows

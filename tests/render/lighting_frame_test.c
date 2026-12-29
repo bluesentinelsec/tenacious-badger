@@ -7,6 +7,7 @@
 #include "badger/log.h"
 #include "badger/material.h"
 #include "badger/memory.h"
+#include "badger/picture.h"
 #include "badger/skinning.h"
 #include "badger/sky.h"
 #include "badger/window.h"
@@ -376,6 +377,10 @@ static void an_exposure_brings_the_scene_to_a_middle_gray_case(void)
     expect_gray(&opened, 0.5f, 0.18f);
     tb_renderer_camera_cut(opened.renderer);
     expect_gray(&opened, 0.09f, 0.18f);
+    /* A program that draws at a pace of its own says how long a frame is. */
+    tb_renderer_set_frame_seconds(opened.renderer, 1e8f);
+    expect_gray(&opened, 0.06f, 0.18f);
+    tb_renderer_set_frame_seconds(opened.renderer, 0.0f);
 
     tb_renderer_set_exposure(opened.renderer, NULL);
     expect_gray(&opened, 0.36f, 0.36f);

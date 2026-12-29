@@ -1531,6 +1531,10 @@ void tb_renderer_lens_record(tb_renderer *renderer, tb_lens_recording *recording
 tb_rhi_result tb_renderer_lens_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_lens_destroy(tb_renderer *renderer);
 
+/* The seconds that passed in the scene from a frame at `before` to one at `now`, by
+ * tb_platform_clock_nanoseconds(): what a caller said they are, or else what was measured. */
+double tb_renderer_frame_seconds(const tb_renderer *renderer, uint64_t before, uint64_t now);
+
 /* How many frames a shutter open for some seconds spans, a frame taking `seconds`: at most
  * a few, and none where a frame took no time. */
 float tb_motion_blur_frames(float shutter, double seconds);
