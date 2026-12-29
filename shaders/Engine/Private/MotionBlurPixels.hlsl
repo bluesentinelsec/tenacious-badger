@@ -3,11 +3,11 @@
 // motion of what was drawn. Elsewhere only the camera moves, and it comes from the depth.
 struct BlurPixels
 {
-    float4 ToPrevious[4]; // rows: from this frame's clip to the last's, unjittered
-    float4 Size;          // the scene's in pixels, and one over it
-    float2 Jitter;        // in pixels
-    float Shutter;        // the share of the frame's time it is open for
-    float Most;           // the farthest a pixel is spread, each way
+    float4x4 ToPrevious; // from this frame's clip to the last's, unjittered
+    float4 Size;         // the scene's in pixels, and one over it
+    float2 Jitter;       // in pixels
+    float Shutter;       // the share of the frame's time it is open for
+    float Most;          // the farthest a pixel is spread, each way
     uint Depth; uint Motion;
 };
 ConstantBuffer<BlurPixels> Blur : register(b0);
@@ -23,12 +23,12 @@ float2 MovedOf(int3 at, float2 pixel, float depth)
     }
     const float2 uv = (pixel - Blur.Jitter) * Blur.Size.zw;
     const float4 place = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1);
-    const float ahead = dot(Blur.ToPrevious[3], place);
-    if (ahead <= 0.0)
+    const float4 moved_from = mul(Blur.ToPrevious, place);
+    if (moved_from.w <= 0.0)
     {
         return float2(0, 0);
     }
-    const float2 before = float2(dot(Blur.ToPrevious[0], place), dot(Blur.ToPrevious[1], place)) / ahead;
+    const float2 before = moved_from.xy / moved_from.w;
     return float2(before.x * 0.5 + 0.5, 0.5 - before.y * 0.5) - uv;
 }
 float4 MainPS(VertexOut input) : SV_Target
@@ -37,6 +37,6 @@ float4 MainPS(VertexOut input) : SV_Target
     const int3 at = int3(input.Position.xy, 0);
     const float depth = depths.Load(at);
     const float2 reach = MovedOf(at, input.Position.xy, depth) * Blur.Size.xy * (0.5 * Blur.Shutter);
-    const float far = length(reach);
-    return float4(far > Blur.Most ? reach * (Blur.Most / far) : reach, depth, 0);
+    const float length_of = length(reach);
+    return float4(length_of > Blur.Most ? reach * (Blur.Most / length_of) : reach, depth, 0);
 }

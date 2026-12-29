@@ -538,7 +538,7 @@ A pool, a ball of glass, a frosted pane and an amber one show
 | N | [Ray Reconstruction](renderer.md#nvidia-dlss) on or off: whether DLSS or the engine denoises the rays |
 | G | [Frame generation](renderer.md#frame-generation) on, at a frame between two, or off; the panel offers more |
 | L | [Low latency](renderer.md#low-latency) off, on, or boost |
-| B | [The picture](renderer.md#the-picture) of a film camera on or off: bloom, grading, a vignette, grain and fringes |
+| B | [The picture](renderer.md#the-picture) of a film camera on or off: bloom, motion blur, grading, a vignette, grain and fringes |
 | J | [Mist](renderer.md#fog), and the lights' beams in it, on or off |
 | I | [Particles](renderer.md#particles) on or off: a brazier's flames, sparks and smoke, with the light they give, and dust in the air |
 | Z | [Decals](renderer.md#decals) on or off: scorched stone about the brazier, puddles, chipped plaster, and wet footprints that dry behind those who walk |

@@ -1,6 +1,6 @@
 // The farthest motion of a row of pixels, or of a column: drawn along one and then the
 // other, a square tile of them.
-struct BlurTiles { uint Input; uint Count; uint2 Along; int2 Last; };
+struct BlurTiles { uint Input; uint Count; uint2 Along; uint2 Last; };
 ConstantBuffer<BlurTiles> Blur : register(b0);
 #include "FullScreen.hlsli"
 float4 MainPS(VertexOut input) : SV_Target
@@ -12,11 +12,11 @@ float4 MainPS(VertexOut input) : SV_Target
     float most = 0.0;
     for (uint index = 0; index < Blur.Count; index++)
     {
-        const float2 reach = image.Load(int3(min(first + along * (int)index, Blur.Last), 0)).xy;
-        const float far = dot(reach, reach);
-        if (far > most)
+        const float2 reach = image.Load(int3(min(first + along * (int)index, int2(Blur.Last)), 0)).xy;
+        const float squared = dot(reach, reach);
+        if (squared > most)
         {
-            most = far;
+            most = squared;
             farthest = reach;
         }
     }

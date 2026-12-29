@@ -16,6 +16,14 @@
 /Engine/Private/BloomDown.hlsl           pixel     MainPS
 /Engine/Private/BloomUp.hlsl             vertex    MainVS
 /Engine/Private/BloomUp.hlsl             pixel     MainPS
+/Engine/Private/MotionBlurPixels.hlsl    vertex    MainVS
+/Engine/Private/MotionBlurPixels.hlsl    pixel     MainPS
+/Engine/Private/MotionBlurTiles.hlsl     vertex    MainVS
+/Engine/Private/MotionBlurTiles.hlsl     pixel     MainPS
+/Engine/Private/MotionBlurNear.hlsl      vertex    MainVS
+/Engine/Private/MotionBlurNear.hlsl      pixel     MainPS
+/Engine/Private/MotionBlur.hlsl          vertex    MainVS
+/Engine/Private/MotionBlur.hlsl          pixel     MainPS
 /Engine/Private/FogLight.hlsl            vertex    MainVS
 /Engine/Private/FogLight.hlsl            pixel     MainPS
 /Engine/Private/FogGather.hlsl           vertex    MainVS

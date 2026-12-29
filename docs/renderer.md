@@ -619,6 +619,7 @@ tb_renderer_set_picture(renderer, &picture);
 | Member | From, to | What it does |
 | --- | --- | --- |
 | `bloom`, `bloom_width` | 0, 1 | The glow about what is bright, [below](#bloom) |
+| `shutter` | 0, 0.1 | The seconds what moves is drawn along its way for, [below](#motion-blur) |
 | `temperature` | -1 cold, 1 warm | Balances the colors for another white, along daylight's; a gray stays as bright |
 | `tint` | -1 green, 1 magenta | The same, across daylight's |
 | `contrast` | -1 flat, 1 harsh | Parts the bright from the dark, about a middle gray |
@@ -632,12 +633,13 @@ Every member but `bloom_width` changes nothing at 0, which is how a renderer beg
 `tb_picture_mix()` goes from one picture to another, as into a cellar, or into what a
 wounded player sees.
 
-The output transform does all of it but bloom, on the scene's light before the filmic
+The output transform does all of it but bloom and motion blur, on the scene's light before the filmic
 curve: a lamp brighter than white keeps its hue through a grade, and a display in high
 dynamic range shows the same one. It costs a branch where nothing is asked for. A player
-has the last word on what makes some of them unwell: `graphics.bloom`,
+has the last word on what makes some of them unwell: `graphics.motion_blur`, `graphics.bloom`,
 `graphics.chromatic_aberration` and `graphics.film_grain`, which are members of
-`tb_renderer_quality`. The low profile leaves out bloom and chromatic aberration.
+`tb_renderer_quality`. The low profile leaves out motion blur, bloom and chromatic
+aberration.
 
 ### Bloom
 
@@ -664,6 +666,35 @@ lone glint does not flicker. It needs no compute shaders. The picture is the gam
 player turns bloom off with `graphics.bloom`, which is `tb_renderer_quality::bloom`, and
 the low profile leaves it out. The courtyard's took 0.18 ms of an RTX 4090 at 3840 by
 2064, 0.69 ms of an M1 Max at 3456 by 2000, and 0.29 ms of a Steam Deck at 1280 by 800.
+
+### Motion blur
+
+A camera's shutter is open for a while, and what moves meanwhile is drawn along its way,
+which makes 30 frames a second look smoother and a fast thing look fast.
+`tb_picture::shutter` says for how many seconds:
+
+```c
+tb_picture picture = TB_PICTURE_INIT;
+picture.shutter = 1.0f / 120.0f; /* 1/48 is a film's; 0, as a renderer begins, is none */
+tb_renderer_set_picture(renderer, &picture);
+```
+
+It is a time and not a share of a frame, so a game looks the same at 30 frames a second and
+at 144. The renderer measures how long a frame took; a program that draws frames at a pace
+of its own, to record a film or to test, says it with `tb_renderer_set_frame_seconds()`.
+
+Each pixel's way comes from the motion the G-buffer holds, of the camera, of what moves by
+its object's number, of bones and of particles, and, where nothing was drawn, from the
+camera alone. The farthest way of each tile of pixels and of the tiles about it is found
+first, so that a still pixel beside a fast thing knows of it. The scene's light is then
+gathered along that way and the pixel's own, each place counting by whether it was in front
+and passed over (McGuire 2012, Guertin 2014): what is still stays sharp before and behind
+what moves. No pixel is spread farther than a thirtieth of the picture's height each way. A
+frame after `tb_renderer_camera_cut()` has none.
+
+It is drawn after anti-aliasing and upscaling, before bloom, and needs no compute shaders.
+The time is the game's; `graphics.motion_blur` is the player's, and says how finely it is
+drawn, by `tb_renderer_quality::motion_blur_samples`, or `off`. MBCOST
 
 ### Fog
 

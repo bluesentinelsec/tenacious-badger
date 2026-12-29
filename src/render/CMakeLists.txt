@@ -27,6 +27,7 @@ set(TB_RENDER_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/quality.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/decal_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/decals.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/motion_blur.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fog.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/particle_draw.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/particles.c"

@@ -59,6 +59,9 @@ static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u,
  * the fog is cut in, at each level of `graphics.volumetric_quality`. */
 static const float tb_quality_decal_pixels[TB_QUALITY_LEVELS] = {32.0f, 16.0f, 8.0f, 3.0f};
 static const uint32_t tb_quality_fog_slices[TB_QUALITY_LEVELS] = {0u, 24u, 48u, 64u};
+/* The places motion blur looks at along a pixel's way, at each choice of
+ * `graphics.motion_blur`: off, low, medium and high. */
+static const uint32_t tb_quality_motion_blur_samples[TB_QUALITY_LEVELS] = {0u, 8u, 12u, 24u};
 /* The directions of ambient occlusion, and the places each way along them, at each
  * level of `graphics.directional_occlusion_quality`. */
 static const uint32_t tb_quality_occlusion_slices[TB_QUALITY_LEVELS] = {0u, 1u, 2u, 4u};
@@ -160,6 +163,8 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     quality.fog_slices =
         capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.fog_slices : 0u;
     quality.bloom = quality.bloom && capabilities->profile == TB_RENDERER_PROFILE_FULL;
+    quality.motion_blur_samples =
+        capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.motion_blur_samples : 0u;
     quality.chromatic_aberration =
         quality.chromatic_aberration && capabilities->profile == TB_RENDERER_PROFILE_FULL;
     quality.ray_shadows = quality.ray_shadows && capabilities->ray_tracing;
@@ -192,6 +197,8 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "a lowest render scale of 0.25 or more");
     TB_ASSERT_MSG(quality->sharpening >= 0.0f && quality->sharpening <= 1.0f,
                   "sharpening from 0 to 1");
+    TB_ASSERT_MSG(quality->motion_blur_samples <= TB_RENDERER_MAX_MOTION_BLUR_SAMPLES,
+                  "motion blur of at most TB_RENDERER_MAX_MOTION_BLUR_SAMPLES places");
     TB_ASSERT_MSG(quality->film_grain >= 0.0f && quality->film_grain <= 1.0f,
                   "film grain from 0 to 1");
     TB_ASSERT_MSG(quality->max_lights >= 1, "at least one light");
@@ -321,6 +328,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t shadows = 0;
     size_t occlusion = 0;
     size_t volumetrics = 0;
+    size_t blur = 0;
     size_t decals = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
@@ -336,6 +344,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     occlusion = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION]);
     decals = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DECALS]);
     volumetrics = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_VOLUMETRICS]);
+    blur = tb_setting_choice(engine->graphics.motion_blur);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
@@ -350,6 +359,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->bloom = tb_setting_boolean(engine->graphics.bloom);
+    if (blur < TB_QUALITY_LEVELS)
+    {
+        quality->motion_blur_samples = tb_quality_motion_blur_samples[blur];
+    }
     quality->chromatic_aberration = tb_setting_boolean(engine->graphics.chromatic_aberration);
     quality->film_grain = (float)tb_setting_number(engine->graphics.film_grain);
     quality->ray_reconstruction = tb_setting_boolean(engine->graphics.ray_reconstruction);

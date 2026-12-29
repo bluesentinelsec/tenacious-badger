@@ -498,6 +498,13 @@ struct tb_renderer
     uint32_t picture_frame; /* frames pictured, which the grain changes with */
     tb_rhi_pipeline bloom_down_pipeline;
     tb_rhi_pipeline bloom_up_pipeline;
+    float frame_seconds; /* as it was said; 0 to measure it */
+    uint64_t blur_drawn; /* when motion was last blurred, by tb_platform_clock_nanoseconds();
+                            0 where the last frame's was not */
+    tb_rhi_pipeline blur_pixels_pipeline;
+    tb_rhi_pipeline blur_tiles_pipeline;
+    tb_rhi_pipeline blur_near_pipeline;
+    tb_rhi_pipeline blur_pipeline;
     tb_frame_decals decals;
     tb_rhi_pipeline decal_pipeline;
     tb_rhi_pipeline decal_guide_pipeline;
@@ -1338,6 +1345,42 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
 
 tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_bloom_destroy(tb_renderer *renderer);
+
+/* How many frames a shutter open for some seconds spans, a frame taking `seconds`: at most
+ * a few, and none where a frame took no time. */
+float tb_motion_blur_frames(float shutter, double seconds);
+
+/* The side, in pixels, of a tile of a scene drawn so many pixels high, which is also the
+ * farthest that a pixel is spread each way. */
+uint32_t tb_motion_blur_tile(uint32_t height);
+
+/* The motion blur of a frame being recorded (motion_blur.c). */
+typedef struct tb_motion_blur_recording
+{
+    tb_renderer *renderer;
+    tb_vec2 jitter;
+    tb_render_graph_texture scene; /* at the output's size */
+    tb_render_graph_texture depth;
+    tb_render_graph_texture motion;
+    tb_mat4 to_previous; /* this frame's unjittered clip to the last's */
+    float frames;        /* that the shutter is open for */
+    uint32_t tile;
+    uint32_t tiles_wide;
+    uint32_t tiles_high;
+    tb_render_graph_texture pixels;
+    tb_render_graph_texture across; /* the farthest of each row of a tile */
+    tb_render_graph_texture tiles;
+    tb_render_graph_texture around; /* the farthest of a tile and those about it */
+    tb_render_graph_texture output; /* no id for none */
+} tb_motion_blur_recording;
+
+/* Add the passes that blur what moves in a recording of the scene, its depth and its motion
+ * alone, where the picture and the quality ask for it. `clip` is the frame's, unjittered. */
+void tb_renderer_motion_blur_record(tb_renderer *renderer, tb_mat4 clip,
+                                    tb_motion_blur_recording *recording);
+
+tb_rhi_result tb_renderer_motion_blur_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_motion_blur_destroy(tb_renderer *renderer);
 
 /* The i-th point of Halton's sequence of a base: the radical inverse of i,
  * from 0 to below 1 (temporal.c). */

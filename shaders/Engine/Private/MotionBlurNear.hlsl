@@ -1,6 +1,6 @@
 // The farthest motion of a tile and the eight about it: no pixel of any other tile is
 // spread as far as into this one.
-struct BlurNear { uint Tiles; uint Unused; int2 Last; };
+struct BlurNear { uint Tiles; uint Unused; uint2 Last; };
 ConstantBuffer<BlurNear> Blur : register(b0);
 #include "FullScreen.hlsli"
 float4 MainPS(VertexOut input) : SV_Target
@@ -12,12 +12,12 @@ float4 MainPS(VertexOut input) : SV_Target
     {
         for (int x = -1; x <= 1; x++)
         {
-            const int2 at = clamp(int2(input.Position.xy) + int2(x, y), int2(0, 0), Blur.Last);
+            const int2 at = clamp(int2(input.Position.xy) + int2(x, y), int2(0, 0), int2(Blur.Last));
             const float2 reach = tiles.Load(int3(at, 0)).xy;
-            const float far = dot(reach, reach);
-            if (far > most)
+            const float squared = dot(reach, reach);
+            if (squared > most)
             {
-                most = far;
+                most = squared;
                 farthest = reach;
             }
         }

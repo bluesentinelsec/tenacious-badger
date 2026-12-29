@@ -136,6 +136,7 @@ void tb_renderer_motion_forget(tb_renderer *renderer)
     renderer->motion[0].count = 0;
     renderer->motion[1].count = 0;
     renderer->previous_clip_known = false;
+    renderer->blur_drawn = 0;
 }
 
 void tb_renderer_motion_destroy(tb_renderer *renderer)

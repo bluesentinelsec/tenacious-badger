@@ -463,8 +463,8 @@ static void tb_engine_add_graphics(tb_settings *settings, tb_engine_settings *en
         settings, "graphics.field_of_view",
         "How wide the view is: horizontal degrees on a 16:9 display.", 90.0, 60.0, 120.0);
     engine->graphics.motion_blur =
-        TB_ENGINE_CHOICE(settings, "graphics.motion_blur", "How much what moves quickly blurs.",
-                         tb_engine_motion_blur, 0);
+        TB_ENGINE_CHOICE(settings, "graphics.motion_blur", "How finely what moves blurs, where a game has it blur.",
+                         tb_engine_motion_blur, 2);
     engine->graphics.depth_of_field = tb_engine_boolean(
         settings, "graphics.depth_of_field", "Blur what is out of focus, as a camera does.", true);
     engine->graphics.bloom = tb_engine_boolean(settings, "graphics.bloom",

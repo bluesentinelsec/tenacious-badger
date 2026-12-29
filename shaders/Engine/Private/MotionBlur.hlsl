@@ -6,12 +6,12 @@
 // of Guertin et al., "A Fast and Stable Feature-Aware Motion Blur Filter", HPG 2014).
 struct BlurConstants
 {
-    uint Scene; uint Pixels; uint Near; uint Sampler;
+    uint Scene; uint Pixels; uint Around; uint Sampler;
     float4 Size;      // of the scene as it was drawn, in pixels, and one over it
     float2 Inverse;   // one over the size it is shown at
     float Tile;       // the pixels a side of a tile
     uint Count;       // of the places looked at
-    int2 LastTile;
+    uint2 LastTile;
 };
 ConstantBuffer<BlurConstants> Blur : register(b0);
 #include "FullScreen.hlsli"
@@ -43,7 +43,7 @@ float4 MainPS(VertexOut input) : SV_Target
 {
     Texture2D<float4> scene = ResourceDescriptorHeap[Blur.Scene];
     Texture2D<float4> pixels = ResourceDescriptorHeap[Blur.Pixels];
-    Texture2D<float4> near = ResourceDescriptorHeap[Blur.Near];
+    Texture2D<float4> around = ResourceDescriptorHeap[Blur.Around];
     SamplerState filter = SamplerDescriptorHeap[Blur.Sampler];
     const float2 uv = input.Position.xy * Blur.Inverse;
     const float4 middle = scene.SampleLevel(filter, uv, 0);
@@ -51,10 +51,10 @@ float4 MainPS(VertexOut input) : SV_Target
     const float2 place = uv * Blur.Size.xy;
     // Near a tile's edge, some pixels take the next one's motion, so that no edge is seen.
     const float2 aside = (float2(noise, NoiseOf(input.Position.yx + 17.0)) - 0.5) * 0.5;
-    const int2 tile = clamp(int2(floor(place / Blur.Tile + aside)), int2(0, 0), Blur.LastTile);
-    const float2 way = near.Load(int3(tile, 0)).xy;
-    const float far = length(way);
-    if (far <= STILL)
+    const int2 tile = clamp(int2(floor(place / Blur.Tile + aside)), int2(0, 0), int2(Blur.LastTile));
+    const float2 way = around.Load(int3(tile, 0)).xy;
+    const float farthest = length(way);
+    if (farthest <= STILL)
     {
         return middle;
     }

@@ -1675,6 +1675,13 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Motion blur: `tb_picture::shutter` says for how many seconds a camera's shutter is open, and
+what moves is drawn along its way for that long, at any frame rate and on every backend
+([motion blur](renderer.md#motion-blur)). `TB_PICTURE_FILM_INIT` has a little of it.
+`graphics.motion_blur`, which did nothing, says how finely, or `off`, and is `medium` unless
+a player says otherwise. `tb_renderer_set_frame_seconds()` is for a program that draws
+frames at a pace of its own.
+
 Marks on surfaces: `badger/decals.h` projects a material on what a scene is made of, for
 bullet holes, blood, footprints, puddles and signs, lit as the surface is, on every backend
 ([decals](renderer.md#decals)). `tb_renderer_draw_decal()` draws one, `tb_decal_on()` lays
