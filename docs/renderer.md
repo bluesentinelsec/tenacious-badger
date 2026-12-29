@@ -619,6 +619,7 @@ tb_renderer_set_picture(renderer, &picture);
 | Member | From, to | What it does |
 | --- | --- | --- |
 | `bloom`, `bloom_width` | 0, 1 | The glow about what is bright, [below](#bloom) |
+| `aperture`, `focus` | 0, 1000 mm; over 0 m | How wide the lens is open, and how far away what is sharp is, [below](#depth-of-field) |
 | `shutter` | 0, 0.1 | The seconds what moves is drawn along its way for, [below](#motion-blur) |
 | `temperature` | -1 cold, 1 warm | Balances the colors for another white, along daylight's; a gray stays as bright |
 | `tint` | -1 green, 1 magenta | The same, across daylight's |
@@ -629,17 +630,17 @@ tb_renderer_set_picture(renderer, &picture);
 | `film_grain` | 0, 1 | Grain, new each frame, as large at any resolution |
 | `chromatic_aberration` | 0, 1 | Parts red from blue toward the corners |
 
-Every member but `bloom_width` changes nothing at 0, which is how a renderer begins.
+Every member but `bloom_width` and `focus` changes nothing at 0, which is how a renderer begins.
 `tb_picture_mix()` goes from one picture to another, as into a cellar, or into what a
 wounded player sees.
 
-The output transform does all of it but bloom and motion blur, on the scene's light before the filmic
-curve: a lamp brighter than white keeps its hue through a grade, and a display in high
-dynamic range shows the same one. It costs a branch where nothing is asked for. A player
-has the last word on what makes some of them unwell: `graphics.motion_blur`, `graphics.bloom`,
-`graphics.chromatic_aberration` and `graphics.film_grain`, which are members of
-`tb_renderer_quality`. The low profile leaves out motion blur, bloom and chromatic
-aberration.
+The output transform does all of it but bloom and the two blurs, on the scene's light
+before the filmic curve: a lamp brighter than white keeps its hue through a grade, and a
+display in high dynamic range shows the same one. It costs a branch where nothing is asked
+for. A player has the last word on what makes some of them unwell: `graphics.motion_blur`,
+`graphics.depth_of_field`, `graphics.bloom`, `graphics.chromatic_aberration` and
+`graphics.film_grain`, which are members of `tb_renderer_quality`. The low profile leaves
+out both blurs, bloom and chromatic aberration.
 
 ### Bloom
 
@@ -666,6 +667,33 @@ lone glint does not flicker. It needs no compute shaders. The picture is the gam
 player turns bloom off with `graphics.bloom`, which is `tb_renderer_quality::bloom`, and
 the low profile leaves it out. The courtyard's took 0.18 ms of an RTX 4090 at 3840 by
 2064, 0.69 ms of an M1 Max at 3456 by 2000, and 0.29 ms of a Steam Deck at 1280 by 800.
+
+### Depth of field
+
+A lens leaves sharp what is as far away as it is focused, and spreads every point nearer or
+farther over a disc: what a dialogue, a menu before a scene, or an aimed sight wants. It is
+given as a camera's is:
+
+```c
+picture.aperture = 25.0f; /* millimeters: a lens of 50 mm at f/2; 0, as at first, is none */
+picture.focus = 3.0f;     /* meters away, along the view */
+```
+
+What is `d` meters away is spread by how far 1 / `d` is from 1 / `focus`, and more by a
+narrow view than by a wide one, as a long lens does. No pixel is spread farther than a
+thirty-sixth of the picture's height each way. A camera with no perspective has none.
+
+The scene is taken at half its size, with how far each of its pixels is spread, and what is
+about it is found as [motion blur](#motion-blur) finds it, so that a pixel looks only as far
+as something near it reaches. Each gathers the light of places in a disc: of what is as far
+away or farther within its own disc, and of what is in front where that one's disc covers
+it. What is sharp so takes nothing from what is behind it, and a small lamp becomes an even
+disc. Nine neighbors look at different places and are averaged. What is seen through glass,
+and particles, are as sharp as the solid surface behind them.
+
+It is drawn after anti-aliasing and upscaling, before motion blur, and needs no compute
+shaders. `graphics.depth_of_field` is the player's, and `graphics.shading_quality` says how
+finely, by `tb_renderer_quality::depth_of_field_samples`. DOFCOST
 
 ### Motion blur
 

@@ -329,7 +329,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.anti_aliasing` | `off`, `fxaa`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): `taa`; `fxaa` is not yet, and is off |
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
 | `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | How finely [depth of field](renderer.md#depth-of-field) is drawn |
 | `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine shadows are, how far the sun's reach, and how many other lights cast them |
 | `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low`, and [of what is on the screen](renderer.md#reflections-of-the-screen), finer at each level |
 | `graphics.light_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): 16, 64, 256 or 1024 lights a frame |
@@ -342,7 +342,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.anisotropic_filtering` | `off`, `2x`, `4x`, `8x`, `16x` | `8x` | the renderer's materials (`tb_engine_settings_anisotropy()`) |
 | `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | the renderer, to come |
 | `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `medium` | [Motion blur](renderer.md#motion-blur): how finely what moves blurs, where a game has it blur |
-| `graphics.depth_of_field` | boolean | `true` | the renderer, to come |
+| `graphics.depth_of_field` | boolean | `true` | [Depth of field](renderer.md#depth-of-field), where a game has a lens out of focus |
 | `graphics.bloom` | boolean | `true` | [the renderer](renderer.md#bloom): whether a scene may have the bloom its game gives it |
 | `graphics.chromatic_aberration` | boolean | `true` | [the renderer](renderer.md#the-picture): whether a scene may have the fringes of color its game gives it |
 | `graphics.film_grain` | number, 0 to 1 | `1.0`, as the game was made | [the renderer](renderer.md#the-picture) |

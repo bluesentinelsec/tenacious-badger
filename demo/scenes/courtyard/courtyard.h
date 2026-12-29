@@ -55,6 +55,7 @@ typedef struct courtyard_options
     bool film;               /* pictured as by a film camera: bloom, grading, grain */
     bool mist;               /* on the ground, with the lights' beams in it */
     bool fire;               /* the brazier's flames, sparks and smoke, and dust in the air */
+    bool lens;               /* only what stands in the middle is sharp */
     bool marks;              /* scorches, puddles, chips and footprints */
     bool hdr;                /* shown in high dynamic range, where the display is */
     courtyard_sky sky;

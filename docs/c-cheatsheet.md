@@ -999,7 +999,7 @@ The sky behind a renderer's scene: a procedural sky of a gradient and a sun, com
 
 ### `badger/picture.h`
 
-The picture: what a lens does to a scene's light on its way to the screen, as the makers of a game want it to look: bloom, the blur of what moves, the grading of its colors, a vignette, film grain and the fringes of a lens.
+The picture: what a lens does to a scene's light on its way to the screen, as the makers of a game want it to look: bloom, the blur of what is out of focus and of what moves, the grading of its colors, a vignette, film grain and the fringes of a lens.
 
 - `void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *picture)`: Set how the scene is pictured, from the next frame until it is set again
 - `void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *picture)`: The picture as it was set, whatever of it the quality leaves out

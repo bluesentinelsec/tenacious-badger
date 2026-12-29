@@ -196,6 +196,10 @@ typedef struct tb_renderer_quality
     float sharpening;
     /** Let the picture have the bloom it is given (tb_picture::bloom). */
     bool bloom;
+    /** How finely the depth of field it is given (tb_picture::aperture) is drawn: the
+     * places looked at in the disc that a pixel is spread over; 0 for everything sharp, and
+     * at most #TB_RENDERER_MAX_DEPTH_OF_FIELD_SAMPLES. */
+    uint32_t depth_of_field_samples;
     /** How finely the motion blur it is given (tb_picture::shutter) is drawn: the places
      * looked at along each pixel's way; 0 for no motion blur, and at most
      * #TB_RENDERER_MAX_MOTION_BLUR_SAMPLES. */
@@ -284,6 +288,8 @@ typedef struct tb_renderer_quality
 #define TB_RENDERER_MAX_REFLECTION_STEPS 128u
 /** @brief The most slices of fog. */
 #define TB_RENDERER_MAX_FOG_SLICES 128u
+/** @brief The most places depth of field looks at in a pixel's disc. */
+#define TB_RENDERER_MAX_DEPTH_OF_FIELD_SAMPLES 128u
 /** @brief The most places motion blur looks at along a pixel's way. */
 #define TB_RENDERER_MAX_MOTION_BLUR_SAMPLES 64u
 /** @brief The most directions of ambient occlusion. */
@@ -299,6 +305,7 @@ typedef struct tb_renderer_quality
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
      .bloom = true,                                                                                \
+     .depth_of_field_samples = 48u,                                                                \
      .motion_blur_samples = 12u,                                                                   \
      .chromatic_aberration = true,                                                                 \
      .film_grain = 1.0f,                                                                           \

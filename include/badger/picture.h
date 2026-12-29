@@ -1,7 +1,7 @@
 /** @file picture.h
  * @brief The picture: what a lens does to a scene's light on its way to the screen, as
- * the makers of a game want it to look: bloom, the blur of what moves, the grading of its
- * colors, a vignette, film grain and the fringes of a lens.
+ * the makers of a game want it to look: bloom, the blur of what is out of focus and of what moves,
+ * the grading of its colors, a vignette, film grain and the fringes of a lens.
  *
  * @code
  * tb_picture picture = TB_PICTURE_INIT;
@@ -16,6 +16,13 @@
  * what is around it. Nothing says what is bright enough to glow, and no light is added:
  * what a lamp's surroundings gain, the lamp loses. So a scene that is lit evenly looks
  * the same with it, and an emissive surface glows by how far past white it is.
+ *
+ * **Depth of field** is what a lens leaves sharp: what is as far away as it is focused, and
+ * less and less of what is nearer and farther, whose every point it spreads over a disc. A
+ * lens is given as a camera's is, by how wide its opening is and how far away it is focused,
+ * and the angle of the view does the rest: a narrower one blurs more. A camera with no
+ * perspective has none. What is seen through glass, and particles, are as sharp as the solid
+ * surface behind them.
  *
  * **Motion blur** is what a camera sees of something that moves while its shutter is open: it
  * is drawn along its way. The time the shutter is open is given in seconds, so that a game
@@ -34,7 +41,8 @@
  *
  * **Whose it is.** A picture is the game's, of a scene or a mood. What a player may
  * turn off, and what a slow device leaves out, is the quality's
- * (tb_renderer_quality::bloom, tb_renderer_quality::motion_blur_samples,
+ * (tb_renderer_quality::bloom, tb_renderer_quality::depth_of_field_samples,
+ * tb_renderer_quality::motion_blur_samples,
  * tb_renderer_quality::chromatic_aberration and tb_renderer_quality::film_grain), which the
  * settings give.
  *
@@ -55,6 +63,8 @@
 #include "badger/api.h"
 #include "badger/renderer.h"
 
+/** @brief The widest a lens opens (tb_picture::aperture), in millimeters. */
+#define TB_PICTURE_MAX_APERTURE 1000.0f
 /** @brief The longest a shutter is open (tb_picture::shutter), in seconds. */
 #define TB_PICTURE_MAX_SHUTTER 0.1f
 
@@ -67,6 +77,12 @@ typedef struct tb_picture
     /** How wide it is spread, from 0, closely about the light, to 1, across the whole
      * picture. */
     float bloom_width;
+    /** How wide the lens is open, in millimeters, from 0, for a picture that is sharp at
+     * every distance, to #TB_PICTURE_MAX_APERTURE. An eye is about 4, and a camera's lens
+     * of 50 mm at f/2.8 is 18. */
+    float aperture;
+    /** The meters from the camera, along its view, at which the picture is sharp, over 0. */
+    float focus;
     /** The seconds that the shutter is open, from 0, for a picture with no motion blur, to
      * #TB_PICTURE_MAX_SHUTTER. A film's is open for 1/48; 1/120 smooths a game and leaves
      * what moves easy to follow. */
@@ -94,13 +110,14 @@ typedef struct tb_picture
 } tb_picture;
 
 /** @brief The scene as it is lit, with nothing done to it. */
-#define TB_PICTURE_INIT {.bloom = 0.0f, .bloom_width = 0.8f}
+#define TB_PICTURE_INIT {.bloom = 0.0f, .bloom_width = 0.8f, .focus = 10.0f}
 
 /** @brief The scene as a film camera would have it, a little of everything: what a game
  * with no wishes of its own may take as it is. */
 #define TB_PICTURE_FILM_INIT                                                                       \
     {.bloom = 0.05f,                                                                               \
      .bloom_width = 0.8f,                                                                          \
+     .focus = 10.0f,                                                                               \
      .shutter = 1.0f / 120.0f,                                                                     \
      .contrast = 0.1f,                                                                             \
      .saturation = 0.05f,                                                                          \

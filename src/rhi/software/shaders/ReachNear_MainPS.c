@@ -1,9 +1,9 @@
 /* clang-format off */
-/* MainPS of /Engine/Private/MotionBlurNear.hlsl, written by badger-shaderc: do not edit (docs/shaders.md). */
+/* MainPS of /Engine/Private/ReachNear.hlsl, written by badger-shaderc: do not edit (docs/shaders.md). */
 /* coverage-off: which way a shader goes is its own tests' to cover */
 #include "soft_shaders.h"
 
-#define TB_SOFT_NAME tb_soft_shader_MotionBlurNear_MainPS
+#define TB_SOFT_NAME tb_soft_shader_ReachNear_MainPS
 #define TB_SOFT_HASH UINT64_C(0x6509f204797deb0e)
 
 static const tb_soft_part tb_soft_inputs[] = {

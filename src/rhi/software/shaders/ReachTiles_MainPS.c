@@ -1,9 +1,9 @@
 /* clang-format off */
-/* MainPS of /Engine/Private/MotionBlurTiles.hlsl, written by badger-shaderc: do not edit (docs/shaders.md). */
+/* MainPS of /Engine/Private/ReachTiles.hlsl, written by badger-shaderc: do not edit (docs/shaders.md). */
 /* coverage-off: which way a shader goes is its own tests' to cover */
 #include "soft_shaders.h"
 
-#define TB_SOFT_NAME tb_soft_shader_MotionBlurTiles_MainPS
+#define TB_SOFT_NAME tb_soft_shader_ReachTiles_MainPS
 #define TB_SOFT_HASH UINT64_C(0xfc4c9b58a5d898f5)
 
 static const tb_soft_part tb_soft_inputs[] = {

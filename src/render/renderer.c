@@ -702,9 +702,13 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->bloom_down_pipeline,
                                        &renderer->bloom_up_pipeline,
                                        &renderer->blur_pixels_pipeline,
-                                       &renderer->blur_tiles_pipeline,
-                                       &renderer->blur_near_pipeline,
                                        &renderer->blur_pipeline,
+                                       &renderer->reach_tiles_pipeline,
+                                       &renderer->reach_near_pipeline,
+                                       &renderer->lens_half_pipeline,
+                                       &renderer->lens_blur_pipeline,
+                                       &renderer->lens_fill_pipeline,
+                                       &renderer->lens_apply_pipeline,
                                        &renderer->decal_pipeline,
                                        &renderer->decal_guide_pipeline,
                                        &renderer->particle_pipeline,
@@ -986,6 +990,16 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_reach_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
+    result = tb_renderer_lens_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_motion_blur_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1069,6 +1083,8 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_sky_light_destroy(renderer);
         tb_renderer_exposure_destroy(renderer);
         tb_renderer_bloom_destroy(renderer);
+        tb_renderer_reach_destroy(renderer);
+        tb_renderer_lens_destroy(renderer);
         tb_renderer_motion_blur_destroy(renderer);
         tb_renderer_fog_destroy(renderer);
         tb_renderer_particles_destroy(renderer);
@@ -1541,6 +1557,7 @@ typedef struct tb_renderer_recording
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
     tb_exposure_recording exposure;
+    tb_lens_recording lens;
     tb_motion_blur_recording motion_blur;
     tb_bloom_recording bloom;
     tb_render_graph_texture pictured; /* what the output transform shows */
@@ -2282,15 +2299,26 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         .scene = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
                                                              : recording->scene};
     tb_renderer_exposure_record(renderer, &recording->exposure);
+    recording->pictured = recording->exposure.scene;
+    recording->lens = (tb_lens_recording){.projection = recording->projection,
+                                          .scene = recording->pictured,
+                                          .depth = recording->depth};
+    tb_renderer_lens_record(renderer, &recording->lens);
+    if (recording->lens.output.id != 0)
+    {
+        recording->pictured = recording->lens.output;
+    }
     recording->motion_blur =
         (tb_motion_blur_recording){.projection = recording->projection,
                                    .jitter = recording->temporal.jitter,
-                                   .scene = recording->exposure.scene,
+                                   .scene = recording->pictured,
                                    .depth = recording->depth,
                                    .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION]};
     tb_renderer_motion_blur_record(renderer, recording->unjittered_clip, &recording->motion_blur);
-    recording->pictured = recording->motion_blur.output.id != 0 ? recording->motion_blur.output
-                                                                : recording->exposure.scene;
+    if (recording->motion_blur.output.id != 0)
+    {
+        recording->pictured = recording->motion_blur.output;
+    }
     recording->bloom = (tb_bloom_recording){.scene = recording->pictured};
     tb_renderer_bloom_record(renderer, &recording->bloom);
     pass = (tb_render_graph_pass){

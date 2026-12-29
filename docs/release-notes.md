@@ -1675,6 +1675,11 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Depth of field: `tb_picture::aperture` and `tb_picture::focus` open a lens so wide, in
+millimeters, and focus it so far away, in meters; what is nearer and farther is out of focus,
+on every backend ([depth of field](renderer.md#depth-of-field)). `graphics.depth_of_field`,
+which did nothing, turns it off, and `graphics.shading_quality` says how finely it is drawn.
+
 Motion blur: `tb_picture::shutter` says for how many seconds a camera's shutter is open, and
 what moves is drawn along its way for that long, at any frame rate and on every backend
 ([motion blur](renderer.md#motion-blur)). `TB_PICTURE_FILM_INIT` has a little of it.

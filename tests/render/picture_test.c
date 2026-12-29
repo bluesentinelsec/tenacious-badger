@@ -102,6 +102,8 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
     const tb_picture from = {0};
     const tb_picture to = {.bloom = 0.2f,
                            .bloom_width = 0.4f,
+                           .aperture = 30.0f,
+                           .focus = 5.0f,
                            .shutter = 0.02f,
                            .temperature = 0.6f,
                            .tint = -0.2f,
@@ -117,6 +119,8 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
 
     TB_TEST_EXPECT_FLOAT_NEAR(half.bloom, 0.1f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.bloom_width, 0.2f, NEAR);
+    TB_TEST_EXPECT_FLOAT_NEAR(half.aperture, 15.0f, NEAR);
+    TB_TEST_EXPECT_FLOAT_NEAR(half.focus, 2.5f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.shutter, 0.01f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.temperature, 0.3f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.tint, -0.1f, NEAR);
@@ -129,6 +133,19 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
     TB_TEST_EXPECT_FLOAT_NEAR(half.chromatic_aberration, 0.45f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(whole.chromatic_aberration, 0.9f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_picture_mix(&from, &to, 0.0f).bloom, 0.0f, NEAR);
+}
+
+/* What is infinitely far is spread by 5.4 pixels each way of 1080 lines by a lens open for
+ * 20 mm and focused a meter away, where the view is as high as twice its distance; by twice
+ * as many where the lens is as much wider, the view as much narrower, or the picture as much
+ * finer; and by none where the lens is a point. */
+TB_TEST(picture, a_lens_spreads_by_its_opening)
+{
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_lens_spread(20.0f, 1.0f, 1080.0f), 5.4f, 0.001f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_lens_spread(40.0f, 1.0f, 1080.0f), 10.8f, 0.001f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_lens_spread(20.0f, 2.0f, 1080.0f), 10.8f, 0.001f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_lens_spread(20.0f, 1.0f, 2160.0f), 10.8f, 0.001f);
+    TB_TEST_EXPECT_FLOAT(tb_lens_spread(0.0f, 1.0f, 1080.0f), ==, 0.0f);
 }
 
 /* A shutter spans fewer frames the longer each takes, and no more of them than one frame's
