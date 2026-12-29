@@ -354,7 +354,7 @@ release validation:
 - [Sanitizers](../.github/workflows/sanitizers.yml): standalone Debug sanitizer
   tests on Windows/MSVC and Linux with GCC and Clang, including the platform
   adapter's tests, and the same tests under ThreadSanitizer on Linux with GCC
-  and Clang.
+  and Clang. They run the instrumented tests alone; the ordinary ones are CI's.
 - [macOS extended](../.github/workflows/macos-extended.yml), only when asked
   and in every release ([decision 0021](decisions/0021-macos-extended-on-demand.md)):
   macOS Debug, static analysis, coverage, and the sanitizers, with AppleClang.
