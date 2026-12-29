@@ -143,6 +143,9 @@ extern const tb_vfs_archive my_game_files;
 const tb_app_desc desc = {.name = "my_game", .profile = "game", .archive = &my_game_files};
 ```
 
+A game of one scene in the host's shell gives it to `tb_host_play()` instead
+([demo](demo.md#a-game-of-one-scene)).
+
 A name found in the archive is the archive's, and any other is looked for
 beside the executable. A program without the runner mounts the archive on a
 VFS of its own with `tb_vfs_mount_archive_memory()`, as

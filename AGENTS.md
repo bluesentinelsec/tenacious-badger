@@ -1101,6 +1101,8 @@ Tests and agents may run on the author's real devices.
 | Shutdown request | The system, or the program itself, asking a program to stop: an interrupt, a termination, a hang-up, a session's end |
 | Cancellation token | What long work asks to learn that it should stop; cancelled with a reason, and with it every token made from it |
 | Standard stream | The process's standard input, output or error, opened as a stream |
+| Discarded | Of a standard stream: one whose output nothing can read, as a program started from a desktop has |
+| Program (of a demo) | A demo built a second time as one executable that carries its files and needs nothing beside it |
 | Progress line | One line on a terminal, redrawn in place, that says how far long work is, how fast, and how long is left |
 | ABI version | The one number, `TB_ABI_VERSION`, that grows when something built before could no longer run soundly with the library; a consumer and a native module compare it |
 | Shader library | A backend's compiled engine shaders, `Shaders/<backend>.tbsl`, which a program that draws carries beside its executable |

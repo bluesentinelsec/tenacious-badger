@@ -4,7 +4,7 @@
 request. Before publishing, require CI and sanitizer checks to pass on the final
 commit, then merge the pull request and tag that commit as `v` plus `VERSION`.
 Push the annotated tag using the repository's SSH remote. The release workflow
-checks the version, reruns all CI and sanitizers on the tag, verifies all nine
+checks the version, reruns all CI and sanitizers on the tag, verifies all twelve
 exports, and publishes them with release notes and `SHA256SUMS`.
 
 CI produces Windows x86_64 ZIP, macOS Apple silicon ZIP containing `Badger.app`,
@@ -80,6 +80,36 @@ account or workflow token; GitHub does not expose those APIs over SSH.
 The SDK checks additionally install the libraries, call the public ABI through
 Python ctypes, compile/link/run an external static consumer, and build/run a
 local FetchContent consumer. Both configurations must pass before publication.
+
+## A program of one file
+
+A program that is one executable ([decision 0055](decisions/0055-one-executable.md)) is
+released by itself, without `badger`. The foundry demo is the first, and CI makes it for each
+platform:
+
+```sh
+python3 tools/package_program.py --build build/release --program foundry --output dist --play vulkan
+```
+
+| Platform | `foundry-<version>-...` | Holds |
+| --- | --- | --- |
+| Windows | `windows-x86_64.zip` | `foundry.exe`, signed, with its version resources and icon; `streamline/`; the signing certificate |
+| macOS | `macos-arm64.zip` | `Foundry.app`, signed ad hoc: the executable, the icon and `Info.plist` |
+| Linux | `linux-x86_64.tar.gz` | `foundry`, and a desktop entry, AppStream metadata and icons under `share/` |
+
+Each has the licenses, `NOTICE`, `README.txt` and `BUILD-INFO.json`. The script extracts what
+it made and checks it: the metadata and the signature, that the executable is linked to
+nothing but the system's base libraries (`tools/program_imports.py`), and that
+`--selftest` finds it whole. `--play NAME` then draws with that graphics API and checks that
+the picture shows something. It needs a display, and `--software` does it with no GPU.
+
+**NVIDIA's libraries.** Where `tools/fetch_streamline.py` has put them in
+`vendor/streamline/`, the Windows release has them in `streamline/` beside the executable,
+with NVIDIA's licenses, each checked to be signed by NVIDIA; the README attributes them.
+CI does not fetch them, so what it makes draws with the engine's own upscaler. Before a
+release with them is published, read what NVIDIA's license asks
+([DLSS](renderer.md#nvidia-dlss)): its marks in a game's credits, and notice before a commercial
+release.
 
 ## Windows self-signing
 

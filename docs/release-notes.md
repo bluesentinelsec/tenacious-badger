@@ -1773,3 +1773,13 @@ The SDK carries the tool that packs them, `badger-pack`.
 The studio has a map to walk through: `badger studio --demo=foundry`, corridors and halls
 over lava, lit by lamps, with fog, shadows, water, glass, embers and marks, on every backend
 ([the foundry demo](demo.md#the-foundry-demo)).
+
+The foundry is also a program of its own, one executable that needs nothing beside it:
+`foundry`, built with the studio and released by `tools/package_program.py`
+([a program of one file](releasing.md#a-program-of-one-file)). A game of one scene has the
+same `main`: `tb_host_play()` in `badger/host.h`, with the host's pause and options, and the
+scene's files inside the program or beside it. `tb_host_options` has `archive` and `title`
+for a program that runs the host itself. `tb_process_is_discarded()` says whether what a
+program writes is lost, as when it is started from a desktop.
+
+`--navigate` given with `--demo` no longer loses its first action while the scene loads.
