@@ -1675,6 +1675,10 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Water, glass and smooth blended materials reflect what is on the screen without ray
+tracing, as solid surfaces do ([reflections of the screen](renderer.md#reflections-of-the-screen)),
+where `tb_renderer_quality::reflection_steps` asks for it.
+
 Point and spot lights cast shadows without ray tracing, on every backend that casts the
 sun's ([lighting](renderer.md#lighting)): the largest in the view, as many as
 `graphics.shadow_quality` allows, each map drawn again only when something in it moves.

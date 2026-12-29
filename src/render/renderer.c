@@ -1377,6 +1377,7 @@ bool tb_renderer_begin_frame(tb_renderer *renderer, const tb_camera *camera, tb_
     renderer->draw_count = 0;
     renderer->transparent_count = 0;
     renderer->transmissive_count = 0;
+    renderer->glossy_count = 0;
     renderer->custom_count = 0;
     tb_canvas_batch_begin(&renderer->canvas, renderer->width, renderer->height,
                           renderer->viewport.target_width, renderer->viewport.target_height);
@@ -1444,6 +1445,7 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
     renderer->draw_count++;
     renderer->transparent_count += tb_material_is_transparent(draw->material) ? 1u : 0u;
     renderer->transmissive_count += tb_material_is_transmissive(draw->material) ? 1u : 0u;
+    renderer->glossy_count += tb_material_is_glossy(draw->material) ? 1u : 0u;
 }
 
 void tb_renderer_draw_mesh_shaded(tb_renderer *renderer, const tb_mesh *mesh, tb_mat4 transform,
@@ -1810,6 +1812,19 @@ static void tb_renderer_draw_faces(const tb_render_graph_pass_context *pass,
     tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, 1, 0, 0, 0);
 }
 
+/* Whether what is seen through shows reflections of the screen this frame. */
+static bool tb_renderer_seen_through_reflects(const tb_renderer *renderer)
+{
+    return renderer->glossy_count > 0 && tb_renderer_reflects_screen(renderer);
+}
+
+/* Whether what is seen through reads the scene behind it: for the light it lets through,
+ * or for what it reflects. */
+static bool tb_renderer_reads_behind(const tb_renderer *renderer)
+{
+    return renderer->transmissive_count > 0 || tb_renderer_seen_through_reflects(renderer);
+}
+
 /* What is seen through, the farthest first, and of a surface with two sides
  * the faces turned away before those turned toward the camera. */
 static void tb_renderer_record_transparent(const tb_render_graph_pass_context *pass)
@@ -1831,11 +1846,13 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         shared.scene[2] = shared.frame;
         shared.cone = recording->rays.cone;
     }
+    shared.scene[3] =
+        tb_renderer_seen_through_reflects(renderer) ? renderer->quality.reflection_steps : 0u;
     if (recording->shadows.side != 0)
     {
         shared.shadows = tb_renderer_graph_index(pass, recording->shadows.map);
     }
-    if (renderer->transmissive_count > 0)
+    if (tb_renderer_reads_behind(renderer))
     {
         shared.light_behind = tb_renderer_graph_index(pass, recording->behind[0]);
         shared.depth_behind = tb_renderer_graph_index(pass, recording->behind[1]);
@@ -2017,8 +2034,8 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
 
-/* The lit scene and its depth, copied, since what lets light through reads both
- * while it is drawn over them. */
+/* The lit scene and its depth, copied, since what lets light through, or reflects the
+ * screen, reads both while it is drawn over them. */
 static void tb_renderer_record_scene_behind(const tb_render_graph_pass_context *pass)
 {
     const tb_renderer_recording *const recording = pass->context;
@@ -2063,13 +2080,13 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
     {
         return;
     }
-    if (renderer->transmissive_count > 0)
+    if (tb_renderer_reads_behind(renderer))
     {
         tb_renderer_add_scene_behind_pass(renderer, recording);
     }
     tb_renderer_access_skinned(recording, &pass);
     tb_renderer_access_shadows(recording, &pass);
-    for (size_t copy = 0; copy < 2 && renderer->transmissive_count > 0; copy++)
+    for (size_t copy = 0; copy < 2 && tb_renderer_reads_behind(renderer); copy++)
     {
         pass.accesses[pass.access_count] = (tb_render_graph_access){
             .texture = recording->behind[copy], .state = TB_RHI_STATE_SHADER_READ};

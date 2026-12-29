@@ -504,6 +504,7 @@ struct tb_renderer
     size_t draw_count;
     size_t transparent_count;  /* of them, those the transparent pass draws */
     size_t transmissive_count; /* and of those, the ones that let light through */
+    size_t glossy_count;       /* and the ones smooth enough to reflect the screen */
     size_t draw_capacity;
     tb_renderer_custom *customs;
     size_t custom_count;
@@ -856,6 +857,11 @@ bool tb_material_is_transparent(const tb_material *material);
  * is behind it. */
 bool tb_material_is_transmissive(const tb_material *material);
 
+/* Whether a material, or NULL, is seen through and smooth enough to reflect the screen:
+ * less rough than SEEN_ROUGHEST of Transparent.hlsl. */
+#define TB_TRANSPARENT_ROUGHEST 0.35f
+bool tb_material_is_glossy(const tb_material *material);
+
 /* Whether a material, or NULL, is seen from behind too. */
 bool tb_material_is_double_sided(const tb_material *material);
 
@@ -911,7 +917,8 @@ typedef struct tb_transparent_constants
     uint32_t light_behind; /* the scene without what is seen through */
     uint32_t depth_behind;
     uint32_t frame;    /* turns the noise, where a temporal pass follows; else always 0 */
-    uint32_t scene[4]; /* tb_ray_recording's, with that frame, where rays are traced */
+    uint32_t scene[4]; /* tb_ray_recording's, with that frame, where rays are traced; but the
+                        * last is the steps to what of the screen is reflected, or 0 */
     tb_vec4 cone;
 } tb_transparent_constants;
 

@@ -545,9 +545,10 @@ static uint32_t middle_of_mirror(screen *opened, const mirror_scene *scene, tb_v
     return (uint32_t)bgra[2] << 16 | (uint32_t)bgra[1] << 8 | (uint32_t)bgra[0];
 }
 
-/* The mirror shows the panel in its way. Without the steps, with the panel out of
- * the ray's way behind it, or off the screen, it shows the ambient light. */
-static void a_mirror_shows_what_is_on_the_screen_case(void)
+/* The mirror shows the panel in its way, solid or drawn with what is seen through.
+ * Without the steps, with the panel out of the ray's way behind it, or off the screen,
+ * it shows the ambient light. */
+static void mirror_shows_the_screen(bool blended)
 {
     const uint32_t red = display_rgb(0.8f, 0.0f, 0.0f);
     const uint32_t ambient = display_rgb(0.0f, 0.0f, 0.5f);
@@ -563,6 +564,7 @@ static void a_mirror_shows_what_is_on_the_screen_case(void)
     tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0.5f}, (tb_vec3){0, 0, 0.5f});
     desc.metallic = 1.0f;
     desc.roughness = 0.0f;
+    desc.blended = blended;
     scene.mirror = tb_material_create(opened.renderer, &desc);
     desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
     desc.unlit = true;
@@ -580,6 +582,12 @@ static void a_mirror_shows_what_is_on_the_screen_case(void)
     tb_material_destroy(opened.renderer, scene.mirror);
     tb_material_destroy(opened.renderer, scene.red);
     close_screen(&opened);
+}
+
+static void a_mirror_shows_what_is_on_the_screen_case(void)
+{
+    mirror_shows_the_screen(false);
+    mirror_shows_the_screen(true);
 }
 
 TB_TEST(lighting_frame, a_mirror_shows_what_is_on_the_screen_on_d3d12)
