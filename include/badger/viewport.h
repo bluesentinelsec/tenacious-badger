@@ -55,6 +55,12 @@
  *
  * See docs/display.md.
  *
+ * @par Layer
+ * Primitive: arithmetic on the sizes and the policy it is given, with no window, renderer or
+ * setting. The functions named `_from_settings` are the productivity layer, which read the
+ * policy from a player's settings, and tb_renderer_set_viewport_policy()
+ * (badger/renderer.h) has a renderer follow one.
+ *
  * @par Threading
  * Thread-safe: every function is pure, but those that read settings, which
  * are thread-safe as settings are.

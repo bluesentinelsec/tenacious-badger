@@ -71,6 +71,13 @@
  * **Missing features** are capabilities, never failures: tb_rhi_device_info()
  * says what a device has, and a caller falls back.
  *
+ * @par Layer
+ * Primitive: each call does what it says, and none decides when a frame begins, what is
+ * drawn in it or which state a resource should be in. The productivity layer over it is in
+ * two steps: the render graph (badger/render_graph.h) works out barriers and memory, and
+ * the renderer (badger/renderer.h) draws a scene. A program may use this one alone, and
+ * tb_renderer_device() gives the renderer's to one that mixes them.
+ *
  * @par Threading
  * Thread-safe: every function but these may be called from any thread.
  * Each command list is externally synchronized: one thread records it at a

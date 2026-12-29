@@ -38,6 +38,12 @@
  * tb_render_graph_rhi_buffer(), which are good only while the graph
  * executes.
  *
+ * @par Layer
+ * The productivity layer over badger/rhi.h for a frame of several passes: it places the
+ * barriers, shares the memory and leaves out what nothing uses, and draws nothing itself. It
+ * is in turn the primitive that the renderer (badger/renderer.h) is built from:
+ * tb_renderer_graph() gives the frame's to a caller that adds passes of its own.
+ *
  * @par Threading
  * Externally synchronized: one thread builds and executes a graph at a
  * time. Different graphs are independent.

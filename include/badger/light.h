@@ -49,6 +49,11 @@
  * A device without bindless resources has no raster lighting mode: its
  * meshes are lit by the default light alone.
  *
+ * @par Layer
+ * Primitive: a light is what the caller says, until the caller changes or removes it. The
+ * productivity layer is tb_sky_load() (badger/sky.h), which finds the sun of a sky's image
+ * and its light.
+ *
  * @par Threading
  * Stage-owned: every function is called on the thread that renders, as the
  * renderer's are.

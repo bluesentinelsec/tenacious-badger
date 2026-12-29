@@ -33,6 +33,11 @@
  *
  * A device without bindless resources draws no sky: the clear color shows.
  *
+ * @par Layer
+ * tb_renderer_set_sky() is the primitive: it draws the sky it is given. tb_sky_load() is the
+ * productivity layer over it: it reads an image of light from a file, makes its cube map, and
+ * finds the sun in it.
+ *
  * @par Threading
  * Stage-owned: called on the thread that renders, as the renderer's
  * functions are.

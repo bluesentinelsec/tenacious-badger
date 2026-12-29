@@ -93,7 +93,7 @@ The foundation layer so far, one public header per module under
 | `upscaler.h` | [Upscalers](renderer.md#other-upscalers): what makes a frame from a smaller one, a vendor's or a program's own |
 | `latency.h` | [Low latency](renderer.md#low-latency): how soon a frame shows its input, and the vendors' libraries that shorten it |
 | `rhi.h` | [The render hardware interface](rhi.md): one interface to every graphics API, with bindless resources, command lists and submissions |
-| `renderer.h` | [The renderer](renderer.md): frames from a camera, meshes and generated shapes, and debug drawing |
+| `renderer.h` | [The renderer](renderer.md), and [its features by backend](graphics-features.md): frames from a camera, meshes and generated shapes, and debug drawing |
 | `viewport.h` | [The display policy](display.md): an app's design resolution placed on a frame of any size and shape, and the viewport it gives |
 | `ui.h` | [The interface](ui.md): an immediate-mode GUI of windows, layout, and widgets, drawn through the canvas |
 | `gui.h` | [The GUI](gui.md): a retained GUI in the manner of Tkinter, widgets made once and laid out by grid, with kinds and properties a game extends |
