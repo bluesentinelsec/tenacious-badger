@@ -28,9 +28,10 @@ struct LightingConstants
 {
     float4x4 ClipToWorld; float4 Eye; float4 Forward; float4 Clear;
     float4 Zenith; float4 Horizon; float4 Ground; float4 Size; uint4 Lights; uint4 Sky;
+    // The sun's cascades (SunShadow.hlsli); w: the texture of LightShadow.hlsli.
     uint4 Shadows;
-    // The offset of the lights' masks, and a mask's words; and how a depth is a
-    // slice: light_grid.h's tb_light_slicing.
+    // The offset of the lights' masks, a mask's words, and the offset of the tiles of
+    // LightShadow.hlsli; and how a depth is a slice: light_grid.h's tb_light_slicing.
     uint4 Grid; float4 Slices;
 };
 // A shader whose first constant buffer is another says where this one is.
@@ -165,7 +166,9 @@ struct LightAt
     float3 Radiance;
     float Distance;
     float Size;
-    bool Mapped;  // the light of the shadow map
+    bool Mapped;  // the light of the sun's shadow map
+    bool Tiled;   // it has a shadow map of its own, which is Map (LightShadow.hlsli)
+    uint Map;
     uint Channel; // one more than its channel of the traced shadows, or 0 if it casts none
 };
 LightAt ReadLight(ByteAddressBuffer lights, uint index, float3 world)
@@ -179,7 +182,9 @@ LightAt ReadLight(ByteAddressBuffer lights, uint index, float3 world)
     light.ToLight = -direction.xyz;
     light.Distance = 1e6;
     light.Size = radiance.w;
-    light.Mapped = cone.z > 0.5;
+    light.Mapped = cone.z > 0.5 && cone.z < 1.5;
+    light.Tiled = cone.z > 1.5;
+    light.Map = (uint)max(cone.z - 2.0, 0.0);
     light.Channel = (uint)cone.w;
     float attenuation = 1.0;
     if (direction.w > 0.5)

@@ -630,21 +630,23 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                 tb_rhi_backend_name(options->backend));
     }
 
-    tb_renderer destination = {.window = renderer->window,
-                               .log = renderer->log,
-                               .vsync = renderer->vsync,
-                               .viewport_policy = renderer->viewport_policy,
-                               .aspect_ratio = renderer->aspect_ratio};
-    destination.info.backend = options->backend;
+    /* On the heap: a renderer is large for a thread's stack. */
+    tb_renderer *const destination = tb_calloc(1, sizeof(*destination));
+    destination->window = renderer->window;
+    destination->log = renderer->log;
+    destination->vsync = renderer->vsync;
+    destination->viewport_policy = renderer->viewport_policy;
+    destination->aspect_ratio = renderer->aspect_ratio;
+    destination->info.backend = options->backend;
     const tb_renderer_options sources = {.shader_vfs = shaders,
                                          .shader_cache = renderer->shader_cache,
                                          .shader_library_only = renderer->shader_library_only};
-    tb_rhi_result result = tb_renderer_shader_sources(&destination, &sources, error);
+    tb_rhi_result result = tb_renderer_shader_sources(destination, &sources, error);
     if (result != TB_RHI_OK)
     {
         goto done;
     }
-    if (destination.shader_library == NULL)
+    if (destination->shader_library == NULL)
     {
         result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
                                   "Switch requires the cooked %s shader library",
@@ -653,26 +655,26 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     }
     /* Rays are traced on a device that can when a frame next asks. */
     tb_renderer_rays_forget(renderer);
-    result = stage_resources(renderer, true, options, destination.shader_library,
-                             &destination.device, error);
+    result = stage_resources(renderer, true, options, destination->shader_library,
+                             &destination->device, error);
     if (result != TB_RHI_OK)
     {
         goto done;
     }
-    tb_rhi_device_info_of(destination.device, &destination.info);
-    if (renderer->deferred != ((destination.info.features & TB_RHI_FEATURE_HEAP_INDICES) != 0))
+    tb_rhi_device_info_of(destination->device, &destination->info);
+    if (renderer->deferred != ((destination->info.features & TB_RHI_FEATURE_HEAP_INDICES) != 0))
     {
         result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
                                   "Destination cannot reproduce the current raster path");
         goto done;
     }
 
-    result = tb_renderer_create_mip_pipeline(&destination, error);
+    result = tb_renderer_create_mip_pipeline(destination, error);
     if (result != TB_RHI_OK)
     {
         goto done;
     }
-    result = tb_renderer_skinning_create(&destination, error);
+    result = tb_renderer_skinning_create(destination, error);
     if (result != TB_RHI_OK)
     {
         goto done;
@@ -710,14 +712,15 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->temporal_pipeline,
                                        &renderer->canvas_opacity_pipeline,
                                        &renderer->shadow_pipeline,
-                                       &renderer->shadow_cutout_pipeline};
+                                       &renderer->shadow_cutout_pipeline,
+                                       &renderer->shadow_clear_pipeline};
     tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
         if (active[i]->generation != 0)
         {
             result = tb_rhi_pipeline_create_from_library(
-                renderer->device, *active[i], destination.device, destination.shader_library,
+                renderer->device, *active[i], destination->device, destination->shader_library,
                 &replacements[i], error);
             if (result != TB_RHI_OK)
             {
@@ -744,7 +747,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     renderer->chain = NULL;
     tb_renderer_generation_stop(renderer);
     renderer->generation.most = 0;
-    result = attach_chain(&destination, attach, error);
+    result = attach_chain(destination, attach, error);
     if (result != TB_RHI_OK)
     {
         tb_rhi_error rollback = TB_RHI_ERROR_INIT;
@@ -767,19 +770,19 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_dxc_close(renderer->dxc);
     tb_d3dcompiler_close(renderer->d3dcompiler);
     tb_shader_library_close(renderer->shader_library);
-    renderer->device = destination.device;
-    renderer->chain = destination.chain;
-    renderer->info = destination.info;
-    renderer->dxc = destination.dxc;
-    renderer->d3dcompiler = destination.d3dcompiler;
-    renderer->shader_library = destination.shader_library;
-    renderer->skin_pipeline = destination.skin_pipeline;
-    renderer->mip_pipeline = destination.mip_pipeline;
-    memcpy(renderer->skin_unavailable, destination.skin_unavailable,
+    renderer->device = destination->device;
+    renderer->chain = destination->chain;
+    renderer->info = destination->info;
+    renderer->dxc = destination->dxc;
+    renderer->d3dcompiler = destination->d3dcompiler;
+    renderer->shader_library = destination->shader_library;
+    renderer->skin_pipeline = destination->skin_pipeline;
+    renderer->mip_pipeline = destination->mip_pipeline;
+    memcpy(renderer->skin_unavailable, destination->skin_unavailable,
            sizeof(renderer->skin_unavailable));
     renderer->graph = tb_render_graph_create(renderer->device);
-    renderer->width = destination.width;
-    renderer->height = destination.height;
+    renderer->width = destination->width;
+    renderer->height = destination->height;
     renderer->capabilities = tb_renderer_capabilities_for(&renderer->info, renderer->profile_asked);
     tb_renderer_update_viewport(renderer);
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
@@ -797,6 +800,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_renderer_motion_forget(renderer);
     tb_renderer_sky_light_forget(renderer, false);
     tb_renderer_exposure_forget(renderer, false);
+    tb_renderer_light_shadows_forget(renderer, false);
     memset(renderer->history, 0, sizeof(renderer->history));
     memset(renderer->history_surface, 0, sizeof(renderer->history_surface));
     renderer->history_width = 0;
@@ -804,12 +808,14 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     renderer->history_valid = false;
     renderer->jitter_frame = 0;
     renderer->glyph_texture_written = false;
+    tb_free(destination);
     return TB_RHI_OK;
 done:
-    tb_rhi_device_destroy(destination.device);
-    tb_dxc_close(destination.dxc);
-    tb_d3dcompiler_close(destination.d3dcompiler);
-    tb_shader_library_close(destination.shader_library);
+    tb_rhi_device_destroy(destination->device);
+    tb_dxc_close(destination->dxc);
+    tb_d3dcompiler_close(destination->d3dcompiler);
+    tb_shader_library_close(destination->shader_library);
+    tb_free(destination);
     return result;
 }
 
@@ -856,6 +862,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->skinned_state[1] = TB_RHI_STATE_COMMON;
     tb_renderer_sky_light_forget(renderer, true);
     tb_renderer_exposure_forget(renderer, true);
+    tb_renderer_light_shadows_forget(renderer, true);
     tb_renderer_motion_forget(renderer);
     renderer->history_valid = false;
     renderer->history_state[0] = TB_RHI_STATE_COMMON;
@@ -1488,6 +1495,7 @@ typedef struct tb_renderer_recording
     uint64_t cpu_previous;          /* where the last frame's skinned on the CPU are in the
                                        uploads; UINT64_MAX for none */
     tb_shadow_recording shadows;
+    tb_light_shadow_recording light_shadows;
     tb_ray_recording rays;
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
@@ -1570,8 +1578,9 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         tb_renderer_rays_prepare(renderer, jitter, recording->shadows.skinned.on_cpu,
                                  &recording->rays);
         tb_renderer_shadows_prepare(renderer, &recording->shadows);
-        recording->lighting =
-            tb_renderer_lighting_upload(renderer, recording->clip, &recording->shadows);
+        tb_renderer_light_shadows_prepare(renderer, &recording->light_shadows);
+        recording->lighting = tb_renderer_lighting_upload(
+            renderer, recording->clip, &recording->shadows, &recording->light_shadows);
         recording->rays.lighting = recording->lighting;
     }
     tb_mutex_lock(&renderer->lines_lock);
@@ -1674,6 +1683,24 @@ static void tb_renderer_access_skinned(const tb_renderer_recording *recording,
         pass->accesses[pass->access_count] = (tb_render_graph_access){
             .buffer = recording->skinning.previous, .state = TB_RHI_STATE_GEOMETRY};
         pass->access_count++;
+    }
+}
+
+/* The shadow maps the frame draws, which a pass that lights surfaces reads. */
+static void tb_renderer_access_shadows(const tb_renderer_recording *recording,
+                                       tb_render_graph_pass *pass)
+{
+    const tb_render_graph_texture maps[2] = {recording->shadows.map,
+                                             recording->light_shadows.atlas};
+
+    for (size_t index = 0; index < 2; index++)
+    {
+        if (maps[index].id != 0)
+        {
+            pass->accesses[pass->access_count] =
+                (tb_render_graph_access){.texture = maps[index], .state = TB_RHI_STATE_SHADER_READ};
+            pass->access_count++;
+        }
     }
 }
 
@@ -1867,7 +1894,8 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
         indices.occlusion = tb_renderer_graph_index(pass, recording->occlusion.output);
     }
     tb_renderer_lighting_record(recording->renderer, pass->list, recording->lighting, &indices,
-                                recording->shadows.side != 0);
+                                recording->shadows.side != 0 ||
+                                    recording->light_shadows.map_count > 0);
 }
 
 /* After lighting, what is drawn into the scene's light as it is: the
@@ -2040,12 +2068,7 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
         tb_renderer_add_scene_behind_pass(renderer, recording);
     }
     tb_renderer_access_skinned(recording, &pass);
-    if (recording->shadows.side != 0)
-    {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
-            .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
-        pass.access_count++;
-    }
+    tb_renderer_access_shadows(recording, &pass);
     for (size_t copy = 0; copy < 2 && renderer->transmissive_count > 0; copy++)
     {
         pass.accesses[pass.access_count] = (tb_render_graph_access){
@@ -2073,6 +2096,8 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     tb_render_graph_pass pass = {0};
 
     tb_renderer_shadows_record(renderer, &recording->shadows);
+    recording->light_shadows.skinned = recording->shadows.skinned;
+    tb_renderer_light_shadows_record(renderer, &recording->light_shadows);
     tb_renderer_add_gbuffer_pass(renderer, recording);
     recording->rays.skinned = recording->skinning.vertices;
     recording->rays.base_color = recording->gbuffer[0];
@@ -2096,12 +2121,7 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
     pass.accesses[TB_RENDERER_GBUFFER_MOTION] =
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = TB_RENDERER_GBUFFER_MOTION + 1u;
-    if (recording->shadows.side != 0)
-    {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
-            .texture = recording->shadows.map, .state = TB_RHI_STATE_SHADER_READ};
-        pass.access_count++;
-    }
+    tb_renderer_access_shadows(recording, &pass);
     for (size_t effect = 0; effect < TB_RAY_EFFECT_COUNT; effect++)
     {
         if (recording->rays.signals[effect].output.id != 0)

@@ -53,6 +53,7 @@
 /Engine/Private/ScreenReflectionsApply.hlsl pixel  MainPS
 /Engine/Private/Shadow.hlsl              vertex    MainVS
 /Engine/Private/Shadow.hlsl              pixel     MainPS
+/Engine/Private/ShadowClear.hlsl         vertex    MainVS
 /Engine/Private/Skinning.hlsl            compute   MainCS
 /Engine/Private/Sky.hlsl                 vertex    MainVS
 /Engine/Private/Sky.hlsl                 pixel     MainPS

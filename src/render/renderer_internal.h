@@ -136,11 +136,95 @@ typedef struct tb_packed_light
      * source's radius, in meters, or, a meter away, for a directional */
     tb_vec4 radiance;
     /* a spot's cosine of its outer angle, and 1 / (cos inner - cos outer);
-     * z: 1 for the light of the shadow map; w: one more than its channel of
+     * z: 1 for the light of the sun's shadow map, TB_LIGHT_MAPPED and more for one
+     * with a map of its own (tb_light_shadow_mark()); w: one more than its channel of
      * the traced shadows, TB_RAY_SHADOW_CHANNELS + 1 where it shares theirs with
      * the others past them, or 0 for no shadow of rays */
     tb_vec4 cone;
 } tb_packed_light;
+
+/* From where a packed light's `cone.z` is a map of its own: twice its first tile's place
+ * among the frame's, and one more for the six of a cube. */
+#define TB_LIGHT_MAPPED 2u
+/* The tiles of the shadows of lights, in classes of three sizes (light_shadows.c). */
+#define TB_LIGHT_TILE_CLASSES 3u
+#define TB_LIGHT_TILES 352u
+
+/* A tile, as the lighting shaders read it: rows that take a point of the world to across,
+ * up and along the way the tile looks. */
+typedef struct tb_packed_light_tile
+{
+    tb_vec4 across;
+    tb_vec4 down;
+    tb_vec4 deep;
+    tb_vec4 place; /* its left and top in the texture and its side, in texels; and how wide a
+                      texel is, a meter away */
+} tb_packed_light_tile;
+
+typedef struct tb_light_tile
+{
+    uint64_t signature; /* what its depth depends on, as it was drawn; 0 for never */
+    bool taken;
+} tb_light_tile;
+
+/* The tiles of a light, held from frame to frame. */
+typedef struct tb_light_map
+{
+    uint32_t slot; /* the light's, and the generation of its handle */
+    uint32_t generation;
+    uint32_t kind;       /* the class of its tiles */
+    uint32_t tile_count; /* 0 for no light */
+    uint32_t tiles[6];
+    bool wanted;
+} tb_light_map;
+
+/* What a tile sees: a pyramid from the light. */
+typedef struct tb_light_tile_view
+{
+    tb_vec3 position;
+    tb_vec3 right;
+    tb_vec3 up;
+    tb_vec3 forward;
+    float range;
+    float nearest; /* how far away along `forward` it begins to see */
+    float slope;   /* how far it sees across, a meter away */
+    float texel;   /* how wide a texel is there */
+} tb_light_tile_view;
+
+typedef struct tb_shadow_sphere
+{
+    tb_vec3 center;
+    float radius;
+} tb_shadow_sphere;
+
+/* A draw as the maps of lights see it. */
+typedef struct tb_light_shadow_draw
+{
+    tb_shadow_sphere bounds;
+    uint64_t signature; /* what its shadow depends on; 0 for none */
+} tb_light_shadow_draw;
+
+typedef struct tb_light_tile_draw
+{
+    uint32_t tile;
+    tb_light_tile_view view;
+} tb_light_tile_draw;
+
+/* The shadows of point and spot lights, kept from frame to frame. */
+typedef struct tb_light_shadows
+{
+    tb_rhi_texture atlas; /* none until a light has a map */
+    tb_rhi_state state;
+    uint32_t side;
+    bool fresh; /* nothing was drawn to it yet */
+    uint32_t frame;
+    tb_light_tile tiles[TB_LIGHT_TILES];
+    tb_light_map maps[TB_RENDERER_MAX_LIGHT_SHADOWS];
+    tb_light_tile_draw drawn[TB_LIGHT_TILES]; /* the tiles the frame draws again */
+    size_t drawn_count;
+    tb_light_shadow_draw *seen; /* one for each of the frame's draws */
+    size_t seen_capacity;
+} tb_light_shadows;
 
 /* A light of the scene, and the generation of the handles that name it. */
 typedef struct tb_light_slot
@@ -438,12 +522,14 @@ struct tb_renderer
     tb_rhi_pipeline scene_behind_pipeline;  /* what those that let light through read */
     tb_rhi_pipeline shadow_pipeline;        /* the sun's shadows (shadows.c) */
     tb_rhi_pipeline shadow_cutout_pipeline; /* of what a texture cuts out */
-    tb_rhi_pipeline mip_pipeline;           /* none without bindless resources */
-    tb_rhi_sampler material_sampler;        /* trilinear, repeating, anisotropic */
-    uint32_t anisotropy;                    /* of material_sampler */
-    uint32_t anisotropy_wanted;             /* from the next frame on */
-    tb_texture *material_white;             /* what a material without a texture samples */
-    tb_texture *material_flat;              /* the normal map of a material without one */
+    tb_rhi_pipeline shadow_clear_pipeline;
+    tb_light_shadows light_shadows;
+    tb_rhi_pipeline mip_pipeline;    /* none without bindless resources */
+    tb_rhi_sampler material_sampler; /* trilinear, repeating, anisotropic */
+    uint32_t anisotropy;             /* of material_sampler */
+    uint32_t anisotropy_wanted;      /* from the next frame on */
+    tb_texture *material_white;      /* what a material without a texture samples */
+    tb_texture *material_flat;       /* the normal map of a material without one */
 
     tb_sky sky;                   /* behind every frame, until changed */
     tb_rhi_pipeline sky_pipeline; /* none without bindless resources */
@@ -547,12 +633,6 @@ bool tb_renderer_draw_vertices(const tb_renderer *renderer, const tb_render_grap
 /* The parts of the sun's shadow map: two across and two down. */
 #define TB_SHADOW_CASCADES 4u
 
-typedef struct tb_shadow_sphere
-{
-    tb_vec3 center;
-    float radius;
-} tb_shadow_sphere;
-
 /* A part of the sun's shadow map. */
 typedef struct tb_shadow_cascade
 {
@@ -602,6 +682,56 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
  * `recording->skinned` filled in. `recording` lives until the graph is
  * executed. */
 void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *recording);
+
+/* Draw what a light sees of a draw, as depth, through a clip transform from the world, in
+ * a pass that draws shadows; `bound` is the pipeline bound, and is kept so. */
+void tb_shadow_draw(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
+                    const tb_skinned_sources *skinned, const tb_mat4 *clip,
+                    const tb_renderer_draw *draw, tb_rhi_pipeline *bound);
+
+/* What a frame's shadows of point and spot lights are drawn with (light_shadows.c). */
+typedef struct tb_light_shadow_recording
+{
+    tb_renderer *renderer;
+    tb_skinned_sources skinned;
+    const tb_light_map *maps[TB_RENDERER_MAX_LIGHT_SHADOWS]; /* the renderer's */
+    uint32_t first_tile[TB_RENDERER_MAX_LIGHT_SHADOWS];      /* each map's, of the uploaded */
+    size_t map_count;
+    uint64_t offset;               /* of the tiles in the frame's uploads */
+    tb_render_graph_texture atlas; /* where any is drawn this frame; else none */
+} tb_light_shadow_recording;
+
+/* Where a tile is in a texture of a side. */
+tb_rhi_rect tb_light_tile_rect(uint32_t tile, uint32_t atlas);
+
+/* The tiles a light is mapped with: 1 for a spot, or 6, the faces of a cube. */
+uint32_t tb_light_tile_count(const tb_light *light);
+
+/* What a tile of a side sees: a light's one, or a face of its cube. */
+tb_light_tile_view tb_light_tile_view_of(const tb_light *light, uint32_t face, uint32_t side);
+
+/* From the world to a tile's clip space. */
+tb_mat4 tb_light_tile_clip(const tb_light_tile_view *view);
+
+/* Whether a sphere may be in what a tile sees of its light. */
+bool tb_light_tile_reaches(const tb_light_tile_view *view, tb_vec3 center, float radius);
+
+/* Choose the lights that have a map this frame and the tiles to draw again, and write the
+ * tiles to the uploads: none where rays trace the shadows, or the quality has none. */
+void tb_renderer_light_shadows_prepare(tb_renderer *renderer, tb_light_shadow_recording *recording);
+
+/* What a packed light's `cone.z` says of a light's map, 0 where it has none. */
+float tb_light_shadow_mark(const tb_light_shadow_recording *recording, size_t slot);
+
+/* Add the pass that draws them, where any is to be drawn. */
+void tb_renderer_light_shadows_record(tb_renderer *renderer, tb_light_shadow_recording *recording);
+
+/* Forget every tile, as when what they were drawn on is lost; `alive` where the device that
+ * made their texture is still the renderer's. */
+void tb_renderer_light_shadows_forget(tb_renderer *renderer, bool alive);
+
+tb_rhi_result tb_renderer_light_shadows_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_light_shadows_destroy(tb_renderer *renderer);
 tb_rhi_result tb_renderer_shadows_create(tb_renderer *renderer, tb_rhi_error *error);
 void tb_renderer_shadows_destroy(tb_renderer *renderer);
 
@@ -911,7 +1041,8 @@ typedef struct tb_renderer_gbuffer_indices
  * the frame's camera seen through `clip`: their offset, or UINT64_MAX when
  * there is no room. */
 uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
-                                     const tb_shadow_recording *shadows);
+                                     const tb_shadow_recording *shadows,
+                                     const tb_light_shadow_recording *light_shadows);
 
 /* Whether more lights cast shadows in the frame than have a channel each of the
  * traced ones. */

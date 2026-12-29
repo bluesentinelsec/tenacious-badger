@@ -205,19 +205,16 @@ static bool tb_shadow_reaches(const tb_shadow_cascade *cascade, float radius,
     return fabsf(at.x) <= reach && fabsf(at.y) <= reach && at.z >= -deep;
 }
 
-static void tb_shadow_draw(const tb_shadow_recording *recording,
-                           const tb_render_graph_pass_context *pass,
-                           const tb_shadow_cascade *cascade, const tb_renderer_draw *draw,
-                           tb_rhi_pipeline *bound)
+void tb_shadow_draw(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
+                    const tb_skinned_sources *skinned, const tb_mat4 *clip,
+                    const tb_renderer_draw *draw, tb_rhi_pipeline *bound)
 {
-    tb_renderer *const renderer = recording->renderer;
-    tb_shadow_constants constants = {.clip = tb_mat4_mul(cascade->clip, draw->transform)};
+    tb_shadow_constants constants = {.clip = tb_mat4_mul(*clip, draw->transform)};
     tb_rhi_pipeline pipeline = renderer->shadow_pipeline;
     tb_rhi_buffer vertices = {0};
     uint64_t offset = 0;
 
-    if (!tb_renderer_draw_vertices(renderer, pass->graph, &recording->skinned, draw, &vertices,
-                                   &offset))
+    if (!tb_renderer_draw_vertices(renderer, pass->graph, skinned, draw, &vertices, &offset))
     {
         return;
     }
@@ -259,7 +256,8 @@ static void tb_shadow_execute(const tb_render_graph_pass_context *pass)
             if (!tb_material_is_transparent(renderer->draws[draw].material) &&
                 tb_shadow_reaches(cascade, radius, &bounds))
             {
-                tb_shadow_draw(recording, pass, cascade, &renderer->draws[draw], &bound);
+                tb_shadow_draw(renderer, pass, &recording->skinned, &cascade->clip,
+                               &renderer->draws[draw], &bound);
             }
         }
     }
@@ -322,12 +320,18 @@ tb_rhi_result tb_renderer_shadows_create(tb_renderer *renderer, tb_rhi_error *er
         return result;
     }
     desc.name = "shadow, cut out";
-    return tb_renderer_pipeline_of(renderer, "/Engine/Private/Shadow.hlsl", NULL, "MainPS", &desc,
-                                   &renderer->shadow_cutout_pipeline, error);
+    result = tb_renderer_pipeline_of(renderer, "/Engine/Private/Shadow.hlsl", NULL, "MainPS", &desc,
+                                     &renderer->shadow_cutout_pipeline, error);
+    if (result != TB_RHI_OK)
+    {
+        return result;
+    }
+    return tb_renderer_light_shadows_create(renderer, error);
 }
 
 void tb_renderer_shadows_destroy(tb_renderer *renderer)
 {
     tb_rhi_pipeline_destroy(renderer->device, renderer->shadow_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->shadow_cutout_pipeline);
+    tb_renderer_light_shadows_destroy(renderer);
 }

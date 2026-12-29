@@ -14,7 +14,8 @@
 // their range; a spot's cone fades between its angles, squared, as
 // Unreal's do. The sun's light is shadowed by the first cascade of its map
 // that holds the pixel, filtered over three texels each way, and fades to
-// lit at the end of the last. What a surface gives of its own light is added at the end.
+// lit at the end of the last; a point or a spot light's by a map of its own, where it
+// has one. What a surface gives of its own light is added at the end.
 //
 // Where rays are traced, their passes' textures stand in: the shadows of the
 // lights that have a channel for the map's, the part that arrives of what the
@@ -45,6 +46,7 @@ float SunVisible(float3 world, float3 normal, ByteAddressBuffer uploads)
 #else
 #define SUN_SHADOW_MAP GBuffer.Shadows
 #include "SunShadow.hlsli"
+#include "LightShadow.hlsli"
 #endif
 // What of the sky's light arrives where a part of it is open: more on a bright
 // surface, whose surroundings, taken to be like it, send light on (Jimenez et al.,
@@ -122,6 +124,13 @@ float4 MainPS(VertexOut input) : SV_Target
             {
                 visible = SunVisible(world, normal, lights);
             }
+#ifndef LIGHTING_UNSHADOWED
+            else if (light.Tiled && any(given > 0.0))
+            {
+                visible = LightVisible(light.Map, light.Size, light.ToLight, world, normal,
+                                       lights);
+            }
+#endif
             color += given * visible;
         }
     }

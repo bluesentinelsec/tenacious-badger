@@ -216,6 +216,15 @@ typedef struct tb_renderer_quality
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
     uint32_t shadow_size;
     float shadow_distance; /**< Meters from the camera shadows reach, from 1. */
+    /** How many point and spot lights cast shadows, those that are largest in the view
+     * first; 0 for none, and at most #TB_RENDERER_MAX_LIGHT_SHADOWS. The rest light what
+     * is behind things too. Where rays trace shadows (`ray_shadows`), every light casts
+     * one, and these are not drawn. */
+    uint32_t light_shadows;
+    /** Pixels a side of the texture those shadows share, a power of two from
+     * #TB_RENDERER_MIN_LIGHT_SHADOW_SIZE to #TB_RENDERER_MAX_LIGHT_SHADOW_SIZE: a light
+     * that is large in the view has an eighth of it for each way it shines. */
+    uint32_t light_shadow_size;
     /** Ambient occlusion: how much of the sky's light the scene around each
      * pixel lets in, so that corners and what stands on the ground are darker.
      * The directions each pixel looks both ways along, from 1, the more the less
@@ -252,6 +261,13 @@ typedef struct tb_renderer_quality
 
 /** @brief The most pixels a side of a part of the sun's shadow map. */
 #define TB_RENDERER_MAX_SHADOW_SIZE 8192u
+
+/** @brief The most point and spot lights that cast shadows in a frame. */
+#define TB_RENDERER_MAX_LIGHT_SHADOWS 64u
+
+/** @brief The smallest and the largest side of the texture their shadows share. */
+#define TB_RENDERER_MIN_LIGHT_SHADOW_SIZE 1024u
+#define TB_RENDERER_MAX_LIGHT_SHADOW_SIZE 8192u
 /** @brief The most places a ray of the screen's reflections looks. */
 #define TB_RENDERER_MAX_REFLECTION_STEPS 128u
 /** @brief The most directions of ambient occlusion. */
@@ -274,6 +290,8 @@ typedef struct tb_renderer_quality
      .reflection_steps = 24u,                                                                      \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
+     .light_shadows = 32u,                                                                         \
+     .light_shadow_size = 4096u,                                                                   \
      .occlusion_slices = 2u,                                                                       \
      .occlusion_steps = 4u,                                                                        \
      .occlusion_radius = 1.0f,                                                                     \
