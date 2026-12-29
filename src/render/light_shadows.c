@@ -508,7 +508,7 @@ static bool shadow_wanted(const tb_renderer *renderer)
     return renderer->quality.light_shadow_size > 0 && renderer->quality.light_shadows > 0 &&
            renderer->light_count > 0 && renderer->draw_count > 0 &&
            ((renderer->rays.effects & (1u << TB_RAY_SHADOWS)) == 0 ||
-            tb_renderer_lights_fog(renderer));
+            tb_renderer_lights_air(renderer));
 }
 
 void tb_renderer_light_shadows_prepare(tb_renderer *renderer, tb_light_shadow_recording *recording)

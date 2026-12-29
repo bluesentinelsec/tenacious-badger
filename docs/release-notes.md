@@ -1675,6 +1675,14 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+Smoke, fire, sparks and dust: `badger/particles.h` draws particles on every backend, lit by
+the scene's lights and shadows, soft where they meet a surface and behind its fog
+([particles](renderer.md#particles)). A `tb_particles` is an effect that gives birth to them
+and moves them, with four ready to use, and `tb_renderer_draw_particles()` draws those a
+program moves itself. The `courtyard` demo has a brazier, on the key I.
+
+A demo's files are copied beside `badger` again when one of them changes.
+
 A scene has fog: `tb_renderer_set_fog()` in the new `badger/fog.h` thickens the air with
 distance and thins it with height, on every backend, and lights show in it as beams that
 stop at what is in their way ([fog](renderer.md#fog)). `TB_FOG_MIST_INIT` is a mist ready to

@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3231 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3240 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -1012,6 +1012,20 @@ The fog of a renderer's scene: mist, dust or smoke that thickens with distance a
 - `void tb_renderer_set_fog(tb_renderer *renderer, const tb_fog *fog)`: Set the scene's fog, from the next frame until it is set again
 - `void tb_renderer_fog_of(const tb_renderer *renderer, tb_fog *fog)`: The fog as it was set
 - `tb_fog tb_fog_mix(const tb_fog *from, const tb_fog *to, float share)`: A fog between two, each of its members in a line from one's to the other's
+
+### `badger/particles.h`
+
+Particles: many small pictures that face the camera, which together are smoke, fire, sparks, rain or dust.
+
+- `void tb_renderer_draw_particles(renderer, look, particles, count)`: Draw particles this frame, sorted among themselves by how far they are
+- `tb_particles *tb_particles_create(effect, allocator)`: Make an effect, at the origin, emitting
+- `void tb_particles_destroy(tb_particles *particles)`: Destroy an effect and its particles
+- `void tb_particles_place(tb_particles *particles, tb_vec3 position, tb_quat orientation)`: Put an effect where it is to be
+- `void tb_particles_set_emitting(tb_particles *particles, bool emitting)`: Whether particles are born by the effect's rate
+- `size_t tb_particles_burst(tb_particles *particles, size_t count)`: Give birth to many at once, now
+- `void tb_particles_update(tb_particles *particles, float seconds)`: Move an effect on by a time
+- `void tb_particles_draw(tb_particles *particles, tb_renderer *renderer)`: Draw an effect's particles this frame
+- `const tb_particle *tb_particles_alive(const tb_particles *particles, size_t *count)`: The particles alive
 
 ### `badger/skinning.h`
 

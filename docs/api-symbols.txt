@@ -1722,6 +1722,14 @@ tb_panedwindow_class
 tb_panedwindow_pane_count
 tb_panedwindow_sash
 tb_panedwindow_set_sash
+tb_particles_alive
+tb_particles_burst
+tb_particles_create
+tb_particles_destroy
+tb_particles_draw
+tb_particles_place
+tb_particles_set_emitting
+tb_particles_update
 tb_path_from_string
 tb_path_join
 tb_path_join_new
@@ -1897,6 +1905,7 @@ tb_renderer_draw_mesh
 tb_renderer_draw_mesh_material
 tb_renderer_draw_mesh_shaded
 tb_renderer_draw_model
+tb_renderer_draw_particles
 tb_renderer_draw_skinned
 tb_renderer_end_frame
 tb_renderer_exposure_of

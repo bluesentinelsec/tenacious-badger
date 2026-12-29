@@ -10,6 +10,8 @@ const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT] = {
     &tb_soft_shader_FogLight_MainPS,
     &tb_soft_shader_FogGather_MainPS,
     &tb_soft_shader_FogApply_MainPS,
+    &tb_soft_shader_Particles_MainVS,
+    &tb_soft_shader_Particles_MainPS,
     &tb_soft_shader_Canvas_MainVS,
     &tb_soft_shader_Canvas_MainPS,
     &tb_soft_shader_Canvas_OpacityPS,

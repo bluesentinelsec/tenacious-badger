@@ -35,6 +35,12 @@ size_t tb_renderer_transparent_sort(const tb_renderer *renderer, tb_transparent_
         order[count].away = tb_vec3_dot(tb_vec3_sub(middle, renderer->camera.position), ahead);
         count++;
     }
+    for (size_t index = 0; index < renderer->particles.group_count; index++)
+    {
+        order[count].draw = (uint32_t)(renderer->draw_count + index);
+        order[count].away = renderer->particles.groups[index].away;
+        count++;
+    }
     tb_sort(order, count, sizeof(*order), tb_transparent_compare, NULL);
     return count;
 }

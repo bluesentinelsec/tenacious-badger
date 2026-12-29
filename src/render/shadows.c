@@ -158,7 +158,7 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     recording->caster = tb_shadow_caster(renderer);
     if (renderer->quality.shadow_size == 0 || !renderer->deferred || renderer->draw_count == 0 ||
         ((renderer->rays.effects & (1u << TB_RAY_SHADOWS)) != 0 &&
-         !tb_renderer_lights_fog(renderer)))
+         !tb_renderer_lights_air(renderer)))
     {
         return;
     }

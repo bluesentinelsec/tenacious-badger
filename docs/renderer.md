@@ -292,7 +292,7 @@ tb_material_set_offsets(pool, (tb_vec2){0.03f * t, 0.01f * t}, (tb_vec2){-0.02f 
 
 What is behind is read from a copy of the solid scene. So light that bends past
 the view's edge finds the view mirrored there, what something nearer hides is
-not known, and one glass does not show another through it. The rough blur is 16
+not known, and one glass does not show another through it, nor [particles](#particles). The rough blur is 16
 taps a pixel, turned each frame: with no temporal pass its noise is seen.
 
 ## Models
@@ -708,6 +708,46 @@ A beam is no sharper than a cell, and a shorter `reach` makes cells finer. Light
 cell's depth past a thin wall. What moves fast is lit in the fog a few frames late. In the courtyard,
 among the fair's 112 lanterns, `high` took 0.5 ms of an RTX 4090 at 2559 pixels wide, 1.6
 ms of an M1 Max at 3456 by 2000, and 3.8 ms of a Steam Deck at 1280 by 800.
+
+### Particles
+
+`badger/particles.h` draws many small pictures that face the camera, which together are
+smoke, fire, sparks, rain or dust, on every backend whose device has bindless resources.
+
+```c
+tb_particle_effect smoke = TB_PARTICLE_SMOKE_INIT;
+tb_particles *chimney = tb_particles_create(&smoke, NULL);
+tb_particles_place(chimney, (tb_vec3){0, 4, 0}, tb_quat_identity());
+
+tb_particles_update(chimney, seconds); // each tick
+tb_particles_draw(chimney, renderer);  // each frame
+```
+
+**A `tb_particles` is an effect**, the productivity layer: how many are born a second and
+where, how they set out, what pulls and drags them, the wind and its eddies, and their size
+and color through their lives. `TB_PARTICLE_SMOKE_INIT`, `TB_PARTICLE_FIRE_INIT`,
+`TB_PARTICLE_SPARKS_INIT` and `TB_PARTICLE_DUST_INIT` are ready to use, and every member of
+them is there to change. It runs on the CPU, needs no renderer until it is drawn, and gives
+the same particles for the same seed and updates.
+
+**`tb_renderer_draw_particles()` is the primitive**: it draws an array of particles that a
+caller moves as it likes, and keeps none. How they look is a `tb_particle_look`:
+
+| Member | What it is |
+| --- | --- |
+| `texture`, `columns`, `rows` | Their picture, of one frame or many, or none for a soft round dot |
+| `additive` | From 0, where they cover what is behind, to 1, where they only add light |
+| `lit` | From 0, where their color is their light, to 1, where the sky, the sun and the lamps light them, with their shadows |
+| `softness` | Meters before a surface over which they fade, so that no edge shows where they meet it |
+| `streak` | Seconds of their velocity they are drawn out along |
+
+They are drawn with [what is seen through](#what-is-seen-through), those of one call the
+farthest first, and one call among the others by the middle of its particles: draw things
+that are apart in calls of their own. Light and [fog](#fog) are found at their corners and
+not at each pixel, so a shadow's edge across a large one is soft. Rays do not meet them, and
+reflections and glass do not show them. The courtyard's fire, its smoke and 500 motes of
+dust took 0.2 ms of an RTX 4090 at 2559 pixels wide, 0.5 ms of an M1 Max at 3456 by 2000,
+and 0.3 ms of a Steam Deck at 1280 by 800.
 
 ### Ray tracing
 

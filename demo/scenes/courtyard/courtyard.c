@@ -83,6 +83,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
                             .exposure = true,
                             .film = true,
                             .mist = true,
+                            .fire = true,
                             .generation = tb_renderer_frame_generation_from_settings(engine),
                             .latency = tb_renderer_latency_from_settings(engine),
                             .hdr = tb_setting_boolean(engine->display.hdr),
@@ -272,7 +273,7 @@ static void courtyard_update(tb_host_context *context, void *state, const tb_hos
         scene->seconds += seconds;
     }
     courtyard_place_camera(scene, seconds);
-    courtyard_world_place_lights(scene->world, scene->seconds, scene->options.fair);
+    courtyard_world_place_lights(scene->world, scene->seconds, &scene->options);
     courtyard_apply(context, scene);
     tb_host_context_set_camera(context, &scene->camera);
 }
@@ -281,7 +282,7 @@ static void courtyard_draw(tb_host_context *context, void *state, const tb_host_
 {
     courtyard_scene *const scene = state;
 
-    courtyard_world_draw(scene->world, scene->seconds, scene->options.fair);
+    courtyard_world_draw(scene->world, scene->seconds, &scene->options);
     courtyard_panel_draw(context, scene->panel, time,
                          scene->panel_shown && (scene->measure == NULL ||
                                                 courtyard_measure_shows_panel(scene->measure)));
@@ -333,6 +334,10 @@ static bool courtyard_change_option(courtyard_options *options, tb_key key)
     else if (key == TB_KEY_J)
     {
         options->mist = !options->mist;
+    }
+    else if (key == TB_KEY_I)
+    {
+        options->fire = !options->fire;
     }
     else if (key == TB_KEY_O)
     {
