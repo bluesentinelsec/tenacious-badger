@@ -95,6 +95,8 @@ enum
 #define TB_X11_ATOM_TYPE 4ul
 #define TB_X11_CARDINAL_TYPE 6ul
 #define TB_X11_REPLACE 0
+#define TB_X11_Z_PIXMAP 2
+#define TB_X11_LSB_FIRST 0
 #define TB_X11_SUCCESS 0
 #define TB_X11_STATE_REMOVE 0L
 #define TB_X11_STATE_ADD 1L
@@ -324,6 +326,30 @@ typedef struct tb_randr_monitor
     void *outputs;
 } tb_randr_monitor;
 
+/* XImage, whose functions XInitImage() fills in. */
+typedef struct tb_x11_image
+{
+    int width;
+    int height;
+    int first_column;
+    int format;
+    char *data;
+    int byte_order;
+    int bitmap_unit;
+    int bitmap_bit_order;
+    int bitmap_pad;
+    int depth;
+    int bytes_per_line;
+    int bits_per_pixel;
+    unsigned long red_mask;
+    unsigned long green_mask;
+    unsigned long blue_mask;
+    char *extension;
+    void (*functions[6])(void);
+} tb_x11_image;
+
+typedef struct tb_x11_gc tb_x11_gc; /* GC */
+
 typedef int (*tb_x11_error_handler)(tb_x11_display *display, void *event);
 
 typedef struct tb_x11_api
@@ -410,6 +436,11 @@ typedef struct tb_x11_api
                               tb_x11_id *keysym, int *status);
     int (*lookup_string)(tb_x11_key_event *event, char *buffer, int bytes, tb_x11_id *keysym,
                          void *compose);
+    tb_x11_gc *(*default_gc)(tb_x11_display *display, int screen);
+    int (*init_image)(tb_x11_image *image);
+    int (*put_image)(tb_x11_display *display, tb_x11_id drawable, tb_x11_gc *gc,
+                     tb_x11_image *image, int from_x, int from_y, int x, int y, unsigned width,
+                     unsigned height);
 } tb_x11_api;
 
 /* XInput2, from libXi.so.6, for the mouse's raw motion. */
@@ -562,6 +593,9 @@ static tb_window_result tb_x11_load(tb_x11_system *native, tb_window_error *erro
         "XUnsetICFocus",
         "Xutf8LookupString",
         "XLookupString",
+        "XDefaultGC",
+        "XInitImage",
+        "XPutImage",
     };
     enum
     {
@@ -1080,6 +1114,64 @@ static void tb_x11_native(const tb_window *window, tb_window_native *native)
 {
     native->system = tb_x11_of(window->system)->display;
     native->x11_window = tb_x11_handle(window);
+}
+
+/* Xlib sends the image over the connection in as many requests as it takes, and turns its
+ * bytes round for a server of the other order. */
+static tb_window_result tb_x11_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                              tb_window_error *error)
+{
+    tb_x11_system *const native = tb_x11_of(window->system);
+    const tb_x11_id handle = tb_x11_handle(window);
+    const int screen = native->x.default_screen(native->display);
+    tb_x11_image image = {.width = (int)pixels->width,
+                          .height = (int)pixels->height,
+                          .format = TB_X11_Z_PIXMAP,
+                          .data = (char *)(uintptr_t)pixels->pixels,
+                          .byte_order = TB_X11_LSB_FIRST,
+                          .bitmap_unit = 32,
+                          .bitmap_bit_order = TB_X11_LSB_FIRST,
+                          .bitmap_pad = 32,
+                          .bytes_per_line = (int)pixels->pitch,
+                          .bits_per_pixel = 32,
+                          .red_mask = 0xff0000ul,
+                          .green_mask = 0xff00ul,
+                          .blue_mask = 0xfful};
+    tb_x11_id root = 0;
+    int x = 0;
+    int y = 0;
+    unsigned width = 0;
+    unsigned height = 0;
+    unsigned border = 0;
+    unsigned depth = 0;
+
+    if (native->x.get_geometry(native->display, handle, &root, &x, &y, &width, &height, &border,
+                               &depth) == 0)
+    {
+        /* coverage-off: a window has a geometry until it is destroyed */
+        return tb_window_fail(error, TB_WINDOW_SYSTEM_ERROR, "the X server knows no such window");
+        /* coverage-on */
+    }
+    if (depth != 24 && depth != 32)
+    {
+        /* coverage-off: CI's X server has a screen of 24 bits */
+        return tb_window_fail(error, TB_WINDOW_UNAVAILABLE,
+                              "the X server's screen has %u bits a pixel, and an image needs 24",
+                              depth);
+        /* coverage-on */
+    }
+    image.depth = (int)depth;
+    if (native->x.init_image(&image) == 0)
+    {
+        /* coverage-off: Xlib takes every image of this shape */
+        return tb_window_fail(error, TB_WINDOW_SYSTEM_ERROR, "Xlib did not take the image");
+        /* coverage-on */
+    }
+    (void)native->x.put_image(native->display, handle,
+                              native->x.default_gc(native->display, screen), &image, 0, 0, 0, 0,
+                              pixels->width, pixels->height);
+    (void)native->x.flush(native->display);
+    return TB_WINDOW_OK;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1649,6 +1741,7 @@ static const tb_window_ops tb_x11_ops = {
     .configure = tb_x11_configure,
     .native = tb_x11_native,
     .confirm = tb_linux_confirm,
+    .present_pixels = tb_x11_present_pixels,
     .set_relative_mouse = tb_x11_set_relative_mouse,
     .update_cursor = tb_x11_update_cursor,
 };

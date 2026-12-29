@@ -5,6 +5,7 @@
  * for each windowing that opens, so a Linux machine with both a Wayland
  * compositor and an X server tests both. A machine without windowing, a
  * server or CI without a display, skips the cases. */
+#include "badger/memory.h"
 #include "badger/platform.h"
 #include "badger/str.h"
 #include "badger/thread.h"
@@ -337,6 +338,67 @@ static void another_thread_wakes_a_waiting_system_on(tb_window_system *system)
 TB_TEST(platform_window, another_thread_wakes_a_waiting_system)
 {
     for_each_backend(another_thread_wakes_a_waiting_system_on);
+}
+
+/* A test pattern: red grows along a row, green down the rows, and blue is even. */
+static void fill_pattern(uint8_t *pixels, uint32_t width, uint32_t height, uint32_t pitch)
+{
+    for (uint32_t y = 0; y < height; y++)
+    {
+        for (uint32_t x = 0; x < width; x++)
+        {
+            uint8_t *const pixel = pixels + (size_t)y * pitch + (size_t)x * 4u;
+            pixel[0] = 0x40;
+            pixel[1] = (uint8_t)(y * 255u / height);
+            pixel[2] = (uint8_t)(x * 255u / width);
+        }
+    }
+}
+
+/* Every windowing shows an image of the window's own size, whose rows are farther apart than
+ * they are wide, one after another; one that is larger or smaller than the window; and none
+ * at all in a window that is minimized. What is seen is checked by each platform's own tests. */
+static void an_image_is_shown_on(tb_window_system *system)
+{
+    tb_window *window = NULL;
+    tb_window_state state = {0};
+    tb_window_error error = TB_WINDOW_ERROR_INIT;
+
+    TB_TEST_REQUIRE_UINT(tb_window_create(system, &(tb_window_options){.width = 320, .height = 180},
+                                          &window, &error),
+                         ==, TB_WINDOW_OK);
+    (void)settle(system, TB_WINDOW_EVENT_RESIZED);
+    tb_window_state_of(window, &state);
+    const uint32_t width = state.pixel_width + 40u;
+    const uint32_t height = state.pixel_height + 30u;
+    const uint32_t pitch = width * 4u + 16u;
+    uint8_t *const pixels = tb_calloc(height, pitch);
+    const tb_window_pixels images[] = {{pixels, state.pixel_width, state.pixel_height, pitch},
+                                       {pixels, width, height, pitch},
+                                       {pixels, 16, 9, pitch}};
+    fill_pattern(pixels, state.pixel_width, state.pixel_height, pitch);
+    for (size_t index = 0; index < 12; index++)
+    {
+        TB_TEST_CONTEXT("image %zu: %s", index, error.message);
+        TB_TEST_EXPECT_UINT(
+            tb_window_present_pixels(window, &images[index % TB_TEST_COUNT_OF(images)], &error), ==,
+            TB_WINDOW_OK);
+    }
+    /* The system takes them, and the window lives. */
+    (void)settle(system, TB_WINDOW_EVENT_RESIZED);
+    TB_TEST_EXPECT_UINT(
+        tb_window_configure(window, &(tb_window_options){.width = 400, .height = 240}, &error), ==,
+        TB_WINDOW_OK);
+    (void)settle(system, TB_WINDOW_EVENT_RESIZED);
+    TB_TEST_EXPECT_UINT(tb_window_present_pixels(window, &images[1], NULL), ==, TB_WINDOW_OK);
+    (void)settle(system, TB_WINDOW_EVENT_RESIZED);
+    tb_window_destroy(window);
+    tb_free(pixels);
+}
+
+TB_TEST(platform_window, an_image_is_shown)
+{
+    for_each_backend(an_image_is_shown_on);
 }
 
 /* Every windowing has the cursor's shapes and hides it; relative mouse mode

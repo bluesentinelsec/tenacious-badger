@@ -45,6 +45,17 @@ Known gaps, each a Wayland limitation or work for later:
 - Linux has no system dialog to ask a question with, so `tb_window_confirm()`
   is unavailable there until the engine's interface draws its own.
 
+## Showing an image
+
+`tb_window_present_pixels()` shows an image that the processor drew, with no
+graphics API: GDI on Windows, `XPutImage()` on X11, shared memory
+(`wl_shm`) on Wayland, and a layer's contents on macOS. A pixel is 4 bytes,
+blue first, and one of the image is one of the window: draw at the state's
+`pixel_width` and `pixel_height`, and again after a resize. It is not timed to
+the display, so a program that shows many images a second paces itself, as the
+[game loop](game-loop.md) does. An X server whose screen has fewer than 8 bits
+of a color is the one that cannot, and the call says so.
+
 ## Sizes and scale
 
 A window's size is in logical units; its pixels are that size times its

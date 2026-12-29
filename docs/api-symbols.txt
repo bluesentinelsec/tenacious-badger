@@ -3115,6 +3115,7 @@ tb_window_keys_down
 tb_window_keys_feed
 tb_window_keys_text
 tb_window_native_of
+tb_window_present_pixels
 tb_window_result_name
 tb_window_set_cursor
 tb_window_set_relative_mouse

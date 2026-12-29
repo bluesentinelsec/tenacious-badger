@@ -42,6 +42,10 @@
 #include <stddef.h>
 #include <string.h>
 
+/* CoreGraphics' kCGImageAlphaNoneSkipFirst in kCGBitmapByteOrder32Little: bytes of blue,
+ * green, red, and one ignored. */
+#define TB_COCOA_BLUE_FIRST_NO_ALPHA ((2u << 12) | 6u)
+
 typedef void *tb_id;
 typedef void *tb_sel;
 typedef void (*tb_imp)(void);
@@ -157,6 +161,14 @@ typedef struct tb_cocoa_runtime
     void (*release_mode)(tb_id mode);
     int32_t (*associate_mouse)(bool connected);
     int32_t (*warp_cursor)(tb_cocoa_point point);
+    tb_id (*new_provider)(tb_id data); /* CGDataProviderCreateWithCFData() */
+    void (*release_provider)(tb_id provider);
+    tb_id (*new_color_space)(void); /* CGColorSpaceCreateDeviceRGB() */
+    void (*release_color_space)(tb_id space);
+    tb_id (*new_image)(size_t width, size_t height, size_t bits_per_part, size_t bits_per_pixel,
+                       size_t pitch, tb_id space, uint32_t layout, tb_id provider,
+                       const double *decode, bool interpolate, int32_t intent);
+    void (*release_image)(tb_id image);
     tb_id default_mode;           /* NSDefaultRunLoopMode */
     tb_id tracking_mode;          /* NSEventTrackingRunLoopMode */
     tb_id screens_changed;        /* NSApplicationDidChangeScreenParametersNotification */
@@ -297,6 +309,7 @@ typedef struct tb_cocoa_window
     /* While the player resizes the window: an NSTimer, retained, in the
      * event-tracking mode, that refreshes. */
     tb_id refresh_timer;
+    tb_id picture; /* The CALayer of tb_window_present_pixels(), the view's; NULL before it. */
 } tb_cocoa_window;
 
 static tb_cocoa_system *tb_cocoa_of(const tb_window_system *system)
@@ -1257,9 +1270,15 @@ static tb_window_result tb_cocoa_load(tb_window_error *error)
         "CGDisplayModeRelease",
         "CGAssociateMouseAndMouseCursorPosition",
         "CGWarpMouseCursorPosition",
+        "CGDataProviderCreateWithCFData",
+        "CGDataProviderRelease",
+        "CGColorSpaceCreateDeviceRGB",
+        "CGColorSpaceRelease",
+        "CGImageCreate",
+        "CGImageRelease",
     };
     tb_library_function objc[13] = {0};
-    tb_library_function graphics[8] = {0};
+    tb_library_function graphics[14] = {0};
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     void *data = NULL;
 
@@ -1274,7 +1293,7 @@ static tb_window_result tb_cocoa_load(tb_window_error *error)
         tb_library_open("CoreGraphics.framework/CoreGraphics", TB_LIBRARY_SEARCH_SYSTEM,
                         &tb_cocoa.graphics, &library_error) != TB_LIBRARY_OK ||
         !tb_cocoa_bind(tb_cocoa.objc, objc_names, objc, 13, &library_error) ||
-        !tb_cocoa_bind(tb_cocoa.graphics, graphics_names, graphics, 8, &library_error))
+        !tb_cocoa_bind(tb_cocoa.graphics, graphics_names, graphics, 14, &library_error))
     {
         /* coverage-off: every macOS has the Objective-C runtime, AppKit, and CoreGraphics */
         return tb_window_fail(error, TB_WINDOW_UNAVAILABLE, "no Cocoa: %s", library_error.message);
@@ -1301,6 +1320,13 @@ static tb_window_result tb_cocoa_load(tb_window_error *error)
     tb_cocoa.release_mode = (void (*)(tb_id))graphics[5];
     tb_cocoa.associate_mouse = (int32_t (*)(bool))graphics[6];
     tb_cocoa.warp_cursor = (int32_t (*)(tb_cocoa_point))graphics[7];
+    tb_cocoa.new_provider = (tb_id (*)(tb_id))graphics[8];
+    tb_cocoa.release_provider = (void (*)(tb_id))graphics[9];
+    tb_cocoa.new_color_space = (tb_id (*)(void))graphics[10];
+    tb_cocoa.release_color_space = (void (*)(tb_id))graphics[11];
+    tb_cocoa.new_image = (tb_id (*)(size_t, size_t, size_t, size_t, size_t, tb_id, uint32_t, tb_id,
+                                    const double *, bool, int32_t))graphics[12];
+    tb_cocoa.release_image = (void (*)(tb_id))graphics[13];
 #if defined(__x86_64__)
     if (tb_library_find_function(tb_cocoa.objc, "objc_msgSend_stret", &tb_cocoa.send_stret, NULL) !=
         TB_LIBRARY_OK)
@@ -1696,6 +1722,65 @@ static void tb_cocoa_native(const tb_window *window, tb_window_native *native)
     native->system = tb_send(handle, "contentView");
 }
 
+/* A CGImage of a copy of the pixels, which is the system's: it may keep an image longer than
+ * the window that showed it. NULL when CoreGraphics makes none. */
+static tb_id tb_cocoa_new_image(const tb_window_pixels *pixels)
+{
+    const size_t row = (size_t)pixels->width * 4u;
+    const tb_id data = ((tb_id (*)(tb_id, tb_sel, unsigned long))tb_cocoa.send)(
+        tb_class("NSMutableData"), tb_sel_of("dataWithLength:"), row * pixels->height);
+    uint8_t *const copy = (uint8_t *)tb_send(data, "mutableBytes");
+
+    for (uint32_t index = 0; index < pixels->height; index++)
+    {
+        memcpy(copy + index * row, (const uint8_t *)pixels->pixels + (size_t)index * pixels->pitch,
+               row);
+    }
+    /* An NSData is a CFData. */
+    const tb_id provider = tb_cocoa.new_provider(data);
+    const tb_id space = tb_cocoa.new_color_space();
+    const tb_id image = tb_cocoa.new_image(pixels->width, pixels->height, 8, 32, row, space,
+                                           TB_COCOA_BLUE_FIRST_NO_ALPHA, provider, NULL, false, 0);
+    tb_cocoa.release_color_space(space);
+    tb_cocoa.release_provider(provider);
+    return image;
+}
+
+/* The image is a layer's contents, at its top left, a pixel of it one of the display's. A
+ * change of a layer's contents is a fade unless the transaction it is in says otherwise. */
+static tb_window_result tb_cocoa_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                                tb_window_error *error)
+{
+    tb_cocoa_window *const native = tb_cocoa_window_of(window);
+    void *const pool = tb_cocoa.pool_push();
+    const tb_id transaction = tb_class("CATransaction");
+    const tb_id image = tb_cocoa_new_image(pixels);
+
+    if (image == NULL)
+    {
+        /* coverage-off: CoreGraphics makes an image of every size a window has */
+        tb_cocoa.pool_pop(pool);
+        return tb_window_fail(error, TB_WINDOW_SYSTEM_ERROR, "CoreGraphics made no image");
+        /* coverage-on */
+    }
+    (void)tb_send(transaction, "begin");
+    tb_send_bool(transaction, "setDisableActions:", true);
+    if (native->picture == NULL)
+    {
+        native->picture = tb_send(tb_class("CALayer"), "layer");
+        tb_send_id(native->picture, "setContentsGravity:", tb_string("topLeft"));
+        tb_send_id(native->view, "setLayer:", native->picture);
+        tb_send_bool(native->view, "setWantsLayer:", true);
+    }
+    ((void (*)(tb_id, tb_sel, double))tb_cocoa.send)(
+        native->picture, tb_sel_of("setContentsScale:"), window->state.content_scale);
+    tb_send_id(native->picture, "setContents:", image);
+    (void)tb_send(transaction, "commit");
+    tb_cocoa.release_image(image);
+    tb_cocoa.pool_pop(pool);
+    return TB_WINDOW_OK;
+}
+
 static void tb_cocoa_close(tb_window_system *system)
 {
     tb_cocoa_system *const native = tb_cocoa_of(system);
@@ -1815,6 +1900,7 @@ static const tb_window_ops tb_cocoa_ops = {
     .configure = tb_cocoa_configure,
     .native = tb_cocoa_native,
     .confirm = tb_cocoa_confirm,
+    .present_pixels = tb_cocoa_present_pixels,
     .set_relative_mouse = tb_cocoa_set_relative_mouse,
     .update_cursor = tb_cocoa_update_cursor,
 };

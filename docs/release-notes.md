@@ -1667,3 +1667,7 @@ portable C function that runs it for four pixels or vertices at once, for the so
 renderer to be built with, and `badger-shaderc --backend software --sources` writes a
 manifest's shaders as C files
 ([compiling for the software renderer](shaders.md#compiling-for-the-software-renderer)).
+
+A window shows an image that the processor drew, with no graphics API:
+`tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
+macOS.

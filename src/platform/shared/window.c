@@ -720,6 +720,33 @@ tb_window_result tb_window_confirm(tb_window *window, const char *title, const c
     return window->system->ops->confirm(window, title, message, confirmed);
 }
 
+tb_window_result tb_window_present_pixels(tb_window *window, const tb_window_pixels *pixels,
+                                          tb_window_error *error)
+{
+    tb_window_pixels shown = {0};
+
+    TB_ASSERT(window != NULL);
+    TB_ASSERT(pixels != NULL && pixels->pixels != NULL);
+    TB_ASSERT(pixels->width > 0 && pixels->height > 0);
+    TB_ASSERT_MSG(pixels->pitch % 4u == 0 && pixels->pitch / 4u >= pixels->width,
+                  "a row is of whole pixels, and holds the image's width");
+    tb_window_succeed(error);
+    shown = *pixels;
+    if (shown.width > window->state.pixel_width)
+    {
+        shown.width = window->state.pixel_width;
+    }
+    if (shown.height > window->state.pixel_height)
+    {
+        shown.height = window->state.pixel_height;
+    }
+    if (window->state.minimized || shown.width == 0 || shown.height == 0)
+    {
+        return TB_WINDOW_OK;
+    }
+    return window->system->ops->present_pixels(window, &shown, error);
+}
+
 /* ---------------------------------------------------------------------------
  * The mouse.
  * ------------------------------------------------------------------------- */
