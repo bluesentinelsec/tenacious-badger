@@ -5,6 +5,7 @@
 
 #include "badger/fmt.h"
 #include "badger/str.h"
+#include "badger/text.h"
 
 #include <string.h>
 
@@ -61,7 +62,7 @@ static const marker markers[] = {
 
 /* The number of the digits in [begin, end), or false when they are none,
  * or more than a line or a column has. */
-static bool read_number(const char *text, size_t begin, size_t end, size_t *value)
+static bool read_number(tb_text text, size_t begin, size_t end, size_t *value)
 {
     if (begin >= end || end - begin > MAX_DIGITS)
     {
@@ -70,11 +71,11 @@ static bool read_number(const char *text, size_t begin, size_t end, size_t *valu
     size_t number = 0;
     for (size_t at = begin; at < end; at++)
     {
-        if (text[at] < '0' || text[at] > '9')
+        if (text.bytes[at] < '0' || text.bytes[at] > '9')
         {
             return false;
         }
-        number = number * 10 + (size_t)(text[at] - '0');
+        number = number * 10 + (size_t)(text.bytes[at] - '0');
     }
     *value = number;
     return true;
@@ -82,20 +83,20 @@ static bool read_number(const char *text, size_t begin, size_t end, size_t *valu
 
 /* Read the place before a marker, `path:line:column` or `path:line`, from
  * the right; a place that is neither is all path. */
-static void read_place(const char *text, size_t begin, size_t end, message *out)
+static void read_place(tb_text text, size_t begin, size_t end, message *out)
 {
     out->path_begin = begin;
     out->path_end = end;
-    const size_t last = tb_str_rfind_char(text, begin, end, ':');
+    const size_t last = tb_text_rfind_char(text, begin, end, ':');
     size_t number = 0;
-    if (last == TB_STR_NOT_FOUND || !read_number(text, last + 1, end, &number))
+    if (last == TB_TEXT_NOT_FOUND || !read_number(text, last + 1, end, &number))
     {
         return;
     }
     out->path_end = last;
     out->line = number;
-    const size_t before = tb_str_rfind_char(text, begin, last, ':');
-    if (before != TB_STR_NOT_FOUND && read_number(text, before + 1, last, &number))
+    const size_t before = tb_text_rfind_char(text, begin, last, ':');
+    if (before != TB_TEXT_NOT_FOUND && read_number(text, before + 1, last, &number))
     {
         out->path_end = before;
         out->column = out->line;
@@ -105,34 +106,36 @@ static void read_place(const char *text, size_t begin, size_t end, message *out)
 
 /* Read a line of DXC's messages: false when it is no error or warning. A
  * marker counts at the start of the line, or after the `: ` that ends a place. */
-static bool read_message(const char *text, size_t begin, size_t end, message *out)
+static bool read_message(tb_text text, size_t begin, size_t end, message *out)
 {
     const message empty = {0};
     *out = empty;
-    size_t found = TB_STR_NOT_FOUND;
+    size_t found = TB_TEXT_NOT_FOUND;
     for (size_t index = 0; index < sizeof(markers) / sizeof(markers[0]); index++)
     {
         const marker *const kind = &markers[index];
-        size_t at = TB_STR_NOT_FOUND;
-        if (tb_str_matches_at(text, begin, kind->text))
+        const tb_text mark = tb_text_make(kind->text, kind->length);
+        size_t at = TB_TEXT_NOT_FOUND;
+        if (tb_text_matches_at(text, begin, mark))
         {
             at = begin;
         }
         else
         {
-            const size_t after_place = tb_str_find(text, begin, end, kind->text);
-            const bool after_colon = after_place != TB_STR_NOT_FOUND && after_place >= begin + 2 &&
-                                     text[after_place - 1] == ' ' && text[after_place - 2] == ':';
-            at = after_colon ? after_place : TB_STR_NOT_FOUND;
+            const size_t after_place = tb_text_find(text, begin, end, mark);
+            const bool after_colon = after_place != TB_TEXT_NOT_FOUND && after_place >= begin + 2 &&
+                                     text.bytes[after_place - 1] == ' ' &&
+                                     text.bytes[after_place - 2] == ':';
+            at = after_colon ? after_place : TB_TEXT_NOT_FOUND;
         }
-        if (at != TB_STR_NOT_FOUND && (found == TB_STR_NOT_FOUND || at < found))
+        if (at != TB_TEXT_NOT_FOUND && (found == TB_TEXT_NOT_FOUND || at < found))
         {
             found = at;
             out->severity = kind->severity;
             out->text_begin = at + kind->length;
         }
     }
-    if (found == TB_STR_NOT_FOUND)
+    if (found == TB_TEXT_NOT_FOUND)
     {
         return false;
     }
@@ -143,7 +146,7 @@ static bool read_message(const char *text, size_t begin, size_t end, message *ou
     out->text_end = end;
     /* A message ends without a period, and without the line's carriage return. */
     while (out->text_end > out->text_begin &&
-           (text[out->text_end - 1] == '\r' || text[out->text_end - 1] == '.'))
+           (text.bytes[out->text_end - 1] == '\r' || text.bytes[out->text_end - 1] == '.'))
     {
         out->text_end--;
     }
@@ -160,18 +163,19 @@ static bool read_message(const char *text, size_t begin, size_t end, message *ou
 static bool offset_of(const tb_shader_rendered *rendered, size_t line, size_t column,
                       size_t *offset)
 {
+    const tb_text text = tb_text_make(rendered->text, rendered->length);
     size_t start = 0;
     for (size_t current = 1; current < line; current++)
     {
-        const size_t next = tb_str_find_char(rendered->text, start, rendered->length, '\n');
-        if (next == TB_STR_NOT_FOUND)
+        const size_t next = tb_text_find_char(text, start, text.length, '\n');
+        if (next == TB_TEXT_NOT_FOUND)
         {
             return false;
         }
         start = next + 1;
     }
-    size_t end = tb_str_find_char(rendered->text, start, rendered->length, '\n');
-    end = end == TB_STR_NOT_FOUND ? rendered->length : end;
+    size_t end = tb_text_find_char(text, start, text.length, '\n');
+    end = end == TB_TEXT_NOT_FOUND ? rendered->length : end;
     const size_t wanted = column == 0 ? start : start + (column - 1);
     *offset = wanted < end ? wanted : end;
     return true;
@@ -217,10 +221,10 @@ static bool place(const tb_shader_rendered *rendered, size_t line, size_t column
     return true;
 }
 
-static const char *copy_range(tb_arena *arena, const char *text, size_t begin, size_t end)
+static const char *copy_range(tb_arena *arena, tb_text text, size_t begin, size_t end)
 {
     char *const copy = tb_arena_alloc(arena, end - begin + 1, 1);
-    memcpy(copy, text + begin, end - begin);
+    memcpy(copy, text.bytes + begin, end - begin);
     copy[end - begin] = '\0';
     return copy;
 }
@@ -229,22 +233,23 @@ size_t tb_shader_dxc_diagnostics(const char *messages, size_t length, const char
                                  const tb_shader_rendered *rendered, tb_arena *arena,
                                  tb_array *diagnostics)
 {
+    const tb_text text = tb_text_make(messages, length);
     size_t errors = 0;
     for (size_t begin = 0; begin < length;)
     {
-        size_t end = tb_str_find_char(messages, begin, length, '\n');
-        end = end == TB_STR_NOT_FOUND ? length : end;
+        size_t end = tb_text_find_char(text, begin, length, '\n');
+        end = end == TB_TEXT_NOT_FOUND ? length : end;
         message read = {0};
         const size_t next = end + 1;
-        if (!read_message(messages, begin, end, &read))
+        if (!read_message(text, begin, end, &read))
         {
             begin = next;
             continue;
         }
         tb_shader_diagnostic diagnostic = {0};
         diagnostic.severity = read.severity;
-        diagnostic.message = copy_range(arena, messages, read.text_begin, read.text_end);
-        diagnostic.path = copy_range(arena, messages, read.path_begin, read.path_end);
+        diagnostic.message = copy_range(arena, text, read.text_begin, read.text_end);
+        diagnostic.path = copy_range(arena, text, read.path_begin, read.path_end);
         diagnostic.line = read.line;
         diagnostic.column = read.column;
         const bool in_rendered = read.line > 0 && tb_str_equal(diagnostic.path, name);

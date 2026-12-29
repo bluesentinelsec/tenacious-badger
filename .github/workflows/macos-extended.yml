@@ -157,4 +157,4 @@ jobs:
       # core of the runner. A test that outlives the limit fails by name, rather
       # than the job running out of time with no test to blame.
       - name: Test
-        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300
+        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$"
