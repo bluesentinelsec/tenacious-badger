@@ -2512,11 +2512,14 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     renderer->finishing = renderer->hdr.on || tb_renderer_brightens(renderer);
     if (renderer->finishing)
     {
+        /* Made for the color its first pass clears it to, which D3D12 asks for. */
+        const tb_vec4 bars = renderer->viewport_policy.bar_color;
         image = tb_render_graph_create_texture(
             renderer->graph,
             &(tb_rhi_texture_desc){.format = tb_renderer_output_format(renderer),
                                    .width = renderer->width,
-                                   .height = renderer->height},
+                                   .height = renderer->height,
+                                   .clear = {bars.x, bars.y, bars.z, bars.w}},
             "output to finish");
     }
     tb_renderer_skinning_record(renderer, &recording.skinning);
