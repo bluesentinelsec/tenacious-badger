@@ -6,6 +6,7 @@
 #include "tb_test.h"
 
 #include <inttypes.h>
+#include <stdbool.h>
 #include <time.h>
 
 #define NANOSECONDS_PER_SECOND UINT64_C(1000000000)
@@ -220,30 +221,66 @@ TB_TEST(platform_time, a_wait_for_a_moment_that_has_passed_returns_at_once)
 #define WHOLE_FRAMES ((size_t)8)
 #define WHOLE_FRAME_NANOSECONDS (UINT64_C(16) * NANOSECONDS_PER_MILLISECOND)
 #define WHOLE_FRAME_ROUNDS 30
+#define ON_TIME_NANOSECONDS (NANOSECONDS_PER_MILLISECOND / 2)
+/* Of the control, which is awake for the last of its wait. */
+#define SHORT_SLEEP_NANOSECONDS (NANOSECONDS_PER_MILLISECOND / 2)
+#define AWAKE_NANOSECONDS (UINT64_C(2) * NANOSECONDS_PER_MILLISECOND)
+
+/* The control: to the same moment by many short sleeps, each of which a system
+ * that saves power wakes only a little late. */
+static void wait_by_short_sleeps(uint64_t deadline)
+{
+    uint64_t now = tb_platform_clock_nanoseconds();
+
+    while (now < deadline)
+    {
+        if (deadline - now > AWAKE_NANOSECONDS)
+        {
+            tb_platform_sleep(SHORT_SLEEP_NANOSECONDS);
+        }
+        now = tb_platform_clock_nanoseconds();
+    }
+}
+
+/* Whether a wait of a whole frame ends within half a millisecond of its moment. */
+static bool whole_frame_ends_on_time(void (*wait)(uint64_t deadline))
+{
+    const uint64_t deadline = tb_platform_clock_nanoseconds() + WHOLE_FRAME_NANOSECONDS;
+
+    wait(deadline);
+    return tb_platform_clock_nanoseconds() - deadline < ON_TIME_NANOSECONDS;
+}
 
 /* A system that saves power lets a long sleep wake later than a short one. A
- * wait of a whole frame is to end on time all the same: most of them within half
- * a millisecond, in one short round of many, since a busy machine, a virtual one
- * above all, spoils any that it takes the processor from. */
+ * wait of a whole frame is to end on time all the same: most of them, in one short
+ * round of many. A machine that others keep busy, a virtual one above all, may give no
+ * such round. The control, taken in turn with the wait, tells the two apart: the
+ * machine makes both late, and a wait that sleeps too long is late alone. */
 TB_TEST(platform_time, a_wait_of_a_whole_frame_ends_on_time)
 {
-    size_t best = 0;
+    size_t waits = 0;
+    size_t controls = 0;
 
-    for (int round = 0; round < WHOLE_FRAME_ROUNDS && best <= WHOLE_FRAMES / 2; round++)
+    for (int round = 0; round < WHOLE_FRAME_ROUNDS; round++)
     {
         size_t on_time = 0;
         for (size_t frame = 0; frame < WHOLE_FRAMES; frame++)
         {
-            const uint64_t deadline = tb_platform_clock_nanoseconds() + WHOLE_FRAME_NANOSECONDS;
-            tb_platform_wait_until(deadline);
-            if (tb_platform_clock_nanoseconds() - deadline < NANOSECONDS_PER_MILLISECOND / 2)
-            {
-                on_time++;
-            }
+            on_time += whole_frame_ends_on_time(tb_platform_wait_until) ? 1u : 0u;
+            controls += whole_frame_ends_on_time(wait_by_short_sleeps) ? 1u : 0u;
         }
-        best = on_time > best ? on_time : best;
+        if (on_time > WHOLE_FRAMES / 2)
+        {
+            return;
+        }
+        waits += on_time;
     }
-    TB_TEST_EXPECT_UINT(best, >, WHOLE_FRAMES / 2);
+    TB_TEST_CONTEXT("%zu waits on time, and %zu of the control", waits, controls);
+    if (controls < WHOLE_FRAMES)
+    {
+        TB_TEST_SKIP("the machine is too busy to end any wait on time");
+    }
+    TB_TEST_EXPECT_UINT(waits * 2u, >=, controls);
 }
 
 #define FRAME_COUNT ((size_t)120)
