@@ -20,6 +20,8 @@
 #define RUN_FACTOR 1.7f
 /* How fast the eyes follow the feet up a step, a second. */
 #define EYES_FOLLOW 12.0f
+/* Seconds into its way that the camera begins: in the hall, before the lava. */
+#define TOUR_BEGINS 5.5
 
 typedef struct foundry_scene
 {
@@ -50,6 +52,7 @@ static bool foundry_create(tb_host_context *context, void **state)
         (tb_vec3){scene->walker.feet.x, scene->height, scene->walker.feet.z}, yaw);
     scene->camera = tb_camera_perspective(tb_radians(60.0f));
     scene->touring = true;
+    scene->tour_seconds = TOUR_BEGINS;
     scene->world = foundry_world_create(context);
     return true;
 }

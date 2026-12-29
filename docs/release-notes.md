@@ -1761,3 +1761,7 @@ a quality written out without `TB_RENDERER_QUALITY_INIT` has none.
 A window shows an image that the processor drew, with no graphics API:
 `tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
 macOS.
+
+The studio has a map to walk through: `badger studio --demo=foundry`, corridors and halls
+over lava, lit by lamps, with fog, shadows, water, glass, embers and marks, on every backend
+([the foundry demo](demo.md#the-foundry-demo)).
