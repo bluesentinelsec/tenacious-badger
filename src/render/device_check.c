@@ -4,7 +4,6 @@
 #include "renderer_internal.h"
 
 #include "badger/assert.h"
-#include "badger/fmt.h"
 #include "badger/hash.h"
 #include "badger/memory.h"
 
@@ -45,17 +44,6 @@ typedef struct tb_device_difference
     size_t changed; /* pixels with a channel that differs by over the slack */
     uint64_t error; /* every channel's difference, summed */
 } tb_device_difference;
-
-static tb_rhi_result tb_device_check_fail(tb_rhi_error *error, tb_rhi_result result,
-                                          const char *message)
-{
-    if (error != NULL)
-    {
-        error->result = result;
-        (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s", message);
-    }
-    return result;
-}
 
 /* Draw a frame and keep a copy of its pixels. */
 static bool tb_device_capture_frame(tb_renderer *renderer, const tb_renderer_device_check *check,
@@ -143,8 +131,8 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
     }
     else
     {
-        result = tb_device_check_fail(error, TB_RHI_UNAVAILABLE,
-                                      "the destination drew no frame to compare");
+        result =
+            tb_renderer_fail(error, TB_RHI_UNAVAILABLE, "the destination drew no frame to compare");
     }
     tb_free(middle.pixels);
     options.backend = original.backend;
@@ -181,8 +169,8 @@ static tb_rhi_result tb_device_stage(tb_renderer *renderer, const tb_renderer_de
     staged = NULL;
     if (small != TB_RHI_UNAVAILABLE)
     {
-        return tb_device_check_fail(error, TB_RHI_UNAVAILABLE,
-                                    "a destination too small for the scene was not refused");
+        return tb_renderer_fail(error, TB_RHI_UNAVAILABLE,
+                                "a destination too small for the scene was not refused");
     }
     options.bindless_samplers = info.bindless_samplers;
     const tb_rhi_result result =
@@ -209,7 +197,7 @@ static tb_rhi_result tb_device_change(tb_renderer *renderer, const tb_renderer_d
         return tb_renderer_recover_device(renderer, error);
     }
     /* coverage-off: every change is one of the above */
-    return tb_device_check_fail(error, TB_RHI_SYSTEM_ERROR, "no such change of the device");
+    return tb_renderer_fail(error, TB_RHI_SYSTEM_ERROR, "no such change of the device");
     /* coverage-on */
 }
 
@@ -266,7 +254,7 @@ tb_rhi_result tb_renderer_check_device(tb_renderer *renderer, const tb_renderer_
     tb_renderer_set_quality(renderer, &still);
     if (!tb_device_capture_frame(renderer, check, &before))
     {
-        result = tb_device_check_fail(error, TB_RHI_UNAVAILABLE, "no frame was drawn before");
+        result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE, "no frame was drawn before");
         goto cleanup;
     }
     result = tb_device_change(renderer, check, &before, report, error);
@@ -276,7 +264,7 @@ tb_rhi_result tb_renderer_check_device(tb_renderer *renderer, const tb_renderer_
     }
     if (!tb_device_capture_frame(renderer, check, &after))
     {
-        result = tb_device_check_fail(error, TB_RHI_UNAVAILABLE, "no frame was drawn after");
+        result = tb_renderer_fail(error, TB_RHI_UNAVAILABLE, "no frame was drawn after");
         goto cleanup;
     }
     tb_device_judge(renderer, check, &before, &after, report);

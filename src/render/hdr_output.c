@@ -5,6 +5,7 @@
  * the display's peak in white's place. One pass then writes that as HDR10 into
  * the swap chain, whose format and color space change with the display's mode. */
 #include "renderer_internal.h"
+#include "srgb.h"
 
 #include "badger/assert.h"
 #include "badger/engine_settings.h"
@@ -244,9 +245,7 @@ static float tb_hdr_from_pq(float encoded)
 
 static uint8_t tb_hdr_to_srgb(float linear)
 {
-    const float light = fminf(fmaxf(linear, 0.0f), 1.0f);
-    const float encoded =
-        light <= 0.0031308f ? light * 12.92f : 1.055f * powf(light, 1.0f / 2.4f) - 0.055f;
+    const float encoded = tb_srgb_encode(fminf(fmaxf(linear, 0.0f), 1.0f));
 
     return (uint8_t)(encoded * 255.0f + 0.5f);
 }

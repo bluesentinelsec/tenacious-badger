@@ -1,6 +1,6 @@
 /* The canvas's batch of quads, apart from the GPU: what each quad is in the
- * frame's pixels, and their order by layer. renderer.c and canvas.c draw
- * the batch; tests read it. */
+ * frame's pixels, and their order by layer. canvas.c draws the batch;
+ * tests read it. */
 #ifndef TB_CANVAS_INTERNAL_H
 #define TB_CANVAS_INTERNAL_H
 
