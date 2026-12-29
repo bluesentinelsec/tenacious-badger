@@ -20,8 +20,8 @@
 #define RUN_FACTOR 1.7f
 /* How fast the eyes follow the feet up a step, a second. */
 #define EYES_FOLLOW 12.0f
-/* Seconds into its way that the camera begins: in the hall, before the lava. */
-#define TOUR_BEGINS 5.5
+/* Seconds into its way that the camera begins: beside the lava, before a lit passage. */
+#define TOUR_BEGINS 70.25
 
 typedef struct foundry_scene
 {

@@ -24,7 +24,7 @@ REFERENCE_WIDTH = 80
 REFERENCE_HEIGHT = 45
 # Of 255: how far the picture may be on average, and any of its parts.
 MOST_ON_AVERAGE = 1.0
-MOST_ANYWHERE = 32.0
+MOST_ANYWHERE = 24.0
 
 
 def read_bitmap(path):

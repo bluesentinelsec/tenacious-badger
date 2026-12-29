@@ -261,9 +261,11 @@ runner of Windows, those cases skip.
 with a reference in `tests/data/studio/`: how a whole scene looks, where a golden image is
 of one thing. The frame is averaged down to the reference's 80 by 45 parts, which makes a
 window's scale and the rounding of a GPU no matter. It matches when its parts are at most 1
-of 255 apart on average and none is over 32 apart. Every GPU we have is within 0.4 and 16,
-and every processor within 0.8 and 23. Lamps or marks that are missing are over it; shadows
-that are missing are just within it, and golden images are what holds those.
+of 255 apart on average and none is over 24 apart. Every GPU we have is within 0.3 and 13,
+and every processor within 0.5 and 20. The foundry begins where one view needs much of what
+the renderer does: without normal maps a part of it is 32 apart, with lava that does not
+glow 53, and without shadows 65. On a processor there are no shadows to miss, and the other
+two are 44 and 143 apart.
 
 One reference is for GPUs, and one is for processors, on which the engine begins with less
 in a scene; a frame has to match either. With `--write` the script writes a reference
