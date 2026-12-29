@@ -482,10 +482,13 @@ function(tb_add_tests target)
     endif()
 endfunction()
 
+# The RHI's test shaders, which its cases compile for the backend they draw on, and the
+# DXIL that tools/make_rhi_test_shaders.py compiled of them, for Direct3D 12.
 tb_embed_test_data(TB_RHI_HLSL_SOURCE tb_rhi_hlsl_files rhi "*.hlsl")
+tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")
 list(APPEND TB_TEST_CASE_SOURCES shader/shader_msl_test.c shader/shader_library_msl_test.c
     shader/shader_spirv_test.c ${TB_RHI_HLSL_SOURCE} rhi/ray_tracer.c rhi/rhi_rays_native_test.c
-    rhi/rhi_timestamps_test.c)
+    ${TB_RHI_SHADER_SOURCE} rhi/rhi_rig.c rhi/rhi_draw_test.c rhi/rhi_timestamps_test.c)
 
 set(tb_test_audio_display platform/audio_display_state.c)
 
@@ -507,11 +510,7 @@ if(WIN32)
     # A followed settings file out of reach while it is replaced, as only Windows
     # leaves one.
     list(APPEND TB_TEST_CASE_SOURCES settings/win32/settings_watch_replace_test.c)
-    # DXIL that tools/make_rhi_test_shaders.py compiled from tests/data/rhi, and
-    # the sources, which the D3D11 cases compile for themselves.
-    tb_embed_test_data(TB_RHI_SHADER_SOURCE tb_rhi_shader_files rhi "*.dxil")
     list(APPEND TB_TEST_CASE_SOURCES rhi/rhi_d3d12_test.c rhi/rhi_rays_d3d12_test.c
-        ${TB_RHI_SHADER_SOURCE}
         rhi/rhi_d3d11_test.c
         render/ray_effects.c render/rays_d3d12_test.c render/rays_vulkan_test.c
         render/resize_frame_test.c render/dlss_d3d12_test.c render/latency_d3d12_test.c
