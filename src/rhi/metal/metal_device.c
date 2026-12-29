@@ -254,6 +254,7 @@ const tb_rhi_backend_table tb_rhi_metal_backend = {
     .shader_destroy = tb_metal_release,
     .graphics_pipeline_create = tb_metal_graphics_pipeline_create,
     .pipeline_destroy = tb_metal_pipeline_destroy,
+    .display_of = tb_metal_display_of,
     .swap_chain_create = tb_metal_swap_chain_create,
     .swap_chain_destroy = tb_metal_swap_chain_destroy,
     .swap_chain_current = tb_metal_swap_chain_current,

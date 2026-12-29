@@ -138,7 +138,8 @@ static const char *tb_hdr_prevented(const tb_renderer *renderer, const tb_rhi_di
     }
     if (!display->hdr)
     {
-        return "the display is not in its HDR mode, which the system's display settings turn on";
+        return "the display shows none now; where it has an HDR mode, the system's display "
+               "settings turn it on";
     }
     return NULL;
 }

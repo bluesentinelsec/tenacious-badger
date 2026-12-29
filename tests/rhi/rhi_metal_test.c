@@ -5,6 +5,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 #include "rhi/metal/metal_internal.h"
+#include "rhi/rhi_internal.h"
 #include "tb_test.h"
 #include "test_data.h"
 
@@ -544,6 +545,72 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     uint32_t observed = 0;
     tb_rhi_buffer_read(device, readback, 0, &observed, sizeof(observed));
     TB_TEST_EXPECT_HEX(observed, ==, color);
+    tb_rhi_device_destroy(device);
+}
+
+/* A display with room above white is shown HDR10, its white the 100 nits that macOS
+ * shows as standard range's; one without is refused it, with a reason. */
+TB_TEST(rhi_metal, hdr10_is_shown_where_the_display_has_room_above_white)
+{
+    tb_rhi_device *device = NULL;
+    tb_rhi_error error = TB_RHI_ERROR_INIT;
+    tb_window_system *system = NULL;
+    tb_window *window = NULL;
+    tb_window_native native = {0};
+    tb_rhi_display display = {0};
+    tb_rhi_swap_chain *chain = NULL;
+
+    if (tb_rhi_device_create_on(&tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device,
+                                &error) != TB_RHI_OK)
+    {
+        TB_TEST_SKIP("%s", error.message);
+    }
+    if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
+    {
+        tb_rhi_device_destroy(device);
+        TB_TEST_SKIP("no window system");
+    }
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, &(tb_window_options){.width = 160, .height = 90}, &window, NULL),
+        ==, TB_WINDOW_OK);
+    tb_window_native_of(window, &native);
+    TB_TEST_REQUIRE(tb_rhi_display_of(device, window, &display));
+    const tb_rhi_result made = tb_rhi_swap_chain_create(
+        device, window, &(tb_rhi_swap_chain_desc){.color_space = TB_RHI_COLOR_SPACE_HDR10}, &chain,
+        &error);
+    if (display.hdr)
+    {
+        tb_metal_device *const d = device->state;
+        void *const layer = tb_metal_get(d, native.system, "layer");
+
+        TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
+        TB_TEST_EXPECT_FLOAT_NEAR(display.sdr_white, 100.0, 0.0);
+        TB_TEST_EXPECT(display.peak > display.sdr_white);
+        TB_TEST_EXPECT(((bool (*)(void *, void *))d->send)(
+            layer, d->selector("wantsExtendedDynamicRangeContent")));
+        TB_TEST_EXPECT_POINTER(tb_metal_get(d, layer, "colorspace"), !=, NULL);
+        for (size_t frame = 0; frame < 3; frame++)
+        {
+            tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
+            tb_rhi_cmd_begin_pass(
+                list, &(tb_rhi_pass){.color_count = 1,
+                                     .colors = {{.texture = tb_rhi_swap_chain_current(chain),
+                                                 .load = TB_RHI_LOAD_CLEAR,
+                                                 .clear = {0.5f, 0.5f, 0.5f, 1}}}});
+            tb_rhi_cmd_end_pass(list);
+            TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+            TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
+        }
+        tb_rhi_swap_chain_destroy(chain);
+    }
+    else
+    {
+        TB_TEST_EXPECT_UINT(made, ==, TB_RHI_UNAVAILABLE);
+        TB_TEST_EXPECT(error.message[0] != '\0');
+        TB_TEST_EXPECT(display.peak == 0.0f && display.sdr_white == 0.0f);
+    }
+    tb_window_destroy(window);
+    tb_window_system_close(system);
     tb_rhi_device_destroy(device);
 }
 

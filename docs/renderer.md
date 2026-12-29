@@ -1563,12 +1563,16 @@ tb_renderer_set_hdr_output(renderer, &(tb_renderer_hdr_output){.enabled = true})
   display's mode, which is its owner's.
 - **What cannot is said.** `tb_renderer_hdr_output_status_of()` tells whether it
   runs, at what levels, and why not; `tb_renderer_hdr_output_available()` whether
-  to offer it. It runs on D3D12, D3D11 and Vulkan, with the raster lighting mode or rays. The
-  other backends draw in standard range.
+  to offer it. It runs on D3D12, D3D11, Vulkan and Metal, with the raster lighting mode or rays.
+  OpenGL and the software renderer draw in standard range.
 - **On the Steam Deck** gamescope shows it to a game that Steam starts, where the
   display takes it and the Deck's settings have it on. Its Vulkan layer says so, and
   only in the environment Steam gives; it does not say the levels, so they are 203 nits
   and 1,000 until a player sets them.
+- **On a Mac** there is no mode to turn on: a display that can go past white, such as a
+  MacBook Pro's, shows it once `display.hdr` is on. White is at 100 nits by macOS's
+  count, however bright the display is set, and the peak follows that brightness: the
+  dimmer the display, the more room above white.
 - **A capture is in standard range**, what is brighter than white being white.
 
 Everything is drawn into half floats encoded as sRGB is, past 1, so that what is
@@ -1867,8 +1871,7 @@ the same way, but no library holds it.
 - Skinning on the CPU across the job system's workers, rather than on the
   thread that renders.
 - Clouds and atmosphere, and light from the surroundings captured at places in a scene.
-- `display.brightness`, and high dynamic range on OpenGL
-  and Metal (#842).
+- `display.brightness`, and high dynamic range on OpenGL.
 - FXAA, dynamic resolution where the GPU is not timed or a vendor's upscaler
   runs (#850), and the
   vendors' upscalers as [upscalers](#other-upscalers).

@@ -397,10 +397,12 @@ A swap chain's images are sRGB, or HDR10 (BT.2020 and PQ, in
 `TB_RHI_FORMAT_R10G10B10A2_UNORM`) with the `color_space`
 `TB_RHI_COLOR_SPACE_HDR10`. `tb_rhi_display_of()` says whether the display a
 window is on is in such a mode, and how bright; it is false for a backend that
-shows none, which is every one but D3D12, Vulkan and the null one, and there such a swap
+shows none, which is OpenGL and the software renderer, and there such a swap
 chain is `TB_RHI_UNAVAILABLE`. On Windows DXGI is asked, for Vulkan too; on Linux the
 window's surface is, by whether it offers HDR10 (`VK_EXT_swapchain_colorspace`), which
-leaves the brightness unknown.
+leaves the brightness unknown. macOS has no mode: a display that has room above white
+shows it, white is always 100 nits, and the peak is what the display's brightness leaves
+room for now.
 
 `badger/rhi_native.h` is the way beneath the RHI, for a vendor's library or a
 feature the RHI does not have. It gives a device's own objects, a texture's,
