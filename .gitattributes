@@ -4,6 +4,8 @@
 *.jpg binary
 *.jpeg binary
 *.gif binary
+*.hdr binary
+*.glb binary
 *.ico binary
 *.pdf binary
 *.ttf binary

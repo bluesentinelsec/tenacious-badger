@@ -3,9 +3,8 @@
  * kit, characters that walk, a pool, panes and a ball of glass, and lamps that
  * move; and the skies over it.
  *
- * The models are Kenney's Platformer Kit (CC0), in resources/. The skies and
- * the stone are drawn in code, unless tools/fetch_demo_assets.py has fetched
- * the photographed ones. */
+ * The models are Kenney's Platformer Kit and the skies photographs of Poly
+ * Haven's, all CC0, in resources/. The stone is drawn in code. */
 #include "courtyard.h"
 #include "courtyard_fair.h"
 
@@ -157,15 +156,15 @@ static const yard_prop yard_props[] = {
 
 typedef struct yard_sky
 {
-    const char *file; /* the photograph, when it has been fetched */
+    const char *file; /* the photograph */
     float brightness; /* of the photograph */
     float turn;       /* of the photograph, so that its sun shines into the yard */
-    tb_sky drawn;     /* without it */
+    tb_sky drawn;     /* where the photograph cannot be read */
     float sun;        /* the drawn sun's intensity */
 } yard_sky;
 
 static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
-    {"courtyard/fetched/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+    {"courtyard/skies/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
      0.8f,
      -1.75f,
      {.kind = TB_SKY_PROCEDURAL,
@@ -176,7 +175,7 @@ static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
       .sun_color = {1.0f, 0.93f, 0.82f},
       .sun_radius = 0.03f},
      3.4f},
-    {"courtyard/fetched/venice_sunset_4k.hdr",
+    {"courtyard/skies/venice_sunset_2k.hdr",
      0.6f,
      -2.16f,
      {.kind = TB_SKY_PROCEDURAL,
@@ -187,7 +186,7 @@ static const yard_sky yard_skies[COURTYARD_SKY_COUNT] = {
       .sun_color = {1.0f, 0.55f, 0.28f},
       .sun_radius = 0.04f},
      2.6f},
-    {"courtyard/fetched/moonless_golf_4k.hdr",
+    {"courtyard/skies/moonless_golf_2k.hdr",
      0.35f,
      0.0f,
      {.kind = TB_SKY_PROCEDURAL,
