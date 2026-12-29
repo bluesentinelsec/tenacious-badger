@@ -291,7 +291,8 @@ static void panel_build(courtyard_panel *panel)
     panel_add_switch(panel, form, row++, "Reflect the screen, where rays trace no reflections (E)",
                      panel->screen_reflections);
     panel_add_switch(panel, form, row++, "Automatic exposure (X)", panel->exposure);
-    panel_add_switch(panel, form, row++, "Film camera: bloom, blur, grading, grain (B)", panel->film);
+    panel_add_switch(panel, form, row++, "Film camera: bloom, blur, grading, grain (B)",
+                     panel->film);
     panel_add_switch(panel, form, row++, "Mist, and beams of light in it (J)", panel->mist);
     panel_add_switch(panel, form, row++, "Fire, sparks, smoke and dust (I)", panel->fire);
     panel_add_switch(panel, form, row++, "Marks: scorches, puddles, chips, footprints (Z)",
