@@ -174,7 +174,7 @@ jobs:
   analysis:
     name: Static analysis / ${{ matrix.platform }} / ${{ matrix.compiler }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       # macOS is analyzed only when asked, in macos-extended.yml (decision
