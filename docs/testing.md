@@ -233,7 +233,7 @@ zero its length does not count, so text can be read as a C string.
 
 A test of what the renderer draws compares the frame it captures with a
 golden image: a frame drawn with D3D12 on WARP, looked at by eye, and kept
-in `tests/data/golden/` (Windows only, as WARP is). A frame matches when
+in `tests/data/golden/`. A frame matches when
 at most 1% of its pixels differ by more than 16 in a channel, since WARP's
 results move a little between versions of Windows. A frame that does not
 match, or has no golden image, is written beside the tests as
@@ -244,8 +244,11 @@ whole window sizes reach at display scales of 100%, 125%, 150%, 200% and
 the units of a light, read single pixels instead, through
 `tests/render/display_color.h`, which repeats the output transform.
 
-The same cases run on D3D11 on WARP and on OpenGL against the same golden
-images and tolerances. OpenGL draws on whatever driver is installed: Mesa's
+The same cases run on D3D11 on WARP, on OpenGL and on the software renderer,
+against the same golden images and tolerances. A case of a backend that the
+platform has not skips, so that on Linux and macOS it is OpenGL's and the
+software renderer's that run. Where the software renderer draws more simply by
+design, its golden image is its own (`lighting_software.bmp`). OpenGL draws on whatever driver is installed: Mesa's
 llvmpipe in the Windows Release and coverage jobs, the vendor's driver on a
 desktop. Without an OpenGL 4.1 core driver, as on the hosted Debug runner,
 those cases skip.

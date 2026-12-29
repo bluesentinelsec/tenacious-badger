@@ -271,6 +271,9 @@ extern const tb_rhi_backend_table tb_rhi_d3d12_backend;
 /* The Direct3D 11 backend, where the platform builds it. */
 extern const tb_rhi_backend_table tb_rhi_d3d11_backend;
 
+/* The software renderer, which every platform builds. */
+extern const tb_rhi_backend_table tb_rhi_soft_backend;
+
 /* A backend that belongs on a platform: its table, or NULL while it is not
  * written yet. */
 typedef struct tb_rhi_backend_entry

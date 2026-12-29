@@ -160,6 +160,10 @@ void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint
 
 void golden_skip_without_backend(tb_rhi_backend backend)
 {
+    if (!tb_rhi_backend_implemented(backend))
+    {
+        TB_TEST_SKIP("%s is not of this platform", tb_rhi_backend_name(backend));
+    }
     if (backend != TB_RHI_BACKEND_OPENGL)
     {
         return;
@@ -172,5 +176,14 @@ void golden_skip_without_backend(tb_rhi_backend backend)
     {
         TB_TEST_SKIP("%s", error.message);
     }
+    /* It takes minutes over what a GPU draws in a moment, and the engine's own software
+     * renderer stands for a processor's pixels. */
+    tb_rhi_device_info info = {0};
+    tb_rhi_device_info_of(device, &info);
+    const bool too_slow = tb_str_equal(info.adapter, "Apple Software Renderer");
     tb_rhi_device_destroy(device);
+    if (too_slow)
+    {
+        TB_TEST_SKIP("there is no GPU for OpenGL here");
+    }
 }

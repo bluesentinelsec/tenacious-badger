@@ -16,8 +16,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11, then
- * on OpenGL. */
+/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
+ * the software renderer, where the platform has them. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 /* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
@@ -149,12 +149,14 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_swap_chain_resizes_many_times_in_a_row_case();
 }
 
 TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_swap_chain_resizes_many_times_in_a_row_case();
 }
 
@@ -162,6 +164,12 @@ TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_swap_chain_resizes_many_times_in_a_row_case();
+}
+
+TB_TEST(rhi_d3d12, a_swap_chain_resizes_many_times_in_a_row_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_swap_chain_resizes_many_times_in_a_row_case();
 }
 
@@ -263,12 +271,14 @@ static void follows_a_window_through_many_sizes_case(void)
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     follows_a_window_through_many_sizes_case();
 }
 
 TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     follows_a_window_through_many_sizes_case();
 }
 
@@ -276,5 +286,11 @@ TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    follows_a_window_through_many_sizes_case();
+}
+
+TB_TEST(renderer_frame, follows_a_window_through_many_sizes_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     follows_a_window_through_many_sizes_case();
 }

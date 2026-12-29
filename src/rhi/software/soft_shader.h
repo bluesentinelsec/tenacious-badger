@@ -92,6 +92,10 @@ typedef struct tb_soft_shader
     bool discards;
 } tb_soft_shader;
 
+/* Texels of a format as numbers, from the words each lane's texel has; a color of an sRGB
+ * format as it is stored (soft_texture.c). */
+tb_lanes4 tb_soft_decode(tb_rhi_format format, const tb_lanes words[4]);
+
 /* The word at a byte of a constant buffer; 0 past its end. */
 static inline uint32_t tb_soft_word(const tb_soft_context *context, uint32_t buffer, uint32_t at)
 {

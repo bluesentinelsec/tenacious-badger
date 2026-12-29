@@ -24,10 +24,10 @@ tb_window *golden_window(tb_window_system *system, const char *title);
  * the golden image. */
 void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint32_t height);
 
-/* Skip the case, before it opens anything, where the backend is OpenGL and
- * the machine has no OpenGL 4.1 core driver, as the hosted runners' stock
- * Windows has not: the warning the renderer would log fails a case that
- * hears validation. Other backends return at once. */
+/* Skip the case, before it opens anything, where this platform has no such
+ * backend, or the backend is OpenGL and the machine has no OpenGL 4.1 core
+ * driver, as the hosted runners' stock Windows has not: the warning the
+ * renderer would log fails a case that hears validation. */
 void golden_skip_without_backend(tb_rhi_backend backend);
 
 #endif

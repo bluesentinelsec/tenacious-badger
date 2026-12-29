@@ -713,7 +713,7 @@ typedef struct tb_rhi_texture_copy
  * #TB_RHI_BACKEND_AUTOMATIC tries the platform's backends in its order of
  * preference (Windows: D3D12, D3D11, Vulkan, OpenGL, software; Linux: Vulkan,
  * OpenGL, software; macOS: Metal, OpenGL, software), passes over any that is
- * not written yet or is unavailable, and takes the first that makes a device.
+ * unavailable, and takes the first that makes a device.
  * It never takes the null backend. A backend named outright is the only one
  * tried. Either way, the options' log says which backend was used, and why
  * each other was passed over.

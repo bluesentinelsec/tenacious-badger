@@ -14,8 +14,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11, then
- * on OpenGL. */
+/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
+ * the software renderer, where the platform has them. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 /* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
@@ -247,12 +247,14 @@ static void whole_pixels_a_unit_upscale_into_exact_blocks_case(void)
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     whole_pixels_a_unit_upscale_into_exact_blocks_case();
 }
 
 TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     whole_pixels_a_unit_upscale_into_exact_blocks_case();
 }
 
@@ -260,6 +262,12 @@ TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_opengl
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    whole_pixels_a_unit_upscale_into_exact_blocks_case();
+}
+
+TB_TEST(viewport_render, whole_pixels_a_unit_upscale_into_exact_blocks_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     whole_pixels_a_unit_upscale_into_exact_blocks_case();
 }
 
@@ -345,12 +353,14 @@ static void fractional_scales_filter_linearly_between_exact_bars_case(void)
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     fractional_scales_filter_linearly_between_exact_bars_case();
 }
 
 TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     fractional_scales_filter_linearly_between_exact_bars_case();
 }
 
@@ -358,5 +368,11 @@ TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    fractional_scales_filter_linearly_between_exact_bars_case();
+}
+
+TB_TEST(viewport_render, fractional_scales_filter_linearly_between_exact_bars_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     fractional_scales_filter_linearly_between_exact_bars_case();
 }

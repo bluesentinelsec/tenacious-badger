@@ -1668,6 +1668,12 @@ renderer to be built with, and `badger-shaderc --backend software --sources` wri
 manifest's shaders as C files
 ([compiling for the software renderer](shaders.md#compiling-for-the-software-renderer)).
 
+The engine draws with no GPU: `graphics.renderer` takes `software`, on every platform, and
+`auto` comes to it where nothing else can draw. It draws with the engine's own shaders,
+lit scenes, text and interfaces alike
+([the software renderer](rhi.md#the-software-renderer)). An export carries
+`Shaders/software.tbsl` for it.
+
 A window shows an image that the processor drew, with no graphics API:
 `tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
 macOS.

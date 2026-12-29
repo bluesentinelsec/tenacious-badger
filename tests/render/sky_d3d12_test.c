@@ -21,8 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The backend the case runs on: each runs on D3D12, then on D3D11, then
- * on OpenGL. */
+/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
+ * the software renderer, where the platform has them. */
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 /* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
@@ -214,12 +214,14 @@ static void a_procedural_sky_shows_zenith_ground_and_sun_case(void)
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_procedural_sky_shows_zenith_ground_and_sun_case();
 }
 
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_procedural_sky_shows_zenith_ground_and_sun_case();
 }
 
@@ -227,6 +229,12 @@ TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_procedural_sky_shows_zenith_ground_and_sun_case();
+}
+
+TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_procedural_sky_shows_zenith_ground_and_sun_case();
 }
 
@@ -285,12 +293,14 @@ static void a_cube_map_sky_shows_each_face_where_it_should_case(void)
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_cube_map_sky_shows_each_face_where_it_should_case();
 }
 
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_cube_map_sky_shows_each_face_where_it_should_case();
 }
 
@@ -298,6 +308,12 @@ TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_cube_map_sky_shows_each_face_where_it_should_case();
+}
+
+TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_cube_map_sky_shows_each_face_where_it_should_case();
 }
 
@@ -386,12 +402,14 @@ static void a_cube_map_lights_a_surface_by_what_it_faces_case(void)
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_cube_map_lights_a_surface_by_what_it_faces_case();
 }
 
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_cube_map_lights_a_surface_by_what_it_faces_case();
 }
 
@@ -399,6 +417,12 @@ TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_cube_map_lights_a_surface_by_what_it_faces_case();
+}
+
+TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_cube_map_lights_a_surface_by_what_it_faces_case();
 }
 
@@ -499,12 +523,14 @@ static void a_sky_drawn_again_lights_anew_once_set_case(void)
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_sky_drawn_again_lights_anew_once_set_case();
 }
 
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_sky_drawn_again_lights_anew_once_set_case();
 }
 
@@ -512,6 +538,12 @@ TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_sky_drawn_again_lights_anew_once_set_case();
+}
+
+TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_sky_drawn_again_lights_anew_once_set_case();
 }
 
@@ -530,10 +562,11 @@ TB_TEST(sky_frame, a_cube_map_lights_the_same_after_a_switch_of_device)
     uint8_t *pixels = NULL;
     tb_texture *map = NULL;
     tb_mesh *cube = NULL;
-    tb_vfs *const vfs = tb_vfs_create(NULL);
     uint32_t before = 0;
 
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    tb_vfs *const vfs = tb_vfs_create(NULL);
     open_screen(&opened);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(vfs, "", 0, TB_TEST_SHADER_DIRECTORY, 0), ==,
                          TB_VFS_OK);
@@ -626,12 +659,14 @@ static void a_panorama_lights_past_white_case(void)
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d12)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
     a_panorama_lights_past_white_case();
 }
 
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d11)
 {
     tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
     a_panorama_lights_past_white_case();
 }
 
@@ -639,5 +674,11 @@ TB_TEST(sky_frame, a_panorama_lights_past_white_on_opengl)
 {
     tb_test_backend = TB_RHI_BACKEND_OPENGL;
     golden_skip_without_backend(tb_test_backend);
+    a_panorama_lights_past_white_case();
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     a_panorama_lights_past_white_case();
 }

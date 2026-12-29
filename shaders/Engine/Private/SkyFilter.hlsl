@@ -9,14 +9,14 @@
 // read from the sky's level whose texels are as wide as the part of the sky it
 // stands for, so that small lights are not missed.
 #define PI 3.14159265
-#define SAMPLES 128
 struct FilterConstants
 {
     uint Cube; uint Sampler; uint Face;
     float Roughness;   // or 0 for the light that arrives
     float SourceSide;  // texels a side of the sky's faces
     float SourceMips;
-    float2 Unused;
+    uint Ways;         // how many ways each texel looks
+    float Unused;
 };
 ConstantBuffer<FilterConstants> Filter : register(b0);
 struct VertexOut { float4 Position : SV_Position; float2 View : TEXCOORD0; };
@@ -52,9 +52,9 @@ float4 MainPS(VertexOut input) : SV_Target
     const float texel = 4.0 * PI / (6.0 * Filter.SourceSide * Filter.SourceSide);
     float3 sum = float3(0, 0, 0);
     float total = 0.0;
-    for (uint index = 0; index < SAMPLES; index++)
+    for (uint index = 0; index < Filter.Ways; index++)
     {
-        const float u = ((float)index + 0.5) / (float)SAMPLES;
+        const float u = ((float)index + 0.5) / (float)Filter.Ways;
         const float turn = 2.0 * PI * 0.61803399 * (float)index;
         const float2 around = float2(cos(turn), sin(turn));
         float3 way;
@@ -81,7 +81,7 @@ float4 MainPS(VertexOut input) : SV_Target
         }
         if (weight > 0.0)
         {
-            const float part = 1.0 / ((float)SAMPLES * max(density, 1e-6));
+            const float part = 1.0 / ((float)Filter.Ways * max(density, 1e-6));
             const float level = clamp(0.5 * log2(part / texel) + 1.0, 0.0, Filter.SourceMips - 1.0);
             sum += cube.SampleLevel(filter, way, level).rgb * weight;
             total += weight;
