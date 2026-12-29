@@ -341,7 +341,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.shadows` | boolean | `true` | [the renderer](renderer.md#quality-and-profiles): whether lights cast shadows |
 | `graphics.anisotropic_filtering` | `off`, `2x`, `4x`, `8x`, `16x` | `8x` | the renderer's materials (`tb_engine_settings_anisotropy()`) |
 | `graphics.field_of_view` | number, 60 to 120 degrees | `90.0` | the renderer, to come |
-| `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `off` | the renderer, to come |
+| `graphics.motion_blur` | `off`, `low`, `medium`, `high` | `medium` | [Motion blur](renderer.md#motion-blur): how finely what moves blurs, where a game has it blur |
 | `graphics.depth_of_field` | boolean | `true` | the renderer, to come |
 | `graphics.bloom` | boolean | `true` | [the renderer](renderer.md#bloom): whether a scene may have the bloom its game gives it |
 | `graphics.chromatic_aberration` | boolean | `true` | [the renderer](renderer.md#the-picture): whether a scene may have the fringes of color its game gives it |

@@ -196,6 +196,10 @@ typedef struct tb_renderer_quality
     float sharpening;
     /** Let the picture have the bloom it is given (tb_picture::bloom). */
     bool bloom;
+    /** How finely the motion blur it is given (tb_picture::shutter) is drawn: the places
+     * looked at along each pixel's way; 0 for no motion blur, and at most
+     * #TB_RENDERER_MAX_MOTION_BLUR_SAMPLES. */
+    uint32_t motion_blur_samples;
     /** Let it have the fringes of color it is given (tb_picture::chromatic_aberration). */
     bool chromatic_aberration;
     /** How much of the grain it is given it has (tb_picture::film_grain), from 0 to 1. */
@@ -280,6 +284,8 @@ typedef struct tb_renderer_quality
 #define TB_RENDERER_MAX_REFLECTION_STEPS 128u
 /** @brief The most slices of fog. */
 #define TB_RENDERER_MAX_FOG_SLICES 128u
+/** @brief The most places motion blur looks at along a pixel's way. */
+#define TB_RENDERER_MAX_MOTION_BLUR_SAMPLES 64u
 /** @brief The most directions of ambient occlusion. */
 #define TB_RENDERER_MAX_OCCLUSION_SLICES 8u
 /** @brief The most places each way along a direction of ambient occlusion. */
@@ -293,6 +299,7 @@ typedef struct tb_renderer_quality
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
      .bloom = true,                                                                                \
+     .motion_blur_samples = 12u,                                                                   \
      .chromatic_aberration = true,                                                                 \
      .film_grain = 1.0f,                                                                           \
      .max_lights = 256u,                                                                           \

@@ -102,6 +102,7 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
     const tb_picture from = {0};
     const tb_picture to = {.bloom = 0.2f,
                            .bloom_width = 0.4f,
+                           .shutter = 0.02f,
                            .temperature = 0.6f,
                            .tint = -0.2f,
                            .contrast = 0.8f,
@@ -116,6 +117,7 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
 
     TB_TEST_EXPECT_FLOAT_NEAR(half.bloom, 0.1f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.bloom_width, 0.2f, NEAR);
+    TB_TEST_EXPECT_FLOAT_NEAR(half.shutter, 0.01f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.temperature, 0.3f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.tint, -0.1f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(half.contrast, 0.4f, NEAR);
@@ -127,4 +129,23 @@ TB_TEST(picture, a_mix_goes_from_one_to_the_other)
     TB_TEST_EXPECT_FLOAT_NEAR(half.chromatic_aberration, 0.45f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(whole.chromatic_aberration, 0.9f, NEAR);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_picture_mix(&from, &to, 0.0f).bloom, 0.0f, NEAR);
+}
+
+/* A shutter spans fewer frames the longer each takes, and no more of them than one frame's
+ * motion can speak for; a frame of no time has no motion to spread. */
+TB_TEST(picture, a_shutter_is_open_for_so_many_frames)
+{
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_motion_blur_frames(1.0f / 60.0f, 1.0 / 60.0), 1.0f, NEAR);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_motion_blur_frames(1.0f / 60.0f, 1.0 / 30.0), 0.5f, NEAR);
+    TB_TEST_EXPECT_FLOAT(tb_motion_blur_frames(0.1f, 0.001), ==, 4.0f);
+    TB_TEST_EXPECT_FLOAT(tb_motion_blur_frames(0.0f, 0.016), ==, 0.0f);
+    TB_TEST_EXPECT_FLOAT(tb_motion_blur_frames(0.1f, 0.0), ==, 0.0f);
+}
+
+/* A way is as long a part of the picture at any resolution, but for the smallest. */
+TB_TEST(picture, a_tile_grows_with_the_picture)
+{
+    TB_TEST_EXPECT_UINT(tb_motion_blur_tile(2160), ==, 72);
+    TB_TEST_EXPECT_UINT(tb_motion_blur_tile(1080), ==, 36);
+    TB_TEST_EXPECT_UINT(tb_motion_blur_tile(100), ==, 8);
 }

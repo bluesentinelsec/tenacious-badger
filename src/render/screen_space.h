@@ -30,4 +30,8 @@ typedef struct tb_screen_constants
 tb_screen_constants tb_screen_constants_of(const tb_renderer *renderer, const tb_mat4 *projection,
                                            float reach);
 
+/* What makes meters away of a depth, seen through a projection: x / (depth + y) in
+ * perspective, where z is 1, and x * depth + y without. */
+tb_vec4 tb_screen_distance(const tb_renderer *renderer, const tb_mat4 *projection);
+
 #endif

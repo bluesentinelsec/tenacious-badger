@@ -1,7 +1,8 @@
 /* The picture as it is seen, on D3D12, D3D11, OpenGL and the software renderer: bloom
  * leaves an even scene as it is, glows about what is brighter than white, by how much
- * and as widely as it is asked to, and is the quality's to turn off; and a grade, a
- * vignette, grain and fringes each change what they say and nothing else. */
+ * and as widely as it is asked to, and is the quality's to turn off; what moves is drawn
+ * along its way, by the time the shutter is open and whatever the frame rate; and a grade,
+ * a vignette, grain and fringes each change what they say and nothing else. */
 #include "badger/material.h"
 #include "badger/picture.h"
 #include "badger/renderer.h"
@@ -37,6 +38,13 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
     return true;
 }
 
+/* Whether the backend has no adapter of software to test with. */
+static bool drawn_by_hardware(void)
+{
+    return tb_test_backend == TB_RHI_BACKEND_OPENGL || tb_test_backend == TB_RHI_BACKEND_VULKAN ||
+           tb_test_backend == TB_RHI_BACKEND_METAL;
+}
+
 static void close_screen(screen *opened)
 {
     tb_mesh_destroy(opened->renderer, opened->quad);
@@ -52,7 +60,8 @@ static void ask(screen *opened, bool bloom)
                                                                      .max_lights = 16,
                                                                      .bloom = bloom,
                                                                      .chromatic_aberration = true,
-                                                                     .film_grain = 1.0f});
+                                                                     .film_grain = 1.0f,
+                                                                     .motion_blur_samples = 24u});
 }
 
 static void open_screen(screen *opened)
@@ -74,11 +83,10 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.picture", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){.backend = tb_test_backend,
-                                             .adapter = tb_test_backend == TB_RHI_BACKEND_OPENGL
-                                                            ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                            : TB_RHI_ADAPTER_SOFTWARE,
-                                             .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = tb_test_backend,
+        .adapter = drawn_by_hardware() ? TB_RHI_ADAPTER_HIGH_PERFORMANCE : TB_RHI_ADAPTER_SOFTWARE,
+        .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -181,6 +189,132 @@ static void bloom_glows_about_what_is_bright_case(void)
     ask(&opened, false);
     pixels = draw(&opened, 0.0f, 20.0f);
     TB_TEST_EXPECT_INT(green(pixels, 14, 0), ==, 0);
+    close_screen(&opened);
+}
+
+/* What a frame of a lamp that moves is drawn with. */
+typedef struct moving
+{
+    float from; /* where it was in the last frame, right of the middle */
+    float seconds;
+    float shutter;
+    bool cut;    /* between the two frames */
+    bool behind; /* a still, dark square, whose left edge is at the lamp's right one */
+} moving;
+
+/* Draw two frames of a lamp, one where it was and one with it in the middle: the pixels of
+ * the second. The lamp is 18 pixels wide, and a tenth is 9 of them. */
+static const uint8_t *draw_moving(screen *opened, const moving *how)
+{
+    const tb_camera camera = tb_camera_orthographic(2.0f);
+    const tb_mat4 size = tb_mat4_scaling((tb_vec3){0.1f, 0.1f, 1.0f});
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    tb_material *const lamp = tb_material_create(
+        opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
+                                              .roughness = 1.0f,
+                                              .emissive_factor = {0.4f, 0.4f, 0.4f}});
+    tb_material *const dark =
+        tb_material_create(opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
+                                                                 .roughness = 1.0f});
+
+    tb_renderer_set_picture(opened->renderer, &(tb_picture){.shutter = how->shutter});
+    tb_renderer_set_frame_seconds(opened->renderer, how->seconds);
+    for (int frame = 0; frame < 2; frame++)
+    {
+        const tb_vec3 at = {frame == 0 ? how->from : 0.0f, 0, 0};
+        if (frame == 1)
+        {
+            tb_renderer_capture_next_frame(opened->renderer);
+        }
+        if (frame == 0 || how->cut)
+        {
+            tb_renderer_camera_cut(opened->renderer);
+        }
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.05f, 0.05f, 0.05f, 1}));
+        tb_renderer_set_object(opened->renderer, 1);
+        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
+                                       tb_mat4_mul(tb_mat4_translation(at), size), lamp);
+        if (how->behind)
+        {
+            tb_renderer_set_object(opened->renderer, 2);
+            tb_renderer_draw_mesh_material(
+                opened->renderer, opened->quad,
+                tb_mat4_mul(tb_mat4_translation((tb_vec3){0.2f, 0, 0.5f}), size), dark);
+        }
+        TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    }
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    tb_material_destroy(opened->renderer, dark);
+    tb_material_destroy(opened->renderer, lamp);
+    return pixels;
+}
+
+static void what_moves_is_drawn_along_its_way_case(void)
+{
+    const float frame = 1.0f / 60.0f;
+    screen opened = {0};
+    const uint8_t *pixels = NULL;
+    int lit = 0;
+    int unlit = 0;
+    int edge = 0;
+
+    open_screen(&opened);
+    /* What is still is sharp. */
+    pixels = draw_moving(&opened, &(moving){.seconds = frame, .shutter = frame});
+    lit = green(pixels, 0, 0);
+    unlit = green(pixels, 0, -40);
+    TB_TEST_CONTEXT("lit %d, unlit %d", lit, unlit);
+    TB_TEST_REQUIRE_INT(lit, >, unlit + 60);
+    TB_TEST_EXPECT(abs(green(pixels, 11, 0) - unlit) <= 1);
+    TB_TEST_EXPECT(abs(green(pixels, 7, 0) - lit) <= 1);
+
+    /* What moved 9 pixels in the time the shutter is open is spread by half of them to
+     * each side, and no farther, and not across its way. */
+    pixels = draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame});
+    edge = green(pixels, 11, 0);
+    TB_TEST_CONTEXT("edges %d and %d", edge, green(pixels, -12, 0));
+    TB_TEST_EXPECT_INT(edge, >, unlit + 10);
+    TB_TEST_EXPECT_INT(edge, <, lit - 10);
+    TB_TEST_EXPECT_INT(green(pixels, -12, 0), >, unlit + 10);
+    /* Where its edge is, it was for half of the time: half of the light, which is shown as
+     * 125 between the 38 of none of it and the 163 of all. */
+    TB_TEST_EXPECT(abs(green(pixels, -9, 0) - 125) <= 20);
+    TB_TEST_EXPECT(abs(green(pixels, 9, 0) - 125) <= 20);
+    TB_TEST_EXPECT(abs(green(pixels, 0, 0) - lit) <= 3);
+    TB_TEST_EXPECT(abs(green(pixels, 16, 0) - unlit) <= 1);
+    TB_TEST_EXPECT(abs(green(pixels, 0, -11) - unlit) <= 1);
+
+    /* The same speed looks the same at twice the frame rate. */
+    pixels =
+        draw_moving(&opened, &(moving){.from = -0.05f, .seconds = frame * 0.5f, .shutter = frame});
+    TB_TEST_CONTEXT("edge %d, was %d", green(pixels, 11, 0), edge);
+    TB_TEST_EXPECT(abs(green(pixels, 11, 0) - edge) <= 6);
+
+    /* A shutter open for half as long spreads it half as far. */
+    pixels =
+        draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame * 0.5f});
+    TB_TEST_EXPECT(abs(green(pixels, 12, 0) - unlit) <= 1);
+
+    /* What is still, and before it, stays as it was. */
+    pixels = draw_moving(&opened, &(moving){.seconds = frame, .shutter = 0.0f, .behind = true});
+    const int still = green(pixels, 10, 0);
+    pixels = draw_moving(
+        &opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame, .behind = true});
+    TB_TEST_CONTEXT("behind %d, was %d", green(pixels, 10, 0), still);
+    TB_TEST_EXPECT(abs(green(pixels, 10, 0) - still) <= 3);
+
+    /* Nothing follows from what was before a cut, and a player may have none. */
+    pixels = draw_moving(&opened,
+                         &(moving){.from = -0.1f, .seconds = frame, .shutter = frame, .cut = true});
+    TB_TEST_EXPECT(abs(green(pixels, 11, 0) - unlit) <= 1);
+    tb_renderer_set_quality(opened.renderer,
+                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    pixels = draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame});
+    TB_TEST_EXPECT(abs(green(pixels, 11, 0) - unlit) <= 1);
     close_screen(&opened);
 }
 
@@ -388,4 +522,45 @@ TB_TEST(picture_frame, grain_and_fringes_are_a_lenss_and_a_films_on_software)
 {
     tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
     grain_and_fringes_are_a_lenss_and_a_films_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_vulkan)
+{
+    tb_test_backend = TB_RHI_BACKEND_VULKAN;
+    golden_skip_without_backend(tb_test_backend);
+    what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    golden_skip_without_backend(tb_test_backend);
+    what_moves_is_drawn_along_its_way_case();
+}
+
+TB_TEST(picture_frame, what_moves_is_drawn_along_its_way_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    what_moves_is_drawn_along_its_way_case();
 }

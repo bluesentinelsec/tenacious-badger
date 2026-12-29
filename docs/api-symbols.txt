@@ -1947,6 +1947,7 @@ tb_renderer_set_debug_font
 tb_renderer_set_exposure
 tb_renderer_set_fog
 tb_renderer_set_frame_generation
+tb_renderer_set_frame_seconds
 tb_renderer_set_hdr_output
 tb_renderer_set_latency
 tb_renderer_set_light

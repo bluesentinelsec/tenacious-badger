@@ -1,7 +1,7 @@
 /** @file picture.h
  * @brief The picture: what a lens does to a scene's light on its way to the screen, as
- * the makers of a game want it to look: bloom, the grading of its colors, a vignette,
- * film grain and the fringes of a lens.
+ * the makers of a game want it to look: bloom, the blur of what moves, the grading of its
+ * colors, a vignette, film grain and the fringes of a lens.
  *
  * @code
  * tb_picture picture = TB_PICTURE_INIT;
@@ -17,6 +17,12 @@
  * what a lamp's surroundings gain, the lamp loses. So a scene that is lit evenly looks
  * the same with it, and an emissive surface glows by how far past white it is.
  *
+ * **Motion blur** is what a camera sees of something that moves while its shutter is open: it
+ * is drawn along its way. The time the shutter is open is given in seconds, so that a game
+ * looks the same at any frame rate. The way of each pixel comes from what the renderer knows
+ * of the camera, of the transforms and the bones of the meshes, and of particles; a frame
+ * after a cut (tb_renderer_camera_cut()) has none.
+ *
  * **Grading** changes the light before it is made into what a display shows, so that what
  * is brighter than white keeps its color, and the same grade serves a display in high
  * dynamic range. In order: the balance (tb_picture::temperature, tb_picture::tint),
@@ -28,8 +34,9 @@
  *
  * **Whose it is.** A picture is the game's, of a scene or a mood. What a player may
  * turn off, and what a slow device leaves out, is the quality's
- * (tb_renderer_quality::bloom, tb_renderer_quality::chromatic_aberration and
- * tb_renderer_quality::film_grain), which the settings give.
+ * (tb_renderer_quality::bloom, tb_renderer_quality::motion_blur_samples,
+ * tb_renderer_quality::chromatic_aberration and tb_renderer_quality::film_grain), which the
+ * settings give.
  *
  * It is drawn at the output's size, after anti-aliasing and upscaling, before the
  * canvas and the debug lines, which it leaves alone. Of no effect on a device without
@@ -48,6 +55,9 @@
 #include "badger/api.h"
 #include "badger/renderer.h"
 
+/** @brief The longest a shutter is open (tb_picture::shutter), in seconds. */
+#define TB_PICTURE_MAX_SHUTTER 0.1f
+
 /** @brief How the scene is pictured. Start from #TB_PICTURE_INIT. */
 typedef struct tb_picture
 {
@@ -57,6 +67,10 @@ typedef struct tb_picture
     /** How wide it is spread, from 0, closely about the light, to 1, across the whole
      * picture. */
     float bloom_width;
+    /** The seconds that the shutter is open, from 0, for a picture with no motion blur, to
+     * #TB_PICTURE_MAX_SHUTTER. A film's is open for 1/48; 1/120 smooths a game and leaves
+     * what moves easy to follow. */
+    float shutter;
     /** From -1, cold and blue, to 1, warm and orange. */
     float temperature;
     /** From -1, green, to 1, magenta. */
@@ -87,6 +101,7 @@ typedef struct tb_picture
 #define TB_PICTURE_FILM_INIT                                                                       \
     {.bloom = 0.05f,                                                                               \
      .bloom_width = 0.8f,                                                                          \
+     .shutter = 1.0f / 120.0f,                                                                     \
      .contrast = 0.1f,                                                                             \
      .saturation = 0.05f,                                                                          \
      .shadows = {-0.03f, 0.0f, 0.04f},                                                             \
@@ -110,6 +125,20 @@ TB_API void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *pic
  * @par Threading Stage-owned. Call on the presentation thread.
  */
 TB_API void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *picture);
+
+/**
+ * @brief Say how much time passes in the scene from each frame to the next.
+ *
+ * Motion blur divides a frame's motion by it. The renderer measures it, which is right for a
+ * game shown as it is played. A program that draws frames at a pace of its own, to record a
+ * film or to test, says it here instead.
+ *
+ * @param renderer Required.
+ * @param seconds From one frame to the next, until it is said again; 0 to measure it, as a
+ * renderer begins.
+ * @par Threading Stage-owned. Call on the presentation thread.
+ */
+TB_API void tb_renderer_set_frame_seconds(tb_renderer *renderer, float seconds);
 
 /**
  * @brief A picture between two, each of its members in a line from one's to the other's.

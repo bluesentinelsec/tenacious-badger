@@ -16,6 +16,15 @@ static tb_vec4 tb_screen_axis(const tb_renderer *renderer, tb_vec3 axis, float b
     return (tb_vec4){turned.x, turned.y, turned.z, beside};
 }
 
+tb_vec4 tb_screen_distance(const tb_renderer *renderer, const tb_mat4 *projection)
+{
+    const tb_vec4 *const columns = projection->columns;
+
+    return renderer->camera.projection == TB_CAMERA_PERSPECTIVE
+               ? (tb_vec4){columns[3].z, columns[2].z, 1.0f, 0.0f}
+               : (tb_vec4){-1.0f / columns[2].z, columns[3].z / columns[2].z, 0.0f, 0.0f};
+}
+
 /* The projection's depth is reversed; its last row says whether it is a perspective, whose clip w
  * is the distance, or not, whose clip w is 1. */
 tb_screen_constants tb_screen_constants_of(const tb_renderer *renderer, const tb_mat4 *projection,
@@ -34,9 +43,7 @@ tb_screen_constants tb_screen_constants_of(const tb_renderer *renderer, const tb
     constants.unproject = (tb_vec4){1.0f / columns[0].x, 1.0f / columns[1].y,
                                     perspective ? columns[2].x : -columns[3].x,
                                     perspective ? columns[2].y : -columns[3].y};
-    constants.distance = perspective
-                             ? (tb_vec4){columns[3].z, columns[2].z, 1.0f, 0.0f}
-                             : (tb_vec4){-1.0f / columns[2].z, columns[3].z / columns[2].z, 0, 0};
+    constants.distance = tb_screen_distance(renderer, projection);
     constants.distance.w = reach;
     return constants;
 }

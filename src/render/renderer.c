@@ -701,6 +701,10 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->exposure_adapt_pipeline,
                                        &renderer->bloom_down_pipeline,
                                        &renderer->bloom_up_pipeline,
+                                       &renderer->blur_pixels_pipeline,
+                                       &renderer->blur_tiles_pipeline,
+                                       &renderer->blur_near_pipeline,
+                                       &renderer->blur_pipeline,
                                        &renderer->decal_pipeline,
                                        &renderer->decal_guide_pipeline,
                                        &renderer->particle_pipeline,
@@ -982,6 +986,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_motion_blur_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_decals_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1060,6 +1069,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_sky_light_destroy(renderer);
         tb_renderer_exposure_destroy(renderer);
         tb_renderer_bloom_destroy(renderer);
+        tb_renderer_motion_blur_destroy(renderer);
         tb_renderer_fog_destroy(renderer);
         tb_renderer_particles_destroy(renderer);
         tb_renderer_decals_destroy(renderer);
@@ -1531,7 +1541,9 @@ typedef struct tb_renderer_recording
     tb_occlusion_recording occlusion;
     tb_reflection_recording reflection;
     tb_exposure_recording exposure;
+    tb_motion_blur_recording motion_blur;
     tb_bloom_recording bloom;
+    tb_render_graph_texture pictured; /* what the output transform shows */
     tb_fog_recording fog;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
@@ -1981,7 +1993,7 @@ static void tb_renderer_record_tonemap(const tb_render_graph_pass_context *pass)
     const uint32_t bloom = blooms ? tb_renderer_graph_index(pass, recording->bloom.output) : 0u;
 
     tb_renderer_tonemap_record(recording->renderer, pass->list,
-                               tb_renderer_graph_index(pass, recording->exposure.scene),
+                               tb_renderer_graph_index(pass, recording->pictured),
                                metered ? &stops : NULL, blooms ? &bloom : NULL);
 }
 
@@ -2270,12 +2282,21 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         .scene = recording->temporal.constants != UINT64_MAX ? recording->temporal.output
                                                              : recording->scene};
     tb_renderer_exposure_record(renderer, &recording->exposure);
-    recording->bloom = (tb_bloom_recording){.scene = recording->exposure.scene};
+    recording->motion_blur =
+        (tb_motion_blur_recording){.projection = recording->projection,
+                                   .jitter = recording->temporal.jitter,
+                                   .scene = recording->exposure.scene,
+                                   .depth = recording->depth,
+                                   .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION]};
+    tb_renderer_motion_blur_record(renderer, recording->unjittered_clip, &recording->motion_blur);
+    recording->pictured = recording->motion_blur.output.id != 0 ? recording->motion_blur.output
+                                                                : recording->exposure.scene;
+    recording->bloom = (tb_bloom_recording){.scene = recording->pictured};
     tb_renderer_bloom_record(renderer, &recording->bloom);
     pass = (tb_render_graph_pass){
         .name = "tonemap", .execute = tb_renderer_record_tonemap, .context = recording};
-    pass.accesses[0] = (tb_render_graph_access){.texture = recording->exposure.scene,
-                                                .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] =
+        (tb_render_graph_access){.texture = recording->pictured, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
     if (recording->exposure.output.id != 0)
     {
