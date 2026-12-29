@@ -146,7 +146,13 @@ def main():
         # the default render scale was most of a run's time (#511). The
         # check turns it off for the frames it compares, and the switch from
         # Metal to OpenGL and back still rebuilds it, so here it is off.
-        options += ['--set', 'graphics.anti_aliasing=off', '--set', 'graphics.upscaler_mode=native']
+        # Ambient occlusion and the screen's reflections look at many places
+        # a pixel, seconds a frame each, and at their lowest level are not
+        # drawn. The frame tests of each effect draw them.
+        options += ['--set', 'graphics.anti_aliasing=off', '--set', 'graphics.upscaler_mode=native',
+                    '--set', 'graphics.directional_occlusion_quality=low',
+                    '--set', 'graphics.reflection_quality=low',
+                    '--set', 'graphics.motion_blur=off']
     if mode == 'paused' and diagnostic.startswith('switch-renderer-on-pause='):
         # The sun's shadow compares sixteen texels a pixel, which the same
         # interpreted OpenGL, on either side of the switch, takes a minute a
