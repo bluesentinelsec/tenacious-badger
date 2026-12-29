@@ -273,6 +273,8 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
     demo/courtyard_fair_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard/courtyard_fair.c"
+    demo/foundry_map_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/foundry/foundry_map.c"
     demo/data_browser_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
@@ -465,6 +467,7 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The data browser demo's records and window, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/foundry"
         "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
         # The graph editor demo's graph and window, tested the same way.
         "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
@@ -1142,6 +1145,14 @@ if(TARGET badger_studio)
     set_tests_properties(studio.selftest_finds_the_runtime_and_the_content PROPERTIES
         PASS_REGULAR_EXPRESSION "runtime: loaded\ncontent: ")
     set(tb_studio_cut --set demo.fade_seconds=0 --frames 10)
+    # Frames after which a demo has drawn a few: more of one that loads a part a frame.
+    function(tb_studio_frames demo variable)
+        set(frames 3)
+        if(demo STREQUAL "foundry")
+            set(frames 14)
+        endif()
+        set(${variable} ${frames} PARENT_SCOPE)
+    endfunction()
     set(tb_studio_null_tests "")
     foreach(demo triangle text ui gui gui_tool gui_fonts level_designer data_browser
             graph_editor file_browser settings_app lighting display input gamepad rpg_ui
@@ -1159,10 +1170,12 @@ if(TARGET badger_studio)
         studio.opens_audio_on_the_null_backend PROPERTIES SKIP_REGULAR_EXPRESSION "no window")
     if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         # The software renderer, which every platform has, in a small window.
-        foreach(demo shapes lighting courtyard skinning gui_tool)
+        foreach(demo shapes lighting courtyard foundry skinning gui_tool)
+            tb_studio_frames(${demo} frames)
             add_test(NAME studio.draws_${demo}_on_software
                 COMMAND badger_studio --renderer software --validation --demo ${demo} --card
-                    --set display.window_width=640 --set display.window_height=360 --frames 3
+                    --set display.window_width=640 --set display.window_height=360
+                    --frames ${frames}
                     --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_${demo}_software.bmp")
             set_tests_properties(studio.draws_${demo}_on_software PROPERTIES
                 PASS_REGULAR_EXPRESSION "saved" SKIP_REGULAR_EXPRESSION "no window")
@@ -1178,7 +1191,7 @@ if(TARGET badger_studio)
         # scene expanded to fill a 4:3 frame). D3D11's shaders are written for
         # Shader Model 5, its resources bound from their heap indices.
         foreach(backend d3d12 d3d11)
-            foreach(demo shapes materials lighting courtyard sky_cube text skinning ui gui gui_tool gui_fonts
+            foreach(demo shapes materials lighting courtyard foundry sky_cube text skinning ui gui gui_tool gui_fonts
                     level_designer text_editor display
                     rpg_ui)
                 if(backend STREQUAL "d3d11" AND demo STREQUAL "gui_fonts")
@@ -1188,9 +1201,10 @@ if(TARGET badger_studio)
                 if(demo STREQUAL "display")
                     set(window --set display.window_width=800 --set display.window_height=600)
                 endif()
+                tb_studio_frames(${demo} frames)
                 add_test(NAME studio.draws_${demo}_on_${backend}
                     COMMAND badger_studio --renderer ${backend} --software --validation
-                        --demo ${demo} --card ${window} --frames 3
+                        --demo ${demo} --card ${window} --frames ${frames}
                         --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_${demo}_${backend}.bmp")
                 set_tests_properties(studio.draws_${demo}_on_${backend} PROPERTIES
                     PASS_REGULAR_EXPRESSION "saved")

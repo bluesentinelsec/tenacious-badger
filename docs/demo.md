@@ -573,6 +573,22 @@ sources in a README beside them. DLSS needs a GeForce
 RTX, and NVIDIA's libraries, which `python tools/fetch_streamline.py` fetches (61
 MB) before a build; without them the panel says what is missing.
 
+## The foundry demo
+
+`foundry` is a map: an entrance, a casting hall over channels of lava, corridors, a dark
+store, a walk across a shaft, and a cistern. It is indoors and dark, and its lamps, which
+are steady, failing, pulsing or burning, light all of it, with shadows, fog, embers, steam,
+water, glass and marks. It is drawn as the player's graphics settings say, on every backend.
+
+The camera goes round it by itself. A click, or W, A, S and D, begins to walk: the mouse
+looks, Shift runs, Escape gives the mouse back, and T returns to the camera's own way. Lava
+takes one back to where one last stood.
+
+The map is a grid of sectors, each a letter with a floor and a ceiling at heights of its
+own, in `demo/scenes/foundry/foundry_map.c`. That file knows no renderer, and its tests
+check that the map is closed, that all of it is reached on foot, and that the camera's way
+is clear. Its surfaces are Poly Haven's, CC0, with their sources in a README beside them.
+
 ## The ui demo
 
 In the `ui` demo the interface sees the window's events first: it takes
