@@ -33,6 +33,7 @@
 #include "../../shader/shader_dxbc_format.h"
 #include "../rhi_backend.h"
 #include "../win32/dxgi_display.h"
+#include "../win32/dxgi_format.h"
 
 #include "badger/library.h"
 #include "badger/thread.h"
@@ -234,9 +235,6 @@ struct tb_d3d11_list
     size_t capacity;
     bool stamped; /* it has a timestamp */
 };
-
-/* The format D3D11 calls a format of the RHI. */
-DXGI_FORMAT tb_d3d11_format(tb_rhi_format format);
 
 /* Fill an error from a failed call; returns its result. */
 tb_rhi_result tb_d3d11_fail(tb_rhi_error *error, HRESULT result, const char *what);

@@ -274,7 +274,7 @@ static DXGI_FORMAT tb_d3d11_resource_format(const tb_rhi_texture_desc *desc)
     {
         return DXGI_FORMAT_B8G8R8A8_TYPELESS;
     }
-    return tb_d3d11_format(desc->format);
+    return tb_dxgi_format(desc->format);
 }
 
 /* The format shaders write a texture through. */
@@ -288,7 +288,7 @@ static DXGI_FORMAT tb_d3d11_storage_format(tb_rhi_format format)
     {
         return DXGI_FORMAT_B8G8R8A8_UNORM;
     }
-    return tb_d3d11_format(format);
+    return tb_dxgi_format(format);
 }
 
 static DXGI_FORMAT tb_d3d11_read_format(tb_rhi_format format)
@@ -301,7 +301,7 @@ static DXGI_FORMAT tb_d3d11_read_format(tb_rhi_format format)
     {
         return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
     }
-    return tb_d3d11_format(format);
+    return tb_dxgi_format(format);
 }
 
 /* What a shader declares to read a texture through its view. */
@@ -406,7 +406,7 @@ tb_rhi_result tb_d3d11_texture_create(void *state, const tb_rhi_texture_desc *de
     texture->desc.name = NULL;
     texture->indices = indices;
     texture->resource_format = tb_d3d11_resource_format(desc);
-    texture->target_format = tb_d3d11_format(desc->format);
+    texture->target_format = tb_dxgi_format(desc->format);
     made.Width = desc->width;
     made.Height = desc->height;
     made.MipLevels = desc->mips;
@@ -794,7 +794,7 @@ tb_rhi_result tb_d3d11_graphics_pipeline_create(void *state,
         const bool instanced = desc->buffers[attribute->buffer].step == TB_RHI_STEP_INSTANCE;
         elements[index].SemanticName = attribute->semantic;
         elements[index].SemanticIndex = attribute->semantic_index;
-        elements[index].Format = tb_d3d11_format(attribute->format);
+        elements[index].Format = tb_dxgi_format(attribute->format);
         elements[index].InputSlot = attribute->buffer;
         elements[index].AlignedByteOffset = attribute->offset;
         elements[index].InputSlotClass =

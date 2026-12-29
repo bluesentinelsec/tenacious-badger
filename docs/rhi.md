@@ -478,25 +478,23 @@ what it expects, or says it cannot:
 `tests/rhi/rhi_choice_test.c` checks the choice of a backend on every
 platform, against made-up platforms whose backends are missing, unavailable
 or working, and against the platform's own list.
-`tests/rhi/rhi_d3d11_test.c` holds D3D11 to the same on WARP, its shaders
-compiled from the same sources for Shader Model 5 at run time, and the
-renderer's and the GUI's tests on D3D12 run on D3D11 too, against the same
-golden images. `tests/rhi/rhi_d3d12_test.c` draws on WARP, the GPU Windows runs on the CPU,
-so every machine and CI runner draws the same pixels, and reads them back:
-clears, copies, a triangle, indexed vertices with depth, a texture sampled
-by index, a compute shader writing a buffer by index, and a swap chain. Its
-shaders are `tests/data/rhi/*.hlsl`, compiled to DXIL by
-`tools/make_rhi_test_shaders.py` with the Windows SDK's DXC and committed.
-`tests/rhi/rhi_vulkan_test.c` holds Vulkan to the same on whatever Vulkan
-device the machine has, compiling the same shaders to SPIR-V at run time,
-and makes a pipeline of every shader of the engine's manifest, so the
-driver checks what the shader compiler wrote.
+`tests/rhi/rhi_draw_test.c` holds D3D12, D3D11, Vulkan, Metal and OpenGL to one suite, a
+case a backend: clears, copies, a triangle, indexed vertices with depth, a texture sampled
+by index, a compute shader writing a buffer by index, what is no shader refused, and
+timestamps, each read back. `tests/rhi/rhi_rig.h` is what they draw with: WARP for
+Direct3D, the GPU Windows runs on the CPU, so that every machine and runner draws the same
+pixels, and the machine's GPU for the rest. The shaders are `tests/data/rhi/*.hlsl`,
+compiled for the backend as a case runs; D3D12's come compiled to DXIL by
+`tools/make_rhi_test_shaders.py` with the Windows SDK's DXC, and are committed.
+What a backend has of its own is in its own file: `rhi_vulkan_test.c` also makes a pipeline
+of every shader of the engine's manifest, so that the driver checks what the shader
+compiler wrote. The software renderer's shaders are C, and its cases are in
+`tests/rhi/software`.
 
 ## Not yet
 
 - Indirect draws, and queries of kinds other than timestamps.
 - Async compute and copy queues: one queue does everything for now.
-- Rebuilding every object on another backend while the game runs (#218).
 
 ### Vulkan on Windows and Linux
 

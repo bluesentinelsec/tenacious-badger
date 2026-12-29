@@ -501,7 +501,7 @@ void tb_d3d12_cmd_index_buffer(void *list, void *buffer, uint64_t offset, uint64
     const tb_d3d12_buffer *const d3d12_buffer = buffer;
     const D3D12_INDEX_BUFFER_VIEW view = {
         ID3D12Resource_GetGPUVirtualAddress(d3d12_buffer->resource) + offset, (UINT)size,
-        tb_d3d12_format(format)};
+        tb_dxgi_format(format)};
 
     ID3D12GraphicsCommandList_IASetIndexBuffer(d3d12_list->list, &view);
 }
@@ -556,7 +556,7 @@ static void tb_d3d12_copy_locations(const tb_rhi_texture_copy_ref *copy,
     buffer->pResource = ((const tb_d3d12_buffer *)copy->buffer)->resource;
     buffer->Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     buffer->PlacedFootprint.Offset = copy->offset;
-    buffer->PlacedFootprint.Footprint.Format = tb_d3d12_format(copy->texture.desc->format);
+    buffer->PlacedFootprint.Footprint.Format = tb_dxgi_format(copy->texture.desc->format);
     /* In whole blocks: a level smaller than one has one all the same. */
     buffer->PlacedFootprint.Footprint.Width = (copy->region.width + side - 1u) / side * side;
     buffer->PlacedFootprint.Footprint.Height = (copy->region.height + side - 1u) / side * side;

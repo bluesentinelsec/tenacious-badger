@@ -17,6 +17,7 @@ list(APPEND TB_RHI_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${tb_rhi_platform}/rhi_b
 if(tb_rhi_platform STREQUAL "win32")
     list(APPEND TB_RHI_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/win32/dxgi_display.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/win32/dxgi_format.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/win32/gl_context.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_commands.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/d3d12_device.c"

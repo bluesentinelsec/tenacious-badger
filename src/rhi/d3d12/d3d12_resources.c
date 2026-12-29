@@ -148,7 +148,7 @@ static DXGI_FORMAT tb_d3d12_resource_format(const tb_rhi_texture_desc *desc)
     case TB_RHI_FORMAT_B8G8R8A8_SRGB:
         return storage ? DXGI_FORMAT_B8G8R8A8_TYPELESS : DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     default:
-        return tb_d3d12_format(desc->format);
+        return tb_dxgi_format(desc->format);
     }
 }
 
@@ -162,7 +162,7 @@ static DXGI_FORMAT tb_d3d12_storage_format(tb_rhi_format format)
     case TB_RHI_FORMAT_B8G8R8A8_SRGB:
         return DXGI_FORMAT_B8G8R8A8_UNORM;
     default:
-        return tb_d3d12_format(format);
+        return tb_dxgi_format(format);
     }
 }
 
@@ -198,7 +198,7 @@ static DXGI_FORMAT tb_d3d12_read_format(tb_rhi_format format)
     case TB_RHI_FORMAT_D24_UNORM_S8_UINT:
         return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
     default:
-        return tb_d3d12_format(format);
+        return tb_dxgi_format(format);
     }
 }
 
@@ -263,7 +263,7 @@ tb_rhi_result tb_d3d12_texture_create(void *state, const tb_rhi_texture_desc *de
     resource.Format = tb_d3d12_resource_format(desc);
     resource.SampleDesc.Count = desc->samples;
     resource.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
-    clear.Format = tb_d3d12_format(desc->format);
+    clear.Format = tb_dxgi_format(desc->format);
     if ((desc->usage & TB_RHI_TEXTURE_RENDER_TARGET) != 0)
     {
         resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
@@ -281,7 +281,7 @@ tb_rhi_result tb_d3d12_texture_create(void *state, const tb_rhi_texture_desc *de
         resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
     }
     texture = tb_calloc(1, sizeof(*texture));
-    texture->target_format = tb_d3d12_format(desc->format);
+    texture->target_format = tb_dxgi_format(desc->format);
     result = ID3D12Device_CreateCommittedResource(device->device, &heap, D3D12_HEAP_FLAG_NONE,
                                                   &resource, D3D12_RESOURCE_STATE_COMMON, optimized,
                                                   &IID_ID3D12Resource, (void **)&texture->resource);
@@ -477,7 +477,7 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
         const bool instanced = desc->buffers[attribute->buffer].step == TB_RHI_STEP_INSTANCE;
         elements[index].SemanticName = attribute->semantic;
         elements[index].SemanticIndex = attribute->semantic_index;
-        elements[index].Format = tb_d3d12_format(attribute->format);
+        elements[index].Format = tb_dxgi_format(attribute->format);
         elements[index].InputSlot = attribute->buffer;
         elements[index].AlignedByteOffset = attribute->offset;
         elements[index].InputSlotClass = instanced ? D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA
@@ -511,9 +511,9 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
     state_desc.NumRenderTargets = desc->color_count;
     for (uint32_t index = 0; index < desc->color_count; index++)
     {
-        state_desc.RTVFormats[index] = tb_d3d12_format(desc->colors[index]);
+        state_desc.RTVFormats[index] = tb_dxgi_format(desc->colors[index]);
     }
-    state_desc.DSVFormat = tb_d3d12_format(desc->depth);
+    state_desc.DSVFormat = tb_dxgi_format(desc->depth);
     state_desc.SampleDesc.Count = desc->samples == 0 ? 1u : desc->samples;
     made = tb_calloc(1, sizeof(*made));
     made->topology = tb_d3d12_topology(desc->topology);

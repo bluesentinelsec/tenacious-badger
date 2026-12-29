@@ -39,7 +39,7 @@ static DXGI_FORMAT tb_d3d11_chain_format(tb_rhi_format format)
     {
         return DXGI_FORMAT_R8G8B8A8_UNORM;
     }
-    return tb_d3d11_format(format);
+    return tb_dxgi_format(format);
 }
 
 static void tb_d3d11_chain_release_images(tb_d3d11_chain *chain)
@@ -65,7 +65,7 @@ static tb_rhi_result tb_d3d11_chain_images(tb_d3d11_chain *chain, tb_rhi_swap_ch
     {
         tb_d3d11_texture *const image = &chain->images[index];
         *image = (tb_d3d11_texture){0};
-        image->target_format = tb_d3d11_format(chain->format);
+        image->target_format = tb_dxgi_format(chain->format);
         image->resource_format = desc.Format;
         image->swap_chain = true;
         image->desc.kind = TB_RHI_TEXTURE_2D;

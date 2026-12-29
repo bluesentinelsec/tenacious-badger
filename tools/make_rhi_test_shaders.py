@@ -1,4 +1,4 @@
-"""Compile the shaders that tests/rhi/rhi_d3d12_test.c draws with to DXIL,
+"""Compile the shaders that the RHI's cases (tests/rhi) draw with to DXIL,
 with the Windows SDK's dxc.
 
     python tools/make_rhi_test_shaders.py [--dxc PATH]
@@ -7,8 +7,7 @@ Each tests/data/rhi/NAME.hlsl has entry points MainVS and MainPS, or MainCS;
 each entry point becomes NAME.vs.dxil, NAME.ps.dxil or NAME.cs.dxil beside
 it, for Shader Model 6.6. The SDK's dxc signs what it writes with dxil.dll,
 which D3D12 requires. This is run at development time on Windows; the DXIL is
-committed, so the tests need no compiler. When the engine compiles shaders
-itself, the tests will compile these at run time instead.
+committed, so that the tests run on a machine without DXC.
 """
 import argparse
 import glob
