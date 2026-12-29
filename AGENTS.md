@@ -1207,6 +1207,7 @@ Tests and agents may run on the author's real devices.
 | Node (of a model) | A place in a model's hierarchy, with a mesh or none; the joint of the same index in the model's skeleton |
 | Object (of a frame) | What a caller names draws by, a number kept from frame to frame, so that the renderer matches them with the last frame's |
 | Cascade | One of the parts of the sun's shadow map, each covering a farther and deeper slice of the view |
+| Fog cell | One of the cells the view is cut in to light fog: so many right, down and away from the camera, each lit once a frame |
 | Shadow tile | A square of the texture that point and spot lights' shadow maps share: one for a spot, six for a point light, drawn again only when what it shows has changed |
 | Upscaler | What makes a frame of the output's size from one drawn smaller and those before it: the renderer's own, or a `tb_upscaler` it is given |
 | Native object | The graphics API's own object behind an RHI handle, given by `badger/rhi_native.h` |

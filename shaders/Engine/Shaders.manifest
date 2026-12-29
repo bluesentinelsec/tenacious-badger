@@ -16,6 +16,12 @@
 /Engine/Private/BloomDown.hlsl           pixel     MainPS
 /Engine/Private/BloomUp.hlsl             vertex    MainVS
 /Engine/Private/BloomUp.hlsl             pixel     MainPS
+/Engine/Private/FogLight.hlsl            vertex    MainVS
+/Engine/Private/FogLight.hlsl            pixel     MainPS
+/Engine/Private/FogGather.hlsl           vertex    MainVS
+/Engine/Private/FogGather.hlsl           pixel     MainPS
+/Engine/Private/FogApply.hlsl            vertex    MainVS
+/Engine/Private/FogApply.hlsl            pixel     MainPS
 /Engine/Private/Canvas.hlsl              vertex    MainVS
 /Engine/Private/Canvas.hlsl              pixel     MainPS
 /Engine/Private/Canvas.hlsl              pixel     OpacityPS

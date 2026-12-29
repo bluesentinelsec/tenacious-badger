@@ -164,7 +164,8 @@ void golden_skip_without_backend(tb_rhi_backend backend)
     {
         TB_TEST_SKIP("%s is not of this platform", tb_rhi_backend_name(backend));
     }
-    if (backend != TB_RHI_BACKEND_OPENGL)
+    /* The backends whose driver a machine may lack. */
+    if (backend != TB_RHI_BACKEND_OPENGL && backend != TB_RHI_BACKEND_VULKAN)
     {
         return;
     }

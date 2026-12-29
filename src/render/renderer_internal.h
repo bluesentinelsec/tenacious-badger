@@ -8,6 +8,7 @@
 #include "resolution_pacer.h"
 
 #include "badger/arena.h"
+#include "badger/fog.h"
 #include "badger/font_catalog.h"
 #include "badger/font_raster.h"
 #include "badger/frame_generator.h"
@@ -211,6 +212,29 @@ typedef struct tb_light_tile_draw
 } tb_light_tile_draw;
 
 /* The shadows of point and spot lights, kept from frame to frame. */
+/* The cells a view is cut in to light its fog, as Fog.hlsli reads them; none of any for
+ * fog without lamps. */
+typedef struct tb_fog_grid
+{
+    uint32_t columns;
+    uint32_t rows;
+    uint32_t slices;       /* away from the eye */
+    uint32_t side_by_side; /* slices across the texture that holds them */
+} tb_fog_grid;
+
+/* The light of the last frame's cells, and what they were seen through (fog.c). */
+typedef struct tb_fog_kept
+{
+    tb_fog_grid grid;
+    tb_rhi_texture cells[2]; /* one read, one written */
+    tb_rhi_state state[2];
+    uint32_t written; /* which of `cells` the next frame writes */
+    uint32_t frame;   /* frames lit, which say where in a cell one looks */
+    bool holds;       /* the one not written has the last frame's */
+    tb_mat4 clip;     /* the last frame's, unjittered */
+    tb_vec3 eye;
+} tb_fog_kept;
+
 typedef struct tb_light_shadows
 {
     tb_rhi_texture atlas; /* none until a light has a map */
@@ -415,6 +439,11 @@ struct tb_renderer
     uint32_t picture_frame; /* frames pictured, which the grain changes with */
     tb_rhi_pipeline bloom_down_pipeline;
     tb_rhi_pipeline bloom_up_pipeline;
+    tb_fog fog;
+    tb_fog_kept fog_kept;
+    tb_rhi_pipeline fog_light_pipeline;
+    tb_rhi_pipeline fog_gather_pipeline;
+    tb_rhi_pipeline fog_apply_pipeline;
     tb_rhi_pipeline sky_filter_pipeline;
     tb_rhi_texture sky_light; /* the sky's cube map, filtered; none until there is one */
     tb_rhi_state sky_light_state;
@@ -920,7 +949,51 @@ typedef struct tb_transparent_constants
     uint32_t scene[4]; /* tb_ray_recording's, with that frame, where rays are traced; but the
                         * last is the steps to what of the screen is reflected, or 0 */
     tb_vec4 cone;
+    uint32_t fog_gathered; /* the cells of the fog, where it has lamps */
+    uint32_t unused[3];
 } tb_transparent_constants;
+
+/* The fog of a frame being recorded (fog.c). */
+typedef struct tb_fog_recording
+{
+    tb_renderer *renderer;
+    uint64_t lighting; /* the frame's lighting constants */
+    tb_render_graph_texture depth;
+    tb_render_graph_texture shadows; /* the sun's map and the lamps', where there are any */
+    tb_render_graph_texture light_shadows;
+    tb_render_graph_texture scene;
+    tb_mat4 clip; /* the frame's, unjittered */
+    tb_fog_grid grid;
+    tb_render_graph_texture last; /* the light of the last frame's cells, where it is kept */
+    tb_mat4 last_clip;
+    tb_vec3 last_eye;
+    tb_render_graph_texture cells;    /* the light of this frame's */
+    tb_render_graph_texture gathered; /* from the eye to each; none where no lamps light it */
+} tb_fog_recording;
+
+/* Whether the frame has fog, and whether lamps and their shadows show in it: their maps
+ * are then drawn even where rays trace the shadows of surfaces. */
+bool tb_renderer_has_fog(const tb_renderer *renderer);
+bool tb_renderer_lights_fog(const tb_renderer *renderer);
+
+/* The cells of a view of a size cut in so many slices, about as wide as high; none for 0
+ * slices. */
+tb_fog_grid tb_fog_grid_of(uint32_t slices, uint32_t width, uint32_t height);
+
+/* Where in each cell a frame looks, from 0 to 1 each way. */
+tb_vec3 tb_fog_within(uint32_t frame);
+
+/* Write the fog to the frame's uploads: where, or UINT64_MAX when there is no room. */
+uint64_t tb_renderer_fog_upload(tb_renderer *renderer);
+
+/* Add the passes of the fog over a frame's lit scene, if it has any. */
+void tb_renderer_fog_record(tb_renderer *renderer, tb_fog_recording *recording);
+
+tb_rhi_result tb_renderer_fog_create(tb_renderer *renderer, tb_rhi_error *error);
+void tb_renderer_fog_destroy(tb_renderer *renderer);
+
+/* The device is another, or its textures' states are lost: what was kept is not. */
+void tb_renderer_fog_forget(tb_renderer *renderer, bool textures_kept);
 
 /* What is seen through: the frame's blended draws, the farthest first. */
 typedef struct tb_transparent_order

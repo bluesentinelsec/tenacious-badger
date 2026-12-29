@@ -24,6 +24,8 @@
 // same copy; ScreenMarch.hlsli says how. Nothing filters what it finds, so it fades to
 // the sky's reflection where a solid surface's is still blurred.
 //
+// Fog before it is added, and not to what shows through, which has its own.
+//
 // The passes of ray tracing trace from the solid surfaces of the G-buffer alone,
 // so none of what they found is for this one. TransparentTraced.hlsl is this
 // shader where rays can be: each pixel follows its own, to what it reflects and
@@ -38,11 +40,15 @@ struct TransparentConstants
     // RayConstants', where rays are traced; but Scene.w is how many places a ray looks
     // for what is on the screen, 0 for none.
     uint4 Scene; float4 Cone;
+    // What FogGather.hlsl found, where there are lamps in the fog.
+    uint FogGathered; uint Unused0; uint Unused1; uint Unused2;
 };
 ConstantBuffer<TransparentConstants> Inputs : register(b0);
 #define SUN_SHADOW_MAP Inputs.Shadows
 #include "SunShadow.hlsli"
 #include "LightShadow.hlsli"
+#define FOG_CELLS Inputs.FogGathered
+#include "Fog.hlsli"
 #ifdef TRANSPARENT_TRACED
 #define TRACING_SCENE Inputs.Scene
 #define TRACING_CONE Inputs.Cone
@@ -257,8 +263,16 @@ float3 Mirrored(SurfaceAt at, float4 position, float3 world, float3 view, float3
     }
     return sky;
 }
-float3 LightSurface(SurfaceAt at, float4 position, float3 world)
+// The light of a surface: what it gives and reflects, and the scene's, let through.
+struct Leaving
 {
+    float3 Own;
+    float3 Through;
+};
+Leaving LightSurface(SurfaceAt at, float4 position, float3 world)
+{
+    Leaving leaving;
+    leaving.Through = float3(0, 0, 0);
     float3 view = -Lighting.Forward.xyz;
     if (Lighting.Eye.w != 0.0)
     {
@@ -281,9 +295,10 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
     float3 color = (ambient * diffuse + reflection * reflected) * at.Occlusion + at.Emissive;
     if (transmission > 0.0)
     {
-        color += Transmitted(at, position, world, view) * body * transmission * (1.0 - reflected);
+        leaving.Through =
+            Transmitted(at, position, world, view) * body * transmission * (1.0 - reflected);
     }
-    const float3 least = color * LEAST_SHADOWED;
+    const float3 least = (color + leaving.Through) * LEAST_SHADOWED;
     const uint3 masks = LightMasksAt(position.xy, world);
     for (uint word = 0; word < Lighting.Grid.y; word++)
     {
@@ -298,7 +313,8 @@ float3 LightSurface(SurfaceAt at, float4 position, float3 world)
             color += given * visible;
         }
     }
-    return color;
+    leaving.Own = color;
+    return leaving;
 }
 Blended MainPS(VertexOut input, bool front : SV_IsFrontFace)
 {
@@ -311,10 +327,21 @@ Blended MainPS(VertexOut input, bool front : SV_IsFrontFace)
     at.Alpha = (Draw.More.z & FLAG_BLENDED) != 0 ? at.Alpha : 1.0;
     Blended output;
     output.Color = float4(at.Base, at.Alpha);
+    float3 through = float3(0, 0, 0);
     if (at.Lit)
     {
-        output.Color.rgb = LightSurface(at, input.Position, input.World);
+        const Leaving leaving = LightSurface(at, input.Position, input.World);
+        output.Color.rgb = leaving.Own;
+        through = leaving.Through;
     }
+    if (Foggy())
+    {
+        // What is behind has its own fog already.
+        ByteAddressBuffer uploads = ResourceDescriptorHeap[Lighting.Lights.x];
+        const float4 fog = FogBefore(ReadFog(uploads), FogRayTo(input.World), input.Position.xy);
+        output.Color.rgb = output.Color.rgb * fog.a + fog.rgb * (1.0 - Draw.Through.x);
+    }
+    output.Color.rgb += through;
     output.Motion = float4(MotionOf(input.Now, input.Before), 0,
                            at.Alpha * (1.0 - Draw.Through.x) >= 0.5 ? 1.0 : 0.0);
     output.Surface = float4(EncodeNormal(at.Normal), at.Roughness, at.Alpha >= 0.5 ? 1.0 : 0.0);

@@ -55,6 +55,8 @@ static const uint32_t tb_quality_lights[TB_QUALITY_LEVELS] = {16u, 64u, 256u,
 /* The places a ray of the screen's reflections looks, at each level of
  * `graphics.reflection_quality`. */
 static const uint32_t tb_quality_reflection_steps[TB_QUALITY_LEVELS] = {0u, 12u, 24u, 48u};
+/* The slices the fog is cut in, at each level of `graphics.volumetric_quality`. */
+static const uint32_t tb_quality_fog_slices[TB_QUALITY_LEVELS] = {0u, 24u, 48u, 64u};
 /* The directions of ambient occlusion, and the places each way along them, at each
  * level of `graphics.directional_occlusion_quality`. */
 static const uint32_t tb_quality_occlusion_slices[TB_QUALITY_LEVELS] = {0u, 1u, 2u, 4u};
@@ -153,6 +155,8 @@ tb_renderer_quality tb_renderer_quality_within(const tb_renderer_quality *asked,
     /* The low profile's devices could draw it, and not in time. */
     quality.occlusion_slices =
         capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.occlusion_slices : 0u;
+    quality.fog_slices =
+        capabilities->profile == TB_RENDERER_PROFILE_FULL ? quality.fog_slices : 0u;
     quality.bloom = quality.bloom && capabilities->profile == TB_RENDERER_PROFILE_FULL;
     quality.chromatic_aberration =
         quality.chromatic_aberration && capabilities->profile == TB_RENDERER_PROFILE_FULL;
@@ -202,6 +206,8 @@ static void tb_quality_check(const tb_renderer_quality *quality)
                   "shadows of lights in a texture of a power of two, from 1024 to 8192");
     TB_ASSERT_MSG(quality->reflection_steps <= TB_RENDERER_MAX_REFLECTION_STEPS,
                   "reflections of at most TB_RENDERER_MAX_REFLECTION_STEPS steps");
+    TB_ASSERT_MSG(quality->fog_slices <= TB_RENDERER_MAX_FOG_SLICES,
+                  "fog of at most TB_RENDERER_MAX_FOG_SLICES slices");
     TB_ASSERT_MSG(quality->occlusion_slices <= TB_RENDERER_MAX_OCCLUSION_SLICES,
                   "ambient occlusion of at most TB_RENDERER_MAX_OCCLUSION_SLICES directions");
     TB_ASSERT_MSG(quality->occlusion_slices == 0 ||
@@ -311,6 +317,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     size_t reflections = 0;
     size_t shadows = 0;
     size_t occlusion = 0;
+    size_t volumetrics = 0;
     size_t upscaler = 0;
     size_t lighting = 0;
     bool taa = false;
@@ -323,6 +330,7 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     reflections = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_REFLECTIONS]);
     shadows = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_SHADOWS]);
     occlusion = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_DIRECTIONAL_OCCLUSION]);
+    volumetrics = tb_setting_choice(engine->graphics.quality[TB_QUALITY_GROUP_VOLUMETRICS]);
     taa = tb_setting_choice(engine->graphics.anti_aliasing) == TB_QUALITY_ANTI_ALIASING_TAA;
     *quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
     quality->render_scale = mode < TB_QUALITY_UPSCALER_MODE_CUSTOM
@@ -363,6 +371,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     {
         quality->occlusion_slices = tb_quality_occlusion_slices[occlusion];
         quality->occlusion_steps = tb_quality_occlusion_steps[occlusion];
+    }
+    if (volumetrics < TB_QUALITY_LEVELS)
+    {
+        quality->fog_slices = tb_quality_fog_slices[volumetrics];
     }
     if (!tb_setting_boolean(engine->graphics.shadows))
     {

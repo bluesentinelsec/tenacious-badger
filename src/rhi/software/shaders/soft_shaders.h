@@ -9,6 +9,9 @@ extern const tb_soft_shader tb_soft_shader_AmbientOcclusion_MainVS;
 extern const tb_soft_shader tb_soft_shader_AmbientOcclusion_MainPS;
 extern const tb_soft_shader tb_soft_shader_BloomDown_MainPS;
 extern const tb_soft_shader tb_soft_shader_BloomUp_MainPS;
+extern const tb_soft_shader tb_soft_shader_FogLight_MainPS;
+extern const tb_soft_shader tb_soft_shader_FogGather_MainPS;
+extern const tb_soft_shader tb_soft_shader_FogApply_MainPS;
 extern const tb_soft_shader tb_soft_shader_Canvas_MainVS;
 extern const tb_soft_shader tb_soft_shader_Canvas_MainPS;
 extern const tb_soft_shader tb_soft_shader_Canvas_OpacityPS;
@@ -42,7 +45,7 @@ extern const tb_soft_shader tb_soft_shader_Upscale_MainPS;
 extern const tb_soft_shader tb_soft_shader_UpscalerGuides_MainPS;
 extern const tb_soft_shader tb_soft_shader_UpscalerMotion_MainPS;
 
-#define TB_SOFT_SHADER_COUNT 36
+#define TB_SOFT_SHADER_COUNT 39
 extern const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT];
 
 #endif

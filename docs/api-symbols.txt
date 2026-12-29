@@ -854,6 +854,7 @@ tb_fmt_vprint_error
 tb_fmt_vstring
 tb_fmt_vwrite
 tb_fmt_write
+tb_fog_mix
 tb_font_atlas_clear_dirty
 tb_font_atlas_create
 tb_font_atlas_destroy
@@ -1899,6 +1900,7 @@ tb_renderer_draw_model
 tb_renderer_draw_skinned
 tb_renderer_end_frame
 tb_renderer_exposure_of
+tb_renderer_fog_of
 tb_renderer_force_cpu_skinning
 tb_renderer_frame_generation_from_settings
 tb_renderer_frame_generation_most
@@ -1924,6 +1926,7 @@ tb_renderer_set_anisotropy
 tb_renderer_set_camera_rect
 tb_renderer_set_debug_font
 tb_renderer_set_exposure
+tb_renderer_set_fog
 tb_renderer_set_frame_generation
 tb_renderer_set_hdr_output
 tb_renderer_set_latency

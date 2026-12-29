@@ -1675,6 +1675,14 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+A scene has fog: `tb_renderer_set_fog()` in the new `badger/fog.h` thickens the air with
+distance and thins it with height, on every backend, and lights show in it as beams that
+stop at what is in their way ([fog](renderer.md#fog)). `TB_FOG_MIST_INIT` is a mist ready to
+use, and `tb_fog_mix()` goes from one fog to another. The setting
+`graphics.volumetric_quality`, which did nothing, says how finely lights show in it;
+`tb_renderer_quality` has `fog_slices` for it, which a quality written out without
+`TB_RENDERER_QUALITY_INIT` leaves at none.
+
 Water, glass and smooth blended materials reflect what is on the screen without ray
 tracing, as solid surfaces do ([reflections of the screen](renderer.md#reflections-of-the-screen)),
 where `tb_renderer_quality::reflection_steps` asks for it.

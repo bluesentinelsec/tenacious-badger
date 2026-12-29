@@ -701,6 +701,9 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                        &renderer->exposure_adapt_pipeline,
                                        &renderer->bloom_down_pipeline,
                                        &renderer->bloom_up_pipeline,
+                                       &renderer->fog_light_pipeline,
+                                       &renderer->fog_gather_pipeline,
+                                       &renderer->fog_apply_pipeline,
                                        &renderer->sky_filter_pipeline,
                                        &renderer->occlusion_pipeline,
                                        &renderer->occlusion_filter_pipeline,
@@ -800,6 +803,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_renderer_motion_forget(renderer);
     tb_renderer_sky_light_forget(renderer, false);
     tb_renderer_exposure_forget(renderer, false);
+    tb_renderer_fog_forget(renderer, false);
     tb_renderer_light_shadows_forget(renderer, false);
     memset(renderer->history, 0, sizeof(renderer->history));
     memset(renderer->history_surface, 0, sizeof(renderer->history_surface));
@@ -862,6 +866,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->skinned_state[1] = TB_RHI_STATE_COMMON;
     tb_renderer_sky_light_forget(renderer, true);
     tb_renderer_exposure_forget(renderer, true);
+    tb_renderer_fog_forget(renderer, true);
     tb_renderer_light_shadows_forget(renderer, true);
     tb_renderer_motion_forget(renderer);
     renderer->history_valid = false;
@@ -974,6 +979,11 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     {
         goto failed;
     }
+    result = tb_renderer_fog_create(renderer, error);
+    if (result != TB_RHI_OK)
+    {
+        goto failed;
+    }
     result = tb_renderer_sky_light_create(renderer, error);
     if (result != TB_RHI_OK)
     {
@@ -1037,6 +1047,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_renderer_sky_light_destroy(renderer);
         tb_renderer_exposure_destroy(renderer);
         tb_renderer_bloom_destroy(renderer);
+        tb_renderer_fog_destroy(renderer);
         tb_renderer_lighting_destroy(renderer);
         tb_renderer_shadows_destroy(renderer);
         tb_renderer_rays_destroy(renderer);
@@ -1503,6 +1514,7 @@ typedef struct tb_renderer_recording
     tb_reflection_recording reflection;
     tb_exposure_recording exposure;
     tb_bloom_recording bloom;
+    tb_fog_recording fog;
     tb_render_graph_texture gbuffer[TB_RENDERER_GBUFFER_TARGETS];
     tb_render_graph_texture depth;
     tb_render_graph_texture scene;     /* the scene's light, before tone mapping */
@@ -1857,6 +1869,10 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         shared.light_behind = tb_renderer_graph_index(pass, recording->behind[0]);
         shared.depth_behind = tb_renderer_graph_index(pass, recording->behind[1]);
     }
+    if (recording->fog.gathered.id != 0)
+    {
+        shared.fog_gathered = tb_renderer_graph_index(pass, recording->fog.gathered);
+    }
     for (size_t index = 0; index < count; index++)
     {
         const tb_renderer_draw *const draw = &renderer->draws[order[index].draw];
@@ -2092,6 +2108,12 @@ static void tb_renderer_add_transparent_pass(tb_renderer *renderer,
             .texture = recording->behind[copy], .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
+    if (recording->fog.gathered.id != 0)
+    {
+        pass.accesses[pass.access_count] = (tb_render_graph_access){
+            .texture = recording->fog.gathered, .state = TB_RHI_STATE_SHADER_READ};
+        pass.access_count++;
+    }
     pass.colors[0] = (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
     pass.colors[1] = (tb_render_graph_color){
         .texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION], .load = TB_RHI_LOAD_KEEP};
@@ -2183,6 +2205,13 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_KEEP};
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
+    recording->fog = (tb_fog_recording){.lighting = recording->lighting,
+                                        .clip = recording->unjittered_clip,
+                                        .depth = recording->depth,
+                                        .shadows = recording->shadows.map,
+                                        .light_shadows = recording->light_shadows.atlas,
+                                        .scene = recording->scene};
+    tb_renderer_fog_record(renderer, &recording->fog);
     tb_renderer_add_transparent_pass(renderer, recording);
     if (recording->temporal.constants != UINT64_MAX)
     {

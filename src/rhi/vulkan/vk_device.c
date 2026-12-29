@@ -214,16 +214,20 @@ static tb_log_level tb_vk_level(VkFlags severity)
     return TB_LOG_INFO;
 }
 
-/* Validation's messages, written to the device's log. */
+/* Validation's messages, written to the device's log. What the loader and the drivers say
+ * of themselves is not of what the engine did: each driver installed for a GPU that is not
+ * here says that it cannot open. A failure that matters is a call's own result. */
 static VkBool32 TB_VK_CALL tb_vk_message(VkFlags severity, VkFlags types,
                                          const VkDebugUtilsMessengerCallbackDataEXT *data,
                                          void *user)
 {
-    (void)types;
+    const VkFlags of_use = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
+                           VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+    const tb_log_level level = (types & of_use) != 0 ? tb_vk_level(severity) : TB_LOG_DEBUG;
     struct tb_log *const log = user;
     if (log != NULL && data != NULL && data->pMessage != NULL)
     {
-        (void)tb_log_log(log, tb_vk_level(severity), "vulkan: %s", data->pMessage);
+        (void)tb_log_log(log, level, "vulkan: %s", data->pMessage);
     }
     return VK_FALSE;
 }

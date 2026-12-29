@@ -51,6 +51,7 @@ typedef struct courtyard_options
     bool screen_reflections; /* of what is on the screen, where no rays trace them */
     bool exposure;           /* found from the scene, as a camera does */
     bool film;               /* pictured as by a film camera: bloom, grading, grain */
+    bool mist;               /* on the ground, with the lights' beams in it */
     bool hdr;                /* shown in high dynamic range, where the display is */
     courtyard_sky sky;
     bool fair;        /* lanterns, visitors, hills and glass: many times the work */
