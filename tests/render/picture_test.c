@@ -15,7 +15,7 @@ static float luminance(tb_vec3 color)
 /* A picture as it begins, and one that is all zeros, change no color. */
 TB_TEST(picture, a_picture_of_nothing_changes_nothing)
 {
-    const tb_picture pictures[] = {TB_PICTURE_INIT, {0}};
+    const tb_picture pictures[] = {TB_PICTURE_INIT, {.bloom = 0.0f}};
     const tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(pictures); index++)
