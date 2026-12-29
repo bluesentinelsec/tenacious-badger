@@ -400,6 +400,9 @@ effects the hybrid lighting traces, are left as they are.
 the device's `tb_rhi_device_info`, and on one that follows rays in its shaders, as a Mac's
 does before the M3, the preset is the same without them.
 
+On the software renderer each preset holds a third of its rate, 20, 13 and 10 frames a
+second, and goes down to half its least size, though never below 0.25.
+
 The rate is the nearest that the display shows evenly
 (`tb_graphics_preset_frame_rate()`): 40 stutters on a display of 60 Hz, so
 `balanced` holds 30 there, and 40 at 120 Hz. A game gives a table of its own in
@@ -407,7 +410,7 @@ the engine's place, to these functions and to its options menu.
 
 **The preset a device begins with.** `tb_graphics_preset_for_device()` names
 `quality` for a Mac's GPU through Metal, `balanced` for an integrated one, a Steam Deck's
-among them, and none for the others, whose settings begin as the table above has them. `tb_graphics_preset_begin()` sets it
+among them, `performance` for the software renderer, and none for the others, whose settings begin as the table above has them. `tb_graphics_preset_begin()` sets it
 beneath the player's choices: only what no file, command line or player has set, and the
 player's file does not keep it. The studio does both. An application asks for it with
 `tb_app_desc::device_preset`, since a rate below the display's is no use to a tool or to

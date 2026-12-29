@@ -77,8 +77,13 @@ foreach(soft_source commands device draw output pipeline raster replay texture)
 endforeach()
 set(TB_SOFT_SOURCES ${soft_sources} ${TB_SOFT_SHADERS}
     CACHE INTERNAL "Software renderer sources")
+set(soft_inline standard)
+if(MSVC)
+    set(soft_inline msvc)
+endif()
 set(TB_SOFT_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/software"
     "${CMAKE_CURRENT_SOURCE_DIR}/software/lanes/${TB_KERNEL}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/software/inline/${soft_inline}"
     CACHE INTERNAL "Where the software renderer's sources find its headers and its kernel")
 list(APPEND TB_RHI_SOURCES ${TB_SOFT_SOURCES})
 set_source_files_properties(${TB_SOFT_SOURCES} TARGET_DIRECTORY badger badger_static
@@ -93,8 +98,8 @@ elseif(TB_ENABLE_STATIC_ANALYSIS AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
 else()
     set(TB_NOT_ANALYZED "" CACHE INTERNAL "Options that leave a source unanalyzed")
 endif()
-set_source_files_properties(${TB_SOFT_SHADERS} TARGET_DIRECTORY badger badger_static
-    PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
+set_property(SOURCE ${TB_SOFT_SHADERS} TARGET_DIRECTORY badger badger_static
+    APPEND PROPERTY COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_RHI_SOURCES ${TB_RHI_SOURCES} CACHE INTERNAL "Render hardware interface sources")
 target_sources(badger PRIVATE ${TB_RHI_SOURCES})
 target_sources(badger_static PRIVATE ${TB_RHI_SOURCES})

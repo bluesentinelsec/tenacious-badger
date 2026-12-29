@@ -128,10 +128,15 @@ static uint32_t primitives_of(tb_rhi_topology topology, uint32_t vertices)
     }
 }
 
+static size_t larger(size_t a, size_t b)
+{
+    return a > b ? a : b;
+}
+
 static void add_draw(soft_device *device, const soft_list *list, const soft_draw_command *command)
 {
     const soft_pipeline *const pipeline = command->state.pipeline;
-    const soft_pass *const pass = &device->pass;
+    soft_pass *const pass = &device->pass;
     const soft_bounds *const bounds = &pass->scissor;
     const uint32_t primitives = primitives_of(pipeline->desc.topology, command->count);
     soft_draw made = {.pipeline = pipeline,
@@ -158,6 +163,9 @@ static void add_draw(soft_device *device, const soft_list *list, const soft_draw
     if (pipeline->pixel != NULL)
     {
         fill_context(device, list, &command->state, pipeline->pixel, &made.pixel);
+        pass->most_in = larger(pass->most_in, pipeline->pixel->input_count);
+        /* One more than it gives, for what it discards. */
+        pass->most_out = larger(pass->most_out, pipeline->pixel->output_count + 1u);
     }
     (void)tb_array_push(device->draws, &made);
 }

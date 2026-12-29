@@ -600,10 +600,13 @@ nothing else of a system's.
   `Shaders/software.tbsl` names them. A shader that was not built in, such as
   one a program compiles as it runs, is unavailable, with the reason.
 - **A pass is drawn in tiles.** The draws of a pass are kept until it ends.
-  Their triangles are then shaded, clipped and sorted into tiles of 64 by 64
+  Their triangles are then shaded, clipped and sorted into tiles of 32 by 32
   pixels, and the tiles are drawn, each step on every core. A tile's
   triangles are drawn in the order they were given, so a frame is the same
   whatever the threads do.
+- **An opaque pixel is shaded once.** A tile's opaque triangles first settle
+  which of them each pixel shows, and only that one's shader runs for it.
+  What blends, and what discards, is shaded in its turn over what is there.
 - **Four pixels at a time**, a quad, with SSE2 on x64, NEON on ARM and
   portable C elsewhere, chosen by the build. All three draw the same picture.
 - **A submission runs as it is made**, on the thread that makes it and the
@@ -616,7 +619,9 @@ It has bindless resources and timestamps, whose times are the CPU's. It has
 no compute shaders, multisampling, rays, HDR swap chains or native objects,
 and says so by its features and with a reason. Being a device that runs on the
 CPU, it is given the renderer's low profile
-([quality and profiles](renderer.md#quality-and-profiles)).
+([quality and profiles](renderer.md#quality-and-profiles)), and begins with the
+performance preset, of 20 frames a second and the scene drawn at down to a quarter of the
+window's size each way ([graphics presets](settings.md#graphics)).
 
 ### Recovering a lost Vulkan device
 

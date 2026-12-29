@@ -22,6 +22,8 @@
  *
  * What upscales is left as it is: a preset goes with any upscaler. A preset that
  * traces rays draws without them where the device or the renderer has none.
+ * On the software renderer a preset holds a third of its rate, and draws as small as
+ * half its least size to.
  *
  * @par Layer
  * The productivity layer over the settings (badger/engine_settings.h), which are
@@ -112,7 +114,8 @@ TB_API uint32_t tb_graphics_preset_frame_rate(uint32_t wanted, uint32_t refresh_
  * @param preset Required.
  * @param engine The engine's settings; required.
  * @param device What draws, by tb_rhi_device_info_of(): one that traces rays without
- * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset.
+ * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset, and
+ * the software renderer a third of its rate.
  * NULL for one that does all a preset asks.
  * @param refresh_millihertz The display's, as tb_display has it; 0 for unknown.
  * @param[out] values Required; receives #TB_GRAPHICS_PRESET_VALUES of them, whose
@@ -130,7 +133,8 @@ TB_API void tb_graphics_preset_values(const tb_graphics_preset *preset,
  * @param preset Required.
  * @param engine The engine's settings; required.
  * @param device What draws, by tb_rhi_device_info_of(): one that traces rays without
- * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset.
+ * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset, and
+ * the software renderer a third of its rate.
  * NULL for one that does all a preset asks.
  * @param refresh_millihertz The display's, as tb_display has it; 0 for unknown.
  * @par Threading Thread-safe; a reader may see some settings changed before the
@@ -142,8 +146,9 @@ TB_API void tb_graphics_preset_apply(const tb_graphics_preset *preset,
 
 /**
  * @brief Which of the engine's presets a program had better begin with on a device,
- * before its player chooses: #TB_GRAPHICS_PRESET_QUALITY on a Mac's, through Metal, and
- * #TB_GRAPHICS_PRESET_BALANCED on an integrated one, a handheld's among them.
+ * before its player chooses: #TB_GRAPHICS_PRESET_QUALITY on a Mac's, through Metal,
+ * #TB_GRAPHICS_PRESET_BALANCED on an integrated one, a handheld's among them, and
+ * #TB_GRAPHICS_PRESET_PERFORMANCE on the software renderer.
  * @param info The device's, by tb_rhi_device_info_of(); required.
  * @return A #tb_graphics_preset_index; or #TB_GRAPHICS_PRESET_COUNT for none, where
  * the settings do as they are.
@@ -161,7 +166,8 @@ TB_API size_t tb_graphics_preset_for_device(const tb_rhi_device_info *info);
  * @param preset Required.
  * @param engine The engine's settings; required.
  * @param device What draws, by tb_rhi_device_info_of(): one that traces rays without
- * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset.
+ * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset, and
+ * the software renderer a third of its rate.
  * NULL for one that does all a preset asks.
  * @param refresh_millihertz The display's, as tb_display has it; 0 for unknown.
  * @par Threading Thread-safe; a reader may see some settings changed before the
@@ -177,7 +183,8 @@ TB_API void tb_graphics_preset_begin(const tb_graphics_preset *preset,
  * @param count How many there are.
  * @param engine The engine's settings; required.
  * @param device What draws, by tb_rhi_device_info_of(): one that traces rays without
- * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset.
+ * hardware for them (tb_rhi_device_info::rays_in_shaders) is given none by a preset, and
+ * the software renderer a third of its rate.
  * NULL for one that does all a preset asks.
  * @param refresh_millihertz The display's, as when the preset was applied.
  * @return Its index; `count` when they are none of them: custom.

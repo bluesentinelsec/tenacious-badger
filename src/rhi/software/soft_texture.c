@@ -337,6 +337,64 @@ static tb_lanes4 read_beside(tb_rhi_format format, const tb_rhi_sampler_desc *sa
     return texel;
 }
 
+/* The four texels around a place in each lane, for a format of one word or two: first the
+ * upper left, the upper right, and the two below. False, and nothing read, where one of
+ * them is outside its level, and so is the address mode's to say. */
+static bool gather_within(const levels *from, uint32_t bytes, tb_lanes left, tb_lanes top,
+                          raw_texels texels[4])
+{
+    const tb_lanes outside = tb_lanes_or(tb_lanes_not(tb_lanes_lt_u(left, from->last_x)),
+                                         tb_lanes_not(tb_lanes_lt_u(top, from->last_y)));
+    uint32_t columns[4] = {0};
+    uint32_t rows[4] = {0};
+    tb_lanes above[4] = {left, left, left, left};
+    tb_lanes below[4] = {left, left, left, left};
+
+    if (tb_lanes_any(outside))
+    {
+        return false;
+    }
+    tb_lanes_store(columns, left);
+    tb_lanes_store(rows, top);
+    for (uint32_t lane = 0; lane < 4; lane++)
+    {
+        const tb_soft_level *const level = from->of[lane];
+        const uint8_t *const at =
+            level->texels + (size_t)rows[lane] * level->pitch + (size_t)columns[lane] * bytes;
+        uint32_t words[8] = {0};
+        if (bytes == 4)
+        {
+            memcpy(words, at, 8);
+            memcpy(words + 2, at + level->pitch, 8);
+        }
+        else
+        {
+            memcpy(words, at, 16);
+            memcpy(words + 4, at + level->pitch, 16);
+        }
+        above[lane] = tb_lanes_load(words);
+        below[lane] = tb_lanes_load(words + 4);
+    }
+    tb_lanes_transpose(above);
+    if (bytes == 4)
+    {
+        for (int texel = 0; texel < 4; texel++)
+        {
+            texels[texel].word[0] = above[texel];
+        }
+        return true;
+    }
+    tb_lanes_transpose(below);
+    for (int word = 0; word < 2; word++)
+    {
+        texels[0].word[word] = above[word];
+        texels[1].word[word] = above[word + 2];
+        texels[2].word[word] = below[word];
+        texels[3].word[word] = below[word + 2];
+    }
+    return true;
+}
+
 static tb_lanes4 sample_levels(const tb_soft_texture *texture, const tb_rhi_sampler_desc *sampler,
                                const levels *from, tb_lanes u, tb_lanes v)
 {
@@ -361,16 +419,30 @@ static tb_lanes4 sample_levels(const tb_soft_texture *texture, const tb_rhi_samp
         const tb_lanes bottom_share = tb_lanes_sub_f(y, top);
         const tb_lanes x0 = tb_lanes_f_to_i(left);
         const tb_lanes y0 = tb_lanes_f_to_i(top);
-        const tb_lanes x1 = tb_lanes_add_i(x0, one);
-        const tb_lanes y1 = tb_lanes_add_i(y0, one);
-        const tb_lanes4 a = read_beside(texture->format, sampler, from, x0, y0);
-        const tb_lanes4 b = read_beside(texture->format, sampler, from, x1, y0);
-        const tb_lanes4 c = read_beside(texture->format, sampler, from, x0, y1);
-        const tb_lanes4 d = read_beside(texture->format, sampler, from, x1, y1);
+        raw_texels raw[4] = {{{x0, x0, x0, x0}}};
+        tb_lanes4 texels[4] = {{{x0, x0, x0, x0}}};
+        const uint32_t bytes = tb_rhi_format_size(texture->format);
+        if ((bytes == 4 || bytes == 8) && gather_within(from, bytes, x0, y0, raw))
+        {
+            for (int texel = 0; texel < 4; texel++)
+            {
+                texels[texel] = decode(texture->format, &raw[texel]);
+            }
+        }
+        else
+        {
+            const tb_lanes x1 = tb_lanes_add_i(x0, one);
+            const tb_lanes y1 = tb_lanes_add_i(y0, one);
+            texels[0] = read_beside(texture->format, sampler, from, x0, y0);
+            texels[1] = read_beside(texture->format, sampler, from, x1, y0);
+            texels[2] = read_beside(texture->format, sampler, from, x0, y1);
+            texels[3] = read_beside(texture->format, sampler, from, x1, y1);
+        }
         for (int part = 0; part < 4; part++)
         {
-            color.part[part] = blend(blend(a.part[part], b.part[part], right_share),
-                                     blend(c.part[part], d.part[part], right_share), bottom_share);
+            const tb_lanes above = blend(texels[0].part[part], texels[1].part[part], right_share);
+            const tb_lanes below = blend(texels[2].part[part], texels[3].part[part], right_share);
+            color.part[part] = blend(above, below, bottom_share);
         }
     }
     if (is_srgb(texture->format))

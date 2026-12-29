@@ -46,6 +46,14 @@ soft_scratch *tb_soft_borrow(soft_device *device, size_t in, size_t out, size_t 
     return scratch;
 }
 
+soft_scratch *tb_soft_borrow_for_tile(soft_device *device, size_t in, size_t out)
+{
+    soft_scratch *const scratch = tb_soft_borrow(device, in, out, 0);
+
+    scratch->tile = grown(scratch->tile, &scratch->tile_capacity, 1, sizeof(*scratch->tile));
+    return scratch;
+}
+
 void tb_soft_return(soft_device *device, soft_scratch *scratch)
 {
     tb_mutex_lock(&device->lock);
@@ -63,6 +71,7 @@ static void release_scratch(soft_device *device)
         tb_aligned_free(scratch->in);
         tb_aligned_free(scratch->out);
         tb_aligned_free(scratch->words);
+        tb_aligned_free(scratch->tile);
         tb_free(scratch);
     }
 }

@@ -23,10 +23,12 @@
 /* Texels on a side of the largest texture. */
 #define TB_SOFT_MAX_SIZE 8192u
 /* Pixels on a side of a tile, and of the blocks a tile is searched by. */
-#define TB_SOFT_TILE 64
+#define TB_SOFT_TILE 32
 #define TB_SOFT_BLOCK 8
-/* The most quads shaded at once. */
+/* The most quads shaded at once, and kept by a tile before they are: a few times
+ * those it has. */
 #define TB_SOFT_BATCH 64u
+#define TB_SOFT_WAITING 1024u
 /* The most components a vertex shader gives a pixel shader. */
 #define TB_SOFT_VARYINGS 64u
 /* The most parts a vertex shader takes. */
@@ -276,8 +278,28 @@ typedef struct soft_pass
     uint32_t tiles_across, tiles_down;
     soft_viewport viewport;
     soft_bounds scissor;
-    bool cleared; /* its targets' first contents are in place */
+    size_t most_in, most_out; /* lanes a pixel shader of its draws takes and gives */
+    bool cleared;             /* its targets' first contents are in place */
 } soft_pass;
+
+/* Two by two pixels that a triangle covers some of, waiting to be shaded. */
+typedef struct soft_quad
+{
+    const soft_chunk *chunk;
+    const soft_triangle *triangle;
+    int32_t x, y;
+    uint32_t mask;
+    uint32_t order; /* the triangle's, among the tile's */
+} soft_quad;
+
+/* What a tile is drawn with. */
+typedef struct soft_tile_memory
+{
+    tb_lanes depths[TB_SOFT_WAITING]; /* of each quad */
+    soft_quad quads[TB_SOFT_WAITING];
+    /* The order of the last opaque triangle to cover each pixel. */
+    uint32_t owners[TB_SOFT_TILE * TB_SOFT_TILE];
+} soft_tile_memory;
 
 /* What one thread works in, lent for a piece of work. */
 typedef struct soft_scratch soft_scratch;
@@ -288,6 +310,8 @@ struct soft_scratch
     size_t in_capacity, out_capacity;
     uint32_t *words;
     size_t word_capacity;
+    soft_tile_memory *tile; /* one, or room for none yet */
+    size_t tile_capacity;
 };
 
 typedef struct soft_device
@@ -378,6 +402,8 @@ void tb_soft_release_chunks(soft_device *device);
 
 /* A thread's scratch, with room for so many lanes in, lanes out and words. */
 soft_scratch *tb_soft_borrow(soft_device *device, size_t in, size_t out, size_t words);
+/* As that, and with what a tile is drawn with. */
+soft_scratch *tb_soft_borrow_for_tile(soft_device *device, size_t in, size_t out);
 void tb_soft_return(soft_device *device, soft_scratch *scratch);
 
 /* ---------------------------------------------------------------------------

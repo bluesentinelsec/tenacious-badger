@@ -358,6 +358,12 @@ void tb_soft_write_depth(const soft_target *target, int32_t x, int32_t y, uint32
     const tb_lanes zero = tb_lanes_bits(0u);
     const tb_lanes4 numbers = {{depth, zero, zero, zero}};
 
+    if (target->format == TB_RHI_FORMAT_D32_FLOAT)
+    {
+        /* It is stored as it is. */
+        write_words(target, x, y, mask, &numbers);
+        return;
+    }
     tb_soft_write_color(target, x, y, mask, &numbers);
 }
 

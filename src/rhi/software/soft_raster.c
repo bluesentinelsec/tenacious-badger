@@ -1,6 +1,9 @@
 /* One tile of a pass: its triangles drawn in the order they were given, a quad of two by
- * two pixels at a time. Quads are gathered, whichever triangles of a draw they are of, and
- * shaded together. A tile is one thread's. */
+ * two pixels at a time. A tile is one thread's.
+ *
+ * Quads wait, and those of one draw are shaded together. An opaque triangle's wait longest,
+ * until something is drawn that is not opaque: of the triangles that covered a pixel by
+ * then, only the last is seen, and it alone is shaded there. */
 #include "soft_internal.h"
 
 #include "badger/memory.h"
@@ -13,27 +16,21 @@
 /* Every lane of a quad. */
 #define WHOLE 0xfu
 
-/* A quad to shade. */
-typedef struct quad
-{
-    const soft_triangle *triangle;
-    int32_t x, y;
-    uint32_t mask;
-} quad;
-
 typedef struct tile
 {
     const soft_device *device;
     const soft_pass *pass;
     soft_bounds bounds;
-    const soft_chunk *chunk; /* the one whose quads are gathered */
+    const soft_chunk *chunk; /* the one being drawn */
     soft_scratch *scratch;
-    uint32_t count;
+    soft_tile_memory *memory; /* the scratch's */
+    uint32_t count;           /* quads that wait */
+    uint32_t order;           /* triangles so far */
+    /* What the chunk draws covers all of what was there, and is not discarded. */
+    bool opaque;
     /* Depth waits for the shader, which may discard a pixel. */
     bool late;
     bool tests, writes;
-    quad quads[TB_SOFT_BATCH];
-    tb_lanes *depths; /* of each */
 } tile;
 
 /* ---------------------------------------------------------------------------
@@ -107,9 +104,9 @@ static tb_lanes middles(int32_t first, tb_lanes steps)
 
 /* What the pixel shader takes for a quad: its triangle's corners' values, each by its
  * weight at each pixel, with the distance made right. */
-static void interpolate(const tile *t, const quad *at, tb_lanes depth, tb_lanes *in)
+static void interpolate(const soft_quad *at, tb_lanes depth, tb_lanes *in)
 {
-    const soft_chunk *const chunk = t->chunk;
+    const soft_chunk *const chunk = at->chunk;
     const soft_pipeline *const pipeline = chunk->draw->pipeline;
     const soft_triangle *const triangle = at->triangle;
     const uint32_t *const values = chunk->kept + POSITION_WORDS;
@@ -173,9 +170,9 @@ static void interpolate(const tile *t, const quad *at, tb_lanes depth, tb_lanes 
 }
 
 /* Write what the pixel shader gave a quad. */
-static void write_quad(const tile *t, const quad *at, uint32_t mask, const tb_lanes *out)
+static void write_quad(const tile *t, const soft_quad *at, uint32_t mask, const tb_lanes *out)
 {
-    const soft_pipeline *const pipeline = t->chunk->draw->pipeline;
+    const soft_pipeline *const pipeline = at->chunk->draw->pipeline;
     const tb_lanes zero = tb_lanes_bits(0u);
 
     for (uint32_t index = 0; index < t->pass->ref.color_count; index++)
@@ -203,34 +200,30 @@ static void write_quad(const tile *t, const quad *at, uint32_t mask, const tb_la
     }
 }
 
-/* Shade the quads gathered, and write them in their order. */
-static void flush(tile *t)
+/* Shade quads of one draw, by their places among those that wait, and write them in
+ * their order. */
+static void shade(const tile *t, const uint32_t *places, uint32_t count)
 {
-    const uint32_t count = t->count;
-
-    if (count == 0)
-    {
-        return;
-    }
-    const soft_draw *const draw = t->chunk->draw;
+    const soft_tile_memory *const memory = t->memory;
+    const soft_draw *const draw = memory->quads[places[0]].chunk->draw;
     const tb_soft_shader *const shader = draw->pipeline->pixel;
     const uint32_t given = shader->output_count + (shader->discards ? 1u : 0u);
-    t->count = 0;
+
     for (uint32_t index = 0; index < count; index++)
     {
-        interpolate(t, &t->quads[index], t->depths[index],
+        interpolate(&memory->quads[places[index]], memory->depths[places[index]],
                     t->scratch->in + (size_t)index * shader->input_count);
     }
     shader->run(&draw->pixel, count, t->scratch->in, t->scratch->out);
     for (uint32_t index = 0; index < count; index++)
     {
-        const quad *const at = &t->quads[index];
+        const soft_quad *const at = &memory->quads[places[index]];
         const tb_lanes *const out = t->scratch->out + (size_t)index * given;
         uint32_t mask = at->mask;
         if (t->late)
         {
             mask &= ~tb_lanes_set(out[shader->output_count]);
-            mask = test_depth(t, at->x, at->y, mask, t->depths[index], t->writes);
+            mask = test_depth(t, at->x, at->y, mask, memory->depths[places[index]], t->writes);
         }
         if (mask != 0)
         {
@@ -239,19 +232,111 @@ static void flush(tile *t)
     }
 }
 
+/* Where a quad's owners are, a row of the tile after another. */
+static uint32_t *owners_of(const tile *t, int32_t x, int32_t y)
+{
+    const int32_t row = y - t->bounds.top;
+    const int32_t column = x - t->bounds.left;
+
+    return t->memory->owners + (size_t)row * TB_SOFT_TILE + (size_t)column;
+}
+
+static void own(const tile *t, int32_t x, int32_t y, uint32_t mask)
+{
+    uint32_t *const first = owners_of(t, x, y);
+
+    for (uint32_t lane = 0; lane < 4; lane++)
+    {
+        if (((mask >> lane) & 1u) != 0)
+        {
+            first[(size_t)(lane >> 1) * TB_SOFT_TILE + (lane & 1u)] = t->order;
+        }
+    }
+}
+
+/* The lanes of a quad that no later triangle has taken. */
+static uint32_t still_owned(const tile *t, const soft_quad *at)
+{
+    const uint32_t *const first = owners_of(t, at->x, at->y);
+    uint32_t mask = at->mask;
+
+    for (uint32_t lane = 0; lane < 4; lane++)
+    {
+        if (first[(size_t)(lane >> 1) * TB_SOFT_TILE + (lane & 1u)] != at->order)
+        {
+            mask &= ~(1u << lane);
+        }
+    }
+    return mask;
+}
+
+/* Draw the quads that wait. */
+static void flush(tile *t)
+{
+    soft_quad *const quads = t->memory->quads;
+    uint32_t places[TB_SOFT_BATCH] = {0};
+    uint32_t chosen = 0;
+
+    for (uint32_t index = 0; index < t->count; index++)
+    {
+        if (t->opaque)
+        {
+            quads[index].mask = still_owned(t, &quads[index]);
+        }
+        if (quads[index].mask == 0)
+        {
+            continue;
+        }
+        if (chosen == TB_SOFT_BATCH ||
+            (chosen > 0 && quads[places[0]].chunk->draw != quads[index].chunk->draw))
+        {
+            shade(t, places, chosen);
+            chosen = 0;
+        }
+        places[chosen] = index;
+        chosen++;
+    }
+    if (chosen > 0)
+    {
+        shade(t, places, chosen);
+    }
+    t->count = 0;
+}
+
+/* Whether a draw leaves nothing of what was in the pass's colors where it draws. */
+static bool covers_colors(const soft_pass *pass, const soft_pipeline *pipeline)
+{
+    for (uint32_t index = 0; index < pass->ref.color_count; index++)
+    {
+        const tb_rhi_blend *const blend = &pipeline->desc.blend[index];
+        if (pass->colors[index].texels != NULL && (pipeline->colors[index] == TB_SOFT_NO_LANE ||
+                                                   blend->enabled || blend->write_mask_off != 0))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* Draw what follows from another chunk. */
 static void take_chunk(tile *t, const soft_chunk *chunk)
 {
     const soft_pipeline *const pipeline = chunk->draw->pipeline;
     const tb_soft_shader *const pixel = pipeline->pixel;
     const bool depth = t->pass->depth.texels != NULL;
+    const bool late = pixel != NULL && pixel->discards;
+    const bool opaque = !late && covers_colors(t->pass, pipeline);
 
-    flush(t);
+    if (!t->opaque || !opaque)
+    {
+        flush(t);
+    }
     t->chunk = chunk;
     /* A pipeline that writes depth and does not test it writes every pixel's. */
     t->tests = depth && pipeline->desc.depth_test;
     t->writes = depth && pipeline->desc.depth_write && !t->pass->ref.depth.read_only;
-    t->late = pixel != NULL && pixel->discards;
+    t->late = late;
+    t->opaque = opaque;
 }
 
 /* ---------------------------------------------------------------------------
@@ -341,10 +426,14 @@ static void add_quad(tile *t, const search *s, int32_t x, int32_t y, uint32_t co
     {
         return;
     }
-    t->quads[t->count] = (quad){triangle, x, y, mask};
-    t->depths[t->count] = depth;
+    if (t->opaque)
+    {
+        own(t, x, y, mask);
+    }
+    t->memory->quads[t->count] = (soft_quad){t->chunk, triangle, x, y, mask, t->order};
+    t->memory->depths[t->count] = depth;
     t->count++;
-    if (t->count == TB_SOFT_BATCH)
+    if (t->count == TB_SOFT_WAITING)
     {
         flush(t);
     }
@@ -487,41 +576,23 @@ static void clear(const tile *t)
     }
 }
 
-/* The most lanes a pixel shader of the pass takes and gives. */
-static void most_lanes(const soft_device *device, size_t *in, size_t *out)
-{
-    for (size_t index = 0; index < tb_array_length(device->draws); index++)
-    {
-        const tb_soft_shader *const pixel =
-            TB_ARRAY_AT(device->draws, soft_draw, index)->pipeline->pixel;
-        if (pixel != NULL)
-        {
-            *in = pixel->input_count > *in ? pixel->input_count : *in;
-            *out = pixel->output_count + 1u > *out ? pixel->output_count + 1u : *out;
-        }
-    }
-}
-
 void tb_soft_run_tile(soft_device *device, uint32_t index)
 {
     const soft_pass *const pass = &device->pass;
     const int32_t left = (int32_t)(index % pass->tiles_across) * TB_SOFT_TILE;
     const int32_t top = (int32_t)(index / pass->tiles_across) * TB_SOFT_TILE;
-    tb_lanes depths[TB_SOFT_BATCH];
     tile t = {.device = device,
-              .depths = depths,
               .pass = pass,
               .bounds = {left, top, smaller(left + TB_SOFT_TILE, pass->width) - 1,
                          smaller(top + TB_SOFT_TILE, pass->height) - 1}};
-    size_t in = 0;
-    size_t out = 0;
 
     if (!pass->cleared)
     {
         clear(&t);
     }
-    most_lanes(device, &in, &out);
-    t.scratch = tb_soft_borrow(device, in * TB_SOFT_BATCH, out * TB_SOFT_BATCH, 0);
+    t.scratch = tb_soft_borrow_for_tile(device, pass->most_in * TB_SOFT_BATCH,
+                                        pass->most_out * TB_SOFT_BATCH);
+    t.memory = t.scratch->tile;
     for (size_t at = 0; at < device->chunk_count; at++)
     {
         const soft_chunk *const chunk = &device->chunks[at];
@@ -532,6 +603,7 @@ void tb_soft_run_tile(soft_device *device, uint32_t index)
         take_chunk(&t, chunk);
         for (uint32_t place = chunk->starts[index]; place < chunk->starts[index + 1u]; place++)
         {
+            t.order++;
             draw_triangle(&t, &chunk->triangles[chunk->binned[place]]);
         }
     }
