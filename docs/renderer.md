@@ -794,7 +794,8 @@ surface do not find the decals on it: a traced reflection shows it clean.
 
 One seen smaller than `tb_renderer_quality::decal_pixels` across is not drawn, and fades
 before it is. The courtyard's 7 marks and about 80 footprints took 0.1 ms of an RTX 4090 at
-2559 pixels wide.
+2559 pixels wide, 0.3 ms of an M1 Max at 3456 by 2000, and 0.2 ms of a Steam Deck at 1280
+by 800.
 
 ### Ray tracing
 
