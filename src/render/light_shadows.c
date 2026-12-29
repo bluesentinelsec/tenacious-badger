@@ -399,19 +399,26 @@ static void shadow_look(tb_renderer *renderer)
 {
     tb_light_shadows *const shadows = &renderer->light_shadows;
 
-    if (shadows->seen_capacity < renderer->draw_count)
+    if (shadows->signature_capacity < renderer->draw_count)
     {
-        shadows->seen_capacity = renderer->draw_count;
-        shadows->seen =
-            tb_realloc_array(shadows->seen, shadows->seen_capacity, sizeof(*shadows->seen));
+        shadows->signature_capacity = renderer->draw_count;
+        shadows->signatures = tb_realloc_array(shadows->signatures, shadows->signature_capacity,
+                                               sizeof(*shadows->signatures));
     }
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
-        const tb_renderer_draw *const draw = &renderer->draws[index];
-        shadows->seen[index] =
-            (tb_light_shadow_draw){.bounds = tb_shadow_draw_bounds(draw),
-                                   .signature = shadow_draw_signature(renderer, draw)};
+        shadows->signatures[index] = shadow_draw_signature(renderer, &renderer->draws[index]);
     }
+}
+
+/* Whether a draw casts into what a tile sees. */
+static bool shadow_tile_sees(const void *context, const tb_renderer *renderer, uint32_t draw)
+{
+    const tb_light_tile_view *const view = context;
+    const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
+
+    return renderer->light_shadows.signatures[draw] != 0 &&
+           tb_light_tile_reaches(view, bounds.center, bounds.radius);
 }
 
 /* What a tile's depth depends on: never 0. */
@@ -422,11 +429,9 @@ static uint64_t shadow_tile_signature(const tb_renderer *renderer, const tb_ligh
 
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
-        const tb_light_shadow_draw *const seen = &shadows->seen[index];
-        if (seen->signature != 0 &&
-            tb_light_tile_reaches(view, seen->bounds.center, seen->bounds.radius))
+        if (shadow_tile_sees(view, renderer, (uint32_t)index))
         {
-            hash = shadow_mix(hash, seen->signature);
+            hash = shadow_mix(hash, shadows->signatures[index]);
         }
     }
     return hash == 0 ? 1u : hash;
@@ -453,7 +458,10 @@ static void shadow_view_map(tb_renderer *renderer, const tb_light_map *map,
         if (shadows->tiles[tile].signature != signature)
         {
             shadows->tiles[tile].signature = signature;
-            shadows->drawn[shadows->drawn_count] = (tb_light_tile_draw){.tile = tile, .view = view};
+            shadows->drawn[shadows->drawn_count] = (tb_light_tile_draw){
+                .tile = tile,
+                .view = view,
+                .seen = tb_renderer_batches_see(renderer, shadow_tile_sees, &view)};
             shadows->drawn_count++;
         }
     }
@@ -578,22 +586,13 @@ static void shadow_execute(const tb_render_graph_pass_context *pass)
         const tb_light_tile_draw *const tile = &shadows->drawn[index];
         const tb_rhi_rect rect = tb_light_tile_rect(tile->tile, shadows->side);
         const tb_mat4 clip = tb_light_tile_clip(&tile->view);
-        tb_rhi_pipeline bound = renderer->shadow_clear_pipeline;
+        const tb_rhi_pipeline bound = renderer->shadow_clear_pipeline;
         tb_rhi_cmd_viewport(pass->list, (float)rect.x, (float)rect.y, (float)rect.width,
                             (float)rect.height, 0.0f, 1.0f);
         tb_rhi_cmd_scissor(pass->list, rect);
         tb_rhi_cmd_pipeline(pass->list, bound);
         tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
-        for (size_t draw = 0; draw < renderer->draw_count; draw++)
-        {
-            const tb_light_shadow_draw *const seen = &shadows->seen[draw];
-            if (seen->signature != 0 &&
-                tb_light_tile_reaches(&tile->view, seen->bounds.center, seen->bounds.radius))
-            {
-                tb_shadow_draw(renderer, pass, &recording->skinned, &clip, &renderer->draws[draw],
-                               &bound);
-            }
-        }
+        tb_shadow_draw_view(renderer, pass, &recording->skinned, &clip, &tile->seen, bound);
     }
 }
 
@@ -641,6 +640,6 @@ tb_rhi_result tb_renderer_light_shadows_create(tb_renderer *renderer, tb_rhi_err
 void tb_renderer_light_shadows_destroy(tb_renderer *renderer)
 {
     tb_renderer_light_shadows_forget(renderer, true);
-    tb_free(renderer->light_shadows.seen);
+    tb_free(renderer->light_shadows.signatures);
     tb_rhi_pipeline_destroy(renderer->device, renderer->shadow_clear_pipeline);
 }

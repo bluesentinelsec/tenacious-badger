@@ -72,8 +72,8 @@ struct tb_material
  * them out. */
 typedef struct tb_material_constants
 {
-    tb_mat4 clip;
-    tb_mat4 model;
+    tb_mat4 clip;         /* from the world, jittered */
+    tb_mat4 previous;     /* the last frame's, unjittered */
     tb_vec4 color;        /* the base color factor */
     tb_vec4 surface;      /* roughness, metallic, normal scale, and 1 for lit or 0 for unlit */
     tb_vec4 uv;           /* the scale of the texture coordinates, then their offset */
@@ -81,10 +81,10 @@ typedef struct tb_material_constants
     tb_vec4 emissive;     /* the emissive factor, and the alpha cutoff */
     tb_vec4 extra;        /* the occlusion's strength, and the jitter of `clip` */
     uint32_t more[4];     /* occlusion, emissive, the draw's flags, and detail normals */
-    tb_mat4 previous;     /* the mesh to the last frame's clip, unjittered */
     tb_vec4 through;      /* transmission, index of refraction, thickness, attenuation's distance */
     tb_vec4 attenuation;  /* its color, and the detail normals' scale */
     tb_vec4 detail_uv;    /* the scale of the detail normals' coordinates, then their offset */
+    uint32_t instances[4]; /* the frame's uploads, and where in them its batch's list is */
 } tb_material_constants;
 
 /* The flags of `more`, as the material shader's FLAG_ macros. */
@@ -696,17 +696,19 @@ bool tb_material_is_double_sided(const tb_material *material)
 }
 
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
-                                     const tb_renderer_view *view)
+                                     const tb_renderer_view *view, uint64_t list)
 {
     const tb_material *const material = draw->material;
     const float lit = draw->shading == TB_MESH_LIT ? 1.0f : 0.0f;
     tb_material_constants constants = {0};
 
-    constants.clip = tb_mat4_mul(view->clip, draw->transform);
-    constants.previous = tb_mat4_mul(view->previous_clip, draw->previous_transform);
+    constants.clip = view->clip;
+    constants.previous = view->previous_clip;
+    constants.instances[0] =
+        tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
+    constants.instances[1] = (uint32_t)list;
     constants.extra =
         (tb_vec4){0.0f, view->jitter.x, view->jitter.y, tb_renderer_mip_bias(renderer)};
-    constants.model = draw->transform;
     constants.color = draw->color;
     constants.textures[3] = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
     constants.more[0] = renderer->material_white->index;

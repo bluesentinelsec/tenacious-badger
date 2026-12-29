@@ -195,6 +195,31 @@ void tb_renderer_skinning_upload(tb_renderer *renderer, uint64_t *offset, uint64
     }
 }
 
+/* A sphere around a pose, in the world. A vertex is somewhere among where each of its joints
+ * alone would have it, and a joint has the whole mesh in the sphere it moves the mesh's to:
+ * so whatever the clip, no vertex is outside of all of those. */
+static tb_shadow_sphere tb_skin_bounds(const tb_skinned_draw *draw)
+{
+    const tb_mesh *const mesh = &draw->mesh->mesh;
+    const tb_shadow_sphere bound = {.center = mesh->bound_center, .radius = mesh->bound_radius};
+    tb_vec3 low = {INFINITY, INFINITY, INFINITY};
+    tb_vec3 high = {-INFINITY, -INFINITY, -INFINITY};
+    tb_shadow_sphere posed = {0};
+
+    for (size_t joint = 0; joint < draw->joint_count; joint++)
+    {
+        const tb_shadow_sphere at = tb_sphere_transformed(&draw->joints[joint], bound);
+        low = (tb_vec3){fminf(low.x, at.center.x), fminf(low.y, at.center.y),
+                        fminf(low.z, at.center.z)};
+        high = (tb_vec3){fmaxf(high.x, at.center.x), fmaxf(high.y, at.center.y),
+                         fmaxf(high.z, at.center.z)};
+        posed.radius = fmaxf(posed.radius, at.radius);
+    }
+    posed.center = tb_vec3_scale(tb_vec3_add(low, high), 0.5f);
+    posed.radius += tb_vec3_length(tb_vec3_sub(high, low)) * 0.5f;
+    return tb_sphere_transformed(&draw->transform, posed);
+}
+
 void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw)
 {
     const tb_skinned_mesh *mesh = NULL;
@@ -224,6 +249,7 @@ void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw
                                    .shading = draw->shading};
     }
     added.skinned = true;
+    added.bounds = tb_skin_bounds(draw);
     added.skinned_on_cpu = renderer->skin_on_cpu;
     added.skinned_offset = offset;
     tb_renderer_add_draw(renderer, &added);

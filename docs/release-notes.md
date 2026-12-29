@@ -1675,6 +1675,11 @@ lit scenes, text and interfaces alike
 `Shaders/software.tbsl` for it. It begins with the performance preset, and every preset
 asks a third of its rate of it: 20, 13 or 10 frames a second.
 
+A scene of many meshes costs the processor less, with nothing to change in a game: draws of
+one mesh in one material go out as one call, and the camera and each light draw only what
+they see ([how it draws](renderer.md#how-it-draws)). 10,000 meshes, most of them alike, take
+between a third and a fifth of the time they did.
+
 Depth of field: `tb_picture::aperture` and `tb_picture::focus` open a lens so wide, in
 millimeters, and focus it so far away, in meters; what is nearer and farther is out of focus,
 on every backend ([depth of field](renderer.md#depth-of-field)). `graphics.depth_of_field`,

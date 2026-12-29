@@ -201,16 +201,70 @@ typedef struct tb_shadow_sphere
     float radius;
 } tb_shadow_sphere;
 
-/* A draw as the maps of lights see it. */
-typedef struct tb_light_shadow_draw
+/* Draws that differ only in where they are, which one call draws (batches.c). */
+typedef struct tb_draw_batch
 {
-    tb_shadow_sphere bounds;
-    uint64_t signature; /* what its shadow depends on; 0 for none */
-} tb_light_shadow_draw;
+    uint32_t draw;  /* the first of them, which stands for all */
+    uint32_t first; /* where in the order of draws they begin */
+    uint32_t count;
+} tb_draw_batch;
+
+/* What a view sees of a batch: a part of the view's list. */
+typedef struct tb_batch_run
+{
+    uint32_t draw; /* the batch's first */
+    uint32_t first;
+    uint32_t count;
+} tb_batch_run;
+
+/* What the camera sees, or a light: its runs, and where in the uploads its list is. */
+typedef struct tb_batch_view
+{
+    size_t first_run;
+    size_t run_count;
+    size_t draw_count;
+    uint64_t list;
+} tb_batch_view;
+
+#define TB_DRAW_ROW_BYTES 96u
+
+typedef struct tb_batches
+{
+    tb_draw_batch *batches;
+    size_t count;
+    uint32_t *order; /* the draws, batch after batch */
+    uint32_t *of;    /* each draw's batch */
+    uint32_t *list;  /* a view's, as it is made */
+    size_t draw_capacity;
+    uint32_t *slots; /* one more than a batch's index, by hash; 0 for none */
+    size_t slot_count;
+    tb_batch_run *runs; /* of every view of the frame */
+    size_t run_count;
+    size_t run_capacity;
+    uint64_t rows; /* where in the frame's uploads the draws' transforms are */
+    size_t row_count;
+} tb_batches;
+
+/* Whether a view sees one of the renderer's draws. */
+typedef bool tb_batch_sees_function(const void *context, const tb_renderer *renderer,
+                                    uint32_t draw);
+
+/* Put the frame's draws together, and their transforms into its uploads. */
+void tb_renderer_batches_prepare(tb_renderer *renderer);
+/* What a view sees of them, valid until the next frame: nothing where the uploads are full. */
+tb_batch_view tb_renderer_batches_see(tb_renderer *renderer, tb_batch_sees_function *sees,
+                                      const void *context);
+/* One of a view's runs. Never NULL. */
+const tb_batch_run *tb_renderer_batch_run(const tb_renderer *renderer, const tb_batch_view *view,
+                                          size_t index);
+/* Whether a draw is in a tb_frustum, the context. */
+bool tb_batch_seen_through(const void *context, const tb_renderer *renderer, uint32_t draw);
+void tb_renderer_batches_destroy(tb_renderer *renderer);
 
 typedef struct tb_light_tile_draw
 {
     uint32_t tile;
+    tb_batch_view seen;
     tb_light_tile_view view;
 } tb_light_tile_draw;
 
@@ -305,8 +359,8 @@ typedef struct tb_light_shadows
     tb_light_map maps[TB_RENDERER_MAX_LIGHT_SHADOWS];
     tb_light_tile_draw drawn[TB_LIGHT_TILES]; /* the tiles the frame draws again */
     size_t drawn_count;
-    tb_light_shadow_draw *seen; /* one for each of the frame's draws */
-    size_t seen_capacity;
+    uint64_t *signatures; /* what each draw's shadow depends on; 0 for none */
+    size_t signature_capacity;
 } tb_light_shadows;
 
 /* A light of the scene, and the generation of the handles that name it. */
@@ -324,7 +378,10 @@ typedef struct tb_renderer_draw
     tb_mat4 transform;
     tb_vec4 color;
     tb_mesh_shading shading;
-    uint64_t constants;      /* where in the frame's uploads; UINT64_MAX when they ran out */
+    tb_shadow_sphere bounds; /* around what it draws, in the world */
+    /* Its batch's, where in the frame's uploads; UINT64_MAX when they ran out, or the camera
+     * does not see it. */
+    uint64_t constants;
     bool skinned;            /* its vertices are the frame's skinned vertices, not its mesh's */
     bool skinned_on_cpu;     /* skinned, and they are the frame's skinned on the CPU */
     uint64_t skinned_offset; /* bytes into the frame's skinned vertices, of either kind */
@@ -610,6 +667,7 @@ struct tb_renderer
     size_t transmissive_count; /* and of those, the ones that let light through */
     size_t glossy_count;       /* and the ones smooth enough to reflect the screen */
     size_t draw_capacity;
+    tb_batches batches;
     tb_renderer_custom *customs;
     size_t custom_count;
     size_t custom_capacity;
@@ -765,6 +823,7 @@ typedef struct tb_shadow_recording
     size_t caster;   /* the light's slot; SIZE_MAX for the default light */
     uint32_t side;   /* pixels a side of a part; 0 for no shadows this frame */
     uint64_t offset; /* of its packed cascades in the frame's uploads */
+    tb_batch_view seen[TB_SHADOW_CASCADES];
     tb_render_graph_texture map;
 } tb_shadow_recording;
 
@@ -776,8 +835,8 @@ float tb_shadow_split(uint32_t index, uint32_t count, float nearest, float farth
  * holds a slice, from the depth `nearest` along the way or its own. */
 tb_shadow_cascade tb_shadow_fit(tb_shadow_sphere slice, tb_vec3 way, float nearest, uint32_t side);
 
-/* A sphere around what a draw draws, in the world. */
-tb_shadow_sphere tb_shadow_draw_bounds(const tb_renderer_draw *draw);
+/* A sphere around what a transform makes of what is in one. */
+tb_shadow_sphere tb_sphere_transformed(const tb_mat4 *transform, tb_shadow_sphere sphere);
 
 /* Choose the light that casts, and fit its cascades to the frame, before
  * the lighting's upload. */
@@ -788,11 +847,11 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
  * executed. */
 void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *recording);
 
-/* Draw what a light sees of a draw, as depth, through a clip transform from the world, in
- * a pass that draws shadows; `bound` is the pipeline bound, and is kept so. */
-void tb_shadow_draw(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
-                    const tb_skinned_sources *skinned, const tb_mat4 *clip,
-                    const tb_renderer_draw *draw, tb_rhi_pipeline *bound);
+/* Draw what a light sees, as depth, through a clip transform from the world, in a pass that
+ * draws shadows; `bound` is the pipeline bound. */
+void tb_shadow_draw_view(const tb_renderer *renderer, const tb_render_graph_pass_context *pass,
+                         const tb_skinned_sources *skinned, const tb_mat4 *clip,
+                         const tb_batch_view *view, tb_rhi_pipeline bound);
 
 /* What a frame's shadows of point and spot lights are drawn with (light_shadows.c). */
 typedef struct tb_light_shadow_recording
@@ -935,11 +994,12 @@ typedef struct tb_renderer_view
     tb_vec2 jitter;        /* what `clip` is moved by, in clip space a unit of w */
 } tb_renderer_view;
 
-/* Write a draw's constants for the G-buffer to the frame's uploads, of its
- * material or, for a draw of a color, of a plain material of that color:
- * their offset, or UINT64_MAX when the uploads are full. */
+/* Write a batch's constants for the G-buffer to the frame's uploads, of the material of any
+ * draw of it or, for draws of a color, of a plain material of that color: their offset, or
+ * UINT64_MAX when the uploads are full. `list` is where in the uploads the batch's part of
+ * the camera's list is. */
 uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
-                                     const tb_renderer_view *view);
+                                     const tb_renderer_view *view, uint64_t list);
 
 /* The pipeline that draws a draw into the G-buffer: by its material's sides
  * and cutoff, and by whether its transform mirrors it. */

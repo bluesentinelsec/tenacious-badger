@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_Material_MainPS
-#define TB_SOFT_HASH UINT64_C(0x8a3eb694060989bb)
+#define TB_SOFT_HASH UINT64_C(0x47c8e9a7e92753d0)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -48,7 +48,7 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
     const tb_lanes v322 = tb_lanes_and(v320, tb_lanes_bits(0x4u));
     const tb_lanes v323 = tb_lanes_ne_i(v322, tb_lanes_bits(0x0u));
     const tb_lanes v332 = tb_soft_constant(context, 1, 220);
-    const tb_lanes v347 = tb_soft_constant(context, 1, 332);
+    const tb_lanes v347 = tb_soft_constant(context, 1, 268);
     const tb_lanes v365 = tb_soft_constant(context, 1, 232);
     const tb_lanes v367 = tb_lanes_and(v365, tb_lanes_bits(0x1u));
     const tb_lanes v368 = tb_lanes_ne_i(v367, tb_lanes_bits(0x0u));

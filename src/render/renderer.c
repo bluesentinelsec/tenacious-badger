@@ -1117,6 +1117,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
     tb_d3dcompiler_close(renderer->d3dcompiler);
     tb_shader_library_close(renderer->shader_library);
     tb_free(renderer->draws);
+    tb_renderer_batches_destroy(renderer);
     tb_free(renderer->customs);
     tb_free(renderer->lines[0].vertices);
     tb_free(renderer->lines[1].vertices);
@@ -1495,6 +1496,12 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
             tb_realloc_array(renderer->draws, renderer->draw_capacity, sizeof(*renderer->draws));
     }
     renderer->draws[renderer->draw_count] = *draw;
+    if (!draw->skinned)
+    {
+        renderer->draws[renderer->draw_count].bounds = tb_sphere_transformed(
+            &draw->transform, (tb_shadow_sphere){.center = draw->mesh->bound_center,
+                                                 .radius = draw->mesh->bound_radius});
+    }
     tb_renderer_motion_follow(renderer, &renderer->draws[renderer->draw_count]);
     renderer->draw_count++;
     renderer->transparent_count += tb_material_is_transparent(draw->material) ? 1u : 0u;
@@ -1547,6 +1554,7 @@ typedef struct tb_renderer_recording
     tb_temporal_recording temporal; /* its constants are UINT64_MAX without it */
     uint64_t lighting;              /* the lighting pass's; UINT64_MAX when they did not fit */
     uint64_t lines_offset[2];
+    tb_batch_view seen;             /* the draws the camera sees */
     tb_skinning_recording skinning; /* the frame's skinned vertices, and the last's */
     uint64_t cpu_previous;          /* where the last frame's skinned on the CPU are in the
                                        uploads; UINT64_MAX for none */
@@ -1572,27 +1580,51 @@ typedef struct tb_renderer_recording
 
 /* coverage-off: only a device without bindless resources draws this way, and no
  * backend that tests run on lacks them */
-/* A draw's constants for the pipeline of a device without bindless
- * resources: its color, lit by the frame's default light or flat. */
-static uint64_t tb_renderer_forward_upload(tb_renderer *renderer, const tb_renderer_draw *draw,
-                                           tb_mat4 clip, tb_vec3 light)
+/* The draws' constants for the pipeline of a device without bindless
+ * resources: each one's color, lit by the frame's default light or flat. */
+static void tb_renderer_forward_upload(tb_renderer *renderer, tb_mat4 clip)
 {
-    tb_renderer_draw_constants constants = {0};
+    const tb_vec3 light = tb_renderer_default_light(renderer).direction;
 
-    constants.clip = clip;
-    constants.model = draw->transform;
-    constants.color = draw->color;
-    constants.light =
-        (tb_vec4){light.x, light.y, light.z, draw->shading == TB_MESH_LIT ? 1.0f : 0.0f};
-    return tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RENDERER_DRAW_BYTES);
+    for (size_t index = 0; index < renderer->draw_count; index++)
+    {
+        tb_renderer_draw *const draw = &renderer->draws[index];
+        const tb_renderer_draw_constants constants = {
+            .clip = tb_mat4_mul(clip, draw->transform),
+            .model = draw->transform,
+            .color = draw->color,
+            .light = {light.x, light.y, light.z, draw->shading == TB_MESH_LIT ? 1.0f : 0.0f}};
+        draw->constants =
+            tb_renderer_upload(renderer, &constants, sizeof(constants), TB_RENDERER_DRAW_BYTES);
+    }
 }
 
 /* coverage-on */
 
+/* What the camera sees of the frame's draws, and the constants of each batch of them. */
+static void tb_renderer_upload_draws(tb_renderer *renderer, const tb_renderer_view *view,
+                                     tb_batch_view *seen)
+{
+    const tb_frustum frustum = tb_frustum_from_matrix(view->clip);
+
+    for (size_t index = 0; index < renderer->draw_count; index++)
+    {
+        renderer->draws[index].constants = UINT64_MAX;
+    }
+    tb_renderer_batches_prepare(renderer);
+    *seen = tb_renderer_batches_see(renderer, tb_batch_seen_through, &frustum);
+    for (size_t index = 0; index < seen->run_count; index++)
+    {
+        const tb_batch_run *const run = tb_renderer_batch_run(renderer, seen, index);
+        tb_renderer_draw *const draw = &renderer->draws[run->draw];
+        draw->constants = tb_renderer_material_upload(renderer, draw, view,
+                                                      seen->list + run->first * sizeof(uint32_t));
+    }
+}
+
 static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recording *recording)
 {
     const tb_mat4 projection = tb_renderer_projection(renderer);
-    const tb_light light = tb_renderer_default_light(renderer);
     tb_renderer_view seen = {0};
     tb_vec2 jitter = {0};
 
@@ -1621,16 +1653,13 @@ static void tb_renderer_upload_frame(tb_renderer *renderer, tb_renderer_recordin
         renderer->previous_clip_known ? renderer->previous_clip : recording->unjittered_clip;
     seen.jitter = (tb_vec2){2.0f * jitter.x / (float)renderer->render_width,
                             -2.0f * jitter.y / (float)renderer->render_height};
-    for (size_t index = 0; index < renderer->draw_count; index++)
+    if (renderer->deferred)
     {
-        tb_renderer_draw *const draw = &renderer->draws[index];
-        if (renderer->deferred)
-        {
-            draw->constants = tb_renderer_material_upload(renderer, draw, &seen);
-            continue;
-        }
-        draw->constants = tb_renderer_forward_upload(
-            renderer, draw, tb_mat4_mul(recording->clip, draw->transform), light.direction);
+        tb_renderer_upload_draws(renderer, &seen, &recording->seen);
+    }
+    else
+    {
+        tb_renderer_forward_upload(renderer, recording->clip);
     }
     tb_renderer_decals_upload(renderer, recording->projection, recording->clip);
     tb_renderer_particles_upload(renderer, &seen);
@@ -1767,30 +1796,28 @@ static void tb_renderer_access_shadows(const tb_renderer_recording *recording,
     }
 }
 
-/* Draw the frame's meshes, each with the pipeline its material asks for,
- * or, without bindless resources, all with one, skipping those whose
- * constants did not fit in the frame's uploads. */
-static void tb_renderer_record_draws(tb_renderer_recording *recording,
-                                     const tb_render_graph_pass_context *pass)
+/* Draw the meshes that the camera sees and that are solid, a batch at a time, each with the
+ * pipeline its material asks for. */
+static void tb_renderer_record_batches(tb_renderer_recording *recording,
+                                       const tb_render_graph_pass_context *pass)
 {
     tb_renderer *const renderer = recording->renderer;
-    const tb_renderer_frame *const frame = &renderer->frames[renderer->slot];
+    const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
     tb_rhi_pipeline bound = {0};
 
-    for (size_t index = 0; index < renderer->draw_count; index++)
+    for (size_t index = 0; index < recording->seen.run_count; index++)
     {
-        const tb_renderer_draw *const draw = &renderer->draws[index];
+        const tb_batch_run *const run = tb_renderer_batch_run(renderer, &recording->seen, index);
+        const tb_renderer_draw *const draw = &renderer->draws[run->draw];
         if (draw->constants == UINT64_MAX)
         {
             continue; /* the frame's uploads ran out */
         }
-        if (renderer->deferred && tb_material_is_transparent(draw->material))
+        if (tb_material_is_transparent(draw->material))
         {
             continue; /* the transparent pass's */
         }
-        const tb_rhi_pipeline pipeline = renderer->deferred
-                                             ? tb_renderer_material_pipeline(renderer, draw)
-                                             : renderer->mesh_pipeline;
+        const tb_rhi_pipeline pipeline = tb_renderer_material_pipeline(renderer, draw);
         if (pipeline.index != bound.index || pipeline.generation != bound.generation)
         {
             tb_rhi_cmd_pipeline(pass->list, pipeline);
@@ -1800,9 +1827,9 @@ static void tb_renderer_record_draws(tb_renderer_recording *recording,
         {
             continue;
         }
-        tb_rhi_cmd_constant_buffer(pass->list, 0, frame->upload, draw->constants);
+        tb_rhi_cmd_constant_buffer(pass->list, 0, uploads, draw->constants);
         tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
-        tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, 1, 0, 0, 0);
+        tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, run->count, 0, 0, 0);
     }
 }
 
@@ -1827,6 +1854,28 @@ static void tb_renderer_record_customs(tb_renderer_recording *recording,
 
 /* coverage-off: only a device without bindless resources draws this way, and no
  * backend that tests run on lacks them */
+/* Draw every mesh with one pipeline, but those whose constants did not fit in the frame's
+ * uploads. */
+static void tb_renderer_record_draws(tb_renderer_recording *recording,
+                                     const tb_render_graph_pass_context *pass)
+{
+    tb_renderer *const renderer = recording->renderer;
+
+    tb_rhi_cmd_pipeline(pass->list, renderer->mesh_pipeline);
+    for (size_t index = 0; index < renderer->draw_count; index++)
+    {
+        const tb_renderer_draw *const draw = &renderer->draws[index];
+        if (draw->constants == UINT64_MAX || !tb_renderer_bind_vertices(recording, pass, draw))
+        {
+            continue;
+        }
+        tb_rhi_cmd_constant_buffer(pass->list, 0, renderer->frames[renderer->slot].upload,
+                                   draw->constants);
+        tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
+        tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, 1, 0, 0, 0);
+    }
+}
+
 /* Without bindless resources: the meshes, the custom draws, and the lines
  * tested against depth, into the swap chain. */
 static void tb_renderer_record_scene(const tb_render_graph_pass_context *pass)
@@ -1853,7 +1902,7 @@ static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
 {
     tb_renderer_recording *const recording = pass->context;
 
-    tb_renderer_record_draws(recording, pass);
+    tb_renderer_record_batches(recording, pass);
 }
 
 static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
@@ -1939,7 +1988,7 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
         const tb_rhi_pipeline away = pipelines[mirrored ? 0 : 1];
         if (draw->constants == UINT64_MAX)
         {
-            continue; /* the frame's uploads ran out */
+            continue; /* the camera does not see it, or the frame's uploads ran out */
         }
         tb_rhi_cmd_pipeline(pass->list, toward);
         if (!tb_renderer_bind_vertices(recording, pass, draw))
