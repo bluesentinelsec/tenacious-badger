@@ -84,6 +84,9 @@ typedef struct tb_render_model_options
     /** Leave its textures plain. They are compressed otherwise, where they can be
      * (tb_texture_desc::compressed). */
     bool plain_textures;
+    /** Draw its meshes in full however far away they are. They have levels of detail
+     * otherwise (badger/mesh_levels.h), but for those that a skin moves. */
+    bool full_meshes;
     /** What compresses them on several threads; NULL for the calling one alone. */
     struct tb_jobs *jobs;
 } tb_render_model_options;

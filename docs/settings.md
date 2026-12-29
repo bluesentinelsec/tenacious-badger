@@ -328,7 +328,7 @@ layer, so the options menu shows the change; the loop does not save it
 | `graphics.ray_spacing` | 1 or 2 | `1` | [the renderer](renderer.md#shared-rays): the pixels a side that share a ray of bounced light and of the lesser lights' shadows |
 | `graphics.anti_aliasing` | `off`, `fxaa`, `taa` | `taa` | [the renderer](renderer.md#quality-and-profiles): `taa`; `fxaa` is not yet, and is off |
 | `graphics.texture_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
-| `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | the renderer, to come |
+| `graphics.geometry_quality` | `low`, `medium`, `high`, `ultra` | `high` | [Levels of detail](renderer.md#levels-of-detail): how far away models keep their detail |
 | `graphics.shading_quality` | `low`, `medium`, `high`, `ultra` | `high` | How finely [depth of field](renderer.md#depth-of-field) is drawn |
 | `graphics.shadow_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): how fine shadows are, how far the sun's reach, and how many other lights cast them |
 | `graphics.reflection_quality` | `low`, `medium`, `high`, `ultra` | `high` | [the renderer](renderer.md#quality-and-profiles): reflections of the sky unless `low`, and [of what is on the screen](renderer.md#reflections-of-the-screen), finer at each level |

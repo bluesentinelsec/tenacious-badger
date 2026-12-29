@@ -259,7 +259,8 @@ void tb_shadow_draw_view(const tb_renderer *renderer, const tb_render_graph_pass
         tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
         tb_rhi_cmd_vertex_buffer(pass->list, 0, vertices, offset);
         tb_rhi_cmd_index_buffer(pass->list, draw->mesh->indices, 0, TB_RHI_FORMAT_R32_UINT);
-        tb_rhi_cmd_draw_indexed(pass->list, draw->mesh->index_count, run->count, 0, 0, 0);
+        const tb_mesh_part part = tb_renderer_draw_part(draw);
+        tb_rhi_cmd_draw_indexed(pass->list, part.index_count, run->count, part.first_index, 0, 0);
     }
 }
 

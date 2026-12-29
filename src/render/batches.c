@@ -30,7 +30,8 @@ typedef struct tb_batch_key
     const tb_mesh *mesh;
     const tb_material *material;
     tb_vec4 color;
-    uint32_t shading;
+    uint16_t shading;
+    uint16_t level;
     uint32_t mirrored; /* its triangles are turned over, which takes another pipeline */
 } tb_batch_key;
 
@@ -42,7 +43,8 @@ static tb_batch_key tb_batch_key_of(const tb_renderer_draw *draw)
     return (tb_batch_key){.mesh = draw->mesh,
                           .material = draw->material,
                           .color = draw->color,
-                          .shading = (uint32_t)draw->shading,
+                          .shading = (uint16_t)draw->shading,
+                          .level = (uint16_t)draw->level,
                           .mirrored = tb_transform_mirrors(&draw->transform) ? 1u : 0u};
 }
 

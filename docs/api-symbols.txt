@@ -1628,9 +1628,14 @@ tb_menubar
 tb_menubar_add
 tb_menubar_class
 tb_mesh_create
+tb_mesh_create_levels
 tb_mesh_create_shape
 tb_mesh_destroy
 tb_mesh_generate
+tb_mesh_level_count
+tb_mesh_levels_make
+tb_mesh_levels_release
+tb_mesh_simplify
 tb_message_box_class
 tb_mixer_apply_settings
 tb_mixer_bus_paused

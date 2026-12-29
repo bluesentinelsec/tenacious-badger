@@ -42,6 +42,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
     TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 24);
     TB_TEST_EXPECT_UINT(quality.fog_slices, ==, 48);
     TB_TEST_EXPECT_FLOAT(quality.decal_pixels, ==, 8.0f);
+    TB_TEST_EXPECT_FLOAT(quality.mesh_error, ==, 1.0f);
     TB_TEST_EXPECT_UINT(quality.motion_blur_samples, ==, 12);
     TB_TEST_EXPECT_UINT(quality.depth_of_field_samples, ==, 48);
     TB_TEST_REQUIRE_UINT(
@@ -53,6 +54,11 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
                          TB_SETTING_OK);
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_UINT(quality.depth_of_field_samples, ==, 0);
+    TB_TEST_REQUIRE_UINT(
+        tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_GEOMETRY], 0), ==,
+        TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_FLOAT(quality.mesh_error, ==, 3.0f);
     TB_TEST_EXPECT(!quality.ray_shadows && !quality.ray_reflections && !quality.ray_bounce);
     tb_settings_destroy(settings);
 }

@@ -376,8 +376,8 @@ static uint64_t shadow_draw_signature(const tb_renderer *renderer, const tb_rend
         float cutoff;
         float alpha;
         uint32_t texture;
-        uint32_t count;
-    } seen = {.transform = draw->transform, .count = draw->mesh->index_count};
+        uint32_t level;
+    } seen = {.transform = draw->transform, .level = draw->level};
     uint64_t hash = 0;
 
     if (tb_material_is_transparent(draw->material))

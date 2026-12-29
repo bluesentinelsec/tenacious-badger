@@ -330,6 +330,8 @@ void tb_bench_base64(tb_bench *bench);
 
 /** @brief Benchmarks of textures' blocks in badger/block_compression.h. */
 void tb_bench_block_compression(tb_bench *bench);
+/** @brief Benchmarks of meshes' levels of detail in badger/mesh_levels.h. */
+void tb_bench_mesh_levels(tb_bench *bench);
 /** @brief Benchmarks of ChaCha20 in badger/chacha20.h. */
 void tb_bench_chacha20(tb_bench *bench);
 /** @brief Benchmarks of CRC-32 and Adler-32 in badger/checksum.h. */

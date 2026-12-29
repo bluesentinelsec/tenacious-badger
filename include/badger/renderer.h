@@ -227,6 +227,11 @@ typedef struct tb_renderer_quality
     /** The pixels of the output's height that a decal (badger/decals.h) is at least, to be
      * drawn; it fades from twice as many. 0 draws every one. */
     float decal_pixels;
+    /** Levels of detail (badger/mesh_levels.h): how far, in pixels of the output, a coarser
+     * level of a mesh may be from the full mesh to be drawn in its place, for the camera and
+     * for shadows alike. 0 draws every mesh in full. While rays trace, which meet the full
+     * mesh, less than a pixel is allowed whatever this is. */
+    float mesh_error;
     /** The sun's shadows: pixels a side of each of the four parts of their
      * map, the nearest the finest; 0 for no shadows, and at most
      * #TB_RENDERER_MAX_SHADOW_SIZE. */
@@ -314,6 +319,7 @@ typedef struct tb_renderer_quality
      .reflection_steps = 24u,                                                                      \
      .fog_slices = 48u,                                                                            \
      .decal_pixels = 8.0f,                                                                         \
+     .mesh_error = 1.0f,                                                                           \
      .shadow_size = 2048u,                                                                         \
      .shadow_distance = 100.0f,                                                                    \
      .light_shadows = 32u,                                                                         \
@@ -1323,6 +1329,44 @@ typedef enum tb_mesh_shape
  */
 TB_API tb_mesh *tb_mesh_create(tb_renderer *renderer, const tb_mesh_vertex *vertices,
                                size_t vertex_count, const uint32_t *indices, size_t index_count);
+
+/** @brief The most levels of detail a mesh has, the full mesh among them. */
+#define TB_MESH_MAX_LEVELS 8u
+
+/** @brief A level of detail of a mesh: triangles between the mesh's vertices, and how much
+ * they leave out. */
+typedef struct tb_mesh_level
+{
+    const uint32_t *indices; /**< Three to a triangle, counter-clockwise seen from its front. */
+    size_t index_count;      /**< A multiple of 3, more than 0. */
+    /** How far what it shows is from the full mesh, in the mesh's space: how far the surface
+     * moved, the texture slid on it, or the light on it is wrong. 0 for the full mesh. */
+    float error;
+} tb_mesh_level;
+
+/**
+ * @brief Make a mesh with levels of detail: far away, the renderer draws the coarsest whose
+ * error is too small to see (tb_renderer_quality::mesh_error). tb_mesh_levels_make() makes
+ * levels of a mesh.
+ * @param renderer Required.
+ * @param vertices Required; `vertex_count` of them, for every level; copied.
+ * @param vertex_count How many vertices; more than 0.
+ * @param levels Required; `level_count` of them, the full mesh first, then each with an error
+ * no less than the one before; copied, their indices too.
+ * @param level_count From 1 to #TB_MESH_MAX_LEVELS.
+ * @return The mesh, the caller's to destroy with tb_mesh_destroy(); never NULL.
+ * @par Errors Running out of memory ends the process.
+ */
+TB_API tb_mesh *tb_mesh_create_levels(tb_renderer *renderer, const tb_mesh_vertex *vertices,
+                                      size_t vertex_count, const tb_mesh_level *levels,
+                                      size_t level_count);
+
+/**
+ * @brief How many levels of detail a mesh has.
+ * @param mesh Required.
+ * @return 1 for the full mesh alone, or more.
+ */
+TB_API size_t tb_mesh_level_count(const tb_mesh *mesh);
 
 /**
  * @brief Make a mesh of a shape.
