@@ -70,3 +70,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0053](0053-a-software-renderer-in-c.md) | A software renderer on every platform, whose shaders are the engine's, written as portable C and built in; four lanes at once, on every core; portability before speed |
 | [0054](0054-demo-assets-in-the-repository.md) | The assets a demo uses are committed, with their licenses and sources, at the size the demo needs; nothing is fetched to run one |
 | [0055](0055-one-executable.md) | A program ships as one statically linked executable that carries its files; platform libraries are loaded while it runs, and a game's NVIDIA libraries lie beside it on Windows |
+| [0056](0056-projects-in-c.md) | `badger` creates, builds, runs, tests and packages projects, in C by default, over CMake; `build` and `package` are two commands; sources are found under `src/` |
