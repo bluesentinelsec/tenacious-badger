@@ -15,6 +15,7 @@
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/memory.h"
+#include "badger/message_box.h"
 #include "badger/process.h"
 #include "badger/str.h"
 #include "badger/version.h"
@@ -42,10 +43,42 @@ typedef struct tb_host_play_cli
     bool no_audio;
     bool software;
     bool selftest;
+    bool discarded; /* nothing reads what it writes, as of a game started from a desktop */
+    char *kept_log; /* the file that keeps it then; NULL for none */
+    char *failure;  /* why the run ended, the last said */
 } tb_host_play_cli;
 
+/* Keep what a failure said, to be told once the window is gone. */
+static void tb_host_play_on_failed(const char *message, void *user)
+{
+    tb_host_play_cli *const cli = (tb_host_play_cli *)user;
+
+    tb_str_free(NULL, cli->failure);
+    cli->failure = tb_fmt_string(NULL, "%s", message);
+}
+
+/* Show a player who started the game from a desktop why it ended. */
+static void tb_host_play_tell(const tb_host_play_cli *cli)
+{
+    const tb_host_game *const game = cli->game;
+    const bool tested = cli->frames > 0 || cli->navigation != NULL || cli->selftest;
+
+    if (cli->failure == NULL || !cli->discarded || tested || game->no_message_box)
+    {
+        return;
+    }
+    char *const message = tb_fmt_string(NULL, "%s%s%s", cli->failure,
+                                        cli->kept_log != NULL ? "\n\nMore is written in " : "",
+                                        cli->kept_log != NULL ? cli->kept_log : "");
+    const tb_message_box_desc desc = {.kind = TB_MESSAGE_BOX_ERROR,
+                                      .title = game->title != NULL ? game->title : game->name,
+                                      .message = message};
+    (void)tb_message_box_show(&desc, NULL);
+    tb_str_free(NULL, message);
+}
+
 /* Run the game, or check that it is whole. */
-static int tb_host_play_run(const tb_host_play_cli *cli)
+static int tb_host_play_run(tb_host_play_cli *cli)
 {
     const tb_host_game *const game = cli->game;
     const char *const title = game->title != NULL ? game->title : game->name;
@@ -92,7 +125,9 @@ static int tb_host_play_run(const tb_host_play_cli *cli)
                                          .software = cli->software,
                                          .audio = !cli->no_audio,
                                          .trace = cli->navigation != NULL,
-                                         .launch = {.ui_scale = 1.0f}};
+                                         .launch = {.ui_scale = 1.0f},
+                                         .failed = tb_host_play_on_failed,
+                                         .failed_user = cli};
         status = cli->selftest ? tb_host_check_content(&options) : tb_host_run(&options);
     }
     tb_str_free(NULL, player_path);
@@ -102,12 +137,14 @@ static int tb_host_play_run(const tb_host_play_cli *cli)
 
 /* Keep what a game started from a desktop writes, whose output goes nowhere:
  * in log.txt beside the player's settings file. */
-static void tb_host_play_keep_log(const tb_host_game *game, const char *version)
+static void tb_host_play_keep_log(tb_host_play_cli *cli, const char *version)
 {
+    const tb_host_game *const game = cli->game;
     char *path = NULL;
 
-    if (!tb_process_is_discarded(TB_PROCESS_OUTPUT) || !tb_process_is_discarded(TB_PROCESS_ERROR) ||
-        tb_settings_player_file_path(game->name, NULL, &path) != TB_FS_OK)
+    cli->discarded =
+        tb_process_is_discarded(TB_PROCESS_OUTPUT) && tb_process_is_discarded(TB_PROCESS_ERROR);
+    if (!cli->discarded || tb_settings_player_file_path(game->name, NULL, &path) != TB_FS_OK)
     {
         return;
     }
@@ -120,8 +157,12 @@ static void tb_host_play_keep_log(const tb_host_game *game, const char *version)
         if (tb_process_write_output_to(log))
         {
             (void)tb_fmt_print("%s %s\n", game->name, version);
+            cli->kept_log = log;
         }
-        tb_str_free(NULL, log);
+        else
+        {
+            tb_str_free(NULL, log);
+        }
         tb_str_free(NULL, directory);
     }
     tb_str_free(NULL, path);
@@ -199,7 +240,7 @@ static int tb_host_play_read(tb_host_play_cli *cli, size_t count, const char *co
     }
     if (cli->log_file == NULL)
     {
-        tb_host_play_keep_log(game, command.version);
+        tb_host_play_keep_log(cli, command.version);
     }
     return tb_host_play_run(cli);
 }
@@ -211,6 +252,9 @@ int tb_host_play_command(const tb_host_game *game, size_t count, const char *con
 
     cli->game = game;
     status = tb_host_play_read(cli, count, arguments);
+    tb_host_play_tell(cli);
+    tb_str_free(NULL, cli->failure);
+    tb_str_free(NULL, cli->kept_log);
     tb_free(cli);
     return status;
 }

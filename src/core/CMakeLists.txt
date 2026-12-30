@@ -86,6 +86,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/runtime.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/set.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/shutdown.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/message_box.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/size.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sort.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/str.c"

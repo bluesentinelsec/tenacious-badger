@@ -693,10 +693,18 @@ static bool tb_app_check(tb_app *app)
     return true;
 }
 
-/* Close what was opened, as far as it got, and release the application. */
+/* Close what was opened, as far as it got, release the application, and tell its user of
+ * the failure that ended it: not before, since a window may fill the screen until then. */
 static void tb_app_release(tb_app *app)
 {
     const tb_allocator allocator = app->allocator;
+    const tb_app_front_functions *const driver = app->profile.driver;
+    const tb_app_report failure = app->report;
+    const char *const name = app->desc->name;
+    /* A run of so many frames is a test's, with nobody to close a box. */
+    const bool tells = app->failed && driver != NULL && driver->tell != NULL &&
+                       app->desc->callbacks.report == NULL && !app->desc->no_message_box &&
+                       app->desc->frames == 0;
 
     if (app->opened)
     {
@@ -707,6 +715,10 @@ static void tb_app_release(tb_app *app)
     tb_allocator_free(&allocator, app->riders, app->rider_capacity * sizeof(*app->riders),
                       TB_ALIGN_OF(tb_app_rider));
     TB_ALLOCATOR_DELETE(&allocator, tb_app, app);
+    if (tells)
+    {
+        (void)driver->tell(name, failure.message);
+    }
 }
 
 tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_report *report)

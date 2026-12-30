@@ -218,7 +218,9 @@ A failure is a result, a message and the exit status it stands for
 `tb_app_close()` and `tb_app_run()`; given to the application's `report`
 callback as it happens; and, without that callback, written to standard
 error as `<name>: error: <message>`, or `<name>: warning: <message>` for
-one the run goes on from. `tb_app_result_name()` names a
+one the run goes on from. Where nothing reads that, as of a program started
+from a desktop, a window's failure is also shown in
+[the system's message box](platforms.md#a-message-box). `tb_app_result_name()` names a
 result, and `tb_app_last_report()` gives the last one.
 
 | Result | When | The run |
@@ -354,6 +356,7 @@ application's. Each is turned off, or replaced, by a field of
 | The system's clipboard, for the GUI's cut, copy and paste | window | `no_clipboard` | `tb_gui_clipboard()` |
 | A request to stop (Ctrl+C, a service manager, a console closed, a session ending) is followed: a window is asked to close, through `closing`; a terminal's and a frontless program's run ends | all | `no_shutdown` | [`tb_shutdown_requested()`](platforms.md#being-asked-to-stop) |
 | A job scheduler: made with a window, and at the first `tb_app_jobs()` otherwise; it feeds the sound's music | all | `no_jobs`; `jobs`, a scheduler of the application's | `tb_app_jobs()` |
+| A failure that ends the run is shown in a message box, where nothing reads standard output or error | window | `no_message_box`; the `report` callback | `tb_message_box_tell_failure()` |
 | Posting: a function called on the application's thread at its next step, from any thread | all | | `tb_app_post()`, `tb_app_wake()` |
 | A tick: the simulation's fixed step for a window, a timer for the others | all | no `tick` callback | `tb_game_time` |
 | The [graphics preset](settings.md#graphics) for the device's GPU, for a game that asks: off by default, since it holds a rate below the display's | window | `device_preset`, which asks for it; the player's settings | `tb_graphics_preset_current()` |

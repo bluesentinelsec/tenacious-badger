@@ -1130,6 +1130,27 @@ environment, empty input and a time limit. On Windows they also split every
 command line back with `CommandLineToArgvW`; on Linux and macOS they check
 a signal's exit code and that no descriptor leaks.
 
+## A message box
+
+Public declaration: `include/badger/message_box.h`. `tb_message_box_show` shows a
+message in the system's own box with one button and waits for its user, with no window
+system, window or renderer: what a game can still do when it could not start.
+`tb_message_box_tell_failure`, its productivity layer, shows a failure only where
+standard output and error are both discarded, as those of a program started from a
+desktop are, and so holds up no script, service or test.
+
+| Platform | Source |
+| --- | --- |
+| Windows | `MessageBoxW`, from `user32.dll` loaded when a box is shown; unavailable to a service, whose window station has no screen |
+| macOS | `CFUserNotificationDisplayAlert`, from CoreFoundation loaded when a box is shown, which needs neither an application object nor the main thread |
+| Linux | The desktop's dialog program, given the message as an argument with no shell between: `kdialog` first on KDE, else `zenity`, then the other; unavailable with neither, or with no `WAYLAND_DISPLAY` or `DISPLAY` |
+| Other | "not implemented": standard C has only its streams |
+
+The application runner shows one once everything is closed, when a failure ended a
+window's run (`tb_app_desc::no_message_box` turns it off), and so does
+`tb_host_play()` for a game (`tb_host_game::no_message_box`), naming the `log.txt`
+that holds the rest.
+
 ## The environment
 
 Public declaration: `include/badger/environment.h`. A program reads, sets,
