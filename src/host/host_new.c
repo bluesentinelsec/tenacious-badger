@@ -673,7 +673,7 @@ static void tb_new_dry_run(tb_new_run *run)
     }
     if (tb_new_on_github(run))
     {
-        (void)tb_command_print(run->call, "and make a %s repository of it on GitHub.\n",
+        (void)tb_command_print(run->call, "Then make a %s repository of it on GitHub.\n",
                                tb_project_plan_get(run->plan, TB_PROJECT_FIELD_GITHUB));
     }
     tb_new_say_repository(run, repository, message);
