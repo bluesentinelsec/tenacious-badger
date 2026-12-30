@@ -156,6 +156,25 @@ bool tb_build_find_toolchain(tb_build_session *session)
     return tb_build_host_find_compiler(session) && tb_build_find_cmake(session);
 }
 
+bool tb_build_misses_headers(const tb_build_session *session, const char *directory)
+{
+    static const tb_fs_location untracked[] = {TB_FS_USER_CACHE, TB_FS_USER_CONFIG, TB_FS_TEMP};
+    const char *const generator = session->toolchain.generator;
+    bool misses = false;
+
+    if (generator == NULL || !tb_str_starts_with(generator, "Visual Studio"))
+    {
+        return false;
+    }
+    for (size_t index = 0; index < sizeof(untracked) / sizeof(untracked[0]); index++)
+    {
+        char *const location = tb_build_location(untracked[index]);
+        misses = misses || (location != NULL && tb_build_is_within(directory, location));
+        tb_free(location);
+    }
+    return misses;
+}
+
 void tb_build_generator_arguments(const tb_build_session *session, tb_build_strings *arguments)
 {
     const tb_build_toolchain *toolchain = &session->toolchain;

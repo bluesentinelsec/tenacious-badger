@@ -153,16 +153,9 @@ static char *tb_build_cache_root(void)
     {
         return tb_str_dup(NULL, named);
     }
-    size_t required = 0;
-    (void)tb_fs_get_location(TB_FS_USER_CACHE, NULL, 0, &required);
-    if (required == 0)
+    char *base = tb_build_location(TB_FS_USER_CACHE);
+    if (base == NULL)
     {
-        return NULL;
-    }
-    char *base = (char *)tb_malloc(required + 1);
-    if (tb_fs_get_location(TB_FS_USER_CACHE, base, required + 1, &required) != TB_FS_OK)
-    {
-        tb_free(base);
         return NULL;
     }
     char *root = tb_build_join(base, "badger");
@@ -336,16 +329,19 @@ static bool tb_build_runtime_into(tb_build_session *session, const char *entry)
     }
     tb_build_strings_push_owned(&configure, features);
     char *parallel = tb_build_parallel();
-    const char *const compile[] = {"--build",    build,   "--config", session->configuration,
-                                   "--parallel", parallel};
+    const char *const compile[] = {"--build",    build,    "--config",     session->configuration,
+                                   "--parallel", parallel, "--clean-first"};
+    /* The last argument only where it is needed: it compiles all of the runtime again. */
+    const size_t compile_count = sizeof(compile) / sizeof(char *) -
+                                 (tb_build_misses_headers(session, session->source) ? 0u : 1u);
     const char *const install[] = {"--install", build,       "--config", session->configuration,
                                    "--prefix",  session->sdk};
     const char *cmake = session->toolchain.cmake;
     bool built =
         tb_build_run_program(session, "configuring the runtime", cmake,
                              (const char *const *)configure.items, configure.count, NULL) &&
-        tb_build_run_program(session, "building the runtime", cmake, compile,
-                             sizeof(compile) / sizeof(char *), NULL) &&
+        tb_build_run_program(session, "building the runtime", cmake, compile, compile_count,
+                             NULL) &&
         tb_build_run_program(session, "installing the runtime", cmake, install,
                              sizeof(install) / sizeof(char *), NULL);
     tb_str_free(NULL, parallel);

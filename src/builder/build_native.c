@@ -197,11 +197,13 @@ static bool tb_build_compile(tb_build_native *native)
 {
     tb_build_session *const session = &native->session;
     char *const parallel = tb_build_parallel();
-    const char *const arguments[] = {"--build",    native->tree, "--config", session->configuration,
-                                     "--parallel", parallel};
+    const char *const arguments[] = {
+        "--build",    native->tree, "--config",     session->configuration,
+        "--parallel", parallel,     "--clean-first"};
+    const size_t count = sizeof(arguments) / sizeof(arguments[0]) -
+                         (tb_build_misses_headers(session, session->directory) ? 0u : 1u);
     const bool built =
-        tb_build_run_program(session, "building", session->toolchain.cmake, arguments,
-                             sizeof(arguments) / sizeof(arguments[0]), NULL);
+        tb_build_run_program(session, "building", session->toolchain.cmake, arguments, count, NULL);
     tb_str_free(NULL, parallel);
     return built;
 }

@@ -87,21 +87,57 @@ char *tb_build_join(const char *first, const char *second)
     return joined;
 }
 
-char *tb_build_executable_directory(void)
+char *tb_build_location(tb_fs_location location)
 {
     size_t required = 0;
-    (void)tb_fs_get_location(TB_FS_EXECUTABLE, NULL, 0, &required);
+    (void)tb_fs_get_location(location, NULL, 0, &required);
     if (required == 0)
     {
         return NULL;
     }
     char *path = (char *)tb_malloc(required + 1);
-    if (tb_fs_get_location(TB_FS_EXECUTABLE, path, required + 1, &required) != TB_FS_OK)
+    if (tb_fs_get_location(location, path, required + 1, &required) != TB_FS_OK)
     {
         tb_free(path);
         return NULL;
     }
     return path;
+}
+
+char *tb_build_executable_directory(void)
+{
+    return tb_build_location(TB_FS_EXECUTABLE);
+}
+
+/* A character of a path as Windows compares it, of those a name in ASCII has. */
+static char tb_build_path_character(char character)
+{
+    if (character == '\\')
+    {
+        return '/';
+    }
+    return character >= 'A' && character <= 'Z' ? (char)(character - 'A' + 'a') : character;
+}
+
+bool tb_build_is_within(const char *directory, const char *parent)
+{
+    size_t length = tb_str_length(parent);
+    while (length > 0 && tb_build_path_character(parent[length - 1]) == '/')
+    {
+        length--;
+    }
+    if (length == 0 || tb_str_length(directory) < length)
+    {
+        return false;
+    }
+    for (size_t index = 0; index < length; index++)
+    {
+        if (tb_build_path_character(directory[index]) != tb_build_path_character(parent[index]))
+        {
+            return false;
+        }
+    }
+    return directory[length] == '\0' || tb_build_path_character(directory[length]) == '/';
 }
 
 bool tb_build_is_file(const char *path)
