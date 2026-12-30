@@ -15,10 +15,12 @@
 #include "badger/test.h"
 #include "badger/text.h"
 
+#include <string>
 #include <type_traits>
 
 TB_STATIC_ASSERT(TB_ALIGN_OF(double) == alignof(double), "an alignment is C++'s own");
-static_assert(std::is_same<decltype(TB_WIDGET_NONE), tb_widget>::value, "a literal has its type");
+TB_STATIC_ASSERT((std::is_same<decltype(TB_WIDGET_NONE), tb_widget>::value),
+                 "a literal has its type");
 
 TB_TEST(cpp, a_macro_that_makes_a_value_makes_one)
 {
@@ -40,6 +42,19 @@ struct particle
     double x;
     int age;
 };
+
+/* A string long enough that it has memory of its own, given back with it. */
+static std::string named(const char *name)
+{
+    return std::string(64, '.') + name;
+}
+
+TB_TEST(cpp, a_string_that_lasts_as_long_as_its_check_is_checked)
+{
+    TB_TEST_EXPECT_STRING(named("badger").c_str(), ==, named("badger").c_str());
+    TB_TEST_EXPECT_STRING(named("badger").c_str(), <, named("otter").c_str());
+    TB_TEST_REQUIRE_STRING(named("badger").c_str(), !=, named("otter").c_str());
+}
 
 TB_TEST(cpp, memory_comes_as_the_type_it_is_asked_for)
 {

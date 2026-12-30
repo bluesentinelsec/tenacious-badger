@@ -365,6 +365,9 @@ const tb_app_desc desc = {.name = "Hello", .version = "0.1.0"};
 - **GCC's `-Wextra` warns of members left out** of a description, in C++ alone. They are zero, as
   they are in C, and every zero has a meaning; `-Wno-missing-field-initializers` says so.
 
+`badger new --language cpp` makes a project in C++ that does all of this
+([in C++](projects.md#in-c)).
+
 Every test run compiles a source that includes every public header and uses every starting
 value, as C++, with each platform's compiler and its warnings as errors.
 

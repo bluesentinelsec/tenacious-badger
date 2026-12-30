@@ -1074,6 +1074,18 @@ if(TARGET badger_studio)
         set_tests_properties(studio.a_project_in_c_is_built_run_and_tested PROPERTIES
             ENVIRONMENT "LDFLAGS=--coverage")
     endif()
+    # The same in C++: a tool and a game, packaged too.
+    add_test(NAME studio.a_project_in_cpp_is_built_tested_and_packaged
+        COMMAND Python3::Interpreter
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_cpp_project_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_cpp_project")
+    set_tests_properties(studio.a_project_in_cpp_is_built_tested_and_packaged
+        PROPERTIES TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        set_tests_properties(studio.a_project_in_cpp_is_built_tested_and_packaged PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
     # One packaged: what its archive holds, and what stops it.
     add_test(NAME studio.a_project_in_c_is_packaged
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_package_test.py"

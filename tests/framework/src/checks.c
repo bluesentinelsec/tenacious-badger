@@ -136,11 +136,13 @@ int tb_test_compare_strings(const char *left, const char *right)
     return 0;
 }
 
-void tb_test_check_string(const tb_test_site *site, bool passed, const char *left,
+void tb_test_check_string(const tb_test_site *site, int passing, const char *left,
                           const char *right, const char *left_text, const char *comparison_text,
                           const char *right_text)
 {
-    if (!tb_test_failure_begin(site, passed))
+    const int order = tb_test_compare_strings(left, right) + 1;
+
+    if (!tb_test_failure_begin(site, ((passing >> order) & 1) != 0))
     {
         return;
     }

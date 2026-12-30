@@ -259,7 +259,8 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
                                         "application\n"));
     TB_TEST_EXPECT(
         said(&result.output, "    \xe2\x97\x8f c              built by your C compiler\n"));
-    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b cpp            C++    later\n"));
+    TB_TEST_EXPECT(
+        said(&result.output, "    \xe2\x97\x8b cpp            C++, built by your C++ compiler\n"));
     TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b library        Ruby code other projects "
                                         "require    later\n"));
     TB_TEST_EXPECT(said(&result.output, "\n  0.1.0 \xe2\x80\xba "));

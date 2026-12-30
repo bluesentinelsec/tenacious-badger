@@ -65,7 +65,9 @@ static bool tb_build_check_kind(const tb_build_session *session, const char *typ
 {
     const bool tool = tb_str_equal(type, "tool");
 
-    if (!tb_str_equal(language, session->native ? "c" : "ruby"))
+    const bool compiled = tb_str_equal(language, "c") || tb_str_equal(language, "cpp");
+
+    if (session->native ? !compiled : !tb_str_equal(language, "ruby"))
     {
         tb_build_error(session,
                        "project.json:1:1: error: %s a project whose language is \"%s\" is not "
@@ -78,7 +80,7 @@ static bool tb_build_check_kind(const tb_build_session *session, const char *typ
         tb_build_error(
             session, "project.json:1:1: error: a project of type \"%s\" is not %s [tool-type]\n",
             type,
-            session->native ? "an app or a tool, which are all that badger builds in C"
+            session->native ? "an app or a tool, which are all that badger builds yet"
                             : "a tool, which is all badger build ships in Ruby yet: set \"type\": "
                               "\"tool\"");
         return false;
@@ -95,6 +97,7 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
     {
         return false;
     }
+    project->cpp = tb_str_equal(tb_project_language(loaded), "cpp");
     project->name = tb_build_manifest_string(root, "name");
     project->binary = tb_build_manifest_string(root, "binary");
     project->version = tb_build_manifest_string(root, "project_version");

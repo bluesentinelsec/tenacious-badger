@@ -344,6 +344,54 @@ static const tb_project_file tb_project_c_tool_files[] = {
     TB_PROJECT_WORKFLOW,
 };
 
+/* The same two in C++. */
+static const tb_project_file tb_project_cpp_app_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    {.name = "README.md", .template_path = "app/README.md.in"},
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.cpp", .template_path = "cpp/app/src/main.cpp"},
+    {.name = "src/game.h",
+     .template_path = "cpp/app/src/game.h",
+     .bare_path = "cpp/app/bare/game.h"},
+    {.name = "src/game.cpp",
+     .template_path = "cpp/app/src/game.cpp",
+     .bare_path = "cpp/app/bare/game.cpp"},
+    {.name = "src/player/player.h",
+     .example = true,
+     .template_path = "cpp/app/src/player/player.h"},
+    {.name = "src/player/player.cpp",
+     .example = true,
+     .template_path = "cpp/app/src/player/player.cpp"},
+    {.name = "src/player/player_test.cpp",
+     .example = true,
+     .template_path = "cpp/app/src/player/player_test.cpp"},
+    {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
+    TB_PROJECT_WORKFLOW,
+};
+
+static const tb_project_file tb_project_cpp_tool_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    {.name = "README.md", .template_path = "tool/README.md.in"},
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    {.name = "src/main.cpp",
+     .template_path = "cpp/tool/src/main.cpp",
+     .bare_path = "cpp/tool/bare/main.cpp"},
+    {.name = "src/greeting/greeting.h",
+     .example = true,
+     .template_path = "cpp/tool/src/greeting/greeting.h"},
+    {.name = "src/greeting/greeting.cpp",
+     .example = true,
+     .template_path = "cpp/tool/src/greeting/greeting.cpp"},
+    {.name = "src/greeting/greeting_test.cpp",
+     .example = true,
+     .template_path = "cpp/tool/src/greeting/greeting_test.cpp"},
+    TB_PROJECT_WORKFLOW,
+};
+
 const tb_project_kind tb_project_kinds[] = {
     {.type = "app",
      .language = "c",
@@ -358,6 +406,19 @@ const tb_project_kind tb_project_kinds[] = {
      .feature = "console",
      .files = tb_project_c_tool_files,
      .file_count = TB_PROJECT_COUNT_OF(tb_project_c_tool_files)},
+    {.type = "app",
+     .language = "cpp",
+     .name = "My Game",
+     .description = "A game made with badger.",
+     .files = tb_project_cpp_app_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_app_files)},
+    {.type = "tool",
+     .language = "cpp",
+     .name = "My Tool",
+     .description = "A command-line tool made with badger.",
+     .feature = "console",
+     .files = tb_project_cpp_tool_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_tool_files)},
     {.type = "tool",
      .language = "ruby",
      .name = "My Tool",
@@ -415,7 +476,8 @@ static const tb_project_template *tb_project_file_template(const tb_project_plan
 
 /* The text of a template whose name ends in ".in", from malloc: a line that
  * begins with @EXAMPLE@ is of the examples, @NAME@ and its like are the plan's
- * values, and @BADGER_VERSION@ is the engine's own. */
+ * values, @LANGUAGE@ and its like say what its language is called, and
+ * @BADGER_VERSION@ is the engine's own. */
 static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *from)
 {
     static const struct
@@ -430,6 +492,18 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
         {"@LICENSE@", TB_PROJECT_FIELD_LICENSE},
     };
     static const char example[] = "@EXAMPLE@";
+    const bool cpp = tb_str_equal(tb_project_plan_kind(plan)->language, "cpp");
+    const struct
+    {
+        const char *word;
+        const char *value;
+    } said[] = {
+        {"@LANGUAGE@", cpp ? "C++" : "C"},
+        /* CMake's names; what badger_project() writes for the program is in C. */
+        {"@LANGUAGES@", cpp ? "C CXX" : "C"},
+        {"@EXTENSION@", cpp ? "cpp" : "c"},
+        {"@BADGER_VERSION@", TB_VERSION_RELEASE},
+    };
     const char *const text = (const char *)from->bytes;
     tb_text_builder filled = {0};
     size_t at = 0;
@@ -453,8 +527,11 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
             &filled, tb_text_from_cstr(words[index].word),
             tb_text_from_cstr(tb_project_plan_get(plan, words[index].field)), TB_TEXT_ALL);
     }
-    (void)tb_text_builder_replace(&filled, TB_TEXT("@BADGER_VERSION@"), TB_TEXT(TB_VERSION_RELEASE),
-                                  TB_TEXT_ALL);
+    for (size_t index = 0; index < TB_PROJECT_COUNT_OF(said); index++)
+    {
+        (void)tb_text_builder_replace(&filled, tb_text_from_cstr(said[index].word),
+                                      tb_text_from_cstr(said[index].value), TB_TEXT_ALL);
+    }
     return tb_text_builder_finish_cstr(&filled, NULL);
 }
 

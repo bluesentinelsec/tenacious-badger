@@ -2,8 +2,8 @@
 
 @DESCRIPTION@
 
-It is written in C with badger, and needs CMake, a C compiler and an installed badger to
-build.
+It is written in @LANGUAGE@ with badger, and needs CMake, a @LANGUAGE@ compiler and an
+installed badger to build.
 
 ## Build it, run it and test it
 
@@ -33,11 +33,11 @@ ctest --test-dir out/build -C Debug
 
 - `project.json`: the name, the version and what else is said of the project.
   `badger_project.h` gives them to the code.
-- `src/main.c`: where the program starts. It is thin, and tests are built without it.
-- `src/game.c`: the game: what happens as it starts, at each step of its time, and in
+- `src/main.@EXTENSION@`: where the program starts. It is thin, and tests are built without it.
+- `src/game.@EXTENSION@`: the game: what happens as it starts, at each step of its time, and in
   each frame. For an application that is no game, have it use `tb_app_profile_desktop()`.
 @EXAMPLE@- `src/player/`: a part of the game in a directory of its own, with its test beside it.
-- `src/**/*_test.c`: tests, beside what they test. They never ship.
+- `src/**/*_test.@EXTENSION@`: tests, beside what they test. They never ship.
 - `data/`: art, sound and whatever else the program reads. It ships inside the program,
   which reads it by the names it has here, such as `data/player.png`.
 - `out/` and `.badger/`: what is built. They are not committed.

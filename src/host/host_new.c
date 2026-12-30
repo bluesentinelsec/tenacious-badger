@@ -72,8 +72,8 @@ static const tb_new_choice tb_new_types[] = {
 /* The languages of decision 0056. */
 static const tb_new_choice tb_new_languages[] = {
     {"c", "built by your C compiler", false},
+    {"cpp", "C++, built by your C++ compiler", false},
     {"ruby", "for a tool", false},
-    {"cpp", "C++", true},
 };
 
 /* The licenses a new project usually takes. Any other SPDX expression is
@@ -711,7 +711,7 @@ static void tb_new_next_steps(tb_new_run *run)
         tb_new_print_argument(run, tb_str_starts_with(directory, "./") ? directory + 2 : directory);
         (void)tb_command_print(run->call, "\n");
     }
-    if (tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_LANGUAGE), "c"))
+    if (!tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_LANGUAGE), "ruby"))
     {
         const bool tool =
             tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE), "tool");
@@ -975,7 +975,7 @@ int tb_host_command_new(const tb_command_call *call)
          .text = &flags.values[TB_PROJECT_FIELD_TYPE]},
         {.long_name = "language",
          .name = "LANGUAGE",
-         .help = "What it is written in: c, or ruby for a tool (cpp comes later). Default: c.",
+         .help = "What it is written in: c or cpp, or ruby for a tool. Default: c.",
          .text = &flags.values[TB_PROJECT_FIELD_LANGUAGE]},
         {.long_name = "version",
          .name = "SEMVER",
@@ -1066,6 +1066,7 @@ int tb_host_command_new(const tb_command_call *call)
                   "  badger new\n"
                   "  badger new --name \"Weather Report\"\n"
                   "  badger new --name \"Weather Report\" --type tool --yes\n"
+                  "  badger new --language cpp\n"
                   "  badger new --type tool --language ruby\n"
                   "  badger new --name \"Star Road\" --github --ci github\n"
                   "  badger init --directory .\n\n",

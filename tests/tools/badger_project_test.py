@@ -166,11 +166,9 @@ for arguments, status_wanted, said in [
     expect(status == status_wanted and said in err, ' '.join(arguments), status, out, err)
 manifest = moved / 'project.json'
 whole = json.loads(manifest.read_text(encoding='utf-8'))
-for change, said in [({'language': 'cpp'}, 'language is "cpp" is not implemented'),
-                     ({'type': 'library'}, 'of type "library" is not an app or a tool')]:
-    manifest.write_text(json.dumps({**whole, **change}), encoding='utf-8')
-    status, out, err = run(moved, 'build')
-    expect(status == 1 and said in err, said, out, err)
+manifest.write_text(json.dumps({**whole, 'type': 'library'}), encoding='utf-8')
+status, out, err = run(moved, 'build')
+expect(status == 1 and 'of type "library" is not an app or a tool' in err, 'a library', out, err)
 manifest.write_text(json.dumps(whole), encoding='utf-8')
 
 # A project whose CMakeLists.txt builds something else says so.

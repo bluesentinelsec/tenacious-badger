@@ -22,8 +22,7 @@ bool tb_host_project_directory(const tb_command_call *call, char *directory, siz
     return true;
 }
 
-/* Whether a directory has a project in C or, with `ruby`, one in Ruby. A
- * language to come is taken for C's, whose build says that it is not implemented. */
+/* Whether a directory has a project that is compiled or, with `ruby`, one in Ruby. */
 static bool tb_host_project_is(const char *directory, bool ruby)
 {
     tb_data_registry *const registry = tb_data_registry_create(NULL);
