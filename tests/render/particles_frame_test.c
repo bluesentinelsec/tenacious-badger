@@ -1,7 +1,7 @@
-/* Particles as they are seen, on every backend there is and the software renderer: they
- * cover what is behind them or add to it, the farthest first; they fade where they meet a
- * surface; fog lies before them; their picture's frames play; what flies is drawn out; and
- * lamps light them, but where something is in the way. */
+/* Particles as they are seen, on every backend: they cover what is behind them or add to
+ * it, the farthest first; they fade where they meet a surface; fog lies before them;
+ * their picture's frames play; what flies is drawn out; and lamps light them, but where
+ * something is in the way. */
 #include "badger/fog.h"
 #include "badger/light.h"
 #include "badger/material.h"
@@ -20,8 +20,6 @@
 #define AWAY 5.0f
 /* What a level may be off by, of 255: a rounding, and as much of a blend. */
 #define NEAR 3
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -76,13 +74,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.particles", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_D3D12 ||
-                                                   tb_test_backend == TB_RHI_BACKEND_D3D11
-                                               ? TB_RHI_ADAPTER_SOFTWARE
-                                               : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -412,164 +405,120 @@ static void a_part_of_them_is_drawn_case(void)
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, a_part_of_them_is_drawn_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_part_of_them_is_drawn_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_part_of_them_is_drawn_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_cover_and_add_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    they_cover_and_add_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, they_cover_and_add_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, they_play_and_streak_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    they_play_and_streak_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, they_play_and_streak_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_lamp_lights_them_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_lamp_lights_them_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_lamp_lights_them_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_lamp_lights_them_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_lamp_lights_them_case);
 }
 
 TB_TEST(particles_frame, a_lamp_lights_them_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_lamp_lights_them_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_lamp_lights_them_case);
 }

@@ -1,6 +1,6 @@
-/* Skies on D3D12, on WARP, where Windows builds it: looking up shows the
- * zenith, down the ground, toward the sun the sun; the sky stays behind
- * what the scene drew; and a cube map shows the face a direction reaches. */
+/* Skies, on every backend: looking up shows the zenith, down the ground, toward the sun
+ * the sun; the sky stays behind what the scene drew; and a cube map shows the face a
+ * direction reaches. */
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/hdr.h"
@@ -20,19 +20,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 typedef struct screen
 {
@@ -77,7 +64,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -213,29 +200,32 @@ static void a_procedural_sky_shows_zenith_ground_and_sun_case(void)
 
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_procedural_sky_shows_zenith_ground_and_sun_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_procedural_sky_shows_zenith_ground_and_sun_case);
 }
 
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_procedural_sky_shows_zenith_ground_and_sun_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_procedural_sky_shows_zenith_ground_and_sun_case);
 }
 
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_procedural_sky_shows_zenith_ground_and_sun_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_procedural_sky_shows_zenith_ground_and_sun_case);
+}
+
+TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_procedural_sky_shows_zenith_ground_and_sun_case);
+}
+
+TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_procedural_sky_shows_zenith_ground_and_sun_case);
 }
 
 TB_TEST(sky_frame, a_procedural_sky_shows_zenith_ground_and_sun_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_procedural_sky_shows_zenith_ground_and_sun_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_procedural_sky_shows_zenith_ground_and_sun_case);
 }
 
 /* A cube map of six plain faces: each direction shows its face, Direct3D's
@@ -292,29 +282,32 @@ static void a_cube_map_sky_shows_each_face_where_it_should_case(void)
 
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_sky_shows_each_face_where_it_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_cube_map_sky_shows_each_face_where_it_should_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_sky_shows_each_face_where_it_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_cube_map_sky_shows_each_face_where_it_should_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_sky_shows_each_face_where_it_should_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_cube_map_sky_shows_each_face_where_it_should_case);
+}
+
+TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_cube_map_sky_shows_each_face_where_it_should_case);
+}
+
+TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_cube_map_sky_shows_each_face_where_it_should_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_sky_shows_each_face_where_it_should_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_cube_map_sky_shows_each_face_where_it_should_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_cube_map_sky_shows_each_face_where_it_should_case);
 }
 
 /* The share of the light arriving at a surface that comes from the face, of a cube
@@ -401,29 +394,32 @@ static void a_cube_map_lights_a_surface_by_what_it_faces_case(void)
 
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_lights_a_surface_by_what_it_faces_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_cube_map_lights_a_surface_by_what_it_faces_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_lights_a_surface_by_what_it_faces_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_cube_map_lights_a_surface_by_what_it_faces_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_cube_map_lights_a_surface_by_what_it_faces_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_cube_map_lights_a_surface_by_what_it_faces_case);
+}
+
+TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_cube_map_lights_a_surface_by_what_it_faces_case);
+}
+
+TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_cube_map_lights_a_surface_by_what_it_faces_case);
 }
 
 TB_TEST(sky_frame, a_cube_map_lights_a_surface_by_what_it_faces_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_cube_map_lights_a_surface_by_what_it_faces_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_cube_map_lights_a_surface_by_what_it_faces_case);
 }
 
 /* Texels a side of the cube map a caller fills, and the bytes of a row and a face of
@@ -522,29 +518,32 @@ static void a_sky_drawn_again_lights_anew_once_set_case(void)
 
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_sky_drawn_again_lights_anew_once_set_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_sky_drawn_again_lights_anew_once_set_case);
 }
 
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_sky_drawn_again_lights_anew_once_set_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_sky_drawn_again_lights_anew_once_set_case);
 }
 
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_sky_drawn_again_lights_anew_once_set_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_sky_drawn_again_lights_anew_once_set_case);
+}
+
+TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_sky_drawn_again_lights_anew_once_set_case);
+}
+
+TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_sky_drawn_again_lights_anew_once_set_case);
 }
 
 TB_TEST(sky_frame, a_sky_drawn_again_lights_anew_once_set_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_sky_drawn_again_lights_anew_once_set_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_sky_drawn_again_lights_anew_once_set_case);
 }
 
 /* A scene lit by a cube map is lit the same on the device it is moved to, and on the
@@ -564,8 +563,7 @@ TB_TEST(sky_frame, a_cube_map_lights_the_same_after_a_switch_of_device)
     tb_mesh *cube = NULL;
     uint32_t before = 0;
 
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
+    golden_use(TB_RHI_BACKEND_D3D12);
     tb_vfs *const vfs = tb_vfs_create(NULL);
     open_screen(&opened);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(vfs, "", 0, TB_TEST_SHADER_DIRECTORY, 0), ==,
@@ -658,27 +656,30 @@ static void a_panorama_lights_past_white_case(void)
 
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_panorama_lights_past_white_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_panorama_lights_past_white_case);
 }
 
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_panorama_lights_past_white_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_panorama_lights_past_white_case);
 }
 
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_panorama_lights_past_white_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_panorama_lights_past_white_case);
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_panorama_lights_past_white_case);
+}
+
+TB_TEST(sky_frame, a_panorama_lights_past_white_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_panorama_lights_past_white_case);
 }
 
 TB_TEST(sky_frame, a_panorama_lights_past_white_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_panorama_lights_past_white_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_panorama_lights_past_white_case);
 }

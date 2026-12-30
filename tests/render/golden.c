@@ -158,6 +158,33 @@ void expect_golden(const char *name, const uint8_t *pixels, uint32_t width, uint
     }
 }
 
+static tb_rhi_backend golden_backend_in_use = TB_RHI_BACKEND_D3D12;
+
+void golden_use(tb_rhi_backend backend)
+{
+    golden_backend_in_use = backend;
+    golden_skip_without_backend(backend);
+}
+
+void golden_draw_on(tb_rhi_backend backend, void (*picture)(void))
+{
+    golden_use(backend);
+    picture();
+}
+
+tb_rhi_backend golden_backend(void)
+{
+    return golden_backend_in_use;
+}
+
+tb_rhi_adapter_preference golden_adapter(void)
+{
+    return golden_backend_in_use == TB_RHI_BACKEND_D3D12 ||
+                   golden_backend_in_use == TB_RHI_BACKEND_D3D11
+               ? TB_RHI_ADAPTER_SOFTWARE
+               : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
+}
+
 void golden_skip_without_backend(tb_rhi_backend backend)
 {
     if (!tb_rhi_backend_implemented(backend))

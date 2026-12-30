@@ -1,6 +1,5 @@
-/* The canvas on D3D12, on WARP, where Windows builds it: shapes, images and
- * sprites land on the pixels they should, layers in order, blended and
- * anti-aliased. */
+/* The canvas, on every backend: shapes, images and sprites land on the pixels they
+ * should, layers in order, blended and anti-aliased. */
 #include "badger/canvas.h"
 #include "badger/window.h"
 
@@ -8,19 +7,6 @@
 #include "tb_test.h"
 
 #include <stdlib.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(tb_rhi_backend backend)
-{
-    return backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                            : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 typedef struct screen
 {
@@ -48,7 +34,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = backend, .adapter = tb_test_adapter(backend), .validation = true};
+        .backend = backend, .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
@@ -154,7 +140,7 @@ static void shapes_images_and_sprites_land_where_they_should_case(void)
     tb_canvas_stats stats = {0};
     int smoothed = 0;
 
-    open_screen(&opened, tb_test_backend);
+    open_screen(&opened, golden_backend());
     tb_image_fill_checkerboard(checker_pixels, sizeof(checker_pixels), 4, 4, 1,
                                (tb_vec4){1, 1, 1, 1}, (tb_vec4){0, 0, 1, 1});
     checker = tb_image_create(opened.renderer,
@@ -244,27 +230,30 @@ static void shapes_images_and_sprites_land_where_they_should_case(void)
 
 TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    shapes_images_and_sprites_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, shapes_images_and_sprites_land_where_they_should_case);
 }
 
 TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    shapes_images_and_sprites_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, shapes_images_and_sprites_land_where_they_should_case);
 }
 
 TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    shapes_images_and_sprites_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, shapes_images_and_sprites_land_where_they_should_case);
+}
+
+TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, shapes_images_and_sprites_land_where_they_should_case);
+}
+
+TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, shapes_images_and_sprites_land_where_they_should_case);
 }
 
 TB_TEST(canvas_frame, shapes_images_and_sprites_land_where_they_should_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    shapes_images_and_sprites_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, shapes_images_and_sprites_land_where_they_should_case);
 }

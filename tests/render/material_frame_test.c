@@ -1,6 +1,5 @@
-/* Materials on D3D12, on WARP, where Windows builds it: a texture's texels
- * land where they should on a quad facing the camera, its mip chain
- * averages in linear light, and a normal map's up is up. */
+/* Materials, on every backend: a texture's texels land where they should on a quad facing
+ * the camera, its mip chain averages in linear light, and a normal map's up is up. */
 #include "badger/canvas.h"
 #include "badger/light.h"
 #include "badger/log.h"
@@ -16,19 +15,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(void)
-{
-    return tb_test_backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                                    : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 typedef struct screen
 {
@@ -88,7 +74,7 @@ static void open_screen(screen *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.device = (tb_rhi_device_options){
-        .backend = tb_test_backend, .adapter = tb_test_adapter(), .validation = true};
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -246,29 +232,32 @@ static void texels_land_where_they_should_case(void)
 
 TB_TEST(material_frame, texels_land_where_they_should_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    texels_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, texels_land_where_they_should_case);
 }
 
 TB_TEST(material_frame, texels_land_where_they_should_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    texels_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, texels_land_where_they_should_case);
 }
 
 TB_TEST(material_frame, texels_land_where_they_should_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    texels_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, texels_land_where_they_should_case);
+}
+
+TB_TEST(material_frame, texels_land_where_they_should_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, texels_land_where_they_should_case);
+}
+
+TB_TEST(material_frame, texels_land_where_they_should_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, texels_land_where_they_should_case);
 }
 
 TB_TEST(material_frame, texels_land_where_they_should_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    texels_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, texels_land_where_they_should_case);
 }
 
 /* A checkerboard of single black and white texels, tiled so that many
@@ -322,29 +311,32 @@ static void mip_levels_average_in_linear_light_case(void)
 
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    mip_levels_average_in_linear_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, mip_levels_average_in_linear_light_case);
 }
 
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    mip_levels_average_in_linear_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, mip_levels_average_in_linear_light_case);
 }
 
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    mip_levels_average_in_linear_light_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, mip_levels_average_in_linear_light_case);
+}
+
+TB_TEST(material_frame, mip_levels_average_in_linear_light_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, mip_levels_average_in_linear_light_case);
+}
+
+TB_TEST(material_frame, mip_levels_average_in_linear_light_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, mip_levels_average_in_linear_light_case);
 }
 
 TB_TEST(material_frame, mip_levels_average_in_linear_light_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    mip_levels_average_in_linear_light_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, mip_levels_average_in_linear_light_case);
 }
 
 /* A normal map's +Y is up in the image: a quad whose normals lean up, lit
@@ -404,29 +396,32 @@ static void a_normal_maps_up_is_up_case(void)
 
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_normal_maps_up_is_up_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_normal_maps_up_is_up_case);
 }
 
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_normal_maps_up_is_up_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_normal_maps_up_is_up_case);
 }
 
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_normal_maps_up_is_up_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_normal_maps_up_is_up_case);
+}
+
+TB_TEST(material_frame, a_normal_maps_up_is_up_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_normal_maps_up_is_up_case);
+}
+
+TB_TEST(material_frame, a_normal_maps_up_is_up_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_normal_maps_up_is_up_case);
 }
 
 TB_TEST(material_frame, a_normal_maps_up_is_up_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_normal_maps_up_is_up_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_normal_maps_up_is_up_case);
 }
 
 /* What a material says of its sides, its cutouts and its own light, each on
@@ -533,29 +528,32 @@ static void sides_cutouts_and_light_case(void)
 
 TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    sides_cutouts_and_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, sides_cutouts_and_light_case);
 }
 
 TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    sides_cutouts_and_light_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, sides_cutouts_and_light_case);
 }
 
 TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    sides_cutouts_and_light_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, sides_cutouts_and_light_case);
+}
+
+TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, sides_cutouts_and_light_case);
+}
+
+TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, sides_cutouts_and_light_case);
 }
 
 TB_TEST(material_frame, sides_cutouts_and_light_are_the_materials_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    sides_cutouts_and_light_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, sides_cutouts_and_light_case);
 }
 
 /* A material of a color, unlit, solid or seen through. */
@@ -609,29 +607,32 @@ static void what_is_seen_through_is_blended_back_to_front_case(void)
 
 TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_blended_back_to_front_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, what_is_seen_through_is_blended_back_to_front_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_blended_back_to_front_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, what_is_seen_through_is_blended_back_to_front_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_blended_back_to_front_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, what_is_seen_through_is_blended_back_to_front_case);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, what_is_seen_through_is_blended_back_to_front_case);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, what_is_seen_through_is_blended_back_to_front_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_blended_back_to_front_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    what_is_seen_through_is_blended_back_to_front_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_is_seen_through_is_blended_back_to_front_case);
 }
 
 /* The most any channel of two pictures differs by, within a rectangle. */
@@ -729,29 +730,32 @@ static void what_is_seen_through_is_lit_as_what_is_solid_case(void)
 
 TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_lit_as_what_is_solid_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, what_is_seen_through_is_lit_as_what_is_solid_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_lit_as_what_is_solid_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, what_is_seen_through_is_lit_as_what_is_solid_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    what_is_seen_through_is_lit_as_what_is_solid_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, what_is_seen_through_is_lit_as_what_is_solid_case);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, what_is_seen_through_is_lit_as_what_is_solid_case);
+}
+
+TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, what_is_seen_through_is_lit_as_what_is_solid_case);
 }
 
 TB_TEST(material_frame, what_is_seen_through_is_lit_as_what_is_solid_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    what_is_seen_through_is_lit_as_what_is_solid_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_is_seen_through_is_lit_as_what_is_solid_case);
 }
 
 /* Temporal anti-aliasing follows what is seen through where it is most of what
@@ -764,9 +768,7 @@ TB_TEST(material_frame, what_is_seen_through_is_followed_as_it_moves)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    golden_skip_without_backend(tb_test_backend);
+    golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
     tb_renderer_set_quality(opened.renderer, &quality);
     uint8_t *const solid = draw_checkers(&opened, false, 16, 0.021f, &width, &height);
@@ -793,9 +795,7 @@ TB_TEST(material_frame, what_is_seen_through_is_shadowed_where_rays_trace_the_re
     uint32_t width = 0;
     uint32_t height = 0;
 
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    golden_skip_without_backend(tb_test_backend);
+    golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
     tb_renderer_capabilities_of(opened.renderer, &capabilities);
     if (!capabilities.ray_tracing)
@@ -830,9 +830,7 @@ TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    golden_skip_without_backend(tb_test_backend);
+    golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
     desc.base_color_factor = (tb_vec4){1, 1, 1, 0.5f};
     desc.unlit = true;
@@ -971,29 +969,32 @@ static void glass_bends_blurs_and_tints_case(void)
 
 TB_TEST(material_frame, glass_bends_blurs_and_tints_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    glass_bends_blurs_and_tints_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, glass_bends_blurs_and_tints_case);
 }
 
 TB_TEST(material_frame, glass_bends_blurs_and_tints_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    glass_bends_blurs_and_tints_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, glass_bends_blurs_and_tints_case);
 }
 
 TB_TEST(material_frame, glass_bends_blurs_and_tints_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    glass_bends_blurs_and_tints_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, glass_bends_blurs_and_tints_case);
+}
+
+TB_TEST(material_frame, glass_bends_blurs_and_tints_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, glass_bends_blurs_and_tints_case);
+}
+
+TB_TEST(material_frame, glass_bends_blurs_and_tints_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, glass_bends_blurs_and_tints_case);
 }
 
 TB_TEST(material_frame, glass_bends_blurs_and_tints_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    glass_bends_blurs_and_tints_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, glass_bends_blurs_and_tints_case);
 }
 
 /* A material's texture moves over its surface: half a texture along, what was
@@ -1011,9 +1012,7 @@ TB_TEST(material_frame, a_texture_moves_over_its_surface)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    golden_skip_without_backend(tb_test_backend);
+    golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
     tb_texture *const texture = tb_texture_create(
         opened.renderer, &(tb_texture_desc){.width = 4, .height = 1}, halves, sizeof(halves));

@@ -1,24 +1,11 @@
-/* The renderer on D3D12, on WARP, where Windows builds it: a mesh and debug
- * lines land on the pixels they should. */
+/* The renderer, on every backend: a mesh and debug lines land on the pixels they should.
+ * */
 #include "badger/renderer.h"
 #include "badger/window.h"
 
 #include "display_color.h"
 #include "golden.h"
 #include "tb_test.h"
-
-/* The backend the case runs on: each runs on D3D12, D3D11, OpenGL and
- * the software renderer, where the platform has them. */
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
-
-/* Direct3D draws on WARP. OpenGL draws on the driver installed, which is
- * Mesa's llvmpipe in CI and the vendor's on a desktop: no OpenGL 4.1 core
- * driver skips the case. */
-static tb_rhi_adapter_preference tb_test_adapter(tb_rhi_backend backend)
-{
-    return backend == TB_RHI_BACKEND_OPENGL ? TB_RHI_ADAPTER_HIGH_PERFORMANCE
-                                            : TB_RHI_ADAPTER_SOFTWARE;
-}
 
 typedef struct screen
 {
@@ -46,7 +33,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device = (tb_rhi_device_options){
-        .backend = backend, .adapter = tb_test_adapter(backend), .validation = true};
+        .backend = backend, .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
      * it: WARP would take the low profile by itself. */
@@ -115,7 +102,7 @@ static void the_scene_is_letterboxed_between_bars_case(void)
     uint32_t height = 0;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
-    open_screen(&opened, tb_test_backend);
+    open_screen(&opened, golden_backend());
     policy.design_width = 320;
     policy.design_height = 160;
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
@@ -152,29 +139,32 @@ static void the_scene_is_letterboxed_between_bars_case(void)
 
 TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    the_scene_is_letterboxed_between_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, the_scene_is_letterboxed_between_bars_case);
 }
 
 TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    the_scene_is_letterboxed_between_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, the_scene_is_letterboxed_between_bars_case);
 }
 
 TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    the_scene_is_letterboxed_between_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, the_scene_is_letterboxed_between_bars_case);
+}
+
+TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, the_scene_is_letterboxed_between_bars_case);
+}
+
+TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, the_scene_is_letterboxed_between_bars_case);
 }
 
 TB_TEST(renderer_frame, the_scene_is_letterboxed_between_bars_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    the_scene_is_letterboxed_between_bars_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, the_scene_is_letterboxed_between_bars_case);
 }
 
 /* On D3D12, the cube is red in the middle, as the output transform shows
@@ -191,7 +181,7 @@ static void a_mesh_and_lines_land_where_they_should_case(void)
     tb_vec4 clip = {0};
     uint32_t line_y = 0;
 
-    open_screen(&opened, tb_test_backend);
+    open_screen(&opened, golden_backend());
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
     tb_renderer_capture_next_frame(opened.renderer);
     draw_frame(opened.renderer, cube);
@@ -214,29 +204,32 @@ static void a_mesh_and_lines_land_where_they_should_case(void)
 
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_mesh_and_lines_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_mesh_and_lines_land_where_they_should_case);
 }
 
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_mesh_and_lines_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_mesh_and_lines_land_where_they_should_case);
 }
 
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_mesh_and_lines_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_mesh_and_lines_land_where_they_should_case);
+}
+
+TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_mesh_and_lines_land_where_they_should_case);
+}
+
+TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_mesh_and_lines_land_where_they_should_case);
 }
 
 TB_TEST(renderer_frame, a_mesh_and_lines_land_where_they_should_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_mesh_and_lines_land_where_they_should_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_mesh_and_lines_land_where_they_should_case);
 }
 
 /* Red pixels of a capture in its columns from `left` up to `right`. */
@@ -298,7 +291,7 @@ static void expand_keeps_the_design_view_whole_on_a_taller_frame_case(void)
     uint32_t height = 0;
     const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
-    open_screen(&opened, tb_test_backend);
+    open_screen(&opened, golden_backend());
     /* The player's 16:10 narrows any frame to that shape first, so the
      * viewport is 16:10 whatever size the window is given. */
     tb_renderer_set_viewport_policy(opened.renderer, &policy, 1.6f);
@@ -322,27 +315,33 @@ static void expand_keeps_the_design_view_whole_on_a_taller_frame_case(void)
 
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    expand_keeps_the_design_view_whole_on_a_taller_frame_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, expand_keeps_the_design_view_whole_on_a_taller_frame_case);
 }
 
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    expand_keeps_the_design_view_whole_on_a_taller_frame_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, expand_keeps_the_design_view_whole_on_a_taller_frame_case);
 }
 
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    expand_keeps_the_design_view_whole_on_a_taller_frame_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL,
+                   expand_keeps_the_design_view_whole_on_a_taller_frame_case);
+}
+
+TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN,
+                   expand_keeps_the_design_view_whole_on_a_taller_frame_case);
+}
+
+TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, expand_keeps_the_design_view_whole_on_a_taller_frame_case);
 }
 
 TB_TEST(renderer_frame, expand_keeps_the_design_view_whole_on_a_taller_frame_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    expand_keeps_the_design_view_whole_on_a_taller_frame_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE,
+                   expand_keeps_the_design_view_whole_on_a_taller_frame_case);
 }

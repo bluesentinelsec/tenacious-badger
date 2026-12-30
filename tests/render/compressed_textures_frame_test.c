@@ -1,6 +1,6 @@
-/* Compressed textures as they are seen, on every backend there is and the software renderer:
- * each of a material's textures, compressed, looks as it does plain, near and in its small
- * levels far away; or is left plain where the device samples no blocks, and says so. */
+/* Compressed textures as they are seen, on every backend: each of a material's textures,
+ * compressed, looks as it does plain, near and in its small levels far away; or is left
+ * plain where the device samples no blocks, and says so. */
 #include "badger/light.h"
 #include "badger/material.h"
 #include "badger/memory.h"
@@ -17,8 +17,6 @@
 
 /* Texels a side of the textures. */
 #define SIDE 64u
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -65,13 +63,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.compressed", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_D3D12 ||
-                                                   tb_test_backend == TB_RHI_BACKEND_D3D11
-                                               ? TB_RHI_ADAPTER_SOFTWARE
-                                               : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -194,41 +187,30 @@ static void a_compressed_texture_looks_as_a_plain_one_case(void)
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_compressed_texture_looks_as_a_plain_one_case);
 }
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_compressed_texture_looks_as_a_plain_one_case);
 }
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_compressed_texture_looks_as_a_plain_one_case);
 }
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_compressed_texture_looks_as_a_plain_one_case);
 }
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_compressed_texture_looks_as_a_plain_one_case);
 }
 
 TB_TEST(compressed_textures_frame, look_as_plain_ones_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_compressed_texture_looks_as_a_plain_one_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_compressed_texture_looks_as_a_plain_one_case);
 }

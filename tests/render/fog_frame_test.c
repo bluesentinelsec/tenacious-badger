@@ -1,7 +1,7 @@
-/* The fog as it is seen, on every backend there is and the software renderer: it takes and
- * gives light by how much of it lies before a surface, with its cells or without, before
- * what is solid, what is seen through and the sky; a lamp lights it but where something is
- * in the way; and frames blended show what one alone does. */
+/* The fog as it is seen, on every backend: it takes and gives light by how much of it
+ * lies before a surface, with its cells or without, before what is solid, what is seen
+ * through and the sky; a lamp lights it but where something is in the way; and frames
+ * blended show what one alone does. */
 #include "badger/fog.h"
 #include "badger/light.h"
 #include "badger/material.h"
@@ -20,8 +20,6 @@
 #define NEAR 3
 /* The same of what is lit in cells, which frames look at in other places. */
 #define NEAR_IN_CELLS 12
-
-static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
 
 typedef struct screen
 {
@@ -87,13 +85,8 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.fog", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device =
-        (tb_rhi_device_options){.backend = tb_test_backend,
-                                .adapter = tb_test_backend == TB_RHI_BACKEND_D3D12 ||
-                                                   tb_test_backend == TB_RHI_BACKEND_D3D11
-                                               ? TB_RHI_ADAPTER_SOFTWARE
-                                               : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                .validation = true};
+    options.device = (tb_rhi_device_options){
+        .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         (void)tb_log_shutdown();
@@ -172,7 +165,7 @@ static void it_takes_and_gives_by_its_thickness_case(void)
     static const uint32_t slices[] = {0, 24, 48};
     /* The software renderer takes seconds for each frame, and as many slices again are
      * twice the work of the same code. */
-    const size_t cuts = tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? 2u : 3u;
+    const size_t cuts = golden_backend() == TB_RHI_BACKEND_SOFTWARE ? 2u : 3u;
     const tb_fog fogs[] = {
         /* Of no light: it only takes. */
         {.density = 0.1f, .reach = 30.0f},
@@ -303,7 +296,7 @@ static void a_beam_has_a_shadow_in_it_case(void)
         TB_TEST_EXPECT_INT(air_at(pixels, 0.8f, -1.5f), >, steady[0] * 3);
     }
     /* The software renderer takes a second for each, and is near enough after fewer. */
-    const int blended = tb_test_backend == TB_RHI_BACKEND_SOFTWARE ? 10 : 20;
+    const int blended = golden_backend() == TB_RHI_BACKEND_SOFTWARE ? 10 : 20;
     /* Frames blended, each of another place in the cells, come to the same; and so they do
      * after a cut, when what was kept is of another view. */
     ask(&opened, 24, 4, true);
@@ -325,123 +318,90 @@ static void a_beam_has_a_shadow_in_it_case(void)
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, it_takes_and_gives_by_its_thickness_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    it_takes_and_gives_by_its_thickness_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, it_takes_and_gives_by_its_thickness_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, the_sky_has_its_share_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    the_sky_has_its_share_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, the_sky_has_its_share_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_d3d12)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D12;
-    golden_skip_without_backend(tb_test_backend);
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D12, a_beam_has_a_shadow_in_it_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_d3d11)
 {
-    tb_test_backend = TB_RHI_BACKEND_D3D11;
-    golden_skip_without_backend(tb_test_backend);
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_D3D11, a_beam_has_a_shadow_in_it_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_opengl)
 {
-    tb_test_backend = TB_RHI_BACKEND_OPENGL;
-    golden_skip_without_backend(tb_test_backend);
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, a_beam_has_a_shadow_in_it_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_vulkan)
 {
-    tb_test_backend = TB_RHI_BACKEND_VULKAN;
-    golden_skip_without_backend(tb_test_backend);
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, a_beam_has_a_shadow_in_it_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_metal)
 {
-    tb_test_backend = TB_RHI_BACKEND_METAL;
-    golden_skip_without_backend(tb_test_backend);
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_METAL, a_beam_has_a_shadow_in_it_case);
 }
 
 TB_TEST(fog_frame, a_beam_has_a_shadow_in_it_on_software)
 {
-    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
-    a_beam_has_a_shadow_in_it_case();
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, a_beam_has_a_shadow_in_it_case);
 }

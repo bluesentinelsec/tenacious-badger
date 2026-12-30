@@ -2953,7 +2953,7 @@ they change; overrides saved in layout files and loaded back the same; and
 nine-slice panels cut on whole pixels at scales 1, 1.5, and 2. The forms
 and containers are drawn on WARP and matched with golden images in the
 default theme, and the forms in the light, game, and retro themes
-(`gui_look_d3d12_test.c`); the default's were taken before styles, and
+(`gui_look_frame_test.c`); the default's were taken before styles, and
 still match. The studio's
 `gui` demo shows a form by eye, and its `gui_tool` demo an editor's shape
 ([developer demos](demo.md#the-developer-demos)), and the tests draw it on WARP at two scales.
