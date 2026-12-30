@@ -152,6 +152,20 @@ taken as it is; without one, its manifest's `license` is named, with a warning.
 
 One system does not package for another: run it on each.
 
+## On GitHub
+
+```sh
+badger new --name "Star Road" --github --ci github
+```
+
+`--github` commits the new project, makes a private repository for it with `gh`, and pushes;
+`--github public` makes one that everyone sees. `--ci github` adds a workflow that builds, tests
+and packages it on Windows, macOS and Linux after each push, and keeps the packages with each
+run. Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
+
+The workflow downloads the release of badger that its `BADGER_VERSION` names, and stops when the
+archive's checksum is not the release's. Change that line to move to a newer badger.
+
 ## `badger_project()`
 
 The project's `CMakeLists.txt` finds badger and calls one function, which comes with the

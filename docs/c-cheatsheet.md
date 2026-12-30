@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3269 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3271 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -3411,6 +3411,7 @@ A new project, planned and written: every value it needs, the defaults derived f
 - `bool tb_project_plan_examples(const tb_project_plan *plan)`: Whether the plan writes the examples
 - `const char *tb_project_plan_file_text(tb_project_plan *plan, const char *name)`: The text a plan writes into one of its files
 - `tb_project_write_result tb_project_plan_write(plan, message, capacity)`: Write the project
+- `tb_project_publish_result tb_project_plan_publish(plan, message, capacity)`: Put a project that was written on its forge
 - `const char *tb_project_field_flag(tb_project_field field)`: A field's flag
 - `const char *tb_project_field_label(tb_project_field field)`: A field's label
 - `bool tb_project_field_asked(tb_project_field field)`: Whether a field is asked for when it was not given
@@ -3463,6 +3464,12 @@ Version control, through backends: a function table for each system, chosen by n
 - `const tb_vcs_backend *tb_vcs_at(const tb_vcs_registry *registry, size_t index)`: A backend, in the order they were registered
 - `const tb_vcs_backend *tb_vcs_git(void)`: The built-in git backend
 - `const tb_vcs_backend *tb_vcs_none(void)`: The built-in backend that makes no repository
+
+### `badger/forge.h`
+
+A forge: a service that hosts repositories, as GitHub does, as a table of what a new project asks of one.
+
+- `const tb_forge *tb_forge_github(void)`: The built-in forge, GitHub, through `gh` found on PATH
 
 ### `badger/dependencies.h`
 

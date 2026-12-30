@@ -217,6 +217,47 @@ TB_TEST(core_cli, text_is_borrowed_from_the_arguments_and_marked_given)
     TB_TEST_EXPECT(given.output_given);
 }
 
+/* An option may have a text that it takes when it is given alone: last, or before
+ * another option. */
+TB_TEST(core_cli, an_option_alone_takes_the_text_it_names)
+{
+    const char *who = NULL;
+    bool loud = false;
+    const tb_cli_option options[] = {{.short_name = 'g',
+                                      .long_name = "github",
+                                      .single_dash = "gh",
+                                      .text = &who,
+                                      .name = "WHO",
+                                      .alone = "private"},
+                                     {.long_name = "loud", .flag = &loud}};
+    const tb_cli_command program = {
+        .name = "tool", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
+    static const struct
+    {
+        const char *arguments[4];
+        const char *expected;
+    } cases[] = {
+        {{"--github"}, "private"},          {{"--github", "--loud"}, "private"},
+        {{"--github", "public"}, "public"}, {{"--github=public", "--loud"}, "public"},
+        {{"-g", "--loud"}, "private"},      {{"-g"}, "private"},
+        {{"-gh", "--loud"}, "private"},     {{"-gh", "public"}, "public"},
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    collected help = {0};
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        TB_TEST_CONTEXT("case %zu", index);
+        who = NULL;
+        TB_TEST_EXPECT_UINT(parse_arguments(&program, &outcome, cases[index].arguments), ==,
+                            TB_CLI_OK);
+        TB_TEST_EXPECT_STRING(who, ==, cases[index].expected);
+    }
+    tb_cli_write_help(&outcome, collect, &help);
+    TB_TEST_EXPECT(tb_str_find(help.text, 0, TB_STR_END, "--github, -gh [WHO]") !=
+                   TB_STR_NOT_FOUND);
+}
+
 /* An option's value may not look like another option; written with '=' it
  * may be anything. */
 TB_TEST(core_cli, a_value_that_looks_like_an_option_must_be_joined_with_equals)

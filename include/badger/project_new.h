@@ -25,9 +25,13 @@
  * | Directory | `--directory` | `./<binary>` |
  * | Version control | `--vcs` | `git` when it is available and the directory is not inside a
  * repository; `none` otherwise |
+ * | GitHub | `--github` | `none`: the project is put on GitHub only when asked, `private` or
+ * `public` |
+ * | CI | `--ci` | `none`: a workflow is written only when asked, `github` |
  *
- * The handle is the version-control system's user handle (git's
- * `github.user`), or else the publisher's name made a handle.
+ * The handle is the user's name on GitHub for a project that goes there; or
+ * else the version-control system's user handle (git's `github.user`), or the
+ * publisher's name made a handle.
  *
  * **What is made**: an app, which is a game until it is made something else,
  * and a command-line tool, both in C; and a command-line tool in Ruby. A
@@ -78,6 +82,15 @@
  * makes no repository, by default or by request, is
  * tb_project_plan_repository()'s answer, for a warning or a note.
  *
+ * **On GitHub**, when asked: tb_project_plan_publish(), after the project is
+ * written, commits it, makes the repository its module path names, and
+ * pushes. It is a step of its own because it reaches the network and makes
+ * something others may see; when it fails, the project is still whole.
+ *
+ * **The workflow**, when asked: `.github/workflows/ci.yml`, which builds, tests
+ * and packages a project in C on Windows, macOS and Linux with the release of
+ * badger that this library is of.
+ *
  * @par Threading
  * Externally synchronized: a plan is used by one thread at a time.
  */
@@ -85,6 +98,7 @@
 #define TB_PROJECT_NEW_H
 
 #include "badger/api.h"
+#include "badger/forge.h"
 #include "badger/vcs.h"
 
 #include <stdbool.h>
@@ -92,6 +106,9 @@
 
 /** @brief Bytes enough for any message of a plan. */
 #define TB_PROJECT_MESSAGE_CAPACITY 512
+
+/** @brief Bytes enough for the message of tb_project_plan_publish(). */
+#define TB_PROJECT_PUBLISH_CAPACITY 4096
 
 /** @brief The most files a plan writes. */
 #define TB_PROJECT_MOST_FILES 16
@@ -112,6 +129,8 @@ typedef enum tb_project_field
     TB_PROJECT_FIELD_MODULE,      /**< Its module path. */
     TB_PROJECT_FIELD_DIRECTORY,   /**< Where it is made, as given: `./Weather-Report`. */
     TB_PROJECT_FIELD_VCS,         /**< The version-control system, by backend name. */
+    TB_PROJECT_FIELD_GITHUB,      /**< `private` or `public` on GitHub; `none` for not there. */
+    TB_PROJECT_FIELD_CI,          /**< `github` for a workflow; `none` for none. */
     TB_PROJECT_FIELD_COUNT        /**< The number of fields. */
 } tb_project_field;
 
@@ -125,6 +144,9 @@ typedef struct tb_project_plan_options
     const tb_vcs_registry *vcs;
     /** The year of the copyright line, as 2026. */
     int year;
+    /** Where TB_PROJECT_FIELD_GITHUB puts the project; NULL for tb_forge_github().
+     * Asked nothing unless that field is given. */
+    const tb_forge *forge;
 } tb_project_plan_options;
 
 /** @brief A new project's values. Opaque. */
@@ -142,6 +164,15 @@ typedef enum tb_project_write_result
      * and holds nothing of the failed repository. */
     TB_PROJECT_WRITE_UNVERSIONED
 } tb_project_write_result;
+
+/** @brief How putting a project on its forge ended. */
+typedef enum tb_project_publish_result
+{
+    TB_PROJECT_PUBLISH_OK,      /**< It is there; the message is its address. */
+    TB_PROJECT_PUBLISH_UNREADY, /**< The forge cannot be used yet; nothing was made there. */
+    /** The commit, the repository or the push failed; the message says which. */
+    TB_PROJECT_PUBLISH_FAILED
+} tb_project_publish_result;
 
 /** @brief What a plan does about a repository, and why. */
 typedef enum tb_project_repository
@@ -295,6 +326,26 @@ TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *
  */
 TB_API tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message,
                                                      size_t capacity);
+
+/**
+ * @brief Put a project that was written on its forge: commit its files, make
+ * the repository its module path names, private or public as
+ * TB_PROJECT_FIELD_GITHUB says, and push to it.
+ *
+ * The primitives below it are tb_vcs_backend::commit_all and the functions of
+ * tb_forge. A project whose version control or forge is not ready is still
+ * whole, and `message` says what to run once it is.
+ * @param plan Required: one whose TB_PROJECT_FIELD_GITHUB is not `none`, which
+ * tb_project_plan_write() wrote with TB_PROJECT_WRITE_OK.
+ * @param message Receives the repository's address for OK, and otherwise why
+ * not and what to do. Required. @param capacity Bytes of it;
+ * #TB_PROJECT_PUBLISH_CAPACITY is enough.
+ * @return OK; UNREADY when the forge's program is missing, nobody is signed
+ * in, or a workflow may not be pushed; FAILED when the commit, the repository
+ * or the push failed.
+ */
+TB_API tb_project_publish_result tb_project_plan_publish(tb_project_plan *plan, char *message,
+                                                         size_t capacity);
 
 /** @brief A field's flag: "--name". @param field Less than TB_PROJECT_FIELD_COUNT.
  * @return A string with static storage duration. Never NULL. */

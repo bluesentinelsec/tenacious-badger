@@ -45,6 +45,8 @@ static const struct
     {"--module", "Module path"},
     {"--directory", "Directory"},
     {"--vcs", "Version control"},
+    {"--github", "GitHub"},
+    {"--ci", "CI"},
 };
 
 const char *tb_project_field_flag(tb_project_field field)
@@ -89,6 +91,7 @@ tb_project_plan *tb_project_plan_create(const tb_project_plan_options *options)
     TB_ASSERT(options != NULL && options->working_directory != NULL && options->vcs != NULL);
     plan->working_directory = tb_str_dup(NULL, options->working_directory);
     plan->vcs = options->vcs;
+    plan->forge = options->forge != NULL ? options->forge : tb_forge_github();
     plan->year = options->year;
     return plan;
 }
@@ -168,8 +171,7 @@ static void tb_project_last_component(const char *path, char *buffer, size_t cap
     }
 }
 
-/* The destination as an absolute, normal path. */
-static bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t capacity)
+bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t capacity)
 {
     const char *const directory = tb_project_plan_get(plan, TB_PROJECT_FIELD_DIRECTORY);
     const tb_path_view base = {plan->working_directory, tb_str_length(plan->working_directory)};
@@ -219,6 +221,11 @@ static const char *tb_project_default_name(tb_project_plan *plan)
 /* The handle for an identifier and a module path. */
 static void tb_project_handle(tb_project_plan *plan, char *buffer, size_t capacity)
 {
+    if (tb_project_plan_uses_forge(plan) &&
+        tb_name_handle_from(tb_project_plan_forge_user(plan), buffer, capacity) == TB_NAME_OK)
+    {
+        return;
+    }
     tb_project_ask_user(plan);
     if (plan->user_handle[0] != '\0' &&
         tb_name_handle_from(plan->user_handle, buffer, capacity) == TB_NAME_OK)
@@ -290,6 +297,9 @@ static const char *tb_project_default(tb_project_plan *plan, tb_project_field fi
         return tb_project_keep(plan, field, value);
     case TB_PROJECT_FIELD_VCS:
         return tb_project_default_vcs(plan);
+    case TB_PROJECT_FIELD_GITHUB:
+    case TB_PROJECT_FIELD_CI:
+        return tb_project_keep(plan, field, "none");
     case TB_PROJECT_FIELD_COUNT:
         break;
     }
@@ -811,6 +821,77 @@ static bool tb_project_check_language(const tb_project_plan *plan, const char *v
     return false;
 }
 
+/* Whether the project goes on GitHub, which needs a repository of its own to push. */
+static bool tb_project_check_github(tb_project_plan *plan, const char *value, char *message,
+                                    size_t capacity)
+{
+    char why[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    char path[TB_PROJECT_VALUE_CAPACITY] = {0};
+
+    if (tb_str_equal(value, "none"))
+    {
+        return true;
+    }
+    if (!tb_str_equal(value, "private") && !tb_str_equal(value, "public"))
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" does not say who may see it. Use private or public.", value);
+        return false;
+    }
+    switch (tb_project_plan_repository(plan, why, sizeof(why)))
+    {
+    case TB_PROJECT_REPOSITORY_NONE:
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" needs a git repository to push, and --vcs none makes none.",
+                            value);
+        return false;
+    case TB_PROJECT_REPOSITORY_UNAVAILABLE:
+        (void)tb_fmt_buffer(message, capacity, "\"%s\" needs git: %s", value, why);
+        return false;
+    case TB_PROJECT_REPOSITORY_INSIDE:
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" needs a repository of the project's own, and the project is "
+                            "inside one already. Use --vcs git to make its own.",
+                            value);
+        return false;
+    case TB_PROJECT_REPOSITORY_MADE:
+    case TB_PROJECT_REPOSITORY_REUSED:
+        break;
+    }
+    if (tb_project_plan_given(plan, TB_PROJECT_FIELD_MODULE) &&
+        !tb_project_plan_forge_path(plan, path, sizeof(path)))
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" needs a --module of %s/OWNER/NAME, which says where it goes.",
+                            value, plan->forge->host);
+        return false;
+    }
+    return true;
+}
+
+/* What checks the project after each push. */
+static bool tb_project_check_ci(tb_project_plan *plan, const char *value, char *message,
+                                size_t capacity)
+{
+    if (tb_str_equal(value, "none"))
+    {
+        return true;
+    }
+    if (!tb_str_equal(value, "github"))
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" is not a CI service badger knows. Use github.", value);
+        return false;
+    }
+    if (!tb_str_equal(tb_project_plan_kind(plan)->language, "c"))
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "A workflow for a project in Ruby is not implemented yet.");
+        return false;
+    }
+    return true;
+}
+
 /* A name rule's reason, said of a value: "it must start with a letter". */
 static bool tb_project_check_named(const char *what, tb_name_result result, const char *value,
                                    char *message, size_t capacity)
@@ -859,6 +940,10 @@ static bool tb_project_check_value(tb_project_plan *plan, tb_project_field field
         return tb_project_check_text("directory", value, message, capacity);
     case TB_PROJECT_FIELD_VCS:
         return tb_project_check_vcs(plan, value, message, capacity);
+    case TB_PROJECT_FIELD_GITHUB:
+        return tb_project_check_github(plan, value, message, capacity);
+    case TB_PROJECT_FIELD_CI:
+        return tb_project_check_ci(plan, value, message, capacity);
     case TB_PROJECT_FIELD_COUNT:
         break;
     }
@@ -1074,6 +1159,7 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
         goto cleanup;
     }
     result = unversioned ? TB_PROJECT_WRITE_UNVERSIONED : TB_PROJECT_WRITE_OK;
+    plan->written_in = backend != NULL && !unversioned ? backend->name : NULL;
 cleanup:
     tb_project_remove_tree(temporary);
     return result;

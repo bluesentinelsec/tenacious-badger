@@ -2,6 +2,8 @@
  * process, and none. */
 #include "badger/vcs.h"
 
+#include "command_internal.h"
+
 #include "badger/assert.h"
 #include "badger/environment.h"
 #include "badger/fatal.h"
@@ -41,19 +43,8 @@ static bool tb_vcs_git_run_with(const char *directory, const char *const *argume
                                 const char *const *environment, size_t environment_count,
                                 uint32_t timeout, tb_process_outcome *outcome)
 {
-    tb_process_command command = TB_PROCESS_COMMAND_INIT;
-
-    command.program = "git";
-    command.arguments = arguments;
-    command.argument_count = count;
-    command.directory = directory;
-    command.environment = environment;
-    command.environment_count = environment_count;
-    command.input = TB_PROCESS_PIPE_NULL;
-    command.output = TB_PROCESS_PIPE_CAPTURE;
-    command.error = TB_PROCESS_PIPE_CAPTURE;
-    command.timeout_milliseconds = timeout;
-    return tb_process_run(&command, outcome) == TB_PROCESS_EXITED && outcome->exit_code == 0;
+    return tb_project_command_run("git", directory, arguments, count, environment,
+                                  environment_count, timeout, outcome);
 }
 
 /* Runs git with `arguments` in `directory`, keeping its output. */
@@ -61,28 +52,6 @@ static bool tb_vcs_git_run(const char *directory, const char *const *arguments, 
                            tb_process_outcome *outcome)
 {
     return tb_vcs_git_run_with(directory, arguments, count, NULL, 0, TB_VCS_GIT_TIMEOUT, outcome);
-}
-
-/* The first line of what git wrote, into `buffer`; false when it is empty. */
-static bool tb_vcs_first_line(const tb_process_outcome *outcome, char *buffer, size_t capacity)
-{
-    size_t length = 0;
-
-    if (outcome->output == NULL)
-    {
-        return false;
-    }
-    length = tb_str_find_any(outcome->output, 0, TB_STR_END, "\r\n");
-    if (length == TB_STR_NOT_FOUND)
-    {
-        length = outcome->output_length;
-    }
-    if (length == 0 || length >= capacity)
-    {
-        return false;
-    }
-    (void)tb_fmt_buffer(buffer, capacity, "%.*s", (int)length, outcome->output);
-    return true;
 }
 
 static bool tb_vcs_git_available(void *context)
@@ -105,47 +74,10 @@ static bool tb_vcs_git_inside(void *context, const char *path)
     (void)context;
     TB_ASSERT(path != NULL);
     const bool inside = tb_vcs_git_run(path, arguments, 2, &outcome) &&
-                        tb_vcs_first_line(&outcome, answer, sizeof(answer)) &&
+                        tb_project_command_first_line(&outcome, answer, sizeof(answer)) &&
                         tb_str_equal(answer, "true");
     tb_process_outcome_release(&outcome);
     return inside;
-}
-
-/* What git wrote to standard error, on one line for a message: each run of
- * line breaks a "; ", and none at either end. False when it wrote nothing. */
-static bool tb_vcs_one_line(const tb_process_outcome *outcome, char *buffer, size_t capacity)
-{
-    static const char breaks[] = "\r\n";
-    size_t used = 0;
-    size_t begin = 0;
-
-    if (outcome->error == NULL || capacity == 0)
-    {
-        return false;
-    }
-    buffer[0] = '\0';
-    while (begin < outcome->error_length)
-    {
-        begin += tb_str_span(outcome->error, begin, outcome->error_length, breaks);
-        if (begin >= outcome->error_length)
-        {
-            break;
-        }
-        size_t end = tb_str_find_any(outcome->error, begin, outcome->error_length, breaks);
-        if (end == TB_STR_NOT_FOUND)
-        {
-            end = outcome->error_length;
-        }
-        used += tb_fmt_buffer(buffer + used, capacity - used, "%s%.*s", used > 0 ? "; " : "",
-                              (int)(end - begin), outcome->error + begin);
-        if (used >= capacity)
-        {
-            /* Cut short, and terminated, by the buffer. */
-            break;
-        }
-        begin = end;
-    }
-    return buffer[0] != '\0';
 }
 
 static bool tb_vcs_git_create(void *context, const char *path, char *message, size_t capacity)
@@ -159,7 +91,7 @@ static bool tb_vcs_git_create(void *context, const char *path, char *message, si
     const bool created = tb_vcs_git_run(path, arguments, 2, &outcome);
     if (!created)
     {
-        if (!tb_vcs_one_line(&outcome, said, sizeof(said)))
+        if (!tb_project_command_one_line(&outcome, said, sizeof(said)))
         {
             (void)tb_fmt_buffer(said, sizeof(said), "%s", tb_process_status_name(outcome.status));
         }
@@ -176,7 +108,7 @@ static bool tb_vcs_git_setting(const char *key, char *buffer, size_t capacity)
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
 
     const bool found = tb_vcs_git_run(NULL, arguments, 3, &outcome) &&
-                       tb_vcs_first_line(&outcome, buffer, capacity);
+                       tb_project_command_first_line(&outcome, buffer, capacity);
     tb_process_outcome_release(&outcome);
     return found;
 }
@@ -211,11 +143,38 @@ static void tb_vcs_git_failed(const tb_process_outcome *outcome, const char *wha
         (void)tb_fmt_buffer(message, capacity, "git %s failed: git is not installed", what);
         return;
     }
-    if (!tb_vcs_one_line(outcome, said, sizeof(said)))
+    if (!tb_project_command_one_line(outcome, said, sizeof(said)))
     {
         (void)tb_fmt_buffer(said, sizeof(said), "%s", tb_process_status_name(outcome->status));
     }
     (void)tb_fmt_buffer(message, capacity, "git %s failed: %s", what, said);
+}
+
+static bool tb_vcs_git_commit_all(void *context, const char *path, const char *text, char *message,
+                                  size_t capacity)
+{
+    const char *const add[] = {"add", "--all"};
+    const char *const commit[] = {"commit", "--quiet", "--message", text};
+    tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+
+    (void)context;
+    TB_ASSERT(path != NULL && text != NULL && message != NULL);
+    if (!tb_vcs_git_run(path, add, 2, &outcome))
+    {
+        tb_vcs_git_failed(&outcome, "add", message, capacity);
+        tb_process_outcome_release(&outcome);
+        return false;
+    }
+    tb_process_outcome_release(&outcome);
+    /* A commit may run hooks and ask for a signature. */
+    const bool committed =
+        tb_vcs_git_run_with(path, commit, 4, NULL, 0, TB_VCS_GIT_FETCH_TIMEOUT, &outcome);
+    if (!committed)
+    {
+        tb_vcs_git_failed(&outcome, "commit", message, capacity);
+    }
+    tb_process_outcome_release(&outcome);
+    return committed;
 }
 
 /* A line of `git ls-remote --tags`: its commit, and its tag without
@@ -590,7 +549,7 @@ static const tb_vcs_backend tb_vcs_git_backend = {
     .metadata_directory = ".git",
     .ignore_file = ".gitignore",
     .attributes_file = ".gitattributes",
-    .version = 2,
+    .version = 3,
     .available = tb_vcs_git_available,
     .install_hint = "Install git from https://git-scm.com, or choose --vcs none.",
     .inside_repository = tb_vcs_git_inside,
@@ -601,6 +560,7 @@ static const tb_vcs_backend tb_vcs_git_backend = {
     .fetch_commit = tb_vcs_git_fetch_commit,
     .read_file = tb_vcs_git_read_file,
     .export_tree = tb_vcs_git_export_tree,
+    .commit_all = tb_vcs_git_commit_all,
 };
 
 const tb_vcs_backend *tb_vcs_git(void)

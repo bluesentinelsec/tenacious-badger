@@ -114,7 +114,7 @@ C ([projects](projects.md)), or a command-line tool in Ruby.
 
 - **Every value is a named flag**: `--name`, `--type`, `--language`, `--version`,
   `--description`, `--publisher`, `--license`, and the derived `--binary`,
-  `--copyright`, `--id`, `--module`, `--directory` and `--vcs`. Each is
+  `--copyright`, `--id`, `--module`, `--directory`, `--vcs`, `--github` and `--ci`. Each is
   given once, in any order. There are no positional arguments.
 - **At a terminal**, the seven values a project must have and that were not given are asked for, each
   with a default that Enter accepts and its flag named. A wrong answer says

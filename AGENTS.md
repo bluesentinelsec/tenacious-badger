@@ -1049,6 +1049,7 @@ Tests and agents may run on the author's real devices.
 | Command | An entry of a program's registry of commands, run as `badger <command> <arguments>...` (`badger/command.h`) |
 | Module path | A package's name and where it is fetched from, as Go's modules have it: `github.com/user/name` |
 | Version-control backend | A version-control system's table of operations, chosen by name (`badger/vcs.h`): git, or none |
+| Forge | A service that hosts repositories, as a table of operations (`badger/forge.h`): GitHub, through the user's own `gh` |
 | Entry point | A tool's one `main.rb`, at its root, defining `main(args)`; thin, untested, the only file whose loading runs code (decision 0011) |
 | `internal/` | A directory of code private to the directory that holds it: only code inside that directory may require it, as in Go (decision 0011) |
 | Test file | A `*_test.rb` beside the code it tests, anywhere in a project, whose classes under `Badger::Test` `badger test` runs (decision 0011) |

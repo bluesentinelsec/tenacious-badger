@@ -115,6 +115,12 @@ jobs:
       - name: Package, extract, and launch the native desktop export
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         run: python3 tools/package_desktop.py --build build/ci --output dist
+      # What GitHub would run in a project that `badger new --ci github` makes, with
+      # the export above in place of a release.
+      - name: Run a new project's own workflow
+        if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
+        shell: bash
+        run: python3 tests/tools/project_workflow_test.py dist "$RUNNER_TEMP/workflow"
       - name: Play the extracted Windows badger on OpenGL, Vulkan and Direct3D
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: |

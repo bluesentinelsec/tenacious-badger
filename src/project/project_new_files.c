@@ -16,6 +16,7 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/text_builder.h"
+#include "badger/version.h"
 
 #include <string.h>
 
@@ -301,6 +302,10 @@ static const tb_project_file tb_project_ruby_tool_files[] = {
     {.name = "lib/greeting_test.rb", .example = true, .make = tb_project_greeting_test_rb},
 };
 
+/* The workflow, whose place is GitHub's. */
+#define TB_PROJECT_WORKFLOW                                                                        \
+    {.name = ".github/workflows/ci.yml", .ci = true, .template_path = "ci/github.yml.in"}
+
 /* The files of an app and of a tool in C, in the layout of decision 0056. */
 static const tb_project_file tb_project_c_app_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
@@ -317,6 +322,7 @@ static const tb_project_file tb_project_c_app_files[] = {
      .example = true,
      .template_path = "app/src/player/player_test.c"},
     {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
+    TB_PROJECT_WORKFLOW,
 };
 
 static const tb_project_file tb_project_c_tool_files[] = {
@@ -335,6 +341,7 @@ static const tb_project_file tb_project_c_tool_files[] = {
     {.name = "src/greeting/greeting_test.c",
      .example = true,
      .template_path = "tool/src/greeting/greeting_test.c"},
+    TB_PROJECT_WORKFLOW,
 };
 
 const tb_project_kind tb_project_kinds[] = {
@@ -407,8 +414,8 @@ static const tb_project_template *tb_project_file_template(const tb_project_plan
 }
 
 /* The text of a template whose name ends in ".in", from malloc: a line that
- * begins with @EXAMPLE@ is of the examples, and @NAME@ and its like are the
- * plan's values. */
+ * begins with @EXAMPLE@ is of the examples, @NAME@ and its like are the plan's
+ * values, and @BADGER_VERSION@ is the engine's own. */
 static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *from)
 {
     static const struct
@@ -446,6 +453,8 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
             &filled, tb_text_from_cstr(words[index].word),
             tb_text_from_cstr(tb_project_plan_get(plan, words[index].field)), TB_TEXT_ALL);
     }
+    (void)tb_text_builder_replace(&filled, TB_TEXT("@BADGER_VERSION@"), TB_TEXT(TB_VERSION_RELEASE),
+                                  TB_TEXT_ALL);
     return tb_text_builder_finish_cstr(&filled, NULL);
 }
 
@@ -473,7 +482,9 @@ static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_
 /* Whether the plan writes a file of its kind. */
 static bool tb_project_writes(const tb_project_plan *plan, const tb_project_file *file)
 {
-    return !file->example || tb_project_plan_examples(plan);
+    const char *const ci = plan->given[TB_PROJECT_FIELD_CI];
+    const bool checked = ci != NULL && !tb_str_equal(ci, "none");
+    return (!file->example || tb_project_plan_examples(plan)) && (!file->ci || checked);
 }
 
 size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity)

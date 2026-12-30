@@ -1845,3 +1845,13 @@ adds `description.version = PROJECT_VERSION;` to its `main.c` to be packaged.
 `badger_project(SCREENS)`, and `SCREENS` of `badger_target_files()`, put the engine's screens in
 a program, for a game that `tb_host_play()` runs; the SDK carries them. An app made by `badger
 new` asks a Windows laptop with two GPUs for the faster one.
+
+`badger new --github` puts the project it makes on GitHub, privately, or with `--github public`
+for everyone, and `--ci github` writes a workflow that builds, tests and packages it on Windows,
+macOS and Linux ([on GitHub](projects.md#on-github)). Neither is done unasked. In C they are
+`TB_PROJECT_FIELD_GITHUB`, `TB_PROJECT_FIELD_CI` and `tb_project_plan_publish()`, over
+`badger/forge.h`, a table that another service may fill. A version-control backend that commits
+has `tb_vcs_backend.commit_all`.
+
+An option of a command line may be given without its value, where `tb_cli_option.alone` says
+what it is then.
