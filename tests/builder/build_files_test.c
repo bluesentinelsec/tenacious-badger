@@ -23,7 +23,8 @@ TB_TEST(build_files, a_longer_name_is_another_directory)
 
 TB_TEST(build_files, case_and_separators_do_not_matter)
 {
-    TB_TEST_EXPECT(tb_build_is_within("c:\\users\\A\\appdata\\local\\x", "C:/Users/a/AppData/Local"));
+    TB_TEST_EXPECT(
+        tb_build_is_within("c:\\users\\A\\appdata\\local\\x", "C:/Users/a/AppData/Local"));
 }
 
 TB_TEST(build_files, no_directory_holds_nothing)
