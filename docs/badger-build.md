@@ -2,8 +2,9 @@
 
 **Status:** built to the specification of #498, which the author approved
 on 2026-12-02; [decision 0022](decisions/0022-badger-build.md) records the
-decisions. `badger package` and `badger dist` are other names for the same
-command.
+decisions. In a tool in Ruby, `badger package` and `badger dist` are other names
+for the same command. A project in C is packaged [another
+way](projects.md#packaging-it).
 
 `badger build` ships a `tool` project as one native program, in the way
 PyInstaller ships a Python program, or `go build` and `cargo build --release`

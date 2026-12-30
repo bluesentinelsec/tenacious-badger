@@ -610,6 +610,8 @@ set_source_files_properties(${TB_SOFT_SHADERS} ${tb_soft_test_shaders}
     PROPERTIES COMPILE_OPTIONS "${TB_NOT_ANALYZED}")
 set(TB_INTERNAL_TEST_CASE_SOURCES
     builder/build_icon_test.c
+    builder/build_links_test.c
+    builder/build_metadata_test.c
     builder/build_target_test.c
     core/decimal_fast_test.c
     terminal/terminal_decode_test.c
@@ -1059,6 +1061,16 @@ if(TARGET badger_studio)
     if(TB_ENABLE_COVERAGE)
         # What links the instrumented engine links its counters' runtime too.
         set_tests_properties(studio.a_project_in_c_is_built_run_and_tested PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
+    # One packaged: what its archive holds, and what stops it.
+    add_test(NAME studio.a_project_in_c_is_packaged
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_package_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_package")
+    set_tests_properties(studio.a_project_in_c_is_packaged PROPERTIES TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        set_tests_properties(studio.a_project_in_c_is_packaged PROPERTIES
             ENVIRONMENT "LDFLAGS=--coverage")
     endif()
     # badger format: what badger new writes is formatted; --check, --diff,

@@ -14,6 +14,7 @@
 #include "badger/jobs.h"
 #include "badger/platform.h"
 #include "badger/shutdown.h"
+#include "badger/str.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -797,11 +798,30 @@ int tb_app_close(tb_app *app, tb_app_report *report)
     return status;
 }
 
+/* Whether the command line asks for the version and nothing else, of an
+ * application that has one. */
+static bool tb_app_asks_version(const tb_app_desc *desc)
+{
+    return desc->version != NULL && !desc->no_arguments && desc->argument_count == 2 &&
+           desc->arguments != NULL && tb_str_equal(desc->arguments[1], "--version");
+}
+
 int tb_app_run(const tb_app_desc *desc, tb_app_report *report)
 {
     tb_app *app = NULL;
     tb_app_report opened = {0};
 
+    TB_ASSERT(desc != NULL);
+    if (tb_app_asks_version(desc))
+    {
+        (void)tb_fmt_print("%s %s\n", desc->name, desc->version);
+        opened.status = tb_fmt_flush() ? EXIT_SUCCESS : EXIT_FAILURE;
+        if (report != NULL)
+        {
+            *report = opened;
+        }
+        return opened.status;
+    }
     if (tb_app_open(desc, &app, &opened) != TB_APP_OK)
     {
         if (report != NULL)

@@ -257,6 +257,19 @@ bool tb_build_write_file(const char *path, const void *bytes, size_t size)
     return tb_fs_replace_file(tb_build_view(path), bytes, size) == TB_FS_OK;
 }
 
+const char *tb_build_leaf(const char *path)
+{
+    const char *leaf = path;
+    for (const char *at = path; *at != '\0'; at++)
+    {
+        if (*at == '/' || *at == '\\')
+        {
+            leaf = at + 1;
+        }
+    }
+    return leaf;
+}
+
 void tb_build_sha256_hex(const void *bytes, size_t size, char hex[65])
 {
     static const char digits[] = "0123456789abcdef";

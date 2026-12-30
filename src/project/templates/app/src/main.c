@@ -10,6 +10,7 @@ int main(int argument_count, char **arguments)
     tb_app_desc description = game_describe(&state);
 
     description.name = PROJECT_NAME;
+    description.version = PROJECT_VERSION;
     description.archive = &project_files;
     /* The command line sets settings: --display.window_mode=windowed. */
     description.argument_count = argument_count;

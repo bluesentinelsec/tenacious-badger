@@ -3,8 +3,7 @@
  * from one picture.
  *
  * Windows takes an `.ico` and macOS an `.icns`, each of which holds the picture
- * at several sizes. A desktop on Linux takes a PNG as it is, which
- * tb_bitmap_write_png() writes.
+ * at several sizes. A desktop on Linux takes a PNG of one size.
  *
  * @code
  * tb_stream_open_file(path, TB_FILE_WRITE | TB_FILE_CREATE, NULL, &file);
@@ -31,7 +30,8 @@ typedef enum tb_icon_format
     TB_ICON_ICO, /**< Windows': 256, 64, 48, 32 and 16 pixels across. */
     /** macOS's: 32, 64, 128 and 256 pixels across, and 512 and 1024 where the
      * picture is that large. */
-    TB_ICON_ICNS
+    TB_ICON_ICNS,
+    TB_ICON_PNG /**< Linux's: a PNG, 256 pixels across, for `hicolor/256x256/apps`. */
 } tb_icon_format;
 
 /**

@@ -1,6 +1,7 @@
 /** @file project_build.h
- * @brief A project in C built, run and tested: what `badger build`, `badger
- * run` and `badger test` do in one (decision 0056, docs/projects.md).
+ * @brief A project in C built, run, tested and packaged: what `badger build`,
+ * `badger run`, `badger test` and `badger package` do in one (decision 0056,
+ * docs/projects.md).
  *
  * The project's own `CMakeLists.txt` is what is built, by CMake and the
  * machine's C compiler, against the engine that is installed with this
@@ -114,5 +115,52 @@ TB_API int tb_project_run(const tb_project_build_options *options, const char *c
  * @par Threading Stage-owned by the calling thread until the tests end.
  */
 TB_API int tb_project_test(const tb_project_build_options *options, const char *text);
+
+/** @brief What to package, and how. Zero-initialize with
+ * #TB_PROJECT_PACKAGE_OPTIONS_INIT. */
+typedef struct tb_project_package_options
+{
+    /** Required, borrowed for the call: the project's directory, absolute. */
+    const char *directory;
+    /** Package a program without unpacking and running it: one that does not
+     * answer `--version`. */
+    bool no_check;
+    /** Write what each step runs, and all that it writes. */
+    bool verbose;
+    /** As tb_project_build_options::console. */
+    const tb_script_console *console;
+    /** When the diagnostics are colored, as tb_build_options::color says. */
+    tb_color_when color;
+} tb_project_package_options;
+
+/** @brief Options with every field at its default. */
+#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO}
+
+/**
+ * @brief Package a project's program for people to download and run on systems like
+ * this one.
+ *
+ * The program is built for release, and what the project's `CMakeLists.txt`
+ * installs, with CMake's install(), goes with it. In `out/dist` are then a folder
+ * named `<binary>-<version>-<target>`, an archive of it, the archive's SHA-256, and a
+ * JSON file that describes both. The folder has the program, `LICENSE`, `NOTICES` with
+ * the licenses of what the engine carries, and `README.txt`. An app has what its
+ * system's desktop reads: on macOS it is a bundle, `Name.app`, and on Linux it comes with
+ * a desktop entry, AppStream metadata and an icon; on Windows these are in the
+ * program. It is signed on Windows with a certificate made for this user, and ad hoc
+ * on macOS (docs/projects.md says how to sign it otherwise).
+ *
+ * The archive is then unpacked, and its program is run with `--version`, which
+ * must write the project's version and exit 0. A library the program needs that is
+ * no part of the system, and does not ship with it, is a warning. A package that fails
+ * is not left behind.
+ *
+ * @param options Required; `options->directory` is required.
+ * @param[out] archive Optional: receives the archive's path, absolute, owned by the
+ * caller, who releases it with tb_str_free(); NULL when it failed.
+ * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @par Threading Stage-owned by the calling thread until it returns.
+ */
+TB_API int tb_project_package(const tb_project_package_options *options, char **archive);
 
 #endif

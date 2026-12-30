@@ -24,9 +24,11 @@
 /* Turns signing off when it is "0"; and names a certificate of one's own. */
 #define TB_BUILD_SIGN_VARIABLE "BADGER_WINDOWS_SIGN"
 #define TB_BUILD_THUMBPRINT_VARIABLE "BADGER_WINDOWS_SIGNING_THUMBPRINT"
+/* What signs a program, in the directory the engine is installed in. */
+#define TB_BUILD_SIGN_SCRIPT "lib/cmake/TenaciousBadger/Sign-Binary.ps1"
 
-static const tb_build_host_info tb_build_windows = {"windows", ".exe", true, false,
-                                                    "windows-" TB_BUILD_HOST_ARCH};
+static const tb_build_host_info tb_build_windows = {
+    "windows", ".exe", true, false, "windows-" TB_BUILD_HOST_ARCH, TB_BUILD_DESKTOP_RESOURCES};
 
 const tb_build_host_info *tb_build_host(void)
 {
@@ -130,14 +132,6 @@ bool tb_build_host_find_compiler(tb_build_session *session)
     tb_str_free(NULL, on_path);
     tb_str_free(NULL, installation);
     tb_str_free(NULL, version);
-    return true;
-}
-
-bool tb_build_host_sign(tb_build_session *session, const char *program)
-{
-    /* Signed as it was linked, before it was installed. */
-    (void)session;
-    (void)program;
     return true;
 }
 
@@ -291,6 +285,52 @@ static char *tb_build_signing_publisher(const tb_build_project *project)
     return made;
 }
 
+/* Whether programs are signed: unless their maker's environment says not to. */
+static bool tb_build_signs(void)
+{
+    const char *const sign = getenv(TB_BUILD_SIGN_VARIABLE);
+    return sign == NULL || !tb_str_equal(sign, "0");
+}
+
+bool tb_build_host_sign(tb_build_session *session, const char *program)
+{
+    /* A tool in Ruby is signed as it is linked. */
+    if (!session->native || !tb_build_signs())
+    {
+        return true;
+    }
+    const char *const thumbprint = getenv(TB_BUILD_THUMBPRINT_VARIABLE);
+    const bool chosen = thumbprint != NULL && thumbprint[0] != '\0';
+    char *const script = tb_build_join(session->sdk, TB_BUILD_SIGN_SCRIPT);
+    char *const publisher = tb_build_signing_publisher(&session->project);
+    /* A PowerShell 7 above this process leaves a module path that Windows' own
+     * PowerShell cannot use. */
+    const char *const arguments[] = {"-E",
+                                     "env",
+                                     "--unset=PSModulePath",
+                                     "powershell.exe",
+                                     "-NoProfile",
+                                     "-NonInteractive",
+                                     "-ExecutionPolicy",
+                                     "Bypass",
+                                     "-File",
+                                     script,
+                                     "-Action",
+                                     "Sign",
+                                     "-FilePath",
+                                     program,
+                                     "-Publisher",
+                                     publisher,
+                                     "-CertificateThumbprint",
+                                     thumbprint};
+    const size_t count = sizeof(arguments) / sizeof(arguments[0]) - (chosen ? 0 : 2);
+    const bool good = tb_build_run_program(session, "signing the program", session->toolchain.cmake,
+                                           arguments, count, NULL);
+    tb_str_free(NULL, publisher);
+    tb_str_free(NULL, script);
+    return good;
+}
+
 void tb_build_host_runner_arguments(tb_build_session *session, tb_build_strings *arguments)
 {
     char *resources = tb_build_write_resources(session);
@@ -300,10 +340,8 @@ void tb_build_host_runner_arguments(tb_build_session *session, tb_build_strings 
                                     tb_fmt_string(NULL, "-DTB_RUNNER_RESOURCE=%s", resources));
         tb_str_free(NULL, resources);
     }
-    const char *sign = getenv(TB_BUILD_SIGN_VARIABLE);
-    const bool signing = sign == NULL || !tb_str_equal(sign, "0");
-    tb_build_strings_push(arguments,
-                          signing ? "-DTB_WINDOWS_SELF_SIGN=ON" : "-DTB_WINDOWS_SELF_SIGN=OFF");
+    tb_build_strings_push(arguments, tb_build_signs() ? "-DTB_WINDOWS_SELF_SIGN=ON"
+                                                      : "-DTB_WINDOWS_SELF_SIGN=OFF");
     char *publisher = tb_build_signing_publisher(&session->project);
     tb_build_strings_push_owned(arguments, tb_fmt_string(NULL, "-DTB_PUBLISHER=%s", publisher));
     tb_str_free(NULL, publisher);

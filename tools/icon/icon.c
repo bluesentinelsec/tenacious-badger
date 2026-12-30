@@ -55,6 +55,23 @@ static tb_bitmap *icon_read(void)
     return picture;
 }
 
+/* The format a file's name asks for; false for none. */
+static bool icon_format(tb_icon_format *format)
+{
+    static const char *const endings[] = {".ico", ".icns", ".png"};
+    static const tb_icon_format formats[] = {TB_ICON_ICO, TB_ICON_ICNS, TB_ICON_PNG};
+
+    for (size_t index = 0; index < sizeof(formats) / sizeof(formats[0]); index++)
+    {
+        if (tb_str_ends_with(icon_output, endings[index]))
+        {
+            *format = formats[index];
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool icon_write(const tb_bitmap *picture, tb_icon_format format)
 {
     tb_stream file = {0};
@@ -77,17 +94,17 @@ static bool icon_write(const tb_bitmap *picture, tb_icon_format format)
 
 static int icon_main(const tb_cli_outcome *outcome, void *context)
 {
-    const bool ico = tb_str_ends_with(icon_output, ".ico");
+    tb_icon_format format = TB_ICON_ICO;
 
     (void)outcome;
     (void)context;
-    if (!ico && !tb_str_ends_with(icon_output, ".icns"))
+    if (!icon_format(&format))
     {
-        (void)icon_fail(icon_output, "an icon is an .ico or an .icns");
+        (void)icon_fail(icon_output, "an icon is an .ico, an .icns or a .png");
         return TB_CLI_EXIT_USAGE;
     }
     tb_bitmap *const picture = icon_read();
-    const bool good = picture != NULL && icon_write(picture, ico ? TB_ICON_ICO : TB_ICON_ICNS);
+    const bool good = picture != NULL && icon_write(picture, format);
     tb_bitmap_destroy(picture);
     return good ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -100,7 +117,8 @@ static const tb_cli_option icon_options[] = {
     {.name = "ICON",
      .text = &icon_output,
      .required = true,
-     .help = "The icon to write: an .ico for Windows, or an .icns for macOS."},
+     .help = "The icon to write: an .ico for Windows, an .icns for macOS, or a .png "
+             "for Linux."},
 };
 
 static const tb_cli_command icon_program = {

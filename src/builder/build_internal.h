@@ -46,6 +46,13 @@ typedef struct tb_build_project
     char *id;
     char *module;
     char *icon; /* Relative to the project, or NULL. */
+    char *type; /* "app" or "tool". */
+    char *homepage;
+    char *macos_bundle_id;
+    char *macos_category;
+    char *linux_summary;
+    char *linux_metadata_license;
+    tb_build_strings linux_categories;
     tb_build_strings features;
     tb_build_data data;
     bool obfuscate;
@@ -58,13 +65,14 @@ typedef struct tb_build_session
     const tb_script_console *console;
     bool color_error;
     bool native; /* The project is in C (build_native.c), not a tool in Ruby. */
+    bool zip;    /* The archive is a .zip, as the host has them or the layout asks. */
     const char *target;
     const char *configuration; /* "Release" or "Debug". */
     char *directory;           /* The project's, as given. */
     char *output;              /* out/, absolute. */
     char *work;                /* .badger/build/<target>-<configuration>, absolute. */
     char *source;              /* The runtime's source. */
-    char *sdk;                 /* The runtime, installed in the cache. */
+    char *sdk;                 /* The runtime, installed: in the cache, or with badger. */
     tb_build_project project;
     tb_build_toolchain toolchain;
     bool obfuscate;
@@ -72,7 +80,7 @@ typedef struct tb_build_session
     char *key_file;    /* The key the runner compiles in, in `work`; NULL for none. */
     char *dist_name;   /* <Binary>-<version>-<target>. */
     char *dist_folder; /* out/dist/<dist_name>. */
-    char *program;     /* The program's file name. */
+    char *program;     /* The program's path in the folder, with `/` between its parts. */
     char *archive;     /* The archive's path. */
 } tb_build_session;
 
@@ -136,6 +144,9 @@ bool tb_build_write_file(const char *path, const void *bytes, size_t size);
  * (build_icon.c); false when the PNG cannot be read or the icon written. */
 bool tb_build_write_icon(const char *png_path, const char *ico_path);
 
+/* The part of a path after its last separator, in the path. */
+const char *tb_build_leaf(const char *path);
+
 /* The SHA-256 of bytes, as 64 lowercase hexadecimal digits, into `hex`. */
 void tb_build_sha256_hex(const void *bytes, size_t size, char hex[65]);
 
@@ -175,6 +186,14 @@ void tb_build_generator_arguments(const tb_build_session *session, tb_build_stri
 #define TB_BUILD_HOST_ARCH "unknown"
 #endif
 
+/* Where a system's desktop finds what it shows of a program. */
+typedef enum tb_build_desktop
+{
+    TB_BUILD_DESKTOP_RESOURCES, /* Windows: in the program itself. */
+    TB_BUILD_DESKTOP_BUNDLE,    /* macOS: in the Name.app the program is in. */
+    TB_BUILD_DESKTOP_ENTRY      /* Linux: in files under share/. */
+} tb_build_desktop;
+
 typedef struct tb_build_host_info
 {
     const char *os;                /* "windows", "macos" or "linux". */
@@ -184,6 +203,7 @@ typedef struct tb_build_host_info
     /* `<os>-<arch>`, a constant made when compiled: reading it needs no
      * lock (tb_build_host_target()). */
     const char *target;
+    tb_build_desktop desktop;
 } tb_build_host_info;
 
 /* This operating system's. */
@@ -195,9 +215,9 @@ const tb_build_host_info *tb_build_host(void);
  * exactly what to install. */
 bool tb_build_host_find_compiler(tb_build_session *session);
 
-/* Signs the program where the platform signs, after it is installed into
- * the folder that ships: ad hoc on macOS; nothing on Linux. Windows signs as
- * it links. False, said. */
+/* Signs the program, or macOS's bundle, where the platform signs, once it is in
+ * the folder that ships: ad hoc on macOS; nothing on Linux. Windows signs a
+ * project in C here, and a tool in Ruby as it links. False, said. */
 bool tb_build_host_sign(tb_build_session *session, const char *program);
 
 /* The CMake definitions a host adds to the runner's configuration, such as
@@ -231,8 +251,19 @@ bool tb_build_prepare_runtime(tb_build_session *session);
  * (build_runtime.c). False, said. */
 bool tb_build_link_program(tb_build_session *session);
 
-/* Writes LICENSE, NOTICES and README.md into the folder, then the archive,
- * its checksum and the dist manifest (build_dist.c). False, said. */
+/* Names what ships, and makes its folder anew, with nothing older under its name
+ * (build_dist.c). False, said. */
+bool tb_build_prepare_dist(tb_build_session *session);
+
+/* Writes LICENSE, NOTICES and the README into the folder; then, by the second,
+ * the archive, its checksum and the dist manifest (build_dist.c). False, said. */
+bool tb_build_write_documents(const tb_build_session *session);
+bool tb_build_write_dist(tb_build_session *session);
+
+/* Both, and says where the results are. */
 bool tb_build_finish_dist(tb_build_session *session);
+
+/* Removes the folder, the archive and what is beside it. */
+void tb_build_remove_dist(const tb_build_session *session);
 
 #endif

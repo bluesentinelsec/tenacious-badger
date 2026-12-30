@@ -36,6 +36,7 @@ bool tb_host_project_directory(const tb_command_call *call, char *directory, siz
  * Ruby. A directory with no project that loads is not: the commands' other path
  * says what is wrong with it. */
 bool tb_host_project_is_native(const char *directory);
+bool tb_host_project_is_ruby(const char *directory);
 
 /* `NAME test [--run TEXT] [--json] [--release]`: the tests of the project in the
  * current directory run (badger/project_build.h, badger/tool.h); 0 when every test passes, and 1
@@ -47,6 +48,12 @@ int tb_host_command_test(const tb_command_call *call);
  * docs/badger-build.md specifies (badger/build.h); 0 when it was, 1 when it could not be,
  * and 2 for options that contradict. */
 int tb_host_command_build(const tb_command_call *call);
+
+/* `NAME package [--no-check]`: the project in the current directory made into what
+ * people download (badger/project_build.h), or, of a tool in Ruby, what
+ * tb_host_command_build() does; 0 when it was, 1 when it could not be, and 2 for a
+ * usage error. */
+int tb_host_command_package(const tb_command_call *call);
 
 /* `NAME doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]`: the documentation of
  * the project in the current directory (badger/doc.h), as go doc shows Go's;

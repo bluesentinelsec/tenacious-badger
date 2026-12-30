@@ -296,6 +296,30 @@ TB_TEST(app_run, a_console_program_is_its_main)
     TB_TEST_EXPECT_INT(tb_app_run(&silent, NULL), ==, 0);
 }
 
+/* Asked for alone, the version is said and nothing of the application is run. An
+ * application with none is given the argument as any other. */
+TB_TEST(app_run, a_version_is_answered_without_running)
+{
+    app_record record = {0};
+    char program[] = "tb_app_test";
+    char argument[] = "--version";
+    char *values[] = {program, argument};
+    tb_app_report report = {0};
+    tb_app_desc desc = {.name = "tb_app_test",
+                        .version = "1.2.0",
+                        .profile = tb_app_profile_console(),
+                        .callbacks = {.main = record_main, .user = &record},
+                        .argument_count = 2,
+                        .arguments = values};
+
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, 0);
+    TB_TEST_EXPECT_INT(report.result, ==, TB_APP_OK);
+    TB_TEST_EXPECT_INT(record.mains, ==, 0);
+    desc.version = NULL;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 7);
+    TB_TEST_EXPECT_INT(record.mains, ==, 1);
+}
+
 /* ---------------------------------------------------------------------------
  * A console GUI, on a virtual terminal.
  * ------------------------------------------------------------------------- */

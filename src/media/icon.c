@@ -1,5 +1,5 @@
-/* Icons (badger/icon.h): a picture at each size a format holds, each a PNG in
- * the format's container. Windows has read PNGs in an .ico since Vista, and
+/* Icons (badger/icon.h): a picture at each size a format holds, each a PNG, alone or
+ * in the format's container. Windows has read PNGs in an .ico since Vista, and
  * macOS in an .icns since 10.7. */
 #include "badger/icon.h"
 
@@ -33,6 +33,17 @@ static const tb_icon_size tb_icon_ico_sizes[] = {
 static const tb_icon_size tb_icon_icns_sizes[] = {{32, "ic11", false},  {64, "ic12", false},
                                                   {128, "ic07", false}, {256, "ic08", false},
                                                   {512, "ic09", true},  {1024, "ic10", true}};
+static const tb_icon_size tb_icon_png_sizes[] = {{256, "", false}};
+
+/* Each format's sizes, by its number. */
+static const struct
+{
+    const tb_icon_size *sizes;
+    size_t count;
+} tb_icon_formats[] = {
+    {tb_icon_ico_sizes, sizeof(tb_icon_ico_sizes) / sizeof(tb_icon_ico_sizes[0])},
+    {tb_icon_icns_sizes, sizeof(tb_icon_icns_sizes) / sizeof(tb_icon_icns_sizes[0])},
+    {tb_icon_png_sizes, sizeof(tb_icon_png_sizes) / sizeof(tb_icon_png_sizes[0])}};
 
 /* The images of an icon being written, each a PNG in memory. */
 typedef struct tb_icon_images
@@ -145,12 +156,26 @@ static bool tb_icon_write_icns(tb_stream *sink, const tb_icon_images *images)
     return good;
 }
 
+static bool tb_icon_write_format(tb_stream *sink, const tb_icon_images *images,
+                                 tb_icon_format format)
+{
+    switch (format)
+    {
+    case TB_ICON_ICO:
+        return tb_icon_write_ico(sink, images);
+    case TB_ICON_ICNS:
+        return tb_icon_write_icns(sink, images);
+    case TB_ICON_PNG:
+    default:
+        return tb_icon_write_images(sink, images, 0);
+    }
+}
+
 tb_bitmap_result tb_icon_write(const tb_bitmap *picture, tb_icon_format format, tb_stream *sink)
 {
-    const bool ico = format == TB_ICON_ICO;
-    const tb_icon_size *const sizes = ico ? tb_icon_ico_sizes : tb_icon_icns_sizes;
-    const size_t count = ico ? sizeof(tb_icon_ico_sizes) / sizeof(tb_icon_ico_sizes[0])
-                             : sizeof(tb_icon_icns_sizes) / sizeof(tb_icon_icns_sizes[0]);
+    TB_ASSERT((size_t)format < sizeof(tb_icon_formats) / sizeof(tb_icon_formats[0]));
+    const tb_icon_size *const sizes = tb_icon_formats[format].sizes;
+    const size_t count = tb_icon_formats[format].count;
     tb_icon_images images = {0};
     tb_bitmap_info info = {0};
     tb_bitmap_result result = TB_BITMAP_OK;
@@ -176,9 +201,8 @@ tb_bitmap_result tb_icon_write(const tb_bitmap *picture, tb_icon_format format, 
     }
     if (result == TB_BITMAP_OK)
     {
-        const bool written =
-            ico ? tb_icon_write_ico(sink, &images) : tb_icon_write_icns(sink, &images);
-        result = written ? TB_BITMAP_OK : TB_BITMAP_OUTPUT_FAILED;
+        result =
+            tb_icon_write_format(sink, &images, format) ? TB_BITMAP_OK : TB_BITMAP_OUTPUT_FAILED;
     }
     for (size_t index = 0; index < images.count; index++)
     {

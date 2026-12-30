@@ -65,13 +65,13 @@ The foundation layer so far, one public header per module under
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
 | `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |
-| `project_build.h` | [A project in C](projects.md#building-running-and-testing-it) built, run and tested, with CMake and the compiler found |
+| `project_build.h` | [A project in C](projects.md#building-running-and-testing-it) built, run, tested and packaged, with CMake and the compiler found |
 | `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
 | `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |
 | `doc.h` | [Documentation of a project's Ruby](doc.md): what it declares, each with its doc comment, looked up as go doc does and rendered for a terminal or as JSON |
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |
-| `icon.h` | [A program's icon](media.md#icons), an `.ico` or an `.icns`, from one picture |
+| `icon.h` | [A program's icon](media.md#icons), an `.ico`, an `.icns` or a PNG, from one picture |
 | `bitmap.h` | [Bitmaps](media.md#bitmaps): pixels in memory to read, change, blit and scale, and the image files they load from, BMP, JPEG, PNG and TGA |
 | `hdr.h` | [Images of light](media.md#images-of-light): Radiance HDR files, panoramas made into cube maps, and the sun taken out of one |
 | `model.h` | [Models](media.md#models): 3D models read from glTF 2.0: meshes, materials, images, nodes, skins and animations |
