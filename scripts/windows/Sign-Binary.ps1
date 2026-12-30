@@ -245,7 +245,10 @@ switch ($Action) {
         if (-not $FilePath) {
             throw 'VerifyManifest requires FilePath pointing to a binary-path manifest.'
         }
-        $paths = @(Get-Content -LiteralPath $FilePath | Where-Object { $_.Trim() })
+        # A line that begins with ? names a binary that is checked where it is there.
+        $paths = @(Get-Content -LiteralPath $FilePath | Where-Object { $_.Trim() } |
+            Where-Object { -not $_.StartsWith('?') -or (Test-Path -LiteralPath $_.Substring(1)) } |
+            ForEach-Object { $_.TrimStart('?') })
         if ($paths.Count -eq 0) {
             throw 'The signing manifest must list at least one binary.'
         }
