@@ -189,6 +189,27 @@ TB_TEST(renderer_quality, textures_particles_water_and_brightness_are_their_sett
     tb_settings_destroy(settings);
 }
 
+/* The color vision and its strength are the player's, in the order the setting lists them. */
+TB_TEST(renderer_quality, the_color_vision_is_the_settings)
+{
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = TB_ZERO;
+    tb_renderer_quality quality = {0};
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_UINT(quality.color_vision, ==, TB_COLOR_VISION_FULL);
+    TB_TEST_EXPECT_FLOAT(quality.color_vision_strength, ==, 1.0f);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_text(engine.accessibility.color_blind_mode, "tritanopia"),
+                         ==, TB_SETTING_OK);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.accessibility.color_blind_strength, 0.25), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_UINT(quality.color_vision, ==, TB_COLOR_VISION_TRITANOPIA);
+    TB_TEST_EXPECT_FLOAT(quality.color_vision_strength, ==, 0.25f);
+    tb_settings_destroy(settings);
+}
+
 /* The hybrid lighting traces every effect whose setting is on; the shadows,
  * only where shadows are drawn. */
 TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)

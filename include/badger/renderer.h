@@ -171,6 +171,16 @@ typedef struct tb_renderer_options
     bool shader_library_only;
 } tb_renderer_options;
 
+/** @brief The colors a player tells apart, in the order of `accessibility.color_blind_mode`. */
+typedef enum tb_color_vision
+{
+    TB_COLOR_VISION_FULL,         /**< All of them. */
+    TB_COLOR_VISION_PROTANOPIA,   /**< Not red from green, and red looks dark. */
+    TB_COLOR_VISION_DEUTERANOPIA, /**< Not red from green. */
+    TB_COLOR_VISION_TRITANOPIA,   /**< Not blue from green, nor yellow from pink. */
+    TB_COLOR_VISION_COUNT         /**< Not one: how many there are. */
+} tb_color_vision;
+
 /** @brief What a renderer's frames are made with: the renderer's values of
  * the quality settings. Start from #TB_RENDERER_QUALITY_INIT. */
 typedef struct tb_renderer_quality
@@ -209,6 +219,11 @@ typedef struct tb_renderer_quality
      * 0, as the game was made. Black and white stay as they are, and what is between them is
      * raised to a power. */
     float brightness;
+    /** Whose colors all that is shown is corrected for, the interface with the scene: what
+     * they cannot tell apart is moved into what they can. Grays stay as they are. */
+    tb_color_vision color_vision;
+    /** How much of the correction is made, from 0, none, to 1. */
+    float color_vision_strength;
     /** The most texels a side of a texture made from then on with mipmaps (tb_texture_create()):
      * a larger one is halved until it is not, which takes less memory; 0 for any size. Light
      * and cubes are left as they are. */
@@ -335,6 +350,7 @@ typedef struct tb_renderer_quality
      .lowest_render_scale = 0.5f,                                                                  \
      .temporal_aa = true,                                                                          \
      .brightness = 1.0f,                                                                           \
+     .color_vision_strength = 1.0f,                                                                \
      .particle_share = 1.0f,                                                                       \
      .bloom = true,                                                                                \
      .depth_of_field_samples = 48u,                                                                \

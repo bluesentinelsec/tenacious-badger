@@ -239,6 +239,9 @@ static void tb_quality_check(const tb_renderer_quality *quality)
     TB_ASSERT_MSG(quality->brightness <= 0.0f ||
                       (quality->brightness >= 0.5f && quality->brightness <= 2.0f),
                   "a brightness from 0.5 to 2, or 0");
+    TB_ASSERT_MSG(quality->color_vision < TB_COLOR_VISION_COUNT, "a color vision there is");
+    TB_ASSERT_MSG(quality->color_vision_strength >= 0.0f && quality->color_vision_strength <= 1.0f,
+                  "a correction of colors from 0 to 1");
     TB_ASSERT_MSG(quality->particle_share >= 0.0f && quality->particle_share <= 1.0f,
                   "a part of the particles, from 0 to 1");
     TB_ASSERT_MSG(quality->fog_slices <= TB_RENDERER_MAX_FOG_SLICES,
@@ -396,6 +399,10 @@ void tb_renderer_quality_from_settings(const tb_engine_settings *engine,
     quality->temporal_aa = quality->render_scale < 1.0f || quality->target_frame_rate > 0.0f || taa;
     quality->sharpening = (float)tb_setting_number(engine->graphics.sharpening);
     quality->brightness = (float)tb_setting_number(engine->display.brightness);
+    quality->color_vision =
+        (tb_color_vision)tb_setting_choice(engine->accessibility.color_blind_mode);
+    quality->color_vision_strength =
+        (float)tb_setting_number(engine->accessibility.color_blind_strength);
     if (textures < TB_QUALITY_LEVELS)
     {
         quality->texture_side = tb_quality_texture_sides[textures];

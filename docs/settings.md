@@ -477,8 +477,8 @@ the Steam Deck's, and a player can still make it larger or smaller.
 | `accessibility.subtitle_size` | `small`, `medium`, `large`, `largest` | `medium` | the UI, to come |
 | `accessibility.subtitle_background` | number, 0 to 1 | `0.5` | the UI, to come |
 | `accessibility.text_size` | `standard`, `large`, `largest` | `standard` | the studio's screens' text at 1?, 1.25?, or 1.5? |
-| `accessibility.color_blind_mode` | `off`, `protanopia`, `deuteranopia`, `tritanopia` | `off` | the renderer, to come |
-| `accessibility.color_blind_strength` | number, 0 to 1 | `1.0` | the renderer, to come |
+| `accessibility.color_blind_mode` | `off`, `protanopia`, `deuteranopia`, `tritanopia` | `off` | [the renderer](renderer.md#color-vision): of the scene and the interface alike |
+| `accessibility.color_blind_strength` | number, 0 to 1 | `1.0` | the renderer: how much of the correction is made |
 | `accessibility.camera_shake` | number, 0 to 1 | `1.0` | the game, to come |
 | `accessibility.reduce_flashing` | boolean | `false` | the renderer, to come |
 

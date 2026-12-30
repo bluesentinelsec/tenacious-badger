@@ -1893,3 +1893,7 @@ add. `badger package` ships it.
 `badger-shaderc --warnings-as-errors` fails on a shader that compiles with a warning, and the
 engine's own build asks for it. A shader with a warning is no longer kept in the shader cache, which
 holds code alone and hid the warning from every compile after the first.
+
+`accessibility.color_blind_mode` and `accessibility.color_blind_strength` correct the colors of all
+that is shown for a player who does not tell red from green, or blue from green
+(`tb_renderer_quality::color_vision`), on every graphics backend. Both options menus show them.
