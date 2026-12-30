@@ -218,8 +218,7 @@ static void tb_flashing_add(tb_flashing_recording *recording, const char *name,
             .texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
     }
     pass.access_count = read_count;
-    pass.colors[0] =
-        TB_LITERAL(tb_render_graph_color){.texture = written, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = written, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(recording->renderer->graph, &pass);
 }
@@ -227,8 +226,8 @@ static void tb_flashing_add(tb_flashing_recording *recording, const char *name,
 static tb_render_graph_texture tb_flashing_import(tb_renderer *renderer, tb_rhi_texture texture,
                                                   tb_rhi_state state, const char *name)
 {
-    return tb_render_graph_import_texture(renderer->graph, texture, state,
-                                          TB_RHI_STATE_SHADER_READ, name);
+    return tb_render_graph_import_texture(renderer->graph, texture, state, TB_RHI_STATE_SHADER_READ,
+                                          name);
 }
 
 tb_render_graph_texture tb_renderer_flashing_record(tb_renderer *renderer,
