@@ -16,8 +16,9 @@
  *
  * Version 2 of the table adds what fetching a package needs (decision 0036):
  * a repository's tags, one commit fetched into a bare repository, a file of
- * a commit, and a commit's tree exported. badger/dependencies.h's git source
- * runs them; `git` has them and `none` does not.
+ * a commit, and a commit's tree exported. Version 3 adds a commit of all that
+ * a repository holds, which a project is given before it is pushed. badger/dependencies.h's git
+ * source runs them; `git` has them and `none` does not.
  *
  * @par Threading
  * Externally synchronized: a registry is changed by one thread at a time.
@@ -56,8 +57,8 @@ typedef struct tb_vcs_backend
     /** The file it reads what kind each file is from, ".gitattributes": which are
      * text, and with which line endings; NULL for none. */
     const char *attributes_file;
-    /** The version of the table's contract this entry was written for: 2,
-     * which added what fetching needs; 1 has none of it. */
+    /** The version of the table's contract this entry was written for: 3,
+     * which added `commit_all`; 2 added what fetching needs; 1 has neither. */
     uint32_t version;
     /** Given to every function. */
     void *context;
@@ -106,6 +107,14 @@ typedef struct tb_vcs_backend
     bool (*export_tree)(void *context, const char *store, const char *commit, const char *directory,
                         tb_vcs_path_visitor *executable, void *visit_context, char *message,
                         size_t capacity);
+
+    /** Commit every file under `path`, the root of a repository of this system,
+     * that it does not ignore, with `text` as the commit's message. Runs the
+     * user's hooks, as a commit of their own does. Optional: a backend without
+     * it cannot put a project on a forge (badger/forge.h). When false,
+     * `message` holds why. */
+    bool (*commit_all)(void *context, const char *path, const char *text, char *message,
+                       size_t capacity);
 } tb_vcs_backend;
 
 /** @brief Backends, by name. Opaque. */

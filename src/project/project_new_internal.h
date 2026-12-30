@@ -15,6 +15,7 @@ struct tb_project_plan
 {
     char *working_directory;
     const tb_vcs_registry *vcs;
+    const tb_forge *forge;
     int year;
     char *given[TB_PROJECT_FIELD_COUNT];
     char *current[TB_PROJECT_FIELD_COUNT];
@@ -22,6 +23,13 @@ struct tb_project_plan
     bool asked_user;
     char user_name[TB_PROJECT_VALUE_CAPACITY];
     char user_handle[TB_PROJECT_VALUE_CAPACITY];
+    /* The user's name on the forge, asked once, of a plan that uses the forge. */
+    bool asked_forge;
+    char forge_user[TB_PROJECT_VALUE_CAPACITY];
+    /* The name of the backend whose repository the project was written into; NULL for
+     * none, or not written. The default is not asked again: the project is inside a
+     * repository from then on. */
+    const char *written_in;
     /* Whether --no-scaffold left the examples out. */
     bool no_examples;
     /* The text tb_project_plan_file_text() last made. */
@@ -51,6 +59,7 @@ typedef struct tb_project_file
      * attributes files, which its template tells apart. */
     const char *name;
     bool example; /* Left out with --no-scaffold. */
+    bool ci;      /* Written only with --ci. */
     tb_project_text_function *make;
     const char *template_path;
     const char *bare_path; /* The template with --no-scaffold; NULL for the same. */
@@ -79,6 +88,19 @@ const tb_project_kind *tb_project_kind_find(const char *type, const char *langua
 
 /* The kind that the plan's type and language are; never NULL. */
 const tb_project_kind *tb_project_plan_kind(tb_project_plan *plan);
+
+/* Whether the plan puts the project on its forge. */
+bool tb_project_plan_uses_forge(const tb_project_plan *plan);
+
+/* The user's name on the forge; empty when it is not known. */
+const char *tb_project_plan_forge_user(tb_project_plan *plan);
+
+/* Where the project goes on the forge, "owner/name", from its module path; false when
+ * that names no repository of the forge. */
+bool tb_project_plan_forge_path(tb_project_plan *plan, char *buffer, size_t capacity);
+
+/* The destination as an absolute, normal path; false when it is not a path. */
+bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t capacity);
 
 /* Writes every file of the plan under `root`; false when one cannot be. */
 bool tb_project_write_files(tb_project_plan *plan, const char *root);

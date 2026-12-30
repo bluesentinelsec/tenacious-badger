@@ -12,6 +12,7 @@
 #include "badger/project.h"
 #include "badger/ruby_format.h"
 #include "badger/str.h"
+#include "badger/version.h"
 
 #include "badger/test.h"
 
@@ -210,6 +211,8 @@ TB_TEST(project_new, every_field_has_a_default)
         "github.com/michaellong/my-game",
         "./My-Game",
         "git",
+        "none",
+        "none",
     };
 
     for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
@@ -827,6 +830,137 @@ TB_TEST(project_new, the_ignore_file_is_short_and_says_why)
                           "*.pfx\n"
                           "*.p12\n"
                           "*.pvk\n");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
+/* A forge that records what it is asked. */
+typedef struct fake_forge
+{
+    bool ready;
+    bool workflows;
+    bool is_public;
+    size_t creates;
+    char path[TEST_PATH_CAPACITY];
+} fake_forge;
+
+static bool fake_forge_ready(void *context, bool workflows, char *message, size_t capacity)
+{
+    fake_forge *const fake = context;
+    fake->workflows = workflows;
+    (void)tb_fmt_buffer(message, capacity, "%s", fake->ready ? "" : "Sign in.");
+    return fake->ready;
+}
+
+static bool fake_forge_user(void *context, char *buffer, size_t capacity)
+{
+    (void)context;
+    (void)tb_fmt_buffer(buffer, capacity, "roads");
+    return true;
+}
+
+static bool fake_forge_create(void *context, const tb_forge_repository *repository, char *url,
+                              size_t url_capacity, char *message, size_t capacity)
+{
+    fake_forge *const fake = context;
+    fake->creates++;
+    fake->is_public = repository->is_public;
+    (void)tb_fmt_buffer(fake->path, sizeof(fake->path), "%s", repository->path);
+    (void)tb_fmt_buffer(url, url_capacity, "https://forge.example/%s", repository->path);
+    (void)tb_fmt_buffer(message, capacity, "%s", "");
+    return true;
+}
+
+static void fake_forge_command(void *context, const tb_forge_repository *repository, char *buffer,
+                               size_t capacity)
+{
+    (void)context;
+    (void)tb_fmt_buffer(buffer, capacity, "forge make %s", repository->path);
+}
+
+static bool fake_commit(void *context, const char *path, const char *text, char *message,
+                        size_t capacity)
+{
+    (void)context;
+    (void)message;
+    (void)capacity;
+    return exists(path, "project.json") && tb_str_equal(text, "Create My Game");
+}
+
+/* A program gives a plan a forge of its own, and a version control that can commit. */
+TB_TEST(project_new, a_project_is_put_on_the_forge_it_is_given)
+{
+    fake_vcs vcs = {.available = true, .user_name = "M"};
+    fake_forge fake = {0};
+    const tb_forge forge = {.name = "example",
+                            .label = "Example",
+                            .host = "forge.example",
+                            .version = 1,
+                            .context = &fake,
+                            .ready = fake_forge_ready,
+                            .user = fake_forge_user,
+                            .create = fake_forge_create,
+                            .command = fake_forge_command};
+    tb_vcs_registry *const registry = fake_registry(&vcs);
+    char workspace[TEST_PATH_CAPACITY] = {0};
+    char message[TB_PROJECT_PUBLISH_CAPACITY] = {0};
+    make_workspace(workspace, sizeof(workspace));
+    const tb_project_plan_options options = {
+        .working_directory = workspace, .vcs = registry, .year = 2026, .forge = &forge};
+    tb_project_plan *const plan = tb_project_plan_create(&options);
+
+    expect_refused(plan, TB_PROJECT_FIELD_GITHUB, "yes",
+                   "\"yes\" does not say who may see it. Use private or public.");
+    set(plan, TB_PROJECT_FIELD_MODULE, "forge.example/roads/my-game");
+    set(plan, TB_PROJECT_FIELD_GITHUB, "public");
+    set(plan, TB_PROJECT_FIELD_CI, "github");
+    TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
+                         TB_PROJECT_WRITE_OK);
+    /* This version control cannot commit, so there is nothing to push. */
+    TB_TEST_EXPECT_UINT(tb_project_plan_publish(plan, message, sizeof(message)), ==,
+                        TB_PROJECT_PUBLISH_FAILED);
+    TB_TEST_EXPECT_STRING(message, ==, "Example takes no project of this version control.");
+
+    tb_vcs_backend committing = *tb_vcs_find(registry, "git");
+    committing.version = 3;
+    committing.commit_all = fake_commit;
+    tb_vcs_register(registry, &committing);
+    TB_TEST_EXPECT_UINT(tb_project_plan_publish(plan, message, sizeof(message)), ==,
+                        TB_PROJECT_PUBLISH_UNREADY);
+    TB_TEST_EXPECT_STRING(message, ==,
+                          "Sign in.\n  The project is made and committed, and is not on Example. "
+                          "Then run in it:\n    forge make roads/my-game");
+    TB_TEST_EXPECT(fake.workflows);
+    TB_TEST_EXPECT_UINT(fake.creates, ==, 0u);
+
+    fake.ready = true;
+    TB_TEST_EXPECT_UINT(tb_project_plan_publish(plan, message, sizeof(message)), ==,
+                        TB_PROJECT_PUBLISH_OK);
+    TB_TEST_EXPECT_STRING(message, ==, "https://forge.example/roads/my-game");
+    TB_TEST_EXPECT_UINT(fake.creates, ==, 1u);
+    TB_TEST_EXPECT_STRING(fake.path, ==, "roads/my-game");
+    TB_TEST_EXPECT(fake.is_public);
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+    remove_tree(workspace);
+}
+
+/* The workflow is written only when asked, and names the badger that wrote it. */
+TB_TEST(project_new, a_workflow_is_of_this_badger)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+    static const char name[] = ".github/workflows/ci.yml";
+
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, name) == NULL);
+    set(plan, TB_PROJECT_FIELD_CI, "github");
+    const char *const text = tb_project_plan_file_text(plan, name);
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "BADGER_VERSION: \"" TB_VERSION_RELEASE "\"") !=
+                   TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "name: My-Game-${{ matrix.system }}") !=
+                   TB_STR_NOT_FOUND);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
 }

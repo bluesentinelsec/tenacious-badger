@@ -144,6 +144,18 @@ status, out, err = run(moved, '--verbose', 'build')
 expect(status == 0 and str(moved.resolve()) in str(Path(out.strip().splitlines()[-1]).resolve()),
        'built where it moved to', out, err)
 
+# Another badger builds everything anew, though it is installed where this one was.
+tree = next((moved / 'out' / 'debug').glob('**/badger-configured.txt'))
+kept = tree.with_name('kept-by-the-same-badger')
+kept.write_text('')
+status, out, err = run(moved, 'build')
+expect(status == 0 and kept.exists(), 'the same badger keeps what it built', out, err)
+version, *others = tree.read_text(encoding='utf-8').splitlines()
+expect(version in run(moved, 'version')[1], 'a build knows its badger', version)
+tree.write_text('\n'.join(['0.0.1', *others, '']), encoding='utf-8', newline='\n')
+status, out, err = run(moved, 'build')
+expect(status == 0 and not kept.exists(), 'another badger builds it anew', out, err)
+
 # What is wrong before a build.
 for arguments, status_wanted, said in [
         (['build', '--data', 'archive'], 2, 'takes --debug or --release alone'),

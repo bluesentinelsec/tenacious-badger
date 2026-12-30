@@ -163,6 +163,7 @@ static void tb_cli_check_option(const tb_cli_option *option, bool versioned)
     {
         TB_ASSERT(option->choices != NULL && option->choice_count > 0);
     }
+    TB_ASSERT(option->alone == NULL || (option->text != NULL && !tb_cli_is_argument(option)));
     if (option->texts != NULL)
     {
         TB_ASSERT(option->capacity > 0 && option->count != NULL);
@@ -671,9 +672,16 @@ static bool tb_cli_next_is_value(const tb_cli_parser *parser)
     return next[0] != '-' || next[1] == '\0' || tb_cli_is_negative_number(next);
 }
 
-static tb_cli_result tb_cli_needs_value(tb_cli_parser *parser, const tb_cli_option *option)
+/* An option given without a value: the text it takes then, or an error. */
+static tb_cli_result tb_cli_without_value(tb_cli_parser *parser, const tb_cli_found *found)
 {
+    const tb_cli_option *const option = found->option;
     char label[96] = {0};
+
+    if (option->alone != NULL)
+    {
+        return tb_cli_apply(parser, found, option->alone);
+    }
     tb_cli_label(option, label, sizeof(label));
     return tb_cli_fail(parser, "%s needs a value (%s)", label,
                        option->name != NULL ? option->name : "VALUE");
@@ -765,7 +773,7 @@ static tb_cli_result tb_cli_read_long(tb_cli_parser *parser, const char *argumen
     }
     else
     {
-        return tb_cli_needs_value(parser, found.option);
+        return tb_cli_without_value(parser, &found);
     }
     return tb_cli_apply(parser, &found, value);
 }
@@ -790,7 +798,7 @@ static tb_cli_result tb_cli_read_short(tb_cli_parser *parser, const char *argume
             }
             if (!tb_cli_next_is_value(parser))
             {
-                return tb_cli_needs_value(parser, option);
+                return tb_cli_without_value(parser, &found);
             }
             parser->index++;
             return tb_cli_apply(parser, &found, parser->arguments[parser->index - 1]);
@@ -833,7 +841,7 @@ static tb_cli_result tb_cli_read_short(tb_cli_parser *parser, const char *argume
         }
         if (!tb_cli_next_is_value(parser))
         {
-            return tb_cli_needs_value(parser, found.option);
+            return tb_cli_without_value(parser, &found);
         }
         parser->index++;
         return tb_cli_apply(parser, &found, parser->arguments[parser->index - 1]);
@@ -1549,7 +1557,8 @@ static void tb_cli_entry_name(const tb_cli_option *option, char *text, size_t ca
     }
     if (value[0] != '\0' && used < capacity)
     {
-        used += tb_fmt_buffer(text + used, capacity - used, " %s", value);
+        used += tb_fmt_buffer(text + used, capacity - used, option->alone != NULL ? " [%s]" : " %s",
+                              value);
     }
     tb_cli_cut_at_character(text, used, capacity);
 }

@@ -328,6 +328,8 @@ and run `git init`.
 | `--module <path>` | Module path, for sharing and fetching | `github.com/<handle>/<binary, lowercase>` | No: shown, editable |
 | `--directory <path>` | Where to create it | `./<binary>` | No: shown, editable |
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
+| `--github [private\|public]` | Put it on GitHub, for the people you let in or for everyone; alone it means `private` | `none`: it stays on this computer | No: editable |
+| `--ci <github>` | Write a workflow for GitHub Actions that builds, tests and packages a project in C | `none` | No: editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
 | `--no-scaffold` | Leave out the example code and its tests. What is left builds and runs | Off: the example is written | |
@@ -599,6 +601,43 @@ error: this directory is already a badger project (project.json).
 
 - **`.gitattributes` is written beside it**: text has the same line endings on every system, and art, sound and fonts are binary.
 
+### On GitHub, when asked
+
+`--github` puts the project on GitHub, and nothing else does. Once the project is written and
+its repository made, `badger new` commits its files, then runs `gh`, GitHub's own command line,
+to make the repository and push:
+
+```text
+$ badger new --name "Star Road" --github --yes
+Created app `Star-Road` in ./Star-Road
+Pushed it to https://github.com/bluesentinelsec/star-road (private)
+```
+
+- **Private unless you say `public`.**
+- **Where it goes is the module path.** `--module github.com/OWNER/NAME` names the repository.
+  Without it, the owner is whoever `gh` is signed in as.
+- **It needs a repository of its own.** `--vcs none`, a machine without git, and a directory
+  inside another repository are usage errors, and nothing is made.
+- **When `gh` is missing or signed out, the project is still made**, and committed. The error
+  says what to do, then the one command that is left, and the exit code is 1:
+
+  ```text
+  Created app `Star-Road` in ./Star-Road
+  error: gh is not signed in to GitHub. Run `gh auth login`.
+    The project is made and committed, and is not on GitHub. Then run in it:
+      gh repo create star-road --private --source . --push
+  ```
+
+- **badger sees no password and no token.** Signing in is `gh`'s.
+
+`--ci github` writes `.github/workflows/ci.yml`, with `--github` or without it. On each push it
+builds, tests and packages the project on `windows-latest`, `macos-latest` and `ubuntu-latest`,
+and keeps the packages. It downloads the release of badger that made the project, by its
+version, and compares its checksum with the release's. GitHub lets `gh` push a workflow only
+with a permission of its own, unless `gh` pushes by SSH, so `badger new` looks for it before it
+makes anything there, and says how to give it: `gh auth refresh --hostname github.com --scopes
+workflow`. A tool in Ruby has no workflow yet.
+
 ---
 
 ## 10. Exit codes
@@ -606,7 +645,7 @@ error: this directory is already a badger project (project.json).
 | Code | Meaning |
 | --- | --- |
 | 0 | Created, or `--dry-run` showed it; also when git is missing or `git init` fails, with a warning |
-| 1 | It failed: I/O, git, a cancelled prompt |
+| 1 | It failed: I/O, git, a cancelled prompt; or the project was made and could not be put on GitHub |
 | 2 | Usage error: an unknown or repeated flag, or a value that doesn't validate when nobody can be asked |
 
 Go's tools and Cargo also use 2 for usage errors.

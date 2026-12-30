@@ -918,6 +918,7 @@ tb_font_spec_bold
 tb_font_spec_italic
 tb_font_spec_of_role
 tb_font_spec_sized
+tb_forge_github
 tb_frame
 tb_frame_class
 tb_frame_generator_dlss
@@ -1848,6 +1849,7 @@ tb_project_plan_files
 tb_project_plan_get
 tb_project_plan_given
 tb_project_plan_makes_repository
+tb_project_plan_publish
 tb_project_plan_repository
 tb_project_plan_reuses_repository
 tb_project_plan_set

@@ -31,7 +31,8 @@
 /* The year a run without a clock writes in a copyright line. */
 #define TB_NEW_BASE_YEAR 1900
 
-/* The exit code of a project not made: cancelled, or a failure. */
+/* The exit code of a project not made, cancelled or failed, and of one that was made and
+ * could not be put on GitHub. */
 #define TB_NEW_FAILED 1
 
 /* What the command line gave. */
@@ -86,6 +87,17 @@ static const tb_new_choice tb_new_licenses[] = {
 static const tb_new_choice tb_new_version_control[] = {
     {"git", "make a repository", false},
     {"none", "no repository", false},
+};
+
+static const tb_new_choice tb_new_visibilities[] = {
+    {"none", "keep it on this computer", false},
+    {"private", "on GitHub, for those you let in", false},
+    {"public", "on GitHub, for everyone", false},
+};
+
+static const tb_new_choice tb_new_services[] = {
+    {"none", "no workflow", false},
+    {"github", "build, test and package it on Windows, macOS and Linux", false},
 };
 
 /* A run of `badger new`. */
@@ -231,6 +243,10 @@ static const char *tb_new_hint(tb_project_field field)
         return "Where the project is written.";
     case TB_PROJECT_FIELD_VCS:
         return "The version-control system.";
+    case TB_PROJECT_FIELD_GITHUB:
+        return "Whether it is put on GitHub, with gh, and who may see it there.";
+    case TB_PROJECT_FIELD_CI:
+        return "What checks it after each push.";
     case TB_PROJECT_FIELD_COUNT:
         break;
     }
@@ -254,6 +270,12 @@ static const tb_new_choice *tb_new_choices(tb_project_field field, size_t *count
     case TB_PROJECT_FIELD_VCS:
         *count = sizeof(tb_new_version_control) / sizeof(tb_new_version_control[0]);
         return tb_new_version_control;
+    case TB_PROJECT_FIELD_GITHUB:
+        *count = sizeof(tb_new_visibilities) / sizeof(tb_new_visibilities[0]);
+        return tb_new_visibilities;
+    case TB_PROJECT_FIELD_CI:
+        *count = sizeof(tb_new_services) / sizeof(tb_new_services[0]);
+        return tb_new_services;
     case TB_PROJECT_FIELD_NAME:
     case TB_PROJECT_FIELD_VERSION:
     case TB_PROJECT_FIELD_DESCRIPTION:
@@ -392,6 +414,18 @@ static void tb_new_say_repository(const tb_new_run *run, tb_project_repository r
     }
 }
 
+/* Whether the project goes on GitHub, and whether it has a workflow: both only when
+ * asked. */
+static bool tb_new_on_github(const tb_new_run *run)
+{
+    return !tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_GITHUB), "none");
+}
+
+static bool tb_new_has_workflow(const tb_new_run *run)
+{
+    return !tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_CI), "none");
+}
+
 static void tb_new_summary(tb_new_run *run)
 {
     char note[TB_NEW_LINE_CAPACITY] = {0};
@@ -426,6 +460,14 @@ static void tb_new_summary(tb_new_run *run)
     tb_new_fact(run, "Module", TB_PROJECT_FIELD_MODULE, NULL);
     tb_new_fact(run, "Directory", TB_PROJECT_FIELD_DIRECTORY, NULL);
     tb_new_fact(run, "Version control", TB_PROJECT_FIELD_VCS, tb_new_repository_note(run));
+    if (tb_new_on_github(run))
+    {
+        tb_new_fact(run, "GitHub", TB_PROJECT_FIELD_GITHUB, "(gh makes the repository)");
+    }
+    if (tb_new_has_workflow(run))
+    {
+        tb_new_fact(run, "CI", TB_PROJECT_FIELD_CI, NULL);
+    }
     (void)tb_command_print(run->call, "\n");
 }
 
@@ -565,7 +607,7 @@ static bool tb_new_apply_flags(tb_new_run *run, const tb_new_flags *flags)
         TB_PROJECT_FIELD_TYPE,        TB_PROJECT_FIELD_LANGUAGE,  TB_PROJECT_FIELD_VERSION,
         TB_PROJECT_FIELD_DESCRIPTION, TB_PROJECT_FIELD_PUBLISHER, TB_PROJECT_FIELD_LICENSE,
         TB_PROJECT_FIELD_COPYRIGHT,   TB_PROJECT_FIELD_ID,        TB_PROJECT_FIELD_MODULE,
-        TB_PROJECT_FIELD_VCS,
+        TB_PROJECT_FIELD_VCS,         TB_PROJECT_FIELD_GITHUB,    TB_PROJECT_FIELD_CI,
     };
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
     char line[TB_NEW_LINE_CAPACITY] = {0};
@@ -628,6 +670,11 @@ static void tb_new_dry_run(tb_new_run *run)
     {
         (void)tb_command_print(run->call, "in the existing %s repository.\n",
                                tb_project_plan_get(run->plan, TB_PROJECT_FIELD_VCS));
+    }
+    if (tb_new_on_github(run))
+    {
+        (void)tb_command_print(run->call, "Then make a %s repository of it on GitHub.\n",
+                               tb_project_plan_get(run->plan, TB_PROJECT_FIELD_GITHUB));
     }
     tb_new_say_repository(run, repository, message);
 }
@@ -703,6 +750,27 @@ static void tb_new_say_created(tb_new_run *run, bool reused)
     (void)tb_command_print(run->call, "\n");
 }
 
+/* Puts the project that was made on GitHub; false, with the error said, when it is not
+ * there. */
+static bool tb_new_publish(tb_new_run *run)
+{
+    char message[TB_PROJECT_PUBLISH_CAPACITY] = {0};
+
+    (void)tb_command_flush(run->call);
+    if (tb_project_plan_publish(run->plan, message, sizeof(message)) != TB_PROJECT_PUBLISH_OK)
+    {
+        tb_new_error(run, message);
+        return false;
+    }
+    if (run->verbosity >= 0)
+    {
+        tb_new_styled(run, TB_COLOR_STYLE_SUCCESS, "Pushed");
+        (void)tb_command_print(run->call, " it to %s (%s)\n", message,
+                               tb_project_plan_get(run->plan, TB_PROJECT_FIELD_GITHUB));
+    }
+    return true;
+}
+
 static int tb_new_create(tb_new_run *run)
 {
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
@@ -738,11 +806,14 @@ static int tb_new_create(tb_new_run *run)
         tb_new_warning(run, failed);
     }
     tb_new_say_repository(run, repository, why);
+    /* Without a repository there is nothing to push, which the warning says. */
+    const bool published =
+        !tb_new_on_github(run) || (result == TB_PROJECT_WRITE_OK && tb_new_publish(run));
     if (run->verbosity >= 0 && run->interactive)
     {
         tb_new_next_steps(run);
     }
-    return EXIT_SUCCESS;
+    return published ? EXIT_SUCCESS : TB_NEW_FAILED;
 }
 
 /* Without a person to ask: every value from its flag or its default, each
@@ -950,6 +1021,19 @@ int tb_host_command_new(const tb_command_call *call)
          .help = "Version control: git or none. Default: git; none, with one line saying so, "
                  "inside an existing repository; and none, with a warning, when git is not "
                  "found. --vcs git without git is an error, and nothing is made."},
+        {.long_name = "github",
+         .name = "WHO",
+         .text = &flags.values[TB_PROJECT_FIELD_GITHUB],
+         .alone = "private",
+         .help = "Put it on GitHub, for the people you let in (private) or for everyone "
+                 "(public): commit it, make the repository that --module names, and push. "
+                 "Alone it means private. It runs gh, GitHub's command line, as you are "
+                 "signed in to it. Default: it stays on this computer."},
+        {.long_name = "ci",
+         .name = "SERVICE",
+         .text = &flags.values[TB_PROJECT_FIELD_CI],
+         .help = "Write a workflow that builds, tests and packages it on Windows, macOS and "
+                 "Linux after each push: github, for GitHub Actions. Default: none."},
         {.long_name = "yes", .flag = &flags.yes, .help = "Accept every default; ask nothing."},
         {.long_name = "dry-run",
          .flag = &flags.dry_run,
@@ -983,6 +1067,7 @@ int tb_host_command_new(const tb_command_call *call)
                   "  badger new --name \"Weather Report\"\n"
                   "  badger new --name \"Weather Report\" --type tool --yes\n"
                   "  badger new --type tool --language ruby\n"
+                  "  badger new --name \"Star Road\" --github --ci github\n"
                   "  badger init --directory .\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),

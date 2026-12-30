@@ -68,6 +68,7 @@ The foundation layer so far, one public header per module under
 | `project_build.h` | [A project in C](projects.md#building-running-and-testing-it) built, run, tested and packaged, with CMake and the compiler found |
 | `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
 | `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
+| `forge.h` | [A forge](badger-new.md#on-github-when-asked), a service that hosts repositories, as a table: GitHub, through the user's own `gh` |
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |
 | `doc.h` | [Documentation of a project's Ruby](doc.md): what it declares, each with its doc comment, looked up as go doc does and rendered for a terminal or as JSON |
 | `ruby_format.h` | [The Ruby formatter](ruby-format.md): Ruby in one fixed layout, keeping its program and its comments, with the style rules a layout cannot fix reported |

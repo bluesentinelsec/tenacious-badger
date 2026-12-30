@@ -189,6 +189,11 @@ typedef struct tb_cli_option
      * last. Only a long option may have it, and not from the environment or
      * the configuration file. */
     const char *const **rest;
+    /** The text an option with `text` takes when it is given without a value: when it is
+     * last, or another option follows it. NULL when it needs one. An argument that
+     * follows such an option is its value, so give the option before another one, or
+     * last. */
+    const char *alone;
 } tb_cli_option;
 
 /**

@@ -23,6 +23,9 @@ destination is set says what kind of entry it is:
 | `texts` | any text, each time it is given | appended to an array of `capacity`, with `*count` |
 | `rest` | nothing: it ends the command line | every argument after it, word for word, with `*count` |
 
+A `text` option with an `alone` may be given without a value, and then takes that text:
+`--github` and `--github public` are both right. An argument that follows it is its value.
+
 A `rest` option is a **terminator**, as gdb's `--args` is: nothing after it
 is read as the command's own, so a program it runs gets its flags and `--`
 too. Only a long option may be one. `badger/command.h` declares the one

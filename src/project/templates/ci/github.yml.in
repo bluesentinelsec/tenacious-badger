@@ -1,0 +1,72 @@
+# Builds, tests and packages @BINARY@ on Windows, macOS and Linux. The packages are kept
+# with each run, under Artifacts.
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The badger that builds it. To move to a newer one, change this.
+  BADGER_VERSION: "@BADGER_VERSION@"
+  BADGER_RELEASES: https://github.com/bluesentinelsec/tenacious-badger/releases/download
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            runner: windows-latest
+            archive: windows-x86_64.zip
+          - system: macOS
+            runner: macos-latest
+            archive: macos-arm64.zip
+          - system: Linux
+            runner: ubuntu-latest
+            archive: linux-x86_64.tar.gz
+    env:
+      BADGER_ARCHIVE: ${{ matrix.archive }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install badger
+        run: |
+          mkdir "$RUNNER_TEMP/badger"
+          cd "$RUNNER_TEMP/badger"
+          archive="tenacious-badger-$BADGER_VERSION-$BADGER_ARCHIVE"
+          for file in "$archive" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 3 --output "$file" \
+              "$BADGER_RELEASES/v$BADGER_VERSION/$file"
+          done
+          # The archive's line of SHA256SUMS has to be the archive's own checksum.
+          grep --fixed-strings "$archive" SHA256SUMS | cut -c 1-64 > expected
+          cmake -E sha256sum "$archive" | cut -c 1-64 > actual
+          cmp expected actual
+          cmake -E tar xf "$archive"
+          program="$(find . -type f \( -name badger -o -name badger.exe \) | head -n 1)"
+          echo "$RUNNER_TEMP/badger/$(dirname "$program")" >> "$GITHUB_PATH"
+      - name: Test
+        run: badger test
+      - name: Package
+        run: badger package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: @BINARY@-${{ matrix.system }}
+          path: |
+            out/dist/*.zip
+            out/dist/*.tar.gz
+            out/dist/*.sha256

@@ -1028,6 +1028,17 @@ if(TARGET badger_studio)
     add_test(NAME studio.new_makes_a_tool_project
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_new_test.py"
             "$<TARGET_FILE:badger_studio>")
+    # badger new --github and --ci, with a program in place of gh that reaches
+    # no network; skipped without git.
+    add_executable(tb_fake_gh tools/fake_gh/gh.c)
+    set_target_properties(tb_fake_gh PROPERTIES OUTPUT_NAME gh
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fake_gh/$<CONFIG>")
+    target_link_libraries(tb_fake_gh PRIVATE TenaciousBadger::badger_static)
+    tb_configure_target(tb_fake_gh)
+    add_test(NAME studio.new_puts_a_project_on_github
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_github_test.py"
+            "$<TARGET_FILE:badger_studio>" "$<TARGET_FILE:tb_fake_gh>")
+    set_tests_properties(studio.new_puts_a_project_on_github PROPERTIES SKIP_RETURN_CODE 77)
     # badger run: tool projects run with their arguments, their exit codes,
     # their streams, and what cannot run.
     add_test(NAME studio.run_runs_a_tool_project
