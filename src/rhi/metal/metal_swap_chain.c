@@ -111,9 +111,9 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
     tb_window_state window = TB_ZERO;
     tb_window_state_of(chain->window, &window);
     tb_rhi_swap_chain_images next = {.count = chain->ring.count,
-                                     .format = chain->ring.format,
                                      .width = width == 0 ? window.pixel_width : width,
-                                     .height = height == 0 ? window.pixel_height : height};
+                                     .height = height == 0 ? window.pixel_height : height,
+                                     .format = chain->ring.format};
     if (next.width == 0 || next.height == 0)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Metal window has an empty drawable area");
@@ -121,8 +121,8 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
     const tb_rhi_texture_desc desc = {.format = next.format,
                                       .width = next.width,
                                       .height = next.height,
-                                      .mips = 1,
                                       .layers = 1,
+                                      .mips = 1,
                                       .samples = 1,
                                       .usage = TB_RHI_TEXTURE_RENDER_TARGET};
     for (uint32_t i = 0; i < next.count; i++)
