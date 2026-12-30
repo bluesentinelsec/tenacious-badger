@@ -25,7 +25,7 @@ static TB_NORETURN void tb_linux_condition_fail(const char *diagnostic)
 
 void tb_posix_condition_start(pthread_cond_t *condition)
 {
-    pthread_condattr_t attributes = {0};
+    pthread_condattr_t attributes = TB_ZERO;
     int error = pthread_condattr_init(&attributes);
 
     /* The default clock of a condition variable is the time of day, which can

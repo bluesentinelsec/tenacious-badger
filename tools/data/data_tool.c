@@ -62,7 +62,7 @@ static bool data_tool_mount(tb_vfs *vfs)
 
 static void data_tool_print(const tb_data_diagnostics *diagnostics)
 {
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
@@ -98,7 +98,7 @@ static tb_data_result data_tool_load(const tb_data_registry *registry, tb_vfs *v
 
 static int data_tool_check(const tb_cli_outcome *outcome, void *context)
 {
-    tb_data_registry *const registry = context;
+    tb_data_registry *const registry = (tb_data_registry *)context;
     tb_vfs *const vfs = tb_vfs_create(NULL);
     int status = EXIT_SUCCESS;
 
@@ -177,7 +177,7 @@ cleanup:
 
 static int data_tool_format(const tb_cli_outcome *outcome, void *context)
 {
-    tb_data_registry *const registry = context;
+    tb_data_registry *const registry = (tb_data_registry *)context;
     tb_vfs *const vfs = tb_vfs_create(NULL);
     int status = EXIT_SUCCESS;
 
@@ -196,7 +196,7 @@ static int data_tool_format(const tb_cli_outcome *outcome, void *context)
 static int data_tool_schema(const tb_cli_outcome *outcome, void *context)
 {
     static const char *const formats[] = {"badger-project", "badger-scene"};
-    const tb_data_registry *const registry = context;
+    const tb_data_registry *const registry = (const tb_data_registry *)context;
     const tb_path_view output = {data_tool_output, tb_str_length(data_tool_output)};
 
     (void)outcome;
@@ -245,7 +245,7 @@ static int data_tool_schema(const tb_cli_outcome *outcome, void *context)
 /* A project and every scene it reaches, checked with its content mounted. */
 static int data_tool_check_project(const tb_cli_outcome *outcome, void *context)
 {
-    const tb_data_registry *const registry = context;
+    const tb_data_registry *const registry = (const tb_data_registry *)context;
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_vfs *const vfs = tb_vfs_create(NULL);
     const tb_data_stage stage = data_tool_stage_of[data_tool_stage];
@@ -281,57 +281,57 @@ cleanup:
 
 static const tb_cli_option data_tool_project_options[] = {
     {.long_name = "stage",
+     .help = "What the project is checked for: edit, run, or export, which needs more.",
      .choice = &data_tool_stage,
      .choices = data_tool_stages,
-     .choice_count = TB_CLI_COUNT_OF(data_tool_stages),
-     .help = "What the project is checked for: edit, run, or export, which needs more."},
+     .choice_count = TB_CLI_COUNT_OF(data_tool_stages)},
     {.long_name = "release",
-     .flag = &data_tool_release,
-     .help = "Mount the project's packages, as a release does, rather than its directories."},
+     .help = "Mount the project's packages, as a release does, rather than its directories.",
+     .flag = &data_tool_release},
     {.name = "DIRECTORY",
-     .text = &data_tool_project,
+     .help = "The project's directory, which holds project.json; an absolute path.",
      .required = true,
-     .help = "The project's directory, which holds project.json; an absolute path."},
+     .text = &data_tool_project},
 };
 
 static const tb_cli_option data_tool_check_options[] = {
     {.long_name = "stage",
+     .help = "What the files are checked for: edit, run, or export, which needs more.",
      .choice = &data_tool_stage,
      .choices = data_tool_stages,
-     .choice_count = TB_CLI_COUNT_OF(data_tool_stages),
-     .help = "What the files are checked for: edit, run, or export, which needs more."},
+     .choice_count = TB_CLI_COUNT_OF(data_tool_stages)},
     {.long_name = "mount",
      .name = "POINT=DIRECTORY",
+     .help = "Mount a directory, as Game=assets/Content, so that every file a "
+             "reference names must be there. May be given more than once.",
      .texts = data_tool_mounts,
      .capacity = DATA_TOOL_MOST_MOUNTS,
-     .count = &data_tool_mount_count,
-     .help = "Mount a directory, as Game=assets/Content, so that every file a "
-             "reference names must be there. May be given more than once."},
+     .count = &data_tool_mount_count},
     {.name = "FILE",
+     .help = "Project and scene files.",
+     .required = true,
      .texts = data_tool_files,
      .capacity = DATA_TOOL_MOST_FILES,
-     .count = &data_tool_file_count,
-     .required = true,
-     .help = "Project and scene files."},
+     .count = &data_tool_file_count},
 };
 
 static const tb_cli_option data_tool_format_options[] = {
     {.long_name = "check",
-     .flag = &data_tool_check_only,
-     .help = "Change nothing; fail when a file is not in its full, deterministic form."},
+     .help = "Change nothing; fail when a file is not in its full, deterministic form.",
+     .flag = &data_tool_check_only},
     {.name = "FILE",
+     .help = "Project and scene files.",
+     .required = true,
      .texts = data_tool_files,
      .capacity = DATA_TOOL_MOST_FILES,
-     .count = &data_tool_file_count,
-     .required = true,
-     .help = "Project and scene files."},
+     .count = &data_tool_file_count},
 };
 
 static const tb_cli_option data_tool_schema_options[] = {
     {.long_name = "output",
      .name = "DIRECTORY",
-     .text = &data_tool_output,
-     .help = "Where the schemas are written; the current directory by default."},
+     .help = "Where the schemas are written; the current directory by default.",
+     .text = &data_tool_output},
 };
 
 static const tb_cli_command data_tool_commands[] = {
@@ -359,9 +359,9 @@ static const tb_cli_command data_tool_commands[] = {
 
 static const tb_cli_command data_tool_program = {
     .name = "badger-data",
-    .version = TB_VERSION_STRING,
     .description = "Check project and scene files, write them in their full form, and write the "
                    "schemas an editor reads. See docs/data-model.md.\n\n",
+    .version = TB_VERSION_STRING,
     .commands = data_tool_commands,
     .command_count = TB_CLI_COUNT_OF(data_tool_commands),
     .commands_sorted = true,

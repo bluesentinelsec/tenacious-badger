@@ -65,6 +65,6 @@ void tb_math_kernel_transform_points(const tb_mat4 *m, const tb_vec3 *points, tb
         float stored[4] = {0};
 
         _mm_storeu_ps(stored, _mm_add_ps(three, columns.columns[3]));
-        results[index] = (tb_vec3){stored[0], stored[1], stored[2]};
+        results[index] = TB_LITERAL(tb_vec3){stored[0], stored[1], stored[2]};
     }
 }

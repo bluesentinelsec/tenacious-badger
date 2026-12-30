@@ -420,8 +420,8 @@ static uint32_t tb_scene_new_actor(tb_scene *scene, tb_data_node *node, const ch
         scene->actors = (tb_scene_actor *)tb_blocks_realloc_array(
             &scene->blocks, scene->actors, scene->capacity, sizeof(tb_scene_actor));
     }
-    scene->actors[scene->count] =
-        (tb_scene_actor){.node = node, .parent = parent, .generation = 1, .alive = true, .id = id};
+    scene->actors[scene->count] = TB_LITERAL(tb_scene_actor){
+        .node = node, .parent = parent, .generation = 1, .alive = true, .id = id};
     scene->count++;
     scene->alive++;
     return (uint32_t)(scene->count - 1);
@@ -445,9 +445,10 @@ static uint32_t tb_scene_add_children(tb_scene *scene, tb_data_node *map, uint32
     {
         tb_data_node *const actor = tb_data_at(map, index);
         const tb_data_node *const order = tb_data_get(actor, "order");
-        siblings[index] = (tb_scene_sibling){.order = order != NULL ? tb_data_int(order) : 0,
-                                             .id = tb_data_key_at(map, index),
-                                             .node = actor};
+        siblings[index] =
+            TB_LITERAL(tb_scene_sibling){.order = order != NULL ? tb_data_int(order) : 0,
+                                         .id = tb_data_key_at(map, index),
+                                         .node = actor};
     }
     tb_sort(siblings, count, sizeof(*siblings), tb_scene_compare_siblings, NULL);
     for (size_t index = 0; index < count; index++)
@@ -504,10 +505,11 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
 
     TB_ASSERT(registry != NULL && vfs != NULL && path != NULL && scene != NULL);
     *scene = NULL;
-    loader = (tb_scene_loader){.registry = registry,
-                               .vfs = vfs,
-                               .stage = options != NULL ? options->stage : TB_DATA_STAGE_RUN,
-                               .diagnostics = diagnostics};
+    loader =
+        TB_LITERAL(tb_scene_loader){.registry = registry,
+                                    .vfs = vfs,
+                                    .stage = options != NULL ? options->stage : TB_DATA_STAGE_RUN,
+                                    .diagnostics = diagnostics};
     result = tb_scene_load_expanded(&loader, path, &document);
     if (result != TB_SCENE_OK)
     {
@@ -594,7 +596,7 @@ static tb_actor tb_scene_handle(const tb_scene *scene, uint32_t index)
     {
         return TB_ACTOR_NONE;
     }
-    return (tb_actor){index, scene->actors[index].generation};
+    return TB_LITERAL(tb_actor){index, scene->actors[index].generation};
 }
 
 static const tb_scene_actor *tb_scene_actor_of(const tb_scene *scene, tb_actor actor)

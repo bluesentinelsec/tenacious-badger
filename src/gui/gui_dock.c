@@ -64,13 +64,13 @@ enum
 };
 
 static const tb_style_element tb_gui_dock_elements[TB_DOCK_ELEMENTS] = {
-    [TB_DOCK_SASH_WIDTH] = {"sash_width", TB_STYLE_NUMBER},
-    [TB_DOCK_SASH_COLOR] = {"sash_color", TB_STYLE_COLOR},
-    [TB_DOCK_SASH_ACTIVE] = {"sash_active_color", TB_STYLE_COLOR},
-    [TB_DOCK_PREVIEW] = {"preview_color", TB_STYLE_COLOR},
-    [TB_DOCK_MARK_BACKGROUND] = {"mark_background", TB_STYLE_COLOR},
-    [TB_DOCK_MARK_COLOR] = {"mark_color", TB_STYLE_COLOR},
-    [TB_DOCK_MARK_HOT] = {"mark_hot_color", TB_STYLE_COLOR}};
+    TB_ENTRY(TB_DOCK_SASH_WIDTH, {"sash_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_DOCK_SASH_COLOR, {"sash_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_SASH_ACTIVE, {"sash_active_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_PREVIEW, {"preview_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_MARK_BACKGROUND, {"mark_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_MARK_COLOR, {"mark_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_MARK_HOT, {"mark_hot_color", TB_STYLE_COLOR})};
 
 static const tb_widget_style_desc tb_gui_dock_style = {.name = "Dock",
                                                        .states = TB_WIDGET_DISABLED,
@@ -98,21 +98,21 @@ enum
 };
 
 static const tb_style_element tb_gui_dock_group_elements[TB_DOCK_GROUP_ELEMENTS] = {
-    [TB_DOCK_TAB_BACKGROUND] = {"tab_background", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_HOT_BACKGROUND] = {"tab_hot_background", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_SELECTED_BACKGROUND] = {"tab_selected_background", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_TEXT] = {"tab_text_color", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_SELECTED_TEXT] = {"tab_selected_text_color", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_LINE] = {"tab_line_color", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_LINE_WIDTH] = {"tab_line_width", TB_STYLE_NUMBER},
-    [TB_DOCK_TAB_PADDING] = {"tab_padding", TB_STYLE_EDGES},
-    [TB_DOCK_TAB_BAR_BACKGROUND] = {"tab_bar_background", TB_STYLE_COLOR},
-    [TB_DOCK_TAB_BORDER_WIDTH] = {"tab_border_width", TB_STYLE_NUMBER},
-    [TB_DOCK_TAB_RADIUS] = {"tab_radius", TB_STYLE_NUMBER},
-    [TB_DOCK_TAB_INSET] = {"tab_inset", TB_STYLE_NUMBER},
-    [TB_DOCK_CLOSE_COLOR] = {"close_color", TB_STYLE_COLOR},
-    [TB_DOCK_CLOSE_HOT] = {"close_hot_background", TB_STYLE_COLOR},
-    [TB_DOCK_FLOAT_BORDER] = {"float_border_color", TB_STYLE_COLOR}};
+    TB_ENTRY(TB_DOCK_TAB_BACKGROUND, {"tab_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_HOT_BACKGROUND, {"tab_hot_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_SELECTED_BACKGROUND, {"tab_selected_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_TEXT, {"tab_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_SELECTED_TEXT, {"tab_selected_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_LINE, {"tab_line_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_LINE_WIDTH, {"tab_line_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_DOCK_TAB_PADDING, {"tab_padding", TB_STYLE_EDGES}),
+    TB_ENTRY(TB_DOCK_TAB_BAR_BACKGROUND, {"tab_bar_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_TAB_BORDER_WIDTH, {"tab_border_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_DOCK_TAB_RADIUS, {"tab_radius", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_DOCK_TAB_INSET, {"tab_inset", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_DOCK_CLOSE_COLOR, {"close_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_CLOSE_HOT, {"close_hot_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_DOCK_FLOAT_BORDER, {"float_border_color", TB_STYLE_COLOR})};
 
 static const tb_widget_style_desc tb_gui_dock_group_style = {
     .name = "DockGroup",
@@ -180,7 +180,7 @@ static void tb_gui_dock_panel_free(const tb_blocks *blocks, tb_dock_panel *panel
 {
     tb_blocks_free(blocks, panel->id);
     tb_blocks_free(blocks, panel->title);
-    *panel = (tb_dock_panel){0};
+    *panel = TB_LITERAL(tb_dock_panel){0};
 }
 
 static void tb_gui_dock_destroy(tb_widget widget, void *data)
@@ -229,7 +229,7 @@ static uint32_t tb_gui_dock_panel_new(tb_gui_dock *dock)
         dock->panels = (tb_dock_panel *)tb_blocks_realloc_array(
             dock->blocks, dock->panels, dock->panel_capacity, sizeof(*dock->panels));
     }
-    dock->panels[dock->panel_count] = (tb_dock_panel){0};
+    dock->panels[dock->panel_count] = TB_LITERAL(tb_dock_panel){0};
     dock->panel_count++;
     return (uint32_t)(dock->panel_count - 1);
 }
@@ -288,7 +288,7 @@ uint32_t tb_gui_dock_group_new(tb_widget widget, tb_gui_dock *dock)
         found = (uint32_t)dock->group_count;
         dock->group_count++;
     }
-    dock->groups[found] = (tb_dock_group){
+    dock->groups[found] = TB_LITERAL(tb_dock_group){
         .used = true, .serial = dock->next_serial, .node = TB_DOCK_NONE, .hot = SIZE_MAX};
     dock->next_serial++;
     /* Its frame, which draws its tabs: placed with it, as it is arranged.
@@ -328,12 +328,12 @@ uint32_t tb_gui_dock_leaf_new(tb_gui_dock *dock, uint32_t group)
 {
     const uint32_t node = tb_gui_dock_node_new(dock);
 
-    dock->nodes[node] = (tb_dock_node){.used = true,
-                                       .leaf = true,
-                                       .parent = TB_DOCK_NONE,
-                                       .group = group,
-                                       .first = TB_DOCK_NONE,
-                                       .second = TB_DOCK_NONE};
+    dock->nodes[node] = TB_LITERAL(tb_dock_node){.used = true,
+                                                 .leaf = true,
+                                                 .parent = TB_DOCK_NONE,
+                                                 .group = group,
+                                                 .first = TB_DOCK_NONE,
+                                                 .second = TB_DOCK_NONE};
     dock->groups[group].node = node;
     dock->groups[group].floating = false;
     return node;
@@ -344,14 +344,14 @@ uint32_t tb_gui_dock_split_new(tb_gui_dock *dock, bool down, float ratio, uint32
 {
     const uint32_t node = tb_gui_dock_node_new(dock);
 
-    dock->nodes[node] =
-        (tb_dock_node){.used = true,
-                       .parent = TB_DOCK_NONE,
-                       .group = TB_DOCK_NONE,
-                       .down = down,
-                       .ratio = tb_gui_dock_clamp(ratio, TB_DOCK_LEAST_SHARE, TB_DOCK_MOST_SHARE),
-                       .first = first,
-                       .second = second};
+    dock->nodes[node] = TB_LITERAL(tb_dock_node){
+        .used = true,
+        .parent = TB_DOCK_NONE,
+        .group = TB_DOCK_NONE,
+        .down = down,
+        .ratio = tb_gui_dock_clamp(ratio, TB_DOCK_LEAST_SHARE, TB_DOCK_MOST_SHARE),
+        .first = first,
+        .second = second};
     dock->nodes[first].parent = node;
     dock->nodes[second].parent = node;
     return node;
@@ -462,9 +462,9 @@ static void tb_gui_dock_detach(tb_gui_dock *dock, uint32_t group)
         const uint32_t sibling = dock->nodes[parent].first == leaf ? dock->nodes[parent].second
                                                                    : dock->nodes[parent].first;
         tb_gui_dock_replace(dock, parent, sibling);
-        dock->nodes[parent] = (tb_dock_node){0};
+        dock->nodes[parent] = TB_LITERAL(tb_dock_node){0};
     }
-    dock->nodes[leaf] = (tb_dock_node){0};
+    dock->nodes[leaf] = TB_LITERAL(tb_dock_node){0};
     held->node = TB_DOCK_NONE;
 }
 
@@ -484,7 +484,7 @@ static void tb_gui_dock_group_forget(tb_gui_dock *dock, uint32_t group)
     }
     if (dock->target.group == group)
     {
-        dock->target = (tb_dock_target)TB_ZERO;
+        dock->target = TB_LITERAL(tb_dock_target) TB_ZERO;
     }
     if (dock->press_group == group)
     {
@@ -504,7 +504,7 @@ static void tb_gui_dock_group_free(tb_gui_dock *dock, uint32_t group)
     tb_gui_dock_group_forget(dock, group);
     tb_gui_dock_detach(dock, group);
     tb_blocks_free(dock->blocks, dock->groups[group].tabs);
-    dock->groups[group] = (tb_dock_group){0};
+    dock->groups[group] = TB_LITERAL(tb_dock_group){0};
     tb_widget_destroy(frame);
 }
 
@@ -595,13 +595,13 @@ void tb_gui_dock_clear(tb_widget widget, tb_gui_dock *dock)
             const tb_widget frame = dock->groups[index].frame;
             tb_gui_dock_group_forget(dock, (uint32_t)index);
             tb_blocks_free(dock->blocks, dock->groups[index].tabs);
-            dock->groups[index] = (tb_dock_group){0};
+            dock->groups[index] = TB_LITERAL(tb_dock_group){0};
             tb_widget_destroy(frame);
         }
     }
     for (size_t index = 0; index < dock->node_count; index++)
     {
-        dock->nodes[index] = (tb_dock_node){0};
+        dock->nodes[index] = TB_LITERAL(tb_dock_node){0};
     }
     dock->root = TB_DOCK_NONE;
     dock->float_count = 0;
@@ -656,9 +656,9 @@ static tb_canvas_rect tb_gui_dock_strip(const tb_dock_group *group)
     const float band = group->floating ? TB_DOCK_FLOAT_GRIP : 0.0f;
     const float height = tb_gui_dock_tabs_height(group->frame);
 
-    return (tb_canvas_rect){group->rect.x + band, group->rect.y + band,
-                            fmaxf(group->rect.width - 2.0f * band, 0.0f),
-                            fminf(height, fmaxf(group->rect.height - 2.0f * band, 0.0f))};
+    return TB_LITERAL(tb_canvas_rect){group->rect.x + band, group->rect.y + band,
+                                      fmaxf(group->rect.width - 2.0f * band, 0.0f),
+                                      fminf(height, fmaxf(group->rect.height - 2.0f * band, 0.0f))};
 }
 
 /* Where a group's panel is: under its tabs. */
@@ -668,8 +668,8 @@ static tb_canvas_rect tb_gui_dock_content(const tb_dock_group *group)
     const tb_canvas_rect strip = tb_gui_dock_strip(group);
     const float top = strip.y + strip.height;
 
-    return (tb_canvas_rect){strip.x, top, strip.width,
-                            fmaxf(group->rect.y + group->rect.height - band - top, 0.0f)};
+    return TB_LITERAL(tb_canvas_rect){strip.x, top, strip.width,
+                                      fmaxf(group->rect.y + group->rect.height - band - top, 0.0f)};
 }
 
 static float tb_gui_dock_close_side(tb_widget frame)
@@ -705,8 +705,9 @@ static tb_canvas_rect tb_gui_dock_tab_rect(const tb_gui_dock *dock, const tb_doc
         total += wants;
     }
     const float narrowed = total > strip.width && total > 0.0f ? strip.width / total : 1.0f;
-    return (tb_canvas_rect){strip.x + left * narrowed, strip.y,
-                            tb_gui_dock_tab_wants(dock, group, tab) * narrowed, strip.height};
+    return TB_LITERAL(tb_canvas_rect){strip.x + left * narrowed, strip.y,
+                                      tb_gui_dock_tab_wants(dock, group, tab) * narrowed,
+                                      strip.height};
 }
 
 /* A tab's close mark, at its right; empty for a tab without one, or one
@@ -721,10 +722,10 @@ static tb_canvas_rect tb_gui_dock_close_rect(const tb_gui_dock *dock, const tb_d
     if (!dock->panels[group->tabs[tab]].closable ||
         rect.width < side + padding.left + padding.right)
     {
-        return (tb_canvas_rect){0};
+        return TB_LITERAL(tb_canvas_rect){0};
     }
-    return (tb_canvas_rect){rect.x + rect.width - padding.right - side,
-                            rect.y + (rect.height - side) * 0.5f, side, side};
+    return TB_LITERAL(tb_canvas_rect){rect.x + rect.width - padding.right - side,
+                                      rect.y + (rect.height - side) * 0.5f, side, side};
 }
 
 static size_t tb_gui_dock_tab_at(const tb_gui_dock *dock, const tb_dock_group *group, tb_vec2 point)
@@ -879,8 +880,8 @@ static tb_vec2 tb_gui_dock_group_least(const tb_dock_group *group)
 {
     const float band = group->floating ? 2.0f * TB_DOCK_FLOAT_GRIP : 0.0f;
 
-    return (tb_vec2){TB_DOCK_LEAST_WIDTH + band,
-                     tb_gui_dock_tabs_height(group->frame) + TB_DOCK_LEAST_CONTENT + band};
+    return TB_LITERAL(tb_vec2){TB_DOCK_LEAST_WIDTH + band, tb_gui_dock_tabs_height(group->frame) +
+                                                               TB_DOCK_LEAST_CONTENT + band};
 }
 
 /* The least room a node fits in. */
@@ -895,8 +896,8 @@ static tb_vec2 tb_gui_dock_least(tb_widget widget, const tb_gui_dock *dock, uint
     const tb_vec2 first = tb_gui_dock_least(widget, dock, held->first);
     const tb_vec2 second = tb_gui_dock_least(widget, dock, held->second);
     const float sash = tb_gui_dock_sash_width(widget);
-    return held->down ? (tb_vec2){fmaxf(first.x, second.x), first.y + sash + second.y}
-                      : (tb_vec2){first.x + sash + second.x, fmaxf(first.y, second.y)};
+    return held->down ? TB_LITERAL(tb_vec2){fmaxf(first.x, second.x), first.y + sash + second.y}
+                      : TB_LITERAL(tb_vec2){first.x + sash + second.x, fmaxf(first.y, second.y)};
 }
 
 /* What a split's first node takes of the room along it: its share, kept
@@ -942,15 +943,17 @@ static void tb_gui_dock_place_node(tb_widget widget, tb_gui_dock *dock, uint32_t
     if (held->down)
     {
         tb_gui_dock_place_node(widget, dock, held->first,
-                               (tb_canvas_rect){rect.x, rect.y, rect.width, first});
-        tb_gui_dock_place_node(widget, dock, held->second,
-                               (tb_canvas_rect){rect.x, rect.y + first + sash, rect.width, rest});
+                               TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, first});
+        tb_gui_dock_place_node(
+            widget, dock, held->second,
+            TB_LITERAL(tb_canvas_rect){rect.x, rect.y + first + sash, rect.width, rest});
         return;
     }
     tb_gui_dock_place_node(widget, dock, held->first,
-                           (tb_canvas_rect){rect.x, rect.y, first, rect.height});
-    tb_gui_dock_place_node(widget, dock, held->second,
-                           (tb_canvas_rect){rect.x + first + sash, rect.y, rest, rect.height});
+                           TB_LITERAL(tb_canvas_rect){rect.x, rect.y, first, rect.height});
+    tb_gui_dock_place_node(
+        widget, dock, held->second,
+        TB_LITERAL(tb_canvas_rect){rect.x + first + sash, rect.y, rest, rect.height});
 }
 
 /* A split's sash: the gap between its nodes. */
@@ -963,10 +966,12 @@ static tb_canvas_rect tb_gui_dock_sash_rect(const tb_gui_dock *dock, uint32_t no
     if (held->down)
     {
         const float top = first.y + first.height;
-        return (tb_canvas_rect){held->rect.x, top, held->rect.width, fmaxf(second.y - top, 0.0f)};
+        return TB_LITERAL(tb_canvas_rect){held->rect.x, top, held->rect.width,
+                                          fmaxf(second.y - top, 0.0f)};
     }
     const float left = first.x + first.width;
-    return (tb_canvas_rect){left, held->rect.y, fmaxf(second.x - left, 0.0f), held->rect.height};
+    return TB_LITERAL(tb_canvas_rect){left, held->rect.y, fmaxf(second.x - left, 0.0f),
+                                      held->rect.height};
 }
 
 /* A floating group's rectangle in the dock: as large as asked, no smaller
@@ -977,7 +982,7 @@ static tb_canvas_rect tb_gui_dock_float_fit(const tb_dock_group *group, tb_canva
     const float width = fminf(fmaxf(group->float_rect.width, least.x), fmaxf(inner.width, 0.0f));
     const float height = fminf(fmaxf(group->float_rect.height, least.y), fmaxf(inner.height, 0.0f));
 
-    return (tb_canvas_rect){
+    return TB_LITERAL(tb_canvas_rect){
         inner.x + tb_gui_dock_clamp(group->float_rect.x, 0.0f, inner.width - width),
         inner.y + tb_gui_dock_clamp(group->float_rect.y, 0.0f, inner.height - height), width,
         height};
@@ -1030,11 +1035,11 @@ static void tb_gui_dock_arrange(tb_widget widget, void *data, tb_canvas_rect rec
 static tb_vec2 tb_gui_dock_measure(tb_widget widget, const void *data)
 {
     const tb_gui_dock *const dock = (const tb_gui_dock *)data;
-    const tb_vec2 least =
-        dock->root != TB_DOCK_NONE ? tb_gui_dock_least(widget, dock, dock->root) : (tb_vec2){0};
+    const tb_vec2 least = dock->root != TB_DOCK_NONE ? tb_gui_dock_least(widget, dock, dock->root)
+                                                     : TB_LITERAL(tb_vec2){0};
 
-    return (tb_vec2){dock->width > 0.0f ? dock->width : least.x,
-                     dock->height > 0.0f ? dock->height : least.y};
+    return TB_LITERAL(tb_vec2){dock->width > 0.0f ? dock->width : least.x,
+                               dock->height > 0.0f ? dock->height : least.y};
 }
 
 /* Its panels are placed by its tree, in the room it is given: its natural
@@ -1043,7 +1048,7 @@ static tb_gui_viewport tb_gui_dock_viewport(tb_widget widget, void *data, tb_can
 {
     (void)widget;
     (void)data;
-    return (tb_gui_viewport){.clip = inner, .content = {inner.width, inner.height}};
+    return TB_LITERAL(tb_gui_viewport){.clip = inner, .content = {inner.width, inner.height}};
 }
 
 /* ---------------------------------------------------------------------------
@@ -1153,15 +1158,15 @@ static tb_canvas_rect tb_gui_dock_side_rect(tb_canvas_rect rect, tb_dock_side si
     switch (side)
     {
     case TB_DOCK_LEFT:
-        return (tb_canvas_rect){rect.x, rect.y, rect.width * share, rect.height};
+        return TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width * share, rect.height};
     case TB_DOCK_RIGHT:
-        return (tb_canvas_rect){rect.x + rect.width * (1.0f - share), rect.y, rect.width * share,
-                                rect.height};
+        return TB_LITERAL(tb_canvas_rect){rect.x + rect.width * (1.0f - share), rect.y,
+                                          rect.width * share, rect.height};
     case TB_DOCK_TOP:
-        return (tb_canvas_rect){rect.x, rect.y, rect.width, rect.height * share};
+        return TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, rect.height * share};
     case TB_DOCK_BOTTOM:
-        return (tb_canvas_rect){rect.x, rect.y + rect.height * (1.0f - share), rect.width,
-                                rect.height * share};
+        return TB_LITERAL(tb_canvas_rect){rect.x, rect.y + rect.height * (1.0f - share), rect.width,
+                                          rect.height * share};
     case TB_DOCK_TAB:
     case TB_DOCK_FLOAT:
         break;
@@ -1189,8 +1194,8 @@ static tb_canvas_rect tb_gui_dock_float_at(const tb_gui_dock *dock, tb_vec2 poin
                                            TB_DOCK_FLOAT_HEIGHT * 2.0f);
 
     /* Its tabs come under the mouse, where the drag holds it. */
-    return (tb_canvas_rect){point.x - TB_DOCK_FLOAT_STEP, point.y - TB_DOCK_FLOAT_GRIP * 2.0f,
-                            width, height};
+    return TB_LITERAL(tb_canvas_rect){point.x - TB_DOCK_FLOAT_STEP,
+                                      point.y - TB_DOCK_FLOAT_GRIP * 2.0f, width, height};
 }
 
 /* Where what is dragged would land with the mouse at a point: among the
@@ -1210,7 +1215,7 @@ static tb_dock_target tb_gui_dock_target_at(tb_gui_dock *dock, tb_vec2 point)
         const tb_dock_side side = tb_gui_dock_sides[index];
         if (tb_ui_rect_contains(tb_gui_dock_edge_mark(dock->inner, side), point))
         {
-            return (tb_dock_target){
+            return TB_LITERAL(tb_dock_target){
                 .kind = TB_DOCK_TARGET_EDGE,
                 .side = side,
                 .preview = tb_gui_dock_side_rect(dock->inner, side, TB_DOCK_EDGE_SHARE)};
@@ -1221,17 +1226,17 @@ static tb_dock_target tb_gui_dock_target_at(tb_gui_dock *dock, tb_vec2 point)
         const tb_dock_group *const group = &dock->groups[over];
         if (tb_ui_rect_contains(tb_gui_dock_strip(group), point))
         {
-            return (tb_dock_target){.kind = TB_DOCK_TARGET_TAB,
-                                    .group = over,
-                                    .tab = tb_gui_dock_tab_before(dock, group, point),
-                                    .preview = group->rect};
+            return TB_LITERAL(tb_dock_target){.kind = TB_DOCK_TARGET_TAB,
+                                              .group = over,
+                                              .tab = tb_gui_dock_tab_before(dock, group, point),
+                                              .preview = group->rect};
         }
         if (!own && tb_ui_rect_contains(tb_gui_dock_mark(group->rect, TB_DOCK_TAB), point))
         {
-            return (tb_dock_target){.kind = TB_DOCK_TARGET_TAB,
-                                    .group = over,
-                                    .tab = group->count,
-                                    .preview = group->rect};
+            return TB_LITERAL(tb_dock_target){.kind = TB_DOCK_TARGET_TAB,
+                                              .group = over,
+                                              .tab = group->count,
+                                              .preview = group->rect};
         }
         for (size_t index = 0; index < TB_GUI_COUNT_OF(tb_gui_dock_sides) && !group->floating;
              index++)
@@ -1239,21 +1244,21 @@ static tb_dock_target tb_gui_dock_target_at(tb_gui_dock *dock, tb_vec2 point)
             const tb_dock_side side = tb_gui_dock_sides[index];
             if (tb_ui_rect_contains(tb_gui_dock_mark(group->rect, side), point))
             {
-                return (tb_dock_target){.kind = TB_DOCK_TARGET_SPLIT,
-                                        .group = over,
-                                        .side = side,
-                                        .preview =
-                                            tb_gui_dock_side_rect(group->rect, side, TB_DOCK_HALF)};
+                return TB_LITERAL(tb_dock_target){
+                    .kind = TB_DOCK_TARGET_SPLIT,
+                    .group = over,
+                    .side = side,
+                    .preview = tb_gui_dock_side_rect(group->rect, side, TB_DOCK_HALF)};
             }
         }
     }
     if (dock->drag_moves)
     {
         /* A floating group moved is where it is let go already. */
-        return (tb_dock_target){.kind = TB_DOCK_TARGET_NONE};
+        return TB_LITERAL(tb_dock_target){.kind = TB_DOCK_TARGET_NONE};
     }
-    return (tb_dock_target){.kind = TB_DOCK_TARGET_FLOAT,
-                            .preview = tb_gui_dock_float_at(dock, point)};
+    return TB_LITERAL(tb_dock_target){.kind = TB_DOCK_TARGET_FLOAT,
+                                      .preview = tb_gui_dock_float_at(dock, point)};
 }
 
 /* ---------------------------------------------------------------------------
@@ -1282,7 +1287,7 @@ static tb_canvas_rect tb_gui_dock_float_default(const tb_gui_dock *dock)
 {
     const float step = TB_DOCK_FLOAT_STEP * (float)(1 + dock->float_count % 8);
 
-    return (tb_canvas_rect){step, step, TB_DOCK_FLOAT_WIDTH, TB_DOCK_FLOAT_HEIGHT};
+    return TB_LITERAL(tb_canvas_rect){step, step, TB_DOCK_FLOAT_WIDTH, TB_DOCK_FLOAT_HEIGHT};
 }
 
 /* A floating rectangle as it is kept: one of no size is the dock's choice. */
@@ -1290,10 +1295,10 @@ static tb_canvas_rect tb_gui_dock_float_chosen(const tb_gui_dock *dock, tb_canva
 {
     const tb_canvas_rect chosen = tb_gui_dock_float_default(dock);
 
-    return (tb_canvas_rect){rect.width > 0.0f && rect.height > 0.0f ? rect.x : chosen.x,
-                            rect.width > 0.0f && rect.height > 0.0f ? rect.y : chosen.y,
-                            rect.width > 0.0f ? rect.width : chosen.width,
-                            rect.height > 0.0f ? rect.height : chosen.height};
+    return TB_LITERAL(tb_canvas_rect){rect.width > 0.0f && rect.height > 0.0f ? rect.x : chosen.x,
+                                      rect.width > 0.0f && rect.height > 0.0f ? rect.y : chosen.y,
+                                      rect.width > 0.0f ? rect.width : chosen.width,
+                                      rect.height > 0.0f ? rect.height : chosen.height};
 }
 
 /* Put a panel in a floating group of its own, in front. */
@@ -1419,8 +1424,8 @@ static tb_canvas_rect tb_gui_dock_float_seen(const tb_gui_dock *dock, uint32_t g
 {
     const tb_canvas_rect rect = dock->groups[group].rect;
 
-    return (tb_canvas_rect){rect.x - dock->inner.x, rect.y - dock->inner.y, rect.width,
-                            rect.height};
+    return TB_LITERAL(tb_canvas_rect){rect.x - dock->inner.x, rect.y - dock->inner.y, rect.width,
+                                      rect.height};
 }
 
 static void tb_gui_dock_drag_begin(tb_widget widget, tb_gui_dock *dock, tb_widget frame)
@@ -1440,7 +1445,7 @@ static void tb_gui_dock_drag_begin(tb_widget widget, tb_gui_dock *dock, tb_widge
     dock->drag_group = group;
     dock->drag_panel = panel;
     dock->drag_over = TB_DOCK_NONE;
-    dock->target = (tb_dock_target)TB_ZERO;
+    dock->target = TB_LITERAL(tb_dock_target) TB_ZERO;
     /* A floating group dragged whole follows the mouse. */
     dock->drag_moves = held->floating && tb_gui_dock_drags_group(dock);
     dock->drag_start = tb_gui_dock_float_seen(dock, group);
@@ -1511,9 +1516,10 @@ static void tb_gui_dock_drop(tb_widget widget, tb_gui_dock *dock)
         if (target.kind == TB_DOCK_TARGET_FLOAT)
         {
             tb_gui_dock_group_float(dock, group,
-                                    (tb_canvas_rect){target.preview.x - dock->inner.x,
-                                                     target.preview.y - dock->inner.y,
-                                                     target.preview.width, target.preview.height});
+                                    TB_LITERAL(tb_canvas_rect){target.preview.x - dock->inner.x,
+                                                               target.preview.y - dock->inner.y,
+                                                               target.preview.width,
+                                                               target.preview.height});
         }
         else if (target.kind == TB_DOCK_TARGET_SPLIT)
         {
@@ -1684,11 +1690,13 @@ static void tb_gui_dock_draw_close(tb_gui_paint *paint, tb_canvas_rect mark, boo
         tb_gui_paint_fill(paint, mark, mark.width * 0.25f,
                           tb_style_color(style, TB_DOCK_CLOSE_HOT));
     }
-    tb_gui_paint_line(paint, (tb_vec2){mark.x + inset, mark.y + inset},
-                      (tb_vec2){mark.x + mark.width - inset, mark.y + mark.height - inset}, 1.5f,
+    tb_gui_paint_line(
+        paint, TB_LITERAL(tb_vec2){mark.x + inset, mark.y + inset},
+        TB_LITERAL(tb_vec2){mark.x + mark.width - inset, mark.y + mark.height - inset}, 1.5f,
+        color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){mark.x + mark.width - inset, mark.y + inset},
+                      TB_LITERAL(tb_vec2){mark.x + inset, mark.y + mark.height - inset}, 1.5f,
                       color);
-    tb_gui_paint_line(paint, (tb_vec2){mark.x + mark.width - inset, mark.y + inset},
-                      (tb_vec2){mark.x + inset, mark.y + mark.height - inset}, 1.5f, color);
 }
 
 static void tb_gui_dock_frame_draw(tb_widget frame, const void *data, tb_gui_paint *paint)
@@ -1753,8 +1761,8 @@ static void tb_gui_dock_frame_draw(tb_widget frame, const void *data, tb_gui_pai
         if (selected)
         {
             const float line = tb_style_number(style, TB_DOCK_TAB_LINE_WIDTH);
-            tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, rect.y, rect.width, line}, 0.0f,
-                              tb_style_color(style, TB_DOCK_TAB_LINE));
+            tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, line},
+                              0.0f, tb_style_color(style, TB_DOCK_TAB_LINE));
         }
         tb_gui_paint_text(
             paint, &block, text,
@@ -2347,7 +2355,7 @@ void tb_gui_register_dock(tb_gui *gui)
 
 tb_widget tb_dock(tb_widget parent, const tb_dock_desc *desc)
 {
-    const tb_dock_desc chosen = desc != NULL ? *desc : (tb_dock_desc){0};
+    const tb_dock_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_dock_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_dock_kind);
     const tb_gui_value width = tb_gui_float(chosen.width);
     const tb_gui_value height = tb_gui_float(chosen.height);
@@ -2465,14 +2473,14 @@ bool tb_dock_add(tb_widget dock, tb_widget panel, const tb_dock_panel_desc *desc
     const uint32_t index = tb_gui_dock_panel_new(data);
     const char *const title = desc->title != NULL ? desc->title : desc->id;
     data->panels[index] =
-        (tb_dock_panel){.used = true,
-                        .widget = panel,
-                        .id = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(desc->id)),
-                        .title = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(title)),
-                        .closable = desc->closable,
-                        .see_through = desc->see_through,
-                        .group = TB_DOCK_NONE,
-                        .last_group = TB_DOCK_NONE};
+        TB_LITERAL(tb_dock_panel){.used = true,
+                                  .widget = panel,
+                                  .id = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(desc->id)),
+                                  .title = tb_gui_dock_copy(data->blocks, tb_text_from_cstr(title)),
+                                  .closable = desc->closable,
+                                  .see_through = desc->see_through,
+                                  .group = TB_DOCK_NONE,
+                                  .last_group = TB_DOCK_NONE};
     (void)tb_grid(panel, NULL);
     if (!tb_gui_dock_put_panel(dock, data, index, desc->beside, desc->side, desc->share,
                                desc->floating))
@@ -2516,7 +2524,8 @@ bool tb_dock_place(tb_widget dock, const char *id, const char *beside, tb_dock_s
     {
         return false;
     }
-    return tb_gui_dock_put_panel(dock, data, index, beside, side, share, (tb_canvas_rect){0});
+    return tb_gui_dock_put_panel(dock, data, index, beside, side, share,
+                                 TB_LITERAL(tb_canvas_rect){0});
 }
 
 bool tb_dock_float(tb_widget dock, const char *id, tb_canvas_rect rect)
@@ -2602,13 +2611,13 @@ static void tb_gui_dock_info(const tb_gui_dock *dock, uint32_t index, tb_dock_pa
 {
     const tb_dock_panel *const panel = &dock->panels[index];
 
-    *info = (tb_dock_panel_info){.id = panel->id,
-                                 .title = panel->title,
-                                 .widget = panel->widget,
-                                 .state = TB_DOCK_PANEL_CLOSED,
-                                 .closable = panel->closable,
-                                 .see_through = panel->see_through,
-                                 .group = SIZE_MAX};
+    *info = TB_LITERAL(tb_dock_panel_info){.id = panel->id,
+                                           .title = panel->title,
+                                           .widget = panel->widget,
+                                           .state = TB_DOCK_PANEL_CLOSED,
+                                           .closable = panel->closable,
+                                           .see_through = panel->see_through,
+                                           .group = SIZE_MAX};
     if (panel->group == TB_DOCK_NONE)
     {
         return;
@@ -2629,7 +2638,7 @@ bool tb_dock_panel_at(tb_widget dock, size_t index, tb_dock_panel_info *info)
     size_t place = 0;
 
     TB_ASSERT(info != NULL);
-    *info = (tb_dock_panel_info){.group = SIZE_MAX};
+    *info = TB_LITERAL(tb_dock_panel_info){.group = SIZE_MAX};
     for (size_t slot = 0; data != NULL && slot < data->panel_count; slot++)
     {
         if (!data->panels[slot].used)
@@ -2652,7 +2661,7 @@ bool tb_dock_panel_find(tb_widget dock, const char *id, tb_dock_panel_info *info
     const uint32_t index = data != NULL ? tb_gui_dock_find_id(data, id) : TB_DOCK_NONE;
 
     TB_ASSERT(info != NULL);
-    *info = (tb_dock_panel_info){.group = SIZE_MAX};
+    *info = TB_LITERAL(tb_dock_panel_info){.group = SIZE_MAX};
     if (index == TB_DOCK_NONE)
     {
         return false;

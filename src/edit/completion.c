@@ -229,7 +229,7 @@ tb_completion_result tb_completion_add_source(tb_completion *completion,
     {
         return TB_COMPLETION_INVALID_NAME;
     }
-    tb_completion_entry entry = {0};
+    tb_completion_entry entry = TB_ZERO;
     entry.name = tb_str_dup(&completion->allocator, source->name);
     entry.description =
         tb_str_dup(&completion->allocator, source->description != NULL ? source->description : "");
@@ -305,7 +305,7 @@ bool tb_completion_add(tb_completion *completion, const tb_completion_candidate 
     {
         return false;
     }
-    tb_completion_stored stored = {0};
+    tb_completion_stored stored = TB_ZERO;
     stored.text = tb_completion_keep(completion, candidate->text);
     stored.display = tb_completion_keep(
         completion, candidate->display.length > 0 ? candidate->display : candidate->text);
@@ -363,7 +363,7 @@ static void tb_completion_settle(tb_completion *completion)
         view->display = tb_completion_view(completion, stored->display);
         view->description = tb_completion_view(completion, stored->description);
         view->tag = tb_completion_view(completion, stored->tag);
-        order[index] = (tb_completion_ranked){index, view->text, TB_COMPLETION_EXACT, 0};
+        order[index] = TB_LITERAL(tb_completion_ranked){index, view->text, TB_COMPLETION_EXACT, 0};
     }
     tb_sort(order, count, sizeof(tb_completion_ranked), tb_completion_compare_texts, NULL);
     for (size_t index = 1; index < count; index++)
@@ -610,7 +610,7 @@ size_t tb_completion_begin(tb_completion *completion, tb_text text, size_t curso
         entry->source.function(completion, &request, entry->source.user);
     }
     completion->collecting = false;
-    completion->collected_text = (tb_text){0};
+    completion->collected_text = TB_LITERAL(tb_text){0};
 
     tb_text_builder_append(&completion->before, tb_text_sub(text, 0, completion->start));
     tb_text_builder_append(&completion->word, tb_text_sub(text, completion->start, cursor));
@@ -850,7 +850,7 @@ void tb_completion_layout_of(const tb_completion *completion, size_t width, size
         const size_t cells = tb_cells_of_text(display.bytes, display.length);
         widest = cells > widest ? cells : widest;
     }
-    *layout = (tb_completion_layout){0};
+    *layout = TB_LITERAL(tb_completion_layout){0};
     layout->column_width = widest + TB_COMPLETION_COLUMN_GAP;
     layout->columns = 1;
     if (!descriptions && width > layout->column_width)

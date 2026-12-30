@@ -37,7 +37,7 @@ void tb_renderer_set_exposure(tb_renderer *renderer, const tb_renderer_exposure 
 {
     TB_ASSERT(renderer != NULL);
     renderer->exposure =
-        exposure != NULL ? *exposure : (tb_renderer_exposure)TB_RENDERER_EXPOSURE_INIT;
+        exposure != NULL ? *exposure : TB_LITERAL(tb_renderer_exposure) TB_RENDERER_EXPOSURE_INIT;
     TB_ASSERT_MSG(isfinite(renderer->exposure.stops), "an exposure of a number of stops");
     TB_ASSERT_MSG(renderer->exposure.least <= renderer->exposure.most,
                   "an automatic exposure's least stops, not over its most");
@@ -173,20 +173,21 @@ void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *r
     recording->last = tb_exposure_import(renderer, 1u - written, "last exposure");
     recording->output = tb_exposure_import(renderer, written, "exposure");
 
-    meter.accesses[0] =
-        (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
+    meter.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->scene,
+                                                           .state = TB_RHI_STATE_SHADER_READ};
     meter.access_count = 1;
-    meter.colors[0] = (tb_render_graph_color){.texture = recording->meter, .load = TB_RHI_LOAD_ANY};
+    meter.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->meter, .load = TB_RHI_LOAD_ANY};
     meter.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &meter);
 
-    adapt.accesses[0] =
-        (tb_render_graph_access){.texture = recording->meter, .state = TB_RHI_STATE_SHADER_READ};
-    adapt.accesses[1] =
-        (tb_render_graph_access){.texture = recording->last, .state = TB_RHI_STATE_SHADER_READ};
+    adapt.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->meter,
+                                                           .state = TB_RHI_STATE_SHADER_READ};
+    adapt.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->last,
+                                                           .state = TB_RHI_STATE_SHADER_READ};
     adapt.access_count = 2;
     adapt.colors[0] =
-        (tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
     adapt.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &adapt);
 
@@ -207,7 +208,7 @@ void tb_renderer_exposure_forget(tb_renderer *renderer, bool textures_kept)
         renderer->exposure_state[index] = TB_RHI_STATE_COMMON;
         if (!textures_kept)
         {
-            renderer->exposure_kept[index] = (tb_rhi_texture){0};
+            renderer->exposure_kept[index] = TB_LITERAL(tb_rhi_texture){0};
         }
     }
 }
@@ -217,7 +218,7 @@ tb_rhi_result tb_renderer_exposure_create(tb_renderer *renderer, tb_rhi_error *e
     tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "exposure meter"};
     tb_rhi_result result = TB_RHI_OK;
 
-    renderer->exposure = (tb_renderer_exposure)TB_RENDERER_EXPOSURE_INIT;
+    renderer->exposure = TB_LITERAL(tb_renderer_exposure) TB_RENDERER_EXPOSURE_INIT;
     if (!renderer->deferred)
     {
         return TB_RHI_OK;

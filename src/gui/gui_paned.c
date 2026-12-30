@@ -74,9 +74,9 @@ enum
 };
 
 static const tb_style_element tb_gui_paned_elements[TB_GUI_PANED_ELEMENTS] = {
-    [TB_GUI_SASH_WIDTH] = {"sash_width", TB_STYLE_NUMBER},
-    [TB_GUI_SASH_COLOR] = {"sash_color", TB_STYLE_COLOR},
-    [TB_GUI_SASH_ACTIVE] = {"sash_active_color", TB_STYLE_COLOR}};
+    TB_ENTRY(TB_GUI_SASH_WIDTH, {"sash_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_SASH_COLOR, {"sash_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SASH_ACTIVE, {"sash_active_color", TB_STYLE_COLOR})};
 
 static const tb_widget_style_desc tb_gui_paned_style = {.name = "Panedwindow",
                                                         .states = TB_WIDGET_DISABLED,
@@ -254,10 +254,10 @@ static tb_vec2 tb_gui_paned_measure(tb_widget widget, const void *data)
         along += pane > 0 ? sash : 0.0f;
         across = fmaxf(across, sideways ? natural.y : natural.x);
     }
-    const tb_vec2 wanted =
-        tb_gui_paned_across(paned) ? (tb_vec2){along, across} : (tb_vec2){across, along};
-    return (tb_vec2){paned->width > 0.0f ? paned->width : wanted.x,
-                     paned->height > 0.0f ? paned->height : wanted.y};
+    const tb_vec2 wanted = tb_gui_paned_across(paned) ? TB_LITERAL(tb_vec2){along, across}
+                                                      : TB_LITERAL(tb_vec2){across, along};
+    return TB_LITERAL(tb_vec2){paned->width > 0.0f ? paned->width : wanted.x,
+                               paned->height > 0.0f ? paned->height : wanted.y};
 }
 
 /* Its grid fills it: the panes' group gives and takes the space. */
@@ -265,7 +265,7 @@ static tb_gui_viewport tb_gui_paned_viewport(tb_widget widget, void *data, tb_ca
 {
     (void)widget;
     (void)data;
-    return (tb_gui_viewport){.clip = inner, .content = {inner.width, inner.height}};
+    return TB_LITERAL(tb_gui_viewport){.clip = inner, .content = {inner.width, inner.height}};
 }
 
 static void tb_gui_paned_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -479,7 +479,8 @@ const tb_widget_class *tb_panedwindow_class(void)
 
 tb_widget tb_panedwindow(tb_widget parent, const tb_panedwindow_desc *desc)
 {
-    const tb_panedwindow_desc chosen = desc != NULL ? *desc : (tb_panedwindow_desc)TB_ZERO;
+    const tb_panedwindow_desc chosen =
+        desc != NULL ? *desc : TB_LITERAL(tb_panedwindow_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_paned_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.orient), tb_gui_float(chosen.width),
                                    tb_gui_float(chosen.height)};
@@ -498,7 +499,7 @@ tb_widget tb_panedwindow(tb_widget parent, const tb_panedwindow_desc *desc)
 size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_options *options)
 {
     tb_gui_paned *const paned = tb_gui_paned_of(panedwindow);
-    const tb_pane_options chosen = options != NULL ? *options : (tb_pane_options){0};
+    const tb_pane_options chosen = options != NULL ? *options : TB_LITERAL(tb_pane_options){0};
 
     if (paned == NULL || !tb_widget_equal(tb_widget_parent(pane), panedwindow) ||
         !(chosen.weight >= 0.0f) || !(chosen.minsize >= 0.0f))
@@ -513,7 +514,7 @@ size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_o
             paned->blocks, paned->panes, paned->capacity, sizeof(*paned->panes));
     }
     const size_t index = paned->count;
-    paned->panes[index] = (tb_gui_pane){.widget = pane, .minsize = chosen.minsize};
+    paned->panes[index] = TB_LITERAL(tb_gui_pane){.widget = pane, .minsize = chosen.minsize};
     paned->count++;
     tb_gui_paned_place(panedwindow, paned, index, chosen.weight > 0.0f ? chosen.weight : 1.0f);
     return index;

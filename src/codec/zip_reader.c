@@ -733,7 +733,7 @@ size_t tb_zip_count(const tb_zip_archive *archive)
 static void tb_zip_describe(const tb_zip_archive *archive, const tb_zip_record *record,
                             tb_zip_entry *entry)
 {
-    *entry = (tb_zip_entry){
+    *entry = TB_LITERAL(tb_zip_entry){
         .name = archive->names + record->name,
         .name_length = record->name_length,
         .type = record->type,
@@ -858,7 +858,7 @@ tb_zip_result tb_zip_open_entry(tb_zip_archive *archive, size_t index,
     const uint16_t encryption =
         TB_ZIP_FLAG_ENCRYPTED | TB_ZIP_FLAG_STRONG_ENCRYPTION | TB_ZIP_FLAG_MASKED_HEADERS;
     const tb_zip_record *record = NULL;
-    tb_entry_layers layers = {0};
+    tb_entry_layers layers = TB_ZERO;
     uint64_t data_offset = 0;
     tb_zip_result result = TB_ZIP_OK;
     TB_ASSERT(archive != NULL);

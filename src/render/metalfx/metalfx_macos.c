@@ -93,7 +93,7 @@ static void tb_metalfx_unload(tb_metalfx_library *library)
 {
     tb_library_close(library->framework);
     tb_library_close(library->objc);
-    *library = (tb_metalfx_library){0};
+    *library = TB_LITERAL(tb_metalfx_library){0};
 }
 
 static bool tb_metalfx_load(tb_metalfx_library *library, tb_upscaler_error *error)
@@ -106,7 +106,7 @@ static bool tb_metalfx_load(tb_metalfx_library *library, tb_upscaler_error *erro
                                           {"objc_autoreleasePoolPop", &functions[4], true}};
     tb_library_error load = TB_LIBRARY_ERROR_INIT;
 
-    *library = (tb_metalfx_library){0};
+    *library = TB_LITERAL(tb_metalfx_library){0};
     if (tb_library_open("libobjc.A.dylib", TB_LIBRARY_SEARCH_SYSTEM, &library->objc, &load) !=
             TB_LIBRARY_OK ||
         tb_library_bind(library->objc, runtime, sizeof(runtime) / sizeof(runtime[0]), &load) !=
@@ -138,7 +138,7 @@ static bool tb_metalfx_open(tb_rhi_device *device, tb_metalfx_library *library, 
     tb_rhi_device_info info = TB_ZERO;
     tb_rhi_native_device native = {0};
 
-    *library = (tb_metalfx_library){0};
+    *library = TB_LITERAL(tb_metalfx_library){0};
     tb_rhi_device_info_of(device, &info);
     if (info.backend != TB_RHI_BACKEND_METAL || !tb_rhi_native_device_of(device, &native))
     {
@@ -238,12 +238,10 @@ static bool tb_metalfx_create(tb_rhi_device *device, struct tb_log *log, void **
 static bool tb_metalfx_render_size(void *state, tb_upscaler_mode mode, uint32_t output_width,
                                    uint32_t output_height, uint32_t *width, uint32_t *height)
 {
-    static const float scales[TB_UPSCALER_MODE_COUNT] = {[TB_UPSCALER_MODE_NATIVE] = 1.0f,
-                                                         [TB_UPSCALER_MODE_QUALITY] = 1.5f,
-                                                         [TB_UPSCALER_MODE_BALANCED] = 1.7f,
-                                                         [TB_UPSCALER_MODE_PERFORMANCE] = 2.0f,
-                                                         [TB_UPSCALER_MODE_ULTRA_PERFORMANCE] =
-                                                             3.0f};
+    static const float scales[TB_UPSCALER_MODE_COUNT] = {
+        TB_ENTRY(TB_UPSCALER_MODE_NATIVE, 1.0f), TB_ENTRY(TB_UPSCALER_MODE_QUALITY, 1.5f),
+        TB_ENTRY(TB_UPSCALER_MODE_BALANCED, 1.7f), TB_ENTRY(TB_UPSCALER_MODE_PERFORMANCE, 2.0f),
+        TB_ENTRY(TB_UPSCALER_MODE_ULTRA_PERFORMANCE, 3.0f)};
     const tb_metalfx *const metalfx = (const tb_metalfx *)state;
 
     TB_ASSERT((size_t)mode < TB_UPSCALER_MODE_COUNT);

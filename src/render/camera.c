@@ -20,20 +20,20 @@ static const char *const tb_camera_axis_constraint_names[TB_CAMERA_AXIS_COUNT] =
 tb_camera tb_camera_perspective(float vertical_fov)
 {
     TB_ASSERT_MSG(vertical_fov > 0.0f && vertical_fov < TB_PI, "a field of view out of range");
-    return (tb_camera){.orientation = tb_quat_identity(),
-                       .projection = TB_CAMERA_PERSPECTIVE,
-                       .vertical_fov = vertical_fov,
-                       .near_plane = 0.1f};
+    return TB_LITERAL(tb_camera){.orientation = tb_quat_identity(),
+                                 .projection = TB_CAMERA_PERSPECTIVE,
+                                 .vertical_fov = vertical_fov,
+                                 .near_plane = 0.1f};
 }
 
 tb_camera tb_camera_orthographic(float height)
 {
     TB_ASSERT_MSG(height > 0.0f, "an orthographic view of no height");
-    return (tb_camera){.orientation = tb_quat_identity(),
-                       .projection = TB_CAMERA_ORTHOGRAPHIC,
-                       .height = height,
-                       .near_plane = -1000.0f,
-                       .far_plane = 1000.0f};
+    return TB_LITERAL(tb_camera){.orientation = tb_quat_identity(),
+                                 .projection = TB_CAMERA_ORTHOGRAPHIC,
+                                 .height = height,
+                                 .near_plane = -1000.0f,
+                                 .far_plane = 1000.0f};
 }
 
 bool tb_camera_look_at(tb_camera *camera, tb_vec3 eye, tb_vec3 target)
@@ -44,7 +44,7 @@ bool tb_camera_look_at(tb_camera *camera, tb_vec3 eye, tb_vec3 target)
 
     TB_ASSERT(camera != NULL);
     if (length <= 0.0f || fabsf(forward.y / length) > TB_CAMERA_MOST_VERTICAL ||
-        !tb_mat4_look_at(eye, target, (tb_vec3){0.0f, 1.0f, 0.0f}, &view))
+        !tb_mat4_look_at(eye, target, TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, &view))
     {
         return false;
     }
@@ -127,7 +127,7 @@ tb_vec2 tb_camera_half_extent(const tb_camera *camera, float aspect, float refer
     const float half = camera->projection == TB_CAMERA_ORTHOGRAPHIC
                            ? camera->height * 0.5f * stretch
                            : tanf(camera->vertical_fov * 0.5f) * stretch;
-    return (tb_vec2){half * aspect, half};
+    return TB_LITERAL(tb_vec2){half * aspect, half};
 }
 
 tb_mat4 tb_camera_projection_in(const tb_camera *camera, float aspect, float reference_aspect,
@@ -153,17 +153,19 @@ tb_mat4 tb_camera_projection_in(const tb_camera *camera, float aspect, float ref
 tb_ray tb_camera_ray(const tb_camera *camera, float aspect, float reference_aspect, tb_vec2 point)
 {
     const tb_vec2 half = tb_camera_half_extent(camera, aspect, reference_aspect);
-    const tb_vec3 forward = tb_quat_rotate(camera->orientation, (tb_vec3){0.0f, 0.0f, -1.0f});
-    const tb_vec3 right = tb_quat_rotate(camera->orientation, (tb_vec3){1.0f, 0.0f, 0.0f});
-    const tb_vec3 up = tb_quat_rotate(camera->orientation, (tb_vec3){0.0f, 1.0f, 0.0f});
+    const tb_vec3 forward =
+        tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0.0f, 0.0f, -1.0f});
+    const tb_vec3 right =
+        tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){1.0f, 0.0f, 0.0f});
+    const tb_vec3 up = tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f});
     const tb_vec3 across =
         tb_vec3_add(tb_vec3_scale(right, half.x * point.x), tb_vec3_scale(up, half.y * point.y));
 
     if (camera->projection == TB_CAMERA_ORTHOGRAPHIC)
     {
-        return (tb_ray){tb_vec3_add(camera->position, across), forward};
+        return TB_LITERAL(tb_ray){tb_vec3_add(camera->position, across), forward};
     }
-    return (tb_ray){camera->position, tb_vec3_normalize(tb_vec3_add(forward, across))};
+    return TB_LITERAL(tb_ray){camera->position, tb_vec3_normalize(tb_vec3_add(forward, across))};
 }
 
 const char *tb_camera_axis_constraint_name(tb_camera_axis_constraint constraint)

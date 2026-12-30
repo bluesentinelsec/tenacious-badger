@@ -60,7 +60,7 @@ tb_vec2 tb_temporal_jitter(uint32_t frame, uint32_t samples)
     /* From the sequence's second point: its first is 0, a pixel's corner. */
     const uint32_t index = frame % samples + 1u;
 
-    return (tb_vec2){tb_halton(index, 2) - 0.5f, tb_halton(index, 3) - 0.5f};
+    return TB_LITERAL(tb_vec2){tb_halton(index, 2) - 0.5f, tb_halton(index, 3) - 0.5f};
 }
 
 tb_mat4 tb_temporal_jittered(tb_mat4 projection, tb_vec2 jitter, uint32_t width, uint32_t height)
@@ -92,9 +92,9 @@ static void tb_temporal_destroy_history(tb_renderer *renderer)
     for (int index = 0; index < 2; index++)
     {
         tb_rhi_texture_destroy(renderer->device, renderer->history[index]);
-        renderer->history[index] = (tb_rhi_texture){0};
+        renderer->history[index] = TB_LITERAL(tb_rhi_texture){0};
         tb_rhi_texture_destroy(renderer->device, renderer->history_surface[index]);
-        renderer->history_surface[index] = (tb_rhi_texture){0};
+        renderer->history_surface[index] = TB_LITERAL(tb_rhi_texture){0};
     }
     renderer->history_width = 0;
     renderer->history_height = 0;
@@ -152,8 +152,8 @@ static void tb_temporal_size_history(tb_renderer *renderer)
 void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 clip,
                                  tb_temporal_recording *recording)
 {
-    tb_temporal_constants constants = {0};
-    tb_mat4 to_world = {0};
+    tb_temporal_constants constants = TB_ZERO;
+    tb_mat4 to_world = TB_ZERO;
 
     recording->constants = UINT64_MAX;
     recording->jitter = jitter;
@@ -170,11 +170,11 @@ void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 
         recording->clip_to_previous = constants.clip_to_previous;
         recording->follows = true;
     }
-    constants.jitter = (tb_vec4){jitter.x, jitter.y, 0.0f, 0.0f};
-    constants.render_size =
-        (tb_vec4){(float)renderer->render_width, (float)renderer->render_height,
-                  1.0f / (float)renderer->render_width, 1.0f / (float)renderer->render_height};
-    constants.output_size = (tb_vec4){
+    constants.jitter = TB_LITERAL(tb_vec4){jitter.x, jitter.y, 0.0f, 0.0f};
+    constants.render_size = TB_LITERAL(tb_vec4){
+        (float)renderer->render_width, (float)renderer->render_height,
+        1.0f / (float)renderer->render_width, 1.0f / (float)renderer->render_height};
+    constants.output_size = TB_LITERAL(tb_vec4){
         (float)renderer->scene_rect.width, (float)renderer->scene_rect.height,
         1.0f / (float)renderer->scene_rect.width, 1.0f / (float)renderer->scene_rect.height};
     constants.blend.y = (float)renderer->scene_rect.width / (float)renderer->render_width;
@@ -230,20 +230,21 @@ void tb_renderer_temporal_record(tb_renderer *renderer, tb_temporal_recording *r
     recording->output_surface = tb_render_graph_import_texture(
         renderer->graph, renderer->history_surface[written], renderer->history_state[written],
         TB_RHI_STATE_SHADER_READ, "history's surfaces written");
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[2] =
-        (tb_render_graph_access){.texture = recording->history, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[3] =
-        (tb_render_graph_access){.texture = recording->motion, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[4] = (tb_render_graph_access){.texture = recording->history_surface,
-                                                .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->scene,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[2] = TB_LITERAL(tb_render_graph_access){.texture = recording->history,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[3] = TB_LITERAL(tb_render_graph_access){.texture = recording->motion,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[4] = TB_LITERAL(tb_render_graph_access){.texture = recording->history_surface,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 5;
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
-    pass.colors[1] =
-        (tb_render_graph_color){.texture = recording->output_surface, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->output, .load = TB_RHI_LOAD_ANY};
+    pass.colors[1] = TB_LITERAL(tb_render_graph_color){.texture = recording->output_surface,
+                                                       .load = TB_RHI_LOAD_ANY};
     pass.color_count = 2;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -274,7 +275,7 @@ void tb_renderer_temporal_end_frame(tb_renderer *renderer, tb_mat4 clip)
 
 tb_rhi_result tb_renderer_temporal_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
 
     if (!renderer->deferred)
     {

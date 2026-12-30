@@ -321,17 +321,17 @@ static tb_huffman_shape tb_huffman_build(tb_huffman *code, const unsigned char *
     return TB_HUFFMAN_INVALID;
 }
 
-typedef enum tb_decode_outcome
+typedef enum tb_inflate_outcome
 {
     TB_DECODE_FOUND,
     TB_DECODE_NEED_INPUT,
     TB_DECODE_INVALID
-} tb_decode_outcome;
+} tb_inflate_outcome;
 
 /* Decode a bit at a time from the counts, using only the bits that are held. */
-static tb_decode_outcome tb_huffman_decode_slowly(const tb_huffman *code, uint64_t bits,
-                                                  unsigned available, unsigned *symbol,
-                                                  unsigned *length)
+static tb_inflate_outcome tb_huffman_decode_slowly(const tb_huffman *code, uint64_t bits,
+                                                   unsigned available, unsigned *symbol,
+                                                   unsigned *length)
 {
     int value = 0;
     int first = 0;
@@ -362,8 +362,9 @@ static tb_decode_outcome tb_huffman_decode_slowly(const tb_huffman *code, uint64
 /* Find the next symbol and its length without consuming it, pulling input as
  * the code needs. A short bit buffer is looked up as if padded with zeros:
  * when the code is no longer than the bits held, the padding cannot change it. */
-static tb_decode_outcome tb_huffman_peek(tb_inflater *inflater, tb_inflate_io *io,
-                                         const tb_huffman *code, unsigned *symbol, unsigned *length)
+static tb_inflate_outcome tb_huffman_peek(tb_inflater *inflater, tb_inflate_io *io,
+                                          const tb_huffman *code, unsigned *symbol,
+                                          unsigned *length)
 {
     for (;;)
     {
@@ -380,7 +381,7 @@ static tb_decode_outcome tb_huffman_peek(tb_inflater *inflater, tb_inflate_io *i
         }
         else
         {
-            const tb_decode_outcome outcome =
+            const tb_inflate_outcome outcome =
                 tb_huffman_decode_slowly(code, inflater->bits, inflater->bit_count, symbol, length);
             if (outcome != TB_DECODE_NEED_INPUT)
             {
@@ -846,7 +847,7 @@ static bool tb_inflate_code_lengths(tb_inflater *inflater, tb_inflate_io *io)
     {
         unsigned symbol = 0;
         unsigned length = 0;
-        tb_decode_outcome outcome = TB_DECODE_INVALID;
+        tb_inflate_outcome outcome = TB_DECODE_INVALID;
         if (inflater->pending_symbol != 0)
         {
             if (!tb_inflate_repeat_lengths(inflater, io, total))
@@ -1053,7 +1054,7 @@ static bool tb_inflate_literal(tb_inflater *inflater, tb_inflate_io *io)
     {
         unsigned symbol = 0;
         unsigned length = 0;
-        const tb_decode_outcome outcome =
+        const tb_inflate_outcome outcome =
             tb_huffman_peek(inflater, io, inflater->literal_code, &symbol, &length);
         if (outcome == TB_DECODE_NEED_INPUT)
         {
@@ -1107,7 +1108,7 @@ static bool tb_inflate_distance(tb_inflater *inflater, tb_inflate_io *io)
 {
     unsigned symbol = 0;
     unsigned length = 0;
-    const tb_decode_outcome outcome =
+    const tb_inflate_outcome outcome =
         tb_huffman_peek(inflater, io, inflater->distance_code, &symbol, &length);
     if (outcome == TB_DECODE_NEED_INPUT)
     {

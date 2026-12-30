@@ -116,18 +116,18 @@ enum
 };
 
 static const tb_style_element tb_gui_notebook_elements[TB_GUI_NOTEBOOK_ELEMENTS] = {
-    [TB_GUI_TAB_BACKGROUND] = {"tab_background", TB_STYLE_COLOR},
-    [TB_GUI_TAB_HOT_BACKGROUND] = {"tab_hot_background", TB_STYLE_COLOR},
-    [TB_GUI_TAB_SELECTED_BACKGROUND] = {"tab_selected_background", TB_STYLE_COLOR},
-    [TB_GUI_TAB_TEXT] = {"tab_text_color", TB_STYLE_COLOR},
-    [TB_GUI_TAB_SELECTED_TEXT] = {"tab_selected_text_color", TB_STYLE_COLOR},
-    [TB_GUI_TAB_LINE] = {"tab_line_color", TB_STYLE_COLOR},
-    [TB_GUI_TAB_LINE_WIDTH] = {"tab_line_width", TB_STYLE_NUMBER},
-    [TB_GUI_TAB_PADDING] = {"tab_padding", TB_STYLE_EDGES},
-    [TB_GUI_TAB_BAR_BACKGROUND] = {"tab_bar_background", TB_STYLE_COLOR},
-    [TB_GUI_TAB_BORDER_WIDTH] = {"tab_border_width", TB_STYLE_NUMBER},
-    [TB_GUI_TAB_RADIUS] = {"tab_radius", TB_STYLE_NUMBER},
-    [TB_GUI_TAB_INSET] = {"tab_inset", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_TAB_BACKGROUND, {"tab_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_HOT_BACKGROUND, {"tab_hot_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_SELECTED_BACKGROUND, {"tab_selected_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_TEXT, {"tab_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_SELECTED_TEXT, {"tab_selected_text_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_LINE, {"tab_line_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_LINE_WIDTH, {"tab_line_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_TAB_PADDING, {"tab_padding", TB_STYLE_EDGES}),
+    TB_ENTRY(TB_GUI_TAB_BAR_BACKGROUND, {"tab_bar_background", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_TAB_BORDER_WIDTH, {"tab_border_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_TAB_RADIUS, {"tab_radius", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_TAB_INSET, {"tab_inset", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_notebook_style = {
     .name = "Notebook",
@@ -158,8 +158,9 @@ static tb_canvas_rect tb_gui_notebook_tab_rect(tb_widget widget, const tb_gui_no
     {
         left += tb_gui_notebook_tab_width(widget, &notebook->tabs[at]);
     }
-    return (tb_canvas_rect){left, rect.y, tb_gui_notebook_tab_width(widget, &notebook->tabs[index]),
-                            tb_gui_notebook_tab_height(widget)};
+    return TB_LITERAL(tb_canvas_rect){left, rect.y,
+                                      tb_gui_notebook_tab_width(widget, &notebook->tabs[index]),
+                                      tb_gui_notebook_tab_height(widget)};
 }
 
 static size_t tb_gui_notebook_tab_at(tb_widget widget, const tb_gui_notebook *notebook,
@@ -204,7 +205,7 @@ static tb_vec2 tb_gui_notebook_measure(tb_widget widget, const void *data)
     {
         width += tb_gui_notebook_tab_width(widget, &notebook->tabs[index]);
     }
-    return (tb_vec2){width, 0.0f};
+    return TB_LITERAL(tb_vec2){width, 0.0f};
 }
 
 static tb_gui_edges tb_gui_notebook_insets(tb_widget widget, const void *data)
@@ -212,7 +213,7 @@ static tb_gui_edges tb_gui_notebook_insets(tb_widget widget, const void *data)
     const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
     const float edge = notebook->padding + tb_style_in(widget, 0)->border_width;
 
-    return (tb_gui_edges){edge, tb_gui_notebook_tab_height(widget) + edge, edge, edge};
+    return TB_LITERAL(tb_gui_edges){edge, tb_gui_notebook_tab_height(widget) + edge, edge, edge};
 }
 
 static void tb_gui_notebook_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
@@ -236,7 +237,7 @@ static void tb_gui_notebook_draw(tb_widget widget, const void *data, tb_gui_pain
     const float outline = tb_style_number(style, TB_GUI_TAB_BORDER_WIDTH);
 
     tb_gui_paint_box(paint, page, style);
-    tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, rect.y, rect.width, tabs}, 0.0f,
+    tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, tabs}, 0.0f,
                       tb_style_color(style, TB_GUI_TAB_BAR_BACKGROUND));
     for (size_t index = 0; index < notebook->count; index++)
     {
@@ -260,8 +261,8 @@ static void tb_gui_notebook_draw(tb_widget widget, const void *data, tb_gui_pain
         {
             /* The chosen tab opens onto its page: its line along the top. */
             const float line = tb_style_number(style, TB_GUI_TAB_LINE_WIDTH);
-            tb_gui_paint_fill(paint, (tb_canvas_rect){tab.x, tab.y, tab.width, line}, 0.0f,
-                              tb_style_color(style, TB_GUI_TAB_LINE));
+            tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){tab.x, tab.y, tab.width, line},
+                              0.0f, tb_style_color(style, TB_GUI_TAB_LINE));
         }
         tb_gui_paint_text(
             paint, &block, tab,
@@ -492,7 +493,7 @@ static bool tb_gui_notebook_get_tabs(tb_widget widget, const void *data, tb_gui_
     }
     bytes[at] = '\0';
     tb_gui_string_free(notebook->blocks, &notebook->joined);
-    notebook->joined = (tb_gui_string){.bytes = bytes, .length = at};
+    notebook->joined = TB_LITERAL(tb_gui_string){.bytes = bytes, .length = at};
     *value = tb_gui_text(tb_gui_string_text(&notebook->joined));
     return true;
 }
@@ -608,7 +609,7 @@ const tb_widget_class *tb_notebook_class(void)
 
 tb_widget tb_notebook(tb_widget parent, const tb_notebook_desc *desc)
 {
-    const tb_notebook_desc chosen = desc != NULL ? *desc : (tb_notebook_desc){0};
+    const tb_notebook_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_notebook_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_notebook_kind);
     const tb_gui_value padding = tb_gui_float(chosen.padding);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
@@ -635,7 +636,7 @@ size_t tb_notebook_add(tb_widget notebook, tb_widget page, const char *text)
             data->blocks, data->tabs, data->capacity, sizeof(*data->tabs));
     }
     tb_gui_notebook_tab *const tab = &data->tabs[data->count];
-    *tab = (tb_gui_notebook_tab){.page = page};
+    *tab = TB_LITERAL(tb_gui_notebook_tab){.page = page};
     tb_gui_string_set(data->blocks, &tab->text, tb_text_from_cstr(text));
     data->count++;
     (void)tb_grid(page, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));

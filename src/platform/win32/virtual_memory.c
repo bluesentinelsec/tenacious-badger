@@ -72,7 +72,7 @@ tb_vm_result tb_vm_release(tb_vm_region *region)
     {
         return TB_VM_OS_ERROR;
     }
-    *region = (tb_vm_region){0};
+    *region = TB_LITERAL(tb_vm_region){0};
     return TB_VM_OK;
 }
 tb_vm_result tb_vm_allocate_large(size_t size, tb_vm_region *region)

@@ -199,7 +199,7 @@ tb_stream_result tb_stream_close(tb_stream *stream)
     TB_ASSERT_MSG(stream->functions->release != NULL, "a stream has no release function");
     release = stream->functions->release;
     state = stream->state;
-    *stream = (tb_stream){0};
+    *stream = TB_LITERAL(tb_stream){0};
     return release(state);
 }
 
@@ -488,7 +488,7 @@ tb_stream_result tb_stream_open_range(tb_stream *parent, uint64_t offset, uint64
     }
     resolved = tb_allocator_resolve(allocator);
     range = TB_ALLOCATOR_NEW(&resolved, tb_stream_range);
-    *range = (tb_stream_range){0};
+    *range = TB_LITERAL(tb_stream_range) TB_ZERO;
     range->parent = *parent;
     range->offset = offset;
     range->length = length;

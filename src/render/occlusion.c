@@ -71,19 +71,20 @@ void tb_renderer_occlusion_record(tb_renderer *renderer, tb_occlusion_recording 
     recording->renderer = renderer;
     recording->traced = tb_occlusion_target(renderer, "traced occlusion");
     recording->output = tb_occlusion_target(renderer, "ambient occlusion");
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->normal, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->normal,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->traced, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->traced, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 
     pass.name = "occlusion filter";
     pass.execute = tb_occlusion_filter;
-    pass.accesses[2] =
-        (tb_render_graph_access){.texture = recording->traced, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[2] = TB_LITERAL(tb_render_graph_access){.texture = recording->traced,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 3;
     pass.colors[0].texture = recording->output;
     tb_render_graph_add_pass(renderer->graph, &pass);

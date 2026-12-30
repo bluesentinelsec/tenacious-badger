@@ -53,21 +53,21 @@ static tb_gui_timer tb_gui_timer_make(tb_gui *gui, double seconds, bool repeats,
                                                                    sizeof(*gui->timers));
         for (size_t at = gui->timer_capacity; at < grown; at++)
         {
-            gui->timers[at] = (tb_gui_timer_slot){.generation = 1u};
+            gui->timers[at] = TB_LITERAL(tb_gui_timer_slot){.generation = 1u};
         }
         gui->timer_capacity = grown;
     }
     tb_gui_timer_slot *const slot = &gui->timers[index];
     const uint32_t generation = slot->generation;
-    *slot = (tb_gui_timer_slot){.active = true,
-                                .repeats = repeats,
-                                .fresh = gui->timers_running,
-                                .generation = generation,
-                                .period = seconds > 0.0 ? seconds : 0.0,
-                                .function = function,
-                                .user = user};
+    *slot = TB_LITERAL(tb_gui_timer_slot){.active = true,
+                                          .repeats = repeats,
+                                          .fresh = gui->timers_running,
+                                          .generation = generation,
+                                          .period = seconds > 0.0 ? seconds : 0.0,
+                                          .function = function,
+                                          .user = user};
     gui->timer_count++;
-    return (tb_gui_timer){gui, (uint32_t)index, generation};
+    return TB_LITERAL(tb_gui_timer){gui, (uint32_t)index, generation};
 }
 
 tb_gui_timer tb_gui_after(tb_gui *gui, double seconds, tb_gui_timer_function *function, void *user)

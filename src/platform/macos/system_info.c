@@ -328,7 +328,7 @@ tb_system_result tb_system_get_process_usage(tb_system_process_usage *usage)
     const pid_t id = getpid();
     mach_task_basic_info_data_t task = {0};
     mach_msg_type_number_t task_count = MACH_TASK_BASIC_INFO_COUNT;
-    struct rusage self = {0};
+    struct rusage self = TB_ZERO;
     struct proc_bsdinfo bsd = {0};
     uint64_t started = 0;
     kern_return_t status = KERN_SUCCESS;
@@ -464,7 +464,7 @@ static size_t tb_macos_name_length(const char *name, size_t capacity)
 static bool tb_macos_read_process_identity(pid_t id, tb_system_process *process)
 {
     struct proc_bsdinfo bsd = {0};
-    struct kinfo_proc kernel = {0};
+    struct kinfo_proc kernel = TB_ZERO;
     size_t kernel_size = sizeof(kernel);
     int names[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)id};
     const char *name = NULL;
@@ -575,7 +575,7 @@ tb_system_result tb_system_list_processes(tb_system_process *processes, size_t c
 tb_system_result tb_system_get_os(tb_system_os *os)
 {
     static const char name[] = "macOS";
-    tb_system_os found = {0};
+    tb_system_os found = TB_ZERO;
     char version[TB_SYSTEM_OS_TEXT_CAPACITY] = {0};
     size_t version_size = sizeof(version) - 1;
     uint32_t numbers[TB_NATIVE_SYSTEM_VERSION_NUMBERS] = {0};

@@ -475,7 +475,7 @@ static void tb_table_close_gap(tb_table *table, tb_table_slot *removed)
         }
         index = (index + 1) & mask;
     }
-    table->slots[gap] = (tb_table_slot){0};
+    table->slots[gap] = TB_LITERAL(tb_table_slot){0};
 }
 
 static bool tb_table_remove_inside(tb_table *table, const void *key, tb_table_entry *entry)

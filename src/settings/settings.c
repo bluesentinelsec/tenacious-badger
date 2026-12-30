@@ -199,7 +199,7 @@ void tb_setting_clear_locked(tb_setting *setting, tb_setting_layer layer)
     {
         tb_free(removed.text);
     }
-    setting->values[layer] = (tb_setting_value){0};
+    setting->values[layer] = TB_LITERAL(tb_setting_value){0};
 }
 
 static void tb_settings_lock(const tb_settings *settings)
@@ -303,10 +303,10 @@ tb_settings_family tb_settings_family_at(const tb_settings *settings, size_t ind
     {
         const tb_settings_family_record *const record =
             TB_ARRAY_AT(settings->families, tb_settings_family_record, index);
-        family = (tb_settings_family){.name = record->name,
-                                      .title = record->title,
-                                      .description = record->description,
-                                      .for_players = record->for_players};
+        family = TB_LITERAL(tb_settings_family){.name = record->name,
+                                                .title = record->title,
+                                                .description = record->description,
+                                                .for_players = record->for_players};
     }
     tb_settings_unlock(settings);
     return family;
@@ -447,13 +447,13 @@ tb_setting *tb_settings_add(tb_settings *settings, const tb_setting_definition *
                   "no setting has the name already");
 
     setting = TB_ARENA_NEW(settings->arena, tb_setting);
-    *setting =
-        (tb_setting){.owner = settings,
-                     .name = tb_settings_copy(settings, definition->name),
-                     .description = tb_settings_copy_optional(settings, definition->description),
-                     .type = definition->type,
-                     .family = family,
-                     .present = 1u << TB_SETTING_LAYER_BUILT_IN};
+    *setting = TB_LITERAL(tb_setting){
+        .owner = settings,
+        .name = tb_settings_copy(settings, definition->name),
+        .description = tb_settings_copy_optional(settings, definition->description),
+        .type = definition->type,
+        .family = family,
+        .present = 1u << TB_SETTING_LAYER_BUILT_IN};
     switch (definition->type)
     {
     case TB_SETTING_INTEGER:
@@ -763,7 +763,8 @@ static void tb_setting_store(tb_setting *setting, tb_setting_layer layer, tb_set
 tb_setting_result tb_setting_set_boolean(tb_setting *setting, bool value)
 {
     tb_setting_require_type(setting, TB_SETTING_BOOLEAN);
-    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME, (tb_setting_value){.boolean = value});
+    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME,
+                     TB_LITERAL(tb_setting_value){.boolean = value});
     return TB_SETTING_OK;
 }
 
@@ -774,7 +775,8 @@ tb_setting_result tb_setting_set_integer(tb_setting *setting, int64_t value)
     {
         return TB_SETTING_OUT_OF_RANGE;
     }
-    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME, (tb_setting_value){.integer = value});
+    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME,
+                     TB_LITERAL(tb_setting_value){.integer = value});
     return TB_SETTING_OK;
 }
 
@@ -786,7 +788,8 @@ tb_setting_result tb_setting_set_number(tb_setting *setting, double value)
     {
         return TB_SETTING_OUT_OF_RANGE;
     }
-    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME, (tb_setting_value){.number = value});
+    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME,
+                     TB_LITERAL(tb_setting_value){.number = value});
     return TB_SETTING_OK;
 }
 
@@ -797,7 +800,8 @@ tb_setting_result tb_setting_set_choice(tb_setting *setting, size_t index)
     {
         return TB_SETTING_OUT_OF_RANGE;
     }
-    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME, (tb_setting_value){.choice = index});
+    tb_setting_store(setting, TB_SETTING_LAYER_RUNTIME,
+                     TB_LITERAL(tb_setting_value){.choice = index});
     return TB_SETTING_OK;
 }
 

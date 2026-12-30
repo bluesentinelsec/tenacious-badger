@@ -65,7 +65,7 @@ void tb_renderer_draw_decal(tb_renderer *renderer, const tb_decal *decal)
         held->all =
             (tb_frame_decal *)tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
     }
-    held->all[held->count] = (tb_frame_decal){.decal = *decal, .offset = UINT64_MAX};
+    held->all[held->count] = TB_LITERAL(tb_frame_decal){.decal = *decal, .offset = UINT64_MAX};
     held->count++;
 }
 
@@ -121,7 +121,7 @@ void tb_renderer_decals_upload(tb_renderer *renderer, tb_mat4 projection, tb_mat
         const float angle = fminf(decal->angle, TB_PI);
         const float shown = tb_decal_shown(renderer, &decal->transform, projection.columns[1].y);
         const tb_mat4 to_clip = tb_mat4_transpose(tb_mat4_mul(clip, decal->transform));
-        tb_mat4 to_box = {0};
+        tb_mat4 to_box = TB_ZERO;
 
         if (shown <= 0.0f || !tb_mat4_inverse(decal->transform, &to_box))
         {
@@ -221,25 +221,26 @@ void tb_renderer_decals_record(tb_renderer *renderer, tb_decal_recording *record
         "decal guide");
     for (uint32_t target = 0; target < 2; target++)
     {
-        pass.accesses[target] = (tb_render_graph_access){.texture = recording->gbuffer[target],
-                                                         .state = TB_RHI_STATE_SHADER_READ};
+        pass.accesses[target] = TB_LITERAL(tb_render_graph_access){
+            .texture = recording->gbuffer[target], .state = TB_RHI_STATE_SHADER_READ};
     }
     pass.access_count = 2;
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->guide, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->guide, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = "decals", .execute = tb_decal_record_all, .context = recording};
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->guide, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->guide,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;
     for (uint32_t target = 0; target < TB_RENDERER_GBUFFER_MOTION; target++)
     {
-        pass.colors[target] = (tb_render_graph_color){.texture = recording->gbuffer[target],
-                                                      .load = TB_RHI_LOAD_KEEP};
+        pass.colors[target] = TB_LITERAL(tb_render_graph_color){
+            .texture = recording->gbuffer[target], .load = TB_RHI_LOAD_KEEP};
     }
     pass.color_count = TB_RENDERER_GBUFFER_MOTION;
     tb_render_graph_add_pass(renderer->graph, &pass);
@@ -290,7 +291,7 @@ tb_rhi_result tb_renderer_decals_create(tb_renderer *renderer, tb_rhi_error *err
 void tb_renderer_decals_destroy(tb_renderer *renderer)
 {
     tb_free(renderer->decals.all);
-    renderer->decals = (tb_frame_decals){0};
+    renderer->decals = TB_LITERAL(tb_frame_decals){0};
     tb_rhi_pipeline_destroy(renderer->device, renderer->decal_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, renderer->decal_guide_pipeline);
 }

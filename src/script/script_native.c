@@ -647,7 +647,7 @@ tb_script_result tb_script_define_class(tb_script *script, const tb_script_class
     for (size_t index = 0; index < definition->method_count; index++)
     {
         const tb_script_method *method = &definition->methods[index];
-        record->methods[index] = (tb_script_native_method){
+        record->methods[index] = TB_LITERAL(tb_script_native_method){
             .owner = record,
             .function = method->function,
             .arguments = method->arguments,

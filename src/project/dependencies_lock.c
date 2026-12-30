@@ -45,7 +45,7 @@ static void tb_lock_entry_release(tb_lock_entry *entry)
     tb_str_free(NULL, entry->version);
     tb_str_free(NULL, entry->commit);
     tb_str_free(NULL, entry->checksum);
-    *entry = (tb_lock_entry){0};
+    *entry = TB_LITERAL(tb_lock_entry){0};
 }
 
 void tb_dependencies_lock_destroy(tb_dependency_lock *lock)
@@ -103,8 +103,9 @@ static void tb_lock_refresh_views(tb_dependency_lock *lock)
     for (size_t index = 0; index < lock->count; index++)
     {
         const tb_lock_entry *const entry = &lock->entries[index];
-        lock->views[index] = (tb_dependency_locked){entry->module,   entry->version, entry->commit,
-                                                    entry->checksum, entry->kind,    entry->link};
+        lock->views[index] =
+            TB_LITERAL(tb_dependency_locked){entry->module,   entry->version, entry->commit,
+                                             entry->checksum, entry->kind,    entry->link};
     }
 }
 

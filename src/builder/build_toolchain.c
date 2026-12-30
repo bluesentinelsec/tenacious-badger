@@ -177,5 +177,5 @@ void tb_build_toolchain_release(tb_build_toolchain *toolchain)
     tb_str_free(NULL, toolchain->generator);
     tb_str_free(NULL, toolchain->platform);
     tb_str_free(NULL, toolchain->identity);
-    *toolchain = (tb_build_toolchain){0};
+    *toolchain = TB_LITERAL(tb_build_toolchain){0};
 }

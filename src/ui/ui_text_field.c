@@ -187,17 +187,18 @@ static void tb_ui_draw_field(tb_ui *ui, tb_ui_id id, tb_canvas_rect field, tb_te
         const size_t last = ui->edit.caret < ui->edit.anchor ? ui->edit.anchor : ui->edit.caret;
         const float start = tb_ui_caret_x(ui, layout, first);
         const float end = tb_ui_caret_x(ui, layout, last);
-        tb_ui_fill(ui,
-                   tb_ui_rect_intersect(
-                       (tb_canvas_rect){left + start, bar_top, end - start, bar_height}, clip),
-                   0.0f, tb_ui_color_of(ui, TB_UI_COLOR_SELECTION), id);
+        tb_ui_fill(
+            ui,
+            tb_ui_rect_intersect(
+                TB_LITERAL(tb_canvas_rect){left + start, bar_top, end - start, bar_height}, clip),
+            0.0f, tb_ui_color_of(ui, TB_UI_COLOR_SELECTION), id);
     }
-    tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, text, (tb_vec2){left, top},
+    tb_ui_draw_text(ui, TB_UI_FONT_REGULAR, text, TB_LITERAL(tb_vec2){left, top},
                     tb_ui_color_of(ui, TB_UI_COLOR_TEXT), 0.0f, clip, id);
     if (editing && fmod(ui->time - ui->edit.blink, 2.0 * TB_UI_CARET_BLINK) < TB_UI_CARET_BLINK)
     {
         const float x = left + tb_ui_caret_x(ui, layout, ui->edit.caret);
-        tb_ui_fill(ui, (tb_canvas_rect){x, bar_top, 1.0f, bar_height}, 0.0f,
+        tb_ui_fill(ui, TB_LITERAL(tb_canvas_rect){x, bar_top, 1.0f, bar_height}, 0.0f,
                    tb_ui_color_of(ui, TB_UI_COLOR_TEXT), id);
     }
 }
@@ -227,10 +228,10 @@ bool tb_ui_edit_text(tb_ui *ui, tb_ui_id id, tb_canvas_rect field, char *buffer,
         if (ui->edit.id != id)
         {
             /* Tab selects the whole text; a click places the caret below. */
-            ui->edit = (tb_ui_edit){.id = id,
-                                    .caret = editor->length,
-                                    .anchor = ui->focus_by_keys ? 0 : editor->length,
-                                    .blink = ui->time};
+            ui->edit = TB_LITERAL(tb_ui_edit){.id = id,
+                                              .caret = editor->length,
+                                              .anchor = ui->focus_by_keys ? 0 : editor->length,
+                                              .blink = ui->time};
             editor->caret = ui->edit.caret;
             editor->anchor = ui->edit.anchor;
         }

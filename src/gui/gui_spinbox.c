@@ -147,9 +147,10 @@ enum
 };
 
 static const tb_style_element tb_gui_spinbox_elements[TB_GUI_SPINBOX_ELEMENTS] = {
-    TB_GUI_FIELD_STYLE_ELEMENTS, [TB_GUI_SPINBOX_PRESSED] = {"arrow_pressed_color", TB_STYLE_COLOR},
-    [TB_GUI_SPINBOX_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
-    [TB_GUI_SPINBOX_MARK_WIDTH] = {"mark_width", TB_STYLE_NUMBER}};
+    TB_GUI_FIELD_STYLE_ELEMENTS,
+    TB_ENTRY(TB_GUI_SPINBOX_PRESSED, {"arrow_pressed_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SPINBOX_SEPARATOR, {"separator_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SPINBOX_MARK_WIDTH, {"mark_width", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_spinbox_style = {.name = "Spinbox",
                                                           .states = TB_GUI_VALUES_STATES,
@@ -171,9 +172,9 @@ static tb_vec2 tb_gui_spinbox_measure(tb_widget widget, const void *data)
 {
     const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
-    return (tb_vec2){tb_gui_values_char_width(widget, box->width) +
-                         tb_gui_spinbox_arrow_width(widget),
-                     tb_gui_values_measures(widget).line_height};
+    return TB_LITERAL(tb_vec2){tb_gui_values_char_width(widget, box->width) +
+                                   tb_gui_spinbox_arrow_width(widget),
+                               tb_gui_values_measures(widget).line_height};
 }
 
 /* Its arrows' column, at the right edge, as wide as a line and its
@@ -182,7 +183,7 @@ static tb_canvas_rect tb_gui_spinbox_arrows(tb_widget widget, tb_canvas_rect rec
 {
     const float width = tb_gui_spinbox_arrow_width(widget) + tb_style_in(widget, 0)->padding.right;
 
-    return (tb_canvas_rect){rect.x + rect.width - width, rect.y, width, rect.height};
+    return TB_LITERAL(tb_canvas_rect){rect.x + rect.width - width, rect.y, width, rect.height};
 }
 
 static tb_canvas_rect tb_gui_spinbox_text_rect(tb_widget widget, tb_canvas_rect rect)
@@ -190,9 +191,9 @@ static tb_canvas_rect tb_gui_spinbox_text_rect(tb_widget widget, tb_canvas_rect 
     const tb_gui_edges insets = tb_gui_spinbox_insets(widget, NULL);
     const float arrows = tb_gui_spinbox_arrow_width(widget);
 
-    return (tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
-                            rect.width - insets.left - insets.right - arrows,
-                            rect.height - insets.top - insets.bottom};
+    return TB_LITERAL(tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
+                                      rect.width - insets.left - insets.right - arrows,
+                                      rect.height - insets.top - insets.bottom};
 }
 
 /* A chevron in a rectangle, pointing up or down. */
@@ -206,10 +207,10 @@ static void tb_gui_chevron(tb_gui_paint *paint, tb_canvas_rect rect, bool up, tb
     const float tip = up ? middle_y - half_height : middle_y + half_height;
     const float base = up ? middle_y + half_height : middle_y - half_height;
 
-    tb_gui_paint_line(paint, (tb_vec2){middle_x - half_width, base}, (tb_vec2){middle_x, tip},
-                      thickness, color);
-    tb_gui_paint_line(paint, (tb_vec2){middle_x, tip}, (tb_vec2){middle_x + half_width, base},
-                      thickness, color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle_x - half_width, base},
+                      TB_LITERAL(tb_vec2){middle_x, tip}, thickness, color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle_x, tip},
+                      TB_LITERAL(tb_vec2){middle_x + half_width, base}, thickness, color);
 }
 
 static void tb_gui_spinbox_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -230,8 +231,8 @@ static void tb_gui_spinbox_draw(tb_widget widget, const void *data, tb_gui_paint
         tb_gui_paint_fill(paint, box->held == TB_GUI_ARROW_UP ? up : down, 0.0f,
                           tb_style_color(style, TB_GUI_SPINBOX_PRESSED));
     }
-    tb_gui_paint_line(paint, (tb_vec2){arrows.x, arrows.y},
-                      (tb_vec2){arrows.x, arrows.y + arrows.height}, style->border_width,
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){arrows.x, arrows.y},
+                      TB_LITERAL(tb_vec2){arrows.x, arrows.y + arrows.height}, style->border_width,
                       tb_style_color(style, TB_GUI_SPINBOX_SEPARATOR));
     tb_gui_chevron(paint, up, true, style->text_color, mark_width);
     tb_gui_chevron(paint, down, false, style->text_color, mark_width);
@@ -604,7 +605,7 @@ const tb_widget_class *tb_spinbox_class(void)
 
 tb_widget tb_spinbox(tb_widget parent, const tb_spinbox_desc *desc)
 {
-    const tb_spinbox_desc chosen = desc != NULL ? *desc : (tb_spinbox_desc){0};
+    const tb_spinbox_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_spinbox_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_spinbox_kind);
     const bool default_range = chosen.from == 0.0f && chosen.to == 0.0f;
     const tb_gui_value from = tb_gui_float(chosen.from);

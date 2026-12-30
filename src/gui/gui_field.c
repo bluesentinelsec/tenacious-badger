@@ -92,7 +92,7 @@ void tb_gui_field_free(tb_gui_field *field)
         field->cache = NULL;
     }
     tb_blocks_free(field->blocks, field->editor.buffer);
-    field->editor = (tb_ui_editor){0};
+    field->editor = TB_LITERAL(tb_ui_editor){0};
 }
 
 /* Room for `extra` bytes more, and the terminator. */
@@ -324,7 +324,7 @@ static void tb_gui_cache_add_rows(struct tb_gui_field_cache *cache, tb_arena *ar
         for (size_t index = 0; index < layout.line_count; index++)
         {
             const tb_font_layout_line *const line = &layout.lines[index];
-            cache->rows[cache->count] = (tb_gui_field_row){
+            cache->rows[cache->count] = TB_LITERAL(tb_gui_field_row){
                 .begin = begin + line->begin, .end = begin + line->end, .width = line->width};
             cache->count++;
         }
@@ -552,7 +552,8 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
                                  tb_canvas_rect rect, tb_gui_field_view *view)
 {
     tb_gui *const gui = widget.gui;
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     const float scale = gui->view.scale;
     tb_font_layout_options options = {0};
 
@@ -595,7 +596,7 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
         {
             rows = (tb_gui_field_row *)tb_arena_alloc(gui->arena, sizeof(*rows),
                                                       TB_ALIGN_OF(tb_gui_field_row));
-            rows[0] = (tb_gui_field_row){
+            rows[0] = TB_LITERAL(tb_gui_field_row){
                 .begin = 0, .end = view->shown.length, .width = view->laid_layout.width};
             view->row_count = 1;
             view->laid = true;
@@ -609,7 +610,7 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
             for (size_t index = 0; index < count; index++)
             {
                 const tb_font_layout_line *const line = &view->laid_layout.lines[index];
-                rows[index] = (tb_gui_field_row){
+                rows[index] = TB_LITERAL(tb_gui_field_row){
                     .begin = line->begin, .end = line->end, .width = line->width};
             }
             view->row_count = count;
@@ -682,7 +683,7 @@ static tb_gui_field_caret tb_gui_caret_at(tb_gui_field_view *view, size_t offset
     const float height = view->line_height / view->scale;
     const float top = (float)row * height + view->origin.y;
 
-    return (tb_gui_field_caret){
+    return TB_LITERAL(tb_gui_field_caret){
         .x = tb_gui_row_x(view, row, shown), .top = top, .bottom = top + height, .row = row};
 }
 
@@ -763,13 +764,13 @@ size_t tb_gui_field_lines(tb_widget widget, const tb_gui_field *field, tb_canvas
         {
             number++;
         }
-        lines[written] =
-            (tb_text_box_line){.number = number,
-                               .begins = begins,
-                               .begin = begin,
-                               .end = tb_gui_from_shown(&view, bytes->end),
-                               .top = (float)row * view.line_height / view.scale + view.origin.y,
-                               .height = view.line_height / view.scale};
+        lines[written] = TB_LITERAL(tb_text_box_line){
+            .number = number,
+            .begins = begins,
+            .begin = begin,
+            .end = tb_gui_from_shown(&view, bytes->end),
+            .top = (float)row * view.line_height / view.scale + view.origin.y,
+            .height = view.line_height / view.scale};
         written++;
     }
     return written;
@@ -781,11 +782,11 @@ void tb_gui_field_scrolled(tb_widget widget, const tb_gui_field *field, tb_canva
     tb_gui_field_view view = {0};
 
     *offset = field->scroll;
-    *content = (tb_vec2){0};
+    *content = TB_LITERAL(tb_vec2){0};
     if (tb_gui_field_view_of(widget, field, tb_gui_field_text(field), rect, &view))
     {
-        *content = (tb_vec2){view.width / view.scale,
-                             (float)view.row_count * view.line_height / view.scale};
+        *content = TB_LITERAL(tb_vec2){view.width / view.scale,
+                                       (float)view.row_count * view.line_height / view.scale};
     }
 }
 
@@ -933,7 +934,7 @@ static void tb_gui_step_free(struct tb_gui_field_history *history, tb_gui_field_
     history->bytes -= step->removed_length + step->inserted_length;
     tb_blocks_free(history->blocks, step->removed);
     tb_blocks_free(history->blocks, step->inserted);
-    *step = (tb_gui_field_step){0};
+    *step = TB_LITERAL(tb_gui_field_step){0};
 }
 
 /* Release the steps that were taken back: a new edit ends what could be
@@ -954,7 +955,7 @@ static void tb_gui_steps_drop_oldest(struct tb_gui_field_history *history)
             (history->count - 1) * sizeof(history->steps[0]));
     history->count--;
     history->done--;
-    history->steps[history->count] = (tb_gui_field_step){0};
+    history->steps[history->count] = TB_LITERAL(tb_gui_field_step){0};
 }
 
 static void tb_gui_field_forget_edits(tb_gui_field *field)
@@ -1018,9 +1019,9 @@ static tb_gui_delta tb_gui_delta_between(tb_text before, tb_text after)
     {
         tail++;
     }
-    return (tb_gui_delta){.offset = head,
-                          .removed = before.length - head - tail,
-                          .inserted = after.length - head - tail};
+    return TB_LITERAL(tb_gui_delta){.offset = head,
+                                    .removed = before.length - head - tail,
+                                    .inserted = after.length - head - tail};
 }
 
 /* The step from one text to another. */
@@ -1028,7 +1029,7 @@ static tb_gui_field_step tb_gui_step_between(const tb_blocks *blocks, tb_text be
 {
     const tb_gui_delta delta = tb_gui_delta_between(before, after);
 
-    return (tb_gui_field_step){
+    return TB_LITERAL(tb_gui_field_step){
         .offset = delta.offset,
         .removed = tb_gui_bytes_copy(blocks, before.bytes + delta.offset, delta.removed),
         .removed_length = delta.removed,
@@ -1226,10 +1227,10 @@ static void tb_gui_field_commit_as(tb_widget widget, tb_gui_field *field,
         (void)tb_gui_var_set_span(field->variable, tb_gui_field_text(field));
         field->synced = tb_var_version(field->variable);
     }
-    tb_gui_values_changed(widget, (tb_gui_command){0});
+    tb_gui_values_changed(widget, TB_LITERAL(tb_gui_command){0});
 done:
     tb_blocks_free(field->blocks, before->bytes);
-    *before = (tb_gui_field_before){0};
+    *before = TB_LITERAL(tb_gui_field_before){0};
 }
 
 static void tb_gui_field_commit(tb_widget widget, tb_gui_field *field, tb_gui_field_before *before,
@@ -1456,7 +1457,7 @@ static size_t tb_gui_field_vertical(const tb_gui_field *field, tb_gui_field_view
     const tb_gui_field_caret caret = tb_gui_caret_at(view, field->editor.caret);
     const float middle = (caret.top + caret.bottom) * 0.5f;
 
-    return tb_gui_hit_at(view, (tb_vec2){caret.x, middle + distance});
+    return tb_gui_hit_at(view, TB_LITERAL(tb_vec2){caret.x, middle + distance});
 }
 
 /* Keys that move the caret: whether the key is one. */
@@ -1774,9 +1775,10 @@ static void tb_gui_field_draw_selection(tb_gui_paint *paint, tb_gui_field_view *
     {
         return;
     }
-    tb_gui_paint_fill(paint,
-                      tb_ui_rect_intersect((tb_canvas_rect){left, top, right - left, height}, clip),
-                      0.0f, tb_style_color(tb_style_of(paint->widget), TB_GUI_FIELD_SELECTION));
+    tb_gui_paint_fill(
+        paint,
+        tb_ui_rect_intersect(TB_LITERAL(tb_canvas_rect){left, top, right - left, height}, clip),
+        0.0f, tb_style_color(tb_style_of(paint->widget), TB_GUI_FIELD_SELECTION));
 }
 
 /* The ranges of the text in view that the field's highlighter colors, in
@@ -1867,7 +1869,8 @@ static void tb_gui_field_draw_rows(tb_widget widget, const tb_gui_field *field, 
             const tb_vec2 size = {fmaxf(end_x - left, 1.0f), row_height};
             tb_ui_paint_text_sized(&gui->paint, paint->layer, clip, run,
                                    tb_text_make(view->shown.bytes + at, until - at),
-                                   (tb_vec2){left, top}, size, ink, (tb_ui_id)widget.index + 1u);
+                                   TB_LITERAL(tb_vec2){left, top}, size, ink,
+                                   (tb_ui_id)widget.index + 1u);
             at = until;
         }
     }
@@ -1881,7 +1884,8 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
     const bool focused = (state & TB_WIDGET_FOCUSED) != 0;
     const tb_style *const style = tb_style_shown(widget, state);
     const tb_canvas_rect clip = tb_ui_rect_intersect(paint->clip, rect);
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     tb_gui_field_view view = {0};
 
     if (!tb_gui_field_view_of(widget, field, text, rect, &view))
@@ -1929,7 +1933,8 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
         const tb_gui_field_caret at = tb_gui_caret_at(&view, caret);
         tb_gui_paint_fill(
             paint,
-            tb_ui_rect_intersect((tb_canvas_rect){at.x, at.top, 1.0f, at.bottom - at.top}, clip),
+            tb_ui_rect_intersect(TB_LITERAL(tb_canvas_rect){at.x, at.top, 1.0f, at.bottom - at.top},
+                                 clip),
             0.0f, tb_style_color(style, TB_GUI_FIELD_CARET));
     }
 }

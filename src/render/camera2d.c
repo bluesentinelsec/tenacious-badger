@@ -65,10 +65,10 @@ tb_vec2 tb_camera2d_to_world(const tb_camera2d *camera, tb_vec2 screen)
 static tb_rhi_rect tb_camera2d_clip(const tb_camera2d *camera, const tb_canvas_view *base)
 {
     const tb_vec2 top_left =
-        tb_canvas_view_to_pixels(base, (tb_vec2){camera->viewport.x, camera->viewport.y});
-    const tb_vec2 bottom_right =
-        tb_canvas_view_to_pixels(base, (tb_vec2){camera->viewport.x + camera->viewport.width,
-                                                 camera->viewport.y + camera->viewport.height});
+        tb_canvas_view_to_pixels(base, TB_LITERAL(tb_vec2){camera->viewport.x, camera->viewport.y});
+    const tb_vec2 bottom_right = tb_canvas_view_to_pixels(
+        base, TB_LITERAL(tb_vec2){camera->viewport.x + camera->viewport.width,
+                                  camera->viewport.y + camera->viewport.height});
     float left = floorf(top_left.x);
     float top = floorf(top_left.y);
     float right = ceilf(bottom_right.x);
@@ -83,10 +83,10 @@ static tb_rhi_rect tb_camera2d_clip(const tb_camera2d *camera, const tb_canvas_v
     }
     if (!(right > left) || !(bottom > top))
     {
-        return (tb_rhi_rect){-1, -1, 1, 1};
+        return TB_LITERAL(tb_rhi_rect){-1, -1, 1, 1};
     }
-    return (tb_rhi_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
-                         (uint32_t)(bottom - top)};
+    return TB_LITERAL(tb_rhi_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
+                                   (uint32_t)(bottom - top)};
 }
 
 tb_canvas_view tb_camera2d_view(const tb_camera2d *camera, const tb_canvas_view *base)
@@ -134,7 +134,7 @@ tb_canvas_sprite tb_camera2d_sprite(const tb_camera2d *camera, const tb_canvas_s
         {
             tb_image_size(sprite->image, &width, &height);
         }
-        size = (tb_vec2){(float)width, (float)height};
+        size = TB_LITERAL(tb_vec2){(float)width, (float)height};
     }
     shown.position = tb_camera2d_to_screen(camera, sprite->position);
     shown.size = tb_vec2_scale(size, zoom);
@@ -152,8 +152,8 @@ tb_canvas_rect tb_camera2d_bounds(const tb_camera2d *camera)
     const float across = cosine * half_width + sine * half_height;
     const float down = sine * half_width + cosine * half_height;
     const tb_vec2 middle = tb_camera2d_to_world(
-        camera, (tb_vec2){camera->viewport.x + camera->viewport.width * 0.5f,
-                          camera->viewport.y + camera->viewport.height * 0.5f});
+        camera, TB_LITERAL(tb_vec2){camera->viewport.x + camera->viewport.width * 0.5f,
+                                    camera->viewport.y + camera->viewport.height * 0.5f});
     const tb_canvas_rect bounds = {middle.x - across, middle.y - down, across * 2.0f, down * 2.0f};
 
     return bounds;
@@ -183,7 +183,7 @@ static float tb_camera2d_goal(float position, float target, float dead_zone)
 void tb_camera2d_follow(tb_camera2d *camera, tb_vec2 target, const tb_camera2d_follow_desc *desc,
                         double seconds)
 {
-    const tb_camera2d_follow_desc none = {0};
+    const tb_camera2d_follow_desc none = TB_ZERO;
     const tb_camera2d_follow_desc *const how = desc != NULL ? desc : &none;
 
     TB_ASSERT(camera != NULL);
@@ -256,7 +256,7 @@ void tb_camera2d_shake_start(tb_camera2d_shake *shake, uint64_t seed, float ampl
 {
     TB_ASSERT(shake != NULL);
     TB_ASSERT_MSG(amplitude >= 0.0f && isfinite(amplitude), "an amplitude of 0 or more");
-    *shake = (tb_camera2d_shake){
+    *shake = TB_LITERAL(tb_camera2d_shake){
         .seed = seed, .amplitude = amplitude, .seconds = seconds > 0.0 ? seconds : 0.0};
 }
 
@@ -292,7 +292,7 @@ tb_vec2 tb_camera2d_shake_offset(const tb_camera2d_shake *shake)
 {
     if (!tb_camera2d_shake_active(shake))
     {
-        return (tb_vec2){0};
+        return TB_LITERAL(tb_vec2){0};
     }
     const double frequency =
         shake->frequency > 0.0f ? (double)shake->frequency : (double)TB_CAMERA2D_SHAKE_FREQUENCY;

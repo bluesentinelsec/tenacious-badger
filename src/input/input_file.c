@@ -53,25 +53,25 @@ static const char *const tb_input_axis_names[3] = {"x", "y", "z"};
 
 /* The keys of a modifier of each type, after "type". */
 static const char *const tb_input_modifier_keys[TB_INPUT_MODIFIER_TYPE_COUNT][4] = {
-    [TB_INPUT_MODIFIER_DEAD_ZONE] = {"kind", "lower", "upper", NULL},
-    [TB_INPUT_MODIFIER_NEGATE] = {"axes", NULL},
-    [TB_INPUT_MODIFIER_SWIZZLE] = {"order", NULL},
-    [TB_INPUT_MODIFIER_SCALAR] = {"scale", NULL},
-    [TB_INPUT_MODIFIER_RESPONSE_CURVE] = {"exponent", NULL},
-    [TB_INPUT_MODIFIER_SMOOTH] = {"samples", NULL},
-    [TB_INPUT_MODIFIER_SETTINGS] = {"source", NULL}};
+    TB_ENTRY(TB_INPUT_MODIFIER_DEAD_ZONE, {"kind", "lower", "upper", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_NEGATE, {"axes", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_SWIZZLE, {"order", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_SCALAR, {"scale", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_RESPONSE_CURVE, {"exponent", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_SMOOTH, {"samples", NULL}),
+    TB_ENTRY(TB_INPUT_MODIFIER_SETTINGS, {"source", NULL})};
 
 /* The keys of a trigger of each type, after "type". */
 static const char *const tb_input_trigger_keys[TB_INPUT_TRIGGER_TYPE_COUNT][5] = {
-    [TB_INPUT_TRIGGER_DOWN] = {"threshold", NULL},
-    [TB_INPUT_TRIGGER_PRESSED] = {"threshold", NULL},
-    [TB_INPUT_TRIGGER_RELEASED] = {"threshold", NULL},
-    [TB_INPUT_TRIGGER_HOLD] = {"threshold", "seconds", "one_shot", NULL},
-    [TB_INPUT_TRIGGER_HOLD_AND_RELEASE] = {"threshold", "seconds", NULL},
-    [TB_INPUT_TRIGGER_TAP] = {"threshold", "seconds", NULL},
-    [TB_INPUT_TRIGGER_PULSE] = {"threshold", "seconds", "on_start", "limit", NULL},
-    [TB_INPUT_TRIGGER_CHORDED] = {"action", NULL},
-    [TB_INPUT_TRIGGER_CHORD_BLOCKER] = {"action", NULL}};
+    TB_ENTRY(TB_INPUT_TRIGGER_DOWN, {"threshold", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_PRESSED, {"threshold", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_RELEASED, {"threshold", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_HOLD, {"threshold", "seconds", "one_shot", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_HOLD_AND_RELEASE, {"threshold", "seconds", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_TAP, {"threshold", "seconds", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_PULSE, {"threshold", "seconds", "on_start", "limit", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_CHORDED, {"action", NULL}),
+    TB_ENTRY(TB_INPUT_TRIGGER_CHORD_BLOCKER, {"action", NULL})};
 
 /* ---------------------------------------------------------------------------
  * Errors.
@@ -125,7 +125,7 @@ void tb_input_error_message(tb_input_file_error *error, const char *file_name, c
 tb_input_file_result tb_input_fail_plain(tb_input_file_error *error, tb_input_file_result result,
                                          const char *name, const char *reason)
 {
-    *error = (tb_input_file_error){.result = result, .reason = reason};
+    *error = TB_LITERAL(tb_input_file_error){.result = result, .reason = reason};
     tb_input_error_message(error, name, NULL);
     return result;
 }
@@ -181,7 +181,8 @@ static tb_input_file_result tb_input_fail(tb_input_reader *reader, const tb_json
     const size_t offset = tb_json_offset_of(value);
     size_t line_start = 0;
 
-    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
+    *error = TB_LITERAL(tb_input_file_error){
+        .result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
     memcpy(error->path, reader->path, reader->path_length + 1);
     for (size_t index = 0; index < offset && index < reader->length; index++)
     {
@@ -333,7 +334,7 @@ static bool tb_input_read_vector(const tb_json_value *object, const char *key,
         {
             return false;
         }
-        *vector = (tb_input_value){numbers[0], numbers[0], numbers[0]};
+        *vector = TB_LITERAL(tb_input_value){numbers[0], numbers[0], numbers[0]};
         return true;
     }
     if (tb_json_type_of(value) != TB_JSON_ARRAY || tb_json_count(value) != 3)
@@ -350,7 +351,7 @@ static bool tb_input_read_vector(const tb_json_value *object, const char *key,
         }
         numbers[index] = (float)read;
     }
-    *vector = (tb_input_value){numbers[0], numbers[1], numbers[2]};
+    *vector = TB_LITERAL(tb_input_value){numbers[0], numbers[1], numbers[2]};
     return true;
 }
 
@@ -599,7 +600,7 @@ static tb_input_file_result tb_input_read_rules(tb_input_reader *reader,
         const tb_json_value *const item = tb_json_at(modifiers, index);
         const size_t outer = tb_input_path_key(reader, "modifiers");
         (void)tb_input_path_index(reader, index);
-        reader->modifiers[index] = (tb_input_modifier)TB_ZERO;
+        reader->modifiers[index] = TB_LITERAL(tb_input_modifier) TB_ZERO;
         result = tb_input_read_modifier(reader, item, &reader->modifiers[index]);
         const char *const reason =
             result == TB_INPUT_FILE_OK
@@ -619,7 +620,7 @@ static tb_input_file_result tb_input_read_rules(tb_input_reader *reader,
         const tb_json_value *const item = tb_json_at(triggers, index);
         const size_t outer = tb_input_path_key(reader, "triggers");
         (void)tb_input_path_index(reader, index);
-        reader->triggers[index] = (tb_input_trigger)TB_ZERO;
+        reader->triggers[index] = TB_LITERAL(tb_input_trigger) TB_ZERO;
         result = tb_input_read_trigger(reader, item, &reader->triggers[index]);
         const char *const reason =
             result == TB_INPUT_FILE_OK
@@ -710,7 +711,7 @@ static tb_input_file_result tb_input_read_mapping(tb_input_reader *reader,
                                                   tb_input_context context)
 {
     static const char *const keys[] = {"action", "key", "modifiers", "triggers", "pass_through"};
-    tb_input_mapping_desc desc = {0};
+    tb_input_mapping_desc desc = TB_ZERO;
 
     if (tb_json_type_of(object) != TB_JSON_OBJECT)
     {
@@ -753,7 +754,7 @@ static tb_input_file_result tb_input_read_context_action(tb_input_reader *reader
                                                          tb_input_context context)
 {
     static const char *const keys[] = {"action", "modifiers", "triggers"};
-    tb_input_action_rules_desc desc = {0};
+    tb_input_action_rules_desc desc = TB_ZERO;
 
     if (tb_json_type_of(object) != TB_JSON_OBJECT)
     {
@@ -958,13 +959,13 @@ tb_input_file_result tb_input_load(tb_input *input, const char *text, size_t len
 
     TB_ASSERT(input != NULL);
     TB_ASSERT(text != NULL || length == 0);
-    *reader.error = (tb_input_file_error){.reason = ""};
+    *reader.error = TB_LITERAL(tb_input_file_error){.reason = ""};
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
     {
-        *reader.error = (tb_input_file_error){.result = TB_INPUT_FILE_MALFORMED,
-                                              .line = json_error.line,
-                                              .column = json_error.column,
-                                              .reason = json_error.reason};
+        *reader.error = TB_LITERAL(tb_input_file_error){.result = TB_INPUT_FILE_MALFORMED,
+                                                        .line = json_error.line,
+                                                        .column = json_error.column,
+                                                        .reason = json_error.reason};
         tb_input_error_message(reader.error, name, NULL);
         result = TB_INPUT_FILE_MALFORMED;
         goto cleanup;
@@ -1307,7 +1308,7 @@ tb_input_file_result tb_input_save(const tb_input *input, tb_stream *sink,
 
     TB_ASSERT(input != NULL);
     TB_ASSERT(sink != NULL);
-    *found = (tb_input_file_error){.reason = ""};
+    *found = TB_LITERAL(tb_input_file_error){.reason = ""};
     writer.json = tb_json_writer_create(sink, TB_JSON_INDENTED, &tb_input_blocks(input)->allocator);
     tb_input_check(&writer, tb_json_write_begin_object(writer.json));
     tb_input_write_string(&writer, "format", TB_INPUT_FILE_FORMAT);

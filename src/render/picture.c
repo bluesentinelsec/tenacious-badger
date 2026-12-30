@@ -43,7 +43,7 @@ static bool tb_picture_tints(tb_vec3 tint)
 
 void tb_renderer_set_picture(tb_renderer *renderer, const tb_picture *picture)
 {
-    const tb_picture asked = picture != NULL ? *picture : (tb_picture)TB_PICTURE_INIT;
+    const tb_picture asked = picture != NULL ? *picture : TB_LITERAL(tb_picture) TB_PICTURE_INIT;
 
     TB_ASSERT(renderer != NULL);
     TB_ASSERT_MSG(tb_picture_within(asked.bloom, 0.0f, 1.0f) &&
@@ -78,21 +78,22 @@ void tb_renderer_picture_of(const tb_renderer *renderer, tb_picture *picture)
 tb_picture tb_picture_mix(const tb_picture *from, const tb_picture *to, float share)
 {
     TB_ASSERT(from != NULL && to != NULL);
-    return (tb_picture){.bloom = tb_lerp(from->bloom, to->bloom, share),
-                        .bloom_width = tb_lerp(from->bloom_width, to->bloom_width, share),
-                        .aperture = tb_lerp(from->aperture, to->aperture, share),
-                        .focus = tb_lerp(from->focus, to->focus, share),
-                        .shutter = tb_lerp(from->shutter, to->shutter, share),
-                        .temperature = tb_lerp(from->temperature, to->temperature, share),
-                        .tint = tb_lerp(from->tint, to->tint, share),
-                        .contrast = tb_lerp(from->contrast, to->contrast, share),
-                        .saturation = tb_lerp(from->saturation, to->saturation, share),
-                        .shadows = tb_vec3_lerp(from->shadows, to->shadows, share),
-                        .highlights = tb_vec3_lerp(from->highlights, to->highlights, share),
-                        .vignette = tb_lerp(from->vignette, to->vignette, share),
-                        .film_grain = tb_lerp(from->film_grain, to->film_grain, share),
-                        .chromatic_aberration =
-                            tb_lerp(from->chromatic_aberration, to->chromatic_aberration, share)};
+    return TB_LITERAL(tb_picture){
+        .bloom = tb_lerp(from->bloom, to->bloom, share),
+        .bloom_width = tb_lerp(from->bloom_width, to->bloom_width, share),
+        .aperture = tb_lerp(from->aperture, to->aperture, share),
+        .focus = tb_lerp(from->focus, to->focus, share),
+        .shutter = tb_lerp(from->shutter, to->shutter, share),
+        .temperature = tb_lerp(from->temperature, to->temperature, share),
+        .tint = tb_lerp(from->tint, to->tint, share),
+        .contrast = tb_lerp(from->contrast, to->contrast, share),
+        .saturation = tb_lerp(from->saturation, to->saturation, share),
+        .shadows = tb_vec3_lerp(from->shadows, to->shadows, share),
+        .highlights = tb_vec3_lerp(from->highlights, to->highlights, share),
+        .vignette = tb_lerp(from->vignette, to->vignette, share),
+        .film_grain = tb_lerp(from->film_grain, to->film_grain, share),
+        .chromatic_aberration =
+            tb_lerp(from->chromatic_aberration, to->chromatic_aberration, share)};
 }
 
 /* What each of red, green and blue is multiplied by for a temperature and a tint: the
@@ -123,7 +124,7 @@ tb_picture_grade tb_picture_grade_of(const tb_picture *picture, const tb_rendere
                         tb_vec3_length(picture->shadows) > 0.0f ||
                         tb_vec3_length(picture->highlights) > 0.0f;
 
-    return (tb_picture_grade){
+    return TB_LITERAL(tb_picture_grade){
         .vignette = picture->vignette,
         .grain = picture->film_grain * quality->film_grain,
         .fringe = quality->chromatic_aberration ? picture->chromatic_aberration : 0.0f,

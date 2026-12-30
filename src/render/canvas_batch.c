@@ -16,13 +16,13 @@
 
 tb_canvas_view tb_canvas_view_pixels(void)
 {
-    return (tb_canvas_view){.scale = 1.0f};
+    return TB_LITERAL(tb_canvas_view){.scale = 1.0f};
 }
 
 tb_canvas_view tb_canvas_view_fit(uint32_t frame_width, uint32_t frame_height, float width,
                                   float height, bool whole_pixels)
 {
-    tb_canvas_view view = {0};
+    tb_canvas_view view = TB_ZERO;
     float scale = 0.0f;
     float shown_width = 0.0f;
     float shown_height = 0.0f;
@@ -56,29 +56,29 @@ tb_canvas_view tb_canvas_view_fit(uint32_t frame_width, uint32_t frame_height, f
 
 tb_canvas_view tb_canvas_view_viewport(const tb_viewport *viewport)
 {
-    tb_canvas_view view = {0};
+    tb_canvas_view view = TB_ZERO;
 
     TB_ASSERT(viewport != NULL);
     if (viewport->target_width > 0 && viewport->target_height > 0)
     {
         /* The viewport render mode: the target's pixels, one a unit. */
         view.scale = 1.0f;
-        view.clip = (tb_rhi_rect){0, 0, viewport->target_width, viewport->target_height};
+        view.clip = TB_LITERAL(tb_rhi_rect){0, 0, viewport->target_width, viewport->target_height};
         view.target = TB_CANVAS_TARGET_VIEWPORT;
         return view;
     }
-    view.origin = (tb_vec2){(float)viewport->x, (float)viewport->y};
+    view.origin = TB_LITERAL(tb_vec2){(float)viewport->x, (float)viewport->y};
     view.scale = tb_viewport_uniform_scale(viewport);
     if (viewport->scale.x != viewport->scale.y)
     {
         view.stretch = viewport->scale;
     }
-    view.clip = (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
-                              viewport->height};
+    view.clip = TB_LITERAL(tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
+                                        viewport->height};
     if (view.clip.width == 0 || view.clip.height == 0)
     {
         /* A frame of no size: nothing drawn is seen, as the whole frame. */
-        view.clip = (tb_rhi_rect){0};
+        view.clip = TB_LITERAL(tb_rhi_rect){0};
     }
     return view;
 }
@@ -90,27 +90,30 @@ static tb_vec2 tb_canvas_axes(const tb_canvas_view *view)
     {
         return view->stretch;
     }
-    return (tb_vec2){view->scale, view->scale};
+    return TB_LITERAL(tb_vec2){view->scale, view->scale};
 }
 
 tb_vec2 tb_canvas_view_to_pixels(const tb_canvas_view *view, tb_vec2 point)
 {
     TB_ASSERT(view != NULL);
     const tb_vec2 axes = tb_canvas_axes(view);
-    return (tb_vec2){view->origin.x + point.x * axes.x, view->origin.y + point.y * axes.y};
+    return TB_LITERAL(tb_vec2){view->origin.x + point.x * axes.x,
+                               view->origin.y + point.y * axes.y};
 }
 
 tb_vec2 tb_canvas_view_from_pixels(const tb_canvas_view *view, tb_vec2 pixel)
 {
     TB_ASSERT(view != NULL && view->scale > 0.0f);
     const tb_vec2 axes = tb_canvas_axes(view);
-    return (tb_vec2){(pixel.x - view->origin.x) / axes.x, (pixel.y - view->origin.y) / axes.y};
+    return TB_LITERAL(tb_vec2){(pixel.x - view->origin.x) / axes.x,
+                               (pixel.y - view->origin.y) / axes.y};
 }
 
 /* A vector turned clockwise on a screen whose y points down. */
 static tb_vec2 tb_canvas_turn(tb_vec2 vector, float cosine, float sine)
 {
-    return (tb_vec2){vector.x * cosine - vector.y * sine, vector.x * sine + vector.y * cosine};
+    return TB_LITERAL(tb_vec2){vector.x * cosine - vector.y * sine,
+                               vector.x * sine + vector.y * cosine};
 }
 
 tb_canvas_quad tb_canvas_quad_of(const tb_canvas_shape *shape, const tb_canvas_view *view,
@@ -122,11 +125,11 @@ tb_canvas_quad tb_canvas_quad_of(const tb_canvas_shape *shape, const tb_canvas_v
     const float sine = sinf(shape->rotation);
     const float across = fabsf(shape->size.x);
     const float down = fabsf(shape->size.y);
-    const tb_vec2 offset =
-        tb_canvas_turn((tb_vec2){-shape->pivot.x * across, -shape->pivot.y * down}, cosine, sine);
-    const tb_vec2 top = tb_canvas_turn((tb_vec2){across, 0.0f}, cosine, sine);
-    const tb_vec2 left = tb_canvas_turn((tb_vec2){0.0f, down}, cosine, sine);
-    tb_canvas_quad quad = {0};
+    const tb_vec2 offset = tb_canvas_turn(
+        TB_LITERAL(tb_vec2){-shape->pivot.x * across, -shape->pivot.y * down}, cosine, sine);
+    const tb_vec2 top = tb_canvas_turn(TB_LITERAL(tb_vec2){across, 0.0f}, cosine, sine);
+    const tb_vec2 left = tb_canvas_turn(TB_LITERAL(tb_vec2){0.0f, down}, cosine, sine);
+    tb_canvas_quad quad = TB_ZERO;
 
     quad.corner[0] = view->origin.x + (shape->position.x + offset.x) * axes.x;
     quad.corner[1] = view->origin.y + (shape->position.y + offset.y) * axes.y;
@@ -183,7 +186,7 @@ void tb_canvas_batch_free(tb_canvas_batch *batch)
     tb_free(batch->quads);
     tb_free(batch->keys);
     tb_free(batch->sorted);
-    *batch = (tb_canvas_batch){0};
+    *batch = TB_LITERAL(tb_canvas_batch){0};
 }
 
 void tb_canvas_batch_set_view(tb_canvas_batch *batch, const tb_canvas_view *view)

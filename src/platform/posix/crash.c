@@ -1,6 +1,8 @@
 /* sigaltstack and the SA_ flags past POSIX's base are not in the strict C17
  * headers of each system. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 
 #include "badger/crash.h"
@@ -137,7 +139,7 @@ void tb_crash_report_abort(int signal_number)
 void tb_crash_catch(void)
 {
     stack_t stack = {0};
-    struct sigaction action = {0};
+    struct sigaction action = TB_ZERO;
 
     stack.ss_sp = tb_posix_crash_stack;
     stack.ss_size = sizeof(tb_posix_crash_stack);

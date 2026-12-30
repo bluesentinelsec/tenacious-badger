@@ -97,9 +97,9 @@ tb_library_result tb_native_library_not_loaded(tb_library_error *error, const ch
                                                tb_library_search search, const char *reason)
 {
     static const char *const places[] = {
-        [TB_LIBRARY_SEARCH_SYSTEM] = "not loaded from the system's libraries",
-        [TB_LIBRARY_SEARCH_APPLICATION] = "not loaded from the application's directory",
-        [TB_LIBRARY_SEARCH_PATH] = "not loaded",
+        TB_ENTRY(TB_LIBRARY_SEARCH_SYSTEM, "not loaded from the system's libraries"),
+        TB_ENTRY(TB_LIBRARY_SEARCH_APPLICATION, "not loaded from the application's directory"),
+        TB_ENTRY(TB_LIBRARY_SEARCH_PATH, "not loaded"),
     };
 
     TB_ASSERT((size_t)search < sizeof(places) / sizeof(places[0]));

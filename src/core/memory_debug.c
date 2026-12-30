@@ -93,7 +93,7 @@ typedef struct tb_memory_debug_state
     void *handler_context;
 } tb_memory_debug_state;
 
-static tb_memory_debug_state tb_memory_debug = {0};
+static tb_memory_debug_state tb_memory_debug = TB_ZERO;
 
 /* The label of the calling thread. */
 static TB_THREAD_LOCAL const char *tb_memory_debug_label = NULL;
@@ -367,7 +367,7 @@ static tb_memory_debug_record *tb_memory_debug_allocate(size_t size, bool is_zer
     {
         return NULL;
     }
-    *record = (tb_memory_debug_record){0};
+    *record = TB_LITERAL(tb_memory_debug_record){0};
     record->file = tb_memory_debug_location.file;
     record->line = tb_memory_debug_location.line;
     record->size = size;

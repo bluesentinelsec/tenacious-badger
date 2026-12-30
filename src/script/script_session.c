@@ -424,7 +424,7 @@ size_t tb_script_session_tokens(tb_script_session *session, const char *source, 
         }
         if (written < capacity)
         {
-            tokens[written] = (tb_script_token){token->begin, token->end, kind};
+            tokens[written] = TB_LITERAL(tb_script_token){token->begin, token->end, kind};
         }
         written++;
     }
@@ -567,7 +567,7 @@ tb_script_result tb_script_session_eval(tb_script_session *session, const char *
     TB_ASSERT(session != NULL && (source != NULL || length == 0));
     if (value != NULL)
     {
-        *value = (tb_script_value){0};
+        *value = TB_LITERAL(tb_script_value){0};
     }
     tb_script *script = session->script;
     tb_script_clear_error(script);
@@ -826,9 +826,9 @@ void tb_script_session_names(tb_script_session *session, tb_script_name_function
     mrb_value top = mrb_top_self(mrb);
     tb_script_variable_walk walk = {each, context, TB_SCRIPT_NAME_INSTANCE_VARIABLE, '@'};
     mrb_iv_foreach(mrb, top, tb_script_collect_variable, &walk);
-    walk = (tb_script_variable_walk){each, context, TB_SCRIPT_NAME_GLOBAL, '$'};
+    walk = TB_LITERAL(tb_script_variable_walk){each, context, TB_SCRIPT_NAME_GLOBAL, '$'};
     mrb_gv_foreach(mrb, tb_script_collect_variable, &walk);
-    walk = (tb_script_variable_walk){each, context, TB_SCRIPT_NAME_CONSTANT, '\0'};
+    walk = TB_LITERAL(tb_script_variable_walk){each, context, TB_SCRIPT_NAME_CONSTANT, '\0'};
     mrb_iv_foreach(mrb, mrb_obj_value(mrb->object_class), tb_script_collect_variable, &walk);
     tb_script_give_methods(mrb, mrb_class(mrb, top), false, each, context);
     for (size_t index = 0; index < sizeof(tb_script_keywords) / sizeof(tb_script_keywords[0]);

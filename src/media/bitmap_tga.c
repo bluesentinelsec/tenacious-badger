@@ -222,17 +222,17 @@ static tb_bitmap_result tga_read_layout(const tga_reader *reader, uint32_t max_s
     }
     const uint32_t image_type = bytes[TGA_IMAGE_TYPE_AT];
     const uint32_t descriptor = bytes[TGA_DESCRIPTOR_AT];
-    *layout = (tga_layout){.width = tga_u16(bytes, TGA_WIDTH_AT),
-                           .height = tga_u16(bytes, TGA_HEIGHT_AT),
-                           .type = image_type & ~TGA_RLE,
-                           .compressed = (image_type & TGA_RLE) != 0,
-                           .bits = bytes[TGA_BITS_AT],
-                           .right_to_left = (descriptor & TGA_RIGHT_TO_LEFT) != 0,
-                           .top_to_bottom = (descriptor & TGA_TOP_TO_BOTTOM) != 0,
-                           .alpha_bits = descriptor & TGA_ALPHA_BITS,
-                           .map_first = tga_u16(bytes, TGA_MAP_FIRST_AT),
-                           .map_length = tga_u16(bytes, TGA_MAP_LENGTH_AT),
-                           .map_bits = bytes[TGA_MAP_BITS_AT]};
+    *layout = TB_LITERAL(tga_layout){.width = tga_u16(bytes, TGA_WIDTH_AT),
+                                     .height = tga_u16(bytes, TGA_HEIGHT_AT),
+                                     .type = image_type & ~TGA_RLE,
+                                     .compressed = (image_type & TGA_RLE) != 0,
+                                     .bits = bytes[TGA_BITS_AT],
+                                     .right_to_left = (descriptor & TGA_RIGHT_TO_LEFT) != 0,
+                                     .top_to_bottom = (descriptor & TGA_TOP_TO_BOTTOM) != 0,
+                                     .alpha_bits = descriptor & TGA_ALPHA_BITS,
+                                     .map_first = tga_u16(bytes, TGA_MAP_FIRST_AT),
+                                     .map_length = tga_u16(bytes, TGA_MAP_LENGTH_AT),
+                                     .map_bits = bytes[TGA_MAP_BITS_AT]};
     layout->pixel_bytes = (layout->bits + 7u) / 8u;
     if (layout->width > max_side || layout->height > max_side ||
         (uint64_t)layout->width * layout->height > max_pixels)
@@ -267,9 +267,9 @@ static tb_bitmap_color tga_color_16(uint32_t value, bool alpha)
     const uint32_t blue = value & 0x1Fu;
     const uint8_t opacity = (alpha && (value & 0x8000u) == 0) ? 0u : UINT8_MAX;
 
-    return (tb_bitmap_color){(uint8_t)((red * 255u + 15u) / 31u),
-                             (uint8_t)((green * 255u + 15u) / 31u),
-                             (uint8_t)((blue * 255u + 15u) / 31u), opacity};
+    return TB_LITERAL(tb_bitmap_color){(uint8_t)((red * 255u + 15u) / 31u),
+                                       (uint8_t)((green * 255u + 15u) / 31u),
+                                       (uint8_t)((blue * 255u + 15u) / 31u), opacity};
 }
 
 /* A color of `bits` bits, blue first, as both pixels and color map entries
@@ -282,10 +282,10 @@ static tb_bitmap_color tga_color(const uint8_t *bytes, uint32_t bits, bool alpha
     case 16:
         return tga_color_16(tga_u16(bytes, 0), bits == 16u && alpha);
     case 24:
-        return (tb_bitmap_color){bytes[2], bytes[1], bytes[0], UINT8_MAX};
+        return TB_LITERAL(tb_bitmap_color){bytes[2], bytes[1], bytes[0], UINT8_MAX};
     default:
-        return (tb_bitmap_color){bytes[2], bytes[1], bytes[0],
-                                 (uint8_t)(alpha ? bytes[3] : UINT8_MAX)};
+        return TB_LITERAL(tb_bitmap_color){bytes[2], bytes[1], bytes[0],
+                                           (uint8_t)(alpha ? bytes[3] : UINT8_MAX)};
     }
 }
 
@@ -320,7 +320,7 @@ static tb_bitmap_result tga_pixel_color(const tga_decoder *decoder, const uint8_
     }
     case TGA_GRAY: {
         const uint8_t alpha = layout->bits == 16u && layout->keep_alpha ? bytes[1] : UINT8_MAX;
-        *color = (tb_bitmap_color){bytes[0], bytes[0], bytes[0], alpha};
+        *color = TB_LITERAL(tb_bitmap_color){bytes[0], bytes[0], bytes[0], alpha};
         return TB_BITMAP_OK;
     }
     default:
@@ -580,7 +580,7 @@ tb_bitmap_result tb_bitmap_write_tga(const tb_bitmap *bitmap, bool compress, tb_
 
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT(sink != NULL);
-    *found = (tb_bitmap_error){.reason = ""};
+    *found = TB_LITERAL(tb_bitmap_error){.reason = ""};
     if (bitmap->width == 0 || bitmap->height == 0 || bitmap->width > UINT16_MAX ||
         bitmap->height > UINT16_MAX)
     {

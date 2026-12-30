@@ -269,7 +269,7 @@ static bool tb_switch2_axis_valid(const tb_switch2_axis *axis)
 
 bool tb_switch2_parse_calibration(const uint8_t *data, tb_switch2_stick *stick)
 {
-    tb_switch2_stick read = {0};
+    tb_switch2_stick read = TB_ZERO;
 
     TB_ASSERT(data != NULL && stick != NULL);
     /* The center, then how far the stick reaches above it, then below. */
@@ -315,7 +315,7 @@ static void tb_switch2_default_calibration(tb_switch2 *pad)
 
     for (size_t stick = 0; stick < 2; stick++)
     {
-        pad->sticks[stick] = (tb_switch2_stick){axis, axis};
+        pad->sticks[stick] = TB_LITERAL(tb_switch2_stick){axis, axis};
     }
 }
 
@@ -438,7 +438,7 @@ static bool tb_switch2_read(void *state, const uint8_t *report, size_t length,
     {
         return false;
     }
-    *pad = (tb_gamepad_state){.connected = true};
+    *pad = TB_LITERAL(tb_gamepad_state){.connected = true};
     for (size_t index = 0; index < format->bit_count; index++)
     {
         if (tb_switch2_down(report, &format->bits[index]))

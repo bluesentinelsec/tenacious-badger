@@ -42,7 +42,7 @@ void tb_gui_string_set(const tb_blocks *blocks, tb_gui_string *string, tb_text t
 void tb_gui_string_free(const tb_blocks *blocks, tb_gui_string *string)
 {
     tb_blocks_free(blocks, string->bytes);
-    *string = (tb_gui_string){0};
+    *string = TB_LITERAL(tb_gui_string){0};
 }
 
 tb_blocks tb_gui_blocks_of(tb_widget widget)
@@ -96,7 +96,7 @@ tb_widget tb_gui_handle(tb_gui *gui, uint32_t index)
     {
         return TB_WIDGET_NONE;
     }
-    return (tb_widget){gui, index, tb_gui_node_at(gui, index)->generation};
+    return TB_LITERAL(tb_widget){gui, index, tb_gui_node_at(gui, index)->generation};
 }
 
 bool tb_widget_alive(tb_widget widget)
@@ -169,7 +169,7 @@ static uint32_t tb_gui_take_slot(tb_gui *gui)
             &gui->blocks, gui->nodes, gui->node_capacity, sizeof(*gui->nodes));
     }
     TB_ASSERT_MSG(gui->node_count < TB_GUI_NO_NODE, "too many widgets");
-    gui->nodes[gui->node_count] = (tb_gui_node){.generation = 1};
+    gui->nodes[gui->node_count] = TB_LITERAL(tb_gui_node){.generation = 1};
     gui->node_count++;
     return (uint32_t)(gui->node_count - 1);
 }
@@ -193,22 +193,22 @@ static void tb_gui_fill_slot(tb_gui *gui, uint32_t index, const tb_widget_class 
     tb_gui_node *const node = tb_gui_node_at(gui, index);
     const uint32_t generation = node->generation;
 
-    *node = (tb_gui_node){.generation = generation,
-                          .in_use = true,
-                          .alive = true,
-                          .kind = kind,
-                          .parent = TB_GUI_NO_NODE,
-                          .first_child = TB_GUI_NO_NODE,
-                          .last_child = TB_GUI_NO_NODE,
-                          .next = TB_GUI_NO_NODE,
-                          .previous = TB_GUI_NO_NODE,
-                          .visible = true,
-                          .enabled = true,
-                          .cursor = TB_GUI_CURSOR_INHERIT,
-                          .mouse_filter = kind->mouse_filter,
-                          .grid_anchor = TB_GUI_ANCHOR_NW,
-                          .opacity = 1.0f,
-                          .scale = 1.0f};
+    *node = TB_LITERAL(tb_gui_node){.generation = generation,
+                                    .in_use = true,
+                                    .alive = true,
+                                    .kind = kind,
+                                    .parent = TB_GUI_NO_NODE,
+                                    .first_child = TB_GUI_NO_NODE,
+                                    .last_child = TB_GUI_NO_NODE,
+                                    .next = TB_GUI_NO_NODE,
+                                    .previous = TB_GUI_NO_NODE,
+                                    .visible = true,
+                                    .enabled = true,
+                                    .cursor = TB_GUI_CURSOR_INHERIT,
+                                    .mouse_filter = kind->mouse_filter,
+                                    .grid_anchor = TB_GUI_ANCHOR_NW,
+                                    .opacity = 1.0f,
+                                    .scale = 1.0f};
     if (kind->data_size > 0)
     {
         node->data = tb_blocks_calloc(&gui->blocks, 1, kind->data_size);
@@ -313,7 +313,7 @@ static void tb_gui_release(tb_gui *gui, uint32_t index)
     tb_blocks_free(&gui->blocks, node->bindings);
     tb_gui_axis_free(&gui->blocks, &node->axes[TB_GUI_COLUMNS]);
     tb_gui_axis_free(&gui->blocks, &node->axes[TB_GUI_ROWS]);
-    *node = (tb_gui_node){.generation = node->generation};
+    *node = TB_LITERAL(tb_gui_node){.generation = node->generation};
     tb_gui_push_slot(gui, &gui->free_slots, &gui->free_count, &gui->free_capacity, index);
 }
 
@@ -381,7 +381,7 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
     gui->appearance = tb_gui_palette_appearance(&gui->theme);
     gui->catalog = chosen->catalog;
     gui->layer = chosen->layer != 0 ? chosen->layer : TB_GUI_DEFAULT_LAYER;
-    gui->viewport = (tb_viewport){.scale = {1.0f, 1.0f}};
+    gui->viewport = TB_LITERAL(tb_viewport){.scale = {1.0f, 1.0f}};
     gui->text_scale = 1.0f;
     gui->zoom = chosen->scale > 0.0f ? chosen->scale : 1.0f;
     gui->cursor = TB_CURSOR_ARROW;
@@ -582,14 +582,14 @@ void tb_gui_update(tb_gui *gui, double delta_seconds)
 tb_widget tb_gui_root(tb_gui *gui)
 {
     TB_ASSERT(gui != NULL);
-    return (tb_widget){gui, 0, gui->nodes[0].generation};
+    return TB_LITERAL(tb_widget){gui, 0, gui->nodes[0].generation};
 }
 
 void tb_gui_stats_of(const tb_gui *gui, tb_gui_stats *stats)
 {
     TB_ASSERT(gui != NULL);
     TB_ASSERT(stats != NULL);
-    *stats = (tb_gui_stats){
+    *stats = TB_LITERAL(tb_gui_stats){
         .widgets = gui->alive_count,
         .layouts = gui->layouts,
         .commands = gui->paint.count,
@@ -814,13 +814,13 @@ void *tb_widget_data(tb_widget widget)
 tb_canvas_rect tb_widget_rect(tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_of(widget);
-    return node != NULL && node->shown ? node->rect : (tb_canvas_rect){0};
+    return node != NULL && node->shown ? node->rect : TB_LITERAL(tb_canvas_rect){0};
 }
 
 tb_vec2 tb_widget_natural_size(tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_of(widget);
-    return node != NULL ? node->natural : (tb_vec2){0};
+    return node != NULL ? node->natural : TB_LITERAL(tb_vec2){0};
 }
 
 bool tb_widget_request_layout(tb_widget widget)
@@ -899,7 +899,7 @@ static const tb_font *tb_gui_catalog_font(tb_gui *gui, tb_font_spec spec)
         gui->fonts = (tb_gui_font_entry *)tb_blocks_realloc_array(
             &gui->blocks, gui->fonts, gui->font_capacity, sizeof(*gui->fonts));
     }
-    gui->fonts[gui->font_count] = (tb_gui_font_entry){.spec = spec, .font = font};
+    gui->fonts[gui->font_count] = TB_LITERAL(tb_gui_font_entry){.spec = spec, .font = font};
     gui->font_count++;
     return font;
 }
@@ -918,8 +918,8 @@ tb_gui_resolved_font tb_gui_resolve_font(tb_gui *gui, tb_font_spec base, tb_font
     {
         size = base.size;
     }
-    resolved = (tb_gui_resolved_font){.font = gui->theme.fonts[TB_UI_FONT_REGULAR],
-                                      .size = size * gui->text_scale};
+    resolved = TB_LITERAL(tb_gui_resolved_font){.font = gui->theme.fonts[TB_UI_FONT_REGULAR],
+                                                .size = size * gui->text_scale};
     if (face.weight != 0 && gui->catalog != NULL)
     {
         const tb_font *const font = tb_gui_catalog_font(gui, face);

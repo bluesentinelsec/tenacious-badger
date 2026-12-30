@@ -20,7 +20,8 @@ static float tb_detail_scale(const tb_mat4 *transform)
     for (int axis = 0; axis < 3; axis++)
     {
         const tb_vec4 column = transform->columns[axis];
-        most = fmaxf(most, tb_vec3_length_squared((tb_vec3){column.x, column.y, column.z}));
+        most =
+            fmaxf(most, tb_vec3_length_squared(TB_LITERAL(tb_vec3){column.x, column.y, column.z}));
     }
     return sqrtf(most);
 }

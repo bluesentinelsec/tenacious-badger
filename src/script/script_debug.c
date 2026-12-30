@@ -275,7 +275,7 @@ static void tb_script_debug_list_release(tb_script_debug_list *list)
     }
     tb_free(list->names);
     tb_free(list->values);
-    *list = (tb_script_debug_list){0};
+    *list = TB_LITERAL(tb_script_debug_list){0};
 }
 
 /* Forgets what a stop made: its strings and its variables. */
@@ -589,7 +589,7 @@ static void tb_script_debug_locals_release(tb_script_debug_locals *locals)
 {
     tb_str_free(NULL, locals->parameters);
     tb_free(locals->values);
-    *locals = (tb_script_debug_locals){0};
+    *locals = TB_LITERAL(tb_script_debug_locals){0};
 }
 
 /* One compile of the debugger's Ruby, kept outside the frame that mruby may
@@ -801,7 +801,7 @@ static tb_script_point *tb_script_debug_point_add(tb_script_debugger *debugger,
     }
     tb_script_point *point = &debugger->points[debugger->point_count];
     debugger->point_count += 1;
-    *point = (tb_script_point){0};
+    *point = TB_LITERAL(tb_script_point){0};
     point->id = debugger->next_id;
     point->kind = kind;
     point->proc = mrb_nil_value();
@@ -820,7 +820,7 @@ static void tb_script_debug_point_release(mrb_state *mrb, tb_script_point *point
     tb_str_free(NULL, point->condition);
     tb_str_free(NULL, point->expression);
     tb_str_free(NULL, point->seen);
-    *point = (tb_script_point){0};
+    *point = TB_LITERAL(tb_script_point){0};
 }
 
 /* Whether a file a breakpoint names is this one: its VFS name, or its end

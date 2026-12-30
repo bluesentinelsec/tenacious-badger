@@ -40,12 +40,12 @@ TB_STATIC_ASSERT(sizeof(tb_batch_key) == sizeof(void *) * 2u + 24u, "a key with 
 
 static tb_batch_key tb_batch_key_of(const tb_renderer_draw *draw)
 {
-    return (tb_batch_key){.mesh = draw->mesh,
-                          .material = draw->material,
-                          .color = draw->color,
-                          .shading = (uint16_t)draw->shading,
-                          .level = (uint16_t)draw->level,
-                          .mirrored = tb_transform_mirrors(&draw->transform) ? 1u : 0u};
+    return TB_LITERAL(tb_batch_key){.mesh = draw->mesh,
+                                    .material = draw->material,
+                                    .color = draw->color,
+                                    .shading = (uint16_t)draw->shading,
+                                    .level = (uint16_t)draw->level,
+                                    .mirrored = tb_transform_mirrors(&draw->transform) ? 1u : 0u};
 }
 
 static void tb_batches_make_room(tb_batches *batches, size_t draws)
@@ -79,7 +79,7 @@ static void tb_batches_make_room(tb_batches *batches, size_t draws)
 
 static uint32_t tb_batch_add(tb_batches *batches, uint32_t draw)
 {
-    batches->batches[batches->count] = (tb_draw_batch){.draw = draw};
+    batches->batches[batches->count] = TB_LITERAL(tb_draw_batch){.draw = draw};
     batches->count++;
     return (uint32_t)(batches->count - 1u);
 }
@@ -138,7 +138,7 @@ static void tb_batches_write_rows(tb_renderer *renderer)
     /* Half of what is left: the rest is for the lists, the constants and the lights. */
     const uint64_t most =
         tb_renderer_upload_room(renderer, sizeof(tb_vec4)) / 2u / TB_DRAW_ROW_BYTES;
-    tb_draw_row rows[TB_BATCH_ROWS_AT_ONCE] = {0};
+    tb_draw_row rows[TB_BATCH_ROWS_AT_ONCE] = TB_ZERO;
     size_t held = 0;
 
     batches->row_count = renderer->draw_count < most ? renderer->draw_count : (size_t)most;
@@ -221,9 +221,9 @@ tb_batch_view tb_renderer_batches_see(tb_renderer *renderer, tb_batch_sees_funct
         }
         if (listed > first)
         {
-            tb_batches_add_run(
-                batches,
-                (tb_batch_run){.draw = batch->draw, .first = first, .count = listed - first});
+            tb_batches_add_run(batches, TB_LITERAL(tb_batch_run){.draw = batch->draw,
+                                                                 .first = first,
+                                                                 .count = listed - first});
         }
     }
     if (listed > 0)
@@ -252,8 +252,8 @@ bool tb_batch_seen_through(const void *context, const tb_renderer *renderer, uin
     const tb_frustum *const frustum = (const tb_frustum *)context;
     const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
 
-    return tb_frustum_test_sphere(frustum,
-                                  (tb_sphere){.center = bounds.center, .radius = bounds.radius}) !=
+    return tb_frustum_test_sphere(
+               frustum, TB_LITERAL(tb_sphere){.center = bounds.center, .radius = bounds.radius}) !=
            TB_CONTAINMENT_OUTSIDE;
 }
 
@@ -267,5 +267,5 @@ void tb_renderer_batches_destroy(tb_renderer *renderer)
     tb_free(batches->list);
     tb_free(batches->slots);
     tb_free(batches->runs);
-    *batches = (tb_batches){0};
+    *batches = TB_LITERAL(tb_batches){0};
 }

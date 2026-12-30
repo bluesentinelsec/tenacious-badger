@@ -35,12 +35,12 @@ void tb_renderer_update_viewport(tb_renderer *renderer)
         /* coverage-on */
     }
     renderer->scene_rect =
-        (tb_rhi_rect){(int32_t)renderer->viewport.x, (int32_t)renderer->viewport.y,
-                      renderer->viewport.width, renderer->viewport.height};
+        TB_LITERAL(tb_rhi_rect){(int32_t)renderer->viewport.x, (int32_t)renderer->viewport.y,
+                                renderer->viewport.width, renderer->viewport.height};
     if (renderer->viewport.target_width > 0)
     {
-        renderer->scene_rect =
-            (tb_rhi_rect){0, 0, renderer->viewport.target_width, renderer->viewport.target_height};
+        renderer->scene_rect = TB_LITERAL(tb_rhi_rect){0, 0, renderer->viewport.target_width,
+                                                       renderer->viewport.target_height};
     }
 }
 
@@ -62,9 +62,10 @@ tb_camera_rect tb_renderer_camera_rect(const tb_renderer *renderer)
 
     if (!(rect[2] > 0.0f) || !(rect[3] > 0.0f) || !(size.x > 0.0f) || !(size.y > 0.0f))
     {
-        return (tb_camera_rect){0.0f, 0.0f, 1.0f, 1.0f};
+        return TB_LITERAL(tb_camera_rect){0.0f, 0.0f, 1.0f, 1.0f};
     }
-    return (tb_camera_rect){rect[0] / size.x, rect[1] / size.y, rect[2] / size.x, rect[3] / size.y};
+    return TB_LITERAL(tb_camera_rect){rect[0] / size.x, rect[1] / size.y, rect[2] / size.x,
+                                      rect[3] / size.y};
 }
 
 float tb_renderer_camera_aspect(const tb_renderer *renderer)

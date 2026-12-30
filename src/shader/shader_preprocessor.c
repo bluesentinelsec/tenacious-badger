@@ -50,7 +50,7 @@ typedef struct macro
 /* The macros a token came from. */
 typedef struct hideset
 {
-    const macro *macro;
+    const struct macro *macro;
     const struct hideset *next;
 } hideset;
 
@@ -79,14 +79,14 @@ typedef struct source_file
 } source_file;
 
 /* A file being read, and what `#line` says of it. */
-typedef struct frame
+typedef struct open_file
 {
     uint32_t file;
     size_t conditional_depth;
     bool renamed;      /* `#line` applies. */
     int64_t line_bias; /* Added to a line of the file. */
     uint32_t name;     /* The file it is reported as. */
-} frame;
+} open_file;
 
 typedef struct conditional
 {
@@ -104,7 +104,7 @@ typedef struct preprocessor
     tb_table *paths;  /* name_key to file index + 1. */
     tb_array *files;  /* source_file */
     tb_array *conditionals;
-    frame frames[TB_SHADER_MAX_INCLUDE_DEPTH];
+    open_file frames[TB_SHADER_MAX_INCLUDE_DEPTH];
     size_t frame_count;
     tb_array *output; /* tb_shader_token */
     tb_array *diagnostics;
@@ -150,7 +150,7 @@ static source_file *file_at(const preprocessor *state, uint32_t index)
     return (source_file *)tb_array_at(state->files, index);
 }
 
-static const frame *top_frame(const preprocessor *state)
+static const open_file *top_frame(const preprocessor *state)
 {
     return &state->frames[state->frame_count - 1];
 }
@@ -162,7 +162,7 @@ static tb_shader_location map_location(const preprocessor *state, tb_shader_loca
     {
         return location;
     }
-    const frame *const current = top_frame(state);
+    const open_file *const current = top_frame(state);
     if (!current->renamed || location.file != current->file)
     {
         return location;
@@ -622,7 +622,7 @@ static bool is_comma_paste(const macro *definition, size_t index)
 static pp_token *substitute(preprocessor *state, const macro *definition, argument *arguments,
                             const pp_token *invocation)
 {
-    expansion out = {0};
+    expansion out = TB_ZERO;
     list_init(&out.list);
     out.first = true;
     out.first_flags =
@@ -1364,7 +1364,7 @@ static uint32_t file_index(preprocessor *state, const char *path, size_t length)
     {
         return (uint32_t)(found - 1);
     }
-    source_file file = {0};
+    source_file file = TB_ZERO;
     char *const copy = (char *)tb_arena_alloc(state->arena, length + 1, 1);
     memcpy(copy, path, length);
     copy[length] = '\0';
@@ -1499,7 +1499,7 @@ static bool push_frame(preprocessor *state, uint32_t file, tb_shader_location in
         state->stopped = true;
         return false;
     }
-    const frame entry = {file, tb_array_length(state->conditionals), false, 0, file};
+    const open_file entry = {file, tb_array_length(state->conditionals), false, 0, file};
     state->frames[state->frame_count] = entry;
     state->frame_count++;
     return true;
@@ -1597,7 +1597,7 @@ static void directive_line(preprocessor *state, const pp_token *directive)
                  (int)INT32_MAX);
         return;
     }
-    frame *const current = &state->frames[state->frame_count - 1];
+    open_file *const current = &state->frames[state->frame_count - 1];
     const pp_token *const name = line->next;
     if (!is_end(name))
     {
@@ -1764,10 +1764,10 @@ static pp_token *directive(preprocessor *state, pp_token *hash)
 /* The end of a file: report its unterminated conditionals, and close its frame. */
 static void end_file(preprocessor *state)
 {
-    const frame *const current = top_frame(state);
+    const open_file *const current = top_frame(state);
     while (tb_array_length(state->conditionals) > current->conditional_depth)
     {
-        conditional entry = {0};
+        conditional entry = TB_ZERO;
         tb_array_pop(state->conditionals, &entry);
         ERROR_AT(state, entry.location, "unterminated conditional: #endif is missing");
     }

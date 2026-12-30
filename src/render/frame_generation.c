@@ -63,7 +63,7 @@ uint32_t tb_renderer_frame_generation_most(const tb_renderer *renderer,
 
     TB_ASSERT(renderer != NULL);
     const tb_renderer_generation *const generation = &renderer->generation;
-    *why = (tb_frame_generator_error){0};
+    *why = TB_LITERAL(tb_frame_generator_error){0};
     if (generation->most > 0)
     {
         return generation->most;
@@ -83,7 +83,7 @@ uint32_t tb_renderer_frame_generation_most(const tb_renderer *renderer,
     {
         if (generation->generators[index]->available(renderer->device, why))
         {
-            *why = (tb_frame_generator_error){0};
+            *why = TB_LITERAL(tb_frame_generator_error){0};
             return 1;
         }
     }
@@ -102,12 +102,12 @@ void tb_renderer_generation_status_of(const tb_renderer *renderer,
     TB_ASSERT(renderer != NULL && status != NULL);
     const tb_renderer_generation *const generation = &renderer->generation;
 
-    *status = (tb_renderer_generation_status){.running = generation->generator,
-                                              .why_not = generation->why_not,
-                                              .generated = generation->generated,
-                                              .resting = generation->resting,
-                                              .rendered = generation->rendered,
-                                              .shown = generation->shown};
+    *status = TB_LITERAL(tb_renderer_generation_status){.running = generation->generator,
+                                                        .why_not = generation->why_not,
+                                                        .generated = generation->generated,
+                                                        .resting = generation->resting,
+                                                        .rendered = generation->rendered,
+                                                        .shown = generation->shown};
 }
 
 void tb_renderer_generation_stop(tb_renderer *renderer)
@@ -162,7 +162,7 @@ static void tb_generation_seek(tb_renderer *renderer)
 {
     tb_renderer_generation *const generation = &renderer->generation;
 
-    generation->why_not = (tb_frame_generator_error){0};
+    generation->why_not = TB_LITERAL(tb_frame_generator_error){0};
     for (size_t index = 0; index < generation->generator_count; index++)
     {
         const tb_frame_generator *const generator = generation->generators[index];
@@ -181,7 +181,7 @@ static void tb_generation_seek(tb_renderer *renderer)
                 /* Its swap chain is new, and low latency, which it may need, is
                  * turned on for it from the next frame on. */
                 generation->steady = 0;
-                generation->why_not = (tb_frame_generator_error){0};
+                generation->why_not = TB_LITERAL(tb_frame_generator_error){0};
                 break;
             }
             generation->state = NULL;
@@ -205,7 +205,7 @@ static void tb_generation_fail(tb_renderer *renderer)
     tb_renderer_generation_stop(renderer);
     generation->sought = true;
     tb_generation_refuse(renderer, generator, generation->failure.message);
-    generation->failure = (tb_frame_generator_error){0};
+    generation->failure = TB_LITERAL(tb_frame_generator_error){0};
 }
 
 void tb_renderer_generation_prepare(tb_renderer *renderer)
@@ -224,7 +224,7 @@ void tb_renderer_generation_prepare(tb_renderer *renderer)
         }
         return;
     }
-    generation->why_not = (tb_frame_generator_error){0};
+    generation->why_not = TB_LITERAL(tb_frame_generator_error){0};
     generation->sought = false;
     if (generation->generator != NULL && tb_generation_drop_chain(renderer))
     {
@@ -362,7 +362,8 @@ static void tb_generation_clear(tb_renderer *renderer, tb_generation_recording *
                                  .execute = tb_generation_clear_execute,
                                  .context = recording};
 
-    pass.colors[0] = (tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -409,8 +410,8 @@ static tb_rhi_rect tb_generation_rect(const tb_renderer *renderer)
 
     if (viewport->target_width > 0)
     {
-        return (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
-                             viewport->height};
+        return TB_LITERAL(tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
+                                       viewport->height};
     }
     return renderer->scene_rect;
 }
@@ -481,8 +482,8 @@ void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recordin
                                             recording->scene, recording->opacity};
     for (uint32_t index = 0; index < sizeof(read) / sizeof(read[0]); index++)
     {
-        pass.accesses[index] =
-            (tb_render_graph_access){.texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
+        pass.accesses[index] = TB_LITERAL(tb_render_graph_access){
+            .texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
     tb_render_graph_add_pass(renderer->graph, &pass);

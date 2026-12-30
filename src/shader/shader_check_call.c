@@ -103,7 +103,7 @@ typedef struct size_term
 
 typedef struct term
 {
-    direction direction;
+    enum direction direction;
     component_kind component;
     tb_shader_scalar scalar;    /* SCALAR */
     const tb_shader_type *type; /* TYPE */

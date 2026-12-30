@@ -67,8 +67,8 @@ tb_rhi_rect tb_light_tile_rect(uint32_t tile, uint32_t atlas)
     const uint32_t side = atlas / across;
     const uint32_t top = shadow_class_down[kind][0] * atlas / shadow_class_down[kind][1];
 
-    return (tb_rhi_rect){(int32_t)(at % across * side), (int32_t)(top + at / across * side), side,
-                         side};
+    return TB_LITERAL(tb_rhi_rect){(int32_t)(at % across * side),
+                                   (int32_t)(top + at / across * side), side, side};
 }
 
 uint32_t tb_light_tile_count(const tb_light *light)
@@ -152,8 +152,8 @@ static size_t shadow_choose(const tb_renderer *renderer, shadow_choice *choices)
             light->kind != TB_LIGHT_DIRECTIONAL &&
             shadow_in_view(&clip, light->position, light->range))
         {
-            choices[count] =
-                (shadow_choice){shadow_size_of(renderer, &projection, light), (uint32_t)slot};
+            choices[count] = TB_LITERAL(shadow_choice){shadow_size_of(renderer, &projection, light),
+                                                       (uint32_t)slot};
             count++;
         }
     }
@@ -182,9 +182,9 @@ static void shadow_give_back(tb_light_shadows *shadows, tb_light_map *map)
 {
     for (uint32_t face = 0; face < map->tile_count; face++)
     {
-        shadows->tiles[map->tiles[face]] = (tb_light_tile){0};
+        shadows->tiles[map->tiles[face]] = TB_LITERAL(tb_light_tile){0};
     }
-    *map = (tb_light_map){0};
+    *map = TB_LITERAL(tb_light_map){0};
 }
 
 /* A light's new map, of a class that has room for it. */
@@ -199,13 +199,13 @@ static tb_light_map *shadow_take(tb_light_shadows *shadows, uint32_t slot, uint3
         index++;
     }
     tb_light_map *const map = &shadows->maps[index];
-    *map = (tb_light_map){.slot = slot, .generation = generation, .kind = kind};
+    *map = TB_LITERAL(tb_light_map){.slot = slot, .generation = generation, .kind = kind};
     while (map->tile_count < tile_count)
     {
         TB_ASSERT_MSG(tile < shadow_class_first[kind + 1u], "room that was counted");
         if (!shadows->tiles[tile].taken)
         {
-            shadows->tiles[tile] = (tb_light_tile){.taken = true};
+            shadows->tiles[tile] = TB_LITERAL(tb_light_tile){.taken = true};
             map->tiles[map->tile_count] = tile;
             map->tile_count++;
         }
@@ -317,11 +317,12 @@ tb_light_tile_view tb_light_tile_view_of(const tb_light *light, uint32_t face, u
     const bool cone = tb_light_tile_count(light) == 1u;
     const float edge = cone ? tanf(light->outer_angle) : 1.0f;
     const float slope = edge * (float)side / ((float)side - 2.0f * BORDER);
-    tb_light_tile_view view = {0};
+    tb_light_tile_view view = TB_ZERO;
 
     view.forward = cone ? tb_vec3_normalize(light->direction) : ways[face];
-    view.right = tb_vec3_normalize(tb_vec3_cross(
-        view.forward, fabsf(view.forward.y) > 0.99f ? (tb_vec3){0, 0, 1} : (tb_vec3){0, 1, 0}));
+    view.right = tb_vec3_normalize(tb_vec3_cross(view.forward, fabsf(view.forward.y) > 0.99f
+                                                                   ? TB_LITERAL(tb_vec3){0, 0, 1}
+                                                                   : TB_LITERAL(tb_vec3){0, 1, 0}));
     view.up = tb_vec3_cross(view.right, view.forward);
     view.position = light->position;
     view.range = light->range;
@@ -335,8 +336,8 @@ tb_light_tile_view tb_light_tile_view_of(const tb_light *light, uint32_t face, u
  * `scale` a meter. */
 static tb_vec4 shadow_row(const tb_light_tile_view *view, tb_vec3 way, float scale)
 {
-    return (tb_vec4){way.x * scale, way.y * scale, way.z * scale,
-                     -tb_vec3_dot(way, view->position) * scale};
+    return TB_LITERAL(tb_vec4){way.x * scale, way.y * scale, way.z * scale,
+                               -tb_vec3_dot(way, view->position) * scale};
 }
 
 tb_mat4 tb_light_tile_clip(const tb_light_tile_view *view)
@@ -450,7 +451,7 @@ static void shadow_view_map(tb_renderer *renderer, const tb_light_map *map,
         const tb_light_tile_view view =
             tb_light_tile_view_of(&renderer->lights[map->slot].light, face, rect.width);
         const uint64_t signature = shadow_tile_signature(renderer, &view);
-        packed[face] = (tb_packed_light_tile){
+        packed[face] = TB_LITERAL(tb_packed_light_tile){
             .across = shadow_row(&view, view.right, 1.0f / view.slope),
             .down = shadow_row(&view, view.up, 1.0f / view.slope),
             .deep = shadow_row(&view, view.forward, 1.0f),
@@ -458,7 +459,7 @@ static void shadow_view_map(tb_renderer *renderer, const tb_light_map *map,
         if (shadows->tiles[tile].signature != signature)
         {
             shadows->tiles[tile].signature = signature;
-            shadows->drawn[shadows->drawn_count] = (tb_light_tile_draw){
+            shadows->drawn[shadows->drawn_count] = TB_LITERAL(tb_light_tile_draw){
                 .tile = tile,
                 .seen = tb_renderer_batches_see(renderer, shadow_tile_sees, &view),
                 .view = view};
@@ -479,7 +480,7 @@ void tb_renderer_light_shadows_forget(tb_renderer *renderer, bool alive)
     {
         tb_rhi_texture_destroy(renderer->device, shadows->atlas);
     }
-    shadows->atlas = (tb_rhi_texture){0};
+    shadows->atlas = TB_LITERAL(tb_rhi_texture){0};
     shadows->side = 0;
     memset(shadows->tiles, 0, sizeof(shadows->tiles));
     memset(shadows->maps, 0, sizeof(shadows->maps));
@@ -611,11 +612,11 @@ void tb_renderer_light_shadows_record(tb_renderer *renderer, tb_light_shadow_rec
         renderer->graph, shadows->atlas, shadows->state, TB_RHI_STATE_SHADER_READ, "light shadows");
     if (recording->skinned.vertices.id != 0)
     {
-        pass.accesses[0] = (tb_render_graph_access){.buffer = recording->skinned.vertices,
-                                                    .state = TB_RHI_STATE_GEOMETRY};
+        pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.buffer = recording->skinned.vertices,
+                                                              .state = TB_RHI_STATE_GEOMETRY};
         pass.access_count = 1;
     }
-    pass.depth = (tb_render_graph_depth){
+    pass.depth = TB_LITERAL(tb_render_graph_depth){
         .texture = recording->atlas, .load = shadows->fresh ? TB_RHI_LOAD_CLEAR : TB_RHI_LOAD_KEEP};
     tb_render_graph_add_pass(renderer->graph, &pass);
     shadows->state = TB_RHI_STATE_SHADER_READ;

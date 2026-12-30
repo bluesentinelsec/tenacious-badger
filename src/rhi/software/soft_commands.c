@@ -89,7 +89,7 @@ void tb_soft_cmd_constant_buffer(void *object, uint32_t slot, void *buffer, uint
 {
     soft_list *const list = (soft_list *)object;
 
-    list->state.constants[slot] = (soft_range){(const soft_buffer *)buffer, offset};
+    list->state.constants[slot] = TB_LITERAL(soft_range){(const soft_buffer *)buffer, offset};
 }
 
 void tb_soft_cmd_vertex_buffer(void *object, uint32_t slot, void *buffer, uint64_t offset,
@@ -99,7 +99,7 @@ void tb_soft_cmd_vertex_buffer(void *object, uint32_t slot, void *buffer, uint64
 
     (void)size;
     (void)stride;
-    list->state.vertices[slot] = (soft_range){(const soft_buffer *)buffer, offset};
+    list->state.vertices[slot] = TB_LITERAL(soft_range){(const soft_buffer *)buffer, offset};
 }
 
 void tb_soft_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint64_t size,
@@ -108,7 +108,7 @@ void tb_soft_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint6
     soft_list *const list = (soft_list *)object;
 
     (void)size;
-    list->state.indices = (soft_range){(const soft_buffer *)buffer, offset};
+    list->state.indices = TB_LITERAL(soft_range){(const soft_buffer *)buffer, offset};
     list->state.index_format = format;
 }
 

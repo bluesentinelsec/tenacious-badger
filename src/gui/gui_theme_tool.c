@@ -70,7 +70,7 @@ static void tb_theme_focus_ring(tb_theme *theme, const tb_ui_theme *palette,
 
 static tb_gui_edges tb_theme_padding(tb_vec2 padding)
 {
-    return (tb_gui_edges){padding.x, padding.y, padding.x, padding.y};
+    return TB_LITERAL(tb_gui_edges){padding.x, padding.y, padding.x, padding.y};
 }
 
 /* A row of a list: its text inset across, half the padding above and
@@ -78,7 +78,7 @@ static tb_gui_edges tb_theme_padding(tb_vec2 padding)
 static tb_gui_edges tb_theme_row_padding(const tb_ui_theme *palette)
 {
     const tb_vec2 padding = palette->frame_padding;
-    return (tb_gui_edges){padding.x, padding.y * 0.5f, padding.x, padding.y * 0.5f};
+    return TB_LITERAL(tb_gui_edges){padding.x, padding.y * 0.5f, padding.x, padding.y * 0.5f};
 }
 
 static void tb_theme_fill_root(tb_theme *theme, const tb_ui_theme *palette)
@@ -231,7 +231,8 @@ static void tb_theme_fill_lists(tb_theme *theme, const tb_ui_theme *palette)
     tb_theme_number(theme, "Treeview", "indent", 0, palette->indent);
     tb_theme_color(theme, "Table", "alternate_color", 0, colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE]);
     /* The ring of a cell whose text its source refused. */
-    tb_theme_color(theme, "Table", "invalid_color", 0, (tb_vec4){0.86f, 0.24f, 0.22f, 1.0f});
+    tb_theme_color(theme, "Table", "invalid_color", 0,
+                   TB_LITERAL(tb_vec4){0.86f, 0.24f, 0.22f, 1.0f});
     /* A cell of an icon grid has room around its picture and its label. */
     tb_theme_edges(theme, "Iconview", "padding", tb_theme_padding(palette->frame_padding));
 }
@@ -266,11 +267,11 @@ static void tb_theme_fill_containers(tb_theme *theme, const tb_ui_theme *palette
     tb_theme_number(theme, "Messagebox", "frame_padding", 0, 2.0f * palette->window_padding.x);
     tb_theme_number(theme, "Messagebox", "spacing", 0, 2.0f * palette->item_spacing.y);
     tb_theme_number(theme, "Messagebox", "button_spacing", 0, palette->item_spacing.x);
-    const bool titled =
-        tb_theme_set_font(theme, "Title.Label", "font", 0,
-                          (tb_font_spec){.role = TB_FONT_ROLE_HEADING,
-                                         .weight = TB_FONT_WEIGHT_REGULAR,
-                                         .size = palette->font_size * TB_THEME_TITLE_EMS});
+    const bool titled = tb_theme_set_font(
+        theme, "Title.Label", "font", 0,
+        TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_HEADING,
+                                 .weight = TB_FONT_WEIGHT_REGULAR,
+                                 .size = palette->font_size * TB_THEME_TITLE_EMS});
     TB_ASSERT(titled);
     (void)titled;
 }
@@ -290,8 +291,8 @@ static void tb_theme_fill_overlays(tb_theme *theme, const tb_ui_theme *palette)
 
     tb_theme_box(theme, palette, "Tooltip", colors[TB_UI_COLOR_POPUP], palette->frame_rounding);
     tb_theme_edges(theme, "Tooltip", "padding",
-                   (tb_gui_edges){padding.x * TB_THEME_TOOLTIP_ACROSS, padding.y,
-                                  padding.x * TB_THEME_TOOLTIP_ACROSS, padding.y});
+                   TB_LITERAL(tb_gui_edges){padding.x * TB_THEME_TOOLTIP_ACROSS, padding.y,
+                                            padding.x * TB_THEME_TOOLTIP_ACROSS, padding.y});
 }
 
 static void tb_theme_font_sized(tb_theme *theme, const char *style_class, tb_font_role role,
@@ -299,7 +300,7 @@ static void tb_theme_font_sized(tb_theme *theme, const char *style_class, tb_fon
 {
     const bool set = tb_theme_set_font(
         theme, style_class, "font", 0,
-        (tb_font_spec){.role = role, .weight = TB_FONT_WEIGHT_REGULAR, .size = size});
+        TB_LITERAL(tb_font_spec){.role = role, .weight = TB_FONT_WEIGHT_REGULAR, .size = size});
     TB_ASSERT(set);
     (void)set;
 }
@@ -328,7 +329,7 @@ static void tb_theme_fill_dock(tb_theme *theme, const tb_ui_theme *palette)
     tb_theme_color(theme, "Dock", "sash_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
     tb_theme_color(theme, "Dock", "sash_active_color", 0, accent);
     tb_theme_color(theme, "Dock", "preview_color", 0,
-                   (tb_vec4){accent.x, accent.y, accent.z, TB_THEME_DOCK_PREVIEW});
+                   TB_LITERAL(tb_vec4){accent.x, accent.y, accent.z, TB_THEME_DOCK_PREVIEW});
     tb_theme_color(theme, "Dock", "mark_background", 0, colors[TB_UI_COLOR_POPUP]);
     tb_theme_color(theme, "Dock", "mark_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
     tb_theme_color(theme, "Dock", "mark_hot_color", 0, accent);
@@ -377,7 +378,7 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
 
     /* An expander's heading is text with a mark, lit under the mouse. */
     tb_theme_edges(theme, "Expander", "padding",
-                   (tb_gui_edges){padding.x * 0.5f, padding.y, padding.x, padding.y});
+                   TB_LITERAL(tb_gui_edges){padding.x * 0.5f, padding.y, padding.x, padding.y});
     tb_theme_number(theme, "Expander", "radius", 0, palette->frame_rounding);
     tb_theme_color(theme, "Expander", "mark_color", 0, colors[TB_UI_COLOR_TEXT_DIM]);
     tb_theme_color(theme, "Expander", "hot_color", 0, colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE]);
@@ -418,8 +419,9 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
     tb_theme_box(theme, palette, "Segmented", colors[TB_UI_COLOR_FRAME],
                  palette->frame_rounding + 2.0f * border);
     tb_theme_number(theme, "Segmented", "border_width", 0, 0.0f);
-    tb_theme_edges(theme, "Segmented", "padding",
-                   (tb_gui_edges){padding.x * 1.25f, padding.y, padding.x * 1.25f, padding.y});
+    tb_theme_edges(
+        theme, "Segmented", "padding",
+        TB_LITERAL(tb_gui_edges){padding.x * 1.25f, padding.y, padding.x * 1.25f, padding.y});
     tb_theme_focus_ring(theme, palette, "Segmented", TB_WIDGET_FOCUS_VISIBLE);
     tb_theme_color(theme, "Segmented", "selected_background", 0, colors[TB_UI_COLOR_BUTTON]);
     tb_theme_color(theme, "Segmented", "selected_background", TB_WIDGET_DISABLED,
@@ -435,10 +437,11 @@ static void tb_theme_fill_application(tb_theme *theme, const tb_ui_theme *palett
 
     tb_theme_color(theme, "Toolbar.Frame", "background", 0, colors[TB_UI_COLOR_HEADER]);
     tb_theme_edges(theme, "Toolbar.Frame", "padding",
-                   (tb_gui_edges){padding.x, padding.y, padding.x, padding.y});
+                   TB_LITERAL(tb_gui_edges){padding.x, padding.y, padding.x, padding.y});
     tb_theme_color(theme, "Statusbar.Frame", "background", 0, colors[TB_UI_COLOR_HEADER]);
-    tb_theme_edges(theme, "Statusbar.Frame", "padding",
-                   (tb_gui_edges){padding.x, padding.y * 0.5f, padding.x, padding.y * 0.5f});
+    tb_theme_edges(
+        theme, "Statusbar.Frame", "padding",
+        TB_LITERAL(tb_gui_edges){padding.x, padding.y * 0.5f, padding.x, padding.y * 0.5f});
     tb_theme_color(theme, "Sidebar.Frame", "background", 0, colors[TB_UI_COLOR_TITLE]);
     tb_theme_box(theme, palette, "Card.Frame", colors[TB_UI_COLOR_FRAME], palette->window_rounding);
     tb_theme_color(theme, "Card.Frame", "border_color", 0, colors[TB_UI_COLOR_SEPARATOR]);
@@ -511,7 +514,8 @@ tb_theme *tb_theme_create_light(void)
     tb_theme *const theme = tb_theme_create_tool(&palette);
 
     /* A tick reads white on the accent; dimmed, it is drawn as dark text is. */
-    tb_theme_color(theme, "Checkbutton", "mark_color", 0, (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
+    tb_theme_color(theme, "Checkbutton", "mark_color", 0,
+                   TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
     tb_theme_color(theme, "Checkbutton", "mark_color", TB_WIDGET_DISABLED,
                    palette.colors[TB_UI_COLOR_TEXT_DIM]);
     return theme;

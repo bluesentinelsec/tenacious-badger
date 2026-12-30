@@ -1173,7 +1173,7 @@ static void tb_d3d11_signal(tb_d3d11_device *device, uint64_t submission)
         device->pending = (tb_d3d11_pending *)tb_realloc_array(
             device->pending, device->pending_capacity, sizeof(*device->pending));
     }
-    device->pending[device->pending_count] = (tb_d3d11_pending){query, submission};
+    device->pending[device->pending_count] = TB_LITERAL(tb_d3d11_pending){query, submission};
     device->pending_count++;
 }
 
@@ -1197,7 +1197,7 @@ tb_rhi_result tb_d3d11_submit(void *state, void *const *lists, size_t count, uin
     for (size_t index = 0; index < count; index++)
     {
         /* Each list starts with nothing of the one before it. */
-        replay = (tb_d3d11_replay){0};
+        replay = TB_LITERAL(tb_d3d11_replay){0};
         replay.device = device;
         replay.context = device->context;
         replay.submission = submission;

@@ -11,7 +11,8 @@
 
 void tb_gui_selection_init(tb_gui_selection *selection, const tb_blocks *blocks)
 {
-    *selection = (tb_gui_selection){.blocks = blocks, .active = SIZE_MAX, .anchor = SIZE_MAX};
+    *selection =
+        TB_LITERAL(tb_gui_selection){.blocks = blocks, .active = SIZE_MAX, .anchor = SIZE_MAX};
 }
 
 void tb_gui_selection_free(tb_gui_selection *selection)

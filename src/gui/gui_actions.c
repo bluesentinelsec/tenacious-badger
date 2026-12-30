@@ -178,7 +178,7 @@ static void tb_gui_sync_keys(tb_gui_input_bridge *bridge)
     const size_t count = tb_input_context_mapping_count(bridge->input, bridge->context);
     for (size_t mapping = 0; mapping < count; mapping++)
     {
-        tb_input_mapping_info info = {0};
+        tb_input_mapping_info info = TB_ZERO;
         tb_input_context_mapping_at(bridge->input, bridge->context, mapping, &info);
         const tb_gui_nav nav = tb_gui_nav_of(bridge, info.action);
         const tb_input_key bound = tb_input_binding_key(bridge->player, bridge->context, mapping);
@@ -246,7 +246,7 @@ void tb_gui_use_input(tb_gui *gui, const tb_gui_input_desc *desc)
             continue;
         }
         tb_gui_action_link *const link = &bridge->links[bridge->link_count];
-        *link = (tb_gui_action_link){
+        *link = TB_LITERAL(tb_gui_action_link){
             .bridge = bridge, .action = action, .nav = kind->nav, .repeats = kind->repeats};
         link->binding = tb_input_bind(bridge->player, action,
                                       TB_INPUT_EVENT_TRIGGERED | TB_INPUT_EVENT_COMPLETED |
@@ -277,7 +277,7 @@ static void tb_gui_give_scroll(tb_gui *gui, tb_gui_input_bridge *bridge)
     for (tb_widget widget = gui->focus; tb_widget_alive(widget); widget = tb_widget_parent(widget))
     {
         tb_gui_event wheel = tb_gui_event_for(widget, TB_GUI_EVENT_WHEEL);
-        wheel.wheel = (tb_vec2){0.0f, (float)notches};
+        wheel.wheel = TB_LITERAL(tb_vec2){0.0f, (float)notches};
         if (tb_gui_send(widget, &wheel))
         {
             return;

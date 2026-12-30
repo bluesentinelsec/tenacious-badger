@@ -88,14 +88,14 @@ void tb_data_diagnostics_at(const tb_data_diagnostics *diagnostics, size_t index
     TB_ASSERT(diagnostics != NULL && diagnostic != NULL);
     TB_ASSERT(index < diagnostics->count);
     const tb_data_entry *const entry = &diagnostics->entries[index];
-    *diagnostic = (tb_data_diagnostic){.severity = entry->severity,
-                                       .file = entry->file,
-                                       .path = entry->path,
-                                       .line = entry->line,
-                                       .column = entry->column,
-                                       .reason = entry->reason,
-                                       .detail = entry->detail,
-                                       .message = entry->message};
+    *diagnostic = TB_LITERAL(tb_data_diagnostic){.severity = entry->severity,
+                                                 .file = entry->file,
+                                                 .path = entry->path,
+                                                 .line = entry->line,
+                                                 .column = entry->column,
+                                                 .reason = entry->reason,
+                                                 .detail = entry->detail,
+                                                 .message = entry->message};
 }
 
 /* "file:line:column: error: path: reason \"detail\"", each part there when it is. */
@@ -161,13 +161,13 @@ void tb_data_report_plain(tb_data_diagnostics *diagnostics, tb_data_severity sev
                                                                  sizeof(tb_data_entry));
         diagnostics->capacity = capacity;
     }
-    entry = (tb_data_entry){.severity = severity,
-                            .file = tb_str_dup(NULL, file_name != NULL ? file_name : ""),
-                            .path = tb_str_dup(NULL, path != NULL ? path : ""),
-                            .line = line,
-                            .column = column,
-                            .reason = reason,
-                            .detail = tb_str_dup(NULL, detail != NULL ? detail : "")};
+    entry = TB_LITERAL(tb_data_entry){.severity = severity,
+                                      .file = tb_str_dup(NULL, file_name != NULL ? file_name : ""),
+                                      .path = tb_str_dup(NULL, path != NULL ? path : ""),
+                                      .line = line,
+                                      .column = column,
+                                      .reason = reason,
+                                      .detail = tb_str_dup(NULL, detail != NULL ? detail : "")};
     entry.message = tb_data_message(&entry);
     diagnostics->entries[diagnostics->count] = entry;
     diagnostics->count++;

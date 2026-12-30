@@ -88,12 +88,14 @@ static uint32_t test_depth(const tile *t, int32_t x, int32_t y, uint32_t mask, t
 /* 0, 1, 0, 1 and 0, 0, 1, 1: where a quad's pixels are from its first. */
 static tb_lanes steps_across(void)
 {
-    return tb_lanes_load((const uint32_t[4]){0u, 0x3f800000u, 0u, 0x3f800000u});
+    static const uint32_t steps[4] = {0u, 0x3f800000u, 0u, 0x3f800000u};
+    return tb_lanes_load(steps);
 }
 
 static tb_lanes steps_down(void)
 {
-    return tb_lanes_load((const uint32_t[4]){0u, 0u, 0x3f800000u, 0x3f800000u});
+    static const uint32_t steps[4] = {0u, 0u, 0x3f800000u, 0x3f800000u};
+    return tb_lanes_load(steps);
 }
 
 /* The middles of a quad's pixels. */
@@ -377,14 +379,14 @@ static bool make_side(const soft_triangle *t, int at, const soft_bounds *box, si
     const int64_t most =
         start + (last_across > 0 ? last_across : 0) + (last_down > 0 ? last_down : 0);
 
-    *made = (side){0};
+    *made = TB_LITERAL(side){0};
     if (most < 0)
     {
         return false;
     }
     if (least < 0)
     {
-        *made = (side){(int32_t)start, across, down};
+        *made = TB_LITERAL(side){(int32_t)start, across, down};
     }
     return true;
 }
@@ -430,7 +432,7 @@ static void add_quad(tile *t, const search *s, int32_t x, int32_t y, uint32_t co
     {
         own(t, x, y, mask);
     }
-    t->memory->quads[t->count] = (soft_quad){t->chunk, triangle, x, y, mask, t->order};
+    t->memory->quads[t->count] = TB_LITERAL(soft_quad){t->chunk, triangle, x, y, mask, t->order};
     t->memory->depths[t->count] = depth;
     t->count++;
     if (t->count == TB_SOFT_WAITING)
@@ -481,9 +483,9 @@ static void search_block(tile *t, const search *s, int32_t x, int32_t y)
         {
             continue;
         }
+        const uint32_t steps[4] = {0u, one, row, one + row};
         parts = true;
-        sums[at] = tb_lanes_add_i(tb_lanes_bits((uint32_t)start),
-                                  tb_lanes_load((const uint32_t[4]){0u, one, row, one + row}));
+        sums[at] = tb_lanes_add_i(tb_lanes_bits((uint32_t)start), tb_lanes_load(steps));
         across[at] = tb_lanes_bits(one * 2u);
         down[at] = tb_lanes_bits(row * 2u);
     }
@@ -532,8 +534,8 @@ static void draw_triangle(tile *t, const soft_triangle *triangle)
                 .first_x = (float)triangle->x[0] / (float)UNITS,
                 .first_y = (float)triangle->y[0] / (float)UNITS};
 
-    s.box = (soft_bounds){s.bounds.left & ~1, s.bounds.top & ~1, s.bounds.right | 1,
-                          s.bounds.bottom | 1};
+    s.box = TB_LITERAL(soft_bounds){s.bounds.left & ~1, s.bounds.top & ~1, s.bounds.right | 1,
+                                    s.bounds.bottom | 1};
     for (int at = 0; at < 3; at++)
     {
         if (!make_side(triangle, at, &s.box, &s.sides[at]))

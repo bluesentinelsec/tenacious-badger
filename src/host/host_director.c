@@ -218,7 +218,7 @@ static void tb_host_director_create_scene(tb_host_director *director)
     const tb_host_scene *const scene = tb_host_scene_functions(director->entry->scene);
 
     tb_host_context_begin(context, director->entry);
-    director->time = (tb_host_time){0};
+    director->time = TB_LITERAL(tb_host_time){0};
     director->paused = false;
     director->created = true;
     director->phase = TB_HOST_PHASE_LOADING;

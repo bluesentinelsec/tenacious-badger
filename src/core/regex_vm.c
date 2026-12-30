@@ -285,7 +285,7 @@ static void tb_regex_add_thread(const tb_regex_run *run, tb_regex_threads *threa
     const tb_regex_instruction *const program = run->regex->program;
     size_t depth = 0;
 
-    stack[depth++] = (tb_regex_frame){start, TB_REGEX_NO_SLOT, 0};
+    stack[depth++] = TB_LITERAL(tb_regex_frame){start, TB_REGEX_NO_SLOT, 0};
     while (depth > 0)
     {
         const tb_regex_frame frame = stack[--depth];
@@ -308,13 +308,14 @@ static void tb_regex_add_thread(const tb_regex_run *run, tb_regex_threads *threa
                 pc = instruction.x;
                 break;
             case TB_REGEX_OP_SPLIT:
-                stack[depth++] = (tb_regex_frame){instruction.y, TB_REGEX_NO_SLOT, 0};
+                stack[depth++] = TB_LITERAL(tb_regex_frame){instruction.y, TB_REGEX_NO_SLOT, 0};
                 pc = instruction.x;
                 break;
             case TB_REGEX_OP_SAVE:
                 if (instruction.x < slot_count)
                 {
-                    stack[depth++] = (tb_regex_frame){0, instruction.x, captures[instruction.x]};
+                    stack[depth++] =
+                        TB_LITERAL(tb_regex_frame){0, instruction.x, captures[instruction.x]};
                     captures[instruction.x] = position;
                 }
                 pc++;
@@ -741,11 +742,11 @@ bool tb_regex_find(tb_regex_matcher *matcher, tb_text input, size_t start, tb_re
         }
         for (size_t group = 0; group < group_count; group++)
         {
-            groups[group] = (tb_regex_span){TB_REGEX_NO_MATCH, TB_REGEX_NO_MATCH};
+            groups[group] = TB_LITERAL(tb_regex_span){TB_REGEX_NO_MATCH, TB_REGEX_NO_MATCH};
         }
         if (group_count > 0)
         {
-            groups[0] = (tb_regex_span){at, at + regex->prefix_length};
+            groups[0] = TB_LITERAL(tb_regex_span){at, at + regex->prefix_length};
         }
         return true;
     }
@@ -766,7 +767,7 @@ bool tb_regex_find(tb_regex_matcher *matcher, tb_text input, size_t start, tb_re
 
             if (begin != TB_REGEX_NO_MATCH && end != TB_REGEX_NO_MATCH)
             {
-                span = (tb_regex_span){begin, end};
+                span = TB_LITERAL(tb_regex_span){begin, end};
             }
         }
         groups[group] = span;

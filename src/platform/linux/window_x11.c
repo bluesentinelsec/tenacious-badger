@@ -602,7 +602,7 @@ static tb_window_result tb_x11_load(tb_x11_system *native, tb_window_error *erro
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
 
     TB_STATIC_ASSERT(sizeof(tb_x11_api) == COUNT * sizeof(tb_library_function),
@@ -614,7 +614,7 @@ static tb_window_result tb_x11_load(tb_x11_system *native, tb_window_error *erro
     }
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_bind(native->xlib, bindings, COUNT, &library_error) != TB_LIBRARY_OK)
@@ -637,7 +637,7 @@ static void tb_x11_load_randr(tb_x11_system *native)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
     int error_base = 0;
 
     TB_STATIC_ASSERT(sizeof(tb_randr_api) == COUNT * sizeof(tb_library_function),
@@ -651,7 +651,7 @@ static void tb_x11_load_randr(tb_x11_system *native)
     }
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_bind(native->randr_library, bindings, COUNT, NULL) != TB_LIBRARY_OK)
@@ -674,7 +674,7 @@ static void tb_x11_load_xi(tb_x11_system *native)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
     int event_base = 0;
     int error_base = 0;
     int major = 2;
@@ -693,7 +693,7 @@ static void tb_x11_load_xi(tb_x11_system *native)
     }
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_bind(native->xi_library, bindings, COUNT, NULL) != TB_LIBRARY_OK)
@@ -817,7 +817,7 @@ static void tb_x11_set_usable(tb_display *display, const long area[4])
 static void tb_x11_read_displays(tb_window_system *system)
 {
     tb_x11_system *const native = tb_x11_of(system);
-    tb_display displays[16] = {0};
+    tb_display displays[16] = TB_ZERO;
     size_t count = 0;
     long area[4] = {0};
 
@@ -854,7 +854,7 @@ static void tb_x11_read_displays(tb_window_system *system)
     if (count == 0)
     {
         /* coverage-off: XRandR lists every active monitor */
-        displays[0] = (tb_display){
+        displays[0] = TB_LITERAL(tb_display){
             .primary = true,
             .width = (uint32_t)native->x.display_width(native->display, native->screen),
             .height = (uint32_t)native->x.display_height(native->display, native->screen),
@@ -895,10 +895,10 @@ static void tb_x11_send_fullscreen(tb_window *window, long action)
     tb_x11_system *const native = tb_x11_of(window->system);
     tb_x11_event event = {0};
 
-    event.client = (tb_x11_client_message){.type = TB_X11_CLIENT_MESSAGE,
-                                           .window = tb_x11_handle(window),
-                                           .message_type = native->wm_state,
-                                           .format = 32};
+    event.client = TB_LITERAL(tb_x11_client_message){.type = TB_X11_CLIENT_MESSAGE,
+                                                     .window = tb_x11_handle(window),
+                                                     .message_type = native->wm_state,
+                                                     .format = 32};
     event.client.data.l[0] = action;
     event.client.data.l[1] = (long)native->wm_fullscreen;
     event.client.data.l[3] = 1;
@@ -965,7 +965,7 @@ static void tb_x11_apply(tb_window *window, bool mapped)
     tb_x11_system *const native = tb_x11_of(window->system);
     const tb_x11_id handle = tb_x11_handle(window);
     tb_window_placement placement = {0};
-    tb_display display = {0};
+    tb_display display = TB_ZERO;
 
     tb_window_place(window, true, &placement);
     tb_window_system_display(window->system, placement.display, &display);
@@ -1331,16 +1331,16 @@ static void tb_x11_on_button(tb_window *window, const tb_x11_button_event *butto
 /* The shapes of the cursor font, which a cursor theme draws where the
  * desktop has one. */
 static const unsigned int tb_x11_cursor_shapes[TB_CURSOR_COUNT] = {
-    [TB_CURSOR_ARROW] = 68,                /* left_ptr */
-    [TB_CURSOR_TEXT] = 152,                /* xterm */
-    [TB_CURSOR_HAND] = 60,                 /* hand2 */
-    [TB_CURSOR_CROSSHAIR] = 34,            /* crosshair */
-    [TB_CURSOR_NOT_ALLOWED] = 24,          /* circle */
-    [TB_CURSOR_RESIZE_HORIZONTAL] = 108,   /* sb_h_double_arrow */
-    [TB_CURSOR_RESIZE_VERTICAL] = 116,     /* sb_v_double_arrow */
-    [TB_CURSOR_RESIZE_DIAGONAL_DOWN] = 14, /* bottom_right_corner */
-    [TB_CURSOR_RESIZE_DIAGONAL_UP] = 12,   /* bottom_left_corner */
-    [TB_CURSOR_RESIZE_ALL] = 52,           /* fleur */
+    TB_ENTRY(TB_CURSOR_ARROW, 68),                /* left_ptr */
+    TB_ENTRY(TB_CURSOR_TEXT, 152),                /* xterm */
+    TB_ENTRY(TB_CURSOR_HAND, 60),                 /* hand2 */
+    TB_ENTRY(TB_CURSOR_CROSSHAIR, 34),            /* crosshair */
+    TB_ENTRY(TB_CURSOR_NOT_ALLOWED, 24),          /* circle */
+    TB_ENTRY(TB_CURSOR_RESIZE_HORIZONTAL, 108),   /* sb_h_double_arrow */
+    TB_ENTRY(TB_CURSOR_RESIZE_VERTICAL, 116),     /* sb_v_double_arrow */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_DOWN, 14), /* bottom_right_corner */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_UP, 12),   /* bottom_left_corner */
+    TB_ENTRY(TB_CURSOR_RESIZE_ALL, 52),           /* fleur */
 };
 
 /* A cursor of nothing: one transparent pixel. */
@@ -1761,7 +1761,7 @@ tb_window_result tb_x11_open(tb_window_system *system, tb_window_error *error)
     tb_x11_system *const native = (tb_x11_system *)tb_calloc(1, sizeof(tb_x11_system));
     tb_window_result result = TB_WINDOW_OK;
 
-    native->waker = (tb_linux_waker){-1, -1};
+    native->waker = TB_LITERAL(tb_linux_waker){-1, -1};
     result = tb_x11_load(native, error);
     if (result != TB_WINDOW_OK)
     {

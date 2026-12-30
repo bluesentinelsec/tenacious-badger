@@ -259,13 +259,13 @@ static bool tb_x11_clipboard_load(tb_x11_clipboard *clipboard)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
 
     TB_STATIC_ASSERT(sizeof(tb_x11_clipboard_api) == COUNT * sizeof(tb_library_function),
                      "the clipboard's Xlib table has a function for each name");
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     /* The library is loaded already: the display is its own. */
@@ -291,14 +291,14 @@ static void tb_x11_clipboard_load_xfixes(tb_x11_clipboard *clipboard)
         COUNT = sizeof(names) / sizeof(names[0])
     };
     tb_library_function functions[COUNT] = {0};
-    tb_library_binding bindings[COUNT] = {0};
+    tb_library_binding bindings[COUNT] = TB_ZERO;
     int error_base = 0;
 
     TB_STATIC_ASSERT(sizeof(tb_xfixes_api) == COUNT * sizeof(tb_library_function),
                      "the XFixes table has a function for each name");
     for (size_t index = 0; index < COUNT; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     if (tb_library_open("libXfixes.so.3", TB_LIBRARY_SEARCH_SYSTEM, &clipboard->xfixes_library,
@@ -457,15 +457,15 @@ static void tb_x11_clipboard_answer(tb_x11_clipboard *clipboard,
     /* A requestor of before ICCCM names no property: the target stands in. */
     const tb_x11_id property =
         request->property != TB_X11_NONE ? request->property : request->target;
-    tb_x11_sent_event sent = {0};
+    tb_x11_sent_event sent = TB_ZERO;
 
-    sent.notify = (tb_x11_selection_notify){.type = TB_X11_SELECTION_NOTIFY,
-                                            .display = request->display,
-                                            .requestor = request->requestor,
-                                            .selection = request->selection,
-                                            .target = request->target,
-                                            .property = TB_X11_NONE,
-                                            .time = request->time};
+    sent.notify = TB_LITERAL(tb_x11_selection_notify){.type = TB_X11_SELECTION_NOTIFY,
+                                                      .display = request->display,
+                                                      .requestor = request->requestor,
+                                                      .selection = request->selection,
+                                                      .target = request->target,
+                                                      .property = TB_X11_NONE,
+                                                      .time = request->time};
     if (selection == NULL || !selection->owned)
     {
         /* Refused: the selection is no longer this program's. */

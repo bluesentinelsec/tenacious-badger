@@ -296,7 +296,7 @@ tb_bitmap_result tb_bitmap_write_png(const tb_bitmap *bitmap, const tb_bitmap_pn
 
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT(sink != NULL);
-    *writer.error = (tb_bitmap_error){.reason = ""};
+    *writer.error = TB_LITERAL(tb_bitmap_error){.reason = ""};
     if (bitmap->width == 0 || bitmap->height == 0)
     {
         result = tb_bitmap_fail(writer.error, TB_BITMAP_INVALID, TB_BITMAP_NO_OFFSET,

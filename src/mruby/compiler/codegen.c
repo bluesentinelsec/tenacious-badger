@@ -1411,7 +1411,7 @@ static mrb_irep_pool *lit_pool_extend(codegen_scope *s)
     /* Empty until its caller fills it: if the caller's allocation fails, the
      * error's release of the scope frees no string the entry never had. */
     mrb_irep_pool *entry = &s->pool[s->irep->plen++];
-    *entry = (mrb_irep_pool){0};
+    *entry = TB_LITERAL(mrb_irep_pool){0};
     return entry;
 }
 
@@ -3111,7 +3111,7 @@ typedef struct canonical_if
  * NULL). */
 static void gen_in_branches(codegen_scope *s, node *branches, int type, node *variable, int val)
 {
-    canonical_if made = {0};
+    canonical_if made = TB_ZERO;
     node *parts = branches->cdr;
     node *values[2] = {parts->cdr->car, parts->cdr->cdr->car};
     node *wrapped[2] = {made.then_cells, made.else_cells};

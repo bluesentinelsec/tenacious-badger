@@ -55,7 +55,7 @@ struct tb_settings_watch
 
 static tb_path_view tb_settings_watch_path(const tb_settings_watch *watch)
 {
-    return (tb_path_view){watch->path, watch->path_length};
+    return TB_LITERAL(tb_path_view){watch->path, watch->path_length};
 }
 
 static tb_settings_stamp tb_settings_watch_look(const tb_settings_watch *watch)
@@ -87,7 +87,7 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
     static const char here[] = ".";
     tb_settings_watch_options chosen = {0};
     tb_watcher_options watcher_options = {0};
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     tb_path_view directory = {here, sizeof(here) - 1};
     tb_watcher *watcher = NULL;
     tb_watch_result result = TB_WATCH_OK;
@@ -110,7 +110,7 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
      * the system opens as it is; a name alone is in the working directory. */
     if (parts.name.data != path.data)
     {
-        directory = (tb_path_view){path.data, (size_t)(parts.name.data - path.data)};
+        directory = TB_LITERAL(tb_path_view){path.data, (size_t)(parts.name.data - path.data)};
     }
     watcher_options.quiet_nanoseconds = chosen.quiet_nanoseconds;
     watcher_options.clock = chosen.clock;

@@ -178,8 +178,8 @@ static bool tb_gltf_read_texture(tb_gltf *gltf, const tb_json_value *object, con
     tb_gltf_check_sampler(gltf, tb_json_at(textures, texture));
     if (moved != NULL && transform->scale.x == 0.0f && transform->scale.y == 0.0f)
     {
-        transform->scale = (tb_vec2){scale[0], scale[1]};
-        transform->offset = (tb_vec2){offset[0], offset[1]};
+        transform->scale = TB_LITERAL(tb_vec2){scale[0], scale[1]};
+        transform->offset = TB_LITERAL(tb_vec2){offset[0], offset[1]};
     }
     if (gltf->no_images)
     {
@@ -231,9 +231,9 @@ static bool tb_gltf_read_factors(const tb_json_value *material, tb_model_materia
     {
         return false;
     }
-    made->base_color_factor = (tb_vec4){color[0], color[1], color[2], color[3]};
+    made->base_color_factor = TB_LITERAL(tb_vec4){color[0], color[1], color[2], color[3]};
     made->emissive_factor =
-        tb_vec3_scale((tb_vec3){emissive[0], emissive[1], emissive[2]}, strength);
+        tb_vec3_scale(TB_LITERAL(tb_vec3){emissive[0], emissive[1], emissive[2]}, strength);
     return true;
 }
 
@@ -256,7 +256,7 @@ static bool tb_gltf_read_transmission(tb_gltf *gltf, const tb_json_value *materi
     {
         return false;
     }
-    made->attenuation_color = (tb_vec3){color[0], color[1], color[2]};
+    made->attenuation_color = TB_LITERAL(tb_vec3){color[0], color[1], color[2]};
     if (tb_gltf_get(through, "transmissionTexture") != NULL ||
         tb_gltf_get(volume, "thicknessTexture") != NULL)
     {
@@ -269,7 +269,7 @@ static tb_model_result tb_gltf_read_material(tb_gltf *gltf, const tb_json_value 
                                              size_t index, tb_model_material *made)
 {
     const tb_json_value *const surface = tb_gltf_get(material, "pbrMetallicRoughness");
-    tb_gltf_transform transform = {0};
+    tb_gltf_transform transform = TB_ZERO;
 
     *made = tb_gltf_default_material();
     made->name = tb_gltf_name(gltf, material);

@@ -104,7 +104,7 @@ static tb_sprite_result fail(sprite_reader *reader, const tb_json_value *where, 
 {
     const size_t offset = tb_json_offset_of(where);
     tb_sprite_error *const e = reader->error;
-    *e = (tb_sprite_error){.result = result, .line = 1, .column = 1, .reason = reason};
+    *e = TB_LITERAL(tb_sprite_error){.result = result, .line = 1, .column = 1, .reason = reason};
     (void)tb_fmt_buffer(e->path, sizeof(e->path), "%s%s%s", reader->path, field != NULL ? "." : "",
                         field != NULL ? field : "");
     for (size_t i = 0; i < offset; i++)
@@ -262,7 +262,7 @@ static tb_sprite_result read_animation(sprite_reader *r, const tb_json_value *ob
     {
         const tb_json_value *const value = tb_json_at(list, i);
         const char *const name = string_value(member(value, "frame"));
-        steps[i] = (tb_sprite_step){
+        steps[i] = TB_LITERAL(tb_sprite_step){
             .frame = name != NULL ? tb_sprite_sheet_find_frame(r->sheet, name) : TB_SPRITE_NONE};
         if (steps[i].frame == TB_SPRITE_NONE ||
             !unsigned_field(value, "duration", &steps[i].duration_ms, false) ||
@@ -398,8 +398,8 @@ static tb_sprite_result read_document(sprite_reader *r, const tb_json_value *roo
             name = string_value(member(object, r->native ? "name" : "filename"));
         }
         (void)tb_fmt_buffer(r->path, sizeof(r->path), "$.frames[%zu]", i);
-        sequence[i] = (tb_sprite_step){.frame = tb_sprite_sheet_frame_count(r->sheet),
-                                       .duration_ms = SPRITE_DEFAULT_MS};
+        sequence[i] = TB_LITERAL(tb_sprite_step){.frame = tb_sprite_sheet_frame_count(r->sheet),
+                                                 .duration_ms = SPRITE_DEFAULT_MS};
         const tb_sprite_result added = read_frame(r, object, name, &sequence[i].duration_ms);
         if (added != TB_SPRITE_OK)
         {
@@ -455,11 +455,11 @@ tb_sprite_result tb_sprite_sheet_load(tb_sprite_sheet *sheet, const char *text, 
                        .name = name,
                        .error = error != NULL ? error : &ignored,
                        .path = "$"};
-    *r.error = (tb_sprite_error){.reason = ""};
+    *r.error = TB_LITERAL(tb_sprite_error){.reason = ""};
     if (length > SPRITE_FILE_BYTES)
     {
-        *r.error = (tb_sprite_error){.result = TB_SPRITE_TOO_LARGE,
-                                     .reason = "sprite file exceeds 16 MiB"};
+        *r.error = TB_LITERAL(tb_sprite_error){.result = TB_SPRITE_TOO_LARGE,
+                                               .reason = "sprite file exceeds 16 MiB"};
         describe(r.error, name);
         return TB_SPRITE_TOO_LARGE;
     }
@@ -472,11 +472,11 @@ tb_sprite_result tb_sprite_sheet_load(tb_sprite_sheet *sheet, const char *text, 
     tb_sprite_result result = TB_SPRITE_OK;
     if (tb_json_parse(text, length, &options, r.arena, &root, &parse) != TB_JSON_OK)
     {
-        *r.error = (tb_sprite_error){.result = TB_SPRITE_MALFORMED,
-                                     .path = "$",
-                                     .line = parse.line,
-                                     .column = parse.column,
-                                     .reason = parse.reason};
+        *r.error = TB_LITERAL(tb_sprite_error){.result = TB_SPRITE_MALFORMED,
+                                               .path = "$",
+                                               .line = parse.line,
+                                               .column = parse.column,
+                                               .reason = parse.reason};
         describe(r.error, name);
         result = TB_SPRITE_MALFORMED;
     }
@@ -508,22 +508,22 @@ tb_sprite_result tb_sprite_sheet_load_file(tb_sprite_sheet *sheet, tb_vfs *vfs, 
             opened == TB_VFS_NOT_FOUND || opened == TB_VFS_NOT_A_FILE || opened == TB_VFS_INVALID
                 ? TB_SPRITE_NOT_FOUND
                 : TB_SPRITE_INPUT_FAILED;
-        *e = (tb_sprite_error){.result = result, .reason = tb_vfs_result_name(opened)};
+        *e = TB_LITERAL(tb_sprite_error){.result = result, .reason = tb_vfs_result_name(opened)};
         describe(e, path);
         return result;
     }
     tb_sprite_result result = TB_SPRITE_INPUT_FAILED;
     if (tb_stream_size(&stream, &length) != TB_STREAM_OK || length > SPRITE_FILE_BYTES)
     {
-        *e = (tb_sprite_error){.result = result,
-                               .reason = "could not read file size or file exceeds 16 MiB"};
+        *e = TB_LITERAL(tb_sprite_error){
+            .result = result, .reason = "could not read file size or file exceeds 16 MiB"};
         describe(e, path);
         goto done;
     }
     text = (char *)tb_malloc((size_t)length + 1u);
     if (tb_stream_read_exact(&stream, text, (size_t)length) != TB_STREAM_OK)
     {
-        *e = (tb_sprite_error){.result = result, .reason = "could not read sprite file"};
+        *e = TB_LITERAL(tb_sprite_error){.result = result, .reason = "could not read sprite file"};
         describe(e, path);
         goto done;
     }

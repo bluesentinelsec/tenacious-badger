@@ -22,7 +22,7 @@
 
 static tb_quat tb_quat_negate(tb_quat q)
 {
-    return (tb_quat){-q.x, -q.y, -q.z, -q.w};
+    return TB_LITERAL(tb_quat){-q.x, -q.y, -q.z, -q.w};
 }
 
 /* `to`, or `−to`, whichever is the shorter way from `from`; the same rotation. */
@@ -37,7 +37,7 @@ static tb_quat tb_quat_nearer(tb_quat from, tb_quat to)
 
 static tb_quat tb_quat_blend(tb_quat from, tb_quat to, float from_weight, float to_weight)
 {
-    return (tb_quat){
+    return TB_LITERAL(tb_quat){
         from.x * from_weight + to.x * to_weight, from.y * from_weight + to.y * to_weight,
         from.z * from_weight + to.z * to_weight, from.w * from_weight + to.w * to_weight};
 }
@@ -49,7 +49,7 @@ tb_quat tb_quat_from_axis_angle(tb_vec3 axis, float angle)
     const float half = angle * 0.5f;
     const float sine = sinf(half);
 
-    return (tb_quat){unit.x * sine, unit.y * sine, unit.z * sine, cosf(half)};
+    return TB_LITERAL(tb_quat){unit.x * sine, unit.y * sine, unit.z * sine, cosf(half)};
 }
 
 tb_quat tb_quat_nlerp(tb_quat from, tb_quat to, float t)
@@ -96,23 +96,23 @@ tb_quat tb_quat_from_mat3(tb_mat3 rotation)
     {
         const float s = sqrtf(trace + 1.0f) * 2.0f;
         return tb_quat_normalize(
-            (tb_quat){(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s});
+            TB_LITERAL(tb_quat){(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25f * s});
     }
     if (m00 > m11 && m00 > m22)
     {
         const float s = sqrtf(1.0f + m00 - m11 - m22) * 2.0f;
         return tb_quat_normalize(
-            (tb_quat){0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s});
+            TB_LITERAL(tb_quat){0.25f * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s});
     }
     if (m11 > m22)
     {
         const float s = sqrtf(1.0f + m11 - m00 - m22) * 2.0f;
         return tb_quat_normalize(
-            (tb_quat){(m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s});
+            TB_LITERAL(tb_quat){(m01 + m10) / s, 0.25f * s, (m12 + m21) / s, (m02 - m20) / s});
     }
     const float s = sqrtf(1.0f + m22 - m00 - m11) * 2.0f;
     return tb_quat_normalize(
-        (tb_quat){(m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s});
+        TB_LITERAL(tb_quat){(m02 + m20) / s, (m12 + m21) / s, 0.25f * s, (m10 - m01) / s});
 }
 
 /* ---------------------------------------------------------------------------
@@ -258,7 +258,7 @@ tb_mat4 tb_mat4_identity(void)
 
 tb_mat4 tb_mat4_mul(tb_mat4 a, tb_mat4 b)
 {
-    tb_mat4 product = {0};
+    tb_mat4 product = TB_ZERO;
 
     tb_math_kernel_transform_many(&a, b.columns, product.columns, 4);
     return product;
@@ -320,7 +320,7 @@ typedef struct tb_mat4_minors
 
 static tb_mat4_minors tb_mat4_minors_of(tb_mat4 m)
 {
-    tb_mat4_minors minors = {0};
+    tb_mat4_minors minors = TB_ZERO;
 
     for (size_t column = 0; column < 4; column++)
     {
@@ -414,7 +414,8 @@ tb_mat4 tb_mat4_scaling(tb_vec3 scale)
 
 tb_mat4 tb_mat4_rotation(tb_quat rotation)
 {
-    return tb_mat4_from_trs((tb_vec3){0.0f, 0.0f, 0.0f}, rotation, (tb_vec3){1.0f, 1.0f, 1.0f});
+    return tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f}, rotation,
+                            TB_LITERAL(tb_vec3){1.0f, 1.0f, 1.0f});
 }
 
 tb_mat4 tb_mat4_from_trs(tb_vec3 translation, tb_quat rotation, tb_vec3 scale)

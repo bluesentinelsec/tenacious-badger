@@ -52,9 +52,9 @@ static tb_canvas_rect tb_gui_entry_text_rect(tb_widget widget, tb_canvas_rect re
 {
     const tb_gui_edges insets = tb_gui_entry_insets(widget, NULL);
 
-    return (tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
-                            rect.width - insets.left - insets.right,
-                            rect.height - insets.top - insets.bottom};
+    return TB_LITERAL(tb_canvas_rect){rect.x + insets.left, rect.y + insets.top,
+                                      rect.width - insets.left - insets.right,
+                                      rect.height - insets.top - insets.bottom};
 }
 
 static void tb_gui_entry_destroy(tb_widget widget, void *data)
@@ -208,8 +208,8 @@ static tb_vec2 tb_gui_entry_measure(tb_widget widget, const void *data)
 {
     const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
-    return (tb_vec2){tb_gui_values_char_width(widget, entry->width),
-                     tb_gui_values_measures(widget).line_height};
+    return TB_LITERAL(tb_vec2){tb_gui_values_char_width(widget, entry->width),
+                               tb_gui_values_measures(widget).line_height};
 }
 
 static const tb_gui_property tb_gui_entry_properties[] = {
@@ -260,7 +260,7 @@ static void tb_gui_set_text_if(tb_widget widget, const char *name, const char *t
 
 tb_widget tb_entry(tb_widget parent, const tb_entry_desc *desc)
 {
-    const tb_entry_desc chosen = desc != NULL ? *desc : (tb_entry_desc){0};
+    const tb_entry_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_entry_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_entry_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value max_length = tb_gui_int(chosen.max_length);
@@ -300,8 +300,8 @@ static tb_vec2 tb_gui_text_box_measure(tb_widget widget, const void *data)
 {
     const tb_gui_entry *const box = (const tb_gui_entry *)data;
 
-    return (tb_vec2){tb_gui_values_char_width(widget, box->width),
-                     tb_gui_values_measures(widget).line_height * (float)box->height};
+    return TB_LITERAL(tb_vec2){tb_gui_values_char_width(widget, box->width),
+                               tb_gui_values_measures(widget).line_height * (float)box->height};
 }
 
 static bool tb_gui_text_box_get_height(tb_widget widget, const void *data, tb_gui_value *value)
@@ -423,7 +423,7 @@ const tb_widget_class *tb_text_box_class(void)
 
 tb_widget tb_text_box(tb_widget parent, const tb_text_box_desc *desc)
 {
-    const tb_text_box_desc chosen = desc != NULL ? *desc : (tb_text_box_desc){0};
+    const tb_text_box_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_text_box_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_text_box_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value wrap = tb_gui_enum((int32_t)chosen.wrap);
@@ -523,7 +523,7 @@ bool tb_text_box_scroll(tb_widget widget, tb_vec2 *offset, tb_vec2 *content, tb_
     }
     if (view != NULL)
     {
-        *view = (tb_vec2){rect.width, rect.height};
+        *view = TB_LITERAL(tb_vec2){rect.width, rect.height};
     }
     return true;
 }

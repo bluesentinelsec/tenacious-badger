@@ -217,7 +217,7 @@ void tb_font_embedded_get_info(size_t index, tb_font_info *info)
     TB_ASSERT(info != NULL);
     slot = tb_font_embedded_slot(index);
     file = &tb_font_embedded_files[slot];
-    *info = (tb_font_info){
+    *info = TB_LITERAL(tb_font_info){
         .family = file->family,
         .style = file->style,
         .weight = file->weight,

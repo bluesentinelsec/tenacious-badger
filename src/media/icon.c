@@ -176,7 +176,7 @@ tb_bitmap_result tb_icon_write(const tb_bitmap *picture, tb_icon_format format, 
     TB_ASSERT((size_t)format < sizeof(tb_icon_formats) / sizeof(tb_icon_formats[0]));
     const tb_icon_size *const sizes = tb_icon_formats[format].sizes;
     const size_t count = tb_icon_formats[format].count;
-    tb_icon_images images = {0};
+    tb_icon_images images = TB_ZERO;
     tb_bitmap_info info = {0};
     tb_bitmap_result result = TB_BITMAP_OK;
 

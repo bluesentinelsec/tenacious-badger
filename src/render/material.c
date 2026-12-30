@@ -461,8 +461,9 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     }
     texture->source.mipmapped = texture->mips > 1 && !on_cpu;
     texture->source.upload = tb_texture_restore;
-    if (tb_texture_restore((tb_renderer_upload_target){renderer->device, renderer->mip_pipeline},
-                           &texture->source, &error) != TB_RHI_OK)
+    if (tb_texture_restore(
+            TB_LITERAL(tb_renderer_upload_target){renderer->device, renderer->mip_pipeline},
+            &texture->source, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for a texture's pixels: %s", error.message);
     }
@@ -646,8 +647,8 @@ bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 
         return false;
     }
     *texture = material->base_color;
-    *uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
-                    material->uv_offset.y};
+    *uv = TB_LITERAL(tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+                              material->uv_offset.y};
     *cutoff = material->alpha_cutoff;
     return true;
 }
@@ -655,11 +656,11 @@ bool tb_material_cutout(const tb_material *material, uint32_t *texture, tb_vec4 
 tb_renderer_draw tb_renderer_material_draw(const tb_mesh *mesh, tb_mat4 transform,
                                            const tb_material *material)
 {
-    return (tb_renderer_draw){.mesh = mesh,
-                              .material = material,
-                              .transform = transform,
-                              .color = material->base_color_factor,
-                              .shading = material->unlit ? TB_MESH_FLAT : TB_MESH_LIT};
+    return TB_LITERAL(tb_renderer_draw){.mesh = mesh,
+                                        .material = material,
+                                        .transform = transform,
+                                        .color = material->base_color_factor,
+                                        .shading = material->unlit ? TB_MESH_FLAT : TB_MESH_LIT};
 }
 
 void tb_renderer_draw_mesh_material(tb_renderer *renderer, const tb_mesh *mesh, tb_mat4 transform,
@@ -713,30 +714,31 @@ tb_ray_record tb_renderer_material_record(const tb_renderer *renderer, const tb_
     record.base_color = material->base_color;
     record.metallic_roughness = material->metallic_roughness;
     record.emissive = material->emissive;
-    record.surface =
-        (tb_vec4){material->roughness, material->metallic, material->base_color_side, 0.0f};
-    record.uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
-                          material->uv_offset.y};
-    record.emissive_factor = (tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
-                                       material->emissive_factor.z, material->alpha_cutoff};
+    record.surface = TB_LITERAL(tb_vec4){material->roughness, material->metallic,
+                                         material->base_color_side, 0.0f};
+    record.uv = TB_LITERAL(tb_vec4){material->uv_scale.x, material->uv_scale.y,
+                                    material->uv_offset.x, material->uv_offset.y};
+    record.emissive_factor =
+        TB_LITERAL(tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
+                            material->emissive_factor.z, material->alpha_cutoff};
     return record;
 }
 
 tb_decal_look tb_material_decal_look(const tb_material *material)
 {
-    return (tb_decal_look){.base_color = material->base_color,
-                           .normal = material->normal,
-                           .metallic_roughness = material->metallic_roughness,
-                           .emissive = material->emissive,
-                           .color = material->base_color_factor,
-                           .roughness = material->roughness,
-                           .metallic = material->metallic,
-                           .normal_scale = material->normal_scale,
-                           .uv = {material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
-                                  material->uv_offset.y},
-                           .emissive_color = {material->emissive_factor.x,
-                                              material->emissive_factor.y,
-                                              material->emissive_factor.z, material->alpha_cutoff}};
+    return TB_LITERAL(tb_decal_look){
+        .base_color = material->base_color,
+        .normal = material->normal,
+        .metallic_roughness = material->metallic_roughness,
+        .emissive = material->emissive,
+        .color = material->base_color_factor,
+        .roughness = material->roughness,
+        .metallic = material->metallic,
+        .normal_scale = material->normal_scale,
+        .uv = {material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
+               material->uv_offset.y},
+        .emissive_color = {material->emissive_factor.x, material->emissive_factor.y,
+                           material->emissive_factor.z, material->alpha_cutoff}};
 }
 
 bool tb_transform_mirrors(const tb_mat4 *transform)
@@ -773,7 +775,7 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
 {
     const tb_material *const material = draw->material;
     const float lit = draw->shading == TB_MESH_LIT ? 1.0f : 0.0f;
-    tb_material_constants constants = {0};
+    tb_material_constants constants = TB_ZERO;
 
     constants.clip = view->clip;
     constants.previous = view->previous_clip;
@@ -781,7 +783,7 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
         tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
     constants.instances[1] = (uint32_t)list;
     constants.extra =
-        (tb_vec4){0.0f, view->jitter.x, view->jitter.y, tb_renderer_mip_bias(renderer)};
+        TB_LITERAL(tb_vec4){0.0f, view->jitter.x, view->jitter.y, tb_renderer_mip_bias(renderer)};
     constants.color = draw->color;
     constants.textures[3] = tb_rhi_sampler_index(renderer->device, renderer->material_sampler);
     constants.more[0] = renderer->material_white->index;
@@ -794,10 +796,10 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
     {
         /* A color is drawn as a material of it with no textures would be:
          * rough, and not metal. */
-        constants.surface = (tb_vec4){1.0f, 0.0f, 1.0f, lit};
+        constants.surface = TB_LITERAL(tb_vec4){1.0f, 0.0f, 1.0f, lit};
         constants.more[3] = renderer->material_flat->index;
         constants.through.y = TB_MATERIAL_INDEX_OF_REFRACTION;
-        constants.uv = (tb_vec4){1.0f, 1.0f, 0.0f, 0.0f};
+        constants.uv = TB_LITERAL(tb_vec4){1.0f, 1.0f, 0.0f, 0.0f};
         constants.textures[0] = renderer->material_white->index;
         constants.textures[1] = renderer->material_flat->index;
         constants.textures[2] = renderer->material_white->index;
@@ -805,11 +807,12 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
                                   TB_RHI_CONSTANT_ALIGNMENT);
     }
     constants.surface =
-        (tb_vec4){material->roughness, material->metallic, material->normal_scale, lit};
-    constants.uv = (tb_vec4){material->uv_scale.x, material->uv_scale.y, material->uv_offset.x,
-                             material->uv_offset.y};
-    constants.emissive = (tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
-                                   material->emissive_factor.z, material->alpha_cutoff};
+        TB_LITERAL(tb_vec4){material->roughness, material->metallic, material->normal_scale, lit};
+    constants.uv = TB_LITERAL(tb_vec4){material->uv_scale.x, material->uv_scale.y,
+                                       material->uv_offset.x, material->uv_offset.y};
+    constants.emissive =
+        TB_LITERAL(tb_vec4){material->emissive_factor.x, material->emissive_factor.y,
+                            material->emissive_factor.z, material->alpha_cutoff};
     constants.extra.x = material->occlusion_strength;
     constants.more[0] = material->occlusion;
     constants.more[1] = material->emissive;
@@ -821,12 +824,14 @@ uint64_t tb_renderer_material_upload(tb_renderer *renderer, const tb_renderer_dr
     constants.more[2] |= material->no_decals ? TB_MATERIAL_FLAG_NO_DECALS : 0u;
     constants.more[2] |= material->detailed ? TB_MATERIAL_FLAG_DETAILED : 0u;
     constants.more[3] = material->detail_normal;
-    constants.through = (tb_vec4){material->transmission, material->index_of_refraction,
-                                  material->thickness, material->attenuation_distance};
-    constants.attenuation = (tb_vec4){material->attenuation_color.x, material->attenuation_color.y,
-                                      material->attenuation_color.z, material->detail_normal_scale};
-    constants.detail_uv = (tb_vec4){material->detail_uv_scale.x, material->detail_uv_scale.y,
-                                    material->detail_uv_offset.x, material->detail_uv_offset.y};
+    constants.through = TB_LITERAL(tb_vec4){material->transmission, material->index_of_refraction,
+                                            material->thickness, material->attenuation_distance};
+    constants.attenuation =
+        TB_LITERAL(tb_vec4){material->attenuation_color.x, material->attenuation_color.y,
+                            material->attenuation_color.z, material->detail_normal_scale};
+    constants.detail_uv =
+        TB_LITERAL(tb_vec4){material->detail_uv_scale.x, material->detail_uv_scale.y,
+                            material->detail_uv_offset.x, material->detail_uv_offset.y};
     constants.textures[0] = material->base_color;
     constants.textures[1] = material->normal;
     constants.textures[2] = material->metallic_roughness;
@@ -878,14 +883,14 @@ void tb_material_vertex_layout(tb_rhi_graphics_pipeline_desc *desc)
 
     desc->attributes = attributes;
     desc->attribute_count = 4;
-    desc->buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
+    desc->buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
     desc->buffers[1] = desc->buffers[0];
     desc->buffer_count = 2;
 }
 
 static tb_rhi_result tb_material_pipelines(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     tb_material_vertex_layout(&desc);

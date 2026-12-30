@@ -31,30 +31,30 @@ static size_t tb_style_grown(size_t capacity)
  * ------------------------------------------------------------------------- */
 
 static const char *const tb_style_standard_names[TB_STYLE_STANDARD_COUNT] = {
-    [TB_STYLE_STANDARD_BACKGROUND] = "background",
-    [TB_STYLE_STANDARD_BACKGROUND_IMAGE] = "background_image",
-    [TB_STYLE_STANDARD_BORDER_COLOR] = "border_color",
-    [TB_STYLE_STANDARD_BORDER_WIDTH] = "border_width",
-    [TB_STYLE_STANDARD_RADIUS] = "radius",
-    [TB_STYLE_STANDARD_PADDING] = "padding",
-    [TB_STYLE_STANDARD_FONT] = "font",
-    [TB_STYLE_STANDARD_TEXT_COLOR] = "text_color",
-    [TB_STYLE_STANDARD_FOCUS_COLOR] = "focus_color",
-    [TB_STYLE_STANDARD_FOCUS_WIDTH] = "focus_width",
-    [TB_STYLE_STANDARD_TRANSITION] = "transition"};
+    TB_ENTRY(TB_STYLE_STANDARD_BACKGROUND, "background"),
+    TB_ENTRY(TB_STYLE_STANDARD_BACKGROUND_IMAGE, "background_image"),
+    TB_ENTRY(TB_STYLE_STANDARD_BORDER_COLOR, "border_color"),
+    TB_ENTRY(TB_STYLE_STANDARD_BORDER_WIDTH, "border_width"),
+    TB_ENTRY(TB_STYLE_STANDARD_RADIUS, "radius"),
+    TB_ENTRY(TB_STYLE_STANDARD_PADDING, "padding"),
+    TB_ENTRY(TB_STYLE_STANDARD_FONT, "font"),
+    TB_ENTRY(TB_STYLE_STANDARD_TEXT_COLOR, "text_color"),
+    TB_ENTRY(TB_STYLE_STANDARD_FOCUS_COLOR, "focus_color"),
+    TB_ENTRY(TB_STYLE_STANDARD_FOCUS_WIDTH, "focus_width"),
+    TB_ENTRY(TB_STYLE_STANDARD_TRANSITION, ) "transition"};
 
 static const tb_style_type tb_style_standard_types[TB_STYLE_STANDARD_COUNT] = {
-    [TB_STYLE_STANDARD_BACKGROUND] = TB_STYLE_COLOR,
-    [TB_STYLE_STANDARD_BACKGROUND_IMAGE] = TB_STYLE_IMAGE,
-    [TB_STYLE_STANDARD_BORDER_COLOR] = TB_STYLE_COLOR,
-    [TB_STYLE_STANDARD_BORDER_WIDTH] = TB_STYLE_NUMBER,
-    [TB_STYLE_STANDARD_RADIUS] = TB_STYLE_NUMBER,
-    [TB_STYLE_STANDARD_PADDING] = TB_STYLE_EDGES,
-    [TB_STYLE_STANDARD_FONT] = TB_STYLE_FONT,
-    [TB_STYLE_STANDARD_TEXT_COLOR] = TB_STYLE_COLOR,
-    [TB_STYLE_STANDARD_FOCUS_COLOR] = TB_STYLE_COLOR,
-    [TB_STYLE_STANDARD_FOCUS_WIDTH] = TB_STYLE_NUMBER,
-    [TB_STYLE_STANDARD_TRANSITION] = TB_STYLE_NUMBER};
+    TB_ENTRY(TB_STYLE_STANDARD_BACKGROUND, TB_STYLE_COLOR),
+    TB_ENTRY(TB_STYLE_STANDARD_BACKGROUND_IMAGE, TB_STYLE_IMAGE),
+    TB_ENTRY(TB_STYLE_STANDARD_BORDER_COLOR, TB_STYLE_COLOR),
+    TB_ENTRY(TB_STYLE_STANDARD_BORDER_WIDTH, TB_STYLE_NUMBER),
+    TB_ENTRY(TB_STYLE_STANDARD_RADIUS, TB_STYLE_NUMBER),
+    TB_ENTRY(TB_STYLE_STANDARD_PADDING, TB_STYLE_EDGES),
+    TB_ENTRY(TB_STYLE_STANDARD_FONT, TB_STYLE_FONT),
+    TB_ENTRY(TB_STYLE_STANDARD_TEXT_COLOR, TB_STYLE_COLOR),
+    TB_ENTRY(TB_STYLE_STANDARD_FOCUS_COLOR, TB_STYLE_COLOR),
+    TB_ENTRY(TB_STYLE_STANDARD_FOCUS_WIDTH, TB_STYLE_NUMBER),
+    TB_ENTRY(TB_STYLE_STANDARD_TRANSITION, TB_STYLE_NUMBER)};
 
 const char *tb_style_standard_name(tb_style_standard standard)
 {
@@ -118,7 +118,7 @@ bool tb_style_value_check(const char *name, const tb_style_value *value, tb_styl
         const tb_vec4 tint = checked->image.tint;
         if (tint.x == 0.0f && tint.y == 0.0f && tint.z == 0.0f && tint.w == 0.0f)
         {
-            checked->image.tint = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+            checked->image.tint = TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
         }
     }
     return true;
@@ -152,7 +152,7 @@ static void tb_theme_class_free(const tb_blocks *blocks, tb_theme_class *style_c
     }
     tb_blocks_free(blocks, style_class->entries);
     tb_blocks_free(blocks, style_class->name);
-    *style_class = (tb_theme_class){0};
+    *style_class = TB_LITERAL(tb_theme_class){0};
 }
 
 static void tb_theme_free_classes(tb_theme *theme)
@@ -253,7 +253,7 @@ static tb_theme_class *tb_theme_class_for(tb_theme *theme, const char *name)
             &theme->blocks, theme->classes, theme->class_capacity, sizeof(*theme->classes));
     }
     tb_theme_class *const made = &theme->classes[theme->class_count];
-    *made = (tb_theme_class){.name = tb_blocks_copy_string(&theme->blocks, name)};
+    *made = TB_LITERAL(tb_theme_class){.name = tb_blocks_copy_string(&theme->blocks, name)};
     theme->class_count++;
     return made;
 }
@@ -278,7 +278,7 @@ static void tb_style_entries_set(const tb_blocks *blocks, tb_gui_style_entry **e
         *entries = (tb_gui_style_entry *)tb_blocks_realloc_array(blocks, *entries, *capacity,
                                                                  sizeof(**entries));
     }
-    (*entries)[*count] = (tb_gui_style_entry){
+    (*entries)[*count] = TB_LITERAL(tb_gui_style_entry){
         .name = tb_blocks_copy_string(blocks, name), .states = states, .value = *value};
     (*count)++;
 }
@@ -351,7 +351,7 @@ bool tb_theme_get(const tb_theme *theme, const char *style_class, const char *na
     TB_ASSERT(style_class != NULL);
     TB_ASSERT(name != NULL);
     TB_ASSERT(value != NULL);
-    *value = (tb_style_value)TB_ZERO;
+    *value = TB_LITERAL(tb_style_value) TB_ZERO;
     const tb_theme_class *const found = tb_theme_find_class(theme, style_class);
     if (found == NULL)
     {
@@ -389,8 +389,8 @@ void tb_theme_add_image(tb_theme *theme, const char *path, const tb_image *image
         theme->images = (tb_theme_image_name *)tb_blocks_realloc_array(
             &theme->blocks, theme->images, theme->image_capacity, sizeof(*theme->images));
     }
-    theme->images[theme->image_count] =
-        (tb_theme_image_name){.path = tb_blocks_copy_string(&theme->blocks, path), .image = image};
+    theme->images[theme->image_count] = TB_LITERAL(tb_theme_image_name){
+        .path = tb_blocks_copy_string(&theme->blocks, path), .image = image};
     theme->image_count++;
     theme->generation++;
 }
@@ -460,7 +460,7 @@ static void tb_gui_theme_acquire(tb_gui *gui, const tb_theme *theme)
             &gui->blocks, gui->theme_uses, gui->theme_use_capacity, sizeof(*gui->theme_uses));
     }
     gui->theme_uses[gui->theme_use_count] =
-        (tb_gui_theme_use){.theme = theme, .count = 1, .generation = theme->generation};
+        TB_LITERAL(tb_gui_theme_use){.theme = theme, .count = 1, .generation = theme->generation};
     gui->theme_use_count++;
 }
 
@@ -736,7 +736,7 @@ static void tb_style_chain_add(tb_style_chain *chain, const char *name, size_t l
 
 static tb_style_chain tb_style_chain_of(const tb_gui_node *node)
 {
-    tb_style_chain chain = {0};
+    tb_style_chain chain = TB_ZERO;
     const tb_widget_style_desc *const desc = node->kind->style;
     const char *const kind_class = desc != NULL ? desc->name : NULL;
     const tb_text own = tb_gui_string_text(&node->style);
@@ -1006,8 +1006,8 @@ const tb_style *tb_style_in(tb_widget widget, uint32_t states)
 
 static tb_vec4 tb_style_color_between(tb_vec4 from, tb_vec4 to, float t)
 {
-    return (tb_vec4){from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
-                     from.z + (to.z - from.z) * t, from.w + (to.w - from.w) * t};
+    return TB_LITERAL(tb_vec4){from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t,
+                               from.z + (to.z - from.z) * t, from.w + (to.w - from.w) * t};
 }
 
 /* A style whose colors are part of the way from one style's to another's,
@@ -1151,7 +1151,7 @@ static const tb_style_value *tb_style_element_typed(const tb_style *style, size_
 tb_vec4 tb_style_color(const tb_style *style, size_t element)
 {
     const tb_style_value *const value = tb_style_element_typed(style, element, TB_STYLE_COLOR);
-    return value != NULL ? value->color : (tb_vec4){0};
+    return value != NULL ? value->color : TB_LITERAL(tb_vec4){0};
 }
 
 float tb_style_number(const tb_style *style, size_t element)
@@ -1163,13 +1163,13 @@ float tb_style_number(const tb_style *style, size_t element)
 tb_gui_edges tb_style_edges(const tb_style *style, size_t element)
 {
     const tb_style_value *const value = tb_style_element_typed(style, element, TB_STYLE_EDGES);
-    return value != NULL ? value->edges : (tb_gui_edges){0};
+    return value != NULL ? value->edges : TB_LITERAL(tb_gui_edges){0};
 }
 
 tb_font_spec tb_style_font(const tb_style *style, size_t element)
 {
     const tb_style_value *const value = tb_style_element_typed(style, element, TB_STYLE_FONT);
-    return value != NULL ? value->font : (tb_font_spec)TB_ZERO;
+    return value != NULL ? value->font : TB_LITERAL(tb_font_spec) TB_ZERO;
 }
 
 const tb_style_image *tb_style_image_of(const tb_style *style, size_t element)
@@ -1195,7 +1195,7 @@ const tb_style_value *tb_style_find(const tb_style *style, const char *name)
 tb_vec4 tb_gui_style_color_named(const tb_style *style, const char *name)
 {
     const tb_style_value *const value = tb_style_find(style, name);
-    return value != NULL && value->type == TB_STYLE_COLOR ? value->color : (tb_vec4){0};
+    return value != NULL && value->type == TB_STYLE_COLOR ? value->color : TB_LITERAL(tb_vec4){0};
 }
 
 float tb_gui_style_number_named(const tb_style *style, const char *name)
@@ -1234,6 +1234,6 @@ tb_gui_resolved_font tb_gui_widget_font(tb_widget widget, tb_font_spec spec)
 {
     const tb_style *const style = tb_style_in(widget, 0);
 
-    return tb_gui_resolve_font(widget.gui, style != NULL ? style->font : (tb_font_spec)TB_ZERO,
-                               spec);
+    return tb_gui_resolve_font(
+        widget.gui, style != NULL ? style->font : TB_LITERAL(tb_font_spec) TB_ZERO, spec);
 }

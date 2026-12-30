@@ -144,7 +144,7 @@ tb_data_result tb_data_struct_to_node(const tb_data_member *members, size_t coun
     TB_ASSERT(node != NULL);
     if (error != NULL)
     {
-        *error = (tb_data_struct_error){.reason = ""};
+        *error = TB_LITERAL(tb_data_struct_error){.reason = ""};
     }
     return tb_data_struct_write(&walk, &tb_data_node_sink, members, count, object, node);
 }
@@ -161,7 +161,7 @@ tb_data_result tb_data_struct_from_node(const tb_data_member *members, size_t co
     TB_ASSERT(node != NULL);
     if (error != NULL)
     {
-        *error = (tb_data_struct_error){.reason = ""};
+        *error = TB_LITERAL(tb_data_struct_error){.reason = ""};
     }
     return tb_data_struct_read(&walk, members, count, object, node);
 }

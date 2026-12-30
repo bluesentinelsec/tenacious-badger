@@ -1916,7 +1916,7 @@ static bool tb_jobs_set_extras(tb_jobs *jobs, tb_job_slot *slot,
     tb_jobs_extras(jobs, slot->id)->deadline = 0;
     if (tb_jobs_extras(jobs, slot->id)->outcome != NULL)
     {
-        *tb_jobs_extras(jobs, slot->id)->outcome = (tb_job_outcome)TB_ZERO;
+        *tb_jobs_extras(jobs, slot->id)->outcome = TB_LITERAL(tb_job_outcome) TB_ZERO;
     }
     if (description->delay_nanoseconds == 0 && description->interval_nanoseconds == 0)
     {
@@ -1993,7 +1993,7 @@ tb_jobs_result tb_jobs_try_submit(tb_jobs *jobs, const tb_job_description *descr
 {
     tb_jobs_check_description(jobs, description);
     TB_ASSERT(job != NULL);
-    *job = (tb_job){0};
+    *job = TB_LITERAL(tb_job){0};
     if (!tb_jobs_reserve(jobs))
     {
         return TB_JOBS_FULL;
@@ -2170,7 +2170,7 @@ void tb_jobs_get_counts(const tb_jobs *jobs, tb_jobs_counts *counts)
     {
         submitted += tb_platform_atomic_size_load(&jobs->workers[index].submitted_count);
     }
-    *counts = (tb_jobs_counts){0};
+    *counts = TB_LITERAL(tb_jobs_counts){0};
     counts->unfinished = submitted - finished;
     if (jobs->pending_limit != 0)
     {
@@ -2295,7 +2295,7 @@ void tb_jobs_for(tb_jobs *jobs, size_t count, size_t grain, tb_job_range_functio
                  void *argument)
 {
     tb_jobs_loop loop = {.function = function, .argument = argument, .count = count};
-    tb_job helpers[TB_JOBS_LOOP_HELPERS_MAX] = {0};
+    tb_job helpers[TB_JOBS_LOOP_HELPERS_MAX] = TB_ZERO;
     size_t helper_count = 0;
     size_t range_count = 0;
 

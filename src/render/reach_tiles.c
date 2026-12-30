@@ -39,11 +39,11 @@ tb_render_graph_texture tb_renderer_picture_pass(tb_renderer *renderer, void *co
 
     for (uint32_t index = 0; index < count; index++)
     {
-        pass.accesses[index] =
-            (tb_render_graph_access){.texture = inputs[index], .state = TB_RHI_STATE_SHADER_READ};
+        pass.accesses[index] = TB_LITERAL(tb_render_graph_access){
+            .texture = inputs[index], .state = TB_RHI_STATE_SHADER_READ};
     }
     pass.access_count = count;
-    pass.colors[0] = (tb_render_graph_color){.texture = target, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = target, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
     return target;

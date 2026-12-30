@@ -70,7 +70,7 @@ typedef struct frame
     storage *locals;
     storage returns;
     uint32_t returned; /* the lanes that returned; NONE where that is only at its end */
-    loop *loop;
+    struct loop *loop;
 } frame;
 
 /* A leaf whose known value was found since some point. */
@@ -94,7 +94,7 @@ typedef struct writer
     tb_allocator allocator;
     tb_c_text text;
     storage *globals;
-    frame *frame;
+    struct frame *frame;
     uint32_t mask; /* the lanes that run */
     uint32_t discarded;
     tb_array *changes; /* change */
@@ -264,12 +264,14 @@ static uint32_t call1(writer *w, const char *name, uint32_t a)
 
 static uint32_t call2(writer *w, const char *name, uint32_t a, uint32_t b)
 {
-    return tb_c_call(&w->text, name, (const uint32_t[]){a, b}, 2);
+    const uint32_t given[] = {a, b};
+    return tb_c_call(&w->text, name, given, 2);
 }
 
 static uint32_t call3(writer *w, const char *name, uint32_t a, uint32_t b, uint32_t c)
 {
-    return tb_c_call(&w->text, name, (const uint32_t[]){a, b, c}, 3);
+    const uint32_t given[] = {a, b, c};
+    return tb_c_call(&w->text, name, given, 3);
 }
 
 /* A lane operation of a kind of component: `tb_lanes_add_f`. */
@@ -766,7 +768,8 @@ static void load_bytes(writer *w, uint32_t buffer, uint32_t offset, uint32_t cou
         const uint32_t at =
             first == 0 ? offset
                        : call2(w, "tb_lanes_add_i", offset, tb_c_literal(&w->text, first * 4u));
-        tb_c_call4(&w->text, "tb_soft_load", (const uint32_t[]){buffer, at}, 2, words);
+        const uint32_t where[] = {buffer, at};
+        tb_c_call4(&w->text, "tb_soft_load", where, 2, words);
         for (uint32_t index = 0; index < 4 && first + index < count; index++)
         {
             leaves[first + index] = words[index];
@@ -827,9 +830,8 @@ static result resource_method(writer *w, const tb_shader_form_expression *expres
     if (method == TB_SHADER_METHOD_LOAD_MIP && flat && operands == 2)
     {
         const uint32_t *const at = operand_leaves(w, first, 1);
-        tb_c_call4(&w->text, "tb_soft_texel",
-                   (const uint32_t[]){operand_leaves(w, first, 0)[0], at[0], at[1], at[2]}, 4,
-                   given.leaves);
+        const uint32_t where[] = {operand_leaves(w, first, 0)[0], at[0], at[1], at[2]};
+        tb_c_call4(&w->text, "tb_soft_texel", where, 4, given.leaves);
         return given;
     }
     if (loads && object == TB_SHADER_OBJECT_BYTE_ADDRESS_BUFFER && operands == 2 &&
@@ -1378,7 +1380,8 @@ static result evaluate(writer *w, const tb_shader_form_expression *expression)
     case TB_SHADER_FORM_ARGUMENT:
         return w->frame->arguments[expression->index];
     case TB_SHADER_FORM_LOCAL:
-        return at_place(w, (place){.in = &w->frame->locals[expression->index], .moved = TB_C_NONE});
+        return at_place(
+            w, TB_LITERAL(place){.in = &w->frame->locals[expression->index], .moved = TB_C_NONE});
     case TB_SHADER_FORM_GLOBAL:
         return at_place(w, global_place(w, expression->index));
     case TB_SHADER_FORM_LOAD:

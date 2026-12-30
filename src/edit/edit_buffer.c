@@ -1102,7 +1102,7 @@ void tb_edit_buffer_take_change(tb_edit_buffer *buffer, tb_edit_change *change)
     size_t suffix = buffer->dirty ? buffer->suffix : 0;
     suffix = suffix < shorter - prefix ? suffix : shorter - prefix;
 
-    *change = (tb_edit_change){0};
+    *change = TB_LITERAL(tb_edit_change){0};
     change->begin = prefix;
     change->old_end = old_length - suffix;
     change->new_end = length - suffix;

@@ -22,7 +22,7 @@ void tb_ui_clipboard_state_set_functions(tb_ui_clipboard_state *state,
 {
     TB_ASSERT_MSG(functions == NULL || (functions->read != NULL && functions->write != NULL),
                   "a clipboard is given both of its functions");
-    state->functions = functions != NULL ? *functions : (tb_ui_clipboard_functions){0};
+    state->functions = functions != NULL ? *functions : TB_LITERAL(tb_ui_clipboard_functions){0};
     state->own_is_newer = false;
     state->fell_back = false;
 }

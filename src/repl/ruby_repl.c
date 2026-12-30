@@ -88,15 +88,16 @@ struct tb_ruby_repl
 
 /* How each kind of token is drawn when the options give no styles. */
 static const tb_screen_style tb_ruby_repl_default_styles[] = {
-    [TB_SCRIPT_TOKEN_OTHER] = {{0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_KEYWORD] = {{TB_SCREEN_COLOR_INDEXED, 5, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_CONSTANT] = {{TB_SCREEN_COLOR_INDEXED, 4, 0, 0, 0}, {0}, TB_SCREEN_BOLD},
-    [TB_SCRIPT_TOKEN_NUMBER] = {{TB_SCREEN_COLOR_INDEXED, 6, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_STRING] = {{TB_SCREEN_COLOR_INDEXED, 2, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_SYMBOL] = {{TB_SCREEN_COLOR_INDEXED, 3, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_REGEXP] = {{TB_SCREEN_COLOR_INDEXED, 1, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_VARIABLE] = {{TB_SCREEN_COLOR_INDEXED, 4, 0, 0, 0}, {0}, 0},
-    [TB_SCRIPT_TOKEN_COMMENT] = {{0}, {0}, TB_SCREEN_DIM | TB_SCREEN_ITALIC},
+    TB_ENTRY(TB_SCRIPT_TOKEN_OTHER, {{0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_KEYWORD, {{TB_SCREEN_COLOR_INDEXED, 5, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_CONSTANT,
+             {{TB_SCREEN_COLOR_INDEXED, 4, 0, 0, 0}, {0}, TB_SCREEN_BOLD}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_NUMBER, {{TB_SCREEN_COLOR_INDEXED, 6, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_STRING, {{TB_SCREEN_COLOR_INDEXED, 2, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_SYMBOL, {{TB_SCREEN_COLOR_INDEXED, 3, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_REGEXP, {{TB_SCREEN_COLOR_INDEXED, 1, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_VARIABLE, {{TB_SCREEN_COLOR_INDEXED, 4, 0, 0, 0}, {0}, 0}),
+    TB_ENTRY(TB_SCRIPT_TOKEN_COMMENT, {{0}, {0}, TB_SCREEN_DIM | TB_SCREEN_ITALIC}),
 };
 
 /* An error's first line, and the frames of its backtrace after it. */
@@ -344,7 +345,7 @@ static void tb_ruby_repl_save_history(tb_ruby_repl *repl)
         const size_t slash = tb_text_rfind_any(path, 0, path.length, TB_TEXT("/\\"));
         if (slash != SIZE_MAX && slash > 0)
         {
-            (void)tb_fs_make_directories((tb_path_view){path.bytes, slash});
+            (void)tb_fs_make_directories(TB_LITERAL(tb_path_view){path.bytes, slash});
             saved = tb_line_history_save_file(repl->history, repl->history_path);
         }
     }
@@ -546,7 +547,7 @@ static size_t tb_ruby_repl_highlight(tb_text text, size_t begin, size_t end, tb_
         }
         const size_t from = token->begin < at ? at : token->begin;
         const size_t to = token->end > end ? end : token->end;
-        spans[written] = (tb_edit_span){from, to, (uint32_t)token->kind};
+        spans[written] = TB_LITERAL(tb_edit_span){from, to, (uint32_t)token->kind};
         written++;
         at = to;
     }
@@ -1244,7 +1245,7 @@ tb_script_result tb_ruby_repl_create(const tb_ruby_repl_options *options, tb_rub
                                              .is_complete = tb_ruby_repl_is_whole,
                                              .is_complete_user = made};
     tb_edit_context_create(&context, &made->context);
-    made->keys = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    made->keys = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
     tb_ruby_repl_add_standard_commands(made);
     tb_ruby_repl_load_history(made);
     /* Recalling begins after the newest entry, the loaded ones included. */

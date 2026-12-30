@@ -342,9 +342,9 @@ static bool decimal_is_between(const tb_decimal_exact *candidate, const tb_decim
  * and so holds one of them if it holds any number of that many digits. */
 void tb_decimal_shortest_exact(const tb_decimal_parts *parts, tb_decimal_exact *result)
 {
-    tb_decimal_exact value = {0};
-    tb_decimal_exact low = {0};
-    tb_decimal_exact high = {0};
+    tb_decimal_exact value = TB_ZERO;
+    tb_decimal_exact low = TB_ZERO;
+    tb_decimal_exact high = TB_ZERO;
     const uint64_t mantissa = parts->mantissa;
     const bool includes_bounds = (mantissa % 2) == 0;
 
@@ -1033,7 +1033,7 @@ static void decimal_write_repr(const tb_decimal_exact *exact, decimal_text *text
 tb_decimal_result tb_decimal_shortest(double value, char *buffer, size_t size, size_t *required)
 {
     const tb_decimal_parts parts = tb_decimal_split(value);
-    decimal_text text = {0};
+    decimal_text text = TB_ZERO;
 
     TB_ASSERT(buffer != NULL || size == 0);
     TB_ASSERT(required != NULL);
@@ -1057,7 +1057,7 @@ tb_decimal_result tb_decimal_shortest(double value, char *buffer, size_t size, s
         }
         else
         {
-            tb_decimal_exact digits = {0};
+            tb_decimal_exact digits = TB_ZERO;
 
             tb_decimal_shortest_fast(&parts, &digits);
             decimal_write_repr(&digits, &text);
@@ -1400,7 +1400,7 @@ static bool decimal_read_reading_fast(const decimal_reading *reading, bool negat
 
 double tb_decimal_read_exact(uint64_t digits, int64_t exponent, bool negative)
 {
-    decimal_reading reading = {0};
+    decimal_reading reading = TB_ZERO;
     char text[DECIMAL_FAST_READ_DIGITS + 2] = {0};
     size_t count = 0;
 
@@ -1425,7 +1425,7 @@ double tb_decimal_read_exact(uint64_t digits, int64_t exponent, bool negative)
 
 static bool decimal_read_decimal(const char *text, size_t length, bool negative, double *value)
 {
-    decimal_reading reading = {0};
+    decimal_reading reading = TB_ZERO;
     size_t position = 0;
     size_t digit_count = 0;
     int64_t exponent = 0;

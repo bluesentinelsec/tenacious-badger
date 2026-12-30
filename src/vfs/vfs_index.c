@@ -39,7 +39,7 @@ bool tb_vfs_name_is_valid(const char *name, size_t length, bool allow_root)
 void tb_vfs_index_init(tb_vfs_index *index, const tb_allocator *allocator)
 {
     TB_ASSERT(index != NULL);
-    *index = (tb_vfs_index){.allocator = tb_allocator_resolve(allocator)};
+    *index = TB_LITERAL(tb_vfs_index){.allocator = tb_allocator_resolve(allocator)};
 }
 
 void tb_vfs_index_free(tb_vfs_index *index)
@@ -48,7 +48,7 @@ void tb_vfs_index_free(tb_vfs_index *index)
     tb_allocator_free(&index->allocator, index->nodes, index->capacity * sizeof(tb_vfs_node),
                       TB_ALIGN_OF(tb_vfs_node));
     tb_allocator_free(&index->allocator, index->names, index->names_capacity, 1);
-    *index = (tb_vfs_index){0};
+    *index = TB_LITERAL(tb_vfs_index) TB_ZERO;
 }
 
 static tb_vfs_node *tb_vfs_index_push(tb_vfs_index *index)
@@ -86,7 +86,7 @@ void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_v
     }
     memcpy(index->names + index->names_length, name, length);
     node = tb_vfs_index_push(index);
-    *node = (tb_vfs_node){
+    *node = TB_LITERAL(tb_vfs_node){
         .name = index->names_length,
         .name_length = length,
         .kind = kind,
@@ -142,10 +142,10 @@ tb_vfs_result tb_vfs_index_finish(tb_vfs_index *index)
             if (index->names[name + at] == '/')
             {
                 tb_vfs_node *const parent = tb_vfs_index_push(index);
-                *parent = (tb_vfs_node){.name = name,
-                                        .name_length = at,
-                                        .kind = TB_VFS_DIRECTORY,
-                                        .order = index->count};
+                *parent = TB_LITERAL(tb_vfs_node){.name = name,
+                                                  .name_length = at,
+                                                  .kind = TB_VFS_DIRECTORY,
+                                                  .order = index->count};
             }
         }
     }
@@ -208,7 +208,7 @@ tb_vfs_result tb_vfs_index_query(const tb_vfs_index *index, const char *name, si
     const tb_vfs_node *node = NULL;
     if (length == 0)
     {
-        *info = (tb_vfs_info){.kind = TB_VFS_DIRECTORY};
+        *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY};
         return TB_VFS_OK;
     }
     node = tb_vfs_index_find(index, name, length);
@@ -216,7 +216,7 @@ tb_vfs_result tb_vfs_index_query(const tb_vfs_index *index, const char *name, si
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = node->kind, .size = node->size};
+    *info = TB_LITERAL(tb_vfs_info){.kind = node->kind, .size = node->size};
     return TB_VFS_OK;
 }
 

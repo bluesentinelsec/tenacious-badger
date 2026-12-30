@@ -122,7 +122,8 @@ static void tb_gui_var_release(tb_gui_var_slot *slot)
     tb_gui_string_free(blocks, &slot->formatted);
     tb_gui_string_free(blocks, &slot->name);
     tb_blocks_free(blocks, slot->traces);
-    *slot = (tb_gui_var_slot){.generation = generation == UINT32_MAX ? 1u : generation + 1u};
+    *slot =
+        TB_LITERAL(tb_gui_var_slot){.generation = generation == UINT32_MAX ? 1u : generation + 1u};
 }
 
 void tb_gui_vars_free(tb_gui *gui)
@@ -256,7 +257,7 @@ static bool tb_gui_convert(const tb_gui_var_value *from, tb_gui_type type, char 
 {
     size_t required = 0;
 
-    *to = (tb_gui_var_value){.type = type};
+    *to = TB_LITERAL(tb_gui_var_value){.type = type};
     if (from->type == TB_GUI_TYPE_TEXT && type != TB_GUI_TYPE_TEXT)
     {
         if (type == TB_GUI_TYPE_BOOL)
@@ -314,11 +315,11 @@ static bool tb_gui_convert(const tb_gui_var_value *from, tb_gui_type type, char 
 
 static tb_gui_var_value tb_gui_slot_value(const tb_gui_var_slot *slot)
 {
-    return (tb_gui_var_value){.type = slot->type,
-                              .boolean = slot->boolean,
-                              .integer = slot->integer,
-                              .number = slot->number,
-                              .text = tb_gui_string_text(&slot->text)};
+    return TB_LITERAL(tb_gui_var_value){.type = slot->type,
+                                        .boolean = slot->boolean,
+                                        .integer = slot->integer,
+                                        .number = slot->number,
+                                        .text = tb_gui_string_text(&slot->text)};
 }
 
 static bool tb_gui_values_equal(const tb_gui_var_value *a, const tb_gui_var_value *b)
@@ -735,7 +736,7 @@ static uint32_t tb_gui_take_var_slot(const tb_blocks *blocks, tb_gui_values *val
             blocks, values->slots, values->capacity, sizeof(*values->slots));
     }
     TB_ASSERT_MSG(values->count < UINT32_MAX, "too many variables");
-    values->slots[values->count] = (tb_gui_var_slot){.generation = 1};
+    values->slots[values->count] = TB_LITERAL(tb_gui_var_slot){.generation = 1};
     values->count++;
     return (uint32_t)(values->count - 1);
 }
@@ -783,7 +784,7 @@ tb_var tb_var_create(tb_gui *gui, const tb_gui_value *initial)
     /* Made, not changed: its observers have nothing to see yet. */
     slot->version = 1;
     slot->notified = 1;
-    return (tb_var){gui, index, slot->generation};
+    return TB_LITERAL(tb_var){gui, index, slot->generation};
 }
 
 tb_var tb_var_bool(tb_gui *gui, bool value)
@@ -950,7 +951,7 @@ bool tb_var_get_bool(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     const tb_gui_var_value value =
-        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+        slot != NULL ? tb_gui_slot_value(slot) : TB_LITERAL(tb_gui_var_value) TB_ZERO;
     tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(&value, TB_GUI_TYPE_BOOL, NULL, 0, &read))
@@ -964,7 +965,7 @@ int32_t tb_var_get_int(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     const tb_gui_var_value value =
-        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+        slot != NULL ? tb_gui_slot_value(slot) : TB_LITERAL(tb_gui_var_value) TB_ZERO;
     tb_gui_var_value read = TB_ZERO;
     int32_t rounded = 0;
 
@@ -989,7 +990,7 @@ double tb_var_get_float(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     const tb_gui_var_value value =
-        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+        slot != NULL ? tb_gui_slot_value(slot) : TB_LITERAL(tb_gui_var_value) TB_ZERO;
     tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(&value, TB_GUI_TYPE_FLOAT, NULL, 0, &read))
@@ -1081,7 +1082,7 @@ tb_var tb_gui_find_var(tb_gui *gui, const char *name)
         const tb_gui_var_slot *const slot = &gui->values->slots[index];
         if (slot->alive && tb_text_equal(tb_gui_string_text(&slot->name), wanted))
         {
-            return (tb_var){gui, (uint32_t)index, slot->generation};
+            return TB_LITERAL(tb_var){gui, (uint32_t)index, slot->generation};
         }
     }
     return TB_VAR_NONE;
@@ -1220,7 +1221,7 @@ static tb_var tb_gui_deferred_at(tb_gui *gui, size_t index)
     {
         return TB_VAR_NONE;
     }
-    return (tb_var){gui, (uint32_t)index, slot->generation};
+    return TB_LITERAL(tb_var){gui, (uint32_t)index, slot->generation};
 }
 
 bool tb_gui_apply_settings(tb_gui *gui)
@@ -1286,7 +1287,7 @@ tb_var tb_gui_find_setting_var(tb_gui *gui, const tb_setting *setting)
         const tb_gui_var_slot *const slot = &gui->values->slots[index];
         if (slot->alive && slot->setting == setting)
         {
-            return (tb_var){gui, (uint32_t)index, slot->generation};
+            return TB_LITERAL(tb_var){gui, (uint32_t)index, slot->generation};
         }
     }
     return TB_VAR_NONE;
@@ -1324,7 +1325,7 @@ bool tb_var_trace(tb_var var, tb_var_callback *callback, void *user)
         slot->traces = (tb_gui_trace *)tb_blocks_realloc_array(
             slot->blocks, slot->traces, slot->trace_capacity, sizeof(*slot->traces));
     }
-    slot->traces[slot->trace_count] = (tb_gui_trace){callback, user};
+    slot->traces[slot->trace_count] = TB_LITERAL(tb_gui_trace){callback, user};
     slot->trace_count++;
     return true;
 }

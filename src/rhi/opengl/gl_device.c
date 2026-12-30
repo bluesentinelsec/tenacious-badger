@@ -205,33 +205,34 @@ static void device_destroy(void *state)
 gl_format tb_gl_format(tb_rhi_format format)
 {
     static const gl_format formats[TB_RHI_FORMAT_COUNT] = {
-        [TB_RHI_FORMAT_UNKNOWN] = {0},
-        [TB_RHI_FORMAT_R8_UNORM] = {GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1},
-        [TB_RHI_FORMAT_R8G8_UNORM] = {GL_RG8, GL_RG, GL_UNSIGNED_BYTE, 2},
-        [TB_RHI_FORMAT_R8G8B8A8_UNORM] = {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4},
-        [TB_RHI_FORMAT_R8G8B8A8_SRGB] = {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, 4},
-        [TB_RHI_FORMAT_B8G8R8A8_UNORM] = {GL_RGBA8, GL_BGRA, GL_UNSIGNED_BYTE, 4},
-        [TB_RHI_FORMAT_B8G8R8A8_SRGB] = {GL_SRGB8_ALPHA8, GL_BGRA, GL_UNSIGNED_BYTE, 4},
-        [TB_RHI_FORMAT_R10G10B10A2_UNORM] = {GL_RGB10_A2, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV,
-                                             4},
-        [TB_RHI_FORMAT_R11G11B10_FLOAT] = {GL_R11F_G11F_B10F, GL_RGB,
-                                           GL_UNSIGNED_INT_10F_11F_11F_REV, 3},
-        [TB_RHI_FORMAT_R16_FLOAT] = {GL_R16F, GL_RED, GL_HALF_FLOAT, 1},
-        [TB_RHI_FORMAT_R16G16_FLOAT] = {GL_RG16F, GL_RG, GL_HALF_FLOAT, 2},
-        [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, 4},
-        [TB_RHI_FORMAT_R16_UINT] = {GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, 1},
-        [TB_RHI_FORMAT_R32_UINT] = {GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1},
-        [TB_RHI_FORMAT_R32_FLOAT] = {GL_R32F, GL_RED, GL_FLOAT, 1},
-        [TB_RHI_FORMAT_R32G32_FLOAT] = {GL_RG32F, GL_RG, GL_FLOAT, 2},
-        [TB_RHI_FORMAT_R32G32B32_FLOAT] = {GL_RGB32F, GL_RGB, GL_FLOAT, 3},
-        [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = {GL_RGBA32F, GL_RGBA, GL_FLOAT, 4},
-        [TB_RHI_FORMAT_D32_FLOAT] = {GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 1},
-        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL,
-                                             GL_UNSIGNED_INT_24_8, 1},
-        [TB_RHI_FORMAT_BC5_UNORM] = {GL_COMPRESSED_RG_RGTC2, GL_RG, GL_UNSIGNED_BYTE, 2},
-        [TB_RHI_FORMAT_BC7_UNORM] = {GL_COMPRESSED_RGBA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE, 4},
-        [TB_RHI_FORMAT_BC7_SRGB] = {GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE,
-                                    4}};
+        TB_ENTRY(TB_RHI_FORMAT_UNKNOWN, {0}),
+        TB_ENTRY(TB_RHI_FORMAT_R8_UNORM, {GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8_UNORM, {GL_RG8, GL_RG, GL_UNSIGNED_BYTE, 2}),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_UNORM, {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_SRGB, {GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_UNORM, {GL_RGBA8, GL_BGRA, GL_UNSIGNED_BYTE, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_SRGB, {GL_SRGB8_ALPHA8, GL_BGRA, GL_UNSIGNED_BYTE, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_R10G10B10A2_UNORM,
+                 {GL_RGB10_A2, GL_RGBA, GL_UNSIGNED_INT_2_10_10_10_REV, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_R11G11B10_FLOAT,
+                 {GL_R11F_G11F_B10F, GL_RGB, GL_UNSIGNED_INT_10F_11F_11F_REV, 3}),
+        TB_ENTRY(TB_RHI_FORMAT_R16_FLOAT, {GL_R16F, GL_RED, GL_HALF_FLOAT, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16_FLOAT, {GL_RG16F, GL_RG, GL_HALF_FLOAT, 2}),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16B16A16_FLOAT, {GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_R16_UINT, {GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_R32_UINT, {GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_R32_FLOAT, {GL_R32F, GL_RED, GL_FLOAT, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32_FLOAT, {GL_RG32F, GL_RG, GL_FLOAT, 2}),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32_FLOAT, {GL_RGB32F, GL_RGB, GL_FLOAT, 3}),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32A32_FLOAT, {GL_RGBA32F, GL_RGBA, GL_FLOAT, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_D32_FLOAT, {GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_D24_UNORM_S8_UINT,
+                 {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 1}),
+        TB_ENTRY(TB_RHI_FORMAT_BC5_UNORM, {GL_COMPRESSED_RG_RGTC2, GL_RG, GL_UNSIGNED_BYTE, 2}),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_UNORM,
+                 {GL_COMPRESSED_RGBA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE, 4}),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_SRGB,
+                 {GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM, GL_RGBA, GL_UNSIGNED_BYTE, 4})};
     return formats[format];
 }
 static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc,
@@ -319,7 +320,7 @@ static void texture_destroy(void *state, void *object)
     tb_gl_enter(d);
     if (t->index != TB_RHI_NO_INDEX)
     {
-        d->views[t->index] = (gl_view){0};
+        d->views[t->index] = TB_LITERAL(gl_view){0};
     }
     tb_gl_forget_target(d, t);
     d->api.DeleteTextures(1, &t->view.name);
@@ -658,9 +659,9 @@ static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uin
                                           .mips = 1,
                                           .samples = 1,
                                           .usage = TB_RHI_TEXTURE_RENDER_TARGET};
-        result = texture_create(d, &desc,
-                                (tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX},
-                                &next.objects[i], error);
+        result = texture_create(
+            d, &desc, TB_LITERAL(tb_rhi_indices){.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX},
+            &next.objects[i], error);
         if (result != TB_RHI_OK)
         {
             release_images(d, &next);

@@ -7,6 +7,12 @@
 #include "badger/assert.h"
 #include "badger/fmt.h"
 
+/* A generator may give a source to the compiler by its ending, and lose without a word that
+ * it was asked for in C++. */
+#if defined(TB_BUILDING_AS_CPP) && !defined(__cplusplus)
+#error "TB_BUILD_AS_CPP is on, and this source is being compiled as C"
+#endif
+
 /* What follows the two versions in a message: why they are not compatible,
  * and what to do. */
 #define TB_RUNTIME_ADVICE_ABI                                                                      \

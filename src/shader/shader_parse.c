@@ -364,12 +364,12 @@ void tb_shader_list_append(tb_shader_node_list *list, tb_shader_node *node)
  * Scopes.
  * ------------------------------------------------------------------------- */
 
-typedef struct scope_change
+typedef struct parsed_scope_change
 {
     const tb_shader_name *key;
     void *previous;
     bool existed;
-} scope_change;
+} parsed_scope_change;
 
 static uint64_t name_hash(const void *key)
 {
@@ -405,7 +405,7 @@ void tb_shader_pop_scope(tb_shader_parser *parser, size_t mark)
 {
     while (tb_array_length(parser->scope_changes) > mark)
     {
-        scope_change change = {0};
+        parsed_scope_change change = {0};
         tb_array_pop(parser->scope_changes, &change);
         if (change.existed)
         {
@@ -421,7 +421,7 @@ void tb_shader_pop_scope(tb_shader_parser *parser, size_t mark)
 void tb_shader_declare_scoped(tb_shader_parser *parser, tb_shader_name name,
                               tb_shader_name_kind kind)
 {
-    scope_change change = {0};
+    parsed_scope_change change = {0};
     tb_table_entry entry = {0};
     change.existed = tb_table_find(parser->scoped, &name, &entry);
     change.key = (const tb_shader_name *)(change.existed ? entry.key : stored_name(parser, name));
@@ -854,7 +854,7 @@ tb_shader_result tb_shader_parse(const tb_shader_unit *unit, tb_arena *arena,
     parser.stopped = unit->error_count >= TB_SHADER_MAX_ERRORS;
     parser.names = tb_table_create(&parser.allocator, 256, name_hash, name_equal);
     parser.scoped = tb_table_create(&parser.allocator, 64, name_hash, name_equal);
-    parser.scope_changes = TB_ARRAY_CREATE(&parser.allocator, scope_change);
+    parser.scope_changes = TB_ARRAY_CREATE(&parser.allocator, parsed_scope_change);
     declare_builtins(&parser);
 
     tb_shader_node_list declarations = {0};

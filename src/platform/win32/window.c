@@ -268,7 +268,7 @@ static void tb_win32_display_device(const tb_window_system *system, size_t index
     info.cbSize = sizeof(info);
     tb_window_system_display(system, index, &wanted);
     monitor = MonitorFromPoint(
-        (POINT){wanted.x + (LONG)wanted.width / 2, wanted.y + (LONG)wanted.height / 2},
+        TB_LITERAL(POINT){wanted.x + (LONG)wanted.width / 2, wanted.y + (LONG)wanted.height / 2},
         MONITOR_DEFAULTTOPRIMARY);
     if (monitor == NULL)
     {
@@ -389,8 +389,8 @@ static void tb_win32_place_windowed(tb_window *window)
     tb_window_place(window, true, &placement);
     tb_window_system_display(window->system, placement.display, &display);
     dpi = (UINT)(display.content_scale * TB_WIN32_BASE_DPI + 0.5);
-    frame = (RECT){placement.x, placement.y, placement.x + (LONG)placement.unit_width,
-                   placement.y + (LONG)placement.unit_height};
+    frame = TB_LITERAL(RECT){placement.x, placement.y, placement.x + (LONG)placement.unit_width,
+                             placement.y + (LONG)placement.unit_height};
     (void)AdjustWindowRectExForDpi(&frame, style, FALSE, 0, dpi);
     (void)SetWindowLongPtrW(handle, GWL_STYLE, (LONG_PTR)(style | WS_VISIBLE));
     (void)SetWindowPos(handle, HWND_NOTOPMOST, frame.left, frame.top, frame.right - frame.left,
@@ -529,7 +529,7 @@ static void tb_win32_on_sizing(const tb_window *window, WPARAM word, RECT *propo
     tb_window_drag_to_aspect(&frame, tb_win32_edge_of(word), border_width, border_height,
                              window->options.aspect_width, window->options.aspect_height,
                              least_width, least_height);
-    *proposed = (RECT){frame.left, frame.top, frame.right, frame.bottom};
+    *proposed = TB_LITERAL(RECT){frame.left, frame.top, frame.right, frame.bottom};
 }
 
 /* ---------------------------------------------------------------------------
@@ -724,16 +724,16 @@ static void tb_win32_on_char(tb_window *window, WPARAM word)
 
 /* The system's cursors of each shape, as the wide resource names they are. */
 static const WORD tb_win32_cursors[TB_CURSOR_COUNT] = {
-    [TB_CURSOR_ARROW] = 32512,                /* IDC_ARROW */
-    [TB_CURSOR_TEXT] = 32513,                 /* IDC_IBEAM */
-    [TB_CURSOR_HAND] = 32649,                 /* IDC_HAND */
-    [TB_CURSOR_CROSSHAIR] = 32515,            /* IDC_CROSS */
-    [TB_CURSOR_NOT_ALLOWED] = 32648,          /* IDC_NO */
-    [TB_CURSOR_RESIZE_HORIZONTAL] = 32644,    /* IDC_SIZEWE */
-    [TB_CURSOR_RESIZE_VERTICAL] = 32645,      /* IDC_SIZENS */
-    [TB_CURSOR_RESIZE_DIAGONAL_DOWN] = 32642, /* IDC_SIZENWSE */
-    [TB_CURSOR_RESIZE_DIAGONAL_UP] = 32643,   /* IDC_SIZENESW */
-    [TB_CURSOR_RESIZE_ALL] = 32646,           /* IDC_SIZEALL */
+    TB_ENTRY(TB_CURSOR_ARROW, 32512),                /* IDC_ARROW */
+    TB_ENTRY(TB_CURSOR_TEXT, 32513),                 /* IDC_IBEAM */
+    TB_ENTRY(TB_CURSOR_HAND, 32649),                 /* IDC_HAND */
+    TB_ENTRY(TB_CURSOR_CROSSHAIR, 32515),            /* IDC_CROSS */
+    TB_ENTRY(TB_CURSOR_NOT_ALLOWED, 32648),          /* IDC_NO */
+    TB_ENTRY(TB_CURSOR_RESIZE_HORIZONTAL, 32644),    /* IDC_SIZEWE */
+    TB_ENTRY(TB_CURSOR_RESIZE_VERTICAL, 32645),      /* IDC_SIZENS */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_DOWN, 32642), /* IDC_SIZENWSE */
+    TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_UP, 32643),   /* IDC_SIZENESW */
+    TB_ENTRY(TB_CURSOR_RESIZE_ALL, 32646),           /* IDC_SIZEALL */
 };
 
 /* Set the cursor the window asks for, which is none when it is hidden. */

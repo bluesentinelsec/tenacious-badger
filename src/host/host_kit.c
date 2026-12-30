@@ -108,7 +108,7 @@ bool tb_host_kit_shader(tb_host_kit *box, const char *path, const char *source, 
     const void *code = NULL;
     size_t size = 0;
     const tb_shader_file file = {path, source, tb_str_length(source)};
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     tb_shader_compiled compiled = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
@@ -156,7 +156,7 @@ done:
 
 tb_rhi_graphics_pipeline_desc tb_host_kit_pipeline_desc(const tb_host_kit *box)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
 
     tb_renderer_target_formats(box->renderer, &desc.colors[0], &desc.depth);
     desc.color_count = 1;
@@ -194,11 +194,11 @@ bool tb_host_kit_pipeline(tb_host_kit *box, const char *path, const char *source
 static void tb_host_kit_open_fonts(tb_host_kit *box)
 {
     static const tb_font_role roles[TB_HOST_KIT_FONT_COUNT] = {
-        [TB_HOST_KIT_FONT_UI] = TB_FONT_ROLE_UI,
-        [TB_HOST_KIT_FONT_BODY] = TB_FONT_ROLE_BODY,
-        [TB_HOST_KIT_FONT_HEADING] = TB_FONT_ROLE_HEADING,
-        [TB_HOST_KIT_FONT_MONOSPACE] = TB_FONT_ROLE_MONOSPACE,
-        [TB_HOST_KIT_FONT_PIXEL] = TB_FONT_ROLE_PIXEL,
+        TB_ENTRY(TB_HOST_KIT_FONT_UI, TB_FONT_ROLE_UI),
+        TB_ENTRY(TB_HOST_KIT_FONT_BODY, TB_FONT_ROLE_BODY),
+        TB_ENTRY(TB_HOST_KIT_FONT_HEADING, TB_FONT_ROLE_HEADING),
+        TB_ENTRY(TB_HOST_KIT_FONT_MONOSPACE, TB_FONT_ROLE_MONOSPACE),
+        TB_ENTRY(TB_HOST_KIT_FONT_PIXEL, TB_FONT_ROLE_PIXEL),
     };
 
     box->catalog = tb_font_catalog_create(NULL);
@@ -295,10 +295,10 @@ static void tb_host_kit_follow_device(tb_host_kit *box)
 static void tb_host_kit_hold(tb_host_kit_run *run, tb_key key, bool down)
 {
     static const tb_key keys[TB_HOST_KIT_KEY_COUNT] = {
-        [TB_HOST_KIT_FORWARD] = TB_KEY_W,        [TB_HOST_KIT_BACK] = TB_KEY_S,
-        [TB_HOST_KIT_LEFT] = TB_KEY_A,           [TB_HOST_KIT_RIGHT] = TB_KEY_D,
-        [TB_HOST_KIT_DOWN] = TB_KEY_Q,           [TB_HOST_KIT_UP] = TB_KEY_E,
-        [TB_HOST_KIT_FASTER] = TB_KEY_LEFT_SHIFT};
+        TB_ENTRY(TB_HOST_KIT_FORWARD, TB_KEY_W),        TB_ENTRY(TB_HOST_KIT_BACK, TB_KEY_S),
+        TB_ENTRY(TB_HOST_KIT_LEFT, TB_KEY_A),           TB_ENTRY(TB_HOST_KIT_RIGHT, TB_KEY_D),
+        TB_ENTRY(TB_HOST_KIT_DOWN, TB_KEY_Q),           TB_ENTRY(TB_HOST_KIT_UP, TB_KEY_E),
+        TB_ENTRY(TB_HOST_KIT_FASTER, TB_KEY_LEFT_SHIFT)};
 
     for (size_t index = 0; index < TB_HOST_KIT_KEY_COUNT; index++)
     {
@@ -323,8 +323,9 @@ static void tb_host_kit_look(tb_host_kit_run *run, bool looking)
 static void tb_host_kit_fly(tb_host_kit_run *run, double seconds)
 {
     tb_camera *const camera = &run->box.camera;
-    const tb_quat turn = tb_quat_mul(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, run->yaw),
-                                     tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, run->pitch));
+    const tb_quat turn =
+        tb_quat_mul(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, run->yaw),
+                    tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, run->pitch));
     const float fast = run->held[TB_HOST_KIT_FASTER] ? TB_HOST_KIT_FAST : 1.0f;
     const float step = run->speed * fast * (float)seconds;
     tb_vec3 move = {0};
@@ -430,14 +431,14 @@ static void tb_host_kit_draw_status(tb_host_kit_run *run)
         tb_canvas_measure_text(renderer, font, line, TB_HOST_KIT_STATUS_SIZE, NULL);
     const tb_vec2 at = {TB_HOST_KIT_STATUS_MARGIN * 2.0f,
                         (float)height / view.scale - TB_HOST_KIT_STATUS_MARGIN * 2.0f - size.y};
-    tb_canvas_fill_rounded_rect(renderer,
-                                (tb_canvas_rect){TB_HOST_KIT_STATUS_MARGIN,
-                                                 at.y - TB_HOST_KIT_STATUS_MARGIN,
-                                                 size.x + TB_HOST_KIT_STATUS_MARGIN * 2.0f,
-                                                 size.y + TB_HOST_KIT_STATUS_MARGIN * 2.0f},
-                                6.0f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.6f});
+    tb_canvas_fill_rounded_rect(
+        renderer,
+        TB_LITERAL(tb_canvas_rect){TB_HOST_KIT_STATUS_MARGIN, at.y - TB_HOST_KIT_STATUS_MARGIN,
+                                   size.x + TB_HOST_KIT_STATUS_MARGIN * 2.0f,
+                                   size.y + TB_HOST_KIT_STATUS_MARGIN * 2.0f},
+        6.0f, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.6f});
     tb_canvas_draw_text(renderer, font, line, TB_HOST_KIT_STATUS_SIZE, at,
-                        (tb_vec4){0.9f, 0.95f, 1.0f, 1.0f}, NULL);
+                        TB_LITERAL(tb_vec4){0.9f, 0.95f, 1.0f, 1.0f}, NULL);
 }
 
 /* ---------------------------------------------------------------------------
@@ -478,7 +479,8 @@ bool tb_host_kit_create(tb_host_context *context, const tb_host_kit_scene *scene
     box->cpu_skinning = launch->cpu_skinning;
     box->camera = tb_camera_perspective(
         tb_radians((float)tb_setting_number(box->engine->graphics.field_of_view)));
-    box->camera.position = (tb_vec3){0.0f, TB_HOST_KIT_START_HEIGHT, TB_HOST_KIT_START_DISTANCE};
+    box->camera.position =
+        TB_LITERAL(tb_vec3){0.0f, TB_HOST_KIT_START_HEIGHT, TB_HOST_KIT_START_DISTANCE};
     tb_host_kit_open_fonts(box);
     tb_host_kit_follow_device(box);
     if (box->no_compiler[0] != '\0')

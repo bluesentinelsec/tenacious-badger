@@ -32,7 +32,7 @@ static size_t tb_menus_list_of(tb_game_menus_screen screen)
 
 bool tb_menus_newest(tb_game_menus *menus, tb_save_info *info)
 {
-    tb_save_info listed[TB_GAME_MENUS_MOST_SLOTS] = {0};
+    tb_save_info listed[TB_GAME_MENUS_MOST_SLOTS] = TB_ZERO;
 
     if (menus->desc.saves != NULL)
     {
@@ -161,7 +161,7 @@ static size_t tb_menus_read_slots(tb_game_menus *menus, tb_game_menus_screen scr
     {
         char name[TB_SAVE_SLOT_CAPACITY] = {0};
         (void)tb_fmt_buffer(name, sizeof(name), "slot-%zu", index + 1);
-        infos[index] = (tb_save_info){0};
+        infos[index] = TB_LITERAL(tb_save_info) TB_ZERO;
         const tb_save_result state = tb_save_query(menus->store, name, &infos[index]);
         (void)tb_fmt_buffer(infos[index].slot, sizeof(infos[index].slot), "%s", name);
         infos[index].state = state;
@@ -225,7 +225,7 @@ void tb_menus_fill_slots(tb_game_menus *menus, tb_game_menus_screen screen)
             tb_menus_slot_line(menus, info, line, sizeof(line));
         }
         menus->slot_targets[list][index] =
-            (tb_menus_target){.menus = menus, .index = index, .screen = screen};
+            TB_LITERAL(tb_menus_target){.menus = menus, .index = index, .screen = screen};
         const tb_widget button =
             tb_button(slots, TB_TEMPORARY(tb_button_desc, .text = line, .command = tb_menus_on_slot,
                                           .user = &menus->slot_targets[list][index]));
@@ -260,7 +260,7 @@ static void tb_menus_on_backup_answer(tb_message_result result, void *user)
 /* Whether a slot has a save before its newest that can be read. */
 static bool tb_menus_has_backup(tb_game_menus *menus, const char *slot)
 {
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     if (menus->store == NULL || tb_save_read_backup(menus->store, slot, &data) != TB_SAVE_OK)
     {
@@ -368,7 +368,7 @@ static void tb_menus_on_overwrite_answer(tb_message_result result, void *user)
 
 tb_game_menus_result tb_game_menus_save_slot(tb_game_menus *menus, const char *slot)
 {
-    tb_save_info held = {0};
+    tb_save_info held = TB_ZERO;
 
     if (!tb_save_slot_valid(slot))
     {

@@ -65,7 +65,8 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
         {
             environment = "/tmp";
         }
-        return tb_native_fs_copy_path((tb_path_view){environment, strlen(environment)}, path);
+        return tb_native_fs_copy_path(TB_LITERAL(tb_path_view){environment, strlen(environment)},
+                                      path);
     default:
         return TB_FS_INVALID;
     }

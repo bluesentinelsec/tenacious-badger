@@ -388,11 +388,11 @@ static void inspector_family(tb_host_kit_inspector *inspector, tb_ui *ui, size_t
 
 static void inspector_settings(tb_host_kit_inspector *inspector, tb_ui *ui, float height)
 {
-    if (!tb_ui_begin_window(ui, "Settings",
-                            (tb_canvas_rect){INSPECTOR_MARGIN, INSPECTOR_MARGIN,
-                                             INSPECTOR_SETTINGS_WIDTH,
-                                             height - INSPECTOR_MARGIN - INSPECTOR_STATUS_ROOM},
-                            0))
+    if (!tb_ui_begin_window(
+            ui, "Settings",
+            TB_LITERAL(tb_canvas_rect){INSPECTOR_MARGIN, INSPECTOR_MARGIN, INSPECTOR_SETTINGS_WIDTH,
+                                       height - INSPECTOR_MARGIN - INSPECTOR_STATUS_ROOM},
+            0))
     {
         return;
     }
@@ -548,9 +548,9 @@ static void inspector_frame(tb_host_kit_inspector *inspector, tb_host_kit *box, 
     char line[160] = {0};
 
     if (!tb_ui_begin_window(ui, "Frame",
-                            (tb_canvas_rect){width - INSPECTOR_MARGIN - INSPECTOR_FRAME_WIDTH,
-                                             INSPECTOR_MARGIN, INSPECTOR_FRAME_WIDTH,
-                                             INSPECTOR_FRAME_HEIGHT},
+                            TB_LITERAL(tb_canvas_rect){
+                                width - INSPECTOR_MARGIN - INSPECTOR_FRAME_WIDTH, INSPECTOR_MARGIN,
+                                INSPECTOR_FRAME_WIDTH, INSPECTOR_FRAME_HEIGHT},
                             0))
     {
         return;
@@ -602,7 +602,7 @@ void tb_host_kit_inspector_draw(tb_host_kit_inspector *inspector, tb_host_kit *b
     inspector_follow_look(inspector);
     tb_renderer_size(box->renderer, &width, &height);
     inspector->input.scale = tb_canvas_view_logical(box->renderer).scale * box->ui_scale;
-    inspector->input.size = (tb_vec2){(float)width, (float)height};
+    inspector->input.size = TB_LITERAL(tb_vec2){(float)width, (float)height};
     inspector->input.delta_seconds = seconds;
     tb_ui_begin_frame(ui, &inspector->input);
     if (inspector->shown)

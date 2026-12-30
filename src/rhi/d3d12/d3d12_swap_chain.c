@@ -77,7 +77,7 @@ void tb_d3d12_hook_swap_chains(void *state, const tb_rhi_swap_chain_hook *hook)
     }
     if (hook == NULL)
     {
-        device->hook = (tb_rhi_swap_chain_hook){0};
+        device->hook = TB_LITERAL(tb_rhi_swap_chain_hook){0};
     }
 }
 
@@ -115,8 +115,8 @@ static tb_rhi_result tb_d3d12_chain_images(tb_d3d12_chain *chain, tb_rhi_swap_ch
 
     for (uint32_t index = 0; SUCCEEDED(result) && index < chain->count; index++)
     {
-        chain->images[index] =
-            (tb_d3d12_texture){.target_format = tb_dxgi_format(chain->format), .swap_chain = true};
+        chain->images[index] = TB_LITERAL(tb_d3d12_texture){
+            .target_format = tb_dxgi_format(chain->format), .swap_chain = true};
         result = IDXGISwapChain3_GetBuffer(chain->chain, index, TB_COM_ID(IID_ID3D12Resource),
                                            (void **)&chain->images[index].resource);
         images->objects[index] = &chain->images[index];

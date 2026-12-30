@@ -68,7 +68,7 @@ static void tb_gui_menu_label_set(const tb_blocks *blocks, tb_gui_menu_label *la
     }
     bytes[length] = '\0';
     tb_gui_string_free(blocks, &label->text);
-    label->text = (tb_gui_string){.bytes = bytes, .length = length};
+    label->text = TB_LITERAL(tb_gui_string){.bytes = bytes, .length = length};
 }
 
 /* The letter a key types, lowercase; 0 for a key of none. */
@@ -98,11 +98,11 @@ enum
 };
 
 static const tb_style_element tb_gui_menu_elements[TB_GUI_MENU_ELEMENTS] = {
-    [TB_GUI_MENU_SELECTION] = {"selection", TB_STYLE_COLOR},
-    [TB_GUI_MENU_ACCELERATOR] = {"accelerator_color", TB_STYLE_COLOR},
-    [TB_GUI_MENU_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
-    [TB_GUI_MENU_MARK_WIDTH] = {"mark_width", TB_STYLE_NUMBER},
-    [TB_GUI_MENU_UNDERLINE] = {"underline_width", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_MENU_SELECTION, {"selection", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_MENU_ACCELERATOR, {"accelerator_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_MENU_SEPARATOR, {"separator_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_MENU_MARK_WIDTH, {"mark_width", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_MENU_UNDERLINE, {"underline_width", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_menu_style = {.name = "Menu",
                                                        .states = TB_WIDGET_DISABLED,
@@ -119,9 +119,9 @@ enum
 };
 
 static const tb_style_element tb_gui_menubar_elements[TB_GUI_MENUBAR_ELEMENTS] = {
-    [TB_GUI_MENUBAR_SELECTION] = {"selection", TB_STYLE_COLOR},
-    [TB_GUI_MENUBAR_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_MENUBAR_UNDERLINE] = {"underline_width", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_MENUBAR_SELECTION, {"selection", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_MENUBAR_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_MENUBAR_UNDERLINE, {"underline_width", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_menubar_style = {.name = "Menubar",
                                                           .states = TB_WIDGET_DISABLED,
@@ -135,7 +135,8 @@ static void tb_gui_menu_draw_label(tb_gui_paint *paint, const tb_gui_menu_label 
     tb_gui *const gui = paint->gui;
     const tb_text text = tb_gui_string_text(&label->text);
     const tb_gui_text_block block = {.text = text, .anchor = TB_GUI_ANCHOR_W};
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec)TB_ZERO);
+    const tb_gui_resolved_font resolved =
+        tb_gui_widget_font(paint->widget, TB_LITERAL(tb_font_spec) TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     tb_gui_paint_text(paint, &block, rect, color);
@@ -150,7 +151,8 @@ static void tb_gui_menu_draw_label(tb_gui_paint *paint, const tb_gui_menu_label 
     tb_ui_font_measures_of(resolved.font, resolved.size, gui->view.scale, &measures);
     const float y =
         rect.y + rect.height * 0.5f + measures.cap_height * 0.5f + TB_GUI_MENU_UNDERLINE_GAP;
-    tb_gui_paint_line(paint, (tb_vec2){start, y}, (tb_vec2){end, y}, underline, color);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){start, y}, TB_LITERAL(tb_vec2){end, y}, underline,
+                      color);
 }
 
 /* A row of a menu, or a menu bar: a line, and its padding above and below. */
@@ -240,8 +242,8 @@ static tb_canvas_rect tb_gui_menu_item_rect(tb_widget widget, const tb_gui_menu 
     {
         top += tb_gui_menu_item_height(widget, &menu->items[at]);
     }
-    return (tb_canvas_rect){rect.x + border, top, rect.width - 2.0f * border,
-                            tb_gui_menu_item_height(widget, &menu->items[index])};
+    return TB_LITERAL(tb_canvas_rect){rect.x + border, top, rect.width - 2.0f * border,
+                                      tb_gui_menu_item_height(widget, &menu->items[index])};
 }
 
 static size_t tb_gui_menu_item_at(tb_widget widget, const tb_gui_menu *menu, tb_vec2 point)
@@ -274,13 +276,13 @@ static tb_vec2 tb_gui_menu_measure(tb_widget widget, const void *data)
     }
     if (accelerators > 0.0f)
     {
-        accelerators +=
-            tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_MENU_ACCELERATOR_GAP;
+        accelerators += tb_gui_widget_font(widget, TB_LITERAL(tb_font_spec) TB_ZERO).size *
+                        TB_GUI_MENU_ACCELERATOR_GAP;
     }
     /* A column for checks on the left, and for cascades' arrows on the right. */
-    return (tb_vec2){2.0f * row + labels + accelerators + style->padding.left +
-                         style->padding.right + 2.0f * style->border_width,
-                     height};
+    return TB_LITERAL(tb_vec2){2.0f * row + labels + accelerators + style->padding.left +
+                                   style->padding.right + 2.0f * style->border_width,
+                               height};
 }
 
 static void tb_gui_menu_draw_mark(tb_gui_paint *paint, const tb_gui_menu_item *item,
@@ -291,27 +293,29 @@ static void tb_gui_menu_draw_mark(tb_gui_paint *paint, const tb_gui_menu_item *i
 
     if (item->kind == TB_MENU_ITEM_CHECK && item->checked)
     {
-        tb_gui_paint_line(paint, (tb_vec2){middle.x - size, middle.y},
-                          (tb_vec2){middle.x - size * 0.3f, middle.y + size * 0.7f}, thickness,
-                          color);
-        tb_gui_paint_line(paint, (tb_vec2){middle.x - size * 0.3f, middle.y + size * 0.7f},
-                          (tb_vec2){middle.x + size, middle.y - size * 0.7f}, thickness, color);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x - size, middle.y},
+                          TB_LITERAL(tb_vec2){middle.x - size * 0.3f, middle.y + size * 0.7f},
+                          thickness, color);
+        tb_gui_paint_line(
+            paint, TB_LITERAL(tb_vec2){middle.x - size * 0.3f, middle.y + size * 0.7f},
+            TB_LITERAL(tb_vec2){middle.x + size, middle.y - size * 0.7f}, thickness, color);
     }
     if (item->kind == TB_MENU_ITEM_RADIO && item->checked)
     {
         const float radius = size * 0.6f;
-        tb_gui_paint_fill(
-            paint,
-            (tb_canvas_rect){middle.x - radius, middle.y - radius, 2.0f * radius, 2.0f * radius},
-            radius, color);
+        tb_gui_paint_fill(paint,
+                          TB_LITERAL(tb_canvas_rect){middle.x - radius, middle.y - radius,
+                                                     2.0f * radius, 2.0f * radius},
+                          radius, color);
     }
     if (item->kind == TB_MENU_ITEM_CASCADE)
     {
         const float x = rect.x + rect.width - rect.height * 0.5f;
-        tb_gui_paint_line(paint, (tb_vec2){x - size * 0.4f, middle.y - size},
-                          (tb_vec2){x + size * 0.4f, middle.y}, thickness * 0.5f, color);
-        tb_gui_paint_line(paint, (tb_vec2){x + size * 0.4f, middle.y},
-                          (tb_vec2){x - size * 0.4f, middle.y + size}, thickness * 0.5f, color);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){x - size * 0.4f, middle.y - size},
+                          TB_LITERAL(tb_vec2){x + size * 0.4f, middle.y}, thickness * 0.5f, color);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){x + size * 0.4f, middle.y},
+                          TB_LITERAL(tb_vec2){x - size * 0.4f, middle.y + size}, thickness * 0.5f,
+                          color);
     }
 }
 
@@ -329,8 +333,8 @@ static void tb_gui_menu_draw_item(tb_widget widget, const tb_gui_menu *menu, tb_
     if (item->kind == TB_MENU_ITEM_SEPARATOR)
     {
         const float y = rect.y + rect.height * 0.5f;
-        tb_gui_paint_line(paint, (tb_vec2){rect.x + style->padding.left, y},
-                          (tb_vec2){rect.x + rect.width - style->padding.right, y},
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){rect.x + style->padding.left, y},
+                          TB_LITERAL(tb_vec2){rect.x + rect.width - style->padding.right, y},
                           style->border_width, tb_style_color(style, TB_GUI_MENU_SEPARATOR));
         return;
     }
@@ -340,8 +344,9 @@ static void tb_gui_menu_draw_item(tb_widget widget, const tb_gui_menu *menu, tb_
          * drawn inside the menu's edge, so that it stays within them. */
         const float inset = style->radius * 0.5f;
         tb_gui_paint_fill(paint,
-                          (tb_canvas_rect){rect.x + inset, rect.y,
-                                           fmaxf(rect.width - 2.0f * inset, 0.0f), rect.height},
+                          TB_LITERAL(tb_canvas_rect){rect.x + inset, rect.y,
+                                                     fmaxf(rect.width - 2.0f * inset, 0.0f),
+                                                     rect.height},
                           inset, tb_style_color(style, TB_GUI_MENU_SELECTION));
     }
     tb_gui_menu_draw_mark(paint, item, rect, color, tb_style_number(style, TB_GUI_MENU_MARK_WIDTH));
@@ -651,12 +656,12 @@ size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item)
             data->blocks, data->items, data->capacity, sizeof(*data->items));
     }
     tb_gui_menu_item *const added = &data->items[data->count];
-    *added = (tb_gui_menu_item){.kind = (int32_t)item->kind,
-                                .command = {item->command, item->user},
-                                .checked = item->checked,
-                                .group = item->group,
-                                .submenu = item->submenu,
-                                .disabled = item->disabled};
+    *added = TB_LITERAL(tb_gui_menu_item){.kind = (int32_t)item->kind,
+                                          .command = {item->command, item->user},
+                                          .checked = item->checked,
+                                          .group = item->group,
+                                          .submenu = item->submenu,
+                                          .disabled = item->disabled};
     tb_gui_menu_label_set(data->blocks, &added->label, item->label);
     tb_gui_string_set(data->blocks, &added->accelerator,
                       tb_text_from_cstr(item->accelerator != NULL ? item->accelerator : ""));
@@ -835,8 +840,8 @@ static tb_canvas_rect tb_gui_menubar_entry_rect(tb_widget widget, const tb_gui_m
     {
         left += tb_gui_menubar_entry_width(widget, &bar->entries[at]);
     }
-    return (tb_canvas_rect){left, rect.y, tb_gui_menubar_entry_width(widget, &bar->entries[index]),
-                            rect.height};
+    return TB_LITERAL(tb_canvas_rect){
+        left, rect.y, tb_gui_menubar_entry_width(widget, &bar->entries[index]), rect.height};
 }
 
 static size_t tb_gui_menubar_entry_at(tb_widget widget, const tb_gui_menubar *bar, tb_vec2 point)
@@ -891,7 +896,7 @@ static tb_vec2 tb_gui_menubar_measure(tb_widget widget, const void *data)
     {
         width += tb_gui_menubar_entry_width(widget, &bar->entries[index]);
     }
-    return (tb_vec2){width, tb_gui_menu_row_height(widget)};
+    return TB_LITERAL(tb_vec2){width, tb_gui_menu_row_height(widget)};
 }
 
 static void tb_gui_menubar_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -1365,7 +1370,7 @@ size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget menu)
             bar->blocks, bar->entries, bar->capacity, sizeof(*bar->entries));
     }
     tb_gui_menubar_entry *const entry = &bar->entries[bar->count];
-    *entry = (tb_gui_menubar_entry){.menu = menu};
+    *entry = TB_LITERAL(tb_gui_menubar_entry){.menu = menu};
     tb_gui_menu_label_set(bar->blocks, &entry->label, label);
     bar->count++;
     tb_gui_mark_widget_layout(menubar.gui, menubar.index);

@@ -91,7 +91,8 @@ static tb_rhi_result tb_image_restore(tb_renderer_upload_target target, tb_rende
                                       tb_rhi_error *error)
 {
     tb_image *const image = TB_LIST_ENTRY(source, tb_image, source);
-    return tb_image_upload(target.device, image, (tb_rhi_rect){0, 0, image->width, image->height},
+    return tb_image_upload(target.device, image,
+                           TB_LITERAL(tb_rhi_rect){0, 0, image->width, image->height},
                            image->pixels, true, error);
 }
 
@@ -125,8 +126,9 @@ tb_image *tb_image_create(tb_renderer *renderer, const tb_image_desc *desc, cons
     image->index = tb_rhi_texture_index(renderer->device, image->source.texture);
     image->sampler = tb_rhi_sampler_index(
         renderer->device, renderer->canvas_samplers[desc->filter == TB_IMAGE_NEAREST ? 1 : 0]);
-    if (tb_image_upload(renderer->device, image, (tb_rhi_rect){0, 0, desc->width, desc->height},
-                        pixels, true, &error) != TB_RHI_OK)
+    if (tb_image_upload(renderer->device, image,
+                        TB_LITERAL(tb_rhi_rect){0, 0, desc->width, desc->height}, pixels, true,
+                        &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for an image's pixels: %s", error.message);
     }
@@ -146,7 +148,7 @@ void tb_image_update(tb_renderer *renderer, tb_image *image, tb_rhi_rect region,
     TB_ASSERT(renderer != NULL && image != NULL && pixels != NULL);
     if (region.width == 0 || region.height == 0)
     {
-        region = (tb_rhi_rect){0, 0, image->width, image->height};
+        region = TB_LITERAL(tb_rhi_rect){0, 0, image->width, image->height};
     }
     TB_ASSERT_MSG(region.x >= 0 && region.y >= 0 && (uint32_t)region.x <= image->width &&
                       region.width <= image->width - (uint32_t)region.x &&
@@ -197,7 +199,8 @@ tb_canvas_view tb_canvas_view_logical(const tb_renderer *renderer)
 
     TB_ASSERT(renderer != NULL);
     tb_window_state_of(renderer->window, &state);
-    return (tb_canvas_view){.scale = state.content_scale > 0.0 ? (float)state.content_scale : 1.0f};
+    return TB_LITERAL(tb_canvas_view){
+        .scale = state.content_scale > 0.0 ? (float)state.content_scale : 1.0f};
 }
 
 static void tb_canvas_check_frame(const tb_renderer *renderer)
@@ -224,7 +227,7 @@ void tb_canvas_set_layer(tb_renderer *renderer, int32_t layer)
 static tb_canvas_shape tb_canvas_solid(const tb_renderer *renderer, tb_vec2 position, tb_vec2 size,
                                        tb_vec4 color)
 {
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
 
     shape.position = position;
     shape.size = size;
@@ -262,7 +265,7 @@ void tb_canvas_fill_rounded_rect(tb_renderer *renderer, tb_canvas_rect rect, flo
 void tb_canvas_stroke_rounded_rect(tb_renderer *renderer, tb_canvas_rect rect, float radius,
                                    float thickness, tb_vec4 color)
 {
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
 
     tb_canvas_check_frame(renderer);
     TB_ASSERT_MSG(radius >= 0.0f && thickness >= 0.0f, "a radius and a thickness of 0 or more");
@@ -270,8 +273,8 @@ void tb_canvas_stroke_rounded_rect(tb_renderer *renderer, tb_canvas_rect rect, f
     {
         return;
     }
-    shape = tb_canvas_solid(renderer, (tb_vec2){rect.x, rect.y}, (tb_vec2){rect.width, rect.height},
-                            color);
+    shape = tb_canvas_solid(renderer, TB_LITERAL(tb_vec2){rect.x, rect.y},
+                            TB_LITERAL(tb_vec2){rect.width, rect.height}, color);
     shape.radius = radius;
     shape.thickness = thickness;
     tb_canvas_add(renderer, &shape);
@@ -285,7 +288,7 @@ void tb_canvas_fill_circle(tb_renderer *renderer, tb_vec2 center, float radius, 
 void tb_canvas_stroke_circle(tb_renderer *renderer, tb_vec2 center, float radius, float thickness,
                              tb_vec4 color)
 {
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
 
     tb_canvas_check_frame(renderer);
     TB_ASSERT_MSG(thickness >= 0.0f, "a thickness of 0 or more");
@@ -293,8 +296,9 @@ void tb_canvas_stroke_circle(tb_renderer *renderer, tb_vec2 center, float radius
     {
         return;
     }
-    shape = tb_canvas_solid(renderer, center, (tb_vec2){radius * 2.0f, radius * 2.0f}, color);
-    shape.pivot = (tb_vec2){0.5f, 0.5f};
+    shape =
+        tb_canvas_solid(renderer, center, TB_LITERAL(tb_vec2){radius * 2.0f, radius * 2.0f}, color);
+    shape.pivot = TB_LITERAL(tb_vec2){0.5f, 0.5f};
     shape.radius = radius;
     shape.thickness = thickness;
     tb_canvas_add(renderer, &shape);
@@ -304,12 +308,13 @@ void tb_canvas_line(tb_renderer *renderer, tb_vec2 a, tb_vec2 b, float thickness
 {
     const float dx = b.x - a.x;
     const float dy = b.y - a.y;
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
 
     tb_canvas_check_frame(renderer);
     TB_ASSERT_MSG(thickness >= 0.0f, "a thickness of 0 or more");
-    shape = tb_canvas_solid(renderer, a, (tb_vec2){sqrtf(dx * dx + dy * dy), thickness}, color);
-    shape.pivot = (tb_vec2){0.0f, 0.5f};
+    shape = tb_canvas_solid(renderer, a, TB_LITERAL(tb_vec2){sqrtf(dx * dx + dy * dy), thickness},
+                            color);
+    shape.pivot = TB_LITERAL(tb_vec2){0.0f, 0.5f};
     shape.rotation = atan2f(dy, dx);
     tb_canvas_add(renderer, &shape);
 }
@@ -326,7 +331,7 @@ void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite
 {
     const tb_image *image = NULL;
     tb_rhi_rect source = {0};
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
 
     tb_canvas_check_frame(renderer);
     TB_ASSERT(sprite != NULL);
@@ -334,13 +339,13 @@ void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite
     source = sprite->source;
     if (source.width == 0 || source.height == 0)
     {
-        source = (tb_rhi_rect){0, 0, image->width, image->height};
+        source = TB_LITERAL(tb_rhi_rect){0, 0, image->width, image->height};
     }
     shape.position = sprite->position;
     shape.size = sprite->size;
     if (shape.size.x == 0.0f && shape.size.y == 0.0f)
     {
-        shape.size = (tb_vec2){(float)source.width, (float)source.height};
+        shape.size = TB_LITERAL(tb_vec2){(float)source.width, (float)source.height};
     }
     shape.pivot = sprite->pivot;
     shape.rotation = sprite->rotation;
@@ -357,7 +362,7 @@ void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite
 void tb_canvas_draw_nine_slice(tb_renderer *renderer, const tb_canvas_nine_slice *slice,
                                tb_canvas_rect rect, tb_vec4 tint)
 {
-    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
 
     tb_canvas_check_frame(renderer);
     TB_ASSERT(slice != NULL);
@@ -389,22 +394,22 @@ void tb_canvas_stats_of(const tb_renderer *renderer, tb_canvas_stats *stats)
 static void tb_canvas_pipeline_desc(tb_rhi_graphics_pipeline_desc *desc, tb_rhi_format format,
                                     const char *name)
 {
-    *desc = (tb_rhi_graphics_pipeline_desc){
+    *desc = TB_LITERAL(tb_rhi_graphics_pipeline_desc){
         .topology = TB_RHI_TOPOLOGY_TRIANGLES, .color_count = 1, .name = name};
     desc->colors[0] = format;
-    desc->blend[0] = (tb_rhi_blend){.enabled = true,
-                                    .color_source = TB_RHI_BLEND_ONE,
-                                    .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                    .color_op = TB_RHI_BLEND_ADD,
-                                    .alpha_source = TB_RHI_BLEND_ONE,
-                                    .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                    .alpha_op = TB_RHI_BLEND_ADD};
+    desc->blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                              .color_source = TB_RHI_BLEND_ONE,
+                                              .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                              .color_op = TB_RHI_BLEND_ADD,
+                                              .alpha_source = TB_RHI_BLEND_ONE,
+                                              .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                              .alpha_op = TB_RHI_BLEND_ADD};
 }
 
 tb_rhi_result tb_renderer_canvas_pipeline(tb_renderer *renderer, tb_rhi_format format,
                                           tb_rhi_pipeline *pipeline, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
 
     tb_canvas_pipeline_desc(&desc, format, "canvas");
     return tb_renderer_pipeline(renderer, "/Engine/Private/Canvas.hlsl", NULL, &desc, pipeline,
@@ -419,7 +424,7 @@ tb_rhi_result tb_renderer_canvas_create(tb_renderer *renderer, uint32_t glyph_at
                                         tb_rhi_error *error)
 {
     static const uint8_t white[4] = {UINT8_MAX, UINT8_MAX, UINT8_MAX, UINT8_MAX};
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     result = tb_rhi_sampler_create(
@@ -551,8 +556,8 @@ void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recor
     size_t fit = 0;
     uint64_t offset = 0;
 
-    renderer->canvas_stats = (tb_canvas_stats){0};
-    *recording = (tb_canvas_recording){0};
+    renderer->canvas_stats = TB_LITERAL(tb_canvas_stats){0};
+    *recording = TB_LITERAL(tb_canvas_recording) TB_ZERO;
     if (count == 0)
     {
         return;
@@ -577,13 +582,13 @@ void tb_renderer_canvas_upload(tb_renderer *renderer, tb_canvas_recording *recor
     /* The viewport target's quads come first, then the frame's. */
     const size_t first =
         counts[TB_CANVAS_TARGET_VIEWPORT] < fit ? counts[TB_CANVAS_TARGET_VIEWPORT] : fit;
-    recording->targets[TB_CANVAS_TARGET_VIEWPORT] = (tb_canvas_draw){
+    recording->targets[TB_CANVAS_TARGET_VIEWPORT] = TB_LITERAL(tb_canvas_draw){
         .renderer = renderer, .offset = offset, .count = (uint32_t)first, .quads = quads};
     recording->targets[TB_CANVAS_TARGET_FRAME] =
-        (tb_canvas_draw){.renderer = renderer,
-                         .offset = offset + first * sizeof(*quads),
-                         .count = (uint32_t)(fit - first),
-                         .quads = quads + first};
+        TB_LITERAL(tb_canvas_draw){.renderer = renderer,
+                                   .offset = offset + first * sizeof(*quads),
+                                   .count = (uint32_t)(fit - first),
+                                   .quads = quads + first};
     /* Glyphs the atlas could not hold are drawn with no color: not drawn. */
     renderer->canvas_stats.glyphs = renderer->glyph_count - renderer->glyphs_hidden;
     renderer->canvas_stats.quads =
@@ -606,7 +611,7 @@ void tb_renderer_canvas_record(tb_renderer *renderer, tb_canvas_recording *recor
     draw->height = height;
     renderer->canvas_stats.draws += tb_canvas_count_runs(draw->quads, draw->count);
     pass.name = target == TB_CANVAS_TARGET_VIEWPORT ? "canvas in the viewport" : "canvas";
-    pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_KEEP};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -625,7 +630,8 @@ void tb_renderer_canvas_record_opacity(tb_renderer *renderer, tb_canvas_recordin
     }
     draw->width = width;
     draw->height = height;
-    pass.colors[0] = (tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_KEEP};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = opacity, .load = TB_RHI_LOAD_KEEP};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }

@@ -16,7 +16,9 @@
  * A rename is two events with one cookie, the name that left and the name
  * that came, which inotify queues one after the other. They are paired when
  * one read hands over both. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "../shared/watch.h"
 
 #include "badger/assert.h"

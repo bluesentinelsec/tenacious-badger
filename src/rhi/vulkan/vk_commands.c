@@ -216,44 +216,50 @@ static tb_vk_scope tb_vk_scope_of(tb_rhi_state state)
     switch (state)
     {
     case TB_RHI_STATE_VERTEX_INDEX:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT |
-                                 VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
-                             VK_ACCESS_2_INDEX_READ_BIT | VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){
+            VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT | VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
+            VK_ACCESS_2_INDEX_READ_BIT | VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT};
     case TB_RHI_STATE_CONSTANT:
-        return (tb_vk_scope){shaders, VK_ACCESS_2_UNIFORM_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){shaders, VK_ACCESS_2_UNIFORM_READ_BIT};
     case TB_RHI_STATE_SHADER_READ:
-        return (tb_vk_scope){shaders, VK_ACCESS_2_SHADER_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){shaders, VK_ACCESS_2_SHADER_READ_BIT};
     case TB_RHI_STATE_STORAGE:
-        return (tb_vk_scope){shaders, VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT};
+        return TB_LITERAL(tb_vk_scope){shaders,
+                                       VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT};
     case TB_RHI_STATE_RENDER_TARGET:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                             VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
-                                 VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                       VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                                           VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
     case TB_RHI_STATE_DEPTH_WRITE:
-        return (tb_vk_scope){tests, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
-                                        VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT};
+        return TB_LITERAL(tb_vk_scope){tests, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                                                  VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT};
     case TB_RHI_STATE_DEPTH_READ:
-        return (tb_vk_scope){tests | shaders, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
-                                                  VK_ACCESS_2_SHADER_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){tests | shaders,
+                                       VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                                           VK_ACCESS_2_SHADER_READ_BIT};
     case TB_RHI_STATE_COPY_SOURCE:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                                       VK_ACCESS_2_TRANSFER_READ_BIT};
     case TB_RHI_STATE_COPY_DEST:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                                       VK_ACCESS_2_TRANSFER_WRITE_BIT};
     case TB_RHI_STATE_INDIRECT:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
-                             VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
+                                       VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT};
     case TB_RHI_STATE_PRESENT:
         /* A swap chain's images are copied from when it presents. */
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                                       VK_ACCESS_2_TRANSFER_READ_BIT};
     case TB_RHI_STATE_GEOMETRY:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT |
-                                 VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | shaders,
-                             VK_ACCESS_2_INDEX_READ_BIT | VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT |
-                                 VK_ACCESS_2_SHADER_READ_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT |
+                                           VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | shaders,
+                                       VK_ACCESS_2_INDEX_READ_BIT |
+                                           VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT |
+                                           VK_ACCESS_2_SHADER_READ_BIT};
     case TB_RHI_STATE_COMMON:
     default:
-        return (tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-                             VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
+        return TB_LITERAL(tb_vk_scope){VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                       VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
     }
 }
 
@@ -325,7 +331,7 @@ void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
 {
     vk_list *const list = (vk_list *)object;
     vk_device *const device = list->device;
-    VkRenderingAttachmentInfo colors[TB_RHI_COLOR_TARGETS] = {0};
+    VkRenderingAttachmentInfo colors[TB_RHI_COLOR_TARGETS] = TB_ZERO;
     for (uint32_t i = 0; i < pass->color_count; i++)
     {
         vk_texture *const texture = (vk_texture *)pass->color_textures[i].object;
@@ -354,7 +360,7 @@ void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
         depth_texture != NULL && (depth_texture->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
     VkRenderingInfo info = {0};
     info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    info.renderArea.extent = (VkExtent2D){pass->width, pass->height};
+    info.renderArea.extent = TB_LITERAL(VkExtent2D){pass->width, pass->height};
     info.layerCount = 1;
     info.colorAttachmentCount = pass->color_count;
     info.pColorAttachments = colors;
@@ -362,7 +368,7 @@ void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
     info.pStencilAttachment = stencil ? &depth : NULL;
     device->api.vkCmdBeginRendering(list->buffer, &info);
     tb_vk_cmd_viewport(list, 0.0f, 0.0f, (float)pass->width, (float)pass->height, 0.0f, 1.0f);
-    tb_vk_cmd_scissor(list, (tb_rhi_rect){0, 0, pass->width, pass->height});
+    tb_vk_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){0, 0, pass->width, pass->height});
 }
 
 void tb_vk_cmd_end_pass(void *object)
@@ -464,13 +470,13 @@ static void tb_vk_bind_constants(vk_list *list)
         return;
     }
     /* coverage-on */
-    VkDescriptorBufferInfo buffers[TB_RHI_CONSTANT_BUFFER_SLOTS] = {0};
-    VkWriteDescriptorSet writes[TB_RHI_CONSTANT_BUFFER_SLOTS] = {0};
+    VkDescriptorBufferInfo buffers[TB_RHI_CONSTANT_BUFFER_SLOTS] = TB_ZERO;
+    VkWriteDescriptorSet writes[TB_RHI_CONSTANT_BUFFER_SLOTS] = TB_ZERO;
     for (uint32_t slot = 0; slot < TB_RHI_CONSTANT_BUFFER_SLOTS; slot++)
     {
-        buffers[slot] =
-            (VkDescriptorBufferInfo){list->constant_buffers[slot], list->constant_offsets[slot],
-                                     list->constant_ranges[slot]};
+        buffers[slot] = TB_LITERAL(VkDescriptorBufferInfo){list->constant_buffers[slot],
+                                                           list->constant_offsets[slot],
+                                                           list->constant_ranges[slot]};
         writes[slot].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[slot].dstSet = set;
         writes[slot].dstBinding = slot;
@@ -562,8 +568,8 @@ static VkBufferImageCopy tb_vk_copy_region(const tb_rhi_texture_copy_ref *copy)
     region.imageSubresource.mipLevel = copy->mip;
     region.imageSubresource.baseArrayLayer = copy->layer;
     region.imageSubresource.layerCount = 1;
-    region.imageOffset = (VkOffset3D){copy->region.x, copy->region.y, 0};
-    region.imageExtent = (VkExtent3D){copy->region.width, copy->region.height, 1};
+    region.imageOffset = TB_LITERAL(VkOffset3D){copy->region.x, copy->region.y, 0};
+    region.imageExtent = TB_LITERAL(VkExtent3D){copy->region.width, copy->region.height, 1};
     return region;
 }
 

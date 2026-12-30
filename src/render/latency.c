@@ -44,7 +44,7 @@ bool tb_renderer_latency_reducer_available(const tb_renderer *renderer, tb_laten
     tb_latency_error *const why = error != NULL ? error : &ignored;
 
     TB_ASSERT(renderer != NULL);
-    *why = (tb_latency_error){0};
+    *why = TB_LITERAL(tb_latency_error){0};
     if (renderer->latency.reducer_count == 0)
     {
         (void)tb_fmt_buffer(why->message, sizeof(why->message), "there is no latency reducer");
@@ -53,7 +53,7 @@ bool tb_renderer_latency_reducer_available(const tb_renderer *renderer, tb_laten
     {
         if (renderer->latency.reducers[index]->available(renderer->device, why))
         {
-            *why = (tb_latency_error){0};
+            *why = TB_LITERAL(tb_latency_error){0};
             return true;
         }
     }
@@ -78,10 +78,10 @@ void tb_renderer_latency_status_of(const tb_renderer *renderer, tb_renderer_late
     TB_ASSERT(renderer != NULL && status != NULL);
     const tb_renderer_latency *const latency = &renderer->latency;
 
-    *status = (tb_renderer_latency_status){.running = latency->reducer,
-                                           .why_not = latency->why_not,
-                                           .mode = latency->mode,
-                                           .last = latency->last};
+    *status = TB_LITERAL(tb_renderer_latency_status){.running = latency->reducer,
+                                                     .why_not = latency->why_not,
+                                                     .mode = latency->mode,
+                                                     .last = latency->last};
     if (latency->reducer != NULL && !latency->reducer->report(latency->state, &status->last))
     {
         status->last = latency->last;
@@ -100,7 +100,7 @@ void tb_renderer_latency_stop(tb_renderer *renderer)
     latency->state = NULL;
     latency->sought = false;
     latency->submission = 0;
-    latency->pacer = (tb_frame_pacer){0};
+    latency->pacer = TB_LITERAL(tb_frame_pacer){0};
 }
 
 /* Start the first reducer that runs here, or none, once for each device. */
@@ -113,7 +113,7 @@ static void tb_latency_seek(tb_renderer *renderer)
         return;
     }
     latency->sought = true;
-    latency->why_not = (tb_latency_error){0};
+    latency->why_not = TB_LITERAL(tb_latency_error){0};
     for (size_t index = 0; index < latency->reducer_count; index++)
     {
         const tb_latency_reducer *const reducer = latency->reducers[index];
@@ -123,7 +123,7 @@ static void tb_latency_seek(tb_renderer *renderer)
             reducer->create(renderer->device, renderer->log, &latency->state, &why))
         {
             latency->reducer = reducer;
-            latency->why_not = (tb_latency_error){0};
+            latency->why_not = TB_LITERAL(tb_latency_error){0};
             return;
         }
         latency->state = NULL;
@@ -158,7 +158,7 @@ static void tb_latency_apply_mode(tb_renderer *renderer)
         return;
     }
     latency->mode = asked;
-    latency->pacer = (tb_frame_pacer){0};
+    latency->pacer = TB_LITERAL(tb_frame_pacer){0};
     if (latency->reducer != NULL)
     {
         latency->reducer->set_mode(latency->state, latency->mode);
@@ -264,7 +264,7 @@ void tb_renderer_latency_submitted(tb_renderer *renderer, uint64_t submission)
 
     latency->begun = false;
     latency->submission = submission;
-    latency->last = (tb_latency_report){
+    latency->last = TB_LITERAL(tb_latency_report){
         .frame = latency->frame,
         .submit_seconds = (double)(now - latency->began) / TB_LATENCY_NANOSECONDS,
         .gpu_seconds = gpu,

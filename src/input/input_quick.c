@@ -58,7 +58,7 @@ static bool tb_input_quick_is_mapped(const tb_input *input, tb_input_context con
 
     for (size_t mapping = 0; mapping < count; mapping++)
     {
-        tb_input_mapping_info info = {0};
+        tb_input_mapping_info info = TB_ZERO;
 
         tb_input_context_mapping_at(input, context, mapping, &info);
         if (info.action.id == action.id && info.key == key)
@@ -89,15 +89,16 @@ static void tb_input_quick_map(tb_input *input, tb_input_context context, tb_inp
         }
         if (analog)
         {
-            modifiers[modifier_count] = (tb_input_modifier){.type = TB_INPUT_MODIFIER_DEAD_ZONE,
-                                                            .dead_zone = TB_INPUT_DEAD_ZONE_AXIAL,
-                                                            .lower = TB_INPUT_QUICK_DEAD_ZONE};
+            modifiers[modifier_count] =
+                TB_LITERAL(tb_input_modifier){.type = TB_INPUT_MODIFIER_DEAD_ZONE,
+                                              .dead_zone = TB_INPUT_DEAD_ZONE_AXIAL,
+                                              .lower = TB_INPUT_QUICK_DEAD_ZONE};
             modifier_count++;
         }
         if (negate)
         {
-            modifiers[modifier_count] =
-                (tb_input_modifier){.type = TB_INPUT_MODIFIER_NEGATE, .axes = TB_INPUT_AXIS_X};
+            modifiers[modifier_count] = TB_LITERAL(tb_input_modifier){
+                .type = TB_INPUT_MODIFIER_NEGATE, .axes = TB_INPUT_AXIS_X};
             modifier_count++;
         }
         const tb_input_mapping_desc desc = {.action = action,
@@ -147,7 +148,7 @@ static void tb_input_quick_status(tb_input *input, size_t player, const char *na
 
 bool tb_input_pressed(tb_input *input, size_t player, const char *name)
 {
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
 
     tb_input_quick_status(input, player, name, &status);
     return (status.events & TB_INPUT_EVENT_STARTED) != 0;
@@ -155,7 +156,7 @@ bool tb_input_pressed(tb_input *input, size_t player, const char *name)
 
 bool tb_input_down(tb_input *input, size_t player, const char *name)
 {
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
 
     tb_input_quick_status(input, player, name, &status);
     return status.state == TB_INPUT_STATE_TRIGGERED;
@@ -163,7 +164,7 @@ bool tb_input_down(tb_input *input, size_t player, const char *name)
 
 bool tb_input_released(tb_input *input, size_t player, const char *name)
 {
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
 
     tb_input_quick_status(input, player, name, &status);
     return (status.events & (TB_INPUT_EVENT_COMPLETED | TB_INPUT_EVENT_CANCELED)) != 0;
@@ -171,7 +172,7 @@ bool tb_input_released(tb_input *input, size_t player, const char *name)
 
 tb_input_value tb_input_value_of(tb_input *input, size_t player, const char *name)
 {
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
 
     tb_input_quick_status(input, player, name, &status);
     return status.value;

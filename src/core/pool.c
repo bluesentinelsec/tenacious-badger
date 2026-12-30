@@ -148,7 +148,7 @@ static bool tb_pool_lay_out(tb_pool *pool, size_t requested_per_block)
 
 tb_pool *tb_pool_create(const tb_pool_options *options)
 {
-    tb_pool layout = {0};
+    tb_pool layout = TB_ZERO;
     tb_pool *pool = NULL;
 
     TB_ASSERT(options != NULL);

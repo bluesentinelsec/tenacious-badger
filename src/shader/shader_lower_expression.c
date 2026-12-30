@@ -980,7 +980,7 @@ static uint32_t lower_step(tb_shader_lowerer *lowerer, tb_shader_node *node)
     const tb_shader_form_type *const shape = form_type(lowerer, type);
     const uint32_t scalar = tb_shader_form_scalar(lowerer->form, shape->scalar);
     const tb_shader_constant one_value = tb_shader_constant_convert(
-        (tb_shader_constant){false, 1, 0.0}, TB_SHADER_SCALAR_INT, shape->scalar);
+        TB_LITERAL(tb_shader_constant){false, 1, 0.0}, TB_SHADER_SCALAR_INT, shape->scalar);
     uint32_t one = literal(lowerer, scalar, one_value);
     if (shape->kind != TB_SHADER_FORM_SCALAR)
     {

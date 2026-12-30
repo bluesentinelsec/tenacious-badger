@@ -199,13 +199,13 @@ static void tb_audio_fill_report(const tb_audio *audio, tb_audio_device_result d
     {
         return;
     }
-    *report = (tb_audio_report){.output = audio->output,
-                                .format = audio->format,
-                                .voice_limit = audio->voice_limit,
-                                .device_result = device_result};
+    *report = TB_LITERAL(tb_audio_report){.output = audio->output,
+                                          .format = audio->format,
+                                          .voice_limit = audio->voice_limit,
+                                          .device_result = device_result};
     if (audio->device != NULL)
     {
-        tb_audio_system_info info = {0};
+        tb_audio_system_info info = TB_ZERO;
         tb_audio_system_get_info(audio->system, &info);
         memcpy(report->backend, info.backend, sizeof(report->backend));
     }
@@ -219,7 +219,8 @@ static void tb_audio_fill_report(const tb_audio *audio, tb_audio_device_result d
 tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
                               tb_audio_report *report)
 {
-    const tb_audio_options chosen = options != NULL ? *options : (tb_audio_options){0};
+    const tb_audio_options chosen =
+        options != NULL ? *options : TB_LITERAL(tb_audio_options) TB_ZERO;
     tb_audio_device_error device_error = TB_AUDIO_DEVICE_ERROR_INIT;
     tb_audio_device_result device_result = TB_AUDIO_DEVICE_OK;
 
@@ -227,7 +228,7 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
     *audio = NULL;
     if (report != NULL)
     {
-        *report = (tb_audio_report)TB_ZERO;
+        *report = TB_LITERAL(tb_audio_report) TB_ZERO;
     }
     if (!tb_audio_options_valid(&chosen))
     {
@@ -508,11 +509,11 @@ tb_audio_result tb_audio_load_sound(tb_audio *audio, const char *path, tb_audio_
     }
     audio->use_counter++;
     audio->sounds[audio->sound_count] =
-        (tb_audio_sound){.path = tb_blocks_copy_string(&audio->blocks, path),
-                         .hash = tb_audio_hash(path),
-                         .clip = clip,
-                         .bytes = bytes,
-                         .used = audio->use_counter};
+        TB_LITERAL(tb_audio_sound){.path = tb_blocks_copy_string(&audio->blocks, path),
+                                   .hash = tb_audio_hash(path),
+                                   .clip = clip,
+                                   .bytes = bytes,
+                                   .used = audio->use_counter};
     *loaded = &audio->sounds[audio->sound_count];
     audio->sound_count++;
     audio->cached_bytes += bytes;
@@ -595,13 +596,13 @@ tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
                               const tb_audio_play_options *options, tb_mixer_voice *voice)
 {
     const tb_audio_play_options chosen =
-        options != NULL ? *options : (tb_audio_play_options)TB_AUDIO_PLAY_INIT;
+        options != NULL ? *options : TB_LITERAL(tb_audio_play_options) TB_AUDIO_PLAY_INIT;
     tb_audio_sound *sound = NULL;
 
     TB_ASSERT(audio != NULL);
     if (voice != NULL)
     {
-        *voice = (tb_mixer_voice){0};
+        *voice = TB_LITERAL(tb_mixer_voice){0};
     }
     if (!tb_audio_path_valid(path) || !tb_audio_play_options_valid(&chosen))
     {
@@ -620,7 +621,7 @@ tb_audio_result tb_audio_play(tb_audio *audio, const char *path,
                                      .loop = chosen.loop};
     /* A fade in is a crossfade from no voice. */
     const tb_mixer_voice started =
-        tb_mixer_crossfade(audio->mixer, (tb_mixer_voice){0}, sound->clip, &desc,
+        tb_mixer_crossfade(audio->mixer, TB_LITERAL(tb_mixer_voice){0}, sound->clip, &desc,
                            tb_audio_frames_of(audio, chosen.fade_in_seconds));
     tb_audio_settle_sound(audio, sound);
     if (started.serial == 0)
@@ -753,11 +754,11 @@ void tb_audio_get_status(const tb_audio *audio, tb_audio_status *status)
 {
     TB_ASSERT(audio != NULL);
     TB_ASSERT(status != NULL);
-    *status = (tb_audio_status){.output = audio->output,
-                                .device_lost = audio->device_lost,
-                                .paused = audio->paused,
-                                .cached_sounds = audio->cached_count,
-                                .cached_bytes = audio->cached_bytes,
-                                .music_path = ""};
+    *status = TB_LITERAL(tb_audio_status){.output = audio->output,
+                                          .device_lost = audio->device_lost,
+                                          .paused = audio->paused,
+                                          .cached_sounds = audio->cached_count,
+                                          .cached_bytes = audio->cached_bytes,
+                                          .music_path = ""};
     tb_audio_music_status(audio, status);
 }

@@ -627,7 +627,7 @@ tb_log_handler *tb_log_handler_create(tb_log_handler_write *write,
 tb_log_result tb_log_handler_open_file(const char *path, const tb_log_file_options *options,
                                        tb_log_handler **handler)
 {
-    tb_log_file file = {0};
+    tb_log_file file = TB_ZERO;
     tb_log_result result = TB_LOG_OK;
     TB_ASSERT(path != NULL && handler != NULL);
     *handler = NULL;
@@ -1600,7 +1600,7 @@ static tb_log_result tb_log_deliver_with_fields(tb_log *log, tb_log_record *reco
                                                 const tb_log_field *fields, size_t count,
                                                 size_t carried)
 {
-    tb_log_field local[TB_LOG_FIELDS_LOCAL] = {0};
+    tb_log_field local[TB_LOG_FIELDS_LOCAL] = TB_ZERO;
     tb_log_field *heap = NULL;
     tb_log_field *all = local;
     const size_t total = carried + count;

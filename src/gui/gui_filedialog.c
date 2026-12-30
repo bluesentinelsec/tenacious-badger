@@ -76,7 +76,7 @@ static void tb_gui_file_dialog_destroy(tb_widget widget, void *data)
     }
     tb_blocks_free(&widget.gui->blocks, dialog->extension);
     tb_blocks_free(&widget.gui->blocks, dialog->pending);
-    *dialog = (tb_gui_chooser){0};
+    *dialog = TB_LITERAL(tb_gui_chooser) TB_ZERO;
 }
 
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
@@ -160,10 +160,10 @@ static void tb_gui_file_dialog_on_replace(tb_message_result result, void *user)
 /* Whether a path's last part has an extension. */
 static bool tb_gui_file_dialog_has_extension(const char *path)
 {
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
 
-    return tb_path_parse(tb_fs_native_style(), (tb_path_view){path, tb_str_length(path)}, &parts) ==
-               TB_PATH_OK &&
+    return tb_path_parse(tb_fs_native_style(), TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                         &parts) == TB_PATH_OK &&
            parts.extension.length > 0;
 }
 
@@ -183,7 +183,8 @@ static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
         (void)tb_fmt_buffer(whole, length + 1, "%s%s", path, dialog->extension);
         target = whole;
     }
-    const tb_fs_result found = tb_fs_query((tb_path_view){target, tb_str_length(target)}, &info);
+    const tb_fs_result found =
+        tb_fs_query(TB_LITERAL(tb_path_view){target, tb_str_length(target)}, &info);
     if (found == TB_FS_OK && info.kind == TB_FS_DIRECTORY)
     {
         (void)tb_file_browser_set_directory(dialog->browser, target);
@@ -253,7 +254,7 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
     directory[shown.length] = '\0';
     if (typed == NULL)
     {
-        tb_file_entry entry = {0};
+        tb_file_entry entry = TB_ZERO;
         const size_t chosen = tb_gui_file_dialog_chosen(dialog);
         if (dialog->mode == TB_FILE_DIALOG_FOLDER)
         {
@@ -275,7 +276,7 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
         tb_gui_file_dialog_say(dialog, "That is not a name a file can have.");
         goto done;
     }
-    found = tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info);
+    found = tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info);
     if (dialog->mode == TB_FILE_DIALOG_FOLDER)
     {
         if (found == TB_FS_OK && info.kind == TB_FS_DIRECTORY)
@@ -364,7 +365,7 @@ static void tb_gui_file_dialog_on_name_key(const tb_gui_event *event, void *user
 static void tb_gui_file_dialog_on_select(const tb_gui_event *event, void *user)
 {
     const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
-    tb_file_entry entry = {0};
+    tb_file_entry entry = TB_ZERO;
 
     (void)event;
     if (!tb_file_browser_entry(dialog->browser, tb_gui_file_dialog_chosen(dialog), &entry) ||
@@ -595,7 +596,8 @@ static const char *tb_gui_file_dialog_title(const tb_file_dialog_desc *desc)
 
 tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc)
 {
-    const tb_file_dialog_desc chosen = desc != NULL ? *desc : (tb_file_dialog_desc)TB_ZERO;
+    const tb_file_dialog_desc chosen =
+        desc != NULL ? *desc : TB_LITERAL(tb_file_dialog_desc) TB_ZERO;
     const tb_widget root = tb_gui_root(gui);
     size_t columns = 0;
     size_t rows = 0;

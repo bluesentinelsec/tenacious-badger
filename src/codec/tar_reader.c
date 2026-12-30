@@ -173,7 +173,7 @@ static void tb_tar_text_set(tb_tar_reader *reader, tb_tar_text *text, const void
 static void tb_tar_text_free(tb_tar_reader *reader, tb_tar_text *text)
 {
     tb_allocator_free(&reader->allocator, text->bytes, text->capacity, 1);
-    *text = (tb_tar_text){0};
+    *text = TB_LITERAL(tb_tar_text){0};
 }
 
 /* -------------------------------------------------------------------------
@@ -776,7 +776,7 @@ tb_tar_result tb_tar_reader_next(tb_tar_reader *reader, tb_tar_entry *entry)
     tb_tar_result result = TB_TAR_OK;
     TB_ASSERT(reader != NULL);
     TB_ASSERT(entry != NULL);
-    *entry = (tb_tar_entry){0};
+    *entry = TB_LITERAL(tb_tar_entry){0};
     if (reader->state == TB_TAR_READER_DONE)
     {
         return reader->outcome;
@@ -801,7 +801,7 @@ tb_tar_result tb_tar_reader_next(tb_tar_reader *reader, tb_tar_entry *entry)
     result = tb_tar_next_header(reader, entry);
     if (result != TB_TAR_OK)
     {
-        *entry = (tb_tar_entry){0};
+        *entry = TB_LITERAL(tb_tar_entry){0};
         return tb_tar_fail(reader, result);
     }
     return TB_TAR_OK;

@@ -72,9 +72,9 @@ enum
 };
 
 static const tb_style_element tb_gui_iconview_elements[TB_GUI_ICON_ELEMENTS] = {
-    [TB_GUI_ICON_SELECTION] = {"selection", TB_STYLE_COLOR},
-    [TB_GUI_ICON_HOT] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_ICON_ACTIVE] = {"active_color", TB_STYLE_COLOR},
+    TB_ENTRY(TB_GUI_ICON_SELECTION, {"selection", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_ICON_HOT, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_ICON_ACTIVE, {"active_color", TB_STYLE_COLOR}),
     TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_ICON_ACTIVE + 1)};
 
 static const tb_widget_style_desc tb_gui_iconview_style = {.name = "Iconview",
@@ -89,8 +89,8 @@ static const tb_widget_style_desc tb_gui_iconview_style = {.name = "Iconview",
 
 static tb_vec2 tb_gui_iconview_cell(const tb_gui_iconview *grid)
 {
-    return (tb_vec2){grid->cell_width > 0.0f ? grid->cell_width : TB_GUI_ICON_CELL,
-                     grid->cell_height > 0.0f ? grid->cell_height : TB_GUI_ICON_CELL};
+    return TB_LITERAL(tb_vec2){grid->cell_width > 0.0f ? grid->cell_width : TB_GUI_ICON_CELL,
+                               grid->cell_height > 0.0f ? grid->cell_height : TB_GUI_ICON_CELL};
 }
 
 static size_t tb_gui_iconview_lines(const tb_gui_iconview *grid)
@@ -101,12 +101,12 @@ static size_t tb_gui_iconview_lines(const tb_gui_iconview *grid)
 
 static tb_gui_bar tb_gui_iconview_bar(const tb_gui_iconview *grid)
 {
-    return (tb_gui_bar){.track = grid->track,
-                        .vertical = true,
-                        .offset = grid->offset,
-                        .view = grid->view.height,
-                        .content =
-                            (float)tb_gui_iconview_lines(grid) * tb_gui_iconview_cell(grid).y};
+    return TB_LITERAL(tb_gui_bar){.track = grid->track,
+                                  .vertical = true,
+                                  .offset = grid->offset,
+                                  .view = grid->view.height,
+                                  .content = (float)tb_gui_iconview_lines(grid) *
+                                             tb_gui_iconview_cell(grid).y};
 }
 
 static void tb_gui_iconview_scroll(tb_gui_iconview *grid, float offset)
@@ -120,9 +120,9 @@ static tb_canvas_rect tb_gui_iconview_rect(const tb_gui_iconview *grid, size_t i
     const tb_vec2 cell = tb_gui_iconview_cell(grid);
     const size_t across = grid->columns > 0 ? grid->columns : 1u;
 
-    return (tb_canvas_rect){grid->view.x + (float)(index % across) * cell.x,
-                            grid->view.y + (float)(index / across) * cell.y - grid->offset, cell.x,
-                            cell.y};
+    return TB_LITERAL(tb_canvas_rect){
+        grid->view.x + (float)(index % across) * cell.x,
+        grid->view.y + (float)(index / across) * cell.y - grid->offset, cell.x, cell.y};
 }
 
 static size_t tb_gui_iconview_at(const tb_gui_iconview *grid, tb_vec2 point)
@@ -166,7 +166,7 @@ bool tb_iconview_set_source(tb_widget iconview, const tb_iconview_source *source
     {
         return false;
     }
-    grid->source = source != NULL ? *source : (tb_iconview_source){0};
+    grid->source = source != NULL ? *source : TB_LITERAL(tb_iconview_source){0};
     tb_gui_selection_clear(&grid->selection);
     grid->selection.active = SIZE_MAX;
     grid->selection.anchor = SIZE_MAX;
@@ -307,7 +307,7 @@ tb_canvas_rect tb_iconview_item_rect(tb_widget iconview, size_t index)
 
     if (grid == NULL || index >= grid->count)
     {
-        return (tb_canvas_rect){0};
+        return TB_LITERAL(tb_canvas_rect){0};
     }
     return tb_gui_iconview_rect(grid, index);
 }
@@ -342,7 +342,8 @@ static tb_vec2 tb_gui_iconview_measure(tb_widget widget, const void *data)
     const float width = grid->width > 0.0f ? grid->width : cell.x * TB_GUI_ICON_ACROSS;
     const float height = grid->height > 0.0f ? grid->height : cell.y * TB_GUI_ICON_DOWN;
 
-    return (tb_vec2){width + tb_gui_bar_width(widget) + 2.0f * border, height + 2.0f * border};
+    return TB_LITERAL(tb_vec2){width + tb_gui_bar_width(widget) + 2.0f * border,
+                               height + 2.0f * border};
 }
 
 static void tb_gui_iconview_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
@@ -363,7 +364,8 @@ static void tb_gui_iconview_arrange(tb_widget widget, void *data, tb_canvas_rect
         grid->view.width = fmaxf(inner.width - bar_width, 0.0f);
         grid->columns = (size_t)fmaxf(floorf(grid->view.width / cell.x + TB_GUI_ICON_SLACK), 1.0f);
     }
-    grid->track = (tb_canvas_rect){inner.x + grid->view.width, inner.y, bar_width, inner.height};
+    grid->track =
+        TB_LITERAL(tb_canvas_rect){inner.x + grid->view.width, inner.y, bar_width, inner.height};
     tb_gui_iconview_scroll(grid, grid->offset);
 }
 
@@ -410,8 +412,8 @@ static void tb_gui_iconview_draw_cell(tb_widget widget, const tb_gui_iconview *g
             (void)grid->source.tint(grid->source.user, index, &tint);
         }
         tb_gui_paint_image(&cut, image,
-                           tb_gui_fit_rect((tb_vec2){(float)width, (float)height}, picture,
-                                           TB_IMAGE_FIT_CONTAIN, TB_GUI_ANCHOR_CENTER),
+                           tb_gui_fit_rect(TB_LITERAL(tb_vec2){(float)width, (float)height},
+                                           picture, TB_IMAGE_FIT_CONTAIN, TB_GUI_ANCHOR_CENTER),
                            tint);
     }
     if (grid->source.label != NULL)
@@ -421,7 +423,7 @@ static void tb_gui_iconview_draw_cell(tb_widget widget, const tb_gui_iconview *g
             .anchor = TB_GUI_ANCHOR_CENTER};
         tb_gui_paint_text(
             &cut, &block,
-            (tb_canvas_rect){inner.x, inner.y + inner.height - line, inner.width, line},
+            TB_LITERAL(tb_canvas_rect){inner.x, inner.y + inner.height - line, inner.width, line},
             style->text_color);
     }
 }
@@ -858,7 +860,7 @@ const tb_widget_class *tb_iconview_class(void)
 
 tb_widget tb_iconview(tb_widget parent, const tb_iconview_desc *desc)
 {
-    const tb_iconview_desc chosen = desc != NULL ? *desc : (tb_iconview_desc){0};
+    const tb_iconview_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_iconview_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_iconview_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.selectmode),
                                    tb_gui_float(chosen.cell_width),

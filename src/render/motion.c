@@ -146,6 +146,6 @@ void tb_renderer_motion_destroy(tb_renderer *renderer)
     {
         tb_free(renderer->motion[index].draws);
         tb_free(renderer->motion[index].slots);
-        renderer->motion[index] = (tb_motion_frame){0};
+        renderer->motion[index] = TB_LITERAL(tb_motion_frame){0};
     }
 }

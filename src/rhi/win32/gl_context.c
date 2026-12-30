@@ -130,7 +130,7 @@ static void close_surface(wgl_surface *surface)
     {
         (void)DestroyWindow(surface->window);
     }
-    *surface = (wgl_surface){0};
+    *surface = TB_LITERAL(wgl_surface){0};
 }
 
 static bool open_surface(tb_gl_context *ctx, HWND parent, POINT origin, wgl_surface *surface)
@@ -172,7 +172,7 @@ static tb_library_function extension(tb_gl_context *ctx, const char *name)
 
 static tb_gl_current current(tb_gl_context *ctx)
 {
-    return (tb_gl_current){.context = ctx->current(), .display = ctx->current_dc()};
+    return TB_LITERAL(tb_gl_current){.context = ctx->current(), .display = ctx->current_dc()};
 }
 
 tb_rhi_result tb_gl_context_leave(tb_gl_context *ctx, const tb_gl_current *saved,
@@ -363,7 +363,7 @@ tb_rhi_result tb_gl_context_attach(tb_gl_context *ctx, tb_window *window, tb_rhi
     tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     if (ctx->drawable.window || native.backend != TB_WINDOW_BACKEND_WIN32 || !native.window ||
-        !open_surface(ctx, (HWND)native.window, (POINT){0}, &ctx->drawable))
+        !open_surface(ctx, (HWND)native.window, TB_LITERAL(POINT){0}, &ctx->drawable))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "WGL: cannot attach this game window");
     }

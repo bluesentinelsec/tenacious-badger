@@ -90,7 +90,7 @@ bool tb_renderer_upscaler_available(const tb_renderer *renderer, const char *nam
     tb_upscaler_error *const why = error != NULL ? error : &ignored;
 
     TB_ASSERT(renderer != NULL && name != NULL);
-    *why = (tb_upscaler_error){0};
+    *why = TB_LITERAL(tb_upscaler_error){0};
     const tb_upscaler *const upscaler = tb_upscaler_find(renderer, name);
     if (upscaler == NULL)
     {
@@ -125,7 +125,7 @@ void tb_renderer_upscaler_status_of(const tb_renderer *renderer,
                                     tb_renderer_upscaler_status *status)
 {
     TB_ASSERT(renderer != NULL && status != NULL);
-    *status = (tb_renderer_upscaler_status){0};
+    *status = TB_LITERAL(tb_renderer_upscaler_status){0};
     status->running = renderer->upscaling ? renderer->upscaler : NULL;
     status->why_not = renderer->upscaler_why_not;
     status->denoised = renderer->reconstructing;
@@ -198,7 +198,7 @@ static const tb_upscaler *tb_upscaler_start_any(tb_renderer *renderer)
     {
         renderer->upscalers_passed = 0;
         renderer->upscaler_refused = NULL;
-        renderer->upscaler_why_not = (tb_upscaler_error){0};
+        renderer->upscaler_why_not = TB_LITERAL(tb_upscaler_error){0};
     }
     while (found == NULL && renderer->upscalers_passed < renderer->upscaler_count)
     {
@@ -249,7 +249,7 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
     {
         renderer->upscaler_automatic = false;
         renderer->upscaler_refused = NULL;
-        renderer->upscaler_why_not = (tb_upscaler_error){0};
+        renderer->upscaler_why_not = TB_LITERAL(tb_upscaler_error){0};
         return false;
     }
     const tb_upscaler *const asked = tb_str_equal(quality->upscaler, TB_UPSCALER_AUTOMATIC)
@@ -267,7 +267,7 @@ bool tb_renderer_upscaler_begin_frame(tb_renderer *renderer)
                             "%s cannot make an output of %u by %u", asked->title, width, height);
         return false;
     }
-    renderer->upscaler_why_not = (tb_upscaler_error){0};
+    renderer->upscaler_why_not = TB_LITERAL(tb_upscaler_error){0};
     renderer->upscaling = true;
     renderer->reconstructing =
         quality->ray_reconstruction &&
@@ -362,7 +362,7 @@ static tb_rhi_texture tb_upscaler_guide(const tb_render_graph_pass_context *pass
                                         const tb_temporal_recording *recording, uint32_t guide)
 {
     return recording->guides[guide].id == 0
-               ? (tb_rhi_texture){0}
+               ? TB_LITERAL(tb_rhi_texture){0}
                : tb_render_graph_rhi_texture(pass->graph, recording->guides[guide]);
 }
 
@@ -393,7 +393,7 @@ static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
         .specular_albedo = tb_upscaler_guide(pass, recording, 1),
         .normal_roughness = tb_upscaler_guide(pass, recording, 2),
         .specular_distance = recording->reflections.id != 0 ? tb_upscaler_guide(pass, recording, 3)
-                                                            : (tb_rhi_texture){0},
+                                                            : TB_LITERAL(tb_rhi_texture){0},
         .near_plane = camera->near_plane,
         .far_plane = camera->far_plane,
         .orthographic = camera->projection == TB_CAMERA_ORTHOGRAPHIC,
@@ -421,8 +421,8 @@ static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recordi
     {
         if (read[index].id != 0)
         {
-            pass.accesses[pass.access_count] =
-                (tb_render_graph_access){.texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
+            pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
+                .texture = read[index], .state = TB_RHI_STATE_SHADER_READ};
             pass.access_count++;
         }
     }
@@ -433,8 +433,8 @@ static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recordi
             TB_TEMPORARY(tb_rhi_texture_desc, .format = tb_upscaler_guide_formats[guide],
                          .width = renderer->render_width, .height = renderer->render_height),
             names[guide]);
-        pass.colors[guide] =
-            (tb_render_graph_color){.texture = recording->guides[guide], .load = TB_RHI_LOAD_ANY};
+        pass.colors[guide] = TB_LITERAL(tb_render_graph_color){.texture = recording->guides[guide],
+                                                               .load = TB_RHI_LOAD_ANY};
     }
     pass.color_count = TB_UPSCALER_GUIDES;
     tb_render_graph_add_pass(renderer->graph, &pass);
@@ -452,13 +452,13 @@ void tb_renderer_full_motion_record(tb_renderer *renderer, tb_temporal_recording
         TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_UPSCALER_MOTION_FORMAT,
                      .width = renderer->render_width, .height = renderer->render_height),
         "motion of every pixel");
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->motion, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->motion,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;
-    pass.colors[0] =
-        (tb_render_graph_color){.texture = recording->full_motion, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = recording->full_motion,
+                                                       .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -479,20 +479,20 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
         tb_upscaler_record_guides(renderer, recording);
     }
 
-    pass = (tb_render_graph_pass){
+    pass = TB_LITERAL(tb_render_graph_pass){
         .name = renderer->upscaler->title, .execute = tb_upscaler_execute, .context = recording};
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[2] = (tb_render_graph_access){.texture = recording->full_motion,
-                                                .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[3] =
-        (tb_render_graph_access){.texture = recording->output, .state = TB_RHI_STATE_STORAGE};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->scene,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[2] = TB_LITERAL(tb_render_graph_access){.texture = recording->full_motion,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[3] = TB_LITERAL(tb_render_graph_access){.texture = recording->output,
+                                                          .state = TB_RHI_STATE_STORAGE};
     pass.access_count = 4;
     for (uint32_t guide = 0; guide < TB_UPSCALER_GUIDES && recording->guides[0].id != 0; guide++)
     {
-        pass.accesses[pass.access_count] = (tb_render_graph_access){
+        pass.accesses[pass.access_count] = TB_LITERAL(tb_render_graph_access){
             .texture = recording->guides[guide], .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count++;
     }
@@ -523,7 +523,7 @@ void tb_renderer_upscaler_end_frame(tb_renderer *renderer)
 
 tb_rhi_result tb_renderer_upscaler_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

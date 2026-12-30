@@ -26,7 +26,7 @@ static tb_vec2 tb_gui_canvas_measure(tb_widget widget, const void *data)
     const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     (void)widget;
-    return (tb_vec2){canvas->width, canvas->height};
+    return TB_LITERAL(tb_vec2){canvas->width, canvas->height};
 }
 
 /* A canvas's style: its box, drawn when it has a background. */
@@ -141,7 +141,8 @@ const tb_widget_class *tb_canvas_widget_class(void)
 
 tb_widget tb_canvas_widget(tb_widget parent, const tb_canvas_widget_desc *desc)
 {
-    const tb_canvas_widget_desc chosen = desc != NULL ? *desc : (tb_canvas_widget_desc){0};
+    const tb_canvas_widget_desc chosen =
+        desc != NULL ? *desc : TB_LITERAL(tb_canvas_widget_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_canvas_kind);
     const tb_gui_value values[] = {tb_gui_float(chosen.width), tb_gui_float(chosen.height),
                                    tb_gui_bool(chosen.background)};

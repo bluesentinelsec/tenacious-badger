@@ -87,7 +87,7 @@ static void bind_target(gl_device *d, const tb_rhi_pass_ref *pass)
 {
     gl_api *const g = &d->api;
     const gl_texture *const depth = (const gl_texture *)pass->depth_texture.object;
-    gl_target made = {0};
+    gl_target made = TB_ZERO;
     GLenum colors[TB_RHI_COLOR_TARGETS] = {0};
     for (uint32_t i = 0; i < pass->color_count; i++)
     {
@@ -242,7 +242,7 @@ static void set_unit(replay *r, GLuint at, gl_view view, GLuint sampler)
     {
         g->BindSampler(at, sampler);
     }
-    *unit = (bound_unit){view, sampler, true};
+    *unit = TB_LITERAL(bound_unit){view, sampler, true};
 }
 
 static void set_resources(replay *r, const gl_draw_state *s)
@@ -271,10 +271,11 @@ static void set_resources(replay *r, const gl_draw_state *s)
             const GLenum target = b->heap == 0   ? GL_TEXTURE_BUFFER
                                   : b->heap == 3 ? GL_TEXTURE_CUBE_MAP
                                                  : GL_TEXTURE_2D;
-            gl_view view = index < d->view_count ? d->views[index] : (gl_view){0};
+            gl_view view = index < d->view_count ? d->views[index] : TB_LITERAL(gl_view){0};
             if (view.target != target)
             {
-                view = (gl_view){target == GL_TEXTURE_CUBE_MAP ? d->empty_cube : 0, target};
+                view =
+                    TB_LITERAL(gl_view){target == GL_TEXTURE_CUBE_MAP ? d->empty_cube : 0, target};
             }
             set_unit(r, (GLuint)b->unit, view, b->heap == 0 ? 0 : sampler);
         }
@@ -579,7 +580,7 @@ static void execute(replay *r, const gl_command *cmd)
     {
     case GL_BEGIN_PASS:
         begin_pass(d, &cmd->data.pass);
-        r->bound = (bound_state){0};
+        r->bound = TB_LITERAL(bound_state){0};
         break;
     case GL_END_PASS:
         break;
@@ -602,7 +603,7 @@ static void execute(replay *r, const gl_command *cmd)
         break;
     case GL_UPLOAD_OP:
         upload_image(d, &cmd->data.image);
-        r->bound = (bound_state){0};
+        r->bound = TB_LITERAL(bound_state){0};
         break;
     case GL_READ_OP:
         read_image(d, &cmd->data.image);
@@ -705,7 +706,7 @@ tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64
             (gl_pending *)tb_realloc_array(d->pending, d->pending_capacity, sizeof(*d->pending));
     }
     d->pending[d->pending_count] =
-        (gl_pending){d->api.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0), submission};
+        TB_LITERAL(gl_pending){d->api.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0), submission};
     d->pending_count++;
     d->api.Flush();
     check(d, "submission", (unsigned)submission);

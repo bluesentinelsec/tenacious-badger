@@ -56,7 +56,7 @@ tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char
         stack->behaviors[index] = stack->behaviors[index + 1];
     }
     stack->behavior_count--;
-    stack->behaviors[stack->behavior_count] = (tb_scene_behavior){0};
+    stack->behaviors[stack->behavior_count] = TB_LITERAL(tb_scene_behavior){0};
     return TB_SCENE_OK;
 }
 
@@ -326,7 +326,7 @@ static bool tb_flow_take(tb_flow *flow, const tb_data_node *transition, tb_flow_
     flow->elapsed = 0.0;
     if (change != NULL)
     {
-        *change = (tb_flow_change){
+        *change = TB_LITERAL(tb_flow_change){
             .state = key,
             .scene = tb_flow_scene(flow),
             .fade = fade != NULL ? tb_data_float(tb_data_get(fade, "duration")) : 0.0,

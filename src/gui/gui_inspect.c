@@ -41,9 +41,9 @@ enum
 };
 
 static const tb_style_element tb_gui_expander_elements[TB_GUI_EXPANDER_ELEMENTS] = {
-    [TB_GUI_EXPANDER_MARK_COLOR] = {"mark_color", TB_STYLE_COLOR},
-    [TB_GUI_EXPANDER_HOT_COLOR] = {"hot_color", TB_STYLE_COLOR},
-    [TB_GUI_EXPANDER_INDENT] = {"indent", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_EXPANDER_MARK_COLOR, {"mark_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_EXPANDER_HOT_COLOR, {"hot_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_EXPANDER_INDENT, {"indent", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_expander_style = {.name = "Expander",
                                                            .states = TB_GUI_VALUES_STATES,
@@ -69,7 +69,8 @@ static tb_vec2 tb_gui_expander_measure(tb_widget widget, const void *data)
     const float line = tb_gui_values_measures(widget).line_height;
 
     /* The mark, as wide as a line is high, then the heading. */
-    return (tb_vec2){line + tb_widget_measure_text(widget, &block).x + style->padding.right, 0.0f};
+    return TB_LITERAL(tb_vec2){
+        line + tb_widget_measure_text(widget, &block).x + style->padding.right, 0.0f};
 }
 
 static tb_gui_edges tb_gui_expander_insets(tb_widget widget, const void *data)
@@ -77,8 +78,8 @@ static tb_gui_edges tb_gui_expander_insets(tb_widget widget, const void *data)
     const tb_style *const style = tb_style_in(widget, 0);
 
     (void)data;
-    return (tb_gui_edges){tb_style_number(style, TB_GUI_EXPANDER_INDENT),
-                          tb_gui_expander_heading(widget), 0.0f, 0.0f};
+    return TB_LITERAL(tb_gui_edges){tb_style_number(style, TB_GUI_EXPANDER_INDENT),
+                                    tb_gui_expander_heading(widget), 0.0f, 0.0f};
 }
 
 static void tb_gui_expander_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -104,20 +105,22 @@ static void tb_gui_expander_draw(tb_widget widget, const void *data, tb_gui_pain
     /* A mark that points down when it is open, and right when it is not. */
     if (expander->open)
     {
-        tb_gui_paint_line(paint, (tb_vec2){middle.x - reach, middle.y - reach * 0.5f},
-                          (tb_vec2){middle.x, middle.y + reach * 0.5f}, 1.5f, mark);
-        tb_gui_paint_line(paint, (tb_vec2){middle.x, middle.y + reach * 0.5f},
-                          (tb_vec2){middle.x + reach, middle.y - reach * 0.5f}, 1.5f, mark);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x - reach, middle.y - reach * 0.5f},
+                          TB_LITERAL(tb_vec2){middle.x, middle.y + reach * 0.5f}, 1.5f, mark);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x, middle.y + reach * 0.5f},
+                          TB_LITERAL(tb_vec2){middle.x + reach, middle.y - reach * 0.5f}, 1.5f,
+                          mark);
     }
     else
     {
-        tb_gui_paint_line(paint, (tb_vec2){middle.x - reach * 0.5f, middle.y - reach},
-                          (tb_vec2){middle.x + reach * 0.5f, middle.y}, 1.5f, mark);
-        tb_gui_paint_line(paint, (tb_vec2){middle.x + reach * 0.5f, middle.y},
-                          (tb_vec2){middle.x - reach * 0.5f, middle.y + reach}, 1.5f, mark);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x - reach * 0.5f, middle.y - reach},
+                          TB_LITERAL(tb_vec2){middle.x + reach * 0.5f, middle.y}, 1.5f, mark);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x + reach * 0.5f, middle.y},
+                          TB_LITERAL(tb_vec2){middle.x - reach * 0.5f, middle.y + reach}, 1.5f,
+                          mark);
     }
     tb_gui_paint_text(paint, &block,
-                      (tb_canvas_rect){rect.x + line, rect.y, rect.width - line, height},
+                      TB_LITERAL(tb_canvas_rect){rect.x + line, rect.y, rect.width - line, height},
                       style->text_color);
 }
 
@@ -298,7 +301,7 @@ tb_widget tb_expander_content(tb_widget widget)
     }
     if (!tb_widget_alive(expander->content))
     {
-        const tb_widget content = tb_frame(widget, TB_TEMPORARY(tb_frame_desc, 0));
+        const tb_widget content = tb_frame(widget, TB_TEMPORARY_ZERO(tb_frame_desc));
         expander->content = content;
         (void)tb_grid(content, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));
         (void)tb_grid_column_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
@@ -309,7 +312,7 @@ tb_widget tb_expander_content(tb_widget widget)
 
 tb_widget tb_expander(tb_widget parent, const tb_expander_desc *desc)
 {
-    const tb_expander_desc chosen = desc != NULL ? *desc : (tb_expander_desc){0};
+    const tb_expander_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_expander_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_expander_kind);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
 
@@ -398,7 +401,7 @@ const tb_widget_class *tb_vector_class(void)
 tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc)
 {
     static const char *const names[TB_VECTOR_MOST] = {"X", "Y", "Z", "W"};
-    const tb_vector_desc chosen = desc != NULL ? *desc : (tb_vector_desc){0};
+    const tb_vector_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_vector_desc){0};
     const int32_t count = chosen.count <= 0               ? 3
                           : chosen.count > TB_VECTOR_MOST ? TB_VECTOR_MOST
                                                           : chosen.count;
@@ -552,7 +555,8 @@ static bool tb_gui_field_bounded(const tb_data_member *field)
 
 static tb_vec4 tb_gui_value_color(const tb_data_value *value)
 {
-    return (tb_vec4){value->vector[0], value->vector[1], value->vector[2], value->vector[3]};
+    return TB_LITERAL(tb_vec4){value->vector[0], value->vector[1], value->vector[2],
+                               value->vector[3]};
 }
 
 static void tb_gui_value_set_color(tb_data_value *value, tb_vec4 color)
@@ -585,11 +589,11 @@ static bool tb_gui_struct_set(void *object, const tb_data_member *field, const t
 tb_inspector_source tb_inspector_struct_source(const tb_data_member *fields, size_t count,
                                                void *object)
 {
-    return (tb_inspector_source){.fields = fields,
-                                 .count = count,
-                                 .get = tb_gui_struct_get,
-                                 .set = tb_gui_struct_set,
-                                 .object = object};
+    return TB_LITERAL(tb_inspector_source){.fields = fields,
+                                           .count = count,
+                                           .get = tb_gui_struct_get,
+                                           .set = tb_gui_struct_set,
+                                           .object = object};
 }
 
 /* ---------------------------------------------------------------------------
@@ -998,12 +1002,12 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
         {
             top_row = row_in;
         }
-        inspector->rows[index] =
-            (tb_gui_inspector_row){.field = field,
-                                   .editor = editor,
-                                   /* No value is of this kind: the first reading shows. */
-                                   .shown = {.kind = TB_GUI_NO_KIND},
-                                   .readable = true};
+        inspector->rows[index] = TB_LITERAL(tb_gui_inspector_row){
+            .field = field,
+            .editor = editor,
+            /* No value is of this kind: the first reading shows. */
+            .shown = {.kind = TB_GUI_NO_KIND},
+            .readable = true};
         if (field->read_only || source.set == NULL)
         {
             tb_widget_set_enabled(editor, false);
@@ -1027,7 +1031,7 @@ static bool tb_gui_inspector_show_source(tb_widget widget, const tb_inspector_so
         return false;
     }
     tb_gui_inspector_empty(widget, inspector);
-    inspector->source = source != NULL ? *source : (tb_inspector_source){0};
+    inspector->source = source != NULL ? *source : TB_LITERAL(tb_inspector_source){0};
     if (source != NULL)
     {
         tb_gui_inspector_build(widget, inspector);
@@ -1149,7 +1153,7 @@ const tb_widget_class *tb_inspector_class(void)
 
 tb_widget tb_inspector(tb_widget parent, const tb_inspector_desc *desc)
 {
-    const tb_inspector_desc chosen = desc != NULL ? *desc : (tb_inspector_desc){0};
+    const tb_inspector_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_inspector_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_inspector_kind);
     tb_gui_inspector *const inspector = tb_gui_inspector_of(widget);
 
@@ -1159,7 +1163,7 @@ tb_widget tb_inspector(tb_widget parent, const tb_inspector_desc *desc)
     }
     inspector->history = chosen.history;
     inspector->label_width = chosen.label_width;
-    inspector->command = (tb_gui_command){chosen.command, chosen.user};
+    inspector->command = TB_LITERAL(tb_gui_command){chosen.command, chosen.user};
     return widget;
 }
 
@@ -1201,7 +1205,7 @@ static bool tb_gui_widget_get(void *object, const tb_data_member *field, tb_data
     const tb_widget widget = *(const tb_widget *)object;
     tb_gui_value held = TB_ZERO;
 
-    *value = (tb_data_value){.kind = field->kind};
+    *value = TB_LITERAL(tb_data_value){.kind = field->kind};
     if (!tb_widget_get(widget, field->name, &held))
     {
         return false;
@@ -1267,7 +1271,7 @@ static bool tb_gui_widget_set(void *object, const tb_data_member *field, const t
         held = tb_gui_enum(value->choice);
         break;
     case TB_GUI_EDIT_VECTOR:
-        held = tb_gui_vec2((tb_vec2){value->vector[0], value->vector[1]});
+        held = tb_gui_vec2(TB_LITERAL(tb_vec2){value->vector[0], value->vector[1]});
         break;
     case TB_GUI_EDIT_COLOR:
         held = tb_gui_color(tb_gui_value_color(value));
@@ -1300,13 +1304,13 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
         {
             continue;
         }
-        fields[kept] =
-            (tb_data_member){.name = property->name,
-                             .kind = type,
-                             .group = index < common ? "Widget" : tb_widget_class_of(shown)->name,
-                             .step = type == TB_DATA_KIND_FLOAT ? 1.0 : 0.0,
-                             .choices = property->names,
-                             .choice_count = property->name_count};
+        fields[kept] = TB_LITERAL(tb_data_member){
+            .name = property->name,
+            .kind = type,
+            .group = index < common ? "Widget" : tb_widget_class_of(shown)->name,
+            .step = type == TB_DATA_KIND_FLOAT ? 1.0 : 0.0,
+            .choices = property->names,
+            .choice_count = property->name_count};
         kept++;
     }
     /* The rows shown point to the fields shown before: they go first. */

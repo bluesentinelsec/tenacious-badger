@@ -46,7 +46,7 @@ void tb_gui_transform_forget(tb_gui *gui, uint32_t index)
 {
     tb_gui_node *const node = tb_gui_node_at(gui, index);
 
-    tb_gui_set_transform(gui, node, 1.0f, (tb_vec2){0}, 1.0f);
+    tb_gui_set_transform(gui, node, 1.0f, TB_LITERAL(tb_vec2){0}, 1.0f);
 }
 
 bool tb_widget_set_opacity(tb_widget widget, float opacity)
@@ -85,7 +85,7 @@ bool tb_widget_set_shift(tb_widget widget, tb_vec2 shift)
 tb_vec2 tb_widget_shift(tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_of(widget);
-    return node != NULL ? node->shift : (tb_vec2){0};
+    return node != NULL ? node->shift : TB_LITERAL(tb_vec2){0};
 }
 
 bool tb_widget_set_scale(tb_widget widget, float scale)
@@ -109,32 +109,32 @@ float tb_widget_scale(tb_widget widget)
 /* The middle of a widget, which its scale is about. */
 static tb_vec2 tb_gui_pivot_of(const tb_gui_node *node)
 {
-    return (tb_vec2){node->rect.x + node->rect.width * 0.5f,
-                     node->rect.y + node->rect.height * 0.5f};
+    return TB_LITERAL(tb_vec2){node->rect.x + node->rect.width * 0.5f,
+                               node->rect.y + node->rect.height * 0.5f};
 }
 
 /* A point as drawn, from where layout has it. */
 static tb_vec2 tb_gui_transform_point(const tb_gui_node *node, tb_vec2 pivot, tb_vec2 point)
 {
-    return (tb_vec2){pivot.x + (point.x - pivot.x) * node->scale + node->shift.x,
-                     pivot.y + (point.y - pivot.y) * node->scale + node->shift.y};
+    return TB_LITERAL(tb_vec2){pivot.x + (point.x - pivot.x) * node->scale + node->shift.x,
+                               pivot.y + (point.y - pivot.y) * node->scale + node->shift.y};
 }
 
 static tb_canvas_rect tb_gui_transform_rect(const tb_gui_node *node, tb_vec2 pivot,
                                             tb_canvas_rect rect)
 {
-    const tb_vec2 corner = tb_gui_transform_point(node, pivot, (tb_vec2){rect.x, rect.y});
+    const tb_vec2 corner = tb_gui_transform_point(node, pivot, TB_LITERAL(tb_vec2){rect.x, rect.y});
 
-    return (tb_canvas_rect){corner.x, corner.y, rect.width * node->scale,
-                            rect.height * node->scale};
+    return TB_LITERAL(tb_canvas_rect){corner.x, corner.y, rect.width * node->scale,
+                                      rect.height * node->scale};
 }
 
 tb_vec2 tb_gui_untransform(const tb_gui_node *node, tb_vec2 point)
 {
     const tb_vec2 pivot = tb_gui_pivot_of(node);
 
-    return (tb_vec2){pivot.x + (point.x - node->shift.x - pivot.x) / node->scale,
-                     pivot.y + (point.y - node->shift.y - pivot.y) / node->scale};
+    return TB_LITERAL(tb_vec2){pivot.x + (point.x - node->shift.x - pivot.x) / node->scale,
+                               pivot.y + (point.y - node->shift.y - pivot.y) / node->scale};
 }
 
 /* A point of the GUI as a widget's layout has it: its ancestors' shifts
@@ -330,12 +330,12 @@ static tb_gui_value tb_gui_value_between(const tb_gui_value *from, const tb_gui_
     }
     else if (to->type == TB_GUI_TYPE_VEC2)
     {
-        value.vec2 = (tb_vec2){tb_gui_lerp(from->vec2.x, to->vec2.x, t),
-                               tb_gui_lerp(from->vec2.y, to->vec2.y, t)};
+        value.vec2 = TB_LITERAL(tb_vec2){tb_gui_lerp(from->vec2.x, to->vec2.x, t),
+                                         tb_gui_lerp(from->vec2.y, to->vec2.y, t)};
     }
     else
     {
-        value.color = (tb_vec4){
+        value.color = TB_LITERAL(tb_vec4){
             tb_gui_lerp(from->color.x, to->color.x, t), tb_gui_lerp(from->color.y, to->color.y, t),
             tb_gui_lerp(from->color.z, to->color.z, t), tb_gui_lerp(from->color.w, to->color.w, t)};
     }
@@ -376,7 +376,7 @@ static tb_gui_animation *tb_gui_animation_take(tb_gui *gui, uint32_t *index)
                                                                   grown, sizeof(*gui->animations));
     for (size_t at = before; at < grown; at++)
     {
-        gui->animations[at] = (tb_gui_animation){.generation = 1u};
+        gui->animations[at] = TB_LITERAL(tb_gui_animation){.generation = 1u};
     }
     gui->animation_capacity = grown;
     *index = (uint32_t)before;
@@ -424,24 +424,24 @@ tb_animation tb_widget_animate(tb_widget widget, const tb_animation_desc *desc)
     }
     tb_gui_animation *const animation = tb_gui_animation_take(gui, &index);
     const uint32_t generation = animation->generation;
-    *animation = (tb_gui_animation){.generation = generation,
-                                    .active = true,
-                                    .widget = widget,
-                                    .property = property,
-                                    .from = desc->from,
-                                    .to = desc->to,
-                                    .has_from = desc->has_from,
-                                    .duration = desc->duration > 0.0 ? desc->duration
-                                                                     : TB_GUI_ANIMATION_SECONDS,
-                                    .delay = desc->delay,
-                                    .ease = desc->ease,
-                                    .repeat = desc->repeat,
-                                    .yoyo = desc->yoyo,
-                                    .after = desc->after,
-                                    .done = desc->done,
-                                    .user = desc->user};
+    *animation = TB_LITERAL(tb_gui_animation){
+        .generation = generation,
+        .active = true,
+        .widget = widget,
+        .property = property,
+        .from = desc->from,
+        .to = desc->to,
+        .has_from = desc->has_from,
+        .duration = desc->duration > 0.0 ? desc->duration : TB_GUI_ANIMATION_SECONDS,
+        .delay = desc->delay,
+        .ease = desc->ease,
+        .repeat = desc->repeat,
+        .yoyo = desc->yoyo,
+        .after = desc->after,
+        .done = desc->done,
+        .user = desc->user};
     gui->animation_count++;
-    return (tb_animation){gui, index, generation};
+    return TB_LITERAL(tb_animation){gui, index, generation};
 }
 
 bool tb_animation_running(tb_animation animation)
@@ -513,7 +513,8 @@ size_t tb_widget_stop_animations(tb_widget widget, bool finish)
     {
         const tb_gui_animation *const running = &gui->animations[at];
         if (running->active && tb_widget_equal(running->widget, widget) &&
-            tb_animation_stop((tb_animation){gui, (uint32_t)at, running->generation}, finish))
+            tb_animation_stop(TB_LITERAL(tb_animation){gui, (uint32_t)at, running->generation},
+                              finish))
         {
             stopped++;
         }
@@ -635,7 +636,7 @@ tb_animation tb_widget_fade(tb_widget widget, float opacity, double seconds)
 tb_animation tb_widget_slide_in(tb_widget widget, tb_vec2 from, double seconds)
 {
     return tb_widget_animate(widget, TB_TEMPORARY(tb_animation_desc, .property = "shift",
-                                                  .to = tb_gui_vec2((tb_vec2){0}),
+                                                  .to = tb_gui_vec2(TB_LITERAL(tb_vec2){0}),
                                                   .from = tb_gui_vec2(from), .has_from = true,
                                                   .duration = seconds));
 }
@@ -651,7 +652,7 @@ static void tb_gui_transition_gone(tb_widget widget, bool finished, void *user)
     }
     tb_widget_set_visible(widget, false);
     (void)tb_widget_set_opacity(widget, 1.0f);
-    (void)tb_widget_set_shift(widget, (tb_vec2){0});
+    (void)tb_widget_set_shift(widget, TB_LITERAL(tb_vec2){0});
     (void)tb_widget_set_scale(widget, 1.0f);
 }
 
@@ -665,19 +666,19 @@ static tb_vec2 tb_gui_transition_travel(tb_widget from, tb_widget to, tb_gui_tra
     switch (how)
     {
     case TB_GUI_TRANSITION_LEFT:
-        return (tb_vec2){rect.width, 0.0f};
+        return TB_LITERAL(tb_vec2){rect.width, 0.0f};
     case TB_GUI_TRANSITION_RIGHT:
-        return (tb_vec2){-rect.width, 0.0f};
+        return TB_LITERAL(tb_vec2){-rect.width, 0.0f};
     case TB_GUI_TRANSITION_UP:
-        return (tb_vec2){0.0f, rect.height};
+        return TB_LITERAL(tb_vec2){0.0f, rect.height};
     case TB_GUI_TRANSITION_DOWN:
-        return (tb_vec2){0.0f, -rect.height};
+        return TB_LITERAL(tb_vec2){0.0f, -rect.height};
     case TB_GUI_TRANSITION_FADE:
     case TB_GUI_TRANSITION_ZOOM:
     case TB_GUI_TRANSITION_COUNT:
         break;
     }
-    return (tb_vec2){0};
+    return TB_LITERAL(tb_vec2){0};
 }
 
 #define TB_GUI_ZOOM_FROM 0.92f
@@ -740,7 +741,7 @@ tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_tran
         {
             last = tb_widget_animate(
                 from, TB_TEMPORARY(tb_animation_desc, .property = "shift",
-                                   .to = tb_gui_vec2((tb_vec2){-travel.x, -travel.y}),
+                                   .to = tb_gui_vec2(TB_LITERAL(tb_vec2){-travel.x, -travel.y}),
                                    .duration = seconds, .done = tb_gui_transition_gone));
         }
         else

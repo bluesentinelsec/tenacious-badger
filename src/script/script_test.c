@@ -345,7 +345,7 @@ static mrb_value tb_script_test_run_main(mrb_state *mrb, mrb_value self)
         mrb_raise(mrb, mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Error"),
                   "run_main calls main(args), which main.rb does not define");
     }
-    tb_script_test_capture capture = {0};
+    tb_script_test_capture capture = TB_ZERO;
     const tb_script_console console = {tb_script_test_capture_write, tb_script_test_capture_read,
                                        tb_script_test_capture_flush, &capture};
     tb_script_test_saved saved = {0};

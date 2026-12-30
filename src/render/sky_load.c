@@ -83,13 +83,13 @@ tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const ch
                              const tb_sky_load_options *options, tb_sky_image *image,
                              tb_bitmap_error *error)
 {
-    const tb_sky_load_options none = {0};
+    const tb_sky_load_options none = TB_ZERO;
     const tb_sky_load_options *const given = options != NULL ? options : &none;
     tb_hdr *panorama = NULL;
-    tb_hdr_sun sun = {0};
+    tb_hdr_sun sun = TB_ZERO;
 
     TB_ASSERT(renderer != NULL && path != NULL && image != NULL);
-    *image = (tb_sky_image)TB_ZERO;
+    *image = TB_LITERAL(tb_sky_image) TB_ZERO;
     const tb_bitmap_result result = tb_hdr_load(vfs, path, &given->decode, NULL, &panorama, error);
     if (result != TB_BITMAP_OK)
     {
@@ -119,7 +119,7 @@ tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const ch
                                             .content = TB_TEXTURE_LIGHT, .name = path),
                                (const uint8_t *)texels, count * sizeof(*texels));
     tb_free(texels);
-    image->sky = (tb_sky){.kind = TB_SKY_CUBE, .cube = image->cube};
+    image->sky = TB_LITERAL(tb_sky){.kind = TB_SKY_CUBE, .cube = image->cube};
     return TB_BITMAP_OK;
 }
 
@@ -127,5 +127,5 @@ void tb_sky_unload(tb_renderer *renderer, tb_sky_image *image)
 {
     TB_ASSERT(renderer != NULL && image != NULL);
     tb_texture_destroy(renderer, image->cube);
-    *image = (tb_sky_image)TB_ZERO;
+    *image = TB_LITERAL(tb_sky_image) TB_ZERO;
 }

@@ -307,7 +307,7 @@ tb_vfs_result tb_vfs_archive_source(const tb_allocator *allocator, tb_stream *st
     tb_vfs_result result = TB_VFS_OK;
     archive->allocator = resolved;
     archive->stream = *stream;
-    *stream = (tb_stream){0};
+    *stream = TB_LITERAL(tb_stream){0};
     tb_vfs_index_init(&archive->index, &resolved);
     result = tb_vfs_probe(archive, &archive->kind);
     if (result == TB_VFS_OK)
@@ -335,6 +335,6 @@ tb_vfs_result tb_vfs_archive_source(const tb_allocator *allocator, tb_stream *st
         tb_vfs_archive_release(archive);
         return result;
     }
-    *source = (tb_vfs_source){.functions = &tb_vfs_archive_functions, .state = archive};
+    *source = TB_LITERAL(tb_vfs_source){.functions = &tb_vfs_archive_functions, .state = archive};
     return TB_VFS_OK;
 }

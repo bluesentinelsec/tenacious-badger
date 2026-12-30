@@ -37,28 +37,28 @@ static tb_gui_message_set tb_gui_message_set_of(tb_message_buttons buttons)
     switch (buttons)
     {
     case TB_MESSAGE_OK_CANCEL:
-        return (tb_gui_message_set){{"OK", "Cancel"},
-                                    {TB_MESSAGE_RESULT_OK, TB_MESSAGE_RESULT_CANCEL},
-                                    2,
-                                    TB_MESSAGE_RESULT_CANCEL};
+        return TB_LITERAL(tb_gui_message_set){{"OK", "Cancel"},
+                                              {TB_MESSAGE_RESULT_OK, TB_MESSAGE_RESULT_CANCEL},
+                                              2,
+                                              TB_MESSAGE_RESULT_CANCEL};
     case TB_MESSAGE_YES_NO:
-        return (tb_gui_message_set){
+        return TB_LITERAL(tb_gui_message_set){
             {"Yes", "No"}, {TB_MESSAGE_RESULT_YES, TB_MESSAGE_RESULT_NO}, 2, TB_MESSAGE_RESULT_NO};
     case TB_MESSAGE_YES_NO_CANCEL:
-        return (tb_gui_message_set){
+        return TB_LITERAL(tb_gui_message_set){
             {"Yes", "No", "Cancel"},
             {TB_MESSAGE_RESULT_YES, TB_MESSAGE_RESULT_NO, TB_MESSAGE_RESULT_CANCEL},
             3,
             TB_MESSAGE_RESULT_CANCEL};
     case TB_MESSAGE_RETRY_CANCEL:
-        return (tb_gui_message_set){{"Retry", "Cancel"},
-                                    {TB_MESSAGE_RESULT_RETRY, TB_MESSAGE_RESULT_CANCEL},
-                                    2,
-                                    TB_MESSAGE_RESULT_CANCEL};
+        return TB_LITERAL(tb_gui_message_set){{"Retry", "Cancel"},
+                                              {TB_MESSAGE_RESULT_RETRY, TB_MESSAGE_RESULT_CANCEL},
+                                              2,
+                                              TB_MESSAGE_RESULT_CANCEL};
     case TB_MESSAGE_OK:
         break;
     }
-    return (tb_gui_message_set){{"OK"}, {TB_MESSAGE_RESULT_OK}, 1, TB_MESSAGE_RESULT_OK};
+    return TB_LITERAL(tb_gui_message_set){{"OK"}, {TB_MESSAGE_RESULT_OK}, 1, TB_MESSAGE_RESULT_OK};
 }
 
 /* A message dialog's style: the spaces between its parts. Its frame is a
@@ -72,9 +72,9 @@ enum
 };
 
 static const tb_style_element tb_gui_message_elements[TB_GUI_MESSAGE_ELEMENTS] = {
-    [TB_GUI_MESSAGE_PADDING] = {"frame_padding", TB_STYLE_NUMBER},
-    [TB_GUI_MESSAGE_SPACING] = {"spacing", TB_STYLE_NUMBER},
-    [TB_GUI_MESSAGE_BUTTON_SPACING] = {"button_spacing", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_MESSAGE_PADDING, {"frame_padding", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_MESSAGE_SPACING, {"spacing", TB_STYLE_NUMBER}),
+    TB_ENTRY(TB_GUI_MESSAGE_BUTTON_SPACING, {"button_spacing", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_message_style = {.name = "Messagebox",
                                                           .elements = tb_gui_message_elements,
@@ -183,7 +183,7 @@ tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *text,
     tb_grid_size(root, &columns, &rows);
     const tb_widget dialog = tb_widget_create(root, &tb_gui_message_kind);
     tb_gui_message *const message = (tb_gui_message *)tb_widget_data(dialog);
-    *message = (tb_gui_message){
+    *message = TB_LITERAL(tb_gui_message){
         .callback = callback, .user = user, .button_count = set.count, .escape = set.escape};
     (void)tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row_span = rows > 0 ? (int32_t)rows : 1,
                                        .column_span = columns > 0 ? (int32_t)columns : 1,

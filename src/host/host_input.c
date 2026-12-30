@@ -33,7 +33,7 @@ void tb_host_input_attach(tb_host_input *input, tb_game_loop *loop, tb_gui *gui)
 {
     tb_input *const engine_input = tb_game_loop_input(loop);
 
-    *input = (tb_host_input){0};
+    *input = TB_LITERAL(tb_host_input){0};
     if (engine_input == NULL || tb_input_player_count(engine_input) == 0)
     {
         return;
@@ -56,7 +56,7 @@ void tb_host_input_detach(tb_host_input *input)
     }
     tb_gui_use_input(input->gui, NULL);
     tb_input_unbind(input->player, input->menu);
-    *input = (tb_host_input){0};
+    *input = TB_LITERAL(tb_host_input){0};
 }
 
 bool tb_host_input_take_menu(tb_host_input *input)
@@ -84,10 +84,10 @@ static void tb_host_input_label(const tb_host_input *input, const char *name,
 
 void tb_host_input_hints(const tb_host_input *input, char hints[TB_HOST_INPUT_HINTS_CAPACITY])
 {
-    tb_input_window_prompt accept = {0};
-    tb_input_window_prompt back = {0};
-    tb_input_window_prompt next = {0};
-    tb_input_window_prompt previous = {0};
+    tb_input_window_prompt accept = TB_ZERO;
+    tb_input_window_prompt back = TB_ZERO;
+    tb_input_window_prompt next = TB_ZERO;
+    tb_input_window_prompt previous = TB_ZERO;
 
     if (input->loop == NULL ||
         tb_input_player_last_device(input->player) < TB_INPUT_DEVICE_FIRST_OTHER)
@@ -107,33 +107,34 @@ void tb_host_input_hints(const tb_host_input *input, char hints[TB_HOST_INPUT_HI
 
 bool tb_host_input_named(const char *word, tb_host_input_action *action)
 {
-    static const char *const names[TB_GUI_NAV_COUNT] = {[TB_GUI_NAV_NONE] = "wait",
-                                                        [TB_GUI_NAV_UP] = "up",
-                                                        [TB_GUI_NAV_DOWN] = "down",
-                                                        [TB_GUI_NAV_LEFT] = "left",
-                                                        [TB_GUI_NAV_RIGHT] = "right",
-                                                        [TB_GUI_NAV_ACCEPT] = "accept",
-                                                        [TB_GUI_NAV_BACK] = "back",
-                                                        [TB_GUI_NAV_NEXT] = "next",
-                                                        [TB_GUI_NAV_PREVIOUS] = "previous",
-                                                        [TB_GUI_NAV_TAB_NEXT] = "tab_next",
-                                                        [TB_GUI_NAV_TAB_PREVIOUS] = "tab_previous",
-                                                        [TB_GUI_NAV_PAGE_UP] = "page_up",
-                                                        [TB_GUI_NAV_PAGE_DOWN] = "page_down"};
+    static const char *const names[TB_GUI_NAV_COUNT] = {
+        TB_ENTRY(TB_GUI_NAV_NONE, "wait"),
+        TB_ENTRY(TB_GUI_NAV_UP, "up"),
+        TB_ENTRY(TB_GUI_NAV_DOWN, "down"),
+        TB_ENTRY(TB_GUI_NAV_LEFT, "left"),
+        TB_ENTRY(TB_GUI_NAV_RIGHT, "right"),
+        TB_ENTRY(TB_GUI_NAV_ACCEPT, "accept"),
+        TB_ENTRY(TB_GUI_NAV_BACK, "back"),
+        TB_ENTRY(TB_GUI_NAV_NEXT, "next"),
+        TB_ENTRY(TB_GUI_NAV_PREVIOUS, "previous"),
+        TB_ENTRY(TB_GUI_NAV_TAB_NEXT, "tab_next"),
+        TB_ENTRY(TB_GUI_NAV_TAB_PREVIOUS, "tab_previous"),
+        TB_ENTRY(TB_GUI_NAV_PAGE_UP, "page_up"),
+        TB_ENTRY(TB_GUI_NAV_PAGE_DOWN, ) "page_down"};
 
     if (tb_str_equal(word, "menu"))
     {
-        *action = (tb_host_input_action){TB_HOST_ACTION_MENU, TB_GUI_NAV_NONE};
+        *action = TB_LITERAL(tb_host_input_action){TB_HOST_ACTION_MENU, TB_GUI_NAV_NONE};
         return true;
     }
     if (tb_str_equal(word, "unplug"))
     {
-        *action = (tb_host_input_action){TB_HOST_ACTION_UNPLUG, TB_GUI_NAV_NONE};
+        *action = TB_LITERAL(tb_host_input_action){TB_HOST_ACTION_UNPLUG, TB_GUI_NAV_NONE};
         return true;
     }
     if (tb_str_equal(word, "unfocus"))
     {
-        *action = (tb_host_input_action){TB_HOST_ACTION_UNFOCUS, TB_GUI_NAV_NONE};
+        *action = TB_LITERAL(tb_host_input_action){TB_HOST_ACTION_UNFOCUS, TB_GUI_NAV_NONE};
         return true;
     }
     for (size_t index = 0; index < TB_GUI_NAV_COUNT; index++)
@@ -142,7 +143,7 @@ bool tb_host_input_named(const char *word, tb_host_input_action *action)
         {
             const tb_host_action kind =
                 index == TB_GUI_NAV_NONE ? TB_HOST_ACTION_NONE : TB_HOST_ACTION_NAVIGATE;
-            *action = (tb_host_input_action){kind, (tb_gui_nav)index};
+            *action = TB_LITERAL(tb_host_input_action){kind, (tb_gui_nav)index};
             return true;
         }
     }

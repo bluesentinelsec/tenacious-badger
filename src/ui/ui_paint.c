@@ -21,7 +21,8 @@ tb_canvas_rect tb_ui_rect_intersect(tb_canvas_rect a, tb_canvas_rect b)
     const float right = fminf(a.x + a.width, b.x + b.width);
     const float bottom = fminf(a.y + a.height, b.y + b.height);
 
-    return (tb_canvas_rect){left, top, fmaxf(right - left, 0.0f), fmaxf(bottom - top, 0.0f)};
+    return TB_LITERAL(tb_canvas_rect){left, top, fmaxf(right - left, 0.0f),
+                                      fmaxf(bottom - top, 0.0f)};
 }
 
 bool tb_ui_rect_contains(tb_canvas_rect rect, tb_vec2 point)
@@ -32,8 +33,8 @@ bool tb_ui_rect_contains(tb_canvas_rect rect, tb_vec2 point)
 
 tb_canvas_rect tb_ui_rect_inset(tb_canvas_rect rect, float x, float y)
 {
-    return (tb_canvas_rect){rect.x + x, rect.y + y, fmaxf(rect.width - 2.0f * x, 0.0f),
-                            fmaxf(rect.height - 2.0f * y, 0.0f)};
+    return TB_LITERAL(tb_canvas_rect){rect.x + x, rect.y + y, fmaxf(rect.width - 2.0f * x, 0.0f),
+                                      fmaxf(rect.height - 2.0f * y, 0.0f)};
 }
 
 bool tb_ui_rect_empty(tb_canvas_rect rect)
@@ -62,8 +63,8 @@ tb_canvas_rect tb_ui_snap_rect(float scale, tb_canvas_rect rect)
     const float left = tb_ui_snap(scale, rect.x);
     const float top = tb_ui_snap(scale, rect.y);
 
-    return (tb_canvas_rect){left, top, tb_ui_snap(scale, rect.x + rect.width) - left,
-                            tb_ui_snap(scale, rect.y + rect.height) - top};
+    return TB_LITERAL(tb_canvas_rect){left, top, tb_ui_snap(scale, rect.x + rect.width) - left,
+                                      tb_ui_snap(scale, rect.y + rect.height) - top};
 }
 
 float tb_ui_snap_thickness(float scale, float thickness)
@@ -192,7 +193,7 @@ void tb_ui_paint_nine_slice(tb_ui_paint *paint, int32_t layer, tb_canvas_rect cl
                             const tb_canvas_nine_slice *slice, tb_canvas_rect rect, tb_vec4 tint,
                             tb_ui_id id)
 {
-    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -227,7 +228,7 @@ tb_vec2 tb_ui_measure_text(const tb_ui_text_run *run, float scale, tb_text text)
     tb_font_text_size size = {0};
 
     tb_font_measure_text(run->font, text, run->size * scale, &options, &size);
-    return (tb_vec2){size.width / scale, size.height / scale};
+    return TB_LITERAL(tb_vec2){size.width / scale, size.height / scale};
 }
 
 void tb_ui_font_measures_of(const tb_font *font, float size, float scale,
@@ -280,7 +281,7 @@ void tb_ui_paint_text_sized(tb_ui_paint *paint, int32_t layer, tb_canvas_rect cl
     {
         return;
     }
-    command.rect = (tb_canvas_rect){position.x, position.y, size.x, size.y};
+    command.rect = TB_LITERAL(tb_canvas_rect){position.x, position.y, size.x, size.y};
     if (tb_ui_rect_empty(tb_ui_rect_intersect(command.rect, clip)))
     {
         return;
@@ -308,10 +309,10 @@ static tb_rhi_rect tb_ui_pixels_of(tb_canvas_rect clip, float scale, tb_vec2 ori
 
     if (!(right > left) || !(bottom > top))
     {
-        return (tb_rhi_rect){0};
+        return TB_LITERAL(tb_rhi_rect){0};
     }
-    return (tb_rhi_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
-                         (uint32_t)(bottom - top)};
+    return TB_LITERAL(tb_rhi_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
+                                   (uint32_t)(bottom - top)};
 }
 
 static void tb_ui_paint_command(tb_renderer *renderer, const tb_ui_command *command)
@@ -326,10 +327,10 @@ static void tb_ui_paint_command(tb_renderer *renderer, const tb_ui_command *comm
                                       command->color);
         break;
     case TB_UI_COMMAND_CIRCLE:
-        tb_canvas_fill_circle(
-            renderer,
-            (tb_vec2){command->rect.x + command->radius, command->rect.y + command->radius},
-            command->radius, command->color);
+        tb_canvas_fill_circle(renderer,
+                              TB_LITERAL(tb_vec2){command->rect.x + command->radius,
+                                                  command->rect.y + command->radius},
+                              command->radius, command->color);
         break;
     case TB_UI_COMMAND_LINE:
         tb_canvas_line(renderer, command->from, command->to, command->thickness, command->color);
@@ -338,7 +339,8 @@ static void tb_ui_paint_command(tb_renderer *renderer, const tb_ui_command *comm
         const tb_font_layout_options options = {.wrap_width = command->wrap_width,
                                                 .align = command->align};
         tb_canvas_draw_text(renderer, command->font, command->text, command->font_size,
-                            (tb_vec2){command->rect.x, command->rect.y}, command->color, &options);
+                            TB_LITERAL(tb_vec2){command->rect.x, command->rect.y}, command->color,
+                            &options);
         break;
     }
     case TB_UI_COMMAND_IMAGE:
@@ -364,7 +366,7 @@ void tb_ui_paint_submit(tb_renderer *renderer, const tb_ui_command *commands, si
     tb_renderer_size(renderer, &width, &height);
     if (base->clip.width > 0 && base->clip.height > 0)
     {
-        corner = (tb_vec2){(float)base->clip.x, (float)base->clip.y};
+        corner = TB_LITERAL(tb_vec2){(float)base->clip.x, (float)base->clip.y};
         width = base->clip.width;
         height = base->clip.height;
     }

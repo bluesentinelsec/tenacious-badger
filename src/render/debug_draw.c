@@ -21,8 +21,8 @@ void tb_debug_line(tb_renderer *renderer, tb_vec3 a, tb_vec3 b, tb_vec4 color, u
         lines->vertices = (tb_renderer_line_vertex *)tb_realloc_array(
             lines->vertices, lines->capacity, sizeof(*lines->vertices));
     }
-    lines->vertices[lines->count] = (tb_renderer_line_vertex){a, color};
-    lines->vertices[lines->count + 1] = (tb_renderer_line_vertex){b, color};
+    lines->vertices[lines->count] = TB_LITERAL(tb_renderer_line_vertex){a, color};
+    lines->vertices[lines->count + 1] = TB_LITERAL(tb_renderer_line_vertex){b, color};
     lines->count += 2;
     tb_mutex_unlock(&renderer->lines_lock);
 }
@@ -32,7 +32,7 @@ void tb_debug_box(tb_renderer *renderer, tb_mat4 transform, tb_vec3 half_extents
 {
     static const int edges[12][2] = {{0, 1}, {1, 3}, {3, 2}, {2, 0}, {4, 5}, {5, 7},
                                      {7, 6}, {6, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-    tb_vec3 corners[8] = {0};
+    tb_vec3 corners[8] = TB_ZERO;
 
     for (int corner = 0; corner < 8; corner++)
     {
@@ -58,9 +58,9 @@ void tb_debug_sphere(tb_renderer *renderer, tb_vec3 center, float radius, tb_vec
             const float angle = TB_TAU * (float)segment / (float)TB_DEBUG_CIRCLE_SEGMENTS;
             const float u = cosf(angle) * radius;
             const float v = sinf(angle) * radius;
-            const tb_vec3 offset = axis == 0   ? (tb_vec3){0.0f, u, v}
-                                   : axis == 1 ? (tb_vec3){u, 0.0f, v}
-                                               : (tb_vec3){u, v, 0.0f};
+            const tb_vec3 offset = axis == 0   ? TB_LITERAL(tb_vec3){0.0f, u, v}
+                                   : axis == 1 ? TB_LITERAL(tb_vec3){u, 0.0f, v}
+                                               : TB_LITERAL(tb_vec3){u, v, 0.0f};
             const tb_vec3 point = tb_vec3_add(center, offset);
             if (segment > 0)
             {
@@ -80,23 +80,27 @@ void tb_debug_grid(tb_renderer *renderer, tb_vec3 center, float size, uint32_t d
     for (uint32_t line = 0; line <= divisions; line++)
     {
         const float at = -half + size * (float)line / (float)divisions;
-        tb_debug_line(renderer, tb_vec3_add(center, (tb_vec3){at, 0.0f, -half}),
-                      tb_vec3_add(center, (tb_vec3){at, 0.0f, half}), color, flags);
-        tb_debug_line(renderer, tb_vec3_add(center, (tb_vec3){-half, 0.0f, at}),
-                      tb_vec3_add(center, (tb_vec3){half, 0.0f, at}), color, flags);
+        tb_debug_line(renderer, tb_vec3_add(center, TB_LITERAL(tb_vec3){at, 0.0f, -half}),
+                      tb_vec3_add(center, TB_LITERAL(tb_vec3){at, 0.0f, half}), color, flags);
+        tb_debug_line(renderer, tb_vec3_add(center, TB_LITERAL(tb_vec3){-half, 0.0f, at}),
+                      tb_vec3_add(center, TB_LITERAL(tb_vec3){half, 0.0f, at}), color, flags);
     }
 }
 
 void tb_debug_axes(tb_renderer *renderer, tb_mat4 transform, float size, unsigned flags)
 {
-    const tb_vec3 origin = tb_mat4_transform_point(transform, (tb_vec3){0.0f, 0.0f, 0.0f});
+    const tb_vec3 origin =
+        tb_mat4_transform_point(transform, TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f});
 
-    tb_debug_line(renderer, origin, tb_mat4_transform_point(transform, (tb_vec3){size, 0.0f, 0.0f}),
-                  (tb_vec4){1.0f, 0.2f, 0.2f, 1.0f}, flags);
-    tb_debug_line(renderer, origin, tb_mat4_transform_point(transform, (tb_vec3){0.0f, size, 0.0f}),
-                  (tb_vec4){0.2f, 1.0f, 0.2f, 1.0f}, flags);
-    tb_debug_line(renderer, origin, tb_mat4_transform_point(transform, (tb_vec3){0.0f, 0.0f, size}),
-                  (tb_vec4){0.3f, 0.4f, 1.0f, 1.0f}, flags);
+    tb_debug_line(renderer, origin,
+                  tb_mat4_transform_point(transform, TB_LITERAL(tb_vec3){size, 0.0f, 0.0f}),
+                  TB_LITERAL(tb_vec4){1.0f, 0.2f, 0.2f, 1.0f}, flags);
+    tb_debug_line(renderer, origin,
+                  tb_mat4_transform_point(transform, TB_LITERAL(tb_vec3){0.0f, size, 0.0f}),
+                  TB_LITERAL(tb_vec4){0.2f, 1.0f, 0.2f, 1.0f}, flags);
+    tb_debug_line(renderer, origin,
+                  tb_mat4_transform_point(transform, TB_LITERAL(tb_vec3){0.0f, 0.0f, size}),
+                  TB_LITERAL(tb_vec4){0.3f, 0.4f, 1.0f, 1.0f}, flags);
 }
 
 void tb_debug_arrow(tb_renderer *renderer, tb_vec3 from, tb_vec3 to, tb_vec4 color, unsigned flags)
@@ -105,7 +109,8 @@ void tb_debug_arrow(tb_renderer *renderer, tb_vec3 from, tb_vec3 to, tb_vec4 col
     const float length = tb_vec3_length(shaft);
     const tb_vec3 direction = tb_vec3_normalize(shaft);
     /* Any direction across the shaft, then the one across both. */
-    const tb_vec3 helper = fabsf(direction.y) < 0.9f ? (tb_vec3){0, 1, 0} : (tb_vec3){1, 0, 0};
+    const tb_vec3 helper =
+        fabsf(direction.y) < 0.9f ? TB_LITERAL(tb_vec3){0, 1, 0} : TB_LITERAL(tb_vec3){1, 0, 0};
     const tb_vec3 across = tb_vec3_normalize(tb_vec3_cross(direction, helper));
     const tb_vec3 other = tb_vec3_cross(direction, across);
     const tb_vec3 base = tb_vec3_sub(to, tb_vec3_scale(direction, length * 0.2f));

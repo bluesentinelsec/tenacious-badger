@@ -65,14 +65,14 @@ static tb_bitmap_color tb_bitmap_read_color(const uint8_t *pixel, tb_bitmap_form
     switch (format)
     {
     case TB_BITMAP_RGBA8:
-        color = (tb_bitmap_color){pixel[0], pixel[1], pixel[2], pixel[3]};
+        color = TB_LITERAL(tb_bitmap_color){pixel[0], pixel[1], pixel[2], pixel[3]};
         break;
     case TB_BITMAP_BGRA8:
-        color = (tb_bitmap_color){pixel[2], pixel[1], pixel[0], pixel[3]};
+        color = TB_LITERAL(tb_bitmap_color){pixel[2], pixel[1], pixel[0], pixel[3]};
         break;
     case TB_BITMAP_GRAY8:
     case TB_BITMAP_FORMAT_COUNT:
-        color = (tb_bitmap_color){pixel[0], pixel[0], pixel[0], UINT8_MAX};
+        color = TB_LITERAL(tb_bitmap_color){pixel[0], pixel[0], pixel[0], UINT8_MAX};
         break;
     }
     return color;
@@ -120,15 +120,16 @@ static uint8_t tb_bitmap_divide(uint32_t channel, uint32_t alpha)
 
 static tb_bitmap_color tb_bitmap_premultiplied_color(tb_bitmap_color color)
 {
-    return (tb_bitmap_color){tb_bitmap_multiply(color.r, color.a),
-                             tb_bitmap_multiply(color.g, color.a),
-                             tb_bitmap_multiply(color.b, color.a), color.a};
+    return TB_LITERAL(tb_bitmap_color){tb_bitmap_multiply(color.r, color.a),
+                                       tb_bitmap_multiply(color.g, color.a),
+                                       tb_bitmap_multiply(color.b, color.a), color.a};
 }
 
 tb_bitmap_color tb_bitmap_unpremultiplied_color(tb_bitmap_color color)
 {
-    return (tb_bitmap_color){tb_bitmap_divide(color.r, color.a), tb_bitmap_divide(color.g, color.a),
-                             tb_bitmap_divide(color.b, color.a), color.a};
+    return TB_LITERAL(tb_bitmap_color){tb_bitmap_divide(color.r, color.a),
+                                       tb_bitmap_divide(color.g, color.a),
+                                       tb_bitmap_divide(color.b, color.a), color.a};
 }
 
 /* A color as one convention of alpha has it, in another. */
@@ -184,10 +185,10 @@ static tb_bitmap *tb_bitmap_new(const tb_allocator *allocator, uint32_t width, u
                                 tb_bitmap_format format)
 {
     tb_bitmap *const bitmap = TB_ALLOCATOR_NEW(allocator, tb_bitmap);
-    *bitmap = (tb_bitmap){.allocator = tb_allocator_resolve(allocator),
-                          .width = width,
-                          .height = height,
-                          .format = format};
+    *bitmap = TB_LITERAL(tb_bitmap){.allocator = tb_allocator_resolve(allocator),
+                                    .width = width,
+                                    .height = height,
+                                    .format = format};
     return bitmap;
 }
 
@@ -300,11 +301,11 @@ bool tb_bitmap_clip(const tb_bitmap *bitmap, tb_bitmap_rect rect, tb_bitmap_rect
 
     if (right <= left || bottom <= top)
     {
-        *clipped = (tb_bitmap_rect){0};
+        *clipped = TB_LITERAL(tb_bitmap_rect){0};
         return false;
     }
-    *clipped = (tb_bitmap_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
-                                (uint32_t)(bottom - top)};
+    *clipped = TB_LITERAL(tb_bitmap_rect){(int32_t)left, (int32_t)top, (uint32_t)(right - left),
+                                          (uint32_t)(bottom - top)};
     return true;
 }
 
@@ -404,13 +405,13 @@ void tb_bitmap_info_of(const tb_bitmap *bitmap, tb_bitmap_info *info)
 {
     TB_ASSERT(bitmap != NULL);
     TB_ASSERT(info != NULL);
-    *info = (tb_bitmap_info){.width = bitmap->width,
-                             .height = bitmap->height,
-                             .format = bitmap->format,
-                             .stride = bitmap->stride,
-                             .size = bitmap->size,
-                             .premultiplied = bitmap->premultiplied,
-                             .owns_pixels = bitmap->owns_pixels};
+    *info = TB_LITERAL(tb_bitmap_info){.width = bitmap->width,
+                                       .height = bitmap->height,
+                                       .format = bitmap->format,
+                                       .stride = bitmap->stride,
+                                       .size = bitmap->size,
+                                       .premultiplied = bitmap->premultiplied,
+                                       .owns_pixels = bitmap->owns_pixels};
 }
 
 uint8_t *tb_bitmap_pixels(tb_bitmap *bitmap)
@@ -517,7 +518,8 @@ void tb_bitmap_fill_rect(tb_bitmap *bitmap, tb_bitmap_rect rect, tb_bitmap_color
 void tb_bitmap_fill(tb_bitmap *bitmap, tb_bitmap_color color)
 {
     TB_ASSERT(bitmap != NULL);
-    tb_bitmap_fill_rect(bitmap, (tb_bitmap_rect){0, 0, bitmap->width, bitmap->height}, color);
+    tb_bitmap_fill_rect(bitmap, TB_LITERAL(tb_bitmap_rect){0, 0, bitmap->width, bitmap->height},
+                        color);
 }
 
 /* A destination pixel's channel under a premultiplied source's. */
@@ -528,10 +530,10 @@ static uint8_t tb_bitmap_over(uint32_t source, uint32_t destination, uint32_t so
 
 static tb_bitmap_color tb_bitmap_blend_pixel(tb_bitmap_color source, tb_bitmap_color destination)
 {
-    return (tb_bitmap_color){tb_bitmap_over(source.r, destination.r, source.a),
-                             tb_bitmap_over(source.g, destination.g, source.a),
-                             tb_bitmap_over(source.b, destination.b, source.a),
-                             tb_bitmap_over(source.a, destination.a, source.a)};
+    return TB_LITERAL(tb_bitmap_color){tb_bitmap_over(source.r, destination.r, source.a),
+                                       tb_bitmap_over(source.g, destination.g, source.a),
+                                       tb_bitmap_over(source.b, destination.b, source.a),
+                                       tb_bitmap_over(source.a, destination.a, source.a)};
 }
 
 /* Put one row of `count` pixels of a source on a destination. */
@@ -578,7 +580,8 @@ void tb_bitmap_blit(tb_bitmap *destination, int32_t x, int32_t y, const tb_bitma
     TB_ASSERT_MSG(blend == TB_BITMAP_BLEND_NONE || blend == TB_BITMAP_BLEND_ALPHA,
                   "a bitmap blend");
     const tb_bitmap_rect wanted =
-        source_rect != NULL ? *source_rect : (tb_bitmap_rect){0, 0, source->width, source->height};
+        source_rect != NULL ? *source_rect
+                            : TB_LITERAL(tb_bitmap_rect){0, 0, source->width, source->height};
     if (!tb_bitmap_clip(source, wanted, &from))
     {
         return;
@@ -760,15 +763,15 @@ static tb_bitmap_tap tb_bitmap_tap_of(uint32_t index, uint32_t from, uint32_t to
         (int64_t)(TB_BITMAP_SAMPLE_ONE / 2u);
     if (position <= 0)
     {
-        return (tb_bitmap_tap){0, 0, 0};
+        return TB_LITERAL(tb_bitmap_tap){0, 0, 0};
     }
     const uint32_t first = (uint32_t)(position >> TB_BITMAP_SAMPLE_BITS);
     if (first + 1u >= from)
     {
-        return (tb_bitmap_tap){from - 1u, from - 1u, 0};
+        return TB_LITERAL(tb_bitmap_tap){from - 1u, from - 1u, 0};
     }
-    return (tb_bitmap_tap){first, first + 1u,
-                           (uint32_t)(position & (int64_t)(TB_BITMAP_SAMPLE_ONE - 1u))};
+    return TB_LITERAL(tb_bitmap_tap){first, first + 1u,
+                                     (uint32_t)(position & (int64_t)(TB_BITMAP_SAMPLE_ONE - 1u))};
 }
 
 static tb_bitmap_color tb_bitmap_premultiplied_at(const tb_bitmap *bitmap, uint32_t x, uint32_t y)

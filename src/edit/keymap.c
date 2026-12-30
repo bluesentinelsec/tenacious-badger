@@ -438,7 +438,7 @@ static void tb_keymap_fail(tb_keymap_error *error, tb_keymap_result result)
 {
     if (error != NULL)
     {
-        *error = (tb_keymap_error)TB_ZERO;
+        *error = TB_LITERAL(tb_keymap_error) TB_ZERO;
         error->result = result;
     }
 }
@@ -538,7 +538,7 @@ void tb_keymap_binding_at(const tb_keymap *keymap, size_t index, tb_keymap_bindi
 {
     TB_ASSERT(keymap != NULL && binding != NULL && index < tb_array_length(keymap->bindings));
     const tb_keymap_bound *bound = TB_ARRAY_AT(keymap->bindings, tb_keymap_bound, index);
-    *binding = (tb_keymap_binding)TB_ZERO;
+    *binding = TB_LITERAL(tb_keymap_binding) TB_ZERO;
     memcpy(binding->keys, bound->keys, bound->count * sizeof(tb_keystroke));
     binding->count = bound->count;
     binding->action = &bound->entry->action;
@@ -570,7 +570,7 @@ tb_keymap_outcome tb_keymap_feed(const tb_keymap *keymap, tb_keymap_state *state
     keys[state->count] = tb_keystroke_normal(key);
     const size_t count = state->count + 1u;
 
-    *match = (tb_keymap_match)TB_ZERO;
+    *match = TB_LITERAL(tb_keymap_match) TB_ZERO;
     bool longer = false;
     for (size_t index = 0; index < tb_array_length(keymap->bindings); index++)
     {
@@ -585,7 +585,7 @@ tb_keymap_outcome tb_keymap_feed(const tb_keymap *keymap, tb_keymap_state *state
             match->action = &bound->entry->action;
             memcpy(match->keys, keys, count * sizeof(tb_keystroke));
             match->count = count;
-            *state = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+            *state = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
             return TB_KEYMAP_BOUND;
         }
         longer = true;
@@ -600,7 +600,7 @@ tb_keymap_outcome tb_keymap_feed(const tb_keymap *keymap, tb_keymap_state *state
     match->outcome = TB_KEYMAP_UNBOUND;
     memcpy(match->keys, keys, count * sizeof(tb_keystroke));
     match->count = count;
-    *state = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    *state = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
     return TB_KEYMAP_UNBOUND;
 }
 

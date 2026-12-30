@@ -129,14 +129,14 @@ static const char *split_semantic(reflector *state, const char *semantic, unsign
 }
 
 /* The signatures of an entry point. */
-typedef enum signature
+typedef enum signature_kind
 {
     SIGNATURE_INPUT,
     SIGNATURE_OUTPUT,
     /* A hull shader's patch constants given, a domain shader's taken, or a
      * mesh shader's primitives given: DXC's one signature of the three. */
     SIGNATURE_PATCH
-} signature;
+} signature_kind;
 
 /* Where a signature is in the pipeline, which decides how DXC treats each
  * system value in it. */
@@ -194,7 +194,7 @@ static bool same_semantic(const char *left, const char *right)
     return *left == *right;
 }
 
-static signature_point point_of(tb_shader_stage stage, signature which)
+static signature_point point_of(tb_shader_stage stage, signature_kind which)
 {
     const bool is_input = which == SIGNATURE_INPUT;
     if (which == SIGNATURE_PATCH)
@@ -287,7 +287,7 @@ static semantic_kind kind_of_semantic(signature_point point, const char *semanti
  * or a vector, one for each element of an array, one for each column of a
  * matrix, or each row when `row_major`, one for each member of a struct,
  * under the member's own semantic. */
-static tb_array *elements_of(const reflector *state, signature which)
+static tb_array *elements_of(const reflector *state, signature_kind which)
 {
     if (which == SIGNATURE_PATCH)
     {
@@ -296,7 +296,7 @@ static tb_array *elements_of(const reflector *state, signature which)
     return which == SIGNATURE_INPUT ? state->inputs : state->outputs;
 }
 
-static tb_array *blocks_of(const reflector *state, signature which)
+static tb_array *blocks_of(const reflector *state, signature_kind which)
 {
     if (which == SIGNATURE_PATCH)
     {
@@ -305,8 +305,8 @@ static tb_array *blocks_of(const reflector *state, signature which)
     return which == SIGNATURE_INPUT ? state->input_blocks : state->output_blocks;
 }
 
-static void add_elements(reflector *state, signature which, uint32_t type, const char *semantic,
-                         uint64_t modifiers, const char *owner)
+static void add_elements(reflector *state, signature_kind which, uint32_t type,
+                         const char *semantic, uint64_t modifiers, const char *owner)
 {
     const tb_shader_form_type *const found = type_at(state, type);
     if (found->kind == TB_SHADER_FORM_STRUCT)
@@ -533,12 +533,12 @@ static void place_tess_factor(const reflector *state, signature_register *regist
  * shader's inputs a register each, in order; a pixel shader's targets the
  * register of their index; tessellation factors where the tessellator reads
  * them; and every other element packed around them. */
-static void pack_signature(reflector *state, signature which)
+static void pack_signature(reflector *state, signature_kind which)
 {
     tb_array *const elements = elements_of(state, which);
     tb_array *const blocks = blocks_of(state, which);
     const signature_point point = point_of(state->stage, which);
-    signature_register registers[SIGNATURE_REGISTERS] = {0};
+    signature_register registers[SIGNATURE_REGISTERS] = TB_ZERO;
     for (size_t row = 0; row < SIGNATURE_REGISTERS; row++)
     {
         for (unsigned at = 0; at < SIGNATURE_COLUMNS; at++)
@@ -596,7 +596,8 @@ static void add_parameter(reflector *state, const tb_shader_form_parameter *para
     const tb_shader_form_type *const type = type_at(state, parameter->type);
     /* A domain shader takes its control points from its OutputPatch, and
      * its patch constants from every other parameter. */
-    signature which = state->stage == TB_SHADER_STAGE_DOMAIN ? SIGNATURE_PATCH : SIGNATURE_INPUT;
+    signature_kind which =
+        state->stage == TB_SHADER_STAGE_DOMAIN ? SIGNATURE_PATCH : SIGNATURE_INPUT;
     if (parameter->direction == TB_SHADER_FORM_OUT)
     {
         which = SIGNATURE_OUTPUT;

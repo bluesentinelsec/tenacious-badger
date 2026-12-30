@@ -356,7 +356,7 @@ tb_sound_result tb_sound_append(tb_sound *sound, const tb_sound *other)
     const size_t own_size = sound->frame_count * sound->frame_size;
     const size_t offset = sound->frame_count;
     const size_t other_loops = other->loop_count;
-    tb_sound_loop added[TB_SOUND_MAX_LOOPS] = {0};
+    tb_sound_loop added[TB_SOUND_MAX_LOOPS] = TB_ZERO;
     unsigned char *const joined = tb_sound_allocate(sound, size);
 
     memcpy(added, other->loops, other_loops * sizeof(added[0]));

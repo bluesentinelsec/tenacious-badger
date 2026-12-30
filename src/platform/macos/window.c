@@ -455,7 +455,7 @@ static tb_cocoa_rect tb_cocoa_content_rect(const tb_window *window)
     tb_window_placement placement = {0};
 
     tb_window_place(window, false, &placement);
-    return (tb_cocoa_rect){
+    return TB_LITERAL(tb_cocoa_rect){
         .origin = {(double)placement.x,
                    tb_cocoa_primary_height() - (double)placement.y - (double)placement.unit_height},
         .size = {(double)placement.unit_width, (double)placement.unit_height}};
@@ -477,16 +477,16 @@ static void tb_cocoa_set_limits(const tb_window *window)
     uint32_t least_height = 0;
 
     tb_window_least_size(&window->options, &least_width, &least_height);
-    tb_send_size(handle,
-                 "setContentMinSize:", (tb_cocoa_size){(double)least_width, (double)least_height});
+    tb_send_size(handle, "setContentMinSize:",
+                 TB_LITERAL(tb_cocoa_size){(double)least_width, (double)least_height});
     if (window->state.aspect_locked)
     {
         tb_send_size(handle, "setContentAspectRatio:",
-                     (tb_cocoa_size){(double)window->options.aspect_width,
-                                     (double)window->options.aspect_height});
+                     TB_LITERAL(tb_cocoa_size){(double)window->options.aspect_width,
+                                               (double)window->options.aspect_height});
         return;
     }
-    tb_send_size(handle, "setContentResizeIncrements:", (tb_cocoa_size){1.0, 1.0});
+    tb_send_size(handle, "setContentResizeIncrements:", TB_LITERAL(tb_cocoa_size){1.0, 1.0});
 }
 
 static void tb_cocoa_apply(tb_window *window)
@@ -884,16 +884,16 @@ static void tb_cocoa_mouse_exited(tb_id self, tb_sel command, tb_id event)
 static tb_id tb_cocoa_cursor(tb_cursor cursor)
 {
     static const char *const selectors[TB_CURSOR_COUNT] = {
-        [TB_CURSOR_ARROW] = "arrowCursor",
-        [TB_CURSOR_TEXT] = "IBeamCursor",
-        [TB_CURSOR_HAND] = "pointingHandCursor",
-        [TB_CURSOR_CROSSHAIR] = "crosshairCursor",
-        [TB_CURSOR_NOT_ALLOWED] = "operationNotAllowedCursor",
-        [TB_CURSOR_RESIZE_HORIZONTAL] = "resizeLeftRightCursor",
-        [TB_CURSOR_RESIZE_VERTICAL] = "resizeUpDownCursor",
-        [TB_CURSOR_RESIZE_DIAGONAL_DOWN] = "_windowResizeNorthWestSouthEastCursor",
-        [TB_CURSOR_RESIZE_DIAGONAL_UP] = "_windowResizeNorthEastSouthWestCursor",
-        [TB_CURSOR_RESIZE_ALL] = "closedHandCursor",
+        TB_ENTRY(TB_CURSOR_ARROW, "arrowCursor"),
+        TB_ENTRY(TB_CURSOR_TEXT, "IBeamCursor"),
+        TB_ENTRY(TB_CURSOR_HAND, "pointingHandCursor"),
+        TB_ENTRY(TB_CURSOR_CROSSHAIR, "crosshairCursor"),
+        TB_ENTRY(TB_CURSOR_NOT_ALLOWED, "operationNotAllowedCursor"),
+        TB_ENTRY(TB_CURSOR_RESIZE_HORIZONTAL, "resizeLeftRightCursor"),
+        TB_ENTRY(TB_CURSOR_RESIZE_VERTICAL, "resizeUpDownCursor"),
+        TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_DOWN, "_windowResizeNorthWestSouthEastCursor"),
+        TB_ENTRY(TB_CURSOR_RESIZE_DIAGONAL_UP, "_windowResizeNorthEastSouthWestCursor"),
+        TB_ENTRY(TB_CURSOR_RESIZE_ALL, "closedHandCursor"),
     };
     const tb_id cursor_class = tb_class("NSCursor");
 
@@ -1078,7 +1078,7 @@ static tb_cocoa_rect tb_cocoa_first_rect(tb_id self, tb_sel command, tb_cocoa_ra
                                          tb_cocoa_range *actual)
 {
     const tb_window *const window = tb_cocoa_view_target(self);
-    tb_cocoa_rect rect = {0};
+    tb_cocoa_rect rect = TB_ZERO;
 
     (void)command;
     (void)range;
@@ -1086,7 +1086,7 @@ static tb_cocoa_rect tb_cocoa_first_rect(tb_id self, tb_sel command, tb_cocoa_ra
     if (window != NULL)
     {
         rect = tb_get_rect(tb_cocoa_window_of(window)->handle, "frame");
-        rect.size = (tb_cocoa_size){0.0, 0.0};
+        rect.size = TB_LITERAL(tb_cocoa_size){0.0, 0.0};
     }
     return rect;
 }
@@ -1233,12 +1233,12 @@ static void tb_cocoa_make_classes(void)
 static bool tb_cocoa_bind(const tb_library *library, const char *const *names,
                           tb_library_function *functions, size_t count, tb_library_error *error)
 {
-    tb_library_binding bindings[16] = {0};
+    tb_library_binding bindings[16] = TB_ZERO;
 
     TB_ASSERT(count <= 16);
     for (size_t index = 0; index < count; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = names[index], .function = &functions[index], .required = true};
     }
     return tb_library_bind(library, bindings, count, error) == TB_LIBRARY_OK;
@@ -1604,7 +1604,7 @@ static void tb_cocoa_wake(tb_window_system *system)
         tb_class("NSEvent"),
         tb_sel_of("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:"
                   "subtype:data1:data2:"),
-        TB_COCOA_APPLICATION_DEFINED, (tb_cocoa_point){0.0, 0.0}, 0ul, 0.0, 0l, NULL,
+        TB_COCOA_APPLICATION_DEFINED, TB_LITERAL(tb_cocoa_point){0.0, 0.0}, 0ul, 0.0, 0l, NULL,
         (short)TB_COCOA_WAKE_SUBTYPE, 0l, 0l);
 
     (void)system;

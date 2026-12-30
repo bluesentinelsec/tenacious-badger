@@ -126,7 +126,7 @@ static void tb_line_round(const float wanted[CHANNELS], bool opaque, uint8_t rou
 static tb_line tb_line_between(const tb_block *block, bool opaque, const float first[CHANNELS],
                                const float second[CHANNELS])
 {
-    tb_line line = {0};
+    tb_line line = TB_ZERO;
     int32_t along[CHANNELS] = {0};
     int32_t length = 0;
 
@@ -280,7 +280,7 @@ static void tb_line_write(const tb_line *line, uint8_t bytes[TB_BLOCK_BYTES])
     /* The first texel's place is written without its highest bit, so it is in the line's
      * first half: else the line is turned round. */
     const bool turned = line->places[0] >= 8u;
-    tb_bits bits = {0};
+    tb_bits bits = TB_ZERO;
 
     tb_bits_put(&bits, 1u << 6u, 7);
     for (uint32_t channel = 0; channel < CHANNELS; channel++)
@@ -369,7 +369,7 @@ static void tb_channel_write(const tb_block *block, uint32_t channel, uint8_t by
 {
     uint32_t least = 255;
     uint32_t most = 0;
-    tb_bits bits = {0};
+    tb_bits bits = TB_ZERO;
 
     for (uint32_t texel = 0; texel < TEXELS; texel++)
     {
@@ -449,7 +449,7 @@ void tb_block_compress(tb_block_format format, const uint8_t *pixels, uint32_t w
     {
         for (uint32_t left = 0; left < width; left += TB_BLOCK_SIDE)
         {
-            tb_block block = {0};
+            tb_block block = TB_ZERO;
             for (uint32_t texel = 0; texel < TEXELS; texel++)
             {
                 const uint32_t right = width - left - 1u;
@@ -488,7 +488,7 @@ bool tb_block_decompress(tb_block_format format, const uint8_t *blocks, size_t s
     {
         for (uint32_t left = 0; left < width; left += TB_BLOCK_SIDE)
         {
-            tb_block block = {0};
+            tb_block block = TB_ZERO;
             if (format == TB_BLOCK_BC5)
             {
                 for (uint32_t texel = 0; texel < TEXELS; texel++)

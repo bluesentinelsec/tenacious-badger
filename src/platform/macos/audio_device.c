@@ -167,12 +167,12 @@ typedef struct tb_ca_stream
 
 static tb_ca_address tb_ca_global(uint32_t selector)
 {
-    return (tb_ca_address){selector, TB_CA_SCOPE_GLOBAL, TB_CA_ELEMENT_MAIN};
+    return TB_LITERAL(tb_ca_address){selector, TB_CA_SCOPE_GLOBAL, TB_CA_ELEMENT_MAIN};
 }
 
 static tb_ca_address tb_ca_output(uint32_t selector)
 {
-    return (tb_ca_address){selector, TB_CA_SCOPE_OUTPUT, TB_CA_ELEMENT_MAIN};
+    return TB_LITERAL(tb_ca_address){selector, TB_CA_SCOPE_OUTPUT, TB_CA_ELEMENT_MAIN};
 }
 
 /* coverage-off: listing and playing need an output device, which CI's runners have none of */

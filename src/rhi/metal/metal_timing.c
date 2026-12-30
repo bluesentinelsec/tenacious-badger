@@ -230,15 +230,16 @@ void *tb_metal_timing_encoder(tb_metal_device *d, tb_metal_timing *timing, void 
         const char *type;
         const char *make;
     } encoders[] = {
-        [TB_METAL_ENCODER_COMPUTE] = {"computeCommandEncoder",
-                                      "computeCommandEncoderWithDescriptor:",
-                                      "MTLComputePassDescriptor", "computePassDescriptor"},
-        [TB_METAL_ENCODER_BLIT] = {"blitCommandEncoder", "blitCommandEncoderWithDescriptor:",
-                                   "MTLBlitPassDescriptor", "blitPassDescriptor"},
-        [TB_METAL_ENCODER_ACCELERATION] = {"accelerationStructureCommandEncoder",
-                                           "accelerationStructureCommandEncoderWithDescriptor:",
-                                           "MTLAccelerationStructurePassDescriptor",
-                                           "accelerationStructurePassDescriptor"}};
+        TB_ENTRY(TB_METAL_ENCODER_COMPUTE,
+                 {"computeCommandEncoder", "computeCommandEncoderWithDescriptor:",
+                  "MTLComputePassDescriptor", "computePassDescriptor"}),
+        TB_ENTRY(TB_METAL_ENCODER_BLIT, {"blitCommandEncoder", "blitCommandEncoderWithDescriptor:",
+                                         "MTLBlitPassDescriptor", "blitPassDescriptor"}),
+        TB_ENTRY(TB_METAL_ENCODER_ACCELERATION,
+                 {"accelerationStructureCommandEncoder",
+                  "accelerationStructureCommandEncoderWithDescriptor:",
+                  "MTLAccelerationStructurePassDescriptor",
+                  "accelerationStructurePassDescriptor"})};
     const bool first = timing != NULL && timing->sample_count == 0;
     unsigned long place = 0;
     void *const buffer = timing != NULL ? take_samples(d, timing, first ? 2 : 1, &place) : NULL;
@@ -258,7 +259,7 @@ void *tb_metal_timing_encoder(tb_metal_device *d, tb_metal_timing *timing, void 
 void tb_metal_timing_stamp(tb_metal_device *d, tb_metal_timing *timing, void *dest, uint64_t offset)
 {
     TB_ASSERT(timing != NULL && timing->stamp_count < TB_RHI_LIST_TIMESTAMPS);
-    timing->stamps[timing->stamp_count] = (timing_stamp){
+    timing->stamps[timing->stamp_count] = TB_LITERAL(timing_stamp){
         .dest = tb_metal_get(d, dest, "retain"),
         .offset = offset,
         .samples = timing->sample_count,

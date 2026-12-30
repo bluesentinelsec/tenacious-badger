@@ -164,7 +164,7 @@ static void tb_data_struct_error_clear(tb_data_struct_error *error)
 {
     if (error != NULL)
     {
-        *error = (tb_data_struct_error){.reason = ""};
+        *error = TB_LITERAL(tb_data_struct_error){.reason = ""};
     }
 }
 
@@ -177,8 +177,8 @@ static tb_data_result tb_data_struct_fail(tb_data_struct_error *error, tb_data_r
     {
         return result;
     }
-    *error =
-        (tb_data_struct_error){.result = result, .reason = reason, .line = line, .column = column};
+    *error = TB_LITERAL(tb_data_struct_error){
+        .result = result, .reason = reason, .line = line, .column = column};
     if (line != 0)
     {
         (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s%s%zu:%zu: %s",
@@ -399,7 +399,7 @@ tb_data_result tb_data_struct_save_file(const char *path, const tb_data_member *
     {
         const unsigned char *const bytes = tb_stream_buffer_bytes(&text, &length);
         const tb_fs_result replaced =
-            tb_fs_replace_file((tb_path_view){path, tb_str_length(path)}, bytes, length);
+            tb_fs_replace_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, bytes, length);
         if (replaced != TB_FS_OK)
         {
             result = tb_data_struct_fail(error, TB_DATA_OUTPUT_FAILED, path,
@@ -416,8 +416,8 @@ tb_data_result tb_data_struct_load_file(const char *path, const tb_data_member *
     tb_fs_buffer buffer = {0};
 
     TB_ASSERT(path != NULL);
-    const tb_fs_result read = tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL,
-                                              TB_DATA_STRUCT_MOST_BYTES, &buffer);
+    const tb_fs_result read = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                                              NULL, TB_DATA_STRUCT_MOST_BYTES, &buffer);
     if (read != TB_FS_OK)
     {
         tb_data_result result = TB_DATA_INPUT_FAILED;

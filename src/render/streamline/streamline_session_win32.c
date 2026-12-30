@@ -98,24 +98,29 @@ static void tb_streamline_hear(uint32_t kind, const char *message)
 /* What a result of Streamline's means to whoever would play with a feature of its. */
 static const char *tb_streamline_reason(int result)
 {
-    static const char *const reasons[] = {
-        [1] = "a file of its could not be read",
-        [2] = "the graphics driver is older than it needs",
-        [3] = "Windows is older than it needs",
-        [4] = "hardware-accelerated GPU scheduling is turned off in Windows",
-        [6] = "no GPU here runs it",
-        [7] = "this GPU does not run it",
-        [8] = "its libraries are incomplete",
-        [15] = "NVIDIA's runtime failed",
-        [34] = "one of its libraries could not be loaded",
-    };
-
-    if (result > 0 && (size_t)result < sizeof(reasons) / sizeof(reasons[0]) &&
-        reasons[result] != NULL)
+    switch (result)
     {
-        return reasons[result];
+    case 1:
+        return "a file of its could not be read";
+    case 2:
+        return "the graphics driver is older than it needs";
+    case 3:
+        return "Windows is older than it needs";
+    case 4:
+        return "hardware-accelerated GPU scheduling is turned off in Windows";
+    case 6:
+        return "no GPU here runs it";
+    case 7:
+        return "this GPU does not run it";
+    case 8:
+        return "its libraries are incomplete";
+    case 15:
+        return "NVIDIA's runtime failed";
+    case 34:
+        return "one of its libraries could not be loaded";
+    default:
+        return "Streamline refused";
     }
-    return "Streamline refused";
 }
 
 bool tb_streamline_fail(char *why, size_t capacity, const char *what, int result)
@@ -375,7 +380,7 @@ static bool tb_streamline_start(tb_streamline *session, const wchar_t *directory
     }
     /* It starts loaded; where it is missing there is nothing to unload. */
     (void)tb_streamline_load_generation(session, false);
-    session->functions = (tb_streamline_functions){
+    session->functions = TB_LITERAL(tb_streamline_functions){
         .set_constants = (tb_sl_set_constants_function *)session->found.set_constants,
         .set_tags = (tb_sl_set_tags_function *)session->found.set_tags,
         .evaluate = (tb_sl_evaluate_function *)session->found.evaluate,

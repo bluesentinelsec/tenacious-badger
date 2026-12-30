@@ -187,11 +187,11 @@ static void tb_gui_scrollbar_init(tb_widget widget, void *data)
 /* The bar of a scrollbar alone: a content of 1, of which first to last is seen. */
 static tb_gui_bar tb_gui_scrollbar_bar(tb_widget widget, const tb_gui_scrollbar *scrollbar)
 {
-    return (tb_gui_bar){.track = tb_widget_rect(widget),
-                        .vertical = scrollbar->orient == TB_GUI_ORIENT_VERTICAL,
-                        .offset = scrollbar->first,
-                        .view = scrollbar->last - scrollbar->first,
-                        .content = 1.0f};
+    return TB_LITERAL(tb_gui_bar){.track = tb_widget_rect(widget),
+                                  .vertical = scrollbar->orient == TB_GUI_ORIENT_VERTICAL,
+                                  .offset = scrollbar->first,
+                                  .view = scrollbar->last - scrollbar->first,
+                                  .content = 1.0f};
 }
 
 static tb_vec2 tb_gui_scrollbar_measure(tb_widget widget, const void *data)
@@ -201,9 +201,9 @@ static tb_vec2 tb_gui_scrollbar_measure(tb_widget widget, const void *data)
 
     if (scrollbar->orient == TB_GUI_ORIENT_VERTICAL)
     {
-        return (tb_vec2){width, width * TB_GUI_SCROLLBAR_LENGTH};
+        return TB_LITERAL(tb_vec2){width, width * TB_GUI_SCROLLBAR_LENGTH};
     }
-    return (tb_vec2){width * TB_GUI_SCROLLBAR_LENGTH, width};
+    return TB_LITERAL(tb_vec2){width * TB_GUI_SCROLLBAR_LENGTH, width};
 }
 
 static void tb_gui_scrollbar_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
@@ -384,7 +384,7 @@ const tb_widget_class *tb_scrollbar_class(void)
 
 tb_widget tb_scrollbar(tb_widget parent, const tb_scrollbar_desc *desc)
 {
-    const tb_scrollbar_desc chosen = desc != NULL ? *desc : (tb_scrollbar_desc)TB_ZERO;
+    const tb_scrollbar_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_scrollbar_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_scrollbar_kind);
     const tb_gui_value orient = tb_gui_enum((int32_t)chosen.orient);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);

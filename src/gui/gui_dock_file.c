@@ -182,10 +182,11 @@ tb_gui_file_result tb_dock_save(tb_widget dock, tb_stream *sink, tb_gui_file_err
     tb_gui_dock *data = tb_gui_dock_of(dock);
 
     TB_ASSERT(sink != NULL);
-    *found = (tb_gui_file_error){.reason = ""};
+    *found = TB_LITERAL(tb_gui_file_error){.reason = ""};
     if (data == NULL)
     {
-        *found = (tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = "not a dock"};
+        *found =
+            TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = "not a dock"};
         tb_gui_error_message(found, NULL, NULL);
         return TB_GUI_FILE_INVALID;
     }
@@ -193,8 +194,8 @@ tb_gui_file_result tb_dock_save(tb_widget dock, tb_stream *sink, tb_gui_file_err
     data = tb_gui_dock_of(dock);
     if (!tb_dock_write(data, sink))
     {
-        *found = (tb_gui_file_error){.result = TB_GUI_FILE_OUTPUT_FAILED,
-                                     .reason = "the stream refused the workspace"};
+        *found = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_OUTPUT_FAILED,
+                                               .reason = "the stream refused the workspace"};
         tb_gui_error_message(found, NULL, NULL);
         return TB_GUI_FILE_OUTPUT_FAILED;
     }
@@ -225,7 +226,7 @@ static bool tb_dock_refuse(tb_dock_reader *reader, const tb_json_value *value, c
 {
     tb_gui_file_error *const error = reader->error;
 
-    *error = (tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
+    *error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
     memcpy(error->path, reader->path, sizeof(error->path));
     tb_gui_locate(reader->text, reader->length, tb_json_offset_of(value), &error->line,
                   &error->column);
@@ -440,8 +441,8 @@ static bool tb_dock_read_rect(const tb_json_value *value, tb_canvas_rect *rect)
             return false;
         }
     }
-    *rect = (tb_canvas_rect){(float)numbers[0], (float)numbers[1], (float)numbers[2],
-                             (float)numbers[3]};
+    *rect = TB_LITERAL(tb_canvas_rect){(float)numbers[0], (float)numbers[1], (float)numbers[2],
+                                       (float)numbers[3]};
     return numbers[2] > 0.0 && numbers[3] > 0.0;
 }
 
@@ -666,10 +667,11 @@ tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
     tb_gui_dock *data = tb_gui_dock_of(dock);
 
     TB_ASSERT(text != NULL || length == 0);
-    *reader.error = (tb_gui_file_error){.reason = ""};
+    *reader.error = TB_LITERAL(tb_gui_file_error){.reason = ""};
     if (data == NULL)
     {
-        *reader.error = (tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = "not a dock"};
+        *reader.error =
+            TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = "not a dock"};
         tb_gui_error_message(reader.error, name, NULL);
         return TB_GUI_FILE_INVALID;
     }
@@ -678,10 +680,10 @@ tb_gui_file_result tb_dock_load(tb_widget dock, const char *text, size_t length,
     tb_gui_append(reader.path, sizeof(reader.path), &reader.path_length, "$");
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
     {
-        *reader.error = (tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
-                                            .line = json_error.line,
-                                            .column = json_error.column,
-                                            .reason = json_error.reason};
+        *reader.error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
+                                                      .line = json_error.line,
+                                                      .column = json_error.column,
+                                                      .reason = json_error.reason};
         tb_gui_error_message(reader.error, name, NULL);
         result = TB_GUI_FILE_MALFORMED;
         goto cleanup;
@@ -791,7 +793,7 @@ static bool tb_dock_one_component(const char *name)
 
 static tb_path_view tb_dock_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 tb_fs_result tb_dock_workspace_path(const char *application, const char *name,
@@ -899,7 +901,7 @@ bool tb_dock_keep(tb_widget dock, const char *path, tb_gui_file_error *error)
     tb_gui_dock *data = tb_gui_dock_of(dock);
     tb_fs_buffer buffer = {0};
 
-    *found = (tb_gui_file_error){.reason = ""};
+    *found = TB_LITERAL(tb_gui_file_error){.reason = ""};
     if (data == NULL)
     {
         return false;
@@ -925,8 +927,8 @@ bool tb_dock_keep(tb_widget dock, const char *path, tb_gui_file_error *error)
     }
     else if (read != TB_FS_NOT_FOUND)
     {
-        *found = (tb_gui_file_error){.result = TB_GUI_FILE_INPUT_FAILED,
-                                     .reason = "the workspace could not be read"};
+        *found = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INPUT_FAILED,
+                                               .reason = "the workspace could not be read"};
         tb_gui_error_message(found, path, NULL);
     }
     data = tb_gui_dock_of(dock);

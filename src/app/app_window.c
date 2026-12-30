@@ -320,7 +320,8 @@ static bool tb_app_open_settings(tb_app *app)
     {
         (void)tb_settings_load_file(
             app->settings, TB_SETTING_LAYER_PLAYER_FILE,
-            (tb_path_view){app->player_path, tb_str_length(app->player_path)}, NULL, NULL);
+            TB_LITERAL(tb_path_view){app->player_path, tb_str_length(app->player_path)}, NULL,
+            NULL);
     }
     if (!tb_app_apply_arguments(app))
     {
@@ -350,7 +351,8 @@ static void tb_app_close_settings(tb_app *app)
         tb_settings_version(app->settings) != app->settings_version)
     {
         (void)tb_settings_save_file(
-            app->settings, (tb_path_view){app->player_path, tb_str_length(app->player_path)});
+            app->settings,
+            TB_LITERAL(tb_path_view){app->player_path, tb_str_length(app->player_path)});
     }
     tb_str_free(&app->allocator, app->player_path);
     app->player_path = NULL;
@@ -379,10 +381,10 @@ static bool tb_app_beside(const char *relative, char path[TB_APP_PATH_CAPACITY])
     {
         return false;
     }
-    return tb_path_join(style, (tb_path_view){executable, tb_str_length(executable)},
-                        (tb_path_view){relative, tb_str_length(relative)}, joined, sizeof(joined),
-                        &required) == TB_PATH_OK &&
-           tb_path_normalize(style, (tb_path_view){joined, tb_str_length(joined)}, path,
+    return tb_path_join(style, TB_LITERAL(tb_path_view){executable, tb_str_length(executable)},
+                        TB_LITERAL(tb_path_view){relative, tb_str_length(relative)}, joined,
+                        sizeof(joined), &required) == TB_PATH_OK &&
+           tb_path_normalize(style, TB_LITERAL(tb_path_view){joined, tb_str_length(joined)}, path,
                              TB_APP_PATH_CAPACITY, &required) == TB_PATH_OK;
 }
 
@@ -419,7 +421,7 @@ static bool tb_app_open_files(tb_app *app)
     app->vfs = tb_vfs_create(&app->allocator);
     app->owns_vfs = true;
     if (tb_app_beside(TB_APP_BUNDLE_RESOURCES, bundled) &&
-        tb_fs_query((tb_path_view){bundled, tb_str_length(bundled)}, &info) == TB_FS_OK &&
+        tb_fs_query(TB_LITERAL(tb_path_view){bundled, tb_str_length(bundled)}, &info) == TB_FS_OK &&
         info.kind == TB_FS_DIRECTORY)
     {
         (void)tb_vfs_mount_directory(app->vfs, "", 0, bundled, 0);
@@ -793,7 +795,7 @@ static void tb_app_begin_preset(const tb_app *app)
 {
     tb_rhi_device_info info = TB_ZERO;
     tb_window_state state = TB_ZERO;
-    tb_display display = {0};
+    tb_display display = TB_ZERO;
     size_t preset = TB_GRAPHICS_PRESET_COUNT;
 
     if (!app->desc->device_preset)
@@ -878,7 +880,7 @@ static void tb_app_open_gui(tb_app *app)
  * offline, whatever the options say, so that a test is never heard. */
 static bool tb_app_open_audio(tb_app *app)
 {
-    tb_audio_options options = {0};
+    tb_audio_options options = TB_ZERO;
     tb_audio_report report = TB_ZERO;
 
     if (app->desc->no_audio)
@@ -913,7 +915,7 @@ static bool tb_app_open_audio(tb_app *app)
  * background on the runner's scheduler where they name none. */
 static bool tb_app_open_saves(tb_app *app)
 {
-    tb_save_games_options options = {0};
+    tb_save_games_options options = TB_ZERO;
     tb_save_result result = TB_SAVE_OK;
 
     if (app->desc->saves == NULL)

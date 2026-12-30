@@ -199,7 +199,7 @@ static void tb_build_stamp_path(tb_sha256_state *hash, const char *source, const
 {
     char *path = tb_build_join(source, name);
     tb_fs_info info = TB_ZERO;
-    if (tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK)
+    if (tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK)
     {
         char *line =
             tb_fmt_string(NULL, "%s %llu %lld %u\n", name, (unsigned long long)info.size,
@@ -214,7 +214,7 @@ static void tb_build_stamp_path(tb_sha256_state *hash, const char *source, const
  * when the source does. */
 static char *tb_build_source_stamp(const char *source)
 {
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     tb_sha256_init(&hash);
     for (size_t index = 0; index < sizeof(tb_build_stamped) / sizeof(char *); index++)
     {
@@ -424,7 +424,7 @@ bool tb_build_prepare_runtime(tb_build_session *session)
     if (good && tb_build_lock(session, lock))
     {
         good = tb_build_runtime_locked(session, entry);
-        (void)tb_fs_remove((tb_path_view){lock, tb_str_length(lock)});
+        (void)tb_fs_remove(TB_LITERAL(tb_path_view){lock, tb_str_length(lock)});
     }
     else
     {

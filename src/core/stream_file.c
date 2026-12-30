@@ -171,7 +171,7 @@ tb_fs_result tb_stream_open_file(tb_path_view path, unsigned flags, const tb_all
     }
     resolved = tb_allocator_resolve(allocator);
     state = TB_ALLOCATOR_NEW(&resolved, tb_stream_file);
-    *state = (tb_stream_file){0};
+    *state = TB_LITERAL(tb_stream_file) TB_ZERO;
     state->file = file;
     state->allocator = resolved;
     stream->functions = tb_stream_file_functions(flags);

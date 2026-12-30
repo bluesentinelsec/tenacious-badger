@@ -261,7 +261,7 @@ tb_setting_result tb_setting_read_value(const tb_setting *setting, const char *t
 {
     tb_setting_result result = TB_SETTING_OK;
 
-    *value = (tb_setting_value){0};
+    *value = TB_LITERAL(tb_setting_value){0};
     switch (setting->type)
     {
     case TB_SETTING_BOOLEAN:
@@ -383,9 +383,11 @@ void tb_setting_describe_failure(const tb_setting *setting, tb_setting_result re
     if (result == TB_SETTING_INVALID)
     {
         static const char *const expected[] = {
-            [TB_SETTING_BOOLEAN] = "true or false", [TB_SETTING_INTEGER] = "an integer",
-            [TB_SETTING_NUMBER] = "a number",       [TB_SETTING_CHOICE] = "a choice",
-            [TB_SETTING_TEXT] = "valid UTF-8 text",
+            TB_ENTRY(TB_SETTING_BOOLEAN, "true or false"),
+            TB_ENTRY(TB_SETTING_INTEGER, "an integer"),
+            TB_ENTRY(TB_SETTING_NUMBER, "a number"),
+            TB_ENTRY(TB_SETTING_CHOICE, "a choice"),
+            TB_ENTRY(TB_SETTING_TEXT, "valid UTF-8 text"),
         };
         (void)tb_fmt_buffer(buffer, capacity, "'%s': '%.*s%s' is not %s", setting->name, shown,
                             text, more, expected[setting->type]);

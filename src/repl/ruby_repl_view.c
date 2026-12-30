@@ -134,7 +134,7 @@ static tb_vec4 tb_ruby_repl_view_rgb(uint32_t rgb)
     const float red = (float)((rgb >> 16) & 0xffu) / 255.0f;
     const float green = (float)((rgb >> 8) & 0xffu) / 255.0f;
     const float blue = (float)(rgb & 0xffu) / 255.0f;
-    return (tb_vec4){red, green, blue, 1.0f};
+    return TB_LITERAL(tb_vec4){red, green, blue, 1.0f};
 }
 
 void tb_ruby_repl_view_default_palette(bool dark, tb_vec4 *palette)
@@ -145,7 +145,7 @@ void tb_ruby_repl_view_default_palette(bool dark, tb_vec4 *palette)
     const uint32_t dim = dark ? 0x839496u : 0x93a1a1u;
     for (size_t index = 0; index < TB_RUBY_REPL_STYLE_COUNT; index++)
     {
-        palette[index] = (tb_vec4){0.0f, 0.0f, 0.0f, 0.0f};
+        palette[index] = TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.0f};
     }
     palette[TB_SCRIPT_TOKEN_KEYWORD] = tb_ruby_repl_view_rgb(0x859900u);
     palette[TB_SCRIPT_TOKEN_CONSTANT] = tb_ruby_repl_view_rgb(0xb58900u);
@@ -431,7 +431,8 @@ static void tb_ruby_repl_view_flush_added(tb_ruby_repl_view *view)
     tb_ruby_repl_view_trim(view, tb_ruby_repl_view_transcript_text(view));
     if (at_end)
     {
-        (void)tb_text_box_scroll_to(view->transcript, (tb_vec2){0.0f, TB_RUBY_REPL_VIEW_FAR});
+        (void)tb_text_box_scroll_to(view->transcript,
+                                    TB_LITERAL(tb_vec2){0.0f, TB_RUBY_REPL_VIEW_FAR});
     }
 }
 
@@ -448,7 +449,8 @@ static size_t tb_ruby_repl_view_highlight(tb_widget widget, tb_text text, size_t
     const tb_ruby_repl_view *view = (const tb_ruby_repl_view *)user;
     (void)text;
     const tb_style *style = tb_style_of(widget);
-    const tb_vec4 plain = style != NULL ? style->text_color : (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+    const tb_vec4 plain =
+        style != NULL ? style->text_color : TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
     const tb_ruby_repl_view_span *kept = TB_ARRAY_DATA(view->spans, tb_ruby_repl_view_span);
     const size_t count = tb_array_length(view->spans);
     /* The first span that ends after `begin`: spans are in order. */
@@ -842,13 +844,13 @@ static tb_font_spec tb_ruby_repl_view_font(const tb_ruby_repl_view *view)
 /* A cell of the monospace font, in units: its width and a line's height. */
 static tb_vec2 tb_ruby_repl_view_cell(const tb_ruby_repl_view *view, tb_widget widget)
 {
-    tb_gui_text_block block = {0};
+    tb_gui_text_block block = TB_ZERO;
     block.text = TB_TEXT("MMMMMMMMMM");
     block.font = tb_ruby_repl_view_font(view);
     const tb_vec2 size = tb_widget_measure_text(widget, &block);
     const float height = size.y > 0.0f ? size.y : view->font_size * 1.25f;
     const float width = size.x > 0.0f ? size.x / 10.0f : view->font_size * 0.6f;
-    return (tb_vec2){width, height};
+    return TB_LITERAL(tb_vec2){width, height};
 }
 
 /* How the input is now: what it shows, a row for each line of the entry
@@ -880,7 +882,7 @@ static size_t tb_ruby_repl_view_count_lines(tb_text text)
 static tb_ruby_repl_view_shown tb_ruby_repl_view_now(tb_ruby_repl_view *view, size_t width_cells,
                                                      tb_completion_layout *layout)
 {
-    tb_ruby_repl_view_shown shown = {0};
+    tb_ruby_repl_view_shown shown = TB_ZERO;
     tb_mutex_lock(&view->mutex);
     shown.running = view->busy;
     shown.reading = view->reading;
@@ -920,7 +922,7 @@ static tb_vec2 tb_ruby_repl_input_measure(tb_widget widget, const void *data)
     tb_ruby_repl_view *view = input->view;
     if (view == NULL)
     {
-        return (tb_vec2){0.0f, 0.0f};
+        return TB_LITERAL(tb_vec2){0.0f, 0.0f};
     }
     const tb_vec2 cell = tb_ruby_repl_view_cell(view, widget);
     const tb_canvas_rect rect = tb_widget_rect(widget);
@@ -928,7 +930,7 @@ static tb_vec2 tb_ruby_repl_input_measure(tb_widget widget, const void *data)
     tb_completion_layout layout = {0};
     const tb_ruby_repl_view_shown shown = tb_ruby_repl_view_now(view, width_cells, &layout);
     const size_t rows = shown.lines + shown.list_rows;
-    return (tb_vec2){cell.x * 20.0f, cell.y * (float)rows};
+    return TB_LITERAL(tb_vec2){cell.x * 20.0f, cell.y * (float)rows};
 }
 
 static tb_gui_edges tb_ruby_repl_input_insets(tb_widget widget, const void *data)
@@ -937,11 +939,11 @@ static tb_gui_edges tb_ruby_repl_input_insets(tb_widget widget, const void *data
     const tb_style *style = tb_style_of(widget);
     if (style == NULL)
     {
-        return (tb_gui_edges){0};
+        return TB_LITERAL(tb_gui_edges){0};
     }
     const float border = style->border_width;
-    return (tb_gui_edges){style->padding.left + border, style->padding.top + border,
-                          style->padding.right + border, style->padding.bottom + border};
+    return TB_LITERAL(tb_gui_edges){style->padding.left + border, style->padding.top + border,
+                                    style->padding.right + border, style->padding.bottom + border};
 }
 
 /* Draws text at a cell of a row, in a color. */
@@ -953,7 +955,7 @@ static void tb_ruby_repl_view_text_at(const tb_ruby_repl_view *view, tb_gui_pain
     {
         return;
     }
-    tb_gui_text_block block = {0};
+    tb_gui_text_block block = TB_ZERO;
     block.text = text;
     block.font = tb_ruby_repl_view_font(view);
     block.anchor = TB_GUI_ANCHOR_NW;
@@ -977,7 +979,7 @@ static size_t tb_ruby_repl_view_draw_line(const tb_ruby_repl_view *view, tb_gui_
     const size_t prompt_cells = tb_cells_of_text(prompt.bytes, prompt.length);
     tb_ruby_repl_view_text_at(view, paint, inner, cell, row, 0, prompt,
                               tb_ruby_repl_view_color(view, TB_RUBY_REPL_STYLE_PROMPT, plain));
-    tb_edit_span spans[TB_RUBY_REPL_VIEW_SPANS] = {0};
+    tb_edit_span spans[TB_RUBY_REPL_VIEW_SPANS] = TB_ZERO;
     size_t count = 0;
     if (styled)
     {
@@ -1181,7 +1183,7 @@ static bool tb_ruby_repl_input_event(tb_widget widget, void *data, const tb_gui_
     }
     if (event->kind == TB_GUI_EVENT_FOCUS_OUT)
     {
-        view->window_keys = (tb_window_keys)TB_WINDOW_KEYS_INIT;
+        view->window_keys = TB_LITERAL(tb_window_keys) TB_WINDOW_KEYS_INIT;
         return false;
     }
     if (event->kind == TB_GUI_EVENT_PRESS)
@@ -1338,7 +1340,7 @@ tb_script_result tb_ruby_repl_view_create(tb_widget parent,
     TB_ASSERT(view != NULL);
     *view = NULL;
     TB_ASSERT_MSG(tb_widget_alive(parent), "a REPL view made in a widget that is gone");
-    const tb_ruby_repl_view_options none = {0};
+    const tb_ruby_repl_view_options none = TB_ZERO;
     if (options == NULL)
     {
         options = &none;
@@ -1378,9 +1380,9 @@ tb_script_result tb_ruby_repl_view_create(tb_widget parent,
             made->palette[index] = options->palette[index];
         }
     }
-    made->window_keys = (tb_window_keys)TB_WINDOW_KEYS_INIT;
-    made->keys = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
-    made->line_keys = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    made->window_keys = TB_LITERAL(tb_window_keys) TB_WINDOW_KEYS_INIT;
+    made->keys = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
+    made->line_keys = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
     tb_edit_buffer_create(NULL, &made->line_buffer);
     tb_edit_context_options line = {0};
     line.buffer = made->line_buffer;

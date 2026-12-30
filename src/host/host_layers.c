@@ -102,9 +102,9 @@ static char *tb_host_layers_load_player_file(const tb_host_layers *layers, tb_se
         /* coverage-on */
     }
     tb_host_layer_source source = {layers->program, path};
-    const tb_fs_result result = tb_settings_load_file(settings, TB_SETTING_LAYER_PLAYER_FILE,
-                                                      (tb_path_view){path, tb_str_length(path)},
-                                                      tb_host_layers_report, &source);
+    const tb_fs_result result = tb_settings_load_file(
+        settings, TB_SETTING_LAYER_PLAYER_FILE, TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+        tb_host_layers_report, &source);
     if (result != TB_FS_OK && result != TB_FS_NOT_FOUND)
     {
         (void)tb_fmt_print_error("%s: %s could not be read: %s; starting from the defaults\n",

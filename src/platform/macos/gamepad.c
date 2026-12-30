@@ -178,7 +178,7 @@ static void tb_gc_read(const tb_gc_runtime *runtime, tb_gc_id gamepad, tb_gamepa
 {
     float *const axes = state->axes;
 
-    *state = (tb_gamepad_state){.connected = true};
+    *state = TB_LITERAL(tb_gamepad_state){.connected = true};
     state->buttons = tb_gc_read_buttons(runtime, gamepad, tb_gc_buttons,
                                         sizeof(tb_gc_buttons) / sizeof(tb_gc_buttons[0]));
     state->buttons |= tb_gc_read_buttons(runtime, tb_gc_send(runtime, gamepad, "dpad"), tb_gc_dpad,
@@ -246,9 +246,9 @@ static size_t tb_gc_take_slot(tb_gc_gamepads *gamepads, tb_gc_id controller, boo
             continue;
         }
         gamepads->serial++;
-        *held = (tb_gc_slot){.controller = tb_gc_send(runtime, controller, "retain"),
-                             .simulated = simulated,
-                             .seen = true};
+        *held = TB_LITERAL(tb_gc_slot){.controller = tb_gc_send(runtime, controller, "retain"),
+                                       .simulated = simulated,
+                                       .seen = true};
         held->pad.serial = gamepads->serial;
         tb_gc_name(runtime, controller, &held->pad.info);
         return slot;
@@ -259,7 +259,7 @@ static size_t tb_gc_take_slot(tb_gc_gamepads *gamepads, tb_gc_id controller, boo
 static void tb_gc_release_slot(tb_gc_gamepads *gamepads, tb_gc_slot *held)
 {
     (void)tb_gc_send(&gamepads->runtime, held->controller, "release");
-    *held = (tb_gc_slot){0};
+    *held = TB_LITERAL(tb_gc_slot){0};
 }
 
 /* Mark a listed controller as seen, or give it a slot. */

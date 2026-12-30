@@ -142,7 +142,8 @@ static tb_canvas_rect tb_host_home_card_rect(const tb_host_home *home, tb_canvas
 {
     const tb_host_card_place place = tb_host_rows_card(&home->rows, row, column);
 
-    return (tb_canvas_rect){area.x + place.x, area.y + place.y, place.width, place.height};
+    return TB_LITERAL(tb_canvas_rect){area.x + place.x, area.y + place.y, place.width,
+                                      place.height};
 }
 
 static void tb_host_home_draw_card(const tb_host_home *home, const tb_ui_theme *palette,
@@ -184,16 +185,16 @@ static void tb_host_home_draw_card(const tb_host_home *home, const tb_ui_theme *
     }
     tb_gui_paint_fill(paint, band, 0.0f, tb_host_home_band);
     tb_gui_paint_text(paint, &caption,
-                      (tb_canvas_rect){band.x + TB_HOST_HOME_CAPTION_PADDING, band.y, inner,
-                                       TB_HOST_HOME_CAPTION_HEIGHT},
+                      TB_LITERAL(tb_canvas_rect){band.x + TB_HOST_HOME_CAPTION_PADDING, band.y,
+                                                 inner, TB_HOST_HOME_CAPTION_HEIGHT},
                       focused ? tb_host_home_white : tb_host_home_caption_dim);
     if (focused)
     {
         tb_gui_paint_text(paint, &summary,
-                          (tb_canvas_rect){band.x + TB_HOST_HOME_CAPTION_PADDING,
-                                           band.y + TB_HOST_HOME_CAPTION_HEIGHT, inner,
-                                           band.height - TB_HOST_HOME_CAPTION_HEIGHT -
-                                               TB_HOST_HOME_CAPTION_PADDING},
+                          TB_LITERAL(tb_canvas_rect){band.x + TB_HOST_HOME_CAPTION_PADDING,
+                                                     band.y + TB_HOST_HOME_CAPTION_HEIGHT, inner,
+                                                     band.height - TB_HOST_HOME_CAPTION_HEIGHT -
+                                                         TB_HOST_HOME_CAPTION_PADDING},
                           tb_host_home_caption_dim);
         tb_gui_paint_outline(paint, rect, TB_HOST_HOME_CARD_RADIUS, TB_HOST_HOME_RING_WIDTH,
                              palette->colors[TB_UI_COLOR_ACCENT]);
@@ -217,11 +218,12 @@ static void tb_host_home_draw_row(const tb_host_home *home, const tb_ui_theme *p
     {
         return;
     }
-    tb_gui_paint_text(
-        paint, &title,
-        (tb_canvas_rect){area.x + TB_HOST_HOME_MARGIN, top, area.width - TB_HOST_HOME_MARGIN * 2.0f,
-                         TB_HOST_HOME_ROW_TITLE_HEIGHT},
-        focused_row ? palette->colors[TB_UI_COLOR_TEXT] : palette->colors[TB_UI_COLOR_TEXT_DIM]);
+    tb_gui_paint_text(paint, &title,
+                      TB_LITERAL(tb_canvas_rect){area.x + TB_HOST_HOME_MARGIN, top,
+                                                 area.width - TB_HOST_HOME_MARGIN * 2.0f,
+                                                 TB_HOST_HOME_ROW_TITLE_HEIGHT},
+                      focused_row ? palette->colors[TB_UI_COLOR_TEXT]
+                                  : palette->colors[TB_UI_COLOR_TEXT_DIM]);
     for (size_t column = 0; column < about->count; column++)
     {
         if (!(focused_row && column == about->column))
@@ -277,7 +279,7 @@ static tb_vec2 tb_host_rows_widget_measure(tb_widget widget, const void *data)
 {
     (void)widget;
     (void)data;
-    return (tb_vec2){TB_HOST_HOME_ROWS_MIN_WIDTH, TB_HOST_HOME_ROWS_MIN_HEIGHT};
+    return TB_LITERAL(tb_vec2){TB_HOST_HOME_ROWS_MIN_WIDTH, TB_HOST_HOME_ROWS_MIN_HEIGHT};
 }
 
 /* ---------------------------------------------------------------------------

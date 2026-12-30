@@ -92,6 +92,7 @@
 #ifndef TB_LOG_H
 #define TB_LOG_H
 #include "badger/api.h"
+#include "badger/language.h"
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -586,8 +587,8 @@ TB_API tb_log_result tb_log_write(tb_log *log, tb_log_level level, const char *f
  * and never needed.
  */
 #define TB_LOG_FIELDS(...)                                                                         \
-    (const tb_log_field[]){__VA_ARGS__},                                                           \
-        sizeof((const tb_log_field[]){__VA_ARGS__}) / sizeof(tb_log_field)
+    TB_TEMPORARY_ARRAY(tb_log_field, __VA_ARGS__),                                                 \
+        sizeof(TB_TEMPORARY_ARRAY(tb_log_field, __VA_ARGS__)) / sizeof(tb_log_field)
 
 /* -------------------------------------------------------------------------
  * Levels.

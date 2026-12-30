@@ -21,7 +21,7 @@ void tb_viewport_policy_from_settings(const tb_engine_settings *engine, tb_viewp
     char color[TB_VIEWPORT_COLOR_CAPACITY] = {0};
 
     TB_ASSERT(engine != NULL && policy != NULL);
-    *policy = (tb_viewport_policy)TB_VIEWPORT_POLICY_INIT;
+    *policy = TB_LITERAL(tb_viewport_policy) TB_VIEWPORT_POLICY_INIT;
     /* The settings' ranges fit in 32 bits, and their choices in the enums. */
     policy->design_width = (uint32_t)tb_setting_integer(engine->display.design_width);
     policy->design_height = (uint32_t)tb_setting_integer(engine->display.design_height);
@@ -34,7 +34,7 @@ void tb_viewport_policy_from_settings(const tb_engine_settings *engine, tb_viewp
     (void)tb_setting_text(engine->display.bar_color, color, sizeof(color));
     if (!tb_viewport_parse_color(color, &policy->bar_color))
     {
-        policy->bar_color = (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f};
+        policy->bar_color = TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f};
     }
 }
 

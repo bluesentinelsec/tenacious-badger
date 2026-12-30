@@ -75,9 +75,9 @@ void tb_data_diagnostics_add_at(tb_data_diagnostics *diagnostics, tb_data_severi
     tb_data_check check = {0};
 
     TB_ASSERT(node != NULL && reason != NULL);
-    check = (tb_data_check){.registry = node->document->registry,
-                            .document = node->document,
-                            .diagnostics = diagnostics};
+    check = TB_LITERAL(tb_data_check){.registry = node->document->registry,
+                                      .document = node->document,
+                                      .diagnostics = diagnostics};
     tb_data_report(&check, severity, node, NULL, reason, detail);
 }
 
@@ -619,11 +619,11 @@ static tb_data_check tb_data_check_make(tb_data_document *document,
                                         const tb_data_load_options *options,
                                         tb_data_diagnostics *diagnostics)
 {
-    return (tb_data_check){.registry = document->registry,
-                           .document = document,
-                           .stage = options->stage,
-                           .vfs = options->vfs,
-                           .diagnostics = diagnostics};
+    return TB_LITERAL(tb_data_check){.registry = document->registry,
+                                     .document = document,
+                                     .stage = options->stage,
+                                     .vfs = options->vfs,
+                                     .diagnostics = diagnostics};
 }
 
 /* The root type of a document's format. */

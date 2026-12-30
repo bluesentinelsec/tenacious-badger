@@ -119,7 +119,7 @@ static bool tb_dlss_create(tb_rhi_device *device, struct tb_log *log, void **sta
     tb_dlss *const dlss = (tb_dlss *)tb_calloc(1, sizeof(*dlss));
     dlss->device = device;
     dlss->session = session;
-    dlss->viewport = (tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE};
+    dlss->viewport = TB_LITERAL(tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE};
     if (!tb_dlss_start(dlss, error))
     {
         tb_dlss_destroy(dlss);
@@ -136,22 +136,22 @@ static bool tb_dlss_create(tb_rhi_device *device, struct tb_log *log, void **sta
 static tb_sl_dlss_options tb_dlss_options_of(tb_upscaler_mode mode, uint32_t width, uint32_t height)
 {
     static const uint32_t modes[TB_UPSCALER_MODE_COUNT] = {
-        [TB_UPSCALER_MODE_NATIVE] = TB_SL_DLSS_MODE_DLAA,
-        [TB_UPSCALER_MODE_QUALITY] = TB_SL_DLSS_MODE_QUALITY,
-        [TB_UPSCALER_MODE_BALANCED] = TB_SL_DLSS_MODE_BALANCED,
-        [TB_UPSCALER_MODE_PERFORMANCE] = TB_SL_DLSS_MODE_PERFORMANCE,
-        [TB_UPSCALER_MODE_ULTRA_PERFORMANCE] = TB_SL_DLSS_MODE_ULTRA_PERFORMANCE};
+        TB_ENTRY(TB_UPSCALER_MODE_NATIVE, TB_SL_DLSS_MODE_DLAA),
+        TB_ENTRY(TB_UPSCALER_MODE_QUALITY, TB_SL_DLSS_MODE_QUALITY),
+        TB_ENTRY(TB_UPSCALER_MODE_BALANCED, TB_SL_DLSS_MODE_BALANCED),
+        TB_ENTRY(TB_UPSCALER_MODE_PERFORMANCE, TB_SL_DLSS_MODE_PERFORMANCE),
+        TB_ENTRY(TB_UPSCALER_MODE_ULTRA_PERFORMANCE, TB_SL_DLSS_MODE_ULTRA_PERFORMANCE)};
 
     /* The scene's light is linear and without an upper limit, and nothing
      * here measures its exposure: DLSS does. */
-    return (tb_sl_dlss_options){.base = TB_SL_DLSS_OPTIONS_BASE,
-                                .mode = modes[mode],
-                                .output_width = width,
-                                .output_height = height,
-                                .pre_exposure = 1.0f,
-                                .exposure_scale = 1.0f,
-                                .hdr = TB_SL_TRUE,
-                                .automatic_exposure = TB_SL_TRUE};
+    return TB_LITERAL(tb_sl_dlss_options){.base = TB_SL_DLSS_OPTIONS_BASE,
+                                          .mode = modes[mode],
+                                          .output_width = width,
+                                          .output_height = height,
+                                          .pre_exposure = 1.0f,
+                                          .exposure_scale = 1.0f,
+                                          .hdr = TB_SL_TRUE,
+                                          .automatic_exposure = TB_SL_TRUE};
 }
 
 static bool tb_dlss_render_size(void *state, tb_upscaler_mode mode, uint32_t output_width,
@@ -230,7 +230,7 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
     }
     for (uint32_t index = 0; index < count; index++)
     {
-        tags[index].base = (tb_sl_base)TB_SL_TAG_BASE;
+        tags[index].base = TB_LITERAL(tb_sl_base) TB_SL_TAG_BASE;
         tags[index].lifecycle = TB_SL_UNTIL_EVALUATED;
         tags[index].width = tags[index].resource->width;
         tags[index].height = tags[index].resource->height;

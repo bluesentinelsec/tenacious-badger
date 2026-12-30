@@ -20,7 +20,9 @@
  * clipboard: an unavailable capability. So is the primary selection, which
  * is another protocol. Text is offered and asked for by the names it has
  * (clipboard_transfer.h). */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "window_linux.h"
 
 #include "badger/array.h"
@@ -254,7 +256,7 @@ static bool tb_wl_clipboard_load(tb_wl_clipboard *clipboard)
         INTERFACES = sizeof(interfaces) / sizeof(interfaces[0])
     };
     tb_library_function found[FUNCTIONS] = {0};
-    tb_library_binding bindings[FUNCTIONS] = {0};
+    tb_library_binding bindings[FUNCTIONS] = TB_ZERO;
     const void *data[INTERFACES] = {NULL};
 
     TB_STATIC_ASSERT(sizeof(tb_wl_clipboard_api) == FUNCTIONS * sizeof(tb_library_function),
@@ -263,7 +265,7 @@ static bool tb_wl_clipboard_load(tb_wl_clipboard *clipboard)
                      "the clipboard's table has an interface for each name");
     for (size_t index = 0; index < FUNCTIONS; index++)
     {
-        bindings[index] = (tb_library_binding){
+        bindings[index] = TB_LITERAL(tb_library_binding){
             .name = functions[index], .function = &found[index], .required = true};
     }
     /* The library is loaded already: the display is its own. */

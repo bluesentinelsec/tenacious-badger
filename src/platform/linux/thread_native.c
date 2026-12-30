@@ -1,7 +1,9 @@
 /* pthread_setname_np, pthread_getname_np, and the system call that names the
  * calling thread to setpriority are GNU and Linux extensions; request them
  * from the strict C17 headers. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "../posix/thread_native.h"
 

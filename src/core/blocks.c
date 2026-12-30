@@ -16,7 +16,7 @@ TB_STATIC_ASSERT(TB_BLOCKS_HEADER % TB_BLOCKS_ALIGNMENT == 0, "a block keeps its
 tb_blocks tb_blocks_make(const tb_allocator *allocator)
 {
     const tb_allocator heap = tb_allocator_heap();
-    tb_blocks blocks = {0};
+    tb_blocks blocks = TB_ZERO;
 
     blocks.allocator = tb_allocator_resolve(allocator);
     blocks.sized =

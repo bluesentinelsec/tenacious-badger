@@ -618,10 +618,10 @@ static void read_loops(tb_wav_reader *reader, const wav_header *header)
         if (known && start <= last && last < reader->info.frame_count)
         {
             reader->info.loops[reader->info.loop_count] =
-                (tb_sound_loop){.start = (size_t)start,
-                                .end = (size_t)last + 1,
-                                .play_count = tb_wav_u32(loop + 20),
-                                .kind = kind};
+                TB_LITERAL(tb_sound_loop){.start = (size_t)start,
+                                          .end = (size_t)last + 1,
+                                          .play_count = tb_wav_u32(loop + 20),
+                                          .kind = kind};
             reader->info.loop_count++;
         }
     }

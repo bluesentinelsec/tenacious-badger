@@ -65,7 +65,7 @@ static int tb_host_play_run(const tb_host_play_cli *cli)
                                    .renderer = cli->renderer,
                                    .frames = cli->frames};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_host_settings host = {0};
     char *player_path = NULL;
     int status = tb_host_layers_load(&layers, settings, &engine, &host, &player_path);
@@ -116,7 +116,7 @@ static void tb_host_play_keep_log(const tb_host_game *game, const char *version)
     {
         char *const directory = tb_str_sub(NULL, path, 0, slash);
         char *const log = tb_fmt_string(NULL, "%s/log.txt", directory);
-        (void)tb_fs_make_directories((tb_path_view){directory, slash});
+        (void)tb_fs_make_directories(TB_LITERAL(tb_path_view){directory, slash});
         if (tb_process_write_output_to(log))
         {
             (void)tb_fmt_print("%s %s\n", game->name, version);

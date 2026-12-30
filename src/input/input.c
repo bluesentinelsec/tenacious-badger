@@ -192,9 +192,9 @@ static tb_input_value tb_input_truncated(tb_input_value value, tb_input_value_ty
     {
     case TB_INPUT_VALUE_BOOL:
     case TB_INPUT_VALUE_AXIS1D:
-        return (tb_input_value){value.x, 0.0f, 0.0f};
+        return TB_LITERAL(tb_input_value){value.x, 0.0f, 0.0f};
     case TB_INPUT_VALUE_AXIS2D:
-        return (tb_input_value){value.x, value.y, 0.0f};
+        return TB_LITERAL(tb_input_value){value.x, value.y, 0.0f};
     case TB_INPUT_VALUE_AXIS3D:
     case TB_INPUT_VALUE_TYPE_COUNT:
         break;
@@ -208,8 +208,8 @@ static tb_input_value tb_input_as_type(tb_input_value value, tb_input_value_type
 {
     if (type == TB_INPUT_VALUE_BOOL && (value.y != 0.0f || value.z != 0.0f))
     {
-        return (tb_input_value){sqrtf(value.x * value.x + value.y * value.y + value.z * value.z),
-                                0.0f, 0.0f};
+        return TB_LITERAL(tb_input_value){
+            sqrtf(value.x * value.x + value.y * value.y + value.z * value.z), 0.0f, 0.0f};
     }
     return tb_input_truncated(value, type);
 }
@@ -224,10 +224,11 @@ static tb_input_value tb_input_accumulate(tb_input_value total, tb_input_value v
 {
     if (accumulation == TB_INPUT_ACCUMULATE_CUMULATIVE)
     {
-        return (tb_input_value){total.x + value.x, total.y + value.y, total.z + value.z};
+        return TB_LITERAL(tb_input_value){total.x + value.x, total.y + value.y, total.z + value.z};
     }
-    return (tb_input_value){tb_input_highest(total.x, value.x), tb_input_highest(total.y, value.y),
-                            tb_input_highest(total.z, value.z)};
+    return TB_LITERAL(tb_input_value){tb_input_highest(total.x, value.x),
+                                      tb_input_highest(total.y, value.y),
+                                      tb_input_highest(total.z, value.z)};
 }
 
 /* ---------------------------------------------------------------------------
@@ -247,7 +248,7 @@ static void tb_input_set_device(tb_input *input, tb_input_device device, size_t 
     input->devices = (tb_input_device_entry *)tb_input_grow(
         &input->blocks, input->devices, &input->device_capacity, input->device_count,
         sizeof(*input->devices));
-    input->devices[input->device_count] = (tb_input_device_entry){device, player};
+    input->devices[input->device_count] = TB_LITERAL(tb_input_device_entry){device, player};
     input->device_count++;
 }
 
@@ -267,7 +268,7 @@ tb_input *tb_input_create(const tb_input_options *options)
     input->blocks = blocks;
     input->player_count = players;
     input->settings = defaults;
-    input->listener.capture = (tb_input_capture){.player = TB_INPUT_NO_PLAYER};
+    input->listener.capture = TB_LITERAL(tb_input_capture){.player = TB_INPUT_NO_PLAYER};
     for (size_t index = 0; index < players; index++)
     {
         input->players[index].input = input;
@@ -431,7 +432,7 @@ static void tb_input_read_engine_settings(tb_input *input)
 {
     const tb_engine_settings *const engine = input->engine;
 
-    input->settings = (tb_input_settings){
+    input->settings = TB_LITERAL(tb_input_settings){
         .mouse_sensitivity = (float)tb_setting_number(engine->controls.mouse_sensitivity),
         .mouse_invert_y = tb_setting_boolean(engine->controls.mouse_invert_y),
         .mouse_smoothing = tb_setting_boolean(engine->controls.mouse_smoothing),
@@ -538,14 +539,14 @@ tb_input_action tb_input_create_action(tb_input *input, const tb_input_action_de
         tb_input_player *const player = &input->players[index];
         player->actions = (tb_input_action_runtime *)tb_blocks_realloc_array(
             &input->blocks, player->actions, input->action_count, sizeof(*player->actions));
-        player->actions[input->action_count - 1] = (tb_input_action_runtime){
+        player->actions[input->action_count - 1] = TB_LITERAL(tb_input_action_runtime){
             .status = {.last_triggered_at = -1.0},
             .states =
                 (tb_input_rule_state *)(states > 0 ? tb_blocks_calloc(&input->blocks, states,
                                                                       sizeof(tb_input_rule_state))
                                                    : NULL)};
     }
-    return (tb_input_action){(uint32_t)input->action_count};
+    return TB_LITERAL(tb_input_action){(uint32_t)input->action_count};
 }
 
 tb_input_action tb_input_find_action(const tb_input *input, const char *name)
@@ -556,7 +557,7 @@ tb_input_action tb_input_find_action(const tb_input *input, const char *name)
     {
         if (tb_str_equal(input->actions[index].name, name))
         {
-            return (tb_input_action){(uint32_t)(index + 1)};
+            return TB_LITERAL(tb_input_action){(uint32_t)(index + 1)};
         }
     }
     return TB_INPUT_ACTION_NONE;
@@ -572,7 +573,7 @@ tb_input_action tb_input_action_at(const tb_input *input, size_t index)
 {
     TB_ASSERT(input != NULL);
     TB_ASSERT_MSG(index < input->action_count, "an action of the input");
-    return (tb_input_action){(uint32_t)(index + 1)};
+    return TB_LITERAL(tb_input_action){(uint32_t)(index + 1)};
 }
 
 const char *tb_input_action_name(const tb_input *input, tb_input_action action)
@@ -597,9 +598,9 @@ tb_input_context tb_input_create_context(tb_input *input, const char *name)
         &input->blocks, input->contexts, &input->context_capacity, input->context_count,
         sizeof(*input->contexts));
     input->contexts[input->context_count] =
-        (tb_input_context_def){.name = tb_blocks_copy_string(&input->blocks, name)};
+        TB_LITERAL(tb_input_context_def){.name = tb_blocks_copy_string(&input->blocks, name)};
     input->context_count++;
-    return (tb_input_context){(uint32_t)input->context_count};
+    return TB_LITERAL(tb_input_context){(uint32_t)input->context_count};
 }
 
 tb_input_context tb_input_find_context(const tb_input *input, const char *name)
@@ -610,7 +611,7 @@ tb_input_context tb_input_find_context(const tb_input *input, const char *name)
     {
         if (tb_str_equal(input->contexts[index].name, name))
         {
-            return (tb_input_context){(uint32_t)(index + 1)};
+            return TB_LITERAL(tb_input_context){(uint32_t)(index + 1)};
         }
     }
     return TB_INPUT_CONTEXT_NONE;
@@ -626,7 +627,7 @@ tb_input_context tb_input_context_at(const tb_input *input, size_t index)
 {
     TB_ASSERT(input != NULL);
     TB_ASSERT_MSG(index < input->context_count, "a context of the input");
-    return (tb_input_context){(uint32_t)(index + 1)};
+    return TB_LITERAL(tb_input_context){(uint32_t)(index + 1)};
 }
 
 const char *tb_input_context_name(const tb_input *input, tb_input_context context)
@@ -672,7 +673,7 @@ const char *tb_input_check_mapping(const tb_input *input, const tb_input_mapping
 void tb_input_context_map(tb_input *input, tb_input_context context,
                           const tb_input_mapping_desc *desc)
 {
-    tb_input_mapping_def mapping = {0};
+    tb_input_mapping_def mapping = TB_ZERO;
 
     TB_ASSERT_MSG(tb_input_check_mapping(input, desc) == NULL, "a valid mapping");
     TB_ASSERT_MSG(tb_input_context_valid(input, context), "a context of the input");
@@ -748,7 +749,7 @@ void tb_input_context_set_action_rules(tb_input *input, tb_input_context context
             &input->blocks, def->action_rules, &def->action_rules_capacity, def->action_rules_count,
             sizeof(*def->action_rules));
         def->action_rules[def->action_rules_count] =
-            (tb_input_action_rules_def){.action = desc->action, .rules = rules};
+            TB_LITERAL(tb_input_action_rules_def){.action = desc->action, .rules = rules};
         def->action_rules_count++;
     }
     tb_input_context_changed(input, context);
@@ -858,7 +859,8 @@ void tb_input_add_context(tb_input_player *player, tb_input_context context, int
             &player->input->blocks, player->entries, &player->entry_capacity, player->entry_count,
             sizeof(*player->entries));
         player->next_order++;
-        player->entries[index] = (tb_input_entry){.context = context, .order = player->next_order};
+        player->entries[index] =
+            TB_LITERAL(tb_input_entry){.context = context, .order = player->next_order};
         player->entry_count++;
         tb_input_entry_build(player, &player->entries[index]);
     }
@@ -914,7 +916,8 @@ static void tb_input_apply_virtual(tb_input_player *player, tb_input_device devi
 
     if (down != was_down)
     {
-        tb_input_apply(player, device, button, (tb_input_value){down ? 1.0f : 0.0f, 0.0f, 0.0f});
+        tb_input_apply(player, device, button,
+                       TB_LITERAL(tb_input_value){down ? 1.0f : 0.0f, 0.0f, 0.0f});
     }
 }
 
@@ -955,11 +958,11 @@ static void tb_input_apply(tb_input_player *player, tb_input_device device, tb_i
     switch (tb_input_key_kind_of(key))
     {
     case TB_INPUT_KEY_KIND_BUTTON:
-        state->value = (tb_input_value){value.x != 0.0f ? 1.0f : 0.0f, 0.0f, 0.0f};
+        state->value = TB_LITERAL(tb_input_value){value.x != 0.0f ? 1.0f : 0.0f, 0.0f, 0.0f};
         state->pressed = state->pressed || value.x != 0.0f;
         return;
     case TB_INPUT_KEY_KIND_AXIS:
-        state->value = (tb_input_value){value.x, 0.0f, 0.0f};
+        state->value = TB_LITERAL(tb_input_value){value.x, 0.0f, 0.0f};
         tb_input_apply_virtuals(player, device, key, value.x);
         return;
     case TB_INPUT_KEY_KIND_RELATIVE:
@@ -967,11 +970,11 @@ static void tb_input_apply(tb_input_player *player, tb_input_device device, tb_i
         return;
     case TB_INPUT_KEY_KIND_COMPOSITE:
         tb_input_key_components(key, &x, &y);
-        tb_input_apply(player, device, x, (tb_input_value){value.x, 0.0f, 0.0f});
-        tb_input_apply(player, device, y, (tb_input_value){value.y, 0.0f, 0.0f});
+        tb_input_apply(player, device, x, TB_LITERAL(tb_input_value){value.x, 0.0f, 0.0f});
+        tb_input_apply(player, device, y, TB_LITERAL(tb_input_value){value.y, 0.0f, 0.0f});
         return;
     case TB_INPUT_KEY_KIND_POSITION:
-        state->value = (tb_input_value){value.x, value.y, 0.0f};
+        state->value = TB_LITERAL(tb_input_value){value.x, value.y, 0.0f};
         return;
     }
 }
@@ -988,7 +991,7 @@ static void tb_input_record_event(tb_input *input, size_t player, tb_input_key k
     recording->events =
         (tb_input_fed *)tb_input_recording_grow(recording->events, &recording->event_capacity,
                                                 recording->event_count, sizeof(*recording->events));
-    recording->events[recording->event_count] = (tb_input_fed){player, key, value};
+    recording->events[recording->event_count] = TB_LITERAL(tb_input_fed){player, key, value};
     recording->event_count++;
 }
 
@@ -1009,7 +1012,7 @@ void tb_input_feed_key(tb_input *input, tb_input_device device, tb_input_key key
 
 static tb_input_value tb_input_axis_value(double value)
 {
-    return (tb_input_value){(float)value, 0.0f, 0.0f};
+    return TB_LITERAL(tb_input_value){(float)value, 0.0f, 0.0f};
 }
 
 /* Release every key and button the window gave, as losing the focus does. */
@@ -1026,7 +1029,7 @@ static bool tb_input_release_window_keys(tb_input *input)
         {
             continue;
         }
-        tb_input_feed_key(input, device, (tb_input_key)key, (tb_input_value){0});
+        tb_input_feed_key(input, device, (tb_input_key)key, TB_LITERAL(tb_input_value){0});
         released = true;
     }
     input->mouse_known = false;
@@ -1047,7 +1050,7 @@ static bool tb_input_feed_button(tb_input *input, tb_input_device device, tb_inp
 static bool tb_input_feed_motion(tb_input *input, double right, double up)
 {
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){(float)right, (float)up, 0.0f});
+                      TB_LITERAL(tb_input_value){(float)right, (float)up, 0.0f});
     return true;
 }
 
@@ -1141,7 +1144,7 @@ static void tb_input_feed_changed(tb_input *input, tb_input_device device,
     {
         return;
     }
-    tb_input_feed_key(input, device, key, (tb_input_value){value, 0.0f, 0.0f});
+    tb_input_feed_key(input, device, key, TB_LITERAL(tb_input_value){value, 0.0f, 0.0f});
 }
 
 void tb_input_feed_gamepad(tb_input *input, tb_input_device device, const tb_gamepad_state *state)
@@ -1190,7 +1193,7 @@ static void tb_input_take_keys(tb_input_player *player)
         player->tick_keys[key] = state->value;
         if (button && state->pressed)
         {
-            player->tick_keys[key] = (tb_input_value){1.0f, 0.0f, 0.0f};
+            player->tick_keys[key] = TB_LITERAL(tb_input_value){1.0f, 0.0f, 0.0f};
         }
     }
     for (size_t key = 1; key < TB_INPUT_KEY_COUNT; key++)
@@ -1201,7 +1204,7 @@ static void tb_input_take_keys(tb_input_player *player)
         }
         tb_input_key_components((tb_input_key)key, &x, &y);
         player->tick_keys[key] =
-            (tb_input_value){player->tick_keys[x].x, player->tick_keys[y].x, 0.0f};
+            TB_LITERAL(tb_input_value){player->tick_keys[x].x, player->tick_keys[y].x, 0.0f};
     }
 }
 
@@ -1214,7 +1217,7 @@ static void tb_input_spend_keys(tb_input_player *player)
         player->keys[key].pressed = false;
         if (tb_input_key_kind_of((tb_input_key)key) == TB_INPUT_KEY_KIND_RELATIVE)
         {
-            player->keys[key].value = (tb_input_value){0};
+            player->keys[key].value = TB_LITERAL(tb_input_value){0};
         }
     }
 }
@@ -1342,16 +1345,19 @@ static void tb_input_evaluate_mapping(const tb_input_player *player, const tb_in
 static uint32_t tb_input_transition(tb_input_trigger_state from, tb_input_trigger_state to)
 {
     static const uint32_t events[3][3] = {
-        [TB_INPUT_STATE_NONE] = {[TB_INPUT_STATE_NONE] = 0,
-                                 [TB_INPUT_STATE_ONGOING] = TB_INPUT_EVENT_STARTED,
-                                 [TB_INPUT_STATE_TRIGGERED] =
-                                     TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_TRIGGERED},
-        [TB_INPUT_STATE_ONGOING] = {[TB_INPUT_STATE_NONE] = TB_INPUT_EVENT_CANCELED,
-                                    [TB_INPUT_STATE_ONGOING] = TB_INPUT_EVENT_ONGOING,
-                                    [TB_INPUT_STATE_TRIGGERED] = TB_INPUT_EVENT_TRIGGERED},
-        [TB_INPUT_STATE_TRIGGERED] = {[TB_INPUT_STATE_NONE] = TB_INPUT_EVENT_COMPLETED,
-                                      [TB_INPUT_STATE_ONGOING] = TB_INPUT_EVENT_ONGOING,
-                                      [TB_INPUT_STATE_TRIGGERED] = TB_INPUT_EVENT_TRIGGERED}};
+        TB_ENTRY(TB_INPUT_STATE_NONE,
+                 {TB_ENTRY(TB_INPUT_STATE_NONE, 0),
+                  TB_ENTRY(TB_INPUT_STATE_ONGOING, TB_INPUT_EVENT_STARTED),
+                  TB_ENTRY(TB_INPUT_STATE_TRIGGERED,
+                           TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_TRIGGERED)}),
+        TB_ENTRY(TB_INPUT_STATE_ONGOING,
+                 {TB_ENTRY(TB_INPUT_STATE_NONE, TB_INPUT_EVENT_CANCELED),
+                  TB_ENTRY(TB_INPUT_STATE_ONGOING, TB_INPUT_EVENT_ONGOING),
+                  TB_ENTRY(TB_INPUT_STATE_TRIGGERED, TB_INPUT_EVENT_TRIGGERED)}),
+        TB_ENTRY(TB_INPUT_STATE_TRIGGERED,
+                 {TB_ENTRY(TB_INPUT_STATE_NONE, TB_INPUT_EVENT_COMPLETED),
+                  TB_ENTRY(TB_INPUT_STATE_ONGOING, TB_INPUT_EVENT_ONGOING),
+                  TB_ENTRY(TB_INPUT_STATE_TRIGGERED, TB_INPUT_EVENT_TRIGGERED)})};
     return events[from][to];
 }
 
@@ -1364,7 +1370,7 @@ static void tb_input_settle(tb_input_player *player, tb_input_action_runtime *ru
     status->events = tb_input_transition(status->state, state);
     status->state = state;
     status->classes = state != TB_INPUT_STATE_NONE ? classes : 0u;
-    status->value = state != TB_INPUT_STATE_NONE ? value : (tb_input_value){0};
+    status->value = state != TB_INPUT_STATE_NONE ? value : TB_LITERAL(tb_input_value){0};
     if (def->type == TB_INPUT_VALUE_BOOL)
     {
         status->value.x = status->value.x != 0.0f ? 1.0f : 0.0f;
@@ -1383,7 +1389,7 @@ static void tb_input_evaluate_action(tb_input_player *player, size_t action, dou
 {
     const tb_input_action_def *const def = &player->input->actions[action];
     tb_input_action_runtime *const runtime = &player->actions[action];
-    tb_input_mapped mapped = {0};
+    tb_input_mapped mapped = TB_ZERO;
     tb_input_tracker tracker = TB_INPUT_TRACKER_INIT;
 
     for (size_t index = 0; index < player->entry_count; index++)
@@ -1577,8 +1583,8 @@ static void tb_input_listen_end(tb_input_player *player, tb_input_listen_state s
 {
     tb_input_listener *const listener = &player->input->listener;
 
-    listener->capture =
-        (tb_input_capture){.state = state, .key = key, .device = device, .player = player->index};
+    listener->capture = TB_LITERAL(tb_input_capture){
+        .state = state, .key = key, .device = device, .player = player->index};
 }
 
 /* Look at a player's keys for the listener: forget the keys held when it
@@ -1716,11 +1722,11 @@ static void tb_input_record_tick(tb_input *input, double seconds)
     recording->ticks = (tb_input_recorded_tick *)tb_input_recording_grow(
         recording->ticks, &recording->tick_capacity, recording->tick_count,
         sizeof(*recording->ticks));
-    recording->ticks[recording->tick_count] =
-        (tb_input_recorded_tick){.seconds = seconds,
-                                 .settings = input->settings,
-                                 .first = input->recording_first,
-                                 .count = recording->event_count - input->recording_first};
+    recording->ticks[recording->tick_count] = TB_LITERAL(tb_input_recorded_tick){
+        .seconds = seconds,
+        .settings = input->settings,
+        .first = input->recording_first,
+        .count = recording->event_count - input->recording_first};
     recording->tick_count++;
     input->recording_first = recording->event_count;
 }
@@ -1811,13 +1817,13 @@ tb_input_binding tb_input_bind(tb_input_player *player, tb_input_action action, 
         &player->input->blocks, player->bindings, &player->binding_capacity, player->binding_count,
         sizeof(*player->bindings));
     player->next_binding++;
-    player->bindings[player->binding_count] = (tb_input_bound){.id = player->next_binding,
-                                                               .action = action,
-                                                               .events = events,
-                                                               .callback = callback,
-                                                               .user = user};
+    player->bindings[player->binding_count] = TB_LITERAL(tb_input_bound){.id = player->next_binding,
+                                                                         .action = action,
+                                                                         .events = events,
+                                                                         .callback = callback,
+                                                                         .user = user};
     player->binding_count++;
-    return (tb_input_binding){player->next_binding};
+    return TB_LITERAL(tb_input_binding){player->next_binding};
 }
 
 void tb_input_unbind(tb_input_player *player, tb_input_binding binding)
@@ -1968,9 +1974,9 @@ void tb_input_context_mapping_at(const tb_input *input, tb_input_context context
     TB_ASSERT(info != NULL);
     const tb_input_context_def *const def = tb_input_context_def_of(input, context);
     TB_ASSERT_MSG(mapping < def->mapping_count, "a mapping of the context");
-    *info = (tb_input_mapping_info){.action = def->mappings[mapping].action,
-                                    .key = def->mappings[mapping].key,
-                                    .pass_through = def->mappings[mapping].pass_through};
+    *info = TB_LITERAL(tb_input_mapping_info){.action = def->mappings[mapping].action,
+                                              .key = def->mappings[mapping].key,
+                                              .pass_through = def->mappings[mapping].pass_through};
 }
 
 /* A mapping's default key, after its context's swap. */
@@ -2110,7 +2116,8 @@ void tb_input_rebind(tb_input_player *player, tb_input_context context, size_t m
                 (player->rebind_count - index) * sizeof(*player->rebinds));
         player->rebind_count++;
     }
-    player->rebinds[index] = (tb_input_rebound){.context = context, .mapping = mapping, .key = key};
+    player->rebinds[index] =
+        TB_LITERAL(tb_input_rebound){.context = context, .mapping = mapping, .key = key};
     tb_input_rebuild_context(player, context);
 }
 
@@ -2278,7 +2285,7 @@ void tb_input_listen(tb_input *input, const tb_input_listen_desc *desc)
     TB_ASSERT(desc != NULL);
     TB_ASSERT_MSG(tb_input_listen_desc_valid(input, desc), "a valid listener");
     tb_input_listener *const listener = &input->listener;
-    *listener = (tb_input_listener){
+    *listener = TB_LITERAL(tb_input_listener){
         .capture = {.state = TB_INPUT_LISTEN_WAITING, .player = TB_INPUT_NO_PLAYER},
         .player = desc->player != NULL ? desc->player->index : TB_INPUT_NO_PLAYER,
         .classes = desc->classes != 0 ? desc->classes : TB_INPUT_CLASS_ALL,
@@ -2304,7 +2311,7 @@ void tb_input_listen(tb_input *input, const tb_input_listen_desc *desc)
 void tb_input_stop_listening(tb_input *input)
 {
     TB_ASSERT(input != NULL);
-    input->listener.capture = (tb_input_capture){.player = TB_INPUT_NO_PLAYER};
+    input->listener.capture = TB_LITERAL(tb_input_capture){.player = TB_INPUT_NO_PLAYER};
 }
 
 tb_input_listen_state tb_input_listen_result(const tb_input *input, tb_input_capture *capture)

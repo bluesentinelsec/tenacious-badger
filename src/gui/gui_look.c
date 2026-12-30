@@ -24,8 +24,9 @@ static const char *const tb_gui_appearance_names[TB_GUI_APPEARANCE_COUNT] = {"li
 /* A color of the display's, as designers write them: 0xRRGGBB. */
 static tb_vec4 tb_look_rgb(uint32_t color)
 {
-    return (tb_vec4){(float)((color >> 16) & 0xffu) / 255.0f,
-                     (float)((color >> 8) & 0xffu) / 255.0f, (float)(color & 0xffu) / 255.0f, 1.0f};
+    return TB_LITERAL(tb_vec4){(float)((color >> 16) & 0xffu) / 255.0f,
+                               (float)((color >> 8) & 0xffu) / 255.0f,
+                               (float)(color & 0xffu) / 255.0f, 1.0f};
 }
 
 static tb_vec4 tb_look_rgba(uint32_t color, float alpha)
@@ -62,9 +63,9 @@ static void tb_look_number(tb_theme *theme, const char *style_class, const char 
 
 static void tb_look_metrics(tb_ui_theme *palette)
 {
-    palette->window_padding = (tb_vec2){12.0f, 12.0f};
-    palette->frame_padding = (tb_vec2){10.0f, 5.0f};
-    palette->item_spacing = (tb_vec2){8.0f, 8.0f};
+    palette->window_padding = TB_LITERAL(tb_vec2){12.0f, 12.0f};
+    palette->frame_padding = TB_LITERAL(tb_vec2){10.0f, 5.0f};
+    palette->item_spacing = TB_LITERAL(tb_vec2){8.0f, 8.0f};
     palette->indent = 18.0f;
     palette->window_rounding = 10.0f;
     palette->frame_rounding = 6.0f;

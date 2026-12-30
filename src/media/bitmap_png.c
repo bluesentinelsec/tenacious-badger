@@ -137,7 +137,7 @@ static bool png_is_letter(uint8_t byte)
  * there. The CRC itself is checked by png_check_crc(). */
 static tb_bitmap_result png_chunk_at(const png_decoder *decoder, size_t at, png_chunk *chunk)
 {
-    *chunk = (png_chunk){.at = at};
+    *chunk = TB_LITERAL(png_chunk){.at = at};
     if (decoder->length - at < PNG_CHUNK_HEAD)
     {
         return tb_bitmap_fail(decoder->error, TB_BITMAP_MALFORMED, decoder->length,
@@ -320,7 +320,8 @@ static tb_bitmap_result png_read_palette(png_decoder *decoder, const png_chunk *
     for (size_t index = 0; index < colors; index++)
     {
         const uint8_t *const entry = chunk->data + index * 3u;
-        decoder->palette[index] = (tb_bitmap_color){entry[0], entry[1], entry[2], UINT8_MAX};
+        decoder->palette[index] =
+            TB_LITERAL(tb_bitmap_color){entry[0], entry[1], entry[2], UINT8_MAX};
     }
     decoder->colors = colors;
     return TB_BITMAP_OK;

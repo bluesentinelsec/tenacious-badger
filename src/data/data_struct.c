@@ -266,7 +266,7 @@ bool tb_data_member_get(const tb_data_member *member, const void *object, size_t
     const size_t bytes = tb_data_member_bytes(member);
     const size_t floats = tb_data_kind_floats(member->kind);
 
-    *value = (tb_data_value){.kind = member->kind};
+    *value = TB_LITERAL(tb_data_value){.kind = member->kind};
     if (bytes == 0 || index >= tb_data_member_elements(member) ||
         member->kind == TB_DATA_KIND_STRUCT)
     {
@@ -511,7 +511,7 @@ static tb_data_result tb_data_walk_fail(tb_data_struct_walk *walk, tb_data_resul
     {
         return result;
     }
-    *error = (tb_data_struct_error){.result = result, .reason = reason};
+    *error = TB_LITERAL(tb_data_struct_error){.result = result, .reason = reason};
     memcpy(error->member, walk->path, walk->path_length);
     const size_t offset = value != NULL && walk->source != NULL && walk->source->offset != NULL
                               ? walk->source->offset(value)
@@ -1103,7 +1103,7 @@ tb_data_result tb_data_struct_check(const tb_data_member *members, size_t count,
     TB_ASSERT(object != NULL);
     if (error != NULL)
     {
-        *error = (tb_data_struct_error){.reason = ""};
+        *error = TB_LITERAL(tb_data_struct_error){.reason = ""};
     }
     return tb_data_check_members(&walk, members, count, object);
 }

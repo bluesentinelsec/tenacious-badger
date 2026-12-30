@@ -17,17 +17,18 @@ static tb_mesh_vertex tb_skin_vertex(const tb_skinned_vertex *vertex, const tb_m
     const tb_vec3 position = vertex->position;
     const tb_vec3 normal = vertex->normal;
     const tb_vec4 skinned =
-        tb_mat4_transform(matrix, (tb_vec4){position.x, position.y, position.z, 1.0f});
-    const tb_vec4 turned = tb_mat4_transform(matrix, (tb_vec4){normal.x, normal.y, normal.z, 0.0f});
+        tb_mat4_transform(matrix, TB_LITERAL(tb_vec4){position.x, position.y, position.z, 1.0f});
+    const tb_vec4 turned =
+        tb_mat4_transform(matrix, TB_LITERAL(tb_vec4){normal.x, normal.y, normal.z, 0.0f});
     const float size = turned.x * turned.x + turned.y * turned.y + turned.z * turned.z;
-    tb_mesh_vertex result = {0};
+    tb_mesh_vertex result = TB_ZERO;
 
-    result.position = (tb_vec3){skinned.x, skinned.y, skinned.z};
+    result.position = TB_LITERAL(tb_vec3){skinned.x, skinned.y, skinned.z};
     result.normal = normal;
     if (size > 0.0f)
     {
         const float scale = 1.0f / sqrtf(size);
-        result.normal = (tb_vec3){turned.x * scale, turned.y * scale, turned.z * scale};
+        result.normal = TB_LITERAL(tb_vec3){turned.x * scale, turned.y * scale, turned.z * scale};
     }
     result.uv = vertex->uv;
     return result;

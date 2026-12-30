@@ -79,7 +79,7 @@ tb_regex_result tb_regex_compile(const tb_allocator *allocator, tb_text pattern,
                                  const tb_regex_options *options, tb_regex **regex,
                                  tb_regex_error *error)
 {
-    tb_regex_parsed parsed = {0};
+    tb_regex_parsed parsed = TB_ZERO;
     tb_regex *compiled = NULL;
     uint32_t flags = 0;
     size_t limit = TB_REGEX_PROGRAM_LIMIT_DEFAULT;
@@ -399,7 +399,7 @@ tb_regex_result tb_regex_replace(tb_text_builder *output, tb_regex_matcher *matc
     size_t copied = 0;
     size_t position = 0;
     size_t invalid = 0;
-    tb_regex_piece piece = {0};
+    tb_regex_piece piece = TB_ZERO;
     tb_regex_result result = TB_REGEX_OK;
 
     TB_ASSERT_MSG(output != NULL && matcher != NULL, "replacing needs a builder and a matcher");

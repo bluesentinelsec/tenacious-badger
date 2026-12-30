@@ -37,7 +37,7 @@ static void *tb_rhi_geometry_buffer(tb_rhi_device *device, tb_rhi_buffer buffer)
 void tb_rhi_acceleration_sizes(tb_rhi_device *device, const tb_rhi_acceleration_desc *desc,
                                tb_rhi_ray_sizes *sizes)
 {
-    tb_rhi_ray_geometry_ref geometries[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
+    tb_rhi_ray_geometry_ref geometries[TB_RHI_RAY_MAX_GEOMETRIES] = TB_ZERO;
     tb_rhi_acceleration_ref ref = {0};
 
     TB_ASSERT(device != NULL && desc != NULL && sizes != NULL);
@@ -68,17 +68,17 @@ tb_rhi_result tb_rhi_acceleration_create(tb_rhi_device *device,
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(device != NULL && desc != NULL && acceleration != NULL);
-    *acceleration = (tb_rhi_acceleration){0};
+    *acceleration = TB_LITERAL(tb_rhi_acceleration){0};
     if (!tb_rhi_traces(device))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "%s on %s has no inline ray tracing",
                            tb_rhi_backend_name(device->table->backend), device->info.adapter);
     }
     tb_rhi_acceleration_sizes(device, desc, &sizes);
-    kept = (tb_rhi_acceleration_kept){.bytes = sizes.bytes,
-                                      .geometry_count = desc->geometry_count,
-                                      .max_instances = desc->max_instances,
-                                      .flags = desc->flags};
+    kept = TB_LITERAL(tb_rhi_acceleration_kept){.bytes = sizes.bytes,
+                                                .geometry_count = desc->geometry_count,
+                                                .max_instances = desc->max_instances,
+                                                .flags = desc->flags};
     tb_mutex_lock(&device->lock);
     result = tb_rhi_indices_take(&device->resources, kept.max_instances != 0, 0, &indices, error);
     tb_mutex_unlock(&device->lock);
@@ -169,7 +169,7 @@ static void tb_rhi_build_one(tb_rhi_command_list *list, const tb_rhi_acceleratio
     const tb_rhi_acceleration_kept *const kept = &target->desc.acceleration;
     const tb_rhi_slot *const scratch =
         tb_rhi_slot_of(device, TB_RHI_KIND_BUFFER, build->scratch.index, build->scratch.generation);
-    tb_rhi_ray_geometry_ref geometries[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
+    tb_rhi_ray_geometry_ref geometries[TB_RHI_RAY_MAX_GEOMETRIES] = TB_ZERO;
     tb_rhi_acceleration_ref ref = {.geometries = geometries,
                                    .geometry_count = build->geometry_count,
                                    .top = kept->max_instances != 0,
@@ -193,7 +193,7 @@ static void tb_rhi_build_one(tb_rhi_command_list *list, const tb_rhi_acceleratio
     {
         const tb_rhi_ray_geometry *const geometry = &build->geometries[index];
         tb_rhi_geometry_check(geometry);
-        geometries[index] = (tb_rhi_ray_geometry_ref){
+        geometries[index] = TB_LITERAL(tb_rhi_ray_geometry_ref){
             .geometry = geometry,
             .vertices = tb_rhi_geometry_buffer(device, geometry->vertices),
             .indices = tb_rhi_geometry_buffer(device, geometry->indices)};

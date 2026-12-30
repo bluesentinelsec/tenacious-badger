@@ -69,7 +69,7 @@ static bool tb_theme_read_color(const tb_json_value *value, tb_vec4 *color)
         }
         channels[channel] = (float)(high * 16 + low) / TB_THEME_CHANNEL_MAX;
     }
-    *color = (tb_vec4){channels[0], channels[1], channels[2], channels[3]};
+    *color = TB_LITERAL(tb_vec4){channels[0], channels[1], channels[2], channels[3]};
     return true;
 }
 
@@ -99,7 +99,7 @@ static bool tb_theme_read_edges(const tb_json_value *value, tb_gui_edges *edges)
         {
             return false;
         }
-        *edges = (tb_gui_edges){numbers[0], numbers[0], numbers[0], numbers[0]};
+        *edges = TB_LITERAL(tb_gui_edges){numbers[0], numbers[0], numbers[0], numbers[0]};
         return true;
     }
     if (tb_json_type_of(value) != TB_JSON_ARRAY || (count != 2 && count != 4))
@@ -113,8 +113,8 @@ static bool tb_theme_read_edges(const tb_json_value *value, tb_gui_edges *edges)
             return false;
         }
     }
-    *edges = count == 2 ? (tb_gui_edges){numbers[0], numbers[1], numbers[0], numbers[1]}
-                        : (tb_gui_edges){numbers[0], numbers[1], numbers[2], numbers[3]};
+    *edges = count == 2 ? TB_LITERAL(tb_gui_edges){numbers[0], numbers[1], numbers[0], numbers[1]}
+                        : TB_LITERAL(tb_gui_edges){numbers[0], numbers[1], numbers[2], numbers[3]};
     return true;
 }
 
@@ -124,11 +124,9 @@ static bool tb_theme_edges_unsigned(tb_gui_edges edges)
 }
 
 static const char *const tb_theme_role_names[TB_FONT_ROLE_COUNT] = {
-    [TB_FONT_ROLE_UI] = "ui",
-    [TB_FONT_ROLE_BODY] = "body",
-    [TB_FONT_ROLE_HEADING] = "heading",
-    [TB_FONT_ROLE_MONOSPACE] = "monospace",
-    [TB_FONT_ROLE_PIXEL] = "pixel"};
+    TB_ENTRY(TB_FONT_ROLE_UI, "ui"), TB_ENTRY(TB_FONT_ROLE_BODY, "body"),
+    TB_ENTRY(TB_FONT_ROLE_HEADING, "heading"), TB_ENTRY(TB_FONT_ROLE_MONOSPACE, "monospace"),
+    TB_ENTRY(TB_FONT_ROLE_PIXEL, ) "pixel"};
 
 /* Every key of an object is one of a list. */
 static bool tb_theme_known_keys(const tb_json_value *object, const char *const *names, size_t count)
@@ -168,7 +166,7 @@ static const char *tb_theme_read_font(const tb_json_value *value, tb_font_spec *
     const char *const role_name = role != NULL && tb_json_type_of(role) == TB_JSON_STRING
                                       ? tb_json_as_text(role, &length)
                                       : NULL;
-    *font = (tb_font_spec){.role = TB_FONT_ROLE_COUNT};
+    *font = TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_COUNT};
     for (size_t index = 0; role_name != NULL && index < TB_FONT_ROLE_COUNT; index++)
     {
         if (tb_str_equal(role_name, tb_theme_role_names[index]))
@@ -250,7 +248,8 @@ static bool tb_theme_read_source(const tb_json_value *value, tb_rhi_rect *source
             return false;
         }
     }
-    *source = (tb_rhi_rect){(int32_t)numbers[0], (int32_t)numbers[1], numbers[2], numbers[3]};
+    *source =
+        TB_LITERAL(tb_rhi_rect){(int32_t)numbers[0], (int32_t)numbers[1], numbers[2], numbers[3]};
     return true;
 }
 
@@ -268,7 +267,7 @@ static const char *tb_theme_read_image(const tb_json_value *value, tb_style_imag
     const tb_json_value *const tint = tb_json_find(value, "tint", 4);
     size_t length = 0;
 
-    *image = (tb_style_image){.tint = {1.0f, 1.0f, 1.0f, 1.0f}};
+    *image = TB_LITERAL(tb_style_image){.tint = {1.0f, 1.0f, 1.0f, 1.0f}};
     if (!tb_theme_known_keys(value, keys, sizeof(keys) / sizeof(keys[0])))
     {
         return "an image of a key other than image, insets, source, scale, whole_pixels, "
@@ -346,7 +345,7 @@ const char *tb_style_value_read(const char *name, const tb_json_value *json,
                                    ? tb_style_standard_type(standard)
                                    : tb_theme_shape_of(json);
 
-    *value = (tb_style_value){.type = type};
+    *value = TB_LITERAL(tb_style_value){.type = type};
     switch (type)
     {
     case TB_STYLE_COLOR:
@@ -682,7 +681,7 @@ static tb_gui_file_result tb_theme_fail(tb_theme_reader *reader, const tb_json_v
 {
     tb_gui_file_error *const error = reader->error;
 
-    *error = (tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
+    *error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_INVALID, .reason = reason};
     memcpy(error->path, reader->path, reader->path_length + 1);
     tb_gui_locate(reader->text, reader->length, tb_json_offset_of(value), &error->line,
                   &error->column);
@@ -837,15 +836,15 @@ tb_gui_file_result tb_theme_load(tb_theme *theme, const char *text, size_t lengt
 
     TB_ASSERT(theme != NULL);
     TB_ASSERT(text != NULL || length == 0);
-    *reader.error = (tb_gui_file_error){.reason = ""};
+    *reader.error = TB_LITERAL(tb_gui_file_error){.reason = ""};
     tb_gui_append(reader.path, sizeof(reader.path), &reader.path_length, "$");
     reader.loaded = tb_theme_make(&theme->blocks);
     if (tb_json_parse(text, length, &options, arena, &root, &json_error) != TB_JSON_OK)
     {
-        *reader.error = (tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
-                                            .line = json_error.line,
-                                            .column = json_error.column,
-                                            .reason = json_error.reason};
+        *reader.error = TB_LITERAL(tb_gui_file_error){.result = TB_GUI_FILE_MALFORMED,
+                                                      .line = json_error.line,
+                                                      .column = json_error.column,
+                                                      .reason = json_error.reason};
         tb_gui_error_message(reader.error, name, NULL);
         result = TB_GUI_FILE_MALFORMED;
         goto cleanup;

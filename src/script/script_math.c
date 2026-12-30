@@ -259,7 +259,7 @@ static mrb_value tb_script_math_vec2(mrb_state *mrb, mrb_value self)
     (void)self;
     mrb_get_args(mrb, "oo", &x, &y);
     return tb_script_wrap_vec2(
-        mrb, (tb_vec2){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y)});
+        mrb, TB_LITERAL(tb_vec2){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y)});
 }
 
 static mrb_value tb_script_math_vec3(mrb_state *mrb, mrb_value self)
@@ -269,9 +269,9 @@ static mrb_value tb_script_math_vec3(mrb_state *mrb, mrb_value self)
     mrb_value z = mrb_nil_value();
     (void)self;
     mrb_get_args(mrb, "ooo", &x, &y, &z);
-    return tb_script_wrap_vec3(mrb, (tb_vec3){tb_script_math_number(mrb, x),
-                                              tb_script_math_number(mrb, y),
-                                              tb_script_math_number(mrb, z)});
+    return tb_script_wrap_vec3(mrb, TB_LITERAL(tb_vec3){tb_script_math_number(mrb, x),
+                                                        tb_script_math_number(mrb, y),
+                                                        tb_script_math_number(mrb, z)});
 }
 
 static mrb_value tb_script_math_vec4(mrb_state *mrb, mrb_value self)
@@ -283,8 +283,8 @@ static mrb_value tb_script_math_vec4(mrb_state *mrb, mrb_value self)
     (void)self;
     mrb_get_args(mrb, "oooo", &x, &y, &z, &w);
     return tb_script_wrap_vec4(
-        mrb, (tb_vec4){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y),
-                       tb_script_math_number(mrb, z), tb_script_math_number(mrb, w)});
+        mrb, TB_LITERAL(tb_vec4){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y),
+                                 tb_script_math_number(mrb, z), tb_script_math_number(mrb, w)});
 }
 
 static mrb_value tb_script_math_quat_new(mrb_state *mrb, mrb_value self)
@@ -296,8 +296,8 @@ static mrb_value tb_script_math_quat_new(mrb_state *mrb, mrb_value self)
     (void)self;
     mrb_get_args(mrb, "oooo", &x, &y, &z, &w);
     return tb_script_wrap_quat(
-        mrb, (tb_quat){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y),
-                       tb_script_math_number(mrb, z), tb_script_math_number(mrb, w)});
+        mrb, TB_LITERAL(tb_quat){tb_script_math_number(mrb, x), tb_script_math_number(mrb, y),
+                                 tb_script_math_number(mrb, z), tb_script_math_number(mrb, w)});
 }
 
 static mrb_value tb_script_math_vec2_add(mrb_state *mrb, mrb_value self)
@@ -458,7 +458,7 @@ static mrb_value tb_script_math_mat4_transform_point(mrb_state *mrb, mrb_value s
 static mrb_value tb_script_math_mat4_inverse(mrb_state *mrb, mrb_value self)
 {
     mrb_value matrix = mrb_nil_value();
-    tb_mat4 inverse = {0};
+    tb_mat4 inverse = TB_ZERO;
     (void)self;
     mrb_get_args(mrb, "o", &matrix);
     if (!tb_mat4_inverse(TB_MAT4_OF(matrix), &inverse))
@@ -473,7 +473,7 @@ static mrb_value tb_script_math_mat4_look_at(mrb_state *mrb, mrb_value self)
     mrb_value eye = mrb_nil_value();
     mrb_value target = mrb_nil_value();
     mrb_value up = mrb_nil_value();
-    tb_mat4 view = {0};
+    tb_mat4 view = TB_ZERO;
     (void)self;
     mrb_get_args(mrb, "ooo", &eye, &target, &up);
     if (!tb_mat4_look_at(TB_VEC3_OF(eye), TB_VEC3_OF(target), TB_VEC3_OF(up), &view))

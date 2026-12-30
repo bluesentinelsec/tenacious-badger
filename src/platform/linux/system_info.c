@@ -1,6 +1,8 @@
 /* CLOCK_BOOTTIME is Linux's own clock; request it, and the POSIX functions
  * used here, from the strict C17 headers. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "badger/system.h"
 
@@ -375,7 +377,7 @@ tb_system_result tb_system_get_process_usage(tb_system_process_usage *usage)
     char text[TB_LINUX_TEXT_CAPACITY] = {0};
     const uint64_t ticks_per_second = tb_linux_ticks_per_second();
     tb_linux_process_stat fields = {0};
-    struct rusage self = {0};
+    struct rusage self = TB_ZERO;
     size_t length = 0;
     int error = 0;
     uint64_t resident_bytes = 0;
@@ -671,8 +673,8 @@ static void tb_linux_read_distribution(char *distribution, size_t capacity)
 tb_system_result tb_system_get_os(tb_system_os *os)
 {
     static const char name[] = "Linux";
-    tb_system_os found = {0};
-    struct utsname names = {0};
+    tb_system_os found = TB_ZERO;
+    struct utsname names = TB_ZERO;
     uint32_t numbers[TB_NATIVE_SYSTEM_VERSION_NUMBERS] = {0};
     size_t release_length = 0;
 

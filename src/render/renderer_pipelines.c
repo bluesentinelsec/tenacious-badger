@@ -42,7 +42,7 @@ static tb_rhi_result tb_renderer_shader_from(const tb_renderer_shader_origin *so
 {
     const tb_shader_loader engine = tb_shader_engine_loader();
     tb_shader_file file = {path, source, 0};
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     tb_shader_compiled compiled = TB_ZERO;
     tb_shader_key key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_COMPILE;
@@ -141,8 +141,8 @@ tb_rhi_result tb_renderer_pipeline_of(tb_renderer *renderer, const char *path, c
     }
     tb_rhi_shader_destroy(renderer->device, desc->vertex);
     tb_rhi_shader_destroy(renderer->device, desc->pixel);
-    desc->vertex = (tb_rhi_shader){0};
-    desc->pixel = (tb_rhi_shader){0};
+    desc->vertex = TB_LITERAL(tb_rhi_shader){0};
+    desc->pixel = TB_LITERAL(tb_rhi_shader){0};
     return result;
 }
 
@@ -160,12 +160,12 @@ static tb_rhi_result tb_renderer_forward_pipelines(tb_renderer *renderer, tb_rhi
         {.semantic = "POSITION", .format = TB_RHI_FORMAT_R32G32B32_FLOAT},
         {.semantic = "NORMAL", .format = TB_RHI_FORMAT_R32G32B32_FLOAT, .offset = 12},
         {.semantic = "TEXCOORD", .format = TB_RHI_FORMAT_R32G32_FLOAT, .offset = 24}};
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     desc.attributes = mesh_attributes;
     desc.attribute_count = 3;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
+    desc.buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_mesh_vertex)};
     desc.buffer_count = 1;
     desc.cull = TB_RHI_CULL_BACK;
     desc.depth_test = true;
@@ -181,10 +181,11 @@ static tb_rhi_result tb_renderer_forward_pipelines(tb_renderer *renderer, tb_rhi
     {
         return result;
     }
-    desc = (tb_rhi_graphics_pipeline_desc){0};
+    desc = TB_LITERAL(tb_rhi_graphics_pipeline_desc) TB_ZERO;
     desc.attributes = tb_renderer_line_attributes;
     desc.attribute_count = 2;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_renderer_line_vertex)};
+    desc.buffers[0] =
+        TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_renderer_line_vertex)};
     desc.buffer_count = 1;
     desc.topology = TB_RHI_TOPOLOGY_LINES;
     desc.depth_test = true;
@@ -214,11 +215,12 @@ static tb_rhi_result tb_renderer_output_line_pipeline(tb_renderer *renderer, tb_
                                                       tb_rhi_pipeline *pipeline,
                                                       tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
 
     desc.attributes = tb_renderer_line_attributes;
     desc.attribute_count = 2;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_renderer_line_vertex)};
+    desc.buffers[0] =
+        TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(tb_renderer_line_vertex)};
     desc.buffer_count = 1;
     desc.topology = TB_RHI_TOPOLOGY_LINES;
     desc.colors[0] = format;
@@ -265,7 +267,7 @@ void tb_renderer_output_pipelines_destroy(tb_renderer *renderer, tb_output_pipel
     tb_rhi_pipeline_destroy(renderer->device, pipelines->lines);
     tb_rhi_pipeline_destroy(renderer->device, pipelines->canvas);
     tb_rhi_pipeline_destroy(renderer->device, pipelines->upscale);
-    *pipelines = (tb_output_pipelines){0};
+    *pipelines = TB_LITERAL(tb_output_pipelines) TB_ZERO;
 }
 
 tb_rhi_result tb_renderer_pipelines(tb_renderer *renderer, tb_rhi_error *error)

@@ -57,8 +57,8 @@ static void tb_viewport_narrow(const tb_viewport_frame *frame, tb_viewport_span 
 {
     const double ratio = (double)frame->aspect_ratio;
 
-    *across = (tb_viewport_span){.length = frame->width};
-    *down = (tb_viewport_span){.length = frame->height};
+    *across = TB_LITERAL(tb_viewport_span){.length = frame->width};
+    *down = TB_LITERAL(tb_viewport_span){.length = frame->height};
     if (!(ratio > 0.0) || !isfinite(ratio) || frame->width == 0 || frame->height == 0)
     {
         return;
@@ -122,13 +122,13 @@ static tb_viewport_span tb_viewport_logical(tb_viewport_span frame, float pixels
 
 static tb_viewport tb_viewport_of(tb_viewport_span across, tb_viewport_span down)
 {
-    return (tb_viewport){.x = across.start,
-                         .y = down.start,
-                         .width = across.length,
-                         .height = down.length,
-                         .scale = {across.scale, down.scale},
-                         .size = {across.units, down.units},
-                         .design_size = {across.design, down.design}};
+    return TB_LITERAL(tb_viewport){.x = across.start,
+                                   .y = down.start,
+                                   .width = across.length,
+                                   .height = down.length,
+                                   .scale = {across.scale, down.scale},
+                                   .size = {across.units, down.units},
+                                   .design_size = {across.design, down.design}};
 }
 
 /* Where the design rectangle starts along an axis, in units: the extra
@@ -176,7 +176,7 @@ static tb_viewport tb_viewport_placed(const tb_viewport_policy *policy,
     tb_viewport_narrow(frame, &across, &down);
     if (across.length == 0 || down.length == 0)
     {
-        return (tb_viewport){.scale = {1.0f, 1.0f}};
+        return TB_LITERAL(tb_viewport){.scale = {1.0f, 1.0f}};
     }
     if (policy->design_width == 0 || policy->design_height == 0)
     {
@@ -232,12 +232,12 @@ tb_viewport tb_viewport_compute(const tb_viewport_policy *policy, const tb_viewp
         /* Drawn into the target, a pixel a unit: on its whole pixels. */
         viewport.target_width = tb_viewport_target_side(viewport.size.x);
         viewport.target_height = tb_viewport_target_side(viewport.size.y);
-        viewport.design_origin =
-            (tb_vec2){tb_viewport_design_start(viewport.size.x, viewport.design_size.x, 1.0f),
-                      tb_viewport_design_start(viewport.size.y, viewport.design_size.y, 1.0f)};
+        viewport.design_origin = TB_LITERAL(tb_vec2){
+            tb_viewport_design_start(viewport.size.x, viewport.design_size.x, 1.0f),
+            tb_viewport_design_start(viewport.size.y, viewport.design_size.y, 1.0f)};
         return viewport;
     }
-    viewport.design_origin = (tb_vec2){
+    viewport.design_origin = TB_LITERAL(tb_vec2){
         tb_viewport_design_start(viewport.size.x, viewport.design_size.x, viewport.scale.x),
         tb_viewport_design_start(viewport.size.y, viewport.design_size.y, viewport.scale.y)};
     return viewport;
@@ -246,16 +246,16 @@ tb_viewport tb_viewport_compute(const tb_viewport_policy *policy, const tb_viewp
 tb_vec2 tb_viewport_to_pixels(const tb_viewport *viewport, tb_vec2 units)
 {
     TB_ASSERT(viewport != NULL);
-    return (tb_vec2){(float)viewport->x + units.x * viewport->scale.x,
-                     (float)viewport->y + units.y * viewport->scale.y};
+    return TB_LITERAL(tb_vec2){(float)viewport->x + units.x * viewport->scale.x,
+                               (float)viewport->y + units.y * viewport->scale.y};
 }
 
 tb_vec2 tb_viewport_from_pixels(const tb_viewport *viewport, tb_vec2 pixel)
 {
     TB_ASSERT(viewport != NULL);
     TB_ASSERT(viewport->scale.x > 0.0f && viewport->scale.y > 0.0f);
-    return (tb_vec2){(pixel.x - (float)viewport->x) / viewport->scale.x,
-                     (pixel.y - (float)viewport->y) / viewport->scale.y};
+    return TB_LITERAL(tb_vec2){(pixel.x - (float)viewport->x) / viewport->scale.x,
+                               (pixel.y - (float)viewport->y) / viewport->scale.y};
 }
 
 bool tb_viewport_contains(const tb_viewport *viewport, tb_vec2 pixel)
@@ -290,14 +290,14 @@ float tb_viewport_design_aspect(const tb_viewport *viewport)
 tb_vec2 tb_viewport_anchor(const tb_viewport *viewport, tb_vec2 anchor)
 {
     TB_ASSERT(viewport != NULL);
-    return (tb_vec2){viewport->size.x * anchor.x, viewport->size.y * anchor.y};
+    return TB_LITERAL(tb_vec2){viewport->size.x * anchor.x, viewport->size.y * anchor.y};
 }
 
 tb_vec2 tb_viewport_design_anchor(const tb_viewport *viewport, tb_vec2 anchor)
 {
     TB_ASSERT(viewport != NULL);
-    return (tb_vec2){viewport->design_origin.x + viewport->design_size.x * anchor.x,
-                     viewport->design_origin.y + viewport->design_size.y * anchor.y};
+    return TB_LITERAL(tb_vec2){viewport->design_origin.x + viewport->design_size.x * anchor.x,
+                               viewport->design_origin.y + viewport->design_size.y * anchor.y};
 }
 
 float tb_viewport_uniform_scale(const tb_viewport *viewport)
@@ -350,7 +350,8 @@ bool tb_viewport_parse_color(const char *text, tb_vec4 *color)
     {
         return false;
     }
-    *color = (tb_vec4){channels[0] / 255.0f, channels[1] / 255.0f, channels[2] / 255.0f, 1.0f};
+    *color =
+        TB_LITERAL(tb_vec4){channels[0] / 255.0f, channels[1] / 255.0f, channels[2] / 255.0f, 1.0f};
     return true;
 }
 

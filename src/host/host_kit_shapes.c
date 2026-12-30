@@ -26,26 +26,27 @@ void tb_host_kit_shapes_draw(tb_host_kit *box, void *state, const tb_host_kit_fr
     const tb_host_kit_shapes *const scene = (const tb_host_kit_shapes *)state;
     const float turn = (float)frame->seconds * 0.6f;
 
-    tb_renderer_draw_mesh(
-        box->renderer, scene->floor,
-        tb_mat4_from_trs((tb_vec3){0, -0.01f, 0}, tb_quat_identity(), (tb_vec3){24, 1, 24}),
-        (tb_vec4){0.22f, 0.23f, 0.25f, 1});
+    tb_renderer_draw_mesh(box->renderer, scene->floor,
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, -0.01f, 0}, tb_quat_identity(),
+                                           TB_LITERAL(tb_vec3){24, 1, 24}),
+                          TB_LITERAL(tb_vec4){0.22f, 0.23f, 0.25f, 1});
     for (int shape = 0; shape < TB_HOST_KIT_SHAPE_COUNT; shape++)
     {
         const float x = ((float)shape - (float)(TB_HOST_KIT_SHAPE_COUNT - 1) * 0.5f) * 1.6f;
-        const tb_quat spin = tb_quat_mul(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, turn),
-                                         tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, 0.4f));
+        const tb_quat spin =
+            tb_quat_mul(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, turn),
+                        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, 0.4f));
         const tb_mat4 transform =
-            tb_mat4_from_trs((tb_vec3){x, 0.75f, 0}, spin, (tb_vec3){1, 1, 1});
+            tb_mat4_from_trs(TB_LITERAL(tb_vec3){x, 0.75f, 0}, spin, TB_LITERAL(tb_vec3){1, 1, 1});
         tb_renderer_draw_mesh(box->renderer, scene->meshes[shape], transform, colors[shape]);
-        tb_debug_box(box->renderer, transform, (tb_vec3){0.5f, 0.5f, 0.5f},
-                     (tb_vec4){1, 1, 1, 0.25f}, 0);
+        tb_debug_box(box->renderer, transform, TB_LITERAL(tb_vec3){0.5f, 0.5f, 0.5f},
+                     TB_LITERAL(tb_vec4){1, 1, 1, 0.25f}, 0);
     }
-    tb_debug_grid(box->renderer, (tb_vec3){0, 0, 0}, 24.0f, 24, (tb_vec4){0.35f, 0.36f, 0.4f, 1},
-                  0);
+    tb_debug_grid(box->renderer, TB_LITERAL(tb_vec3){0, 0, 0}, 24.0f, 24,
+                  TB_LITERAL(tb_vec4){0.35f, 0.36f, 0.4f, 1}, 0);
     tb_debug_axes(box->renderer, tb_mat4_identity(), 1.0f, TB_DEBUG_ON_TOP);
-    tb_debug_arrow(box->renderer, (tb_vec3){0, 2.5f, 0}, (tb_vec3){0, 1.6f, 0},
-                   (tb_vec4){1, 1, 0.3f, 1}, 0);
+    tb_debug_arrow(box->renderer, TB_LITERAL(tb_vec3){0, 2.5f, 0}, TB_LITERAL(tb_vec3){0, 1.6f, 0},
+                   TB_LITERAL(tb_vec4){1, 1, 0.3f, 1}, 0);
 }
 
 void tb_host_kit_shapes_destroy(tb_host_kit *box, void *state)

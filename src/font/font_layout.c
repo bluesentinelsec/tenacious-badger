@@ -65,7 +65,7 @@ static void tb_font_setup_of(const tb_font *font, tb_text text, float pixels_per
 {
     tb_font_glyph_metrics space = {0};
 
-    *setup = (tb_font_setup){.font = font, .text = text};
+    *setup = TB_LITERAL(tb_font_setup){.font = font, .text = text};
     if (options->pixel_size > 0.0f)
     {
         float multiple = floorf(pixels_per_em / options->pixel_size + 0.5f);
@@ -96,7 +96,8 @@ static void tb_font_read(const tb_font_setup *setup, size_t offset, tb_font_char
         code_point = TB_FONT_REPLACEMENT_CHARACTER;
         end = offset + 1;
     }
-    *character = (tb_font_character){.code_point = code_point, .offset = offset, .end = end};
+    *character =
+        TB_LITERAL(tb_font_character){.code_point = code_point, .offset = offset, .end = end};
     character->newline = code_point == '\n';
     character->ignored = code_point == '\r';
     character->tab = code_point == '\t';
@@ -151,14 +152,14 @@ static void tb_font_scan_line(const tb_font_setup *setup, size_t begin, size_t l
     size_t break_glyphs = 0;   /* the line's glyphs if it breaks there */
     tb_font_character character = {0};
 
-    *line = (tb_font_line_scan){.last = true};
+    *line = TB_LITERAL(tb_font_line_scan){.last = true};
     while (offset < setup->text.length)
     {
         float x = 0.0f;
         tb_font_read(setup, offset, &character);
         if (character.newline)
         {
-            *line = (tb_font_line_scan){offset, character.end, content, written, false};
+            *line = TB_LITERAL(tb_font_line_scan){offset, character.end, content, written, false};
             return;
         }
         if (character.ignored)
@@ -180,21 +181,22 @@ static void tb_font_scan_line(const tb_font_setup *setup, size_t begin, size_t l
         {
             if (can_break)
             {
-                *line = (tb_font_line_scan){break_at, break_at, break_width, break_glyphs, false};
+                *line = TB_LITERAL(tb_font_line_scan){break_at, break_at, break_width, break_glyphs,
+                                                      false};
                 return;
             }
-            *line = (tb_font_line_scan){offset, offset, content, written, false};
+            *line = TB_LITERAL(tb_font_line_scan){offset, offset, content, written, false};
             return;
         }
         if (glyphs != NULL)
         {
-            glyphs[written] = (tb_font_layout_glyph){.glyph = character.glyph,
-                                                     .code_point = character.code_point,
-                                                     .offset = character.offset,
-                                                     .end = character.end,
-                                                     .line = line_index,
-                                                     .x = x,
-                                                     .advance = character.advance};
+            glyphs[written] = TB_LITERAL(tb_font_layout_glyph){.glyph = character.glyph,
+                                                               .code_point = character.code_point,
+                                                               .offset = character.offset,
+                                                               .end = character.end,
+                                                               .line = line_index,
+                                                               .x = x,
+                                                               .advance = character.advance};
         }
         written++;
         pen = x + character.advance;
@@ -210,7 +212,8 @@ static void tb_font_scan_line(const tb_font_setup *setup, size_t begin, size_t l
         previous = character.tab ? TB_FONT_NO_GLYPH : character.glyph;
         offset = character.end;
     }
-    *line = (tb_font_line_scan){setup->text.length, setup->text.length, content, written, true};
+    *line = TB_LITERAL(tb_font_line_scan){setup->text.length, setup->text.length, content, written,
+                                          true};
 }
 
 static const tb_font_layout_options *tb_font_options_or_default(
@@ -245,7 +248,7 @@ void tb_font_measure_text(const tb_font *font, tb_text text, float pixels_per_em
     options = tb_font_options_or_default(options);
     tb_font_setup_of(font, text, pixels_per_em, options, &setup);
     line_height = tb_font_line_height(&setup, options, &ascent);
-    *size = (tb_font_text_size){0};
+    *size = TB_LITERAL(tb_font_text_size){0};
     do
     {
         tb_font_scan_line(&setup, offset, size->line_count, NULL, &line);
@@ -260,8 +263,9 @@ void tb_font_layout_text(const tb_font *font, tb_text text, float pixels_per_em,
                          const tb_font_layout_options *options, tb_arena *arena,
                          tb_font_layout *layout)
 {
-    static const float align_factors[] = {
-        [TB_FONT_ALIGN_LEFT] = 0.0f, [TB_FONT_ALIGN_CENTER] = 0.5f, [TB_FONT_ALIGN_RIGHT] = 1.0f};
+    static const float align_factors[] = {TB_ENTRY(TB_FONT_ALIGN_LEFT, 0.0f),
+                                          TB_ENTRY(TB_FONT_ALIGN_CENTER, 0.5f),
+                                          TB_ENTRY(TB_FONT_ALIGN_RIGHT, 1.0f)};
     tb_font_setup setup = {0};
     tb_font_line_scan scan = {0};
     size_t offset = 0;
@@ -274,7 +278,7 @@ void tb_font_layout_text(const tb_font *font, tb_text text, float pixels_per_em,
     TB_ASSERT_MSG((size_t)options->align < sizeof(align_factors) / sizeof(align_factors[0]),
                   "an alignment of tb_font_align");
     tb_font_setup_of(font, text, pixels_per_em, options, &setup);
-    *layout = (tb_font_layout){0};
+    *layout = TB_LITERAL(tb_font_layout){0};
     layout->pixels_per_em = setup.pixels_per_em;
     layout->mode = setup.whole_pixels ? TB_FONT_RASTER_ALIASED : TB_FONT_RASTER_SMOOTH;
     layout->line_height = tb_font_line_height(&setup, options, &layout->ascent);

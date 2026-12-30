@@ -355,7 +355,7 @@ void tb_package_entry_at(const tb_package *package, size_t index, tb_package_ent
     TB_ASSERT(entry != NULL);
     TB_ASSERT_MSG(index < package->count, "no entry at that index");
     record = &package->records[index];
-    *entry = (tb_package_entry){
+    *entry = TB_LITERAL(tb_package_entry){
         .name = package->names + record->name,
         .name_length = record->name_length,
         .codec = record->codec,
@@ -410,7 +410,7 @@ void tb_package_open_entry(tb_package *package, size_t index, const tb_allocator
 {
     const tb_allocator resolved = tb_allocator_resolve(allocator);
     const tb_package_record *record = NULL;
-    tb_entry_layers layers = {0};
+    tb_entry_layers layers = TB_ZERO;
     tb_stream_result opened = TB_STREAM_OK;
     TB_ASSERT(package != NULL);
     TB_ASSERT(stream != NULL);

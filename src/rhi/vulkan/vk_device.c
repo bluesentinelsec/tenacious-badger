@@ -42,29 +42,29 @@ tb_rhi_result tb_vk_fail(tb_rhi_error *error, VkResult result, const char *what)
 VkFormat tb_vk_format(tb_rhi_format format)
 {
     static const VkFormat formats[TB_RHI_FORMAT_COUNT] = {
-        [TB_RHI_FORMAT_UNKNOWN] = VK_FORMAT_UNDEFINED,
-        [TB_RHI_FORMAT_R8_UNORM] = VK_FORMAT_R8_UNORM,
-        [TB_RHI_FORMAT_R8G8_UNORM] = VK_FORMAT_R8G8_UNORM,
-        [TB_RHI_FORMAT_R8G8B8A8_UNORM] = VK_FORMAT_R8G8B8A8_UNORM,
-        [TB_RHI_FORMAT_R8G8B8A8_SRGB] = VK_FORMAT_R8G8B8A8_SRGB,
-        [TB_RHI_FORMAT_B8G8R8A8_UNORM] = VK_FORMAT_B8G8R8A8_UNORM,
-        [TB_RHI_FORMAT_B8G8R8A8_SRGB] = VK_FORMAT_B8G8R8A8_SRGB,
-        [TB_RHI_FORMAT_R10G10B10A2_UNORM] = VK_FORMAT_A2B10G10R10_UNORM_PACK32,
-        [TB_RHI_FORMAT_R11G11B10_FLOAT] = VK_FORMAT_B10G11R11_UFLOAT_PACK32,
-        [TB_RHI_FORMAT_R16_FLOAT] = VK_FORMAT_R16_SFLOAT,
-        [TB_RHI_FORMAT_R16G16_FLOAT] = VK_FORMAT_R16G16_SFLOAT,
-        [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = VK_FORMAT_R16G16B16A16_SFLOAT,
-        [TB_RHI_FORMAT_R16_UINT] = VK_FORMAT_R16_UINT,
-        [TB_RHI_FORMAT_R32_UINT] = VK_FORMAT_R32_UINT,
-        [TB_RHI_FORMAT_R32_FLOAT] = VK_FORMAT_R32_SFLOAT,
-        [TB_RHI_FORMAT_R32G32_FLOAT] = VK_FORMAT_R32G32_SFLOAT,
-        [TB_RHI_FORMAT_R32G32B32_FLOAT] = VK_FORMAT_R32G32B32_SFLOAT,
-        [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = VK_FORMAT_R32G32B32A32_SFLOAT,
-        [TB_RHI_FORMAT_D32_FLOAT] = VK_FORMAT_D32_SFLOAT,
-        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = VK_FORMAT_D24_UNORM_S8_UINT,
-        [TB_RHI_FORMAT_BC5_UNORM] = VK_FORMAT_BC5_UNORM_BLOCK,
-        [TB_RHI_FORMAT_BC7_UNORM] = VK_FORMAT_BC7_UNORM_BLOCK,
-        [TB_RHI_FORMAT_BC7_SRGB] = VK_FORMAT_BC7_SRGB_BLOCK};
+        TB_ENTRY(TB_RHI_FORMAT_UNKNOWN, VK_FORMAT_UNDEFINED),
+        TB_ENTRY(TB_RHI_FORMAT_R8_UNORM, VK_FORMAT_R8_UNORM),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8_UNORM),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM),
+        TB_ENTRY(TB_RHI_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_R8G8B8A8_SRGB),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM),
+        TB_ENTRY(TB_RHI_FORMAT_B8G8R8A8_SRGB, VK_FORMAT_B8G8R8A8_SRGB),
+        TB_ENTRY(TB_RHI_FORMAT_R10G10B10A2_UNORM, VK_FORMAT_A2B10G10R10_UNORM_PACK32),
+        TB_ENTRY(TB_RHI_FORMAT_R11G11B10_FLOAT, VK_FORMAT_B10G11R11_UFLOAT_PACK32),
+        TB_ENTRY(TB_RHI_FORMAT_R16_FLOAT, VK_FORMAT_R16_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16_FLOAT, VK_FORMAT_R16G16_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R16G16B16A16_FLOAT, VK_FORMAT_R16G16B16A16_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R16_UINT, VK_FORMAT_R16_UINT),
+        TB_ENTRY(TB_RHI_FORMAT_R32_UINT, VK_FORMAT_R32_UINT),
+        TB_ENTRY(TB_RHI_FORMAT_R32_FLOAT, VK_FORMAT_R32_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32_FLOAT, VK_FORMAT_R32G32_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32_FLOAT, VK_FORMAT_R32G32B32_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_R32G32B32A32_FLOAT, VK_FORMAT_R32G32B32A32_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_D32_FLOAT, VK_FORMAT_D32_SFLOAT),
+        TB_ENTRY(TB_RHI_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT),
+        TB_ENTRY(TB_RHI_FORMAT_BC5_UNORM, VK_FORMAT_BC5_UNORM_BLOCK),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_UNORM, VK_FORMAT_BC7_UNORM_BLOCK),
+        TB_ENTRY(TB_RHI_FORMAT_BC7_SRGB, VK_FORMAT_BC7_SRGB_BLOCK)};
     return (size_t)format < TB_RHI_FORMAT_COUNT ? formats[format] : VK_FORMAT_UNDEFINED;
 }
 
@@ -399,7 +399,7 @@ static void tb_vk_query_rays(vk_device *device, const VkExtensionProperties *ext
 static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceKHR surface,
                         tb_vk_candidate *candidate)
 {
-    *candidate = (tb_vk_candidate){0};
+    *candidate = TB_LITERAL(tb_vk_candidate){0};
     candidate->physical = physical;
     candidate->indexing.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES;
     VkPhysicalDeviceProperties2 properties = {0};
@@ -505,16 +505,16 @@ static const char *tb_vk_lacks(const tb_vk_candidate *candidate)
 /* How much a device suits an adapter preference: higher is better. */
 static int tb_vk_rank(const tb_vk_candidate *candidate, tb_rhi_adapter_preference preference)
 {
-    static const int high[] = {[VK_PHYSICAL_DEVICE_TYPE_OTHER] = 1,
-                               [VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU] = 3,
-                               [VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU] = 4,
-                               [VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU] = 2,
-                               [VK_PHYSICAL_DEVICE_TYPE_CPU] = 0};
-    static const int low[] = {[VK_PHYSICAL_DEVICE_TYPE_OTHER] = 1,
-                              [VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU] = 4,
-                              [VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU] = 3,
-                              [VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU] = 2,
-                              [VK_PHYSICAL_DEVICE_TYPE_CPU] = 0};
+    static const int high[] = {TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_OTHER, 1),
+                               TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, 3),
+                               TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, 4),
+                               TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU, 2),
+                               TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_CPU, 0)};
+    static const int low[] = {TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_OTHER, 1),
+                              TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, 4),
+                              TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU, 3),
+                              TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU, 2),
+                              TB_ENTRY(VK_PHYSICAL_DEVICE_TYPE_CPU, 0)};
     const uint32_t type = candidate->properties.deviceType;
     if (type > VK_PHYSICAL_DEVICE_TYPE_CPU)
     {
@@ -1220,14 +1220,14 @@ static VkCommandBuffer tb_vk_record_setup(vk_device *device, uint64_t submission
     {
         BATCH = 64
     };
-    VkImageMemoryBarrier2 barriers[BATCH] = {0};
+    VkImageMemoryBarrier2 barriers[BATCH] = TB_ZERO;
     for (size_t at = 0; at < count; at += BATCH)
     {
         const size_t batch = count - at < BATCH ? count - at : BATCH;
         for (size_t i = 0; i < batch; i++)
         {
             VkImageMemoryBarrier2 *const barrier = &barriers[i];
-            *barrier = (VkImageMemoryBarrier2){0};
+            *barrier = TB_LITERAL(VkImageMemoryBarrier2){0};
             barrier->sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
             barrier->dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
             barrier->dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
@@ -1278,7 +1278,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     vk_device *const device = (vk_device *)state;
     /* The setup list and the caller's: on the stack for a usual count, on
      * the heap for more, so that a submission holds any count of lists. */
-    VkCommandBufferSubmitInfo batch[BATCH + 1] = {0};
+    VkCommandBufferSubmitInfo batch[BATCH + 1] = TB_ZERO;
     VkCommandBufferSubmitInfo *buffers = batch;
     bool failed = false;
     TB_ASSERT_MSG(count < UINT32_MAX, "more lists than one submission holds");

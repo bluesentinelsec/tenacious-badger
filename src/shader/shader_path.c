@@ -111,7 +111,7 @@ static bool apply(components *stack, const char *path, size_t length)
 char *tb_shader_path_resolve(const char *including, const char *include, size_t include_length,
                              tb_arena *arena, size_t *length)
 {
-    components stack = {0};
+    components stack = TB_ZERO;
     const bool relative = include_length == 0 || include[0] != '/';
     if (relative)
     {

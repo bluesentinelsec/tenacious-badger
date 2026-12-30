@@ -88,7 +88,7 @@ static void tb_reflection_apply(const tb_render_graph_pass_context *pass)
 static void tb_reflection_read(tb_render_graph_pass *pass, tb_render_graph_texture texture)
 {
     pass->accesses[pass->access_count] =
-        (tb_render_graph_access){.texture = texture, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = texture, .state = TB_RHI_STATE_SHADER_READ};
     pass->access_count++;
 }
 
@@ -113,7 +113,8 @@ void tb_renderer_reflection_record(tb_renderer *renderer, tb_reflection_recordin
     tb_reflection_read(&trace, recording->normal);
     tb_reflection_read(&trace, recording->surface);
     tb_reflection_read(&trace, recording->scene);
-    trace.colors[0] = (tb_render_graph_color){.texture = recording->found, .load = TB_RHI_LOAD_ANY};
+    trace.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->found, .load = TB_RHI_LOAD_ANY};
     trace.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &trace);
 
@@ -127,7 +128,7 @@ void tb_renderer_reflection_record(tb_renderer *renderer, tb_reflection_recordin
         tb_reflection_read(&apply, recording->occlusion);
     }
     apply.colors[0] =
-        (tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
+        TB_LITERAL(tb_render_graph_color){.texture = recording->scene, .load = TB_RHI_LOAD_KEEP};
     apply.color_count = 1;
     tb_render_graph_add_pass(renderer->graph, &apply);
 }
@@ -150,13 +151,13 @@ tb_rhi_result tb_renderer_reflection_create(tb_renderer *renderer, tb_rhi_error 
     }
     desc.name = "apply reflections";
     desc.colors[0] = TB_RENDERER_SCENE_FORMAT;
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE,
-                                   .color_op = TB_RHI_BLEND_ADD,
-                                   .alpha_source = TB_RHI_BLEND_ZERO,
-                                   .alpha_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_op = TB_RHI_BLEND_ADD};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ONE,
+                                             .color_op = TB_RHI_BLEND_ADD,
+                                             .alpha_source = TB_RHI_BLEND_ZERO,
+                                             .alpha_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_op = TB_RHI_BLEND_ADD};
     return tb_renderer_pipeline(renderer, "/Engine/Private/ScreenReflectionsApply.hlsl", NULL,
                                 &desc, &renderer->reflection_apply_pipeline, error);
 }

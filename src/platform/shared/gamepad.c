@@ -357,7 +357,7 @@ tb_gamepad_result tb_gamepad_system_open(tb_gamepad_system **system, tb_gamepad_
     *system = NULL;
     if (error != NULL)
     {
-        *error = (tb_gamepad_error)TB_GAMEPAD_ERROR_INIT;
+        *error = TB_LITERAL(tb_gamepad_error) TB_GAMEPAD_ERROR_INIT;
     }
     result = tb_native_gamepad_open(&ops, &native, error);
     if (result != TB_GAMEPAD_OK)
@@ -388,7 +388,7 @@ static void tb_gamepad_stop(tb_gamepad_system *system, size_t slot)
     {
         return;
     }
-    *motors = (tb_gamepad_motors){0};
+    *motors = TB_LITERAL(tb_gamepad_motors){0};
     if (system->pads[slot].serial != 0)
     {
         system->ops->rumble(system->native, slot, 0.0f, 0.0f, 0.0);
@@ -443,7 +443,7 @@ static void tb_gamepad_compare(tb_gamepad_system *system, size_t slot)
 
     if (pad->serial == 0)
     {
-        *pad = (tb_gamepad_pad){0};
+        *pad = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
     }
     if (was == pad->serial)
     {
@@ -456,9 +456,9 @@ static void tb_gamepad_compare(tb_gamepad_system *system, size_t slot)
     }
     if (was != 0)
     {
-        system->motors[slot] = (tb_gamepad_motors){0};
+        system->motors[slot] = TB_LITERAL(tb_gamepad_motors){0};
         tb_gamepad_queue(system, TB_GAMEPAD_EVENT_DISCONNECTED, slot);
-        system->known[slot] = (tb_gamepad_info){0};
+        system->known[slot] = TB_LITERAL(tb_gamepad_info) TB_ZERO;
     }
     if (pad->serial != 0)
     {
@@ -587,11 +587,11 @@ bool tb_gamepad_rumble(tb_gamepad_system *system, size_t slot, const tb_gamepad_
     seconds = rumble->seconds < TB_GAMEPAD_LONGEST_RUMBLE_SECONDS
                   ? rumble->seconds
                   : TB_GAMEPAD_LONGEST_RUMBLE_SECONDS;
-    system->motors[slot] =
-        (tb_gamepad_motors){.running = true,
-                            .low_frequency = tb_gamepad_clamp(rumble->low_frequency, 0.0f, 1.0f),
-                            .high_frequency = tb_gamepad_clamp(rumble->high_frequency, 0.0f, 1.0f),
-                            .until = now + (uint64_t)(seconds * TB_GAMEPAD_NANOSECONDS_PER_SECOND)};
+    system->motors[slot] = TB_LITERAL(tb_gamepad_motors){
+        .running = true,
+        .low_frequency = tb_gamepad_clamp(rumble->low_frequency, 0.0f, 1.0f),
+        .high_frequency = tb_gamepad_clamp(rumble->high_frequency, 0.0f, 1.0f),
+        .until = now + (uint64_t)(seconds * TB_GAMEPAD_NANOSECONDS_PER_SECOND)};
     return tb_gamepad_send(system, slot, now);
 }
 

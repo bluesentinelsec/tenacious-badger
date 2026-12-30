@@ -31,24 +31,18 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
     tb_rhi_buffer_write(device, staging, 0, vertices, mesh->vertex_bytes);
     tb_rhi_buffer_write(device, staging, mesh->vertex_bytes, indices, index_bytes);
     list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barriers(list,
-                        (const tb_rhi_barrier[]){{.buffer = mesh->vertices,
-                                                  .before = TB_RHI_STATE_COMMON,
-                                                  .after = TB_RHI_STATE_COPY_DEST},
-                                                 {.buffer = mesh->indices,
-                                                  .before = TB_RHI_STATE_COMMON,
-                                                  .after = TB_RHI_STATE_COPY_DEST}},
-                        2);
+    const tb_rhi_barrier filled[] = {
+        {.buffer = mesh->vertices, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_COPY_DEST},
+        {.buffer = mesh->indices, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_COPY_DEST}};
+    tb_rhi_cmd_barriers(list, filled, 2);
     tb_rhi_cmd_copy_buffer(list, mesh->vertices, 0, staging, 0, mesh->vertex_bytes);
     tb_rhi_cmd_copy_buffer(list, mesh->indices, 0, staging, mesh->vertex_bytes, index_bytes);
-    tb_rhi_cmd_barriers(list,
-                        (const tb_rhi_barrier[]){{.buffer = mesh->vertices,
-                                                  .before = TB_RHI_STATE_COPY_DEST,
-                                                  .after = mesh->vertex_state},
-                                                 {.buffer = mesh->indices,
-                                                  .before = TB_RHI_STATE_COPY_DEST,
-                                                  .after = TB_RHI_STATE_GEOMETRY}},
-                        2);
+    const tb_rhi_barrier drawn[] = {
+        {.buffer = mesh->vertices, .before = TB_RHI_STATE_COPY_DEST, .after = mesh->vertex_state},
+        {.buffer = mesh->indices,
+         .before = TB_RHI_STATE_COPY_DEST,
+         .after = TB_RHI_STATE_GEOMETRY}};
+    tb_rhi_cmd_barriers(list, drawn, 2);
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */
@@ -68,8 +62,10 @@ static void tb_mesh_measure(tb_mesh *mesh, size_t stride)
     {
         tb_vec3 place = {0};
         memcpy(&place, &bytes[at], sizeof(place));
-        low = (tb_vec3){fminf(low.x, place.x), fminf(low.y, place.y), fminf(low.z, place.z)};
-        high = (tb_vec3){fmaxf(high.x, place.x), fmaxf(high.y, place.y), fmaxf(high.z, place.z)};
+        low = TB_LITERAL(tb_vec3){fminf(low.x, place.x), fminf(low.y, place.y),
+                                  fminf(low.z, place.z)};
+        high = TB_LITERAL(tb_vec3){fmaxf(high.x, place.x), fmaxf(high.y, place.y),
+                                   fmaxf(high.z, place.z)};
     }
     mesh->bound_center = tb_vec3_scale(tb_vec3_add(low, high), 0.5f);
     for (size_t at = 0; at + stride <= mesh->vertex_bytes; at += stride)
@@ -98,9 +94,10 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     {
         TB_ASSERT_MSG(index_count + levels[index].index_count <= UINT32_MAX,
                       "levels of 4 billion indices at most, together");
-        mesh->levels[index] = (tb_mesh_part){.first_index = (uint32_t)index_count,
-                                             .index_count = (uint32_t)levels[index].index_count,
-                                             .error = levels[index].error};
+        mesh->levels[index] =
+            TB_LITERAL(tb_mesh_part){.first_index = (uint32_t)index_count,
+                                     .index_count = (uint32_t)levels[index].index_count,
+                                     .error = levels[index].error};
         index_count += levels[index].index_count;
     }
     mesh->level_count = (uint32_t)level_count;

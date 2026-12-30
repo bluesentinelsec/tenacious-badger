@@ -130,7 +130,7 @@ static tb_rhi_texture_ref tb_rhi_texture_ref_of(tb_rhi_device *device, tb_rhi_te
 {
     const tb_rhi_slot *const slot =
         tb_rhi_slot_of(device, TB_RHI_KIND_TEXTURE, texture.index, texture.generation);
-    return (tb_rhi_texture_ref){slot->object, &slot->desc.texture};
+    return TB_LITERAL(tb_rhi_texture_ref){slot->object, &slot->desc.texture};
 }
 
 static void *tb_rhi_buffer_object(tb_rhi_device *device, tb_rhi_buffer buffer, uint64_t *size)
@@ -150,7 +150,7 @@ void tb_rhi_cmd_barriers(tb_rhi_command_list *list, const tb_rhi_barrier *barrie
     {
         BATCH = 16
     };
-    tb_rhi_barrier_ref refs[BATCH] = {0};
+    tb_rhi_barrier_ref refs[BATCH] = TB_ZERO;
     size_t batched = 0;
 
     TB_ASSERT(list != NULL && (barriers != NULL || count == 0));
@@ -160,7 +160,8 @@ void tb_rhi_cmd_barriers(tb_rhi_command_list *list, const tb_rhi_barrier *barrie
         const tb_rhi_barrier *const barrier = &barriers[index];
         TB_ASSERT_MSG((barrier->buffer.generation != 0) != (barrier->texture.generation != 0),
                       "a barrier names one buffer or one texture");
-        refs[batched] = (tb_rhi_barrier_ref){.before = barrier->before, .after = barrier->after};
+        refs[batched] =
+            TB_LITERAL(tb_rhi_barrier_ref){.before = barrier->before, .after = barrier->after};
         if (barrier->buffer.generation != 0)
         {
             refs[batched].buffer = tb_rhi_buffer_object(list->device, barrier->buffer, NULL);
@@ -194,7 +195,7 @@ static void tb_rhi_level_size(const tb_rhi_texture_desc *desc, uint32_t mip, uin
 
 void tb_rhi_cmd_begin_pass(tb_rhi_command_list *list, const tb_rhi_pass *pass)
 {
-    tb_rhi_pass_ref ref = {0};
+    tb_rhi_pass_ref ref = TB_ZERO;
     bool sized = false;
 
     TB_ASSERT(list != NULL && pass != NULL);
@@ -444,7 +445,7 @@ static tb_rhi_texture_copy_ref tb_rhi_copy_ref_of(tb_rhi_command_list *list,
     tb_rhi_level_size(ref.texture.desc, copy->mip, &width, &height);
     if (ref.region.width == 0 || ref.region.height == 0)
     {
-        ref.region = (tb_rhi_rect){0, 0, width, height};
+        ref.region = TB_LITERAL(tb_rhi_rect){0, 0, width, height};
     }
     TB_ASSERT_MSG(ref.region.x >= 0 && ref.region.y >= 0 &&
                       (uint64_t)ref.region.x + ref.region.width <= width &&

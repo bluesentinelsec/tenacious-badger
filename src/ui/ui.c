@@ -22,12 +22,12 @@
 
 static tb_vec4 tb_ui_gray(float value, float alpha)
 {
-    return (tb_vec4){value, value, value, alpha};
+    return TB_LITERAL(tb_vec4){value, value, value, alpha};
 }
 
 tb_ui_theme tb_ui_theme_dark(void)
 {
-    tb_ui_theme theme = {0};
+    tb_ui_theme theme = TB_ZERO;
     const tb_vec4 accent = {0.0f, 0.44f, 0.88f, 1.0f};
 
     theme.colors[TB_UI_COLOR_TEXT] = tb_ui_gray(0.86f, 1.0f);
@@ -45,8 +45,8 @@ tb_ui_theme tb_ui_theme_dark(void)
     theme.colors[TB_UI_COLOR_HEADER] = tb_ui_gray(0.185f, 1.0f);
     theme.colors[TB_UI_COLOR_HEADER_HOT] = tb_ui_gray(0.25f, 1.0f);
     theme.colors[TB_UI_COLOR_ACCENT] = accent;
-    theme.colors[TB_UI_COLOR_ACCENT_HOT] = (tb_vec4){0.15f, 0.56f, 1.0f, 1.0f};
-    theme.colors[TB_UI_COLOR_SELECTION] = (tb_vec4){accent.x, accent.y, accent.z, 0.55f};
+    theme.colors[TB_UI_COLOR_ACCENT_HOT] = TB_LITERAL(tb_vec4){0.15f, 0.56f, 1.0f, 1.0f};
+    theme.colors[TB_UI_COLOR_SELECTION] = TB_LITERAL(tb_vec4){accent.x, accent.y, accent.z, 0.55f};
     theme.colors[TB_UI_COLOR_SCROLLBAR] = tb_ui_gray(0.0f, 0.18f);
     theme.colors[TB_UI_COLOR_SCROLLBAR_GRAB] = tb_ui_gray(0.32f, 1.0f);
     theme.colors[TB_UI_COLOR_SCROLLBAR_GRAB_HOT] = tb_ui_gray(0.45f, 1.0f);
@@ -55,9 +55,9 @@ tb_ui_theme tb_ui_theme_dark(void)
     theme.colors[TB_UI_COLOR_TABLE_ROW_ALTERNATE] = tb_ui_gray(1.0f, 0.035f);
     theme.colors[TB_UI_COLOR_SHADOW] = tb_ui_gray(0.0f, 0.30f);
     theme.font_size = tb_font_default_role(TB_FONT_ROLE_UI).size;
-    theme.window_padding = (tb_vec2){10.0f, 10.0f};
-    theme.frame_padding = (tb_vec2){8.0f, 4.0f};
-    theme.item_spacing = (tb_vec2){8.0f, 6.0f};
+    theme.window_padding = TB_LITERAL(tb_vec2){10.0f, 10.0f};
+    theme.frame_padding = TB_LITERAL(tb_vec2){8.0f, 4.0f};
+    theme.item_spacing = TB_LITERAL(tb_vec2){8.0f, 6.0f};
     theme.indent = 18.0f;
     theme.window_rounding = 6.0f;
     theme.frame_rounding = 3.0f;
@@ -88,8 +88,8 @@ tb_ui_theme tb_ui_theme_light(void)
     theme.colors[TB_UI_COLOR_HEADER] = tb_ui_gray(0.88f, 1.0f);
     theme.colors[TB_UI_COLOR_HEADER_HOT] = tb_ui_gray(0.82f, 1.0f);
     theme.colors[TB_UI_COLOR_ACCENT] = accent;
-    theme.colors[TB_UI_COLOR_ACCENT_HOT] = (tb_vec4){0.10f, 0.50f, 0.92f, 1.0f};
-    theme.colors[TB_UI_COLOR_SELECTION] = (tb_vec4){accent.x, accent.y, accent.z, 0.30f};
+    theme.colors[TB_UI_COLOR_ACCENT_HOT] = TB_LITERAL(tb_vec4){0.10f, 0.50f, 0.92f, 1.0f};
+    theme.colors[TB_UI_COLOR_SELECTION] = TB_LITERAL(tb_vec4){accent.x, accent.y, accent.z, 0.30f};
     theme.colors[TB_UI_COLOR_SCROLLBAR] = tb_ui_gray(0.0f, 0.06f);
     theme.colors[TB_UI_COLOR_SCROLLBAR_GRAB] = tb_ui_gray(0.70f, 1.0f);
     theme.colors[TB_UI_COLOR_SCROLLBAR_GRAB_HOT] = tb_ui_gray(0.55f, 1.0f);
@@ -197,7 +197,7 @@ static void tb_ui_input_add_key(tb_ui_input *input, const tb_window_event *event
     {
         return;
     }
-    input->keys[input->key_count] = (tb_ui_key_press){
+    input->keys[input->key_count] = TB_LITERAL(tb_ui_key_press){
         .key = event->key, .modifiers = event->modifiers, .text_offset = input->text_length};
     input->key_count++;
 }
@@ -212,7 +212,7 @@ void tb_ui_input_add_event(tb_ui_input *input, const tb_window_event *event)
         type == TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN || type == TB_WINDOW_EVENT_MOUSE_BUTTON_UP ||
         type == TB_WINDOW_EVENT_MOUSE_WHEEL)
     {
-        input->mouse = (tb_vec2){(float)event->pixel_x, (float)event->pixel_y};
+        input->mouse = TB_LITERAL(tb_vec2){(float)event->pixel_x, (float)event->pixel_y};
         input->mouse_outside = false;
         input->modifiers = event->modifiers;
     }
@@ -262,7 +262,7 @@ void tb_ui_input_next_frame(tb_ui_input *input)
     TB_ASSERT(input != NULL);
     input->pressed = 0;
     input->released = 0;
-    input->wheel = (tb_vec2){0};
+    input->wheel = TB_LITERAL(tb_vec2){0};
     input->key_count = 0;
     input->text_length = 0;
 }
@@ -467,7 +467,7 @@ size_t tb_ui_state_index(tb_ui *ui, tb_ui_id id, bool *created)
             ui->states = (tb_ui_state *)tb_blocks_realloc_array(
                 &ui->blocks, ui->states, ui->state_capacity, sizeof(*ui->states));
         }
-        ui->states[index] = (tb_ui_state){.id = id};
+        ui->states[index] = TB_LITERAL(tb_ui_state){.id = id};
         ui->state_count++;
         if ((ui->state_count + 1) * 4 > ui->slot_count * 3)
         {
@@ -606,12 +606,12 @@ void tb_ui_begin_frame(tb_ui *ui, const tb_ui_input *input)
     ui->scale = input->scale > 0.0f ? input->scale : 1.0f;
     ui->time += input->delta_seconds;
     ui->last_mouse = ui->mouse;
-    ui->mouse = (tb_vec2){input->mouse.x / ui->scale, input->mouse.y / ui->scale};
+    ui->mouse = TB_LITERAL(tb_vec2){input->mouse.x / ui->scale, input->mouse.y / ui->scale};
     if (ui->frame == 1)
     {
         ui->last_mouse = ui->mouse;
     }
-    ui->size = (tb_vec2){input->size.x / ui->scale, input->size.y / ui->scale};
+    ui->size = TB_LITERAL(tb_vec2){input->size.x / ui->scale, input->size.y / ui->scale};
     tb_arena_reset(ui->arena);
     tb_ui_paint_reset(&ui->paint, ui->scale);
     ui->focusable_count = 0;
@@ -628,7 +628,7 @@ void tb_ui_begin_frame(tb_ui *ui, const tb_ui_input *input)
     ui->focus_seen = false;
     ui->focus_text = false;
     ui->popup_seen = false;
-    ui->popup_next = (tb_canvas_rect){0};
+    ui->popup_next = TB_LITERAL(tb_canvas_rect){0};
     ui->last_id = 0;
     ui->last_hot = false;
     ui->cursor = TB_CURSOR_ARROW;
@@ -704,7 +704,7 @@ static void tb_ui_navigate(tb_ui *ui, bool backward)
 static void tb_ui_close_popup(tb_ui *ui)
 {
     ui->popup_owner = 0;
-    ui->popup_rect = (tb_canvas_rect){0};
+    ui->popup_rect = TB_LITERAL(tb_canvas_rect){0};
 }
 
 /* The keys no widget took: Tab and Escape. */
@@ -817,7 +817,7 @@ static void tb_ui_add_focusable(tb_ui *ui, tb_ui_id id, tb_ui_id root)
         ui->focusables = (tb_ui_focusable *)tb_blocks_realloc_array(
             &ui->blocks, ui->focusables, ui->focusable_capacity, sizeof(*ui->focusables));
     }
-    ui->focusables[ui->focusable_count] = (tb_ui_focusable){.id = id, .root = root};
+    ui->focusables[ui->focusable_count] = TB_LITERAL(tb_ui_focusable){.id = id, .root = root};
     ui->focusable_count++;
 }
 
@@ -926,14 +926,14 @@ void tb_ui_stats_of(const tb_ui *ui, tb_ui_stats *stats)
 {
     TB_ASSERT(ui != NULL);
     TB_ASSERT(stats != NULL);
-    *stats = (tb_ui_stats){.commands = ui->paint.count,
-                           .windows = ui->windows,
-                           .states = ui->state_count,
-                           .id_collisions = ui->collisions,
-                           .hot = ui->hot,
-                           .active = ui->active,
-                           .focus = ui->focus,
-                           .hovered_window = ui->hovered_window};
+    *stats = TB_LITERAL(tb_ui_stats){.commands = ui->paint.count,
+                                     .windows = ui->windows,
+                                     .states = ui->state_count,
+                                     .id_collisions = ui->collisions,
+                                     .hot = ui->hot,
+                                     .active = ui->active,
+                                     .focus = ui->focus,
+                                     .hovered_window = ui->hovered_window};
 }
 
 tb_text tb_ui_clipboard(tb_ui *ui)

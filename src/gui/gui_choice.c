@@ -76,8 +76,8 @@ enum
 };
 
 static const tb_style_element tb_gui_choice_elements[TB_GUI_CHOICE_ELEMENTS] = {
-    [TB_GUI_CHOICE_MARK] = {"mark_color", TB_STYLE_COLOR},
-    [TB_GUI_CHOICE_SPACING] = {"spacing", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_CHOICE_MARK, {"mark_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_CHOICE_SPACING, {"spacing", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_checkbutton_style = {
     .name = "Checkbutton",
@@ -130,7 +130,7 @@ static tb_vec2 tb_gui_choice_measure(tb_widget widget, const void *data)
     const tb_vec2 text = tb_widget_measure_text(widget, &block);
     const float gap = text.x > 0.0f ? tb_gui_indicator_gap(widget) : 0.0f;
 
-    return (tb_vec2){side + gap + text.x, text.y > line ? text.y : line};
+    return TB_LITERAL(tb_vec2){side + gap + text.x, text.y > line ? text.y : line};
 }
 
 /* The indicator's square: at the left, in the middle of the height. */
@@ -138,8 +138,8 @@ static tb_canvas_rect tb_gui_indicator_rect(tb_widget widget, tb_canvas_rect rec
 {
     const float side = tb_gui_indicator_side(widget);
 
-    return (tb_canvas_rect){rect.x, rect.y + (rect.height - side) * 0.5f,
-                            tb_gui_indicator_width(widget), side};
+    return TB_LITERAL(tb_canvas_rect){rect.x, rect.y + (rect.height - side) * 0.5f,
+                                      tb_gui_indicator_width(widget), side};
 }
 
 static void tb_gui_choice_draw_text(tb_widget widget, const tb_gui_choice *choice,
@@ -198,8 +198,8 @@ static void tb_gui_switch_draw(tb_widget widget, const void *data, tb_gui_paint 
 
     round.radius = track.height * 0.5f;
     tb_gui_paint_box(paint, track, &round);
-    tb_gui_paint_fill(paint, (tb_canvas_rect){left, track.y + gap, knob, knob}, knob * 0.5f,
-                      tb_style_color(style, TB_GUI_CHOICE_MARK));
+    tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){left, track.y + gap, knob, knob},
+                      knob * 0.5f, tb_style_color(style, TB_GUI_CHOICE_MARK));
     tb_gui_choice_draw_text(widget, choice, paint, rect, style);
 }
 
@@ -520,7 +520,7 @@ static void tb_gui_choice_set_text(tb_widget widget, const char *name, const cha
 
 tb_widget tb_checkbutton(tb_widget parent, const tb_checkbutton_desc *desc)
 {
-    const tb_checkbutton_desc chosen = desc != NULL ? *desc : (tb_checkbutton_desc){0};
+    const tb_checkbutton_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_checkbutton_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_checkbutton_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
@@ -535,7 +535,7 @@ tb_widget tb_checkbutton(tb_widget parent, const tb_checkbutton_desc *desc)
 
 tb_widget tb_switch(tb_widget parent, const tb_switch_desc *desc)
 {
-    const tb_switch_desc chosen = desc != NULL ? *desc : (tb_switch_desc){0};
+    const tb_switch_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_switch_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_switch_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
@@ -550,7 +550,7 @@ tb_widget tb_switch(tb_widget parent, const tb_switch_desc *desc)
 
 tb_widget tb_radiobutton(tb_widget parent, const tb_radiobutton_desc *desc)
 {
-    const tb_radiobutton_desc chosen = desc != NULL ? *desc : (tb_radiobutton_desc){0};
+    const tb_radiobutton_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_radiobutton_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_radiobutton_kind);
     const tb_gui_value variable = tb_gui_variable(chosen.variable);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);

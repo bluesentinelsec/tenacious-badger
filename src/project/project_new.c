@@ -160,7 +160,7 @@ static const char *tb_project_keep(tb_project_plan *plan, tb_project_field field
 /* The last component of a path, as written. */
 static void tb_project_last_component(const char *path, char *buffer, size_t capacity)
 {
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     const tb_path_view view = {path, tb_str_length(path)};
 
     buffer[0] = '\0';
@@ -175,7 +175,7 @@ bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t capacity
     const char *const directory = tb_project_plan_get(plan, TB_PROJECT_FIELD_DIRECTORY);
     const tb_path_view base = {plan->working_directory, tb_str_length(plan->working_directory)};
     const tb_path_view relative = {directory, tb_str_length(directory)};
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     char joined[TB_PROJECT_PATH_CAPACITY] = {0};
     size_t needed = 0;
 
@@ -193,8 +193,9 @@ bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t capacity
     {
         return false;
     }
-    return tb_path_normalize(tb_fs_native_style(), (tb_path_view){joined, tb_str_length(joined)},
-                             buffer, capacity, &needed) == TB_PATH_OK;
+    return tb_path_normalize(tb_fs_native_style(),
+                             TB_LITERAL(tb_path_view){joined, tb_str_length(joined)}, buffer,
+                             capacity, &needed) == TB_PATH_OK;
 }
 
 /* The default name: the directory's, when one is given, or its kind's. */
@@ -471,13 +472,14 @@ static bool tb_project_existing_ancestor(const char *path, char *buffer, size_t 
     (void)tb_fmt_buffer(buffer, capacity, "%s", path);
     for (;;)
     {
-        if (tb_fs_query((tb_path_view){buffer, tb_str_length(buffer)}, &info) == TB_FS_OK)
+        if (tb_fs_query(TB_LITERAL(tb_path_view){buffer, tb_str_length(buffer)}, &info) == TB_FS_OK)
         {
             return info.kind == TB_FS_DIRECTORY;
         }
         char parent[TB_PROJECT_PATH_CAPACITY] = {0};
-        if (tb_path_parent(tb_fs_native_style(), (tb_path_view){buffer, tb_str_length(buffer)},
-                           parent, sizeof(parent), &needed) != TB_PATH_OK ||
+        if (tb_path_parent(tb_fs_native_style(),
+                           TB_LITERAL(tb_path_view){buffer, tb_str_length(buffer)}, parent,
+                           sizeof(parent), &needed) != TB_PATH_OK ||
             tb_str_equal(parent, buffer) || parent[0] == '\0')
         {
             return false;
@@ -1010,8 +1012,9 @@ static void tb_project_remove_tree(const char *path)
             char child[TB_PROJECT_PATH_CAPACITY] = {0};
             size_t needed = 0;
             if (result == TB_FS_OK &&
-                tb_path_join(tb_fs_native_style(), view, (tb_path_view){name, tb_str_length(name)},
-                             child, sizeof(child), &needed) == TB_PATH_OK)
+                tb_path_join(tb_fs_native_style(), view,
+                             TB_LITERAL(tb_path_view){name, tb_str_length(name)}, child,
+                             sizeof(child), &needed) == TB_PATH_OK)
             {
                 tb_project_remove_tree(child);
             }
@@ -1036,10 +1039,10 @@ static void tb_project_remove_repository(const tb_vcs_backend *backend, const ch
     {
         return;
     }
-    if (tb_path_join(
-            tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
-            (tb_path_view){backend->metadata_directory, tb_str_length(backend->metadata_directory)},
-            metadata, sizeof(metadata), &needed) == TB_PATH_OK)
+    if (tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){root, tb_str_length(root)},
+                     TB_LITERAL(tb_path_view){backend->metadata_directory,
+                                              tb_str_length(backend->metadata_directory)},
+                     metadata, sizeof(metadata), &needed) == TB_PATH_OK)
     {
         tb_project_remove_tree(metadata);
     }
@@ -1053,7 +1056,8 @@ static bool tb_project_move_entries(const char *from, const char *to)
     size_t required = 0;
     bool moved = true;
 
-    if (tb_directory_open((tb_path_view){from, tb_str_length(from)}, &directory) != TB_FS_OK)
+    if (tb_directory_open(TB_LITERAL(tb_path_view){from, tb_str_length(from)}, &directory) !=
+        TB_FS_OK)
     {
         return false;
     }
@@ -1063,12 +1067,13 @@ static bool tb_project_move_entries(const char *from, const char *to)
         char target[TB_PROJECT_PATH_CAPACITY] = {0};
         size_t needed = 0;
         const tb_path_view leaf = {name, tb_str_length(name)};
-        moved = tb_path_join(tb_fs_native_style(), (tb_path_view){from, tb_str_length(from)}, leaf,
-                             source, sizeof(source), &needed) == TB_PATH_OK &&
-                tb_path_join(tb_fs_native_style(), (tb_path_view){to, tb_str_length(to)}, leaf,
-                             target, sizeof(target), &needed) == TB_PATH_OK &&
-                tb_fs_rename((tb_path_view){source, tb_str_length(source)},
-                             (tb_path_view){target, tb_str_length(target)}) == TB_FS_OK;
+        moved =
+            tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){from, tb_str_length(from)},
+                         leaf, source, sizeof(source), &needed) == TB_PATH_OK &&
+            tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){to, tb_str_length(to)},
+                         leaf, target, sizeof(target), &needed) == TB_PATH_OK &&
+            tb_fs_rename(TB_LITERAL(tb_path_view){source, tb_str_length(source)},
+                         TB_LITERAL(tb_path_view){target, tb_str_length(target)}) == TB_FS_OK;
     }
     (void)tb_directory_close(&directory);
     return moved;
@@ -1116,7 +1121,7 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
         tb_vcs_find(plan->vcs, tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS));
     if (!tb_project_destination(plan, destination, sizeof(destination)) ||
         tb_path_parent(tb_fs_native_style(),
-                       (tb_path_view){destination, tb_str_length(destination)}, parent,
+                       TB_LITERAL(tb_path_view){destination, tb_str_length(destination)}, parent,
                        sizeof(parent), &needed) != TB_PATH_OK)
     {
         (void)tb_fmt_buffer(message, capacity, "%s is not a path.",
@@ -1124,8 +1129,9 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
         return TB_PROJECT_WRITE_INVALID;
     }
     const bool exists = tb_project_look(plan, destination).exists;
-    if (tb_fs_make_directories((tb_path_view){parent, tb_str_length(parent)}) != TB_FS_OK ||
-        tb_fs_temp_directory((tb_path_view){parent, tb_str_length(parent)}, temporary,
+    if (tb_fs_make_directories(TB_LITERAL(tb_path_view){parent, tb_str_length(parent)}) !=
+            TB_FS_OK ||
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){parent, tb_str_length(parent)}, temporary,
                              sizeof(temporary)) != TB_FS_OK)
     {
         (void)tb_fmt_buffer(message, capacity, "could not make a directory beside %s.",
@@ -1147,8 +1153,9 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
     }
     moved = exists
                 ? tb_project_move_entries(temporary, destination)
-                : tb_fs_rename((tb_path_view){temporary, tb_str_length(temporary)},
-                               (tb_path_view){destination, tb_str_length(destination)}) == TB_FS_OK;
+                : tb_fs_rename(TB_LITERAL(tb_path_view){temporary, tb_str_length(temporary)},
+                               TB_LITERAL(tb_path_view){destination, tb_str_length(destination)}) ==
+                      TB_FS_OK;
     if (!moved)
     {
         (void)tb_fmt_buffer(message, capacity, "could not move the project into %s.",

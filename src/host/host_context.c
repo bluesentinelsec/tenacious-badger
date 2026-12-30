@@ -115,8 +115,9 @@ static void tb_host_context_mount(tb_host_context *context, const char *director
     {
         return;
     }
-    if (tb_path_join(tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-                     (tb_path_view){name, tb_str_length(name)}, joined, sizeof(joined),
+    if (tb_path_join(tb_fs_native_style(),
+                     TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                     TB_LITERAL(tb_path_view){name, tb_str_length(name)}, joined, sizeof(joined),
                      &required) != TB_PATH_OK)
     {
         return;
@@ -470,5 +471,5 @@ void tb_host_context_destroy_gui(tb_host_context *context, tb_gui *gui)
         }
     }
     tb_ui_fonts_close(&context->gui_fonts);
-    context->gui_fonts = (tb_ui_fonts){0};
+    context->gui_fonts = TB_LITERAL(tb_ui_fonts) TB_ZERO;
 }

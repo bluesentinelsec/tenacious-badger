@@ -297,12 +297,12 @@ static tb_vec3 hdr_light(const uint8_t pixel[4], double exposure)
 {
     if (pixel[3] == 0)
     {
-        return (tb_vec3){0};
+        return TB_LITERAL(tb_vec3){0};
     }
     const double scale = ldexp(1.0, (int)pixel[3] - HDR_EXPONENT_BIAS) / exposure;
 
-    return (tb_vec3){(float)(pixel[0] * scale), (float)(pixel[1] * scale),
-                     (float)(pixel[2] * scale)};
+    return TB_LITERAL(tb_vec3){(float)(pixel[0] * scale), (float)(pixel[1] * scale),
+                               (float)(pixel[2] * scale)};
 }
 
 static tb_bitmap_result hdr_read_image(hdr_reader *reader, const hdr_layout *layout,

@@ -30,7 +30,7 @@ static void tb_d3d11_set_view(tb_d3d11_device *device, uint32_t index, ID3D11Vie
         return;
     }
     tb_mutex_lock(&device->context_lock);
-    device->views[index] = (tb_d3d11_view){view, writable, (uint8_t)shape};
+    device->views[index] = TB_LITERAL(tb_d3d11_view){view, writable, (uint8_t)shape};
     tb_mutex_unlock(&device->context_lock);
 }
 

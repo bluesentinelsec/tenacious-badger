@@ -63,14 +63,15 @@ static light_reach light_reach_of(const tb_packed_light *light)
 /* Of a point in the world, clip x over w, or y. */
 static float light_project(const tb_mat4 *clip, tb_vec3 point, bool down)
 {
-    const tb_vec4 at = tb_mat4_transform(*clip, (tb_vec4){point.x, point.y, point.z, 1.0f});
+    const tb_vec4 at =
+        tb_mat4_transform(*clip, TB_LITERAL(tb_vec4){point.x, point.y, point.z, 1.0f});
     return (down ? at.y : at.x) / at.w;
 }
 
 static light_axis light_axis_of(const tb_light_view *view, tb_vec3 way, bool down)
 {
     const tb_vec3 ahead = tb_vec3_add(
-        view->position, tb_quat_rotate(view->orientation, (tb_vec3){0.0f, 0.0f, -1.0f}));
+        view->position, tb_quat_rotate(view->orientation, TB_LITERAL(tb_vec3){0.0f, 0.0f, -1.0f}));
     light_axis axis = {.way = tb_quat_rotate(view->orientation, way)};
 
     axis.middle = light_project(&view->clip, ahead, down);
@@ -177,9 +178,10 @@ static void light_put(uint32_t *masks, size_t words, size_t light, size_t first,
 void tb_light_grid_make(const tb_light_view *view, const tb_packed_light *lights, size_t count,
                         uint32_t *masks, tb_light_slicing *slicing)
 {
-    const tb_vec3 forward = tb_quat_rotate(view->orientation, (tb_vec3){0.0f, 0.0f, -1.0f});
-    const light_axis across = light_axis_of(view, (tb_vec3){1.0f, 0.0f, 0.0f}, false);
-    const light_axis up = light_axis_of(view, (tb_vec3){0.0f, 1.0f, 0.0f}, true);
+    const tb_vec3 forward =
+        tb_quat_rotate(view->orientation, TB_LITERAL(tb_vec3){0.0f, 0.0f, -1.0f});
+    const light_axis across = light_axis_of(view, TB_LITERAL(tb_vec3){1.0f, 0.0f, 0.0f}, false);
+    const light_axis up = light_axis_of(view, TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, true);
     const size_t words = tb_light_grid_words(count);
 
     TB_ASSERT(view != NULL && lights != NULL && masks != NULL && slicing != NULL);

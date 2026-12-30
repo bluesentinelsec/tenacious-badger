@@ -163,14 +163,15 @@ static void tb_lens_add_half(tb_renderer *renderer, tb_lens_recording *recording
     desc.format = TB_LENS_REACH_FORMAT;
     recording->reach.input =
         tb_render_graph_create_texture(renderer->graph, &desc, "out of focus reach");
-    pass.accesses[0] =
-        (tb_render_graph_access){.texture = recording->scene, .state = TB_RHI_STATE_SHADER_READ};
-    pass.accesses[1] =
-        (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->scene,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[1] = TB_LITERAL(tb_render_graph_access){.texture = recording->depth,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 2;
-    pass.colors[0] = (tb_render_graph_color){.texture = recording->half, .load = TB_RHI_LOAD_ANY};
-    pass.colors[1] =
-        (tb_render_graph_color){.texture = recording->reach.input, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = recording->half, .load = TB_RHI_LOAD_ANY};
+    pass.colors[1] = TB_LITERAL(tb_render_graph_color){.texture = recording->reach.input,
+                                                       .load = TB_RHI_LOAD_ANY};
     pass.color_count = 2;
     tb_render_graph_add_pass(renderer->graph, &pass);
 }
@@ -198,25 +199,25 @@ void tb_renderer_lens_record(tb_renderer *renderer, tb_lens_recording *recording
     recording->renderer = renderer;
     recording->width = width;
     recording->height = height;
-    recording->reach =
-        (tb_reach_recording){.width = width,
-                             .height = height,
-                             .tile = lines < TB_LENS_LEAST_TILE ? TB_LENS_LEAST_TILE : lines};
+    recording->reach = TB_LITERAL(tb_reach_recording){
+        .width = width,
+        .height = height,
+        .tile = lines < TB_LENS_LEAST_TILE ? TB_LENS_LEAST_TILE : lines};
     tb_lens_add_half(renderer, recording);
     recording->around = tb_renderer_reach_record(renderer, &recording->reach);
-    recording->blurred = tb_renderer_picture_pass(
-        renderer, recording, tb_lens_gather_execute, "depth of field", &desc,
-        (const tb_render_graph_texture[]){recording->half, recording->around}, 2);
-    recording->filled = tb_renderer_picture_pass(
-        renderer, recording, tb_lens_fill_execute, "depth of field fill", &desc,
-        (const tb_render_graph_texture[]){recording->blurred, recording->half}, 2);
-    desc = (tb_rhi_texture_desc){.format = TB_RENDERER_SCENE_FORMAT,
-                                 .width = renderer->scene_rect.width,
-                                 .height = renderer->scene_rect.height};
-    recording->output = tb_renderer_picture_pass(
-        renderer, recording, tb_lens_apply_execute, "depth of field apply", &desc,
-        (const tb_render_graph_texture[]){recording->scene, recording->filled, recording->depth},
-        3);
+    const tb_render_graph_texture gathered[] = {recording->half, recording->around};
+    recording->blurred = tb_renderer_picture_pass(renderer, recording, tb_lens_gather_execute,
+                                                  "depth of field", &desc, gathered, 2);
+    const tb_render_graph_texture filled[] = {recording->blurred, recording->half};
+    recording->filled = tb_renderer_picture_pass(renderer, recording, tb_lens_fill_execute,
+                                                 "depth of field fill", &desc, filled, 2);
+    const tb_render_graph_texture applied[] = {recording->scene, recording->filled,
+                                               recording->depth};
+    desc = TB_LITERAL(tb_rhi_texture_desc){.format = TB_RENDERER_SCENE_FORMAT,
+                                           .width = renderer->scene_rect.width,
+                                           .height = renderer->scene_rect.height};
+    recording->output = tb_renderer_picture_pass(renderer, recording, tb_lens_apply_execute,
+                                                 "depth of field apply", &desc, applied, 3);
 }
 
 /* ---------------------------------------------------------------------------

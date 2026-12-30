@@ -75,7 +75,7 @@ bool tb_gui_watch(tb_widget widget, struct tb_vfs *vfs, const char *path,
     static const tb_gui_watch_options defaults = {0};
     const tb_gui_watch_options *const chosen = options != NULL ? options : &defaults;
     tb_gui *const gui = widget.gui;
-    tb_gui_watch_entry entry = {0};
+    tb_gui_watch_entry entry = TB_ZERO;
     char *bytes = NULL;
     size_t length = 0;
 
@@ -86,7 +86,7 @@ bool tb_gui_watch(tb_widget widget, struct tb_vfs *vfs, const char *path,
         return false;
     }
     (void)tb_gui_unwatch(widget);
-    entry = (tb_gui_watch_entry){
+    entry = TB_LITERAL(tb_gui_watch_entry){
         .widget = widget,
         .vfs = vfs,
         .path = tb_blocks_copy_string(&gui->blocks, path),
@@ -190,7 +190,7 @@ bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const 
 {
     static const tb_theme_watch_options defaults = {0};
     const tb_theme_watch_options *const chosen = options != NULL ? options : &defaults;
-    tb_gui_watch_entry entry = {0};
+    tb_gui_watch_entry entry = TB_ZERO;
     char *bytes = NULL;
     size_t length = 0;
 
@@ -202,7 +202,7 @@ bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const 
     {
         return false;
     }
-    entry = (tb_gui_watch_entry){
+    entry = TB_LITERAL(tb_gui_watch_entry){
         .theme = theme,
         .vfs = vfs,
         .path = tb_blocks_copy_string(&gui->blocks, path),

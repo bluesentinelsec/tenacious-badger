@@ -53,7 +53,7 @@ typedef struct tb_game_look
 
 static tb_vec4 tb_game_rgb(float red, float green, float blue)
 {
-    return (tb_vec4){red, green, blue, 1.0f};
+    return TB_LITERAL(tb_vec4){red, green, blue, 1.0f};
 }
 
 static tb_game_look tb_game_look_of(tb_game_part part)
@@ -63,50 +63,50 @@ static tb_game_look tb_game_look_of(tb_game_part part)
     switch (part)
     {
     case TB_GAME_PANEL:
-        return (tb_game_look){rim,
-                              tb_game_rgb(0.62f, 0.46f, 0.24f),
-                              tb_game_rgb(0.33f, 0.22f, 0.11f),
-                              tb_game_rgb(0.20f, 0.21f, 0.24f),
-                              tb_game_rgb(0.12f, 0.13f, 0.15f),
-                              false};
+        return TB_LITERAL(tb_game_look){rim,
+                                        tb_game_rgb(0.62f, 0.46f, 0.24f),
+                                        tb_game_rgb(0.33f, 0.22f, 0.11f),
+                                        tb_game_rgb(0.20f, 0.21f, 0.24f),
+                                        tb_game_rgb(0.12f, 0.13f, 0.15f),
+                                        false};
     case TB_GAME_BUTTON:
-        return (tb_game_look){rim,
-                              tb_game_rgb(0.86f, 0.66f, 0.36f),
-                              tb_game_rgb(0.40f, 0.26f, 0.12f),
-                              tb_game_rgb(0.58f, 0.40f, 0.20f),
-                              tb_game_rgb(0.42f, 0.28f, 0.13f),
-                              false};
+        return TB_LITERAL(tb_game_look){rim,
+                                        tb_game_rgb(0.86f, 0.66f, 0.36f),
+                                        tb_game_rgb(0.40f, 0.26f, 0.12f),
+                                        tb_game_rgb(0.58f, 0.40f, 0.20f),
+                                        tb_game_rgb(0.42f, 0.28f, 0.13f),
+                                        false};
     case TB_GAME_BUTTON_HOT:
-        return (tb_game_look){rim,
-                              tb_game_rgb(0.98f, 0.80f, 0.48f),
-                              tb_game_rgb(0.48f, 0.32f, 0.15f),
-                              tb_game_rgb(0.70f, 0.50f, 0.26f),
-                              tb_game_rgb(0.52f, 0.35f, 0.17f),
-                              false};
+        return TB_LITERAL(tb_game_look){rim,
+                                        tb_game_rgb(0.98f, 0.80f, 0.48f),
+                                        tb_game_rgb(0.48f, 0.32f, 0.15f),
+                                        tb_game_rgb(0.70f, 0.50f, 0.26f),
+                                        tb_game_rgb(0.52f, 0.35f, 0.17f),
+                                        false};
     case TB_GAME_BUTTON_PRESSED:
-        return (tb_game_look){rim,
-                              tb_game_rgb(0.86f, 0.66f, 0.36f),
-                              tb_game_rgb(0.30f, 0.19f, 0.09f),
-                              tb_game_rgb(0.34f, 0.22f, 0.10f),
-                              tb_game_rgb(0.46f, 0.31f, 0.15f),
-                              true};
+        return TB_LITERAL(tb_game_look){rim,
+                                        tb_game_rgb(0.86f, 0.66f, 0.36f),
+                                        tb_game_rgb(0.30f, 0.19f, 0.09f),
+                                        tb_game_rgb(0.34f, 0.22f, 0.10f),
+                                        tb_game_rgb(0.46f, 0.31f, 0.15f),
+                                        true};
     case TB_GAME_FIELD:
-        return (tb_game_look){rim,
-                              tb_game_rgb(0.40f, 0.30f, 0.17f),
-                              tb_game_rgb(0.05f, 0.05f, 0.06f),
-                              tb_game_rgb(0.06f, 0.06f, 0.07f),
-                              tb_game_rgb(0.10f, 0.10f, 0.11f),
-                              true};
+        return TB_LITERAL(tb_game_look){rim,
+                                        tb_game_rgb(0.40f, 0.30f, 0.17f),
+                                        tb_game_rgb(0.05f, 0.05f, 0.06f),
+                                        tb_game_rgb(0.06f, 0.06f, 0.07f),
+                                        tb_game_rgb(0.10f, 0.10f, 0.11f),
+                                        true};
     case TB_GAME_FILL:
     case TB_GAME_PART_COUNT:
         break;
     }
-    return (tb_game_look){rim,
-                          tb_game_rgb(1.0f, 0.90f, 0.55f),
-                          tb_game_rgb(0.62f, 0.42f, 0.10f),
-                          tb_game_rgb(0.96f, 0.76f, 0.30f),
-                          tb_game_rgb(0.80f, 0.56f, 0.16f),
-                          false};
+    return TB_LITERAL(tb_game_look){rim,
+                                    tb_game_rgb(1.0f, 0.90f, 0.55f),
+                                    tb_game_rgb(0.62f, 0.42f, 0.10f),
+                                    tb_game_rgb(0.96f, 0.76f, 0.30f),
+                                    tb_game_rgb(0.80f, 0.56f, 0.16f),
+                                    false};
 }
 
 /* Whether a texel lies outside a smooth panel's rounded corner. */
@@ -157,7 +157,7 @@ static void tb_game_paint(tb_game_part part, bool retro, uint8_t *pixels, uint32
 
             if (!retro && tb_game_outside_corner(x, y, side))
             {
-                color = (tb_vec4){0};
+                color = TB_LITERAL(tb_vec4){0};
             }
             else if (edge == 0)
             {
@@ -188,14 +188,14 @@ static tb_style_image tb_game_image(tb_theme *theme, tb_renderer *renderer, tb_g
     tb_game_paint(part, retro, pixels, side);
     const tb_image *const image = tb_theme_make_image(theme, renderer, &desc, pixels, size);
     tb_blocks_free(&theme->blocks, pixels);
-    return (tb_style_image){.slice = {.image = image,
-                                      .left = inset,
-                                      .top = inset,
-                                      .right = inset,
-                                      .bottom = inset,
-                                      .scale = retro ? TB_GAME_RETRO_SCALE : 1.0f,
-                                      .whole_pixels = retro},
-                            .tint = {1.0f, 1.0f, 1.0f, 1.0f}};
+    return TB_LITERAL(tb_style_image){.slice = {.image = image,
+                                                .left = inset,
+                                                .top = inset,
+                                                .right = inset,
+                                                .bottom = inset,
+                                                .scale = retro ? TB_GAME_RETRO_SCALE : 1.0f,
+                                                .whole_pixels = retro},
+                                      .tint = {1.0f, 1.0f, 1.0f, 1.0f}};
 }
 
 static void tb_game_set_image(tb_theme *theme, const char *style_class, const char *name,
@@ -225,7 +225,7 @@ static void tb_game_number(tb_theme *theme, const char *style_class, const char 
 static void tb_game_padding(tb_theme *theme, const char *style_class, float across, float down)
 {
     const bool set = tb_theme_set_edges(theme, style_class, "padding", 0,
-                                        (tb_gui_edges){across, down, across, down});
+                                        TB_LITERAL(tb_gui_edges){across, down, across, down});
     TB_ASSERT(set);
     (void)set;
 }
@@ -235,7 +235,7 @@ static void tb_game_font(tb_theme *theme, const char *style_class, tb_font_role 
     /* Never bold: the role's family at its regular weight, at its size. */
     const bool set =
         tb_theme_set_font(theme, style_class, "font", 0,
-                          (tb_font_spec){.role = role, .weight = TB_FONT_WEIGHT_REGULAR});
+                          TB_LITERAL(tb_font_spec){.role = role, .weight = TB_FONT_WEIGHT_REGULAR});
     TB_ASSERT(set);
     (void)set;
 }
@@ -251,16 +251,16 @@ static void tb_game_fill_root(tb_theme *theme, bool retro)
     tb_game_color(theme, root, "text_color", 0, parchment);
     tb_game_color(theme, root, "text_color", TB_WIDGET_DISABLED, tb_game_rgb(0.52f, 0.47f, 0.40f));
     tb_game_color(theme, root, "focus_color", 0, gold);
-    tb_game_color(theme, root, "shade", 0, (tb_vec4){0.02f, 0.01f, 0.0f, 0.55f});
-    tb_game_color(theme, root, "selection", 0, (tb_vec4){0.80f, 0.55f, 0.18f, 0.50f});
-    tb_game_color(theme, root, "hot_color", 0, (tb_vec4){1.0f, 0.85f, 0.50f, 0.16f});
+    tb_game_color(theme, root, "shade", 0, TB_LITERAL(tb_vec4){0.02f, 0.01f, 0.0f, 0.55f});
+    tb_game_color(theme, root, "selection", 0, TB_LITERAL(tb_vec4){0.80f, 0.55f, 0.18f, 0.50f});
+    tb_game_color(theme, root, "hot_color", 0, TB_LITERAL(tb_vec4){1.0f, 0.85f, 0.50f, 0.16f});
     tb_game_color(theme, root, "active_color", 0, gold);
     tb_game_color(theme, root, "placeholder_color", 0, tb_game_rgb(0.55f, 0.50f, 0.42f));
     tb_game_color(theme, root, "caret_color", 0, gold);
     tb_game_number(theme, root, "mark_width", 0, 2.0f);
     tb_game_number(theme, root, "scrollbar_width", 0, 12.0f);
     tb_game_number(theme, root, "scrollbar_inset", 0, 2.0f);
-    tb_game_color(theme, root, "scrollbar_trough", 0, (tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
+    tb_game_color(theme, root, "scrollbar_trough", 0, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
     tb_game_color(theme, root, "scrollbar_thumb", 0, tb_game_rgb(0.58f, 0.40f, 0.20f));
     tb_game_color(theme, root, "scrollbar_thumb_hot", 0, tb_game_rgb(0.78f, 0.58f, 0.30f));
     tb_game_color(theme, root, "heading_text_color", 0, gold);
@@ -294,10 +294,14 @@ static void tb_game_fill_panels(tb_theme *theme, const tb_style_image *panel,
         tb_game_number(theme, lists[index], "border_width", 0, 0.0f);
         tb_game_padding(theme, lists[index], edge, 3.0f);
     }
-    tb_game_color(theme, "Treeview", "heading_background", 0, (tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
-    tb_game_color(theme, "Table", "heading_background", 0, (tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
-    tb_game_color(theme, "Table", "alternate_color", 0, (tb_vec4){1.0f, 1.0f, 1.0f, 0.04f});
-    tb_game_color(theme, "Table", "invalid_color", 0, (tb_vec4){0.90f, 0.30f, 0.25f, 1.0f});
+    tb_game_color(theme, "Treeview", "heading_background", 0,
+                  TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
+    tb_game_color(theme, "Table", "heading_background", 0,
+                  TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.35f});
+    tb_game_color(theme, "Table", "alternate_color", 0,
+                  TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.04f});
+    tb_game_color(theme, "Table", "invalid_color", 0,
+                  TB_LITERAL(tb_vec4){0.90f, 0.30f, 0.25f, 1.0f});
     tb_game_color(theme, "Menubar", "background", 0, tb_game_rgb(0.12f, 0.11f, 0.12f));
     tb_game_padding(theme, "Menubar", edge, 4.0f);
     tb_game_color(theme, "Notebook", "tab_background", 0, tb_game_rgb(0.16f, 0.15f, 0.16f));
@@ -330,7 +334,7 @@ static void tb_game_fill_buttons(tb_theme *theme, const tb_style_image images[TB
     const uint32_t held = TB_WIDGET_HOVERED | TB_WIDGET_PRESSED;
     tb_style_image dimmed = images[TB_GAME_BUTTON];
 
-    dimmed.tint = (tb_vec4){0.55f, 0.55f, 0.55f, 1.0f};
+    dimmed.tint = TB_LITERAL(tb_vec4){0.55f, 0.55f, 0.55f, 1.0f};
     for (size_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); index++)
     {
         tb_game_set_image(theme, kinds[index], "background_image", 0, &images[TB_GAME_BUTTON]);
@@ -375,7 +379,8 @@ static void tb_game_fill_fields(tb_theme *theme, const tb_style_image images[TB_
         tb_game_padding(theme, fields[index], retro ? 8.0f : 10.0f, retro ? 5.0f : 6.0f);
         tb_game_number(theme, fields[index], "focus_width", TB_WIDGET_FOCUSED, 2.0f);
     }
-    tb_game_color(theme, "Spinbox", "arrow_pressed_color", 0, (tb_vec4){1.0f, 0.8f, 0.3f, 0.25f});
+    tb_game_color(theme, "Spinbox", "arrow_pressed_color", 0,
+                  TB_LITERAL(tb_vec4){1.0f, 0.8f, 0.3f, 0.25f});
     tb_game_color(theme, "Spinbox", "separator_color", 0, bronze);
     tb_game_number(theme, "Spinbox", "border_width", 0, 0.0f);
 
@@ -422,7 +427,7 @@ tb_theme *tb_theme_create_game(tb_renderer *renderer, tb_theme_game_look look)
 {
     tb_theme *const theme = tb_theme_create();
     const bool retro = look == TB_THEME_GAME_RETRO;
-    tb_style_image images[TB_GAME_PART_COUNT] = {0};
+    tb_style_image images[TB_GAME_PART_COUNT] = TB_ZERO;
 
     TB_ASSERT(renderer != NULL);
     for (size_t part = 0; part < TB_GAME_PART_COUNT; part++)

@@ -45,7 +45,7 @@ static tb_image_result tb_image_fail(tb_image_error *error, tb_image_result resu
     {
         return result;
     }
-    *error = (tb_image_error){.result = result};
+    *error = TB_LITERAL(tb_image_error){.result = result};
     (void)tb_fmt_buffer(error->path, sizeof(error->path), "%s", path);
     if (message != NULL && message[0] != '\0')
     {
@@ -146,8 +146,8 @@ static tb_image_result tb_image_open(struct tb_vfs *vfs, const char *path,
                    ? TB_IMAGE_NOT_FOUND
                    : TB_IMAGE_INPUT_FAILED;
     }
-    const tb_fs_result opened = tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
-                                                    TB_FILE_READ, allocator, stream);
+    const tb_fs_result opened = tb_stream_open_file(
+        TB_LITERAL(tb_path_view){path, tb_str_length(path)}, TB_FILE_READ, allocator, stream);
 
     *reason = tb_fs_result_name(opened);
     if (opened == TB_FS_OK)
@@ -432,7 +432,7 @@ tb_canvas_sprite tb_canvas_sprite_from_frame(const tb_image *image,
                                              const struct tb_sprite_frame *frame,
                                              const tb_canvas_frame_placement *placement)
 {
-    const tb_canvas_frame_placement none = {0};
+    const tb_canvas_frame_placement none = TB_ZERO;
     const tb_canvas_frame_placement *const placed = placement != NULL ? placement : &none;
     const tb_vec4 white = {1.0f, 1.0f, 1.0f, 1.0f};
     const bool untinted = placed->tint.x == 0.0f && placed->tint.y == 0.0f &&
@@ -444,8 +444,8 @@ tb_canvas_sprite tb_canvas_sprite_from_frame(const tb_image *image,
 
     TB_ASSERT(frame != NULL);
     TB_ASSERT_MSG(frame->rect.width > 0 && frame->rect.height > 0, "a frame of some size");
-    sprite.source = (tb_rhi_rect){(int32_t)frame->rect.x, (int32_t)frame->rect.y, frame->rect.width,
-                                  frame->rect.height};
+    sprite.source = TB_LITERAL(tb_rhi_rect){(int32_t)frame->rect.x, (int32_t)frame->rect.y,
+                                            frame->rect.width, frame->rect.height};
     tb_canvas_frame_axis((float)frame->rect.width, (float)frame->offset_x, frame->pivot_x,
                          placed->scale.x, placed->flip_x, &sprite.size.x, &sprite.pivot.x);
     tb_canvas_frame_axis((float)frame->rect.height, (float)frame->offset_y, frame->pivot_y,

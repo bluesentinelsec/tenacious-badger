@@ -381,7 +381,7 @@ static tb_font_result tb_font_open_os2(tb_font *font, tb_font_span os2, tb_font_
 
 static tb_font_result tb_font_open_tables(tb_font *font, tb_font_span file, tb_font_error *error)
 {
-    tb_font_tables tables = {0};
+    tb_font_tables tables = TB_ZERO;
     tb_font_result result = tb_font_read_directory(file, &tables, error);
     if (result != TB_FONT_OK)
     {

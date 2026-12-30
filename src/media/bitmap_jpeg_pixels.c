@@ -146,9 +146,9 @@ static jpeg_place jpeg_place_of(uint32_t pixel, uint32_t sampled, uint32_t most,
     const uint32_t from = middle > most ? middle - most : 0;
     const uint32_t before = from / twice < count ? from / twice : count - 1u;
 
-    return (jpeg_place){.before = before,
-                        .after = before + 1u < count ? before + 1u : before,
-                        .weight = from % twice * JPEG_WEIGHT_ONE / twice};
+    return TB_LITERAL(jpeg_place){.before = before,
+                                  .after = before + 1u < count ? before + 1u : before,
+                                  .weight = from % twice * JPEG_WEIGHT_ONE / twice};
 }
 
 /* A row of a component at the picture's width. */

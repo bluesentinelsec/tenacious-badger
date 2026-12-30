@@ -116,26 +116,29 @@ static bool tb_host_cli_pause_check(const tb_host_cli *cli, tb_host_pause_check 
 {
     size_t asked = 0;
 
-    *check = (tb_host_pause_check){0};
+    *check = TB_LITERAL(tb_host_pause_check){0};
     if (cli->recreate_on_pause)
     {
-        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_RECREATE};
+        *check =
+            TB_LITERAL(tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_RECREATE};
         asked++;
     }
     if (cli->switch_on_pause != NULL)
     {
-        *check = (tb_host_pause_check){
+        *check = TB_LITERAL(tb_host_pause_check){
             .enabled = true, .change = TB_RENDERER_DEVICE_SWITCH, .renderer = cli->switch_on_pause};
         asked++;
     }
     if (cli->stage_scene_on_pause)
     {
-        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_STAGE};
+        *check =
+            TB_LITERAL(tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_STAGE};
         asked++;
     }
     if (cli->lose_device_on_pause)
     {
-        *check = (tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_LOSE};
+        *check =
+            TB_LITERAL(tb_host_pause_check){.enabled = true, .change = TB_RENDERER_DEVICE_LOSE};
         asked++;
     }
     if (asked > 1)
@@ -200,7 +203,7 @@ static int tb_host_cli_run(tb_host_cli *cli)
 {
     const tb_host_program *const program = cli->program;
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_host_settings host = {0};
     char *player_path = NULL;
 
@@ -277,7 +280,7 @@ static int tb_host_cli_selftest(const tb_command_call *call)
                        "and carries its files.\n\n"};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     tb_settings *settings = NULL;
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_host_settings host = {0};
 
     if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)

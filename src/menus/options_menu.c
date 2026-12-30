@@ -212,8 +212,8 @@ bool tb_options_menu_apply(tb_options_menu *menu)
     tb_options_trace(menu, "options applied");
     if (path != NULL)
     {
-        const tb_fs_result saved =
-            tb_settings_save_file(menu->desc.settings, (tb_path_view){path, tb_str_length(path)});
+        const tb_fs_result saved = tb_settings_save_file(
+            menu->desc.settings, TB_LITERAL(tb_path_view){path, tb_str_length(path)});
         /* coverage-off: only a file system that refuses the player's own
          * directory fails to save */
         if (saved != TB_FS_OK)
@@ -426,7 +426,7 @@ static void tb_options_label_bindings(const tb_options_menu *menu)
 static uint32_t tb_options_binding_classes(const tb_options_menu *menu,
                                            const tb_options_binding *row)
 {
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
 
     tb_input_context_mapping_at(menu->desc.input, row->context, row->mapping, &info);
     const uint32_t classes = tb_input_key_class_of(info.key);
@@ -445,7 +445,7 @@ static void tb_options_on_binding(const tb_gui_event *event, void *user)
 {
     const tb_options_binding *const row = (const tb_options_binding *)user;
     tb_options_menu *const menu = row->menu;
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
 
     (void)event;
     if (menu->listening != TB_OPTIONS_NOT_LISTENING)
@@ -489,7 +489,7 @@ static void tb_options_bind_captured(tb_options_menu *menu, const tb_options_bin
 {
     tb_input_player *const player = tb_options_player(menu);
     const tb_input_key old = tb_input_binding_key(player, row->context, row->mapping);
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
     tb_input_prompt prompt = {0};
     char what[TB_OPTIONS_TRACE_CAPACITY] = {0};
     size_t other = 0;
@@ -574,7 +574,7 @@ static void tb_options_add_binding(tb_options_menu *menu, tb_widget frame, tb_in
                                    size_t mapping)
 {
     tb_options_binding *const row = &menu->bindings[menu->binding_count];
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
     const int32_t at = (int32_t)menu->binding_count;
     const tb_vec2 spacing = {TB_OPTIONS_BINDING_SPACING, TB_OPTIONS_BINDING_SPACING};
 
@@ -584,7 +584,7 @@ static void tb_options_add_binding(tb_options_menu *menu, tb_widget frame, tb_in
                                      .text = tb_input_action_name(menu->desc.input, info.action)));
     (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .row = at, .sticky = TB_STICKY_W,
                                       .padx = {0.0f, TB_OPTIONS_BINDING_GAP}, .pady = spacing));
-    *row = (tb_options_binding){.menu = menu, .context = context, .mapping = mapping};
+    *row = TB_LITERAL(tb_options_binding){.menu = menu, .context = context, .mapping = mapping};
     row->button = tb_button(
         frame, TB_TEMPORARY(tb_button_desc, .command = tb_options_on_binding, .user = row));
     (void)tb_grid(row->button, TB_TEMPORARY(tb_grid_options, .row = at, .column = 1,
@@ -682,7 +682,7 @@ void tb_options_menu_set_strings(tb_options_menu *menu, const tb_options_menu_st
     const tb_options_menu_strings given = strings != NULL ? *strings : *own;
     const tb_widget status = tb_widget_find(menu->desc.screen, TB_OPTIONS_STATUS_PATH);
 
-    menu->strings = (tb_options_menu_strings){
+    menu->strings = TB_LITERAL(tb_options_menu_strings){
         .pending = tb_options_text_or(given.pending, own->pending),
         .keep_title = tb_options_text_or(given.keep_title, own->keep_title),
         .keep_text = tb_options_text_or(given.keep_text, own->keep_text),

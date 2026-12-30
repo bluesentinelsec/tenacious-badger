@@ -94,20 +94,21 @@ typedef struct tb_light_choice
 
 static tb_vec4 tb_light_vec4(tb_vec3 v, float w)
 {
-    return (tb_vec4){v.x, v.y, v.z, w};
+    return TB_LITERAL(tb_vec4){v.x, v.y, v.z, w};
 }
 
 /* The way a light goes, of unit length; straight down for none. */
 static tb_vec3 tb_light_direction(tb_vec3 direction)
 {
     const float length = tb_vec3_length(direction);
-    return length > 0.0f ? tb_vec3_scale(direction, 1.0f / length) : (tb_vec3){0.0f, -1.0f, 0.0f};
+    return length > 0.0f ? tb_vec3_scale(direction, 1.0f / length)
+                         : TB_LITERAL(tb_vec3){0.0f, -1.0f, 0.0f};
 }
 
 tb_packed_light tb_light_pack(const tb_light *light)
 {
     const tb_vec3 radiance = tb_vec3_scale(light->color, light->intensity * TB_PI);
-    tb_packed_light packed = {0};
+    tb_packed_light packed = TB_ZERO;
 
     packed.direction =
         tb_light_vec4(tb_light_direction(light->direction), (float)(uint32_t)light->kind);
@@ -123,7 +124,7 @@ tb_packed_light tb_light_pack(const tb_light *light)
     {
         const float outer = cosf(light->outer_angle);
         const float inner = cosf(light->inner_angle);
-        packed.cone = (tb_vec4){outer, 1.0f / fmaxf(inner - outer, 1e-4f), 0.0f, 0.0f};
+        packed.cone = TB_LITERAL(tb_vec4){outer, 1.0f / fmaxf(inner - outer, 1e-4f), 0.0f, 0.0f};
     }
     return packed;
 }
@@ -177,7 +178,7 @@ tb_light_id tb_renderer_add_light(tb_renderer *renderer, const tb_light *light)
     tb_light_check(light);
     if (renderer->light_count == TB_RENDERER_MAX_LIGHTS)
     {
-        return (tb_light_id){0};
+        return TB_LITERAL(tb_light_id){0};
     }
     while (slot < renderer->light_slots && renderer->lights[slot].used)
     {
@@ -192,7 +193,7 @@ tb_light_id tb_renderer_add_light(tb_renderer *renderer, const tb_light *light)
             renderer->lights = (tb_light_slot *)tb_realloc_array(
                 renderer->lights, renderer->light_capacity, sizeof(*renderer->lights));
         }
-        renderer->lights[slot] = (tb_light_slot)TB_ZERO;
+        renderer->lights[slot] = TB_LITERAL(tb_light_slot) TB_ZERO;
         renderer->light_slots++;
     }
     made = &renderer->lights[slot];
@@ -206,7 +207,7 @@ tb_light_id tb_renderer_add_light(tb_renderer *renderer, const tb_light *light)
     made->light = *light;
     made->used = true;
     renderer->light_count++;
-    return (tb_light_id){tb_light_handle(slot, made->generation)};
+    return TB_LITERAL(tb_light_id){tb_light_handle(slot, made->generation)};
 }
 
 bool tb_renderer_set_light(tb_renderer *renderer, tb_light_id id, const tb_light *light)
@@ -281,9 +282,9 @@ tb_light tb_renderer_default_light(const tb_renderer *renderer)
     }
     /* From above and a little behind the camera, as meshes were lit before
      * the lighting mode. */
-    forward = tb_quat_rotate(renderer->camera.orientation, (tb_vec3){0, 0, -1});
-    light.direction =
-        tb_vec3_normalize(tb_vec3_add((tb_vec3){0.3f, -1.0f, 0.2f}, tb_vec3_scale(forward, 0.5f)));
+    forward = tb_quat_rotate(renderer->camera.orientation, TB_LITERAL(tb_vec3){0, 0, -1});
+    light.direction = tb_vec3_normalize(
+        tb_vec3_add(TB_LITERAL(tb_vec3){0.3f, -1.0f, 0.2f}, tb_vec3_scale(forward, 0.5f)));
     return light;
 }
 
@@ -434,7 +435,8 @@ static bool tb_lights_upload_grid(tb_renderer *renderer, tb_mat4 clip, size_t co
                                 whole * sizeof(*renderer->light_masks), TB_LIGHT_MASK_ALIGNMENT);
     constants->grid[0] = (uint32_t)offset;
     constants->grid[1] = (uint32_t)words;
-    constants->slices = (tb_vec4){slicing.shift, slicing.least, slicing.scale, slicing.bias};
+    constants->slices =
+        TB_LITERAL(tb_vec4){slicing.shift, slicing.least, slicing.scale, slicing.bias};
     return offset != UINT64_MAX;
 }
 
@@ -467,7 +469,7 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
                                      const tb_light_shadow_recording *light_shadows)
 {
     const tb_camera *const camera = &renderer->camera;
-    tb_lighting_constants constants = {0};
+    tb_lighting_constants constants = TB_ZERO;
     const size_t count = tb_lights_pack(renderer, shadows->caster, light_shadows);
     const uint64_t lights =
         tb_renderer_upload(renderer, renderer->packed_lights,
@@ -481,11 +483,11 @@ uint64_t tb_renderer_lighting_upload(tb_renderer *renderer, tb_mat4 clip,
     constants.eye =
         tb_light_vec4(camera->position, camera->projection == TB_CAMERA_PERSPECTIVE ? 1.0f : 0.0f);
     constants.forward =
-        tb_light_vec4(tb_quat_rotate(camera->orientation, (tb_vec3){0, 0, -1}), 0.0f);
+        tb_light_vec4(tb_quat_rotate(camera->orientation, TB_LITERAL(tb_vec3){0, 0, -1}), 0.0f);
     constants.clear = renderer->clear;
-    constants.size =
-        (tb_vec4){(float)renderer->render_width, (float)renderer->render_height,
-                  1.0f / (float)renderer->render_width, 1.0f / (float)renderer->render_height};
+    constants.size = TB_LITERAL(tb_vec4){
+        (float)renderer->render_width, (float)renderer->render_height,
+        1.0f / (float)renderer->render_width, 1.0f / (float)renderer->render_height};
     constants.lights[0] =
         tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
     constants.lights[1] = (uint32_t)lights;
@@ -567,11 +569,12 @@ void tb_renderer_tonemap_record(tb_renderer *renderer, tb_rhi_command_list *list
 
 tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
-    renderer->ambient_sky = (tb_vec3){TB_AMBIENT_SKY, TB_AMBIENT_SKY, TB_AMBIENT_SKY};
-    renderer->ambient_ground = (tb_vec3){TB_AMBIENT_GROUND, TB_AMBIENT_GROUND, TB_AMBIENT_GROUND};
+    renderer->ambient_sky = TB_LITERAL(tb_vec3){TB_AMBIENT_SKY, TB_AMBIENT_SKY, TB_AMBIENT_SKY};
+    renderer->ambient_ground =
+        TB_LITERAL(tb_vec3){TB_AMBIENT_GROUND, TB_AMBIENT_GROUND, TB_AMBIENT_GROUND};
     if (!renderer->deferred)
     {
         return TB_RHI_OK;

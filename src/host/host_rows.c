@@ -125,7 +125,7 @@ size_t tb_host_rows_category(const char *category, const char *const *categories
 void tb_host_rows_build(tb_host_rows *rows, const tb_host_entry *entries, size_t count,
                         const char *const *categories, size_t category_count)
 {
-    *rows = (tb_host_rows){0};
+    *rows = TB_LITERAL(tb_host_rows){0};
     rows->entries = entries;
     for (size_t index = 0; index < category_count && rows->row_count < TB_HOST_ROWS_MOST; index++)
     {

@@ -54,8 +54,8 @@ static char *tb_vfs_native(const tb_vfs_directory *directory, const char *name, 
     tb_path_result result = TB_PATH_OK;
     char *const path =
         tb_path_rooted_join_new(&directory->allocator, directory->style,
-                                (tb_path_view){directory->root, directory->root_length},
-                                (tb_path_view){name, length}, &result);
+                                TB_LITERAL(tb_path_view){directory->root, directory->root_length},
+                                TB_LITERAL(tb_path_view){name, length}, &result);
     /* The name is checked, so the join cannot be refused. */
     TB_ASSERT(path != NULL);
     return path;
@@ -71,7 +71,8 @@ static tb_vfs_result tb_vfs_query_native(const tb_vfs_directory *directory, cons
                                          size_t length, tb_fs_info *info)
 {
     char *const path = tb_vfs_native(directory, name, length);
-    const tb_fs_result result = tb_fs_query((tb_path_view){path, tb_str_length(path)}, info);
+    const tb_fs_result result =
+        tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, info);
     tb_vfs_native_free(directory, path);
     return tb_vfs_from_fs(result);
 }
@@ -123,8 +124,8 @@ static tb_vfs_result tb_vfs_directory_open(void *state, const char *name, size_t
         return TB_VFS_NOT_A_FILE;
     }
     path = tb_vfs_native(directory, name, length);
-    opened = tb_stream_open_file((tb_path_view){path, tb_str_length(path)}, TB_FILE_READ, allocator,
-                                 stream);
+    opened = tb_stream_open_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, TB_FILE_READ,
+                                 allocator, stream);
     tb_vfs_native_free(directory, path);
     return tb_vfs_from_fs(opened);
 }
@@ -140,8 +141,8 @@ static tb_vfs_result tb_vfs_directory_query(void *state, const char *name, size_
         return result;
     }
     *info = native.kind == TB_FS_DIRECTORY
-                ? (tb_vfs_info){.kind = TB_VFS_DIRECTORY}
-                : (tb_vfs_info){.kind = TB_VFS_FILE, .size = native.size};
+                ? TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY}
+                : TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = native.size};
     return TB_VFS_OK;
 }
 
@@ -172,8 +173,8 @@ static void tb_vfs_list_child(const tb_vfs_directory *directory, const char *par
         (native.kind == TB_FS_REGULAR || native.kind == TB_FS_DIRECTORY))
     {
         info = native.kind == TB_FS_DIRECTORY
-                   ? (tb_vfs_info){.kind = TB_VFS_DIRECTORY}
-                   : (tb_vfs_info){.kind = TB_VFS_FILE, .size = native.size};
+                   ? TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY}
+                   : TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = native.size};
         function(context, child, child_length, &info);
     }
     tb_allocator_free(&directory->allocator, full, full_length, 1);
@@ -199,7 +200,7 @@ static tb_vfs_result tb_vfs_directory_list(void *state, const char *name, size_t
         return TB_VFS_NOT_A_DIRECTORY;
     }
     path = tb_vfs_native(directory, name, length);
-    opened = tb_directory_open((tb_path_view){path, tb_str_length(path)}, &iterator);
+    opened = tb_directory_open(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &iterator);
     tb_vfs_native_free(directory, path);
     if (opened != TB_FS_OK)
     {
@@ -254,16 +255,16 @@ tb_vfs_result tb_vfs_directory_source(const tb_allocator *allocator, const char 
     const tb_allocator resolved = tb_allocator_resolve(allocator);
     const tb_path_style style = tb_fs_native_style();
     const size_t length = tb_str_length(path);
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     tb_fs_info info = TB_ZERO;
     tb_vfs_directory *directory = NULL;
     tb_fs_result queried = TB_FS_OK;
-    if (tb_path_parse(style, (tb_path_view){path, length}, &parts) != TB_PATH_OK ||
+    if (tb_path_parse(style, TB_LITERAL(tb_path_view){path, length}, &parts) != TB_PATH_OK ||
         !parts.absolute || parts.verbatim)
     {
         return TB_VFS_INVALID;
     }
-    queried = tb_fs_query((tb_path_view){path, length}, &info);
+    queried = tb_fs_query(TB_LITERAL(tb_path_view){path, length}, &info);
     if (queried != TB_FS_OK)
     {
         return tb_vfs_from_fs(queried);
@@ -278,6 +279,7 @@ tb_vfs_result tb_vfs_directory_source(const tb_allocator *allocator, const char 
     directory->root_length = length;
     directory->root = (char *)tb_allocator_alloc(&resolved, length + 1, 1);
     memcpy(directory->root, path, length + 1);
-    *source = (tb_vfs_source){.functions = &tb_vfs_directory_functions, .state = directory};
+    *source =
+        TB_LITERAL(tb_vfs_source){.functions = &tb_vfs_directory_functions, .state = directory};
     return TB_VFS_OK;
 }

@@ -53,7 +53,7 @@ tb_rhi_result tb_renderer_text_create(tb_renderer *renderer, uint32_t side, tb_r
 void tb_renderer_text_destroy(tb_renderer *renderer)
 {
     tb_rhi_texture_destroy(renderer->device, renderer->glyph_texture);
-    renderer->glyph_texture = (tb_rhi_texture){0};
+    renderer->glyph_texture = TB_LITERAL(tb_rhi_texture){0};
     tb_font_atlas_destroy(renderer->glyph_atlas);
     renderer->glyph_atlas = NULL;
     tb_arena_destroy(renderer->text_arena);
@@ -116,14 +116,14 @@ static void tb_text_draw_glyph(tb_renderer *renderer, const tb_font *font,
     const bool aliased = layout->mode == TB_FONT_RASTER_ALIASED;
     const float whole = aliased ? roundf(pen) : floorf(pen);
     tb_canvas_glyph kept = {.font = font, .glyph = glyph};
-    tb_font_atlas_glyph placed = {0};
-    tb_canvas_shape shape = {0};
+    tb_font_atlas_glyph placed = TB_ZERO;
+    tb_canvas_shape shape = TB_ZERO;
 
     /* An aliased glyph is drawn on the whole pixel; a smooth one keeps the
      * pen's fraction, to the nearest of the atlas's bins. */
-    kept.options = (tb_font_raster_options){.pixels_per_em = layout->pixels_per_em,
-                                            .subpixel_x = aliased ? 0.0f : pen - whole,
-                                            .mode = layout->mode};
+    kept.options = TB_LITERAL(tb_font_raster_options){.pixels_per_em = layout->pixels_per_em,
+                                                      .subpixel_x = aliased ? 0.0f : pen - whole,
+                                                      .mode = layout->mode};
     if (tb_font_atlas_get_glyph(renderer->glyph_atlas, font, glyph, &kept.options, &placed, NULL) !=
             TB_FONT_OK ||
         placed.rect.width == 0 || placed.rect.height == 0)
@@ -131,8 +131,8 @@ static void tb_text_draw_glyph(tb_renderer *renderer, const tb_font *font,
         return; /* a damaged glyph, one larger than the atlas, or a blank one */
     }
     kept.generation = tb_font_atlas_generation(renderer->glyph_atlas);
-    shape.position = (tb_vec2){whole + (float)placed.left, baseline - (float)placed.top};
-    shape.size = (tb_vec2){(float)placed.rect.width, (float)placed.rect.height};
+    shape.position = TB_LITERAL(tb_vec2){whole + (float)placed.left, baseline - (float)placed.top};
+    shape.size = TB_LITERAL(tb_vec2){(float)placed.rect.width, (float)placed.rect.height};
     shape.color = color;
     tb_text_uv(renderer, &placed.rect, shape.uv);
     shape.texture = renderer->glyph_texture_index;
@@ -155,7 +155,7 @@ static void tb_text_draw_layout(tb_renderer *renderer, const tb_font *font,
     const tb_canvas_view view = renderer->canvas.view;
 
     renderer->canvas.view =
-        (tb_canvas_view){.scale = 1.0f, .clip = view.clip, .target = view.target};
+        TB_LITERAL(tb_canvas_view){.scale = 1.0f, .clip = view.clip, .target = view.target};
     for (size_t index = 0; index < layout->glyph_count; index++)
     {
         const tb_font_layout_glyph *const glyph = &layout->glyphs[index];
@@ -183,7 +183,7 @@ static tb_font_layout_options tb_text_options_in_pixels(const tb_font_layout_opt
 void tb_canvas_draw_text(tb_renderer *renderer, const tb_font *font, tb_text text, float size,
                          tb_vec2 position, tb_vec4 color, const tb_font_layout_options *options)
 {
-    tb_canvas_view view = {0};
+    tb_canvas_view view = TB_ZERO;
     tb_font_layout_options scaled = {0};
     tb_font_layout layout = {0};
     tb_arena_mark mark = {0};
@@ -214,7 +214,7 @@ tb_vec2 tb_canvas_measure_text(const tb_renderer *renderer, const tb_font *font,
 
     scaled = tb_text_options_in_pixels(options, scale);
     tb_font_measure_text(font, text, size * scale, &scaled, &measured);
-    return (tb_vec2){measured.width / scale, measured.height / scale};
+    return TB_LITERAL(tb_vec2){measured.width / scale, measured.height / scale};
 }
 
 void tb_canvas_forget_font(tb_renderer *renderer, const tb_font *font)
@@ -290,7 +290,8 @@ void tb_debug_text(tb_renderer *renderer, tb_vec3 position, tb_text text, tb_vec
         memcpy(&renderer->label_bytes[renderer->label_bytes_used], text.bytes, text.length);
     }
     label = &renderer->labels[renderer->label_count];
-    *label = (tb_renderer_label){position, color, renderer->label_bytes_used, text.length};
+    *label =
+        TB_LITERAL(tb_renderer_label){position, color, renderer->label_bytes_used, text.length};
     renderer->label_bytes_used += text.length;
     renderer->label_count++;
     tb_mutex_unlock(&renderer->lines_lock);
@@ -315,8 +316,9 @@ static void tb_text_draw_labels(tb_renderer *renderer, const tb_font *font)
     for (size_t index = 0; index < renderer->label_count; index++)
     {
         const tb_renderer_label *const label = &renderer->labels[index];
-        const tb_vec4 at = tb_mat4_transform(
-            clip, (tb_vec4){label->position.x, label->position.y, label->position.z, 1.0f});
+        const tb_vec4 at =
+            tb_mat4_transform(clip, TB_LITERAL(tb_vec4){label->position.x, label->position.y,
+                                                        label->position.z, 1.0f});
         tb_font_layout layout = {0};
         tb_vec2 origin = {0};
         if (!(at.w > TB_TEXT_NEAREST_W) || !(label->color.w > 0.0f))
@@ -330,8 +332,8 @@ static void tb_text_draw_labels(tb_renderer *renderer, const tb_font *font)
                    layout.width * 0.5f;
         origin.y = (float)viewport->y + (0.5f - at.y / at.w * 0.5f) * (float)viewport->height -
                    layout.height * 0.5f;
-        tb_text_draw_layout(renderer, font, &layout, (tb_vec2){roundf(origin.x), roundf(origin.y)},
-                            label->color);
+        tb_text_draw_layout(renderer, font, &layout,
+                            TB_LITERAL(tb_vec2){roundf(origin.x), roundf(origin.y)}, label->color);
         tb_arena_reset(renderer->text_arena);
     }
     tb_mutex_unlock(&renderer->lines_lock);
@@ -357,7 +359,7 @@ static void tb_text_refresh(tb_renderer *renderer)
         for (size_t index = 0; index < renderer->glyph_count; index++)
         {
             tb_canvas_glyph *const glyph = &renderer->glyphs[index];
-            tb_font_atlas_glyph placed = {0};
+            tb_font_atlas_glyph placed = TB_ZERO;
             if (glyph->generation == tb_font_atlas_generation(renderer->glyph_atlas))
             {
                 continue;

@@ -42,8 +42,8 @@ tb_audio_result tb_audio_open_path(const tb_audio *audio, const char *path, tb_s
         }
         return result == TB_VFS_NOT_FOUND ? TB_AUDIO_NOT_FOUND : TB_AUDIO_INPUT_FAILED;
     }
-    const tb_fs_result result = tb_stream_open_file((tb_path_view){path, length}, TB_FILE_READ,
-                                                    &audio->blocks.allocator, stream);
+    const tb_fs_result result = tb_stream_open_file(TB_LITERAL(tb_path_view){path, length},
+                                                    TB_FILE_READ, &audio->blocks.allocator, stream);
     if (result == TB_FS_OK)
     {
         return TB_AUDIO_OK;
@@ -110,7 +110,7 @@ tb_audio_result tb_audio_open_decoder(const tb_audio *audio, const char *path, t
         (void)tb_fmt_buffer(message, capacity, "%s", "no decoder reads this format");
         return TB_AUDIO_UNSUPPORTED;
     }
-    *info = (tb_audio_decoder_info){0};
+    *info = TB_LITERAL(tb_audio_decoder_info){0};
     message[0] = '\0';
     result = chosen->begin(source, &audio->blocks.allocator, state, info, message, capacity);
     if (result == TB_AUDIO_OK && (info->channels == 0 || info->channels > TB_SOUND_MAX_CHANNELS ||
@@ -236,9 +236,9 @@ static tb_audio_result tb_audio_wav_open(tb_stream *source, const tb_allocator *
     wav->reader = reader;
     tb_wav_reader_info(reader, &wav->info);
     wav->frame_bytes = tb_sound_format_size(wav->info.spec.format) * wav->info.spec.channels;
-    *info = (tb_audio_decoder_info){.sample_rate = wav->info.spec.sample_rate,
-                                    .channels = wav->info.spec.channels,
-                                    .frame_count = wav->info.frame_count};
+    *info = TB_LITERAL(tb_audio_decoder_info){.sample_rate = wav->info.spec.sample_rate,
+                                              .channels = wav->info.spec.channels,
+                                              .frame_count = wav->info.frame_count};
     if (wav->info.loop_count > 0)
     {
         /* A sampler's loop is repeated forward, whatever kind it is of. */

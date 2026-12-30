@@ -282,7 +282,7 @@ static const tb_keystroke_key tb_line_keys[] = {
 bool tb_keystroke_from_terminal(const tb_terminal_event *event, tb_keystroke *key)
 {
     TB_ASSERT(event != NULL && key != NULL);
-    *key = (tb_keystroke)TB_ZERO;
+    *key = TB_LITERAL(tb_keystroke) TB_ZERO;
     if (event->type != TB_TERMINAL_EVENT_KEY)
     {
         return false;
@@ -740,7 +740,7 @@ tb_line_result tb_line_editor_read(tb_line_editor *editor, tb_terminal *terminal
     session.prompt = prompt != NULL ? prompt : "";
     session.prompt_length = tb_str_length(session.prompt);
     session.prompt_cells = tb_line_prompt_cells(session.prompt, session.prompt_length);
-    session.state = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    session.state = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
     tb_terminal_size_of(terminal, &session.size);
     tb_edit_context_reset(editor->context);
     tb_text_builder_truncate(&editor->output, 0);
@@ -756,7 +756,7 @@ tb_line_result tb_line_editor_read(tb_line_editor *editor, tb_terminal *terminal
     }
     if (error != NULL)
     {
-        *error = (tb_terminal_error)TB_TERMINAL_ERROR_INIT;
+        *error = TB_LITERAL(tb_terminal_error) TB_TERMINAL_ERROR_INIT;
     }
     if (result == TB_LINE_OK)
     {

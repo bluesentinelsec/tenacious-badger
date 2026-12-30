@@ -68,7 +68,7 @@ static void tb_vk_ray_describe(const vk_device *device, const tb_rhi_acceleratio
 {
     VkAccelerationStructureBuildGeometryInfoKHR *const info = &inputs->info;
 
-    *inputs = (vk_ray_inputs){0};
+    *inputs = TB_LITERAL(vk_ray_inputs) TB_ZERO;
     info->sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
     info->flags = (ref->flags & TB_RHI_ACCELERATION_DYNAMIC) != 0
                       ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR
@@ -105,7 +105,7 @@ static void tb_vk_acceleration_sizes(void *state, const tb_rhi_acceleration_ref 
                                      tb_rhi_ray_sizes *sizes)
 {
     const vk_device *const device = (const vk_device *)state;
-    vk_ray_inputs inputs = {0};
+    vk_ray_inputs inputs = TB_ZERO;
     VkAccelerationStructureBuildSizesInfoKHR found = {0};
 
     tb_vk_ray_describe(device, ref, &inputs);
@@ -219,7 +219,7 @@ static tb_rhi_result tb_vk_acceleration_create(void *state, const tb_rhi_acceler
 static void tb_vk_ray_instance(void *state, const tb_rhi_ray_instance *instance, const void *bottom,
                                uint8_t *bytes)
 {
-    VkAccelerationStructureInstanceKHR written = {0};
+    VkAccelerationStructureInstanceKHR written = TB_ZERO;
     uint32_t flags = 0;
 
     (void)state;
@@ -241,8 +241,8 @@ static void tb_vk_cmd_build(void *object, const tb_rhi_acceleration_ref *ref, vo
 {
     const vk_list *const list = (const vk_list *)object;
     const vk_acceleration *const acceleration = (const vk_acceleration *)target;
-    vk_ray_inputs inputs = {0};
-    VkAccelerationStructureBuildRangeInfoKHR ranges[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
+    vk_ray_inputs inputs = TB_ZERO;
+    VkAccelerationStructureBuildRangeInfoKHR ranges[TB_RHI_RAY_MAX_GEOMETRIES] = TB_ZERO;
     const VkAccelerationStructureBuildRangeInfoKHR *const range = ranges;
 
     tb_vk_ray_describe(list->device, ref, &inputs);

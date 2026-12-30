@@ -123,7 +123,7 @@ static void tb_sha256_block(uint32_t state[8], const unsigned char *block)
 void tb_sha256_init(tb_sha256_state *hash)
 {
     TB_ASSERT(hash != NULL);
-    *hash = (tb_sha256_state){0};
+    *hash = TB_LITERAL(tb_sha256_state) TB_ZERO;
     memcpy(hash->state, tb_sha256_initial, sizeof(hash->state));
 }
 
@@ -191,7 +191,7 @@ void tb_sha256_final(tb_sha256_state *hash, uint8_t digest[TB_SHA256_SIZE])
 
 void tb_sha256(const void *bytes, size_t length, uint8_t digest[TB_SHA256_SIZE])
 {
-    tb_sha256_state hash = {0};
+    tb_sha256_state hash = TB_ZERO;
     tb_sha256_init(&hash);
     tb_sha256_update(&hash, bytes, length);
     tb_sha256_final(&hash, digest);
@@ -248,7 +248,7 @@ void tb_hmac_sha256_final(tb_hmac_sha256_state *mac, uint8_t result[TB_SHA256_SI
 void tb_hmac_sha256(const void *key, size_t key_length, const void *bytes, size_t length,
                     uint8_t result[TB_SHA256_SIZE])
 {
-    tb_hmac_sha256_state mac = {0};
+    tb_hmac_sha256_state mac = TB_ZERO;
     tb_hmac_sha256_init(&mac, key, key_length);
     tb_hmac_sha256_update(&mac, bytes, length);
     tb_hmac_sha256_final(&mac, result);

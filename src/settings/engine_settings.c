@@ -659,7 +659,7 @@ void tb_engine_settings_window_options(const tb_engine_settings *engine, const c
 {
     TB_ASSERT(engine != NULL);
     TB_ASSERT(options != NULL);
-    *options = (tb_window_options){
+    *options = TB_LITERAL(tb_window_options){
         .title = title,
         .mode = (tb_window_mode)tb_setting_choice(engine->display.window_mode),
         .display = (size_t)tb_setting_integer(engine->display.monitor),
@@ -685,7 +685,7 @@ void tb_engine_settings_add(tb_settings *settings, const tb_engine_settings_opti
     {
         options = &release;
     }
-    *engine = (tb_engine_settings){0};
+    *engine = TB_LITERAL(tb_engine_settings) TB_ZERO;
     for (size_t index = 0; index < TB_COUNT_OF(tb_engine_families); index++)
     {
         tb_settings_add_family(settings, &tb_engine_families[index]);

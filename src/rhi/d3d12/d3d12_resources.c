@@ -486,10 +486,10 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
         elements[index].InstanceDataStepRate = instanced ? 1u : 0u;
     }
     state_desc.pRootSignature = device->root;
-    state_desc.VS = (D3D12_SHADER_BYTECODE){vertex->code, vertex->size};
+    state_desc.VS = TB_LITERAL(D3D12_SHADER_BYTECODE){vertex->code, vertex->size};
     if (pixel != NULL)
     {
-        state_desc.PS = (D3D12_SHADER_BYTECODE){pixel->code, pixel->size};
+        state_desc.PS = TB_LITERAL(D3D12_SHADER_BYTECODE){pixel->code, pixel->size};
     }
     tb_d3d12_blend_state(desc, &state_desc.BlendState);
     state_desc.SampleMask = UINT_MAX;
@@ -507,7 +507,7 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
         desc->depth_write ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
     state_desc.DepthStencilState.DepthFunc =
         desc->depth_test ? tb_d3d12_compare(desc->depth_compare) : D3D12_COMPARISON_FUNC_ALWAYS;
-    state_desc.InputLayout = (D3D12_INPUT_LAYOUT_DESC){elements, desc->attribute_count};
+    state_desc.InputLayout = TB_LITERAL(D3D12_INPUT_LAYOUT_DESC){elements, desc->attribute_count};
     state_desc.PrimitiveTopologyType = tb_d3d12_topology_type(desc->topology);
     state_desc.NumRenderTargets = desc->color_count;
     for (uint32_t index = 0; index < desc->color_count; index++)
@@ -544,7 +544,7 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
 
     (void)shader_desc;
     state_desc.pRootSignature = device->root;
-    state_desc.CS = (D3D12_SHADER_BYTECODE){compute->code, compute->size};
+    state_desc.CS = TB_LITERAL(D3D12_SHADER_BYTECODE){compute->code, compute->size};
     made = (tb_d3d12_pipeline *)tb_calloc(1, sizeof(*made));
     made->compute = true;
     result = ID3D12Device_CreateComputePipelineState(

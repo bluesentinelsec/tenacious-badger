@@ -139,7 +139,7 @@ tb_vfs_result tb_vfs_mount_archive_file(tb_vfs *vfs, const char *point, size_t p
     {
         return TB_VFS_INVALID;
     }
-    opened = tb_stream_open_file((tb_path_view){path, tb_str_length(path)}, TB_FILE_READ,
+    opened = tb_stream_open_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, TB_FILE_READ,
                                  &vfs->allocator, &stream);
     if (opened != TB_FS_OK)
     {
@@ -249,7 +249,7 @@ tb_vfs_result tb_vfs_query(tb_vfs *vfs, const char *name, size_t length, tb_vfs_
     /* The root is always there, mounts or none. */
     if (length == 0)
     {
-        *info = (tb_vfs_info){.kind = TB_VFS_DIRECTORY};
+        *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY};
         return TB_VFS_OK;
     }
     for (size_t index = 0; index < vfs->count; index++)
@@ -261,7 +261,7 @@ tb_vfs_result tb_vfs_query(tb_vfs *vfs, const char *name, size_t length, tb_vfs_
         tb_vfs_result result = TB_VFS_NOT_FOUND;
         if (relation == TB_VFS_ABOVE)
         {
-            *info = (tb_vfs_info){.kind = TB_VFS_DIRECTORY};
+            *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY};
             return TB_VFS_OK;
         }
         if (relation == TB_VFS_UNRELATED)
@@ -308,7 +308,7 @@ static void tb_vfs_collect(void *context, const char *name, size_t length, const
         return;
     }
     listed = TB_ALLOCATOR_NEW(allocator, tb_vfs_listed);
-    *listed = (tb_vfs_listed){.name = key, .length = length, .info = *info};
+    *listed = TB_LITERAL(tb_vfs_listed){.name = key, .length = length, .info = *info};
     (void)tb_table_put(listing->seen, key, listed);
 }
 

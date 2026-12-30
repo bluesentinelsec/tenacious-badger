@@ -117,9 +117,9 @@ enum
 };
 
 static const tb_style_element tb_gui_scale_elements[TB_GUI_SCALE_ELEMENTS] = {
-    [TB_GUI_SCALE_TROUGH] = {"trough_color", TB_STYLE_COLOR},
-    [TB_GUI_SCALE_FILL] = {"fill_color", TB_STYLE_COLOR},
-    [TB_GUI_SCALE_SPACING] = {"spacing", TB_STYLE_NUMBER}};
+    TB_ENTRY(TB_GUI_SCALE_TROUGH, {"trough_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SCALE_FILL, {"fill_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_SCALE_SPACING, {"spacing", TB_STYLE_NUMBER})};
 
 static const tb_widget_style_desc tb_gui_scale_style = {.name = "Scale",
                                                         .states = TB_GUI_VALUES_STATES,
@@ -135,8 +135,9 @@ static tb_vec2 tb_gui_scale_label_size(tb_widget widget, const tb_gui_scale *sca
 
     block.text = tb_gui_scale_written(scale, (double)scale->to, buffer);
     const tb_vec2 to = tb_widget_measure_text(widget, &block);
-    return (tb_vec2){fmaxf(from.x, to.x),
-                     fmaxf(fmaxf(from.y, to.y), tb_gui_values_measures(widget).line_height)};
+    return TB_LITERAL(tb_vec2){
+        fmaxf(from.x, to.x),
+        fmaxf(fmaxf(from.y, to.y), tb_gui_values_measures(widget).line_height)};
 }
 
 static tb_gui_scale_parts tb_gui_scale_parts_of(tb_widget widget, const tb_gui_scale *scale,
@@ -149,13 +150,13 @@ static tb_gui_scale_parts tb_gui_scale_parts_of(tb_widget widget, const tb_gui_s
     if (scale->orient == TB_GUI_ORIENT_HORIZONTAL)
     {
         parts.label = scale->show_value ? tb_gui_scale_label_size(widget, scale).y : 0.0f;
-        parts.track = (tb_canvas_rect){rect.x, rect.y + parts.label, rect.width, line};
+        parts.track = TB_LITERAL(tb_canvas_rect){rect.x, rect.y + parts.label, rect.width, line};
         parts.start = parts.track.x + parts.handle * 0.5f;
         parts.travel = fmaxf(parts.track.width - parts.handle, 0.0f);
         return parts;
     }
     parts.label = scale->show_value ? tb_gui_scale_label_size(widget, scale).x + gap : 0.0f;
-    parts.track = (tb_canvas_rect){rect.x, rect.y, line, rect.height};
+    parts.track = TB_LITERAL(tb_canvas_rect){rect.x, rect.y, line, rect.height};
     parts.start = parts.track.y + parts.handle * 0.5f;
     parts.travel = fmaxf(parts.track.height - parts.handle, 0.0f);
     return parts;
@@ -164,14 +165,15 @@ static tb_gui_scale_parts tb_gui_scale_parts_of(tb_widget widget, const tb_gui_s
 static tb_vec2 tb_gui_scale_measure(tb_widget widget, const void *data)
 {
     const tb_gui_scale *const scale = (const tb_gui_scale *)data;
-    const tb_gui_scale_parts parts = tb_gui_scale_parts_of(widget, scale, (tb_canvas_rect){0});
+    const tb_gui_scale_parts parts =
+        tb_gui_scale_parts_of(widget, scale, TB_LITERAL(tb_canvas_rect){0});
     const float line = tb_gui_values_measures(widget).line_height;
 
     if (scale->orient == TB_GUI_ORIENT_HORIZONTAL)
     {
-        return (tb_vec2){scale->length, parts.label + line};
+        return TB_LITERAL(tb_vec2){scale->length, parts.label + line};
     }
-    return (tb_vec2){line + parts.label, scale->length};
+    return TB_LITERAL(tb_vec2){line + parts.label, scale->length};
 }
 
 /* The handle's middle for a value, along the axis. */
@@ -202,9 +204,10 @@ static void tb_gui_scale_draw(tb_widget widget, const void *data, tb_gui_paint *
 
     if (!across)
     {
-        trough = (tb_canvas_rect){middle - thin * 0.5f, parts.track.y, thin, parts.track.height};
-        filled = (tb_canvas_rect){trough.x, parts.track.y, thin, at - parts.track.y};
-        handle = (tb_canvas_rect){middle - half, at - half, parts.handle, parts.handle};
+        trough = TB_LITERAL(tb_canvas_rect){middle - thin * 0.5f, parts.track.y, thin,
+                                            parts.track.height};
+        filled = TB_LITERAL(tb_canvas_rect){trough.x, parts.track.y, thin, at - parts.track.y};
+        handle = TB_LITERAL(tb_canvas_rect){middle - half, at - half, parts.handle, parts.handle};
     }
     tb_style round = *style;
 
@@ -220,11 +223,11 @@ static void tb_gui_scale_draw(tb_widget widget, const void *data, tb_gui_paint *
     const tb_gui_text_block block = {.text = tb_gui_scale_written(scale, value, buffer),
                                      .anchor = across ? TB_GUI_ANCHOR_S : TB_GUI_ANCHOR_W};
     const tb_vec2 size = tb_gui_scale_label_size(widget, scale);
-    tb_canvas_rect label = across
-                               ? (tb_canvas_rect){at - size.x * 0.5f, rect.y, size.x, parts.label}
-                               : (tb_canvas_rect){parts.track.x + parts.track.width +
-                                                      tb_style_number(style, TB_GUI_SCALE_SPACING),
-                                                  at - size.y * 0.5f, size.x, size.y};
+    tb_canvas_rect label =
+        across ? TB_LITERAL(tb_canvas_rect){at - size.x * 0.5f, rect.y, size.x, parts.label}
+               : TB_LITERAL(tb_canvas_rect){parts.track.x + parts.track.width +
+                                                tb_style_number(style, TB_GUI_SCALE_SPACING),
+                                            at - size.y * 0.5f, size.x, size.y};
     /* Over the handle, but kept inside the slider at its ends, where half
      * of it would be cut off. */
     if (across)
@@ -568,7 +571,7 @@ const tb_widget_class *tb_scale_class(void)
 
 tb_widget tb_scale(tb_widget parent, const tb_scale_desc *desc)
 {
-    const tb_scale_desc chosen = desc != NULL ? *desc : (tb_scale_desc){0};
+    const tb_scale_desc chosen = desc != NULL ? *desc : TB_LITERAL(tb_scale_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_scale_kind);
     const bool default_range = chosen.from == 0.0f && chosen.to == 0.0f;
     const tb_gui_value values[] = {
@@ -631,8 +634,8 @@ enum
 };
 
 static const tb_style_element tb_gui_progress_elements[TB_GUI_PROGRESS_ELEMENTS] = {
-    [TB_GUI_PROGRESS_FILL] = {"fill_color", TB_STYLE_COLOR},
-    [TB_GUI_PROGRESS_FILL_IMAGE] = {"fill_image", TB_STYLE_IMAGE}};
+    TB_ENTRY(TB_GUI_PROGRESS_FILL, {"fill_color", TB_STYLE_COLOR}),
+    TB_ENTRY(TB_GUI_PROGRESS_FILL_IMAGE, {"fill_image", TB_STYLE_IMAGE})};
 
 static const tb_widget_style_desc tb_gui_progress_style = {.name = "Progressbar",
                                                            .states = TB_WIDGET_DISABLED,
@@ -647,9 +650,9 @@ static tb_vec2 tb_gui_progress_measure(tb_widget widget, const void *data)
 
     if (bar->orient == TB_GUI_ORIENT_HORIZONTAL)
     {
-        return (tb_vec2){bar->length, thickness};
+        return TB_LITERAL(tb_vec2){bar->length, thickness};
     }
-    return (tb_vec2){thickness, bar->length};
+    return TB_LITERAL(tb_vec2){thickness, bar->length};
 }
 
 /* Where an indeterminate bar's block starts, in its lengths: to and fro. */
@@ -846,7 +849,8 @@ const tb_widget_class *tb_progressbar_class(void)
 
 tb_widget tb_progressbar(tb_widget parent, const tb_progressbar_desc *desc)
 {
-    const tb_progressbar_desc chosen = desc != NULL ? *desc : (tb_progressbar_desc){0};
+    const tb_progressbar_desc chosen =
+        desc != NULL ? *desc : TB_LITERAL(tb_progressbar_desc) TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_progress_kind);
     const tb_gui_value maximum =
         tb_gui_float(chosen.maximum > 0.0f ? chosen.maximum : TB_GUI_RANGE_DEFAULT_TO);
