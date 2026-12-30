@@ -200,8 +200,7 @@ static void strobe(screen *opened, tb_vec4 one, tb_vec4 other, color shown[STROB
 {
     for (int frame = 0; frame < STROBED; frame++)
     {
-        const uint8_t *const pixels =
-            draw(opened, frame % 4 < 2 ? one : other, white);
+        const uint8_t *const pixels = draw(opened, frame % 4 < 2 ? one : other, white);
         TB_TEST_CONTEXT("frame %d", frame);
         shown[frame] = at(pixels, 1);
         TB_TEST_EXPECT(same(at(pixels, 3), TB_LITERAL(color){255, 255, 255}));
