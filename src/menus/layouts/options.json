@@ -251,6 +251,12 @@
       "deferred": true
     },
     {
+      "name": "reduce_flashing",
+      "type": "bool",
+      "setting": "accessibility.reduce_flashing",
+      "deferred": true
+    },
+    {
       "name": "crosshair",
       "type": "bool",
       "setting": "interface.crosshair",
@@ -2194,12 +2200,52 @@
                   },
                   {
                     "kind": "label",
+                    "name": "reduce_flashing_label",
+                    "properties": {
+                      "text": "Reduce flashing"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "checkbutton",
+                    "name": "reduce_flashing",
+                    "properties": {
+                      "text": "Hold back flashes and strobes",
+                      "variable": "reduce_flashing"
+                    },
+                    "grid": {
+                      "row": 4,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
                     "name": "crosshair_label",
                     "properties": {
                       "text": "Crosshair"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 5,
                       "sticky": [
                         "w"
                       ],
@@ -2221,7 +2267,7 @@
                       "variable": "crosshair"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 5,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2239,7 +2285,7 @@
                       "text": "HUD opacity"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 6,
                       "sticky": [
                         "w"
                       ],
@@ -2266,7 +2312,7 @@
                       "variable": "hud_opacity"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 6,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2284,7 +2330,7 @@
                       "text": "Performance"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 7,
                       "sticky": [
                         "w"
                       ],
@@ -2307,7 +2353,7 @@
                       "variable": "performance_overlay"
                     },
                     "grid": {
-                      "row": 6,
+                      "row": 7,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2325,7 +2371,7 @@
                       "text": "In the background"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 8,
                       "sticky": [
                         "w"
                       ],
@@ -2347,7 +2393,7 @@
                       "variable": "pause_when_unfocused"
                     },
                     "grid": {
-                      "row": 7,
+                      "row": 8,
                       "column": 1,
                       "sticky": [
                         "w"

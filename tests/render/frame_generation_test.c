@@ -327,6 +327,24 @@ TB_TEST(frame_generation, it_rests_without_temporal_anti_aliasing)
     close_screen(&opened);
 }
 
+/* Frames made between those that hold a flash back would show it. */
+TB_TEST(frame_generation, it_rests_while_flashing_is_reduced)
+{
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    screen opened = {0};
+
+    open_screen(&opened, 1);
+    quality.reduce_flashing = true;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_2X);
+    draw(opened.renderer, SETTLED);
+    const tb_renderer_generation_status status = status_of(opened.renderer);
+    TB_TEST_REQUIRE(status.resting != NULL);
+    TB_TEST_EXPECT(tb_str_find(status.resting, 0, TB_STR_END, "flashing") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_INT(maker.recorded, ==, 0);
+    close_screen(&opened);
+}
+
 /* Each frame is handed over whole, by its number, the first of a camera's cut
  * as one that nothing comes before. */
 TB_TEST(frame_generation, a_generator_is_told_of_every_frame)

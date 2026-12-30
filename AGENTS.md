@@ -1249,6 +1249,7 @@ Tests and agents may run on the author's real devices.
 | Resting | Of a frame generator: kept and making nothing, as in a pause or while the window changes |
 | Interface opacity | How far the canvas covers each pixel of a frame, from 0 to 1, by which a frame generator keeps text and menus still |
 | High dynamic range | Of a frame shown: with highlights brighter than the white of the interface, on a display that can |
+| Flash (of a picture) | A rise and a fall of a tenth of white's luminance or more, or a change to a saturated red and back, as WCAG counts them |
 | Paper white | The brightness, in nits, that the interface's white is shown at in high dynamic range |
 | Starved | Of a GPU: having nothing to do as a frame's work arrives |
 | Transmission | How much of the light a surface does not reflect goes through its material, bent, blurred and tinted: glass, water |

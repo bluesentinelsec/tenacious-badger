@@ -1613,6 +1613,30 @@ It is a matrix in linear light, in the same last pass as the [brightness](#brigh
 costs nothing where it is off. It helps with colors that carry a meaning; a game that says
 the same with a shape or a word too serves more players.
 
+## Flashing
+
+`tb_renderer_quality::reduce_flashing`, which `accessibility.reduce_flashing` sets, holds back
+what flashes, for a player whom that harms. A flash is what
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/#three-flashes-or-below-threshold) calls one: the
+picture rises and falls by a tenth of white's luminance or more, or turns to a saturated red
+and back. The guideline allows three in any second, and this at most two.
+
+- **Each part of the picture is judged by itself**, in a grid of 16 by 9 cells, each about a
+  quarter of the area the guideline lets flash as it likes.
+- **A cell has one flash to spend, and gets another in a second.** A cut, a door that opens
+  and a single explosion are shown as they are drawn; a strobe is shown once a second.
+- **What is held back stays near the last frame shown.** A cell goes only so much of the way
+  to the frame drawn that it rises by less than a tenth. What stands still beside a strobe is
+  not changed, and what moves there may trail until the cell has its flash again, a second at
+  most.
+- It is made after the [brightness](#brightness) and the [color vision](#color-vision), of
+  what is shown, the interface with the scene. A [frame generator](#frame-generation) rests
+  while it is on.
+
+It costs two small passes and one of the output's size, and nothing where it is off. It is a
+help and not a certificate: a flash that covers a part of a cell counts for that part, and a
+game is still tested by its makers.
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -1633,6 +1657,7 @@ settings:
 | `graphics.water_quality` | reflections of the screen in what is [seen through](#what-is-seen-through), by the places a ray looks: none, 12, 24, 48; none where `graphics.reflection_quality` is `low` |
 | `display.brightness` | [the brightness](#brightness) of all that is shown |
 | `accessibility.color_blind_mode`, `accessibility.color_blind_strength` | [the correction of colors](#color-vision) of all that is shown |
+| `accessibility.reduce_flashing` | [the limit on flashing](#flashing) of all that is shown |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |

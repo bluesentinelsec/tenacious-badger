@@ -189,8 +189,9 @@ TB_TEST(renderer_quality, textures_particles_water_and_brightness_are_their_sett
     tb_settings_destroy(settings);
 }
 
-/* The color vision and its strength are the player's, in the order the setting lists them. */
-TB_TEST(renderer_quality, the_color_vision_is_the_settings)
+/* The color vision, in the order the setting lists them, its strength and the limit on
+ * flashing are the player's. */
+TB_TEST(renderer_quality, what_a_player_sees_is_the_settings)
 {
     tb_settings *const settings = tb_settings_create();
     tb_engine_settings engine = TB_ZERO;
@@ -207,6 +208,11 @@ TB_TEST(renderer_quality, the_color_vision_is_the_settings)
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_UINT(quality.color_vision, ==, TB_COLOR_VISION_TRITANOPIA);
     TB_TEST_EXPECT_FLOAT(quality.color_vision_strength, ==, 0.25f);
+    TB_TEST_EXPECT(!quality.reduce_flashing);
+    TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.accessibility.reduce_flashing, true), ==,
+                         TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT(quality.reduce_flashing);
     tb_settings_destroy(settings);
 }
 

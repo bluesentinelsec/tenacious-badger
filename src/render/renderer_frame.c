@@ -1212,6 +1212,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
     tb_canvas_recording canvas = TB_ZERO;
     tb_generation_recording generation = {0};
     tb_finish_recording finish = {0};
+    tb_flashing_recording flashing = {0};
     tb_render_graph_texture chain = {0};
     tb_render_graph_texture image = {0};
     tb_render_graph_texture scene = {0};
@@ -1232,6 +1233,7 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
                                        TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT, "back buffer");
     image = chain;
     renderer->finishing = renderer->hdr.on || tb_renderer_brightens(renderer);
+    const bool limited = tb_renderer_limits_flashing(renderer) && renderer->finishing;
     if (renderer->finishing)
     {
         /* Made for the color its first pass clears it to, which D3D12 asks for. */
@@ -1270,7 +1272,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
                               renderer->height);
     if (renderer->finishing)
     {
-        tb_renderer_finish_record(renderer, &finish, image, chain);
+        const tb_render_graph_texture shown =
+            limited ? tb_renderer_flashing_record(renderer, &flashing, image) : image;
+        tb_renderer_finish_record(renderer, &finish, shown, limited, chain);
     }
     if (generating)
     {

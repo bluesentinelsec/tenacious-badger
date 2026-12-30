@@ -453,6 +453,7 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     tb_renderer_latency_stop(renderer);
     tb_renderer_hdr_stop(renderer);
     tb_renderer_brightness_stop(renderer);
+    tb_renderer_flashing_stop(renderer);
     /* Flip-model swap chains require exclusive ownership of their window.
      * Keep the old device, scene and graph alive until its successor attaches. */
     tb_rhi_swap_chain_destroy(renderer->chain);
@@ -576,6 +577,7 @@ tb_rhi_result tb_renderer_recover_device(tb_renderer *renderer, tb_rhi_error *er
     renderer->skinned_state[1] = TB_RHI_STATE_COMMON;
     tb_renderer_sky_light_forget(renderer, true);
     tb_renderer_exposure_forget(renderer, true);
+    tb_renderer_flashing_forget(renderer);
     tb_renderer_fog_forget(renderer, true);
     tb_renderer_light_shadows_forget(renderer, true);
     tb_renderer_motion_forget(renderer);
@@ -803,6 +805,7 @@ void tb_renderer_destroy(tb_renderer *renderer)
         tb_rhi_buffer_destroy(renderer->device, renderer->capture);
         tb_renderer_hdr_stop(renderer);
         tb_renderer_brightness_stop(renderer);
+        tb_renderer_flashing_stop(renderer);
         tb_renderer_output_pipelines_destroy(renderer, &renderer->output);
         tb_rhi_pipeline_destroy(renderer->device, renderer->mesh_pipeline);
         tb_rhi_pipeline_destroy(renderer->device, renderer->line_pipeline);

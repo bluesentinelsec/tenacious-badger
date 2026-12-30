@@ -210,28 +210,30 @@ static void tb_hdr_execute(const tb_render_graph_pass_context *pass)
                                        tb_render_graph_rhi_texture(pass->graph, recording->source)),
         .white = renderer->hdr.white,
         .peak = renderer->hdr.peak,
-        .power = tb_renderer_brightness_power(renderer)};
+        .power = 1.0f};
 
-    tb_color_vision_correction(renderer->quality.color_vision,
-                               renderer->quality.color_vision_strength, &constants.correction);
+    if (!recording->changed)
+    {
+        constants.power = tb_renderer_brightness_power(renderer);
+        tb_color_vision_correction(renderer->quality.color_vision,
+                                   renderer->quality.color_vision_strength, &constants.correction);
+    }
     tb_rhi_cmd_pipeline(pass->list, renderer->hdr.encode_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
 }
 
-void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recording,
-                            tb_render_graph_texture source, tb_render_graph_texture output)
+void tb_renderer_hdr_record(tb_finish_recording *recording, tb_render_graph_texture output)
 {
     tb_render_graph_pass pass = {
         .name = "hdr output", .execute = tb_hdr_execute, .context = recording};
 
-    *recording = TB_LITERAL(tb_finish_recording){.renderer = renderer, .source = source};
-    pass.accesses[0] =
-        TB_LITERAL(tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
+    pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = recording->source,
+                                                          .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
     pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
-    tb_render_graph_add_pass(renderer->graph, &pass);
+    tb_render_graph_add_pass(recording->renderer->graph, &pass);
 }
 
 /* ---------------------------------------------------------------------------
