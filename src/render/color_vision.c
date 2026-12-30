@@ -43,7 +43,7 @@ bool tb_renderer_corrects_colors(const tb_renderer *renderer)
 void tb_color_vision_correction(tb_color_vision vision, float strength,
                                 tb_color_correction *correction)
 {
-    *correction = TB_LITERAL(tb_color_correction){0};
+    *correction = TB_LITERAL(tb_color_correction) TB_ZERO;
     for (size_t row = 0; row < 3; row++)
     {
         for (size_t column = 0; column < 3; column++)

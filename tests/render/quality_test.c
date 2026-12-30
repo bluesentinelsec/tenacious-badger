@@ -200,7 +200,8 @@ TB_TEST(renderer_quality, the_color_vision_is_the_settings)
     tb_renderer_quality_from_settings(&engine, &quality);
     TB_TEST_EXPECT_UINT(quality.color_vision, ==, TB_COLOR_VISION_FULL);
     TB_TEST_EXPECT_FLOAT(quality.color_vision_strength, ==, 1.0f);
-    TB_TEST_REQUIRE_UINT(tb_setting_set_text(engine.accessibility.color_blind_mode, "tritanopia"),
+    TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME,
+                                         "accessibility.color_blind_mode", "tritanopia", NULL),
                          ==, TB_SETTING_OK);
     TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.accessibility.color_blind_strength, 0.25), ==,
                          TB_SETTING_OK);
