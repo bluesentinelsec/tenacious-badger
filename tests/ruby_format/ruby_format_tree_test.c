@@ -2,7 +2,7 @@
  * project formatted and checked as gofmt -l and -w do, and the unified
  * diffs gofmt -d prints. Each case builds its project in a temporary
  * directory, and removes it. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/array.h"
 #include "badger/file.h"

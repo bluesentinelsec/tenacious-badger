@@ -1,19 +1,20 @@
 # Testing
 
-Tenacious Badger tests itself with an in-house C17 framework, `tb_test`, in
-`tests/framework/`. It has no dependencies, registers test cases without manual
+Tenacious Badger tests itself with a C17 framework of its own, `badger/test.h`, in
+`tests/framework/`, which its SDK carries for the tests of any project
+([consuming](consuming.md#testing-your-program)). It has no dependencies, registers test cases without manual
 lists, fails fast on request, and exposes every case to CTest so that IDE test
 explorers can list, run, debug, and jump to individual cases.
 
 The API reference is the documented header
-[`tests/framework/include/tb_test.h`](../tests/framework/include/tb_test.h).
+[`tests/framework/include/badger/test.h`](../tests/framework/include/badger/test.h).
 
 ## Writing a test
 
 ```c
 #include "badger/core.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(core_sum, adds_small_numbers)
 {

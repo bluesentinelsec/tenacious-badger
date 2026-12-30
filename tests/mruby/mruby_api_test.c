@@ -3,7 +3,7 @@
  * variable and constant functions, and a state that runs out of memory while
  * it opens. mruby's own suites test the language through Ruby; these cases
  * hold the C entry points that embedders call to the same account. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/memory.h"
 #include "badger/platform.h"

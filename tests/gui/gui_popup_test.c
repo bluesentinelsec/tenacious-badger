@@ -3,8 +3,8 @@
  * parents; closed by a press outside them, by Escape, by hand, and when
  * hidden or destroyed; keys given to the one in front; and tooltips shown
  * after the mouse rests. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/ui.h"
 

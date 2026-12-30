@@ -6,7 +6,7 @@
 #include "render/renderer_internal.h"
 #include "rhi/rhi_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* What is no use compressed, or cannot be, is left plain. */
 TB_TEST(compressed_textures, only_what_blocks_suit_is_made_of_them)

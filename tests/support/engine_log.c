@@ -1,6 +1,6 @@
 #include "engine_test.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 tb_log *tb_engine_test_log(const char *name, tb_log_handler_write *write, void *context)
 {

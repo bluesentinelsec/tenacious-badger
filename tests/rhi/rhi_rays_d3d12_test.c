@@ -4,7 +4,7 @@
 #include "engine_test.h"
 #include "ray_tracer.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 extern const tb_test_file tb_rhi_shader_files[];

@@ -2,7 +2,7 @@
  * order, what could be made again ended by a new action, groups as one
  * step, the actions of a gesture merged, a saved mark that follows the
  * user back and forth, a limit, and every action released once. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/history.h"
 #include "badger/memory.h"

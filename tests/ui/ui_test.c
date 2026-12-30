@@ -6,7 +6,7 @@
 #include "badger/font_catalog.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "ui_fixture.h"
 
 #include <math.h>

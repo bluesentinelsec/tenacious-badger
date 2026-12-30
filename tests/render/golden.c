@@ -6,7 +6,7 @@
 #include "badger/memory.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include <math.h>

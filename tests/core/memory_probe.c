@@ -6,7 +6,7 @@
 #include "badger/memory.h"
 
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* An allocator with nothing left to give. */
 static void *refuse_malloc_request(size_t size)

@@ -1,6 +1,6 @@
 /* Sprite sheets must still address the right pixels after sorting and trimming. */
 #include "badger/sprite.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(media_sprite_atlas, trim_extrudes_the_converted_edges_and_preserves_the_pivot)
 {

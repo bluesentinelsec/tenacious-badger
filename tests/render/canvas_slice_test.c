@@ -4,7 +4,7 @@
  * art's borders are a whole number of pixels a texel. */
 #include "badger/canvas.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

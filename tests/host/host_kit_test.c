@@ -14,7 +14,7 @@
 #include "badger/settings.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* A pipeline the null backend accepts: HLSL with both entry points. */
 static const char kit_test_hlsl[] = "float4 MainVS(float3 position : POSITION) : SV_Position\n"

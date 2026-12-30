@@ -3,10 +3,10 @@
 #include "badger/hash.h"
 #include "badger/material.h"
 #include "badger/shader_library.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/window.h"
 #include "render/renderer_internal.h"
-#include "tb_test.h"
 
 static tb_rhi_result reject_upload(tb_renderer_upload_target target, tb_renderer_source *source,
                                    tb_rhi_error *error)

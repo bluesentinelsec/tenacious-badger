@@ -29,7 +29,7 @@
 #include "badger/vfs.h"
 #include "badger/wav.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define MILLISECOND UINT64_C(1000000)
 #define SECOND UINT64_C(1000000000)

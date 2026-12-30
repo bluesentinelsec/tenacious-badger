@@ -4,7 +4,7 @@
  * they belong, an unfinished entry goes on to a new line, Tab completes
  * Ruby's names, commands answer, and the history outlives the REPL in its
  * file. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/file.h"
 #include "badger/fmt.h"

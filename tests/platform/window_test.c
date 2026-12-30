@@ -11,7 +11,7 @@
 #include "badger/thread.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* How long the cases wait for the system to answer: a compositor or an X
  * server answers asynchronously. */

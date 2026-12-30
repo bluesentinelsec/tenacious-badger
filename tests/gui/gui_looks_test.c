@@ -2,8 +2,8 @@
  * each appearance, its palette's colors changed and its fonts kept, a
  * look of a game's own, the look the engine's settings name, and the
  * engine's looks reached with no GUI. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/engine_settings.h"
 #include "badger/settings.h"

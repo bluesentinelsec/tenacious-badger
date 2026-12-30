@@ -4,7 +4,7 @@
  * fed events. Ten thousand entries are no widget each, in a list or in a
  * grid; names are edited in place and entries dragged onto folders. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "file_browser_ui.h"
 

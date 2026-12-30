@@ -5,7 +5,7 @@
  * renderer: a camera is a value, and its views and points are arithmetic. */
 #include "badger/camera2d.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <string.h>

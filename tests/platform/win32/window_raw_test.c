@@ -4,7 +4,7 @@
  * reports are given to the window's handling directly. */
 #include "platform/win32/window_input.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 typedef struct fixture
 {

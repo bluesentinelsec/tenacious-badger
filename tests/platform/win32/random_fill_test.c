@@ -2,7 +2,7 @@
  * short chunk are visible independently of what the system RNG returns. */
 #include "platform/win32/random_fill.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

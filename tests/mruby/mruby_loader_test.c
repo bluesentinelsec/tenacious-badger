@@ -7,7 +7,7 @@
  * its code never puts a 32-bit integer or a null symbol in an irep, so the
  * tests also assemble small images of their own that have them, in the
  * format core/dump.c writes. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/memory.h"
 #include "badger/str.h"

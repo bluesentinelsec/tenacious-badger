@@ -3,7 +3,7 @@
 #include "badger/picture.h"
 #include "render/renderer_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define NEAR 1e-4f
 

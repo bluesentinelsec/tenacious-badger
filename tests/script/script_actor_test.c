@@ -2,7 +2,7 @@
  * properties as types, instances take their values from a scene's checked
  * script component, the engine calls their hooks, and signals reach Ruby's
  * handlers and C's alike. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

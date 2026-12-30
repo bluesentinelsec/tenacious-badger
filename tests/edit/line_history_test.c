@@ -5,7 +5,7 @@
 #include "badger/line_history.h"
 #include "badger/text_builder.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 static tb_line_history *make(size_t capacity)

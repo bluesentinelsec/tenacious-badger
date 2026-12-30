@@ -6,7 +6,7 @@
 
 #include "badger/memory.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(platform_win32_clipboard, text_ends_at_its_first_nul)
 {

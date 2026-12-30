@@ -35,7 +35,7 @@ void tb_test_misuse(const char *format, ...)
 
     va_start(arguments, format);
     (void)fflush(stdout);
-    fputs("tb_test: ", stderr);
+    fputs("badger_test: ", stderr);
     (void)vfprintf(stderr, format, arguments);
     fputc('\n', stderr);
     va_end(arguments);

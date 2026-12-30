@@ -4,7 +4,7 @@
  * are no widget each; they sort, filter, edit in place with validation,
  * and go to a file and back. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "data_browser_ui.h"
 

@@ -11,7 +11,7 @@
 #include "badger/window.h"
 
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Frames after which a generator rests no more. */
 #define SETTLED 12

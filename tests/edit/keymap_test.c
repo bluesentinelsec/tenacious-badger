@@ -5,7 +5,7 @@
 #include "badger/keymap.h"
 #include "badger/text_builder.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 /* What the test actions did, a letter for each call. */

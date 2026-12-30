@@ -1,7 +1,7 @@
 /* badger/doc.h: what the index finds in Ruby, with each doc comment; how a
  * query finds an entry, as go doc's forms do; and what a project looks like
  * rendered for a terminal and as JSON. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/doc.h"
 #include "badger/file.h"

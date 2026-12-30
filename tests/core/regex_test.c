@@ -12,9 +12,9 @@
 #include "badger/assert.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/text_builder.h"
 #include "badger/utf8.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <string.h>

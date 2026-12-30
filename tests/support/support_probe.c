@@ -3,8 +3,8 @@
  * they are not registered with CTest directly. */
 #include "badger/memory.h"
 
+#include "badger/test.h"
 #include "engine_test.h"
-#include "tb_test.h"
 
 TB_TEST(support_probe, leaked_block_fails_the_case)
 {

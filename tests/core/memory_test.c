@@ -6,9 +6,9 @@
 #include "badger/memory.h"
 
 #include "badger/fmt.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "engine_test.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 #include <string.h>

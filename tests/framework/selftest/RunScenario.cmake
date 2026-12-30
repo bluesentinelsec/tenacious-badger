@@ -4,7 +4,7 @@ executable (cases that fail on purpose) or the source scanner, then verifies
 the exit status and the report.
 
   cmake -DTB_SCENARIO=<name> -DTB_FIXTURE=<fixture executable>
-        -DTB_FIXTURE_CASES=<fixture CTest case file> -DTB_SCAN_SCRIPT=<TbTestScan.cmake>
+        -DTB_FIXTURE_CASES=<fixture CTest case file> -DTB_SCAN_SCRIPT=<BadgerTestScan.cmake>
         -DTB_WORK_DIRECTORY=<scratch directory> -P RunScenario.cmake
 
 Every `function(scenario_<name>)` below is registered as the CTest test
@@ -523,7 +523,7 @@ function(scenario_scan_registers_cases_with_their_lines)
     set(unix_source "${work_directory}/unix_lines.c")
     set(windows_source "${work_directory}/windows_lines.c")
     file(WRITE "${unix_source}"
-        "#include \"tb_test.h\"\n"
+        "#include \"badger/test.h\"\n"
         "\n"
         "TB_TEST(alpha, first)\n"
         "{\n"

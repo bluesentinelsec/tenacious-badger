@@ -19,13 +19,13 @@ function(tb_test_add_scenarios fixture suffix)
                 "-DTB_SCENARIO=${scenario}"
                 "-DTB_FIXTURE=$<TARGET_FILE:${fixture}>"
                 "-DTB_FIXTURE_CASES=${CMAKE_CURRENT_BINARY_DIR}/${fixture}_cases.cmake"
-                "-DTB_SCAN_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/../cmake/TbTestScan.cmake"
+                "-DTB_SCAN_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BadgerTestScan.cmake"
                 "-DTB_WORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/scenarios${suffix}"
                 -P "${scenario_script}")
     endforeach()
 endfunction()
 
-tb_add_test_executable(tb_test_fixture NO_CTEST
+badger_add_test_executable(tb_test_fixture NO_CTEST
     MAIN fixture/fixture_main.c
     SOURCES fixture/fixture_tests.c)
 tb_configure_target(tb_test_fixture)
@@ -34,7 +34,7 @@ tb_test_add_scenarios(tb_test_fixture "")
 if(TB_SANITIZER STREQUAL "address")
     # The failure paths leave cases with non-local jumps; run them instrumented.
     # They run on one thread, so ThreadSanitizer has nothing to find in them.
-    tb_add_test_executable(tb_test_fixture_sanitized NO_CTEST
+    badger_add_test_executable(tb_test_fixture_sanitized NO_CTEST
         FRAMEWORK tb_test_sanitized
         MAIN fixture/fixture_main.c
         SOURCES fixture/fixture_tests.c)
@@ -48,7 +48,7 @@ if(WIN32)
 else()
     set(crash_native fixture/crash_posix.c)
 endif()
-tb_add_test_executable(tb_test_crash_fixture NO_CTEST
+badger_add_test_executable(tb_test_crash_fixture NO_CTEST
     MAIN fixture/crash_main.c SOURCES fixture/crash_tests.c)
 target_sources(tb_test_crash_fixture PRIVATE ${crash_native})
 tb_configure_target(tb_test_crash_fixture)
@@ -57,7 +57,7 @@ add_test(NAME framework_crash.native_status_and_identity
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/crash_test.py"
         "$<TARGET_FILE:tb_test_crash_fixture>")
 if(TB_SANITIZER STREQUAL "address")
-    tb_add_test_executable(tb_test_crash_fixture_sanitized NO_CTEST
+    badger_add_test_executable(tb_test_crash_fixture_sanitized NO_CTEST
         FRAMEWORK tb_test_sanitized MAIN fixture/crash_main.c SOURCES fixture/crash_tests.c)
     target_sources(tb_test_crash_fixture_sanitized PRIVATE ${crash_native})
     tb_configure_target(tb_test_crash_fixture_sanitized)

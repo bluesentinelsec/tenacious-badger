@@ -3,7 +3,7 @@
 #include "badger/core.h"
 
 #include "badger/assert.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <inttypes.h>
 

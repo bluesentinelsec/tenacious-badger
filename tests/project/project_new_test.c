@@ -13,7 +13,7 @@
 #include "badger/ruby_format.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define TEST_PATH_CAPACITY 4096
 

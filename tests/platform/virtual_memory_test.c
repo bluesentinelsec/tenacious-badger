@@ -1,7 +1,7 @@
 #include "badger/assert.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "badger/virtual_memory.h"
-#include "tb_test.h"
 #include <stdint.h>
 #include <string.h>
 

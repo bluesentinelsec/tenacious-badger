@@ -3,8 +3,8 @@
  * color picker and its button, and the inspector: rows built from a table
  * of fields, an object read and written through them, edits kept in a
  * history, and a widget's own properties shown the same way. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/history.h"
 #include "badger/memory.h"

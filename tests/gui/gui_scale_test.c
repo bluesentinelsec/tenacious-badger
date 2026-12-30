@@ -7,8 +7,8 @@
 #include "badger/font_layout.h"
 #include "badger/viewport.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <math.h>
 

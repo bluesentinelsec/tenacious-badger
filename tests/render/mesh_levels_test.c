@@ -10,7 +10,7 @@
 #include "badger/window.h"
 #include "render/renderer_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <string.h>

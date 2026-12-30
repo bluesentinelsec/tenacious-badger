@@ -6,8 +6,8 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 
+#include "badger/test.h"
 #include "counting_allocator.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 

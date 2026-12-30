@@ -7,8 +7,8 @@
 #include "badger/memory.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "golden.h"
-#include "tb_test.h"
 
 #include <math.h>
 #include <stdlib.h>

@@ -5,7 +5,7 @@
 #include "badger/platform.h"
 #include "badger/process.h"
 #include "badger/stream.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Every way the engine writes to the two streams, interleaved, so that the
  * file shows they arrive in the order they were written. */

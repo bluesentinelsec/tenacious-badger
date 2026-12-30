@@ -35,7 +35,7 @@ if /I "%TB_INSTALL_DEBUG%"=="ON" set "TB_FLAG=ON"
 if "%TB_INSTALL_PREFIX%"=="" set "TB_INSTALL_PREFIX=%LOCALAPPDATA%\badger"
 cmake --preset %TB_PRESET% -DTB_INSTALL_DEBUG=%TB_FLAG%
 if errorlevel 1 exit /b %errorlevel%
-cmake --build --preset %TB_PRESET% --target badger --target badger_static --target badger-pack --target badger_studio
+cmake --build --preset %TB_PRESET% --target badger --target badger_static --target badger_test --target badger-pack --target badger_studio
 if errorlevel 1 exit /b %errorlevel%
 cmake --install build\%TB_PRESET% --config %TB_CONFIG% --prefix "%TB_INSTALL_PREFIX%"
 if errorlevel 1 exit /b %errorlevel%

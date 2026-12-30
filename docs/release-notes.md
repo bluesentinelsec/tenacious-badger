@@ -1798,3 +1798,8 @@ that a capture is the same on a fast machine and on a slow one. An automatic exp
 `tb_renderer_set_frame_seconds()`, as motion blur does.
 
 `graphics.anti_aliasing` no longer has `fxaa`, which did nothing: it is `off` or `taa`.
+
+The SDK carries the unit test framework this project tests itself with, for a project's own
+tests: `badger/test.h`, the library `TenaciousBadger::badger_test`, and
+`badger_add_test_executable()`, which finds a project's cases and gives them to CTest
+([testing your program](consuming.md#testing-your-program)).

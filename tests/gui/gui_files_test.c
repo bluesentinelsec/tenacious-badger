@@ -2,8 +2,8 @@
  * the test's own, read a part an update, filtered, sorted, gone into and
  * out of, renamed in and added to; and dialogs that open, save and choose a
  * folder, answered by their button, the keyboard, and Cancel. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/file.h"
 #include "badger/fmt.h"

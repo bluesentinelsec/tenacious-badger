@@ -14,7 +14,7 @@
  *
  * TB_RUBY_STYLE_ROOT is the source tree, and TB_RUBY_STYLE_BUILD the build
  * tree, which is left out when it is inside the source tree. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/array.h"
 #include "badger/file.h"

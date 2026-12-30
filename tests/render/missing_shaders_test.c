@@ -8,7 +8,7 @@
 #include "badger/rhi.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static bool mentions(const char *sentence, const char *words)
 {

@@ -2,7 +2,7 @@
  * mapping of every format's samples to floats and back, reading and
  * writing frames, loops, and the allocator every sound uses. */
 #include "badger/sound.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <float.h>

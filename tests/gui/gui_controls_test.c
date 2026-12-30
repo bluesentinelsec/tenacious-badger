@@ -2,8 +2,8 @@
  * frames, switches, segmented controls, surfaces, and the bars: what they
  * measure, how the mouse and the keys use them, their variables, and what
  * they draw. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/renderer.h"
 

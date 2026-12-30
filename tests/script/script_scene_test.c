@@ -2,7 +2,7 @@
  * instances of their classes, made from their checked properties, driven by
  * the scene's lifecycle, and what fails is logged with the actor it was for
  * while the scene goes on. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

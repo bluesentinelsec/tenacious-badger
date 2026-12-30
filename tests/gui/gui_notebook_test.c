@@ -2,8 +2,8 @@
  * pages shown one at a time, and pages destroyed; panes sharing their
  * window's space by their weights, sashes dragged and placed, and least
  * sizes kept. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 typedef struct book_case
 {

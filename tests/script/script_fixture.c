@@ -1,7 +1,7 @@
 /* A VFS over the embedded files of tests/data/script (script_fixture.h). */
 #include "script_fixture.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include "badger/memory.h"

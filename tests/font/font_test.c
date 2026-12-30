@@ -7,8 +7,8 @@
 #include "badger/font.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "font_builder.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <stdbool.h>

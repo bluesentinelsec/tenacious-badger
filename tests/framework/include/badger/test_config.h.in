@@ -1,4 +1,4 @@
-/** @file tb_test_config.h
+/** @file test_config.h
  * @brief Build-selected compiler support for the test framework.
  */
 #ifndef TB_TEST_CONFIG_H

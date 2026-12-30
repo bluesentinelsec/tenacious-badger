@@ -157,6 +157,33 @@ while a program is built, and is not shipped with one. Images that are
 compressed already are kept as they are; the rest is compressed. The same
 files make the same package on every machine. A program can carry 2 GiB.
 
+## Testing your program
+
+The SDK carries the framework this project tests itself with: `badger/test.h`, in a
+library of its own that no program you ship links.
+
+```c
+#include "badger/test.h"
+#include "player.h"
+
+TB_TEST(player, loses_health_when_hit)
+{
+    player hero = {.health = 3};
+    player_hit(&hero);
+    TB_TEST_EXPECT_INT(hero.health, ==, 2);
+}
+```
+
+```cmake
+enable_testing()
+badger_add_test_executable(my_game_tests SOURCES player_test.c
+    LIBRARIES my_game_code TenaciousBadger::badger_static)
+```
+
+Every `TB_TEST()` in `SOURCES` is found when the target builds and is a test of CTest's,
+so nothing is listed twice. [Testing](testing.md) says what a test can check, and how to
+run a few of them.
+
 ## What a static program holds
 
 `badger_static` is an archive with one object for each source file of the

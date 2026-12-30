@@ -4,7 +4,7 @@
 #include "badger/assert.h"
 #include "badger/rhi_rays.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 typedef struct rays
 {

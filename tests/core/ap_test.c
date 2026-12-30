@@ -13,7 +13,7 @@
 #include "badger/assert.h"
 #include "badger/fmt.h"
 #include "badger/str.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 #include "xp_answers.h"
 

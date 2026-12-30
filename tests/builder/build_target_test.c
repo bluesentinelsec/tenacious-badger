@@ -2,7 +2,7 @@
  * thread-safe: threads that ask for it first, at the same moment, each see
  * the whole name, and the same one. ThreadSanitizer is what sees a race in
  * how it is made; without it, the case checks what every thread read. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/build.h"
 #include "badger/fmt.h"

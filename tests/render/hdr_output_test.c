@@ -11,7 +11,7 @@
 #include "render/renderer_internal.h"
 #include "rhi/rhi_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The null backend's display. */
 #define DISPLAY_WHITE 200.0

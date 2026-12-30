@@ -5,7 +5,7 @@
 #include "process_run.h"
 
 #include "badger/process.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <shellapi.h>
 #include <stdlib.h>

@@ -2,7 +2,7 @@
  * the caret and the selection, words, the clipboard, and its capacity. */
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "ui_fixture.h"
 
 #include <string.h>

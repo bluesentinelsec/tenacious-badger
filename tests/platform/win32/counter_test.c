@@ -4,7 +4,7 @@
  * frequency, overflows half an hour after the system starts. */
 #include "counter.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <inttypes.h>
 

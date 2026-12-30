@@ -1,8 +1,8 @@
 #include "badger/assert.h"
 #include "badger/platform.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "core/arena_internal.h"
-#include "tb_test.h"
 #include <string.h>
 
 static size_t commit_calls = {0};

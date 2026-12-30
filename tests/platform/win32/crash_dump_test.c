@@ -4,7 +4,7 @@
  * makes (tests/ExpectCrashReport.cmake). */
 #include "badger/crash.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX

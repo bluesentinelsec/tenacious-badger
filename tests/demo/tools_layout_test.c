@@ -5,7 +5,7 @@
  * leave, and everything a user works has a name for a screen reader. None
  * of them was written for a size: the grid does it. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "data_browser_ui.h"
 #include "file_browser_ui.h"

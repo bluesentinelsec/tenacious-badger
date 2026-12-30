@@ -6,7 +6,7 @@
 
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(core_license, known_identifiers_and_expressions_are_accepted)
 {

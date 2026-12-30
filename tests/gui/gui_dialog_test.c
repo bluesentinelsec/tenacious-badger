@@ -5,8 +5,8 @@
 #include "badger/canvas.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 typedef struct answer
 {

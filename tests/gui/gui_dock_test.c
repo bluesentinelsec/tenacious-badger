@@ -4,8 +4,8 @@
  * docked again; sashes dragged; panels closed and shown where they were;
  * the tabs walked by the keys; and a dock at rest, which allocates nothing.
  * Workspace files are in gui_dock_file_test.c. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/memory.h"
 #include "badger/stream.h"

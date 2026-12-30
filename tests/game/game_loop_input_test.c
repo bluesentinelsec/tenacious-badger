@@ -15,7 +15,7 @@
 #include "badger/settings.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define MILLISECOND UINT64_C(1000000)
 

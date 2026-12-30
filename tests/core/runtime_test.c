@@ -10,7 +10,7 @@
 #include "badger/str.h"
 #include "badger/version.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdint.h>
 

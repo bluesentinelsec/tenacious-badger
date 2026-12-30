@@ -9,8 +9,8 @@
 #include "badger/project.h"
 #include "badger/settings.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
-#include "tb_test.h"
 
 #include <string.h>
 

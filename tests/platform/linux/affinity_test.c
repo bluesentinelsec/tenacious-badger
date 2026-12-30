@@ -8,7 +8,7 @@
 
 #include "badger/system.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <sched.h>
 #include <stddef.h>

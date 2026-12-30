@@ -4,7 +4,7 @@
 #define _DARWIN_C_SOURCE
 #include "badger/library.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <sys/types.h>
 #include <unistd.h>

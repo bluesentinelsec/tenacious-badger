@@ -4,8 +4,8 @@
 
 #include "badger/str.h"
 
+#include "badger/test.h"
 #include "rhi/software/soft_internal.h"
-#include "tb_test.h"
 
 #include <math.h>
 

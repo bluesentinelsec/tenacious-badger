@@ -3,8 +3,8 @@
  * minimum sizes, pads, uniform groups, spans, sticky edges, padding,
  * shrinking, edges on whole pixels at any scale, and layout only when
  * something changed. Boxes of chosen sizes stand for widgets. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <math.h>
 

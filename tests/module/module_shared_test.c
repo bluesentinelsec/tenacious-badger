@@ -14,7 +14,7 @@
 #include "badger/path.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #ifndef TB_MODULE_FIXTURE_FILE
 #error "The build names the fixture module's file in TB_MODULE_FIXTURE_FILE"

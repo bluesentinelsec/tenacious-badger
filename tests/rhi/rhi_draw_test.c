@@ -6,7 +6,7 @@
  * file; the software renderer's cases, whose shaders are C, are in tests/rhi/software. */
 #include "rhi_rig.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

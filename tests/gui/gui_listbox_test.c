@@ -2,8 +2,8 @@
  * mouse and the keyboard in each selection mode, with its command called;
  * scrolled by the wheel, its bar, and to show an item; and a list of many
  * thousands drawing only the rows that can be seen. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/str.h"
 #include "badger/ui.h"

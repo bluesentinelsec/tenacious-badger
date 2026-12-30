@@ -13,7 +13,7 @@
 #include "badger/fs.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <errno.h>
 #include <fcntl.h>

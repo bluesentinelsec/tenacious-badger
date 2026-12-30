@@ -5,8 +5,8 @@
 #include "badger/assert.h"
 #include "badger/process.h"
 
+#include "badger/test.h"
 #include "fs.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 

@@ -11,7 +11,7 @@
 #include "badger/file.h"
 #include "badger/fs.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <string.h>

@@ -4,8 +4,8 @@
  * filtered; rows activated; a cell edited in place, taken or refused by its
  * source; scrolling both ways; and the model, rows of text the engine holds
  * whose tables follow it. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

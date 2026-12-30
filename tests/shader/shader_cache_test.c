@@ -8,8 +8,8 @@
 #include "badger/shader.h"
 #include "badger/shader_cache.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 #include <string.h>

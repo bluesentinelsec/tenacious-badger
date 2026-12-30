@@ -8,7 +8,7 @@
 #include "badger/json.h"
 #include "badger/str.h"
 #include "badger/stream.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include <string.h>

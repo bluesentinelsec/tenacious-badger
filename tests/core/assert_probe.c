@@ -5,7 +5,7 @@
 #include "badger/assert.h"
 
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(assert_probe, failed_macro_reports_and_aborts)
 {

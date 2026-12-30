@@ -2,8 +2,8 @@
  * keys and the mouse, the clipboard, a placeholder, passwords, a length
  * limit, validation, read-only text, variables kept in step both ways, and
  * several lines wrapped, moved through, and scrolled. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 static tb_text text_of(tb_widget widget)
 {

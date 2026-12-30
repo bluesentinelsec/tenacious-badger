@@ -27,12 +27,12 @@
 #include "badger/path.h"
 #include "badger/regex.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/text.h"
 #include "badger/text_builder.h"
 #include "badger/thread.h"
 #include "badger/utf8.h"
 #include "badger/xp.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <stddef.h>

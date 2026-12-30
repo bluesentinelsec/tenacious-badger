@@ -1,7 +1,7 @@
 /* Cases that fail, skip, trap, and crash on purpose. RunScenario.cmake runs this
  * executable and checks its exit status and report, which is how the framework's
  * failure paths are tested. It is never registered with CTest directly. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <inttypes.h>
 #include <stdio.h>

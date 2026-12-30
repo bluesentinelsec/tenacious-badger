@@ -2,8 +2,8 @@
  * definition, so a hand edit or a stale generator is caught: table 0 is the
  * byte-at-a-time table of the polynomial, and table k advances an entry of
  * table k - 1 past one more zero byte. */
+#include "badger/test.h"
 #include "codec/crc32_table.h"
-#include "tb_test.h"
 
 static uint32_t crc_of_byte(uint32_t value)
 {

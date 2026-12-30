@@ -1,6 +1,6 @@
 #include "badger/str.h"
+#include "badger/test.h"
 #include "core/fs_internal.h"
-#include "tb_test.h"
 #include <string.h>
 
 static size_t failure_stage = {0};

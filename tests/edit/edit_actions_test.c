@@ -7,7 +7,7 @@
 #include "badger/text_builder.h"
 #include "badger/utf8.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <string.h>

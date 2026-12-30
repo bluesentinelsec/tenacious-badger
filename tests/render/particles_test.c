@@ -2,7 +2,7 @@
  * they move, change and die, and that the same seed and updates give the same. */
 #include "badger/particles.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <string.h>

@@ -8,8 +8,8 @@
  * the suites use every form of the language, and their passing when
  * rewritten is the evidence, beyond the formatter's own comparison of
  * programs, that its rewrites keep what a program does. */
+#include "badger/test.h"
 #include "mruby_suite.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include "badger/assert.h"

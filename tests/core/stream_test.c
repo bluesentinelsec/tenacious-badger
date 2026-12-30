@@ -7,8 +7,8 @@
 #include "badger/process.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <string.h>

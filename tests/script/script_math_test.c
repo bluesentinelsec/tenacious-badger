@@ -1,6 +1,6 @@
 /* Badger::Math (badger/math.h): Ruby calls the engine's vectors and
  * matrices. A length is the C function's. A singular matrix raises. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/script.h"
 #include "badger/str.h"

@@ -2,8 +2,8 @@
 #include "badger/fs.h"
 #include "badger/platform.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 #include <string.h>
 

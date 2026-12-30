@@ -9,8 +9,8 @@
 #include "badger/viewport.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "golden.h"
-#include "tb_test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

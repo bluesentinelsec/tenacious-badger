@@ -2,7 +2,7 @@
  * its tests collected in order and run one by one; its assertions, which
  * fail naming the line of the assertion; and run_main, which runs a tool's
  * main(args) with the console captured, over tests/data/script/tested. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

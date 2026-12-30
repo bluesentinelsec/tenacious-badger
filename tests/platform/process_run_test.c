@@ -6,7 +6,7 @@
  * process's working directory. */
 #include "badger/process.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Long enough that a child that only starts and exits never reaches it. */
 #define TEST_TIMEOUT_GENEROUS 60000u

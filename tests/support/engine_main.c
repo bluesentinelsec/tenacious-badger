@@ -1,7 +1,7 @@
 #include "engine_test.h"
 
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Capacity of the trap message built from a failed assertion. */
 #define TB_ENGINE_TEST_MESSAGE_CAPACITY 512

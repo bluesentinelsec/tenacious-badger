@@ -2,8 +2,8 @@
  * made again; a menu's accelerators read from their text and chosen by
  * their keys through its menu bar; Alt, alone and with a title's mnemonic,
  * opening the menu bar; and the tooltip of the widget the focus rests on. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 #include <stdint.h>

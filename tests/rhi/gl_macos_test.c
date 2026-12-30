@@ -1,6 +1,6 @@
+#include "badger/test.h"
 #include "badger/window.h"
 #include "gl_test.h"
-#include "tb_test.h"
 
 TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
 {

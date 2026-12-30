@@ -5,8 +5,8 @@
 #include "badger/assert.h"
 
 #include "badger/str.h"
+#include "badger/test.h"
 #include "engine_test.h"
-#include "tb_test.h"
 
 TB_STATIC_ASSERT(sizeof(char) == 1, "a static assertion must compile at file scope");
 TB_STATIC_ASSERT(TB_ASSERT_ENABLED == 0 || TB_ASSERT_ENABLED == 1,

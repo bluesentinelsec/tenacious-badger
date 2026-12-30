@@ -14,7 +14,7 @@
 #include "badger/str.h"
 #include "badger/vcs.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdlib.h>
 #include <string.h>

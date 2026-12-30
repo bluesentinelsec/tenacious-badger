@@ -6,9 +6,9 @@
  * header allows, and stays there while the test calls the list. */
 #include "badger/assert.h"
 #include "badger/list.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "core/exclusive.h"
-#include "tb_test.h"
 
 typedef struct list_holder
 {

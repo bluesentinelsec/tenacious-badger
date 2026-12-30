@@ -6,7 +6,7 @@
 #include "badger/renderer.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define FRAMES 150
 #define TOO_LONG_SECONDS 1.0

@@ -4,7 +4,7 @@
  * child that has the pad; closing closes every child. */
 #include "platform/shared/gamepad_mux.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

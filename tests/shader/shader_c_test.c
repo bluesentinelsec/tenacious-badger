@@ -3,8 +3,8 @@
 #include "badger/arena.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/text.h"
-#include "tb_test.h"
 
 static tb_shader_result compile_c(const char *text, const char *entry, tb_shader_stage stage,
                                   tb_arena *arena, tb_shader_compiled *compiled)

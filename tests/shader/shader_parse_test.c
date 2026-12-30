@@ -5,8 +5,8 @@
 #include "badger/arena.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "shader/shader_syntax.h"
-#include "tb_test.h"
 
 #include <string.h>
 

@@ -4,7 +4,7 @@
  * checks what reached standard output and standard error. */
 #include "badger/cli.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdlib.h>
 

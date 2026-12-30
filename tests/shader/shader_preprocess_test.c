@@ -7,8 +7,8 @@
 #include "badger/shader.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
-#include "tb_test.h"
 
 #include <stdbool.h>
 #include <string.h>

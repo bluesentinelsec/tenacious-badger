@@ -11,7 +11,7 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/tar.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include <stdbool.h>

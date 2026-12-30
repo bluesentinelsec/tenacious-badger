@@ -7,7 +7,7 @@
 #include "badger/window.h"
 
 #include "../render/golden.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <stddef.h>

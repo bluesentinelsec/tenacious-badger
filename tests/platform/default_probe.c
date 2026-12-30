@@ -25,7 +25,7 @@
 #include "badger/watch.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static void do_nothing(void *argument)
 {

@@ -1,7 +1,7 @@
 /* Entry point of the fixture executable. Given "--with-hooks" as its first
  * argument it installs case hooks that announce themselves, so that
  * RunScenario.cmake can check when hooks run and what they can do. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdio.h>
 #include <string.h>

@@ -4,7 +4,7 @@
  * saved, and closed with and without its changes; and a preference is
  * changed, seen applied, and found again by the next run. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "text_editor_app.h"
 
 #include "badger/file.h"

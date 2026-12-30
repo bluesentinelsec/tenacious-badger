@@ -3,7 +3,7 @@
  * tb_script_compile() and its data/ beside it, in a package held in memory
  * or written to a file, plain or obfuscated. And what a state that reads
  * bytecode does with it (badger/script.h). */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/file.h"
 #include "badger/fmt.h"

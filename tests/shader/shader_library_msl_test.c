@@ -4,8 +4,8 @@
 #include "badger/shader.h"
 #include "badger/shader_library.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "spirv_check.h"
-#include "tb_test.h"
 
 #ifndef TB_TEST_COOKED_MSL
 #define TB_TEST_COOKED_MSL NULL

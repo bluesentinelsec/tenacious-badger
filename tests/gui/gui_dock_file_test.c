@@ -5,8 +5,8 @@
  * that neither crash nor change the dock; files read through a VFS; the
  * arrangement a dock goes back to; and a workspace kept in a file between
  * runs. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/file.h"
 #include "badger/fmt.h"

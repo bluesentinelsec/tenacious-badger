@@ -6,7 +6,7 @@
 #include "badger/arena.h"
 
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 enum
 {

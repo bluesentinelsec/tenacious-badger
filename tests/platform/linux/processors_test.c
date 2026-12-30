@@ -5,7 +5,7 @@
  * machines no CI host is, and files that are missing or malformed. */
 #include "processors.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stddef.h>
 

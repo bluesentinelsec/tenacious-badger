@@ -5,7 +5,7 @@
 #include "badger/fatal.h"
 
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Not static, so that a platform which names only what a program keeps the
  * names of can name it. */

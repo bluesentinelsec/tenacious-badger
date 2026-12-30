@@ -3,7 +3,7 @@
  * values given back as inspect writes them; errors that name the session and
  * count its lines on; and what a REPL's editor asks without running
  * anything: whether an entry is whole, its tokens, and the names in reach. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

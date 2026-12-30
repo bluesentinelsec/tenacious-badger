@@ -7,7 +7,7 @@
 #include "badger/str.h"
 #include "core/math_kernels.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

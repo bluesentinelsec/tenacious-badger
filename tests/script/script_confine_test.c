@@ -2,7 +2,7 @@
  * across its script roots, and nothing else. Every name that could reach
  * past them, or mean something other than what it says, is refused, through
  * require and require_relative alike; and the limits of a state hold. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

@@ -11,9 +11,9 @@
 #include "badger/memory.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "shader/shader_dxil.h"
 #include "shader/shader_internal.h"
-#include "tb_test.h"
 
 #include <string.h>
 

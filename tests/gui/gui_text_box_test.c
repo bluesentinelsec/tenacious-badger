@@ -4,8 +4,8 @@
  * step, Tab and Enter typed as an editor types them, edits kept as what
  * changed so that a long text keeps as many steps as a short one, and a
  * long text drawn and laid out for what is seen. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

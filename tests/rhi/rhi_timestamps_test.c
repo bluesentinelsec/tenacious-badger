@@ -4,7 +4,7 @@
 #include "badger/platform.h"
 #include "badger/rhi.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 enum
 {

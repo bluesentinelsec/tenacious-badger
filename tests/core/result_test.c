@@ -16,10 +16,10 @@
 #include "badger/stream.h"
 #include "badger/system.h"
 #include "badger/tar.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/virtual_memory.h"
 #include "badger/zip.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 

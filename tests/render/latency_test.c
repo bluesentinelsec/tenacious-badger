@@ -8,7 +8,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define MOST_HEARD 64u
 

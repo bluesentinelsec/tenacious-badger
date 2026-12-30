@@ -4,7 +4,7 @@
  * a bitmap was made with. */
 #include "badger/assert.h"
 #include "badger/bitmap.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <string.h>

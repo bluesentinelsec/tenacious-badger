@@ -6,7 +6,7 @@
 #include "badger/size.h"
 
 #include "badger/assert.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <limits.h>
 #include <stdint.h>

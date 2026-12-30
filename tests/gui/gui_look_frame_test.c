@@ -9,8 +9,8 @@
 #include "badger/window.h"
 
 #include "../render/golden.h"
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 

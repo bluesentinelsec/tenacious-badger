@@ -7,7 +7,7 @@
 
 #include "badger/fmt.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static const tb_host_scene plugins_test_scene = {0};
 

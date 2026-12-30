@@ -4,7 +4,7 @@
 #include "badger/canvas.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "ui_fixture.h"
 
 static void draw_scene(ui_fixture *fixture)

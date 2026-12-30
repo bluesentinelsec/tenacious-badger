@@ -8,7 +8,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static tb_rhi_device *open_null(uint32_t resources, uint32_t samplers)
 {

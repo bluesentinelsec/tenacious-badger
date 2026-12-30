@@ -2,7 +2,7 @@
  * dump of its own: tb_crash_write_dumps() says so, whatever it is given. */
 #include "badger/crash.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(platform_crash_dump, the_system_writes_core_files_instead)
 {

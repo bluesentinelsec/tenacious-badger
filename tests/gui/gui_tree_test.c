@@ -3,8 +3,8 @@
  * properties enumerated, read, and set by name. */
 #include "badger/str.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <math.h>
 #include <stddef.h>

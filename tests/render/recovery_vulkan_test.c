@@ -2,9 +2,9 @@
  * included, come back from their CPU copies, and temporal history starts
  * over, on a device made again on the same adapter. */
 #include "badger/canvas.h"
+#include "badger/test.h"
 #include "badger/window.h"
 #include "render/renderer_internal.h"
-#include "tb_test.h"
 
 static tb_rhi_result fail_upload(tb_renderer_upload_target target, tb_renderer_source *source,
                                  tb_rhi_error *error)

@@ -13,8 +13,8 @@
 #include "badger/memory_debug.h"
 #include "badger/stack.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "engine_test.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 #include <stdint.h>

@@ -3,8 +3,8 @@
  * to its view, and found by the mouse only there; the wheel and its bars
  * scroll it, widgets are scrolled into view, and a scroll bar alone is
  * dragged, paged, and turned. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/ui.h"
 

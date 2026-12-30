@@ -2,7 +2,7 @@
  * includes this was built with, each a function that file's case of the name calls. */
 #include "soft_lanes.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

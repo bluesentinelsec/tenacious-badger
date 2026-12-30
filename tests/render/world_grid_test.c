@@ -5,7 +5,7 @@
 #include "badger/canvas.h"
 #include "badger/memory.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static const uint8_t *texel_at(const uint8_t *pixels, uint32_t x, uint32_t y)
 {

@@ -81,7 +81,7 @@ Whatever it scores, the library fails outright while any of these is true:
 | Hot reload | Partial (N) |
 | ABI honesty | Met before 1.0.0: a consumer and a module compare one ABI version and are refused with a reason; a running program asks the library its version; every exported function is listed (L) |
 | Documentation | Partial (P, Q): every function's comment is checked for its parameters, result, failure and ownership, with 107 findings left; the reference is not built by CI |
-| Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer's own tests have less: the test framework and the golden-image comparison are not installed |
+| Testability | Met in the tree: the GUI, the loop, the runner and the demos' windows are tested with no window and no GPU. A consumer tests its own code with the framework the SDK carries, `badger/test.h`, as `tests/consumers/static` does in CI. The golden-image comparison is not installed |
 
 ### A. The independent consumer
 

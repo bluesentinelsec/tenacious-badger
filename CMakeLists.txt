@@ -106,6 +106,16 @@ if(TB_SCRIPT_DEBUGGER)
     add_compile_definitions("$<$<NOT:$<CONFIG:Release>>:TB_SCRIPT_DEBUGGER>")
 endif()
 add_subdirectory(src)
+# The test framework, for this project's tests and, installed, for others'. Its
+# own tests are CTest's, which takes only those added after enable_testing().
+if(TB_BUILD_TESTS)
+    enable_testing()
+endif()
+if(PROJECT_IS_TOP_LEVEL OR TB_BUILD_TESTS)
+    add_subdirectory(tests/framework)
+else()
+    add_subdirectory(tests/framework EXCLUDE_FROM_ALL)
+endif()
 # badger-pack, which badger_target_files() runs. A project that builds the
 # engine in its own tree builds it only where it calls that.
 if(PROJECT_IS_TOP_LEVEL)
@@ -132,7 +142,6 @@ if(TB_BUILD_EXAMPLES)
 endif()
 
 if(TB_BUILD_TESTS)
-    enable_testing()
     add_subdirectory(tests)
 endif()
 

@@ -3,7 +3,7 @@
  * use every form of the language). For each, formatting must succeed, keep
  * the program, keep every comment, and be idempotent. The suites are not
  * written in the project's style, which makes them the harder test. */
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include "badger/array.h"

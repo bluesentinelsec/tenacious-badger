@@ -14,7 +14,7 @@
 #include "badger/window.h"
 #include "rhi_rig.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

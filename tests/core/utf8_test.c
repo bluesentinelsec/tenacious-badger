@@ -1,7 +1,7 @@
 #include "badger/assert.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/utf8.h"
-#include "tb_test.h"
 #include <string.h>
 
 TB_TEST(core_utf8, boundary_values_have_known_encodings)

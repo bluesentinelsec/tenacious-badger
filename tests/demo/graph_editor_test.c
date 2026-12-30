@@ -4,7 +4,7 @@
  * that a canvas, a paint view and bindings are enough for an application
  * to make one, and that a thousand nodes cost what the window shows. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "graph_editor_ui.h"
 

@@ -4,7 +4,7 @@
  * thread reads both from the system itself. */
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX

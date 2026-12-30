@@ -7,7 +7,7 @@
 #include "rpg_screens.h"
 
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/memory.h"
 #include "badger/str.h"

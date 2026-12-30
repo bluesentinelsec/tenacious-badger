@@ -6,8 +6,8 @@
 #include "badger/fatal.h"
 #include "badger/fmt.h"
 #include "badger/log.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 
 #include <signal.h>
 #include <stdlib.h>

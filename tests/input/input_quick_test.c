@@ -9,7 +9,7 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static const tb_input_value down = {1.0f, 0.0f, 0.0f};
 static const tb_input_value up = {0.0f, 0.0f, 0.0f};

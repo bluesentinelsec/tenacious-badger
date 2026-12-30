@@ -1,8 +1,8 @@
 #include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/memory.h"
+#include "badger/test.h"
 #include "badger/virtual_memory.h"
-#include "tb_test.h"
 #include <stdint.h>
 #include <string.h>
 

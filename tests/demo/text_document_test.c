@@ -5,7 +5,7 @@
 #include "text_document.h"
 #include "text_highlight.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/fs.h"
 #include "badger/memory.h"
