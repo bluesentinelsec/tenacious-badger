@@ -170,8 +170,13 @@ void tb_test_check_pointer(const tb_test_site *site, bool passed, const void *le
  */
 int tb_test_compare_strings(const char *left, const char *right);
 
-/** @brief Record a string comparison. See TB_TEST_EXPECT_STRING(). */
-void tb_test_check_string(const tb_test_site *site, bool passed, const char *left,
+/**
+ * @brief Record a string comparison. See TB_TEST_EXPECT_STRING().
+ *
+ * `passing` says which orders of tb_test_compare_strings() pass: bit 0 for -1,
+ * bit 1 for 0, bit 2 for 1.
+ */
+void tb_test_check_string(const tb_test_site *site, int passing, const char *left,
                           const char *right, const char *left_text, const char *comparison_text,
                           const char *right_text);
 
@@ -196,18 +201,18 @@ void tb_test_check_bytes(const tb_test_site *site, const void *actual, const voi
                        tb_test_right_value, left_text, comparison_text, right_text);               \
     } while (0)
 
-/** @brief Evaluate each string operand once, order them, and record the result. */
+/**
+ * @brief Evaluate each string operand once, order them, and record the result.
+ *
+ * Both are arguments of the one call: in C++ an operand is often of a string that
+ * lasts only until the end of the expression it is made in, `name().c_str()`.
+ */
 #define TB_TEST_PRIVATE_COMPARE_STRINGS(macro_name, is_fatal, left, comparison, right, left_text,  \
                                         comparison_text, right_text)                               \
-    do                                                                                             \
-    {                                                                                              \
-        const char *const tb_test_left_value = (left);                                             \
-        const char *const tb_test_right_value = (right);                                           \
-        tb_test_check_string(                                                                      \
-            TB_TEST_PRIVATE_SITE(macro_name, is_fatal),                                            \
-            tb_test_compare_strings(tb_test_left_value, tb_test_right_value) comparison 0,         \
-            tb_test_left_value, tb_test_right_value, left_text, comparison_text, right_text);      \
-    } while (0)
+    tb_test_check_string(TB_TEST_PRIVATE_SITE(macro_name, is_fatal),                               \
+                         (int)(-1 comparison 0) | ((int)(0 comparison 0) << 1) |                   \
+                             ((int)(1 comparison 0) << 2),                                         \
+                         (left), (right), left_text, comparison_text, right_text)
 
 /* -------------------------------------------------------------------------
  * Checks. Every operand is evaluated exactly once. EXPECT continues the case
