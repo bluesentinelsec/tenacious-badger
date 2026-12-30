@@ -219,6 +219,20 @@ static bool received(fixture *made, tb_window_event_type type, tb_window_event *
     return found;
 }
 
+/* Whether the mouse did this at this place. The desktop's own mouse may do the same thing
+ * elsewhere, before the event sent here or after it. */
+static bool mouse_was_at(fixture *made, tb_window_event_type type, float x, float y)
+{
+    tb_window_event event = TB_ZERO;
+    bool found = false;
+
+    while (tb_window_system_poll(made->system, &event))
+    {
+        found = found || (event.type == type && event.x == x && event.y == y);
+    }
+    return found;
+}
+
 /* An image is the contents of the view's layer as it was given, its bytes blue, green and
  * red, a pixel of it one of the display's; the next one takes its place. */
 TB_TEST(platform_cocoa_window, an_image_is_the_contents_of_the_view)
@@ -294,16 +308,11 @@ TB_TEST(platform_cocoa_window, mouse_buttons_are_events_with_a_position)
 TB_TEST(platform_cocoa_window, the_mouse_moves_enters_and_leaves)
 {
     fixture made = open_window();
-    tb_window_event event = TB_ZERO;
 
     send_event(&made, made.view, "mouseEntered:", crossing_event(&made, MOUSE_ENTERED, 5.0, 6.0));
-    TB_TEST_REQUIRE(received(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, &event));
-    TB_TEST_EXPECT_FLOAT(event.x, ==, 5.0);
-    TB_TEST_EXPECT_FLOAT(event.y, ==, 6.0);
+    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, 5.0f, 6.0f));
     send_event(&made, made.view, "mouseMoved:", mouse_event(&made, MOUSE_MOVED, 40.0, 50.0, 0));
-    TB_TEST_REQUIRE(received(&made, TB_WINDOW_EVENT_MOUSE_MOVED, &event));
-    TB_TEST_EXPECT_FLOAT(event.x, ==, 40.0);
-    TB_TEST_EXPECT_FLOAT(event.y, ==, 50.0);
+    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_MOVED, 40.0f, 50.0f));
     /* The cursor is hidden while the mouse is over the window, and shown
      * when it leaves. Whether the leave arrives as an event is not checked:
      * the desktop's own crossing events race the one sent here, and the

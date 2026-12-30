@@ -30,7 +30,10 @@ PAUSED_DEMO = 'sky'
 # Apple's software renderer, which builds each shader the first time it is
 # drawn with, and takes minutes over it on a fresh machine.
 DRAW_SECONDS = 180
-SOFTWARE_OPENGL_SECONDS = 420
+SOFTWARE_OPENGL_SECONDS = 600
+# The scene resumes in the seventh frame, and is drawn once more. A frame of the
+# interpreted OpenGL is a quarter of a minute.
+PAUSED_FRAMES = 8
 
 
 def draw(executable, arguments, directory, seconds=DRAW_SECONDS):
@@ -51,7 +54,7 @@ def draw(executable, arguments, directory, seconds=DRAW_SECONDS):
 
 def play_paused(executable, diagnostic, backend, options, directory):
     output = draw(executable, ['studio', f'--renderer={backend}', f'--demo={PAUSED_DEMO}',
-                               '--frames=14', '--navigate=wait,menu,wait,accept', '--trace',
+                               f'--frames={PAUSED_FRAMES}', '--navigate=wait,menu,wait,accept', '--trace',
                                '--no-audio', '--' + diagnostic,
                                '--settings-file', str(directory / 'settings.cfg'),
                                '--set', 'demo.fade_seconds=0',
