@@ -291,20 +291,27 @@ not, the finding is suppressed on the one statement it names, with the reason
 beside it, and the pull request says so: a suppression needs the same
 approval as any other warning that is silenced.
 
-## The sources as C++
+## The project as C++
 
-The engine is C17, and its sources are C++ as well ([what to write](conventions.md#c-that-is-also-c)).
-A target has a C++20 compiler read every source under `src/`, without building anything of it:
+The project is C17, and a C++20 compiler builds all of it as well
+([what to write](conventions.md#c-that-is-also-c)): both libraries, the tools, the studio, the
+demos, the tests and the benchmarks. `TB_BUILD_AS_CPP` hands every source to the same compiler as
+C++, and the `cpp` preset sets it, in a build directory of its own:
 
 ```sh
-cmake --build --preset release --target tb_cpp
+cmake --preset cpp
+cmake --build --preset cpp
+ctest --preset cpp
 ```
 
-It runs `tools/check_sources_as_cpp.py` over the compilation database, which Ninja's and Make's
-generators write. The compiler is the build's own, GCC or Clang. For a build of MSVC's it is
-clang-cl, which LLVM has, and Visual Studio's component "C++ Clang tools for Windows". CI runs
-it with clang-cl on Windows, GCC and Clang on Linux, and AppleClang on macOS, since each reads
-its own platform's adapter.
+The library it makes has the same interface as one built as C, and a program in C links it: the
+examples and the consumers among the tests stay C, and do. CI builds and tests it with MSVC on
+Windows, GCC and Clang on Linux, and AppleClang on macOS, since each compiles its own platform's
+adapter.
+
+It is a check, and no release is built that way. Warnings are errors, at `/W3` for MSVC and
+`-Wall` for GCC and Clang: above them, a C++ compiler warns of what is right in C, such as a
+description that leaves members out. The build as C has the strongest set each compiler has.
 
 ## Link-time optimization
 
@@ -367,7 +374,8 @@ release validation:
   package, extract, and launch each native desktop export. One job builds the
   engine with the [default platform adapter](platforms.md#unsupported-platforms),
   and three run [static analysis](#static-analysis) with the analyzers of MSVC,
-  GCC and Clang. One measures [coverage](testing.md#coverage) on Linux, and
+  GCC and Clang. Four build and test [the project as C++](#the-project-as-c), with MSVC,
+  GCC, Clang and AppleClang. One measures [coverage](testing.md#coverage) on Linux, and
   fails when the tests run less than 80% of the lines of any source of the
   engine.
 - [Sanitizers](../.github/workflows/sanitizers.yml): standalone Debug sanitizer

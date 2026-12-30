@@ -53,6 +53,15 @@
       "cacheVariables": {
         "TB_ENABLE_STATIC_ANALYSIS": true
       }
+    },
+    {
+      "name": "cpp",
+      "inherits": "release",
+      "displayName": "The same sources compiled as C++20",
+      "binaryDir": "${sourceDir}/build/cpp",
+      "cacheVariables": {
+        "TB_BUILD_AS_CPP": true
+      }
     }
   ],
   "buildPresets": [
@@ -75,6 +84,10 @@
     {
       "name": "thread-sanitizer",
       "configurePreset": "thread-sanitizer"
+    },
+    {
+      "name": "cpp",
+      "configurePreset": "cpp"
     }
   ],
   "testPresets": [
@@ -111,6 +124,16 @@
     {
       "name": "thread-sanitizer",
       "configurePreset": "thread-sanitizer",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "cpp",
+      "configurePreset": "cpp",
       "output": {
         "outputOnFailure": true
       },

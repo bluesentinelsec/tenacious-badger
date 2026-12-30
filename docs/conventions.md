@@ -63,27 +63,39 @@ is `NULL`, and need no enumeration: `tb_utf8_validate`, `tb_atom_find`.
 
 ## C that is also C++
 
-The engine is C17 and is built as C. Its sources keep to what C++20 takes as well, so that a
-program in C++ may read one in, or build the engine with its own compiler. `tb_cpp` checks it
-([development](development.md#the-sources-as-c)). What C allows and C++ does not is written
-another way, most of it with `badger/language.h`:
+The project is C17 and is built as C. All of it, the engine, the tools, the studio, the demos and
+the tests, keeps to what C++20 takes as well, so that MSVC, GCC and Clang each build it as C++
+too, and CI has them do it ([development](development.md#the-project-as-c)). What C allows and
+C++ does not is written another way, most of it with `badger/language.h`:
 
 | In C alone | In both |
 | --- | --- |
 | `item *made = tb_calloc(...)`, from a `void *` | `item *made = (item *)tb_calloc(...)`, or `TB_NEW(item)` |
+| `(tb_vec2){x, y}` | `TB_LITERAL(tb_vec2){x, y}` |
 | `&(tb_label_desc){.text = "Name"}`, as an argument | `TB_TEMPORARY(tb_label_desc, .text = "Name")` |
-| `{0}`, where the first member is an enumeration, or for a `va_list` | `TB_ZERO` |
+| `&(tb_label_desc){0}`, as an argument | `TB_TEMPORARY_ZERO(tb_label_desc)` |
+| `(const float[]){0.5f, 1.0f}`, as an argument | `TB_TEMPORARY_ARRAY(float, 0.5f, 1.0f)` |
+| `[TB_KEY_A] = "a"`, in a table | `TB_ENTRY(TB_KEY_A, "a")` |
+| `{0}`, where the first member is an enumeration, a structure or an array, or for a `va_list` | `TB_ZERO` |
 | Members named in any order; `.data.draw = x` | Members in the order they are declared; `.data = {.draw = x}` |
 | A table that skips an index, or goes back | Every index in order from 0; a `switch` where most have nothing to say |
+| `extern const item one;` of an object, in a header | `TB_EXTERN const item one;`, and `TB_EXTERN_C const item one = {...};` where it is defined |
 | A `goto` past a declaration with a value | The declaration above the first `goto` |
 | `kind++` of an enumeration | `kind = (tb_rhi_kind)(kind + 1)` |
 | `_Alignas`, `_Alignof`, `_Noreturn`, `_Thread_local` | `TB_ALIGN_AS`, `TB_ALIGN_OF`, `TB_NORETURN`, `TB_THREAD_LOCAL` |
 | An `enum` or `struct` defined within a structure and used outside of it | Defined before it |
 
-A value made in place, `(tb_vec2){x, y}`, and a table's entries by index, `[TB_KEY_A] = 1`, are
-written as C writes them. They are extensions that GCC, Clang and clang-cl take in C++; MSVC's
-C++ does not, so on Windows it is clang-cl that reads the sources as C++. A public header uses
-neither, and MSVC's C++ reads it.
+C++ has no entry of a table by its index: `TB_ENTRY()` leaves the value in the place it is
+written. A table with a gap would be another table, without a word from any compiler. `tools/check_tables.py` reads every table in the repository, and fails, in
+CI and as the `source_checks.tables` test, on one whose indices are not each of them in order
+from 0.
+
+A type defined in a source has a name no other type of the engine has. In C it is that source's
+own; in C++ its name belongs to the whole program, and only a linker that optimizes sees two
+types that share one. `tools/check_type_names.py` compares the engine's sources, in CI and as the
+`source_checks.type_names` test.
+
+The examples under `examples/` are programs of somebody else's, in C, and are written as C is.
 
 ## Headers and prefixes
 

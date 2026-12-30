@@ -31,7 +31,7 @@ static const tb_host_scene painter_scene = {.create = painter_create,
                                             .event = painter_event,
                                             .destroy = painter_destroy};
 
-const tb_host_plugin badger_plugin_painter = {
+TB_EXTERN_C const tb_host_plugin badger_plugin_painter = {
     .abi = TB_ABI_VERSION, /* as it is compiled: the host compares it */
     .name = "painter",
     .title = "Painter",

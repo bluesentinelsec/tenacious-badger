@@ -1860,9 +1860,17 @@ The public headers are C++ as well as C17 ([from C++](consuming.md#from-c)): a p
 includes them as they are, and so does a test. `badger/language.h` spells what the two languages
 write differently.
 
-The engine's sources are C++ too, to GCC, Clang and clang-cl, and CI holds them to it with a
-target, `tb_cpp`. The engine stays C17 and is built as C
-([C that is also C++](conventions.md#c-that-is-also-c)).
+The whole project compiles as C++20 with MSVC, GCC and Clang, and passes its tests: the libraries,
+the tools, the studio, the demos and the tests. `-DTB_BUILD_AS_CPP=ON`, or the `cpp` preset,
+builds it so ([the project as C++](development.md#the-project-as-c)), and CI does on each desktop
+platform. The project stays C17 and is built as C. `badger/language.h` has five more spellings for
+code that is both: `TB_TEMPORARY_ZERO`, `TB_TEMPORARY_ARRAY`, `TB_ENTRY`, `TB_EXTERN` and what
+`TB_EXTERN_C` says of an object. `TB_LOG_FIELDS()` works in C++ with MSVC, which refused it.
+
+A demo's scene and a native plugin's description are defined as `TB_EXTERN_C const tb_host_scene`
+and `TB_EXTERN_C const tb_host_plugin`. One written as before still builds as C.
+
+The graphics options of the GUI demo read one entry past their list of anti-aliasing modes.
 
 `badger new --language cpp` makes a game or a tool in C++20, which `badger build`, `run`, `test`
 and `package` serve as they do one in C ([in C++](projects.md#in-c)). C and C++ files mix in one

@@ -364,6 +364,8 @@ const tb_app_desc desc = {.name = "Hello", .version = "0.1.0"};
   `TB_TEST()` and its checks are the same in them.
 - **GCC's `-Wextra` warns of members left out** of a description, in C++ alone. They are zero, as
   they are in C, and every zero has a meaning; `-Wno-missing-field-initializers` says so.
+- **The engine builds as C++ too**, where a project has no C compiler to give it:
+  `-DTB_BUILD_AS_CPP=ON` ([the project as C++](development.md#the-project-as-c)).
 
 `badger new --language cpp` makes a project in C++ that does all of this
 ([in C++](projects.md#in-c)).

@@ -13,7 +13,45 @@ function(tb_configure_build_tool target)
     tb_configure_compiler(${target})
 endfunction()
 
+# With TB_BUILD_AS_CPP, the same sources are C++20 to CMake, and so to the compiler, in
+# every target configured here.
+function(tb_configure_as_cpp target)
+    # GNU's dialect, as a system's own headers want it.
+    set_target_properties(${target} PROPERTIES
+        CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS YES)
+    target_compile_definitions(${target} PRIVATE TB_BUILDING_AS_CPP)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:/permissive-;/Zc:__cplusplus;/W3;/WX;/utf-8;/fp:precise>"
+            "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/Od;/Zi>")
+    else()
+        target_compile_options(${target} PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Werror;-ffp-contract=off>"
+            "$<$<CONFIG:Debug>:-O0>" "$<$<CONFIG:Debug>:-g>"
+            "$<$<CONFIG:Release>:-O3>")
+    endif()
+    # Once the project is read, when the target has all of its sources.
+    cmake_language(EVAL CODE "cmake_language(DEFER DIRECTORY [[${TenaciousBadger_SOURCE_DIR}]]
+        CALL tb_mark_sources_as_cpp [[${target}]])")
+endfunction()
+
+function(tb_mark_sources_as_cpp target)
+    get_target_property(sources ${target} SOURCES)
+    get_target_property(directory ${target} SOURCE_DIR)
+    foreach(source IN LISTS sources)
+        if(source MATCHES "\\.c$" AND NOT source MATCHES "\\$<")
+            get_filename_component(source "${source}" ABSOLUTE BASE_DIR "${directory}")
+            set_source_files_properties("${source}" TARGET_DIRECTORY ${target}
+                PROPERTIES LANGUAGE CXX)
+        endif()
+    endforeach()
+endfunction()
+
 function(tb_configure_compiler target)
+    if(TB_BUILD_AS_CPP)
+        tb_configure_as_cpp(${target})
+        return()
+    endif()
     set_target_properties(${target} PROPERTIES
         C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     if(MSVC)
