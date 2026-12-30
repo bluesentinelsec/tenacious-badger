@@ -50,6 +50,16 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
     tb_build_project *project = &session->project;
     tb_data_node *root = tb_data_root(tb_project_document(loaded));
     const char *type = tb_project_type(loaded);
+    if (!tb_str_equal(tb_project_language(loaded), "ruby"))
+    {
+        tb_build_error(
+            session,
+            "project.json:1:1: error: only a project in Ruby is built by badger yet, and "
+            "this one's language is \"%s\": use CMake, as its README.md says "
+            "[language]\n",
+            tb_project_language(loaded));
+        return false;
+    }
     if (!tb_str_equal(type, "tool"))
     {
         tb_build_error(session,

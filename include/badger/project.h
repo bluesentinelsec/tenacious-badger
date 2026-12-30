@@ -96,6 +96,15 @@ TB_API const char *tb_project_name(const tb_project *project);
  */
 TB_API const char *tb_project_type(const tb_project *project);
 
+/**
+ * @brief The project's `language`: "c", "cpp" or "ruby" (decision 0056); a
+ * project of version 3 or before is in "ruby".
+ * @param project Required.
+ * @return Valid as long as the project. Never NULL.
+ * @par Threading As the project.
+ */
+TB_API const char *tb_project_language(const tb_project *project);
+
 /** @brief Whether the project's `type` is `app`: a game or a GUI application,
  * as opposed to a tool, a library or a plugin. @param project Required.
  * @return false for any other type. */

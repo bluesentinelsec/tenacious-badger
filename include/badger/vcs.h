@@ -53,6 +53,9 @@ typedef struct tb_vcs_backend
     const char *metadata_directory;
     /** The file it reads the names to ignore from, ".gitignore"; NULL for none. */
     const char *ignore_file;
+    /** The file it reads what kind each file is from, ".gitattributes": which are
+     * text, and with which line endings; NULL for none. */
+    const char *attributes_file;
     /** The version of the table's contract this entry was written for: 2,
      * which added what fetching needs; 1 has none of it. */
     uint32_t version;

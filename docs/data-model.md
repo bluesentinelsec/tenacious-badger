@@ -194,13 +194,16 @@ the chain, and a file newer than the engine, are errors.
 so a tool can say it migrated; writing the document writes the current
 version, and `badger-data format` rewrites a project's files so.
 
-Scenes are at version 1. Projects are at version 3: the migration from 1
+Scenes are at version 1. Projects are at version 4: the migration from 1
 renames `kind` to `type`, makes a game or an application an `app` (an
 application's own defaults written out), and takes the license and the
 binary from what the platforms' exports named, or derives the binary from
 the name ([projects](#projects)). The migration from 2 moves nothing: version
 3 adds what packages need ([dependencies](dependencies.md)), each key new and
-its default what a version 2 file meant.
+its default what a version 2 file meant. The migration from 3 writes
+`"language": "ruby"`, the only language there was: a version 4 file that
+names none is of a project in C (decision
+[0056](decisions/0056-projects-in-c.md)).
 
 ## The type registry
 
@@ -493,7 +496,7 @@ same function.
 
 A project is one `project.json`, at the root of the project's directory,
 format `badger-project`, its manifest (decision 0010). It is what the project
-is: its type (an app, a tool, a library or a plugin), its names, version and
+is: its type (an app, a tool, a library or a plugin), its language, its names, version and
 license, as its exports, its stores and its packages name it; what it is
 granted and what it uses; how it starts; what it mounts; the defaults of its
 settings; and what each platform's export needs. `badger new` writes one
@@ -502,8 +505,9 @@ settings; and what each platform's export needs. `badger new` writes one
 ```json
 {
   "format": "badger-project",
-  "version": 3,
+  "version": 4,
   "type": "app",
+  "language": "ruby",
   "name": "Weather Report",
   "binary": "Weather-Report",
   "project_version": "0.1.0",
@@ -529,10 +533,11 @@ player's own settings are the player's file's, layered over the project's
 of `a-z 0-9 -` separated by dots, as macOS bundles, Linux desktop entries
 and AppStream want it. `binary`, `project_version`, `license` and `module`,
 when they are given, follow the rules of `badger/naming.h`,
-`badger/semver.h` and `badger/license.h`. Only an app or a plugin starts in
-a scene; a tool or a library needs none. `homepage`, when there is one, begins `https://` or
+`badger/semver.h` and `badger/license.h`. Only an app or a plugin in Ruby must
+name a scene it starts in; a tool or a library needs none, and a program in C
+starts in its own `main()`. `homepage`, when there is one, begins `https://` or
 `http://`. The project starts in `startup.scene`, or in the flow's
-`initial` state: one of them is required, as a required field is. Every
+`initial` state: one of them is required of such a project, as a required field is. Every
 state a flow's transitions and `initial` name is one of its states.
 
 **Defaults of an application.** `kind` is `game` by default. An
@@ -612,6 +617,7 @@ A game or an application: its identity, start-up, content and exports.
 | Key | Kind | Default | Required | What |
 | --- | --- | --- | --- | --- |
 | `type` | enum: `app`, `tool`, `library`, `plugin` | `"app"` |  | What it is: an app (a game or a GUI application), a tool (a command-line program), a library of Ruby, or a plugin of the studio. |
+| `language` | enum: `c`, `cpp`, `ruby` | `"c"` |  | What it is written in: c, cpp or ruby. |
 | `name` | string | `""` | to run | Its name, as people see it: Weather Report. |
 | `binary` | string | `""` |  | The program's file name, without .exe, and the project's directory: ASCII letters keeping their case, digits and single hyphens: Weather-Report. |
 | `project_version` | string | `"0.1.0"` |  | Its version, a semantic version: MAJOR.MINOR.PATCH. |

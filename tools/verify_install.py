@@ -308,6 +308,42 @@ def check_links(prefix, executable, config, engine_build):
     shutil.rmtree(consumers['static'].parent, ignore_errors=True)
 
 
+def check_projects(prefix, executable, config, engine_build):
+    """A project that badger makes builds, passes its tests and runs as it is,
+    with the installed badger and no part of the engine's source."""
+    system = platform.system()
+    scratch = Path.home() / '.cache/tenacious-badger/install-checks' if system == 'Windows' else None
+    drawn = ['--renderer=null', '--frames=3', '--display.window_mode=windowed']
+    kinds = {
+        'Made-Game': (['--type', 'app'], drawn, ''),
+        'Bare-Game': (['--type', 'app', '--no-scaffold'], drawn, ''),
+        'Made-Tool': (['--type', 'tool'], ['Seattle'], 'Hello, Seattle!'),
+        'Bare-Tool': (['--type', 'tool', '--no-scaffold'], ['Seattle'], 'Hello, Seattle!'),
+    }
+    with tempfile.TemporaryDirectory(prefix='tb-install-projects-', dir=scratch) as temporary:
+        for name, (options, arguments, expected) in kinds.items():
+            run([str(executable), 'new', '--name', name, '--vcs', 'none', '--yes', *options],
+                cwd=temporary)
+            project = Path(temporary) / name
+            build = project / 'out' / 'build'
+            command = ['cmake', '-S', str(project), '-B', str(build),
+                       f'-DCMAKE_PREFIX_PATH={prefix}', f'-DCMAKE_BUILD_TYPE={config}',
+                       *generator_arguments(engine_build)]
+            run(command)
+            run(['cmake', '--build', str(build), '--config', config, '--parallel'])
+            if '--no-scaffold' not in options:
+                run(['ctest', '--test-dir', str(build), '-C', config, '--output-on-failure',
+                     '--no-tests=error'])
+            program = build / 'bin' / config / (name + ('.exe' if system == 'Windows' else ''))
+            require(program.is_file(), f'{name} was not built as {program}')
+            if system == 'Linux' and arguments is drawn and not (
+                    os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+                print(f'{name} was built and tested, and not run: there is no display')
+                continue
+            completed = run([str(program), *arguments], capture_output=True, timeout=120)
+            require(expected in completed.stdout, f'{name} printed {completed.stdout!r}')
+
+
 def verify(prefix, build, source, config, expect_asserts):
     install_overwriting(build, prefix, config)
     executable = check_layout(prefix, build)
@@ -315,6 +351,7 @@ def verify(prefix, build, source, config, expect_asserts):
     if expect_asserts is not None:
         check_assertions(prefix, expect_asserts)
     check_links(prefix, executable, config, build)
+    check_projects(prefix, executable, config, build)
 
 
 def self_test():

@@ -18,6 +18,8 @@ import sys
 import tempfile
 
 badger = sys.argv[1]
+# A tool in Ruby, which this tests; a project is in C unless it says otherwise.
+RUBY = ('--language', 'ruby')
 
 
 def run(directory, *arguments, input_text=None):
@@ -36,7 +38,7 @@ def expect(condition, message, output=''):
 
 
 def make_tool(root, name, main_rb, features=None):
-    status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes')
+    status, out, err = run(root, 'new', *RUBY, '--name', name, '--vcs', 'none', '--yes')
     expect(status == 0, f'making {name}: status {status}', out + err)
     project = root / name
     (project / 'main.rb').write_text(main_rb, encoding='utf-8')
@@ -130,7 +132,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-run-') as temporary:
     # A project as badger new makes it runs as it is. The greeting is a log
     # line on standard error, with the greeter and without it.
     for name, extra in [('Fresh', []), ('Plain', ['--no-scaffold'])]:
-        status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *extra)
+        status, out, err = run(root, 'new', *RUBY, '--name', name, '--vcs', 'none', '--yes', *extra)
         expect(status == 0, f'making {name}: status {status}', out + err)
         status, out, err = run(root / name, 'run', '--args', 'Seattle')
         expect(status == 0 and f'[INFO] [{name}] Hello, Seattle!' in out

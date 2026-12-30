@@ -11,10 +11,11 @@
  *
  * | Field | Flag | Default |
  * | --- | --- | --- |
- * | Name | `--name` | "My Tool", or the name of `--directory` when it is given |
- * | Type | `--type` | `tool` |
+ * | Name | `--name` | "My Game" or "My Tool", or the name of `--directory` when it is given |
+ * | Type | `--type` | `app`; `tool` for a language that has no `app` |
+ * | Language | `--language` | `c` |
  * | Version | `--version` | `0.1.0` |
- * | Description | `--description` | "A command-line tool made with badger." |
+ * | Description | `--description` | "A game made with badger.", or a tool's |
  * | Publisher | `--publisher` | The version-control system's user name, or "Unknown Publisher" |
  * | License | `--license` | `MIT` |
  * | Binary | `--binary` | Derived from the name (badger/naming.h) |
@@ -28,25 +29,39 @@
  * The handle is the version-control system's user handle (git's
  * `github.user`), or else the publisher's name made a handle.
  *
- * **What is written** is the fixed layout of a tool (decision 0011):
+ * **What is made**: an app, which is a game until it is made something else,
+ * and a command-line tool, both in C; and a command-line tool in Ruby. A
+ * library, a plugin, and anything in C++ are refused as not implemented yet.
+ *
+ * **What is written** for every project:
  * - `project.json`, the manifest, written in full by the data model
- *   (decision 0002) with `"features": ["console"]`; `README.md`; and the
- *   version-control system's ignore file, written whatever the version
- *   control: badger's own `.badger/` and `out/` at the root, the files
- *   operating systems leave (`.DS_Store`, `Thumbs.db`) and editors' swap
- *   and backup files, each group under a comment;
+ *   (decision 0002), and `README.md`;
+ * - the version-control system's ignore file, written whatever the version
+ *   control: badger's own `.badger/` and `out/` at the root, what operating
+ *   systems and editors leave, and signing keys, each group under a comment;
+ *   and its attributes file, which fixes text's line endings and says which
+ *   files are art and sound.
+ *
+ * **In C** (decision 0056), a project that a C compiler, CMake and an
+ * installed badger build as it is, and whose first tests pass:
+ * - `CMakeLists.txt`, which lists no file: `badger_project()` finds them
+ *   (docs/projects.md);
+ * - `src/main.c`, the entry point; for an app, `src/game.c` and `src/game.h`;
+ * - unless the examples are left out (`--no-scaffold`), a directory of code with
+ *   its test beside it, `src/player/` or `src/greeting/`, and for an app a
+ *   picture it draws, `data/player.png`.
+ *
+ * **In Ruby** (decision 0011):
  * - `main.rb`, the one entry point: `def main(args)`, which only hands the
  *   arguments to the application;
- * - `lib/cli/app.rb`, the command-line application, `<Namespace>::Cli::App`,
- *   with its test beside it, `lib/cli/app_test.rb`;
- * - unless the examples are left out (`--no-scaffold`), an example public
- *   module, `lib/greeting.rb`, and an example private one,
- *   `internal/punctuation.rb`, each with its test beside it.
+ * - `internal/cli/app.rb`, the command-line application,
+ *   `<Namespace>::Internal::Cli::App`, with its test beside it;
+ * - unless the examples are left out, an example public module,
+ *   `lib/greeting.rb`, with its test beside it.
  *
  * The namespace is the project's binary name as a constant
  * (tb_name_namespace()): "Weather Report" gives `WeatherReport`, and a
- * class's constant follows its path, `internal/punctuation.rb` holding
- * `WeatherReport::Internal::Punctuation`. Every file of Ruby is written in
+ * class's constant follows its path. Every file of Ruby is written in
  * the project's plain style, as the formatter writes it.
  *
  * **Where.** The directory must not exist, or must be empty. One that holds
@@ -81,11 +96,12 @@
 /** @brief The most files a plan writes. */
 #define TB_PROJECT_MOST_FILES 16
 
-/** @brief A value of a new project. The first six are asked for when not given. */
+/** @brief A value of a new project. The first seven are asked for when not given. */
 typedef enum tb_project_field
 {
     TB_PROJECT_FIELD_NAME,        /**< The display name, free text. */
-    TB_PROJECT_FIELD_TYPE,        /**< The type: `tool`. */
+    TB_PROJECT_FIELD_TYPE,        /**< The type: `app` or `tool`. */
+    TB_PROJECT_FIELD_LANGUAGE,    /**< What it is written in: `c`, or `ruby` for a tool. */
     TB_PROJECT_FIELD_VERSION,     /**< The starting version, a semantic version. */
     TB_PROJECT_FIELD_DESCRIPTION, /**< One line about it. */
     TB_PROJECT_FIELD_PUBLISHER,   /**< Who publishes it. */
@@ -243,8 +259,8 @@ TB_API tb_project_repository tb_project_plan_repository(tb_project_plan *plan, c
 TB_API size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity);
 
 /**
- * @brief Leave the examples out, or put them back: `lib/greeting.rb`,
- * `internal/punctuation.rb` and their tests. They are in by default.
+ * @brief Leave the examples out, or put them back: the code that shows how a
+ * project of its kind is written, and its tests. They are in by default.
  * @param plan Required. @param examples Whether to write them.
  */
 TB_API void tb_project_plan_set_examples(tb_project_plan *plan, bool examples);
@@ -259,7 +275,8 @@ TB_API bool tb_project_plan_examples(const tb_project_plan *plan);
  * @param plan Required.
  * @param name A name tb_project_plan_files() gives; required.
  * @return The text, valid until the next call or the plan's release; NULL
- * for the manifest, which the data model writes, or a name not of the plan.
+ * for the manifest, which the data model writes, a picture, or a name not of
+ * the plan.
  */
 TB_API const char *tb_project_plan_file_text(tb_project_plan *plan, const char *name);
 
@@ -287,14 +304,15 @@ TB_API const char *tb_project_field_flag(tb_project_field field);
  * @return A string with static storage duration. Never NULL. */
 TB_API const char *tb_project_field_label(tb_project_field field);
 
-/** @brief Whether a field is asked for when it was not given: the first six.
+/** @brief Whether a field is asked for when it was not given: the first seven.
  * @param field Less than TB_PROJECT_FIELD_COUNT.
  * @return true for #TB_PROJECT_FIELD_NAME through #TB_PROJECT_FIELD_LICENSE; false for the rest. */
 TB_API bool tb_project_field_asked(tb_project_field field);
 
 /** @brief The type's description, for a summary: "a command-line program".
  * @param type A type, as `--type` gives it.
- * @return A string with static storage duration; "a project type to come" for any type but `tool`.
+ * @return A string with static storage duration; "a project type to come" for any type
+ * but `app` and `tool`.
  * Never NULL. */
 TB_API const char *tb_project_type_summary(const char *type);
 

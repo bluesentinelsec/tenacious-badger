@@ -16,7 +16,7 @@ badger help                     # every command
 badger help studio              # one command's options, as `badger studio --help`
 badger version                  # the release and its commit: `badger 0.13.0+0cdd6bbbb405`
 badger --log-file out.log demos # any command's output in a file
-badger new                      # a new tool project, asking for what it needs
+badger new                      # a new project in C, asking for what it needs
 badger new --name "Weather Report" --yes   # the same, asking nothing
 badger -C tools init --directory weather   # init is new; -C runs it in tools/
 badger run --args Seattle       # run the tool project here, main(args) given ["Seattle"]
@@ -108,14 +108,14 @@ empty directory, and checks that the help is all that happens.
 ## badger new
 
 `badger new`, or `badger init`, creates a project, as
-[docs/badger-new.md](badger-new.md) specifies: a command-line tool, in the
-fixed layout of decision 0010.
+[docs/badger-new.md](badger-new.md) specifies: a game or a command-line tool in
+C ([projects](projects.md)), or a command-line tool in Ruby.
 
-- **Every value is a named flag**: `--name`, `--type`, `--version`,
+- **Every value is a named flag**: `--name`, `--type`, `--language`, `--version`,
   `--description`, `--publisher`, `--license`, and the derived `--binary`,
   `--copyright`, `--id`, `--module`, `--directory` and `--vcs`. Each is
   given once, in any order. There are no positional arguments.
-- **At a terminal**, the six mandatory values not given are asked for, each
+- **At a terminal**, the seven values a project must have and that were not given are asked for, each
   with a default that Enter accepts and its flag named. A wrong answer says
   why and is asked again. Then a summary shows every value by its flag, and
   `edit` changes a derived one before anything is written. Ending the input
@@ -123,14 +123,12 @@ fixed layout of decision 0010.
 - **Without a terminal, or with `--yes`**, nothing is asked: each value comes
   from its flag or its default, and a wrong one is a usage error.
 - **`--dry-run`** shows what would be made and makes nothing.
-- **What it makes** is decision 0011's layout: `project.json`, a version 2
-  manifest written in full by the data model, of a tool granted the
-  `console` feature; `README.md`; `.gitignore`; a thin `main.rb`, the one
-  entry point, which hands `main(args)` to the application,
-  `<Namespace>::Cli::App` in `lib/cli/app.rb`, with its test beside it; and,
-  unless `--no-scaffold` leaves them out, an example public module in
-  `lib/greeting.rb` and an example private one in `internal/punctuation.rb`,
-  each with its test. They are written beside the destination,
+- **What it makes** has `project.json`, a manifest written in full by the data
+  model; `README.md`; `.gitignore` and `.gitattributes`; a thin entry point; and,
+  unless `--no-scaffold` leaves it out, example code with its test beside it. In C
+  the layout is decision 0056's, and the entry point `src/main.c`. In Ruby it is
+  decision 0011's, and the entry point `main.rb`, which hands `main(args)` to
+  `<Namespace>::Internal::Cli::App`. They are written beside the destination,
   and moved into place at the end, so a failure leaves nothing.
 - **Where**: `--directory`, by default `./<binary>`, which must not exist or
   must be empty. One that holds only `.git` counts as empty, and its
@@ -187,7 +185,8 @@ and `cargo run --` run theirs. It is the front end of `tb_tool_run()`
 
 A project whose `type` is not `tool` is not run as one: `project.json:1:1:
 error: a project of type "app" is not a tool, which runs main(args): set
-"type": "tool" [tool-type]`.
+"type": "tool" [tool-type]`. Neither is one in C, which `run`, `test` and `build` say
+is built with CMake ([projects](projects.md)).
 
 ## badger test
 

@@ -1,11 +1,9 @@
-/* A new project: its values with their defaults and rules, where it goes,
- * and its files, written beside the destination and moved into place. The
+/* A new project: its values with their defaults and rules, and where it goes:
+ * its files are written beside the destination and moved into place. The
  * rules' messages are the ones docs/badger-new.md shows a user. */
-#include "badger/project_new.h"
+#include "project_new_internal.h"
 
 #include "badger/assert.h"
-#include "badger/data.h"
-#include "badger/file.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/license.h"
@@ -15,54 +13,38 @@
 #include "badger/project.h"
 #include "badger/semver.h"
 #include "badger/str.h"
-#include "badger/stream.h"
 
 /* Bytes enough for a path the plan makes. */
 #define TB_PROJECT_PATH_CAPACITY 4096
 
-/* Bytes enough for a value the plan derives. */
-#define TB_PROJECT_VALUE_CAPACITY 1024
-
 /* The defaults that depend on nothing. */
-#define TB_PROJECT_DEFAULT_NAME "My Tool"
-#define TB_PROJECT_DEFAULT_TYPE "tool"
 #define TB_PROJECT_DEFAULT_VERSION "0.1.0"
-#define TB_PROJECT_DEFAULT_DESCRIPTION "A command-line tool made with badger."
 #define TB_PROJECT_DEFAULT_PUBLISHER "Unknown Publisher"
 #define TB_PROJECT_DEFAULT_LICENSE "MIT"
 #define TB_PROJECT_UNKNOWN_HANDLE "unknown"
 
-/* The features a tool is given: a console, and nothing else. */
-#define TB_PROJECT_TOOL_FEATURE "console"
-
-struct tb_project_plan
-{
-    char *working_directory;
-    const tb_vcs_registry *vcs;
-    int year;
-    char *given[TB_PROJECT_FIELD_COUNT];
-    char *current[TB_PROJECT_FIELD_COUNT];
-    /* What the version-control systems know of the user, asked once. */
-    bool asked_user;
-    char user_name[TB_PROJECT_VALUE_CAPACITY];
-    char user_handle[TB_PROJECT_VALUE_CAPACITY];
-    /* Whether --no-scaffold left the examples out. */
-    bool no_examples;
-    /* The text tb_project_plan_file_text() last made. */
-    char *file_text;
-};
+/* The types and languages that a project may have and badger makes none of yet. */
+static const char *const tb_project_types_to_come[] = {"library", "plugin"};
+static const char *const tb_project_languages_to_come[] = {"cpp", "c++"};
 
 static const struct
 {
     const char *flag;
     const char *label;
 } tb_project_fields[TB_PROJECT_FIELD_COUNT] = {
-    {"--name", "Name"},           {"--type", "Type"},
-    {"--version", "Version"},     {"--description", "Description"},
-    {"--publisher", "Publisher"}, {"--license", "License"},
-    {"--binary", "Binary"},       {"--copyright", "Copyright"},
-    {"--id", "Identifier"},       {"--module", "Module path"},
-    {"--directory", "Directory"}, {"--vcs", "Version control"},
+    {"--name", "Name"},
+    {"--type", "Type"},
+    {"--language", "Language"},
+    {"--version", "Version"},
+    {"--description", "Description"},
+    {"--publisher", "Publisher"},
+    {"--license", "License"},
+    {"--binary", "Binary"},
+    {"--copyright", "Copyright"},
+    {"--id", "Identifier"},
+    {"--module", "Module path"},
+    {"--directory", "Directory"},
+    {"--vcs", "Version control"},
 };
 
 const char *tb_project_field_flag(tb_project_field field)
@@ -88,6 +70,10 @@ const char *tb_project_type_summary(const char *type)
     if (tb_str_equal(type, "tool"))
     {
         return "a command-line program";
+    }
+    if (tb_str_equal(type, "app"))
+    {
+        return "a game or a multi-media application";
     }
     return "a project type to come";
 }
@@ -210,7 +196,7 @@ static bool tb_project_destination(tb_project_plan *plan, char *buffer, size_t c
                              buffer, capacity, &needed) == TB_PATH_OK;
 }
 
-/* The default name: the directory's, when one is given, or "My Tool". */
+/* The default name: the directory's, when one is given, or its kind's. */
 static const char *tb_project_default_name(tb_project_plan *plan)
 {
     char destination[TB_PROJECT_PATH_CAPACITY] = {0};
@@ -220,12 +206,12 @@ static const char *tb_project_default_name(tb_project_plan *plan)
     if (plan->given[TB_PROJECT_FIELD_DIRECTORY] == NULL ||
         !tb_project_destination(plan, destination, sizeof(destination)))
     {
-        return tb_project_keep(plan, TB_PROJECT_FIELD_NAME, TB_PROJECT_DEFAULT_NAME);
+        return tb_project_keep(plan, TB_PROJECT_FIELD_NAME, tb_project_plan_kind(plan)->name);
     }
     tb_project_last_component(destination, last, sizeof(last));
     if (!tb_name_display_from_directory(last, display, sizeof(display)))
     {
-        return tb_project_keep(plan, TB_PROJECT_FIELD_NAME, TB_PROJECT_DEFAULT_NAME);
+        return tb_project_keep(plan, TB_PROJECT_FIELD_NAME, tb_project_plan_kind(plan)->name);
     }
     return tb_project_keep(plan, TB_PROJECT_FIELD_NAME, display);
 }
@@ -248,6 +234,13 @@ static void tb_project_handle(tb_project_plan *plan, char *buffer, size_t capaci
 
 static const char *tb_project_default_vcs(tb_project_plan *plan);
 
+const tb_project_kind *tb_project_plan_kind(tb_project_plan *plan)
+{
+    /* What was given is of a kind there is: tb_project_check_type() and _language(). */
+    return tb_project_kind_find(plan->given[TB_PROJECT_FIELD_TYPE],
+                                plan->given[TB_PROJECT_FIELD_LANGUAGE]);
+}
+
 static const char *tb_project_default(tb_project_plan *plan, tb_project_field field)
 {
     char value[TB_PROJECT_VALUE_CAPACITY] = {0};
@@ -258,11 +251,13 @@ static const char *tb_project_default(tb_project_plan *plan, tb_project_field fi
     case TB_PROJECT_FIELD_NAME:
         return tb_project_default_name(plan);
     case TB_PROJECT_FIELD_TYPE:
-        return tb_project_keep(plan, field, TB_PROJECT_DEFAULT_TYPE);
+        return tb_project_keep(plan, field, tb_project_plan_kind(plan)->type);
+    case TB_PROJECT_FIELD_LANGUAGE:
+        return tb_project_keep(plan, field, tb_project_plan_kind(plan)->language);
     case TB_PROJECT_FIELD_VERSION:
         return tb_project_keep(plan, field, TB_PROJECT_DEFAULT_VERSION);
     case TB_PROJECT_FIELD_DESCRIPTION:
-        return tb_project_keep(plan, field, TB_PROJECT_DEFAULT_DESCRIPTION);
+        return tb_project_keep(plan, field, tb_project_plan_kind(plan)->description);
     case TB_PROJECT_FIELD_PUBLISHER:
         tb_project_ask_user(plan);
         return tb_project_keep(plan, field,
@@ -746,6 +741,76 @@ static bool tb_project_check_vcs(tb_project_plan *plan, const char *value, char 
     return true;
 }
 
+static bool tb_project_among(const char *value, const char *const *list, size_t count)
+{
+    for (size_t index = 0; index < count; index++)
+    {
+        if (tb_str_equal(list[index], value))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* A type of project, with the language given, if one was. */
+static bool tb_project_check_type(const tb_project_plan *plan, const char *value, char *message,
+                                  size_t capacity)
+{
+    const size_t to_come = sizeof(tb_project_types_to_come) / sizeof(tb_project_types_to_come[0]);
+
+    if (tb_project_kind_find(value, plan->given[TB_PROJECT_FIELD_LANGUAGE]) != NULL)
+    {
+        return true;
+    }
+    if (tb_project_kind_find(value, NULL) != NULL)
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "An app in Ruby is not implemented yet. Use tool, or --language c.");
+    }
+    else if (tb_project_among(value, tb_project_types_to_come, to_come))
+    {
+        (void)tb_fmt_buffer(message, capacity, "\"%s\" is not implemented yet. Use app or tool.",
+                            value);
+    }
+    else
+    {
+        (void)tb_fmt_buffer(message, capacity, "\"%s\" is not a type of project. Use app or tool.",
+                            value);
+    }
+    return false;
+}
+
+/* A language of a project, with the type given, if one was. */
+static bool tb_project_check_language(const tb_project_plan *plan, const char *value, char *message,
+                                      size_t capacity)
+{
+    const size_t to_come =
+        sizeof(tb_project_languages_to_come) / sizeof(tb_project_languages_to_come[0]);
+
+    if (tb_project_kind_find(plan->given[TB_PROJECT_FIELD_TYPE], value) != NULL)
+    {
+        return true;
+    }
+    if (tb_project_kind_find(NULL, value) != NULL)
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "An app in Ruby is not implemented yet. Use c, or --type tool.");
+    }
+    else if (tb_project_among(value, tb_project_languages_to_come, to_come))
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" is not implemented yet. Use c, or ruby for a tool.", value);
+    }
+    else
+    {
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" is not a language of badger's. Use c, or ruby for a tool.",
+                            value);
+    }
+    return false;
+}
+
 /* A name rule's reason, said of a value: "it must start with a letter". */
 static bool tb_project_check_named(const char *what, tb_name_result result, const char *value,
                                    char *message, size_t capacity)
@@ -768,13 +833,9 @@ static bool tb_project_check_value(tb_project_plan *plan, tb_project_field field
         return tb_project_check_name(value, plan->given[TB_PROJECT_FIELD_BINARY] != NULL, message,
                                      capacity);
     case TB_PROJECT_FIELD_TYPE:
-        if (tb_str_equal(value, "tool"))
-        {
-            return true;
-        }
-        (void)tb_fmt_buffer(message, capacity,
-                            "\"%s\" is not a type badger can make yet. Use tool.", value);
-        return false;
+        return tb_project_check_type(plan, value, message, capacity);
+    case TB_PROJECT_FIELD_LANGUAGE:
+        return tb_project_check_language(plan, value, message, capacity);
     case TB_PROJECT_FIELD_VERSION:
         return tb_project_check_version(value, message, capacity);
     case TB_PROJECT_FIELD_DESCRIPTION:
@@ -831,319 +892,6 @@ bool tb_project_plan_check(tb_project_plan *plan, tb_project_field field, char *
     return kept;
 }
 
-/* -------------------------------------------------------------------------
- * The files.
- * ------------------------------------------------------------------------- */
-
-/* Makes a file's text, from malloc. */
-typedef char *tb_project_text_function(tb_project_plan *plan);
-
-/* What a template is given: the project's names and words, made safe for
- * where they go. Each is from malloc. */
-typedef struct tb_project_words
-{
-    char *name;        /* For a comment: as the user gave it. */
-    char *binary;      /* For a Ruby string. */
-    char *description; /* For a Ruby string. */
-    char *version;     /* For a Ruby string. */
-    char namespace_constant[TB_NAME_CAPACITY];
-} tb_project_words;
-
-/* Text for a Ruby string in double quotes: backslashes, quotes and `#`
- * escaped, so that nothing in it is interpolated. */
-static char *tb_project_ruby_string(const char *text)
-{
-    char *result = tb_str_dup(NULL, "");
-    for (size_t index = 0; text[index] != '\0'; index++)
-    {
-        const char c = text[index];
-        const char *const escape = c == '\\' ? "\\\\" : c == '"' ? "\\\"" : c == '#' ? "\\#" : NULL;
-        char single[2] = {c, '\0'};
-        char *const next = tb_str_cat(NULL, result, escape != NULL ? escape : single);
-        tb_str_free(NULL, result);
-        result = next;
-    }
-    return result;
-}
-
-static tb_project_words tb_project_words_make(tb_project_plan *plan)
-{
-    tb_project_words words = {0};
-    words.name = tb_str_dup(NULL, tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
-    words.binary = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
-    words.description =
-        tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION));
-    words.version = tb_project_ruby_string(tb_project_plan_get(plan, TB_PROJECT_FIELD_VERSION));
-    /* The binary was checked before anything is written, so this is too. */
-    (void)tb_name_namespace(tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY),
-                            words.namespace_constant, sizeof(words.namespace_constant));
-    return words;
-}
-
-static void tb_project_words_release(tb_project_words *words)
-{
-    tb_str_free(NULL, words->name);
-    tb_str_free(NULL, words->binary);
-    tb_str_free(NULL, words->description);
-    tb_str_free(NULL, words->version);
-}
-
-/* main.rb: the entry point. It creates the private command line, opens the
- * console log, and asks the greeter for the words, or greets by itself when
- * --no-scaffold left the greeter out. */
-static char *tb_project_main_rb(tb_project_plan *plan)
-{
-    const bool examples = tb_project_plan_examples(plan);
-    tb_project_words words = tb_project_words_make(plan);
-    char spoken[TB_PROJECT_VALUE_CAPACITY] = {0};
-    if (examples)
-    {
-        (void)tb_fmt_buffer(spoken, sizeof(spoken), "%s::Greeting.greet(name)",
-                            words.namespace_constant);
-    }
-    else
-    {
-        (void)tb_fmt_buffer(spoken, sizeof(spoken), "\"Hello, #{name}!\"");
-    }
-    char *const text =
-        tb_fmt_string(NULL,
-                      "# %s: the entry point. It wires the command line, the console log and\n"
-                      "# the greeter. It holds no rule of its own.\n"
-                      "require(\"internal/cli/app\")\n"
-                      "%s"
-                      "\n"
-                      "def main(args)\n"
-                      "  app = %s::Internal::Cli::App.new\n"
-                      "  values = app.run(args)\n"
-                      "  log = Badger::Log.get(\"%s\")\n"
-                      "  if values[:verbose]\n"
-                      "    log.level = :debug\n"
-                      "  else\n"
-                      "    log.level = :info\n"
-                      "  end\n"
-                      "  name = values[:name]\n"
-                      "  text = %s\n"
-                      "  log.debug(\"debug: greeting #{name}\")\n"
-                      "  log.info(text)\n"
-                      "  log.warning(\"warning: greeting #{name}\")\n"
-                      "  log.error(\"error: greeting #{name}\")\n"
-                      "end\n",
-                      words.name, examples ? "require(\"lib/greeting\")\n" : "",
-                      words.namespace_constant, words.binary, spoken);
-    tb_project_words_release(&words);
-    return text;
-}
-
-/* internal/cli/app.rb: the command line, private to this project. It reads
- * arguments and returns them. It does not greet, and it does not log. */
-static char *tb_project_app_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text = tb_fmt_string(
-        NULL,
-        "module %s\n"
-        "  module Internal\n"
-        "    module Cli\n"
-        "      # The command line. Add an argument with program.argument, or an option\n"
-        "      # with program.option. --verbose asks the console log for debug.\n"
-        "      class App\n"
-        "        def run(args)\n"
-        "          program = Badger::Cli.program(\"%s\", version: \"%s\", description: \"%s\")\n"
-        "          program.argument(:name, doc: \"Who to greet.\")\n"
-        "          program.option(:verbose, :flag, short: \"v\", doc: \"Log at debug.\")\n"
-        "          return program.parse(args)\n"
-        "        end\n"
-        "      end\n"
-        "    end\n"
-        "  end\n"
-        "end\n",
-        words.namespace_constant, words.binary, words.version, words.description);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_app_test_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text = tb_fmt_string(NULL,
-                                     "module %s\n"
-                                     "  module Internal\n"
-                                     "    module Cli\n"
-                                     "      class AppTest < Badger::Test\n"
-                                     "        def test_without_a_name_it_says_how_to_use_it\n"
-                                     "          result = run_main([])\n"
-                                     "          assert_equal(2, result.exit_code)\n"
-                                     "          assert_includes(result.stderr, \"usage: %s\")\n"
-                                     "        end\n"
-                                     "\n"
-                                     "        def test_it_says_its_version\n"
-                                     "          result = run_main([\"--version\"])\n"
-                                     "          assert_equal(0, result.exit_code)\n"
-                                     "          assert_includes(result.stdout, \"%s\")\n"
-                                     "        end\n"
-                                     "\n"
-                                     "        def test_it_greets_a_name\n"
-                                     "          result = run_main([\"Seattle\"])\n"
-                                     "          assert_equal(0, result.exit_code)\n"
-                                     "          assert_equal(\"\", result.stdout)\n"
-                                     "        end\n"
-                                     "\n"
-                                     "        def test_it_logs_at_debug_when_asked\n"
-                                     "          result = run_main([\"--verbose\", \"Seattle\"])\n"
-                                     "          assert_equal(0, result.exit_code)\n"
-                                     "          assert_equal(\"\", result.stdout)\n"
-                                     "        end\n"
-                                     "      end\n"
-                                     "    end\n"
-                                     "  end\n"
-                                     "end\n",
-                                     words.namespace_constant, words.binary, words.version);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_greeting_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "module %s\n"
-                      "  # Greets a name. This is the tool's own work, and the part another\n"
-                      "  # project can require. Delete it when the tool does something else.\n"
-                      "  module Greeting\n"
-                      "    # The greeting for name.\n"
-                      "    def self.greet(name)\n"
-                      "      return \"Hello, #{name}!\"\n"
-                      "    end\n"
-                      "  end\n"
-                      "end\n",
-                      words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_greeting_test_rb(tb_project_plan *plan)
-{
-    tb_project_words words = tb_project_words_make(plan);
-    char *const text =
-        tb_fmt_string(NULL,
-                      "require(\"lib/greeting\")\n"
-                      "\n"
-                      "module %s\n"
-                      "  class GreetingTest < Badger::Test\n"
-                      "    def test_greets_a_name\n"
-                      "      assert_equal(\"Hello, Seattle!\", %s::Greeting.greet(\"Seattle\"))\n"
-                      "    end\n"
-                      "  end\n"
-                      "end\n",
-                      words.namespace_constant, words.namespace_constant);
-    tb_project_words_release(&words);
-    return text;
-}
-
-static char *tb_project_ignore(tb_project_plan *plan)
-{
-    (void)plan;
-    return tb_str_dup(NULL, "# badger's own, at the project's root: its working files, and the\n"
-                            "# builds and packages it writes.\n"
-                            "/.badger/\n"
-                            "/out/\n"
-                            "\n"
-                            "# What operating systems leave in a folder.\n"
-                            ".DS_Store\n"
-                            "Thumbs.db\n"
-                            "\n"
-                            "# Editors' swap and backup files.\n"
-                            "*.swp\n"
-                            "*.swo\n"
-                            "*~\n");
-}
-
-static char *tb_project_readme(tb_project_plan *plan)
-{
-    return tb_fmt_string(NULL,
-                         "# %s\n"
-                         "\n"
-                         "%s\n"
-                         "\n"
-                         "A command-line tool made with badger.\n"
-                         "\n"
-                         "## Run it\n"
-                         "\n"
-                         "```\n"
-                         "badger run --args Seattle\n"
-                         "```\n"
-                         "\n"
-                         "## Test it\n"
-                         "\n"
-                         "```\n"
-                         "badger test\n"
-                         "```\n"
-                         "\n"
-                         "## Ship it\n"
-                         "\n"
-                         "```\n"
-                         "badger build\n"
-                         "```\n"
-                         "\n"
-                         "One native program that needs nothing installed, in `out/dist`, "
-                         "with its archive. `--data archive` puts the data beside it, and "
-                         "`--obfuscate` obfuscates it; `badger build --help` says more.\n"
-                         "\n"
-                         "## Where things are\n"
-                         "\n"
-                         "- `main.rb`: the one entry point, `main(args)`. It wires the command\n"
-                         "  line, the console log and the greeter.\n"
-                         "- `lib/`: the public code, which other projects may require.\n"
-                         "  `lib/greeting.rb` is this tool's own work; delete it when the\n"
-                         "  tool does something else. `main.rb` logs with `Badger::Log`.\n"
-                         "- `internal/`: code only this project may require. `internal/cli/`\n"
-                         "  is the command line.\n"
-                         "- `data/`: files the tool reads with `Badger::Data.read`, by "
-                         "their names under it; they ship with it.\n"
-                         "- `*_test.rb`: tests, beside the code they test.\n"
-                         "- `.badger/`: badger's own files, such as the package key; never "
-                         "committed.\n"
-                         "\n"
-                         "%s. Licensed under %s.\n",
-                         tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME),
-                         tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION),
-                         tb_project_plan_get(plan, TB_PROJECT_FIELD_COPYRIGHT),
-                         tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
-}
-
-/* A file of the layout of decision 0011, and what makes it. The manifest,
- * first, is the data model's. */
-typedef struct tb_project_file
-{
-    const char *name;
-    bool example; /* Left out with --no-scaffold. */
-    tb_project_text_function *make;
-} tb_project_file;
-
-static const tb_project_file tb_project_layout[] = {
-    {TB_PROJECT_FILE_NAME, false, NULL},
-    {"README.md", false, tb_project_readme},
-    {NULL, false, tb_project_ignore}, /* The ignore file, named by the version control. */
-    {"main.rb", false, tb_project_main_rb},
-    {"internal/cli/app.rb", false, tb_project_app_rb},
-    {"internal/cli/app_test.rb", false, tb_project_app_test_rb},
-    {"lib/greeting.rb", true, tb_project_greeting_rb},
-    {"lib/greeting_test.rb", true, tb_project_greeting_test_rb},
-};
-
-/* A layout file's name: its own, or the ignore file's. */
-static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_file *file)
-{
-    if (file->name != NULL)
-    {
-        return file->name;
-    }
-    const tb_vcs_backend *const backend =
-        tb_vcs_find(plan->vcs, tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS));
-    return backend != NULL && backend->ignore_file != NULL ? backend->ignore_file : ".gitignore";
-}
-
 void tb_project_plan_set_examples(tb_project_plan *plan, bool examples)
 {
     TB_ASSERT(plan != NULL);
@@ -1156,134 +904,9 @@ bool tb_project_plan_examples(const tb_project_plan *plan)
     return !plan->no_examples;
 }
 
-size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity)
-{
-    size_t count = 0;
-
-    TB_ASSERT(names != NULL || capacity == 0);
-    for (size_t index = 0; index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]);
-         index++)
-    {
-        const tb_project_file *const file = &tb_project_layout[index];
-        if (file->example && !tb_project_plan_examples(plan))
-        {
-            continue;
-        }
-        if (count < capacity)
-        {
-            names[count] = tb_project_file_name(plan, file);
-        }
-        count++;
-    }
-    return count < capacity ? count : capacity;
-}
-
-const char *tb_project_plan_file_text(tb_project_plan *plan, const char *name)
-{
-    TB_ASSERT(plan != NULL && name != NULL);
-    for (size_t index = 0; index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]);
-         index++)
-    {
-        const tb_project_file *const file = &tb_project_layout[index];
-        if (file->make == NULL || !tb_str_equal(tb_project_file_name(plan, file), name))
-        {
-            continue;
-        }
-        tb_str_free(NULL, plan->file_text);
-        plan->file_text = file->make(plan);
-        return plan->file_text;
-    }
-    return NULL;
-}
-
-/* Sets a string at a dotted path of the manifest. */
-static void tb_project_set_string(tb_data_node *root, const char *path, const char *value)
-{
-    tb_data_node *const node = tb_data_find(root, path);
-    TB_ASSERT(node != NULL);
-    tb_data_set_string(node, value, tb_str_length(value));
-}
-
-/* The manifest, written in full by the data model. */
-static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *length)
-{
-    tb_data_registry *const registry = tb_data_registry_create(NULL);
-    tb_data_document *document = NULL;
-    tb_stream stream = {0};
-    bool written = false;
-
-    if (tb_data_register_engine(registry) != TB_DATA_OK ||
-        tb_data_document_create(registry, "badger-project", &document) != TB_DATA_OK)
-    {
-        /* coverage-off: the engine's own types always register */
-        goto cleanup;
-        /* coverage-on */
-    }
-    tb_data_node *const root = tb_data_root(document);
-    tb_project_set_string(root, "type", tb_project_plan_get(plan, TB_PROJECT_FIELD_TYPE));
-    tb_project_set_string(root, "name", tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
-    tb_project_set_string(root, "binary", tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY));
-    tb_project_set_string(root, "project_version",
-                          tb_project_plan_get(plan, TB_PROJECT_FIELD_VERSION));
-    tb_project_set_string(root, "description",
-                          tb_project_plan_get(plan, TB_PROJECT_FIELD_DESCRIPTION));
-    tb_project_set_string(root, "publisher", tb_project_plan_get(plan, TB_PROJECT_FIELD_PUBLISHER));
-    tb_project_set_string(root, "copyright", tb_project_plan_get(plan, TB_PROJECT_FIELD_COPYRIGHT));
-    tb_project_set_string(root, "license", tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
-    tb_project_set_string(root, "id", tb_project_plan_get(plan, TB_PROJECT_FIELD_ID));
-    tb_project_set_string(root, "module", tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE));
-    tb_data_node *const features = tb_data_get(root, "features");
-    TB_ASSERT(features != NULL);
-    tb_data_set_array(features);
-    tb_data_set_string(tb_data_append(features), TB_PROJECT_TOOL_FEATURE,
-                       tb_str_length(TB_PROJECT_TOOL_FEATURE));
-    /* A tool mounts no content. */
-    tb_data_set_array(tb_data_find(root, "content.mounts"));
-    if (tb_data_check_document(document, NULL, NULL) != TB_DATA_OK)
-    {
-        /* coverage-off: every value was checked by its rule before */
-        goto cleanup;
-        /* coverage-on */
-    }
-    tb_stream_open_buffer(NULL, &stream);
-    if (tb_data_save(document, &stream) == TB_DATA_OK)
-    {
-        size_t size = 0;
-        const unsigned char *const bytes = tb_stream_buffer_bytes(&stream, &size);
-        /* The buffer holds the bytes alone, with no terminator after them. */
-        *text = tb_fmt_string(NULL, "%.*s", (int)size, (const char *)bytes);
-        *length = size;
-        written = true;
-    }
-    (void)tb_stream_close(&stream);
-cleanup:
-    tb_data_document_destroy(document);
-    tb_data_registry_destroy(registry);
-    return written;
-}
-
-/* Writes `text` to `name` under `root`, making its directory. */
-static bool tb_project_write_file(const char *root, const char *name, const char *text,
-                                  size_t length)
-{
-    char path[TB_PROJECT_PATH_CAPACITY] = {0};
-    char parent[TB_PROJECT_PATH_CAPACITY] = {0};
-    size_t needed = 0;
-
-    if (tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
-                     (tb_path_view){name, tb_str_length(name)}, path, sizeof(path),
-                     &needed) != TB_PATH_OK ||
-        tb_path_parent(tb_fs_native_style(), (tb_path_view){path, tb_str_length(path)}, parent,
-                       sizeof(parent), &needed) != TB_PATH_OK)
-    {
-        return false;
-    }
-    if (tb_fs_make_directories((tb_path_view){parent, tb_str_length(parent)}) != TB_FS_OK)
-    {
-        return false;
-    }
-    return tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, length) == TB_FS_OK;
-}
+/* -------------------------------------------------------------------------
+ * Writing.
+ * ------------------------------------------------------------------------- */
 
 /* Removes a directory and everything in it. */
 static void tb_project_remove_tree(const char *path)
@@ -1339,31 +962,6 @@ static void tb_project_remove_repository(const tb_vcs_backend *backend, const ch
     {
         tb_project_remove_tree(metadata);
     }
-}
-
-/* Writes every file of the plan under `root`. */
-static bool tb_project_write_files(tb_project_plan *plan, const char *root)
-{
-    char *manifest = NULL;
-    size_t manifest_length = 0;
-    bool written = tb_project_manifest(plan, &manifest, &manifest_length) &&
-                   tb_project_write_file(root, TB_PROJECT_FILE_NAME, manifest, manifest_length);
-
-    tb_str_free(NULL, manifest);
-    for (size_t index = 0;
-         written && index < sizeof(tb_project_layout) / sizeof(tb_project_layout[0]); index++)
-    {
-        const tb_project_file *const file = &tb_project_layout[index];
-        if (file->make == NULL || (file->example && !tb_project_plan_examples(plan)))
-        {
-            continue;
-        }
-        char *const text = file->make(plan);
-        written = tb_project_write_file(root, tb_project_file_name(plan, file), text,
-                                        tb_str_length(text));
-        tb_str_free(NULL, text);
-    }
-    return written;
 }
 
 /* Moves everything in `from` into `to`, an existing directory. */

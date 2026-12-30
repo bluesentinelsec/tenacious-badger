@@ -6,7 +6,8 @@ an independent consumer, like an application using SDL. Platform implementations
 are selected by the build; shared code contains no native OS headers.
 [The C cheat sheet](c-cheatsheet.md) lists every public function on one page,
 and [the examples](examples.md) are programs that consume the library as this
-page describes.
+page describes. `badger new` writes a project that does all of this
+([a project in C](projects.md)).
 
 ## From source with CMake FetchContent
 

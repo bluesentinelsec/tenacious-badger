@@ -96,5 +96,9 @@ with tempfile.TemporaryDirectory(prefix='tb pack ') as temporary:
     (root / 'empty').mkdir()
     result = pack(root, '--output', root / 'bad.bpk', f'={root / "empty"}')
     assert result.returncode == 1 and 'nothing to pack' in result.stderr, result
+    # With nothing named, the package is empty: a program that has no files yet.
+    assert 'Packed 0 files' in packed(root, '--output', root / 'none.bpk', '--source',
+                                      root / 'none.c', '--symbol', 'no_files')
+    assert (root / 'none.bpk').read_bytes()
     result = pack(root, '--output', root / 'no/such/place.bpk', f'one={root / "one.txt"}')
     assert result.returncode == 1 and 'place.bpk' in result.stderr, result

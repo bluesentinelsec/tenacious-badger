@@ -56,7 +56,7 @@ migrated with nothing moved.
 ```json
 {
   "format": "badger-project",
-  "version": 3,
+  "version": 4,
   "type": "library",
   "name": "Kit",
   "id": "io.github.someone.kit",

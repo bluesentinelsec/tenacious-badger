@@ -5,7 +5,8 @@
  * dependencies (decision 0010). Version 3 adds what packages need
  * (decision 0036): dependencies for tests and for one platform, libraries,
  * the engine's version, retractions, replacements and a repository's
- * packages. */
+ * packages. Version 4 names the language a project is written in (decision
+ * 0056). */
 #include "data_internal.h"
 
 #include "badger/license.h"
@@ -14,10 +15,13 @@
 #include "badger/str.h"
 
 /* The version of project files this engine writes. */
-#define TB_DATA_PROJECT_VERSION 3
+#define TB_DATA_PROJECT_VERSION 4
 
 /* The four types of project of decision 0010. */
 static const char *const tb_data_project_types[] = {"app", "tool", "library", "plugin"};
+
+/* The languages of decision 0056. */
+static const char *const tb_data_project_languages[] = {"c", "cpp", "ruby"};
 static const char *const tb_data_easings[] = {"smooth", "linear", "cubic"};
 static const char *const tb_data_backends[] = {"d3d12",  "d3d11",    "vulkan", "metal",
                                                "opengl", "software", "null"};
@@ -459,6 +463,11 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .choice_count = TB_DATA_COUNT_OF(tb_data_project_types),
      .doc = "What it is: an app (a game or a GUI application), a tool (a command-line program), "
             "a library of Ruby, or a plugin of the studio."},
+    {.name = "language",
+     .kind = TB_DATA_KIND_ENUM,
+     .choices = tb_data_project_languages,
+     .choice_count = TB_DATA_COUNT_OF(tb_data_project_languages),
+     .doc = "What it is written in: c, cpp or ruby."},
     {.name = "name",
      .kind = TB_DATA_KIND_STRING,
      .requirement = TB_DATA_REQUIRED,
@@ -627,7 +636,7 @@ static bool tb_data_reverse_dns(const char *text)
     }
 }
 
-/* A project starts in startup.scene, or in its flow's initial state: one of
+/* A project in Ruby starts in startup.scene, or in its flow's initial state: one of
  * them is required, as a required field is. */
 static void tb_data_check_start(tb_data_check *check, tb_data_node *project)
 {
@@ -777,10 +786,16 @@ static void tb_data_check_packages(tb_data_check *check, tb_data_node *project)
     }
 }
 
-/* Whether a project of this type starts in a scene: an app or a plugin. */
-static bool tb_data_project_has_scenes(const tb_data_node *project)
+/* Whether a project must name the scene it starts in: an app or a plugin in
+ * Ruby. One in C or C++ starts in its own main(), with scenes or without. */
+static bool tb_data_project_starts_in_a_scene(const tb_data_node *project)
 {
     const tb_data_node *const type = tb_data_get(project, "type");
+    const tb_data_node *const language = tb_data_get(project, "language");
+    if (language == NULL || !tb_str_equal(tb_data_string(language, NULL), "ruby"))
+    {
+        return false;
+    }
     const char *const name = type != NULL ? tb_data_string(type, NULL) : "app";
     return tb_str_equal(name, "app") || tb_str_equal(name, "plugin");
 }
@@ -806,7 +821,7 @@ static void tb_data_check_project(tb_data_check *check, tb_data_node *project, v
     }
     tb_data_check_identity(check, project);
     tb_data_check_packages(check, project);
-    if (tb_data_project_has_scenes(project))
+    if (tb_data_project_starts_in_a_scene(project))
     {
         tb_data_check_start(check, project);
     }
@@ -899,6 +914,18 @@ static void tb_data_migrate_project_2(tb_data_check *check, tb_data_node *root, 
     (void)check;
     (void)root;
     (void)context;
+}
+
+/* Version 3 to 4: a project was in Ruby, the only language there was, and now
+ * says so, since one that says nothing is in C. */
+static void tb_data_migrate_project_3(tb_data_check *check, tb_data_node *root, void *context)
+{
+    (void)check;
+    (void)context;
+    if (tb_data_get(root, "language") == NULL)
+    {
+        tb_data_set_string(tb_data_put(root, "language"), "ruby", 4);
+    }
 }
 
 /* A flow's initial state, and every transition's, name one of its states. */
@@ -1034,6 +1061,11 @@ tb_data_result tb_data_register_project(tb_data_registry *registry)
     {
         result =
             tb_data_add_migration(registry, "badger-project", 2, tb_data_migrate_project_2, NULL);
+    }
+    if (result == TB_DATA_OK)
+    {
+        result =
+            tb_data_add_migration(registry, "badger-project", 3, tb_data_migrate_project_3, NULL);
     }
     return result;
 }

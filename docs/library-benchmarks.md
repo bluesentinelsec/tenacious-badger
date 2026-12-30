@@ -67,7 +67,7 @@ Whatever it scores, the library fails outright while any of these is true:
 
 | Standard | How it stands |
 | --- | --- |
-| Independent consumption | Met: a console program and one with a window, static and shared, against the installed SDK; a Python program resolves every export (A) |
+| Independent consumption | Met: a console program and one with a window, static and shared, against the installed SDK; a game and a tool that `badger new` makes, built, tested and run against an installed badger on each desktop platform (`tools/verify_install.py`); a Python program resolves every export (A) |
 | Primitive independence | Met for a window, a file, a thread, an image, a GPU buffer and the data model, each a program that links only what it names; a simulation with no window runs and still links the window system (B) |
 | Productivity independence | Partial: the runner and the GUI need neither the command line nor the studio; the pause and options screens are the host's (O) |
 | Composability | Partial: the layers mix in the tree's own tests; no test compares them (E) |

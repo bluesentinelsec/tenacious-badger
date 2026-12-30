@@ -1,0 +1,27 @@
+/* Written from project.json by badger_project() when the project is
+ * configured. Change the manifest, not this. */
+#ifndef BADGER_PROJECT_H
+#define BADGER_PROJECT_H
+
+#include "badger/vfs.h"
+
+#define PROJECT_NAME "@PROJECT_JSON_name@"
+#define PROJECT_BINARY "@PROJECT_JSON_binary@"
+#define PROJECT_VERSION "@PROJECT_JSON_project_version@"
+#define PROJECT_DESCRIPTION "@PROJECT_JSON_description@"
+#define PROJECT_ID "@PROJECT_JSON_id@"
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+    /* What the program carries: the files of data/, by their names in the
+     * project, and an app's shaders. */
+    extern const tb_vfs_archive project_files;
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

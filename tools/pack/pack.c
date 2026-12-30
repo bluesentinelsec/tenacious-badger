@@ -149,7 +149,7 @@ static bool pack_list(tb_array *files)
             return false;
         }
     }
-    if (tb_array_length(files) == 0)
+    if (tb_array_length(files) == 0 && pack_entry_count > 0)
     {
         return pack_fail("nothing to pack", "no file was found");
     }
@@ -389,9 +389,9 @@ static const tb_cli_option pack_options[] = {
      .texts = pack_entries,
      .capacity = PACK_MOST_ENTRIES,
      .count = &pack_entry_count,
-     .required = true,
      .help = "A file, and its name in the package; or a directory, whose files are packed under "
-             "NAME, or at the package's root where NAME is empty: =assets."},
+             "NAME, or at the package's root where NAME is empty: =assets. With none, the package "
+             "is empty."},
     {.long_name = "output",
      .name = "FILE",
      .text = &pack_output,

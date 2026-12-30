@@ -1803,3 +1803,15 @@ The SDK carries the unit test framework this project tests itself with, for a pr
 tests: `badger/test.h`, the library `TenaciousBadger::badger_test`, and
 `badger_add_test_executable()`, which finds a project's cases and gives them to CTest
 ([testing your program](consuming.md#testing-your-program)).
+
+`badger new` makes projects in C, and does so unless it is told otherwise: a game, or with
+`--type tool` a command-line tool, that builds, runs and passes its first tests with CMake, a
+C compiler and an installed badger ([a project in C](projects.md)). **What changed:** a tool in
+Ruby, which `badger new` made before, is `badger new --language ruby`. A project's `project.json`
+is of version 4 and names its `language`; an older file is read as a project in Ruby. Every new
+project has a `.gitattributes`. A version-control backend names that file in
+`tb_vcs_backend.attributes_file`.
+
+`badger_project()`, in the SDK's CMake package, builds such a project from its `project.json`:
+it finds its sources, its tests and its data. `badger_target_files()` takes `EMPTY`, for an
+archive that may have nothing in it yet, and `badger-pack` writes one when it is given no files.
