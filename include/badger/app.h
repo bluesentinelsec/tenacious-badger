@@ -58,7 +58,7 @@
  *   `no_pacing`, and `tick_seconds` for a front without a window.
  * - **The input and the gamepads**: `input` or `no_input`, `gamepads` or
  *   `no_gamepads`.
- * - **Where resources are read from**: `vfs`.
+ * - **Where resources are read from**: `vfs`, or `archive`.
  * - **The frame's drawing**: the `render` callback, with
  *   tb_app_begin_frame(), tb_app_draw_scene(), tb_app_draw_gui() and
  *   tb_app_end_frame() for the steps it keeps.
@@ -144,6 +144,7 @@ struct tb_jobs;
 struct tb_save_games;
 struct tb_save_games_options;
 struct tb_vfs;
+struct tb_vfs_archive;
 
 /* ---------------------------------------------------------------------------
  * The primitive layer: profiles.
@@ -583,6 +584,13 @@ typedef struct tb_app_desc
      * own, of a window alone: the executable's directory, or a macOS
      * bundle's `Resources`, mounted at the root. */
     struct tb_vfs *vfs;
+    /** A window: files the program carries inside it (badger/vfs.h), which
+     * the runner mounts at the root of its own VFS, over the executable's
+     * directory: a program with its shader libraries and its data here runs
+     * with no file beside it. Borrowed until tb_app_close(). NULL for none,
+     * and required to be NULL with `vfs`, whose caller mounts what it
+     * wishes. One that cannot be read ends the start, #TB_APP_INVALID. */
+    const struct tb_vfs_archive *archive;
     /** An allocator, given to everything the runner makes that takes one:
      * the application itself, its VFS, its font catalog, its settings'
      * path and what is posted to it. Copied; NULL for the heap. */

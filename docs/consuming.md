@@ -114,6 +114,46 @@ docs/consuming.md), and there is no shader compiler: ...
 The null backend (`--renderer null`, for tests) draws nothing and needs no
 shaders.
 
+## A program that is one file
+
+A program linked with `TenaciousBadger::badger_static` needs no engine
+library beside it. Its files can be inside it too: its data, and the shader
+libraries it draws with.
+
+```cmake
+add_executable(my_game main.c)
+target_link_libraries(my_game PRIVATE TenaciousBadger::badger_static)
+badger_target_files(my_game NAME my_game_files SHADERS
+    FILES "sprites=art/sprites" "level.json=levels/first.json")
+```
+
+`badger_target_files()` packs the files into one [package](packages.md) and
+links it into the program. Each of `FILES` is `NAME=PATH`: a file, or a
+directory whose files are packed under `NAME`; `=PATH` packs a directory's
+files at the root. `SHADERS` adds the engine's shader libraries, in place of
+`badger_target_shaders()`. What changes is packed again by the next build.
+
+The program declares the archive by the name it was given, and hands it to
+the application runner, which reads it as it reads files beside the
+executable:
+
+```c
+extern const tb_vfs_archive my_game_files;
+
+const tb_app_desc desc = {.name = "my_game", .profile = "game", .archive = &my_game_files};
+```
+
+A name found in the archive is the archive's, and any other is looked for
+beside the executable. A program without the runner mounts the archive on a
+VFS of its own with `tb_vfs_mount_archive_memory()`, as
+[`examples/carried_files`](../examples/carried_files) does.
+
+The files are packed by `badger-pack`, which the SDK carries in `bin/`, and
+which a build with the engine in its tree makes when it is needed. It runs
+while a program is built, and is not shipped with one. Images that are
+compressed already are kept as they are; the rest is compressed. The same
+files make the same package on every machine. A program can carry 2 GiB.
+
 ## What a static program holds
 
 `badger_static` is an archive with one object for each source file of the

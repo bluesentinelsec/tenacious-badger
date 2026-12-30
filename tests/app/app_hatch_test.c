@@ -17,6 +17,7 @@
 #include "badger/audio.h"
 #include "badger/fs.h"
 #include "badger/jobs.h"
+#include "badger/package.h"
 #include "badger/path.h"
 #include "badger/platform.h"
 #include "badger/rhi.h"
@@ -36,6 +37,10 @@
 /* Frames of a window's run: enough for the loop to tick on the real clock
  * at the limits set below. */
 #define FRAMES 8
+
+/* The sound a case plays by its path, and the most bytes its file may have. */
+#define VFS_SOUND "sounds/beep.wav"
+#define ARCHIVE_SOUND_MOST 4096
 
 /* ---------------------------------------------------------------------------
  * What a case records.
@@ -554,7 +559,7 @@ static void vfs_frame(tb_app *app, const tb_game_time *time, void *user)
 
     if (made->record.frames == 0)
     {
-        made->played = tb_audio_play(tb_app_audio(app), "sounds/beep.wav", NULL, NULL);
+        made->played = tb_audio_play(tb_app_audio(app), VFS_SOUND, NULL, NULL);
     }
     on_frame(app, time, &made->record);
 }
@@ -597,6 +602,61 @@ TB_TEST(app_hatch, a_vfs_of_the_callers_is_where_the_runner_reads_from)
     expect_the_rest(&runners.record);
     /* The caller's VFS is the caller's still. */
     tb_vfs_destroy(vfs);
+    remove_sound_files(&files);
+    close_window_case(&made);
+}
+
+/* A program that carries its files hands the runner an archive, and what is
+ * in it is read as files beside the executable are. An archive that is not
+ * one, or one given with a VFS of the caller's, stops the start and says so:
+ * neither is passed over. */
+TB_TEST(app_hatch, an_archive_is_read_as_the_files_beside_the_program_are)
+{
+    window_case made = {0};
+    vfs_case carried = {.played = TB_AUDIO_INVALID};
+    sound_files files = {0};
+    tb_fs_buffer sound = {0};
+    tb_stream package = {0};
+    tb_package_writer *writer = NULL;
+    tb_vfs_archive archive = {0};
+    tb_vfs *vfs = NULL;
+
+    require_windowing();
+    open_window_case(&made);
+    make_sound_files(&files);
+    TB_TEST_REQUIRE_UINT(tb_fs_read_file((tb_path_view){files.path, tb_str_length(files.path)},
+                                         NULL, ARCHIVE_SOUND_MOST, &sound),
+                         ==, TB_FS_OK);
+    tb_stream_open_buffer(NULL, &package);
+    TB_TEST_REQUIRE_UINT(tb_package_writer_create(&package, NULL, NULL, &writer), ==,
+                         TB_PACKAGE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_package_add(writer, VFS_SOUND, sizeof(VFS_SOUND) - 1, sound.data, sound.length, 0), ==,
+        TB_PACKAGE_OK);
+    TB_TEST_REQUIRE_UINT(tb_package_writer_finish(writer), ==, TB_PACKAGE_OK);
+    archive.bytes = tb_stream_buffer_bytes(&package, &archive.size);
+
+    tb_app_desc desc = window_desc(&made, &carried.record);
+    desc.callbacks.user = &carried;
+    desc.callbacks.frame = vfs_frame;
+    desc.archive = &archive;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
+    TB_TEST_EXPECT_UINT(carried.played, ==, TB_AUDIO_OK);
+    expect_the_rest(&carried.record);
+
+    /* With a VFS of the caller's, the caller mounts what it wishes. */
+    vfs = tb_vfs_create(NULL);
+    desc.vfs = vfs;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), !=, 0);
+    desc.vfs = NULL;
+    /* Cut short, it is no archive. */
+    archive.size -= 1;
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), !=, 0);
+
+    tb_vfs_destroy(vfs);
+    tb_package_writer_destroy(writer);
+    (void)tb_stream_close(&package);
+    tb_fs_buffer_free(&sound);
     remove_sound_files(&files);
     close_window_case(&made);
 }
