@@ -197,17 +197,18 @@ TB_TEST(project_new, every_field_has_a_default)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
     static const char *const expected[TB_PROJECT_FIELD_COUNT] = {
-        "My Tool",
-        "tool",
+        "My Game",
+        "app",
+        "c",
         "0.1.0",
-        "A command-line tool made with badger.",
+        "A game made with badger.",
         "Michael Long",
         "MIT",
-        "My-Tool",
+        "My-Game",
         "Copyright 2026 Michael Long",
-        "io.github.michaellong.my-tool",
-        "github.com/michaellong/my-tool",
-        "./My-Tool",
+        "io.github.michaellong.my-game",
+        "github.com/michaellong/my-game",
+        "./My-Game",
         "git",
     };
 
@@ -258,7 +259,7 @@ TB_TEST(project_new, without_a_user_the_publisher_is_unknown_and_named_the_handl
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_PUBLISHER), ==,
                           "Unknown Publisher");
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_ID), ==,
-                          "io.github.unknownpublisher.my-tool");
+                          "io.github.unknownpublisher.my-game");
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
 }
@@ -358,8 +359,16 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     expect_refused(plan, TB_PROJECT_FIELD_LICENSE, "mit",
                    "\"mit\" is not an SPDX license identifier. Did you mean MIT?\n  Use "
                    "\"proprietary\" if the code is not open source.");
-    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "app",
-                   "\"app\" is not a type badger can make yet. Use tool.");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "plugin",
+                   "\"plugin\" is not implemented yet. Use app or tool.");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
+                   "\"game\" is not a type of project. Use app or tool.");
+    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "cpp",
+                   "\"cpp\" is not implemented yet. Use c, or ruby for a tool.");
+    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "c++",
+                   "\"c++\" is not implemented yet. Use c, or ruby for a tool.");
+    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "rust",
+                   "\"rust\" is not a language of badger's. Use c, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_BINARY, "my tool",
                    "\"my tool\" can't be a program's name: it may hold only letters, digits and "
                    "hyphens.");
@@ -371,7 +380,7 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
     expect_refused(plan, TB_PROJECT_FIELD_DESCRIPTION, "two\nlines",
                    "A description must be one line.");
     /* Nothing refused was kept. */
-    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Tool");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Game");
     TB_TEST_EXPECT(!tb_project_plan_given(plan, TB_PROJECT_FIELD_VERSION));
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
@@ -401,11 +410,124 @@ TB_TEST(project_new, fields_have_flags_labels_and_questions)
     TB_TEST_EXPECT_STRING(tb_project_type_summary("tool"), ==, "a command-line program");
 }
 
+TB_TEST(project_new, a_type_and_a_language_go_together)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *plan = make_plan("/work", registry);
+
+    /* An app in Ruby is not made yet, whichever of the two is given first; and
+     * a language alone is of the first type there is in it. */
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_TYPE), ==, "tool");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Tool");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "app",
+                   "An app in Ruby is not implemented yet. Use tool, or --language c.");
+    tb_project_plan_destroy(plan);
+
+    plan = make_plan("/work", registry);
+    set(plan, TB_PROJECT_FIELD_TYPE, "app");
+    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby",
+                   "An app in Ruby is not implemented yet. Use c, or --type tool.");
+    set(plan, TB_PROJECT_FIELD_TYPE, "tool");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_LANGUAGE), ==, "c");
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
 /* -------------------------------------------------------------------------
  * Writing.
  * ------------------------------------------------------------------------- */
 
-TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
+/* Writes a project in C of a type, with the examples and without, and checks
+ * its files, its manifest, and that no word of a template is left in them. */
+static void expect_c_project(const char *type, bool examples, size_t file_count,
+                             size_t feature_count)
+{
+    char workspace[TEST_PATH_CAPACITY] = {0};
+    char directory[TEST_PATH_CAPACITY] = {0};
+    char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_data_registry *const data = tb_data_registry_create(NULL);
+    tb_project *project = NULL;
+
+    TB_TEST_CONTEXT("%s, %s the examples", type, examples ? "with" : "without");
+    make_workspace(workspace, sizeof(workspace));
+    tb_project_plan *const plan = make_plan(workspace, registry);
+    set(plan, TB_PROJECT_FIELD_TYPE, type);
+    set(plan, TB_PROJECT_FIELD_NAME, "Star Road");
+    tb_project_plan_set_examples(plan, examples);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, file_count);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
+                         TB_PROJECT_WRITE_OK);
+    (void)tb_fmt_buffer(directory, sizeof(directory), "%s/Star-Road", workspace);
+    for (size_t index = 0; index < file_count; index++)
+    {
+        const char *const text = tb_project_plan_file_text(plan, names[index]);
+        TB_TEST_CONTEXT("%s", names[index]);
+        TB_TEST_EXPECT(exists(directory, names[index]));
+        TB_TEST_EXPECT(text == NULL ||
+                       (tb_str_find(text, 0, TB_STR_END, "@") == TB_STR_NOT_FOUND &&
+                        tb_str_find(text, 0, TB_STR_END, "\r") == TB_STR_NOT_FOUND));
+    }
+    TB_TEST_REQUIRE_UINT(tb_data_register_engine(data), ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_project_load(data, directory, NULL, &project, NULL), ==, TB_PROJECT_OK);
+    TB_TEST_EXPECT_STRING(tb_project_type(project), ==, type);
+    TB_TEST_EXPECT_STRING(tb_project_language(project), ==, "c");
+    TB_TEST_EXPECT_UINT(tb_project_feature_count(project), ==, feature_count);
+    tb_project_destroy(project);
+    tb_data_registry_destroy(data);
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+    remove_tree(workspace);
+}
+
+TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
+{
+    expect_c_project("app", true, 12, 0);
+    expect_c_project("app", false, 8, 0);
+    expect_c_project("tool", true, 9, 1);
+    expect_c_project("tool", false, 6, 1);
+}
+
+TB_TEST(project_new, the_files_of_c_hold_the_projects_values)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    set(plan, TB_PROJECT_FIELD_NAME, "Star Road");
+    const char *text = tb_project_plan_file_text(plan, "CMakeLists.txt");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "project(Star-Road LANGUAGES C)\n") !=
+                   TB_STR_NOT_FOUND);
+    text = tb_project_plan_file_text(plan, "README.md");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_starts_with(text, "# Star Road\n\nA game made with badger.\n"));
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "\n- `src/player/`") != TB_STR_NOT_FOUND);
+    text = tb_project_plan_file_text(plan, ".gitattributes");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "* text=auto eol=lf\n") != TB_STR_NOT_FOUND);
+    /* A picture is written, and has no text to give. */
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, "data/player.png") == NULL);
+
+    /* What is said of the examples goes with them. */
+    tb_project_plan_set_examples(plan, false);
+    text = tb_project_plan_file_text(plan, "README.md");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "src/player") == TB_STR_NOT_FOUND);
+    text = tb_project_plan_file_text(plan, "src/game.c");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "player") == TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, "src/player/player.c") == NULL);
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
+TB_TEST(project_new, a_ruby_tool_is_written_and_loads_as_a_project)
 {
     char workspace[TEST_PATH_CAPACITY] = {0};
     char project_directory[TEST_PATH_CAPACITY] = {0};
@@ -416,15 +538,16 @@ TB_TEST(project_new, a_tool_is_written_and_loads_as_a_project)
 
     make_workspace(workspace, sizeof(workspace));
     tb_project_plan *const plan = make_plan(workspace, registry);
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Prints today's forecast for a city");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 9);
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                          TB_PROJECT_WRITE_OK);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
     (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/Weather-Report",
                         workspace);
-    for (size_t index = 0; index < 8; index++)
+    for (size_t index = 0; index < 9; index++)
     {
         TB_TEST_CONTEXT("%s", names[index]);
         TB_TEST_EXPECT(exists(project_directory, names[index]));
@@ -468,6 +591,7 @@ TB_TEST(project_new, the_ruby_holds_the_description_escaped)
     tb_vcs_registry *const registry = fake_registry(&fake);
     tb_project_plan *const plan = make_plan("/work", registry);
 
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Say \"#{hi}\" \\ there");
     const char *const app = tb_project_plan_file_text(plan, "internal/cli/app.rb");
@@ -556,13 +680,14 @@ TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
     tb_project_plan *const plan = make_plan("/work", registry);
     const char *names[TB_PROJECT_MOST_FILES] = {NULL};
 
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     TB_TEST_EXPECT(tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 9);
     expect_formatted(plan);
     tb_project_plan_set_examples(plan, false);
     TB_TEST_EXPECT(!tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 6);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 7);
     expect_formatted(plan);
     /* Without the greeter, main greets by itself. The command line does not.
      * Each call replaces the text the previous one returned. */
@@ -657,7 +782,7 @@ TB_TEST(project_new, a_failed_repository_keeps_the_project_without_one)
                         TB_PROJECT_WRITE_UNVERSIONED);
     TB_TEST_EXPECT_STRING(message, ==, "git init failed: no");
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
-    (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/My-Tool", workspace);
+    (void)tb_fmt_buffer(project_directory, sizeof(project_directory), "%s/My-Game", workspace);
     TB_TEST_EXPECT(exists(project_directory, "project.json"));
     TB_TEST_EXPECT(exists(project_directory, ".gitignore"));
     TB_TEST_EXPECT(!exists(project_directory, ".git"));
@@ -688,10 +813,20 @@ TB_TEST(project_new, the_ignore_file_is_short_and_says_why)
                           ".DS_Store\n"
                           "Thumbs.db\n"
                           "\n"
-                          "# Editors' swap and backup files.\n"
+                          "# Editors' swap and backup files, and what an IDE keeps for one "
+                          "machine.\n"
                           "*.swp\n"
                           "*.swo\n"
-                          "*~\n");
+                          "*~\n"
+                          "/.vs/\n"
+                          "/.idea/\n"
+                          "/cmake-build-*/\n"
+                          "/CMakeUserPresets.json\n"
+                          "\n"
+                          "# Keys that sign programs, which are never shared.\n"
+                          "*.pfx\n"
+                          "*.p12\n"
+                          "*.pvk\n");
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
 }

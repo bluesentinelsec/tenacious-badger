@@ -1,19 +1,21 @@
 # `badger new`: the command-line experience
 
 **Status:** the specification `badger new` is built to (decision 0010). The author
-settled it on 2026-11-30, with these points from their review:
+settled it on 2026-11-30, and on 2026-12-29 made C the default language
+(decision [0056](decisions/0056-projects-in-c.md)), with these points from their
+review:
 - **Names keep their case.** "Weather Report" becomes the directory `Weather-Report`, and the program `Weather-Report.exe` on Windows.
 - **Every mandatory field is asked for**, with a sane default, so a user can press Enter through every question.
 - **`badger init` is an alias of `badger new`.**
 - **Version control** is git only for now, run as a subprocess, behind an interface that lets other backends be added later.
 
-`badger new` bootstraps an idiomatic badger-ruby project for rapid
-application development. A newcomer gets from nothing to a running, tested,
-shippable command-line tool by pressing Enter a few times. An expert does
-the same with one line of flags.
+`badger new` bootstraps a project for rapid application development. A
+newcomer gets from nothing to a running, tested program by pressing Enter a
+few times. An expert does the same with one line of flags.
 
-The near-term milestone covers command-line tools only (`--type tool`). The
-other types appear here only to show that the design has room for them.
+It makes a game or a multi-media application in C, a command-line tool in C, and
+a command-line tool in Ruby. Every other pair of type and language is "not
+implemented yet", and is refused by name.
 
 ---
 
@@ -67,13 +69,19 @@ badger init [--flag value]...       the same command: init is an alias of new
 - **Every value is a named flag.** There are no positional arguments, and the flags may come in any order.
 - **Every field a project needs is asked for** when a person is at the terminal, unless its flag was given. Each question shows a sane default, so Enter accepts it. With no terminal, or with `--yes`, every field takes its default.
 - **The project type is `--type`:**
-  - `tool` is the default and the only type in this milestone;
-  - `app`, `library` and `plugin` come later.
+  - `app`, a game or a multi-media application, is the default;
+  - `tool` is a command-line program;
+  - `library` and `plugin` come later.
+- **The language is `--language`:**
+  - `c` is the default;
+  - `ruby` is for a tool, and a project given only `--language ruby` is one;
+  - `cpp`, also written `c++`, comes later.
 
 ```text
 badger new
 badger new --name "Weather Report"
 badger new --name "Weather Report" --type tool --version 0.1.0
+badger new --name "Weather Report" --type tool --language ruby
 badger new --name "Weather Report" --description "Prints today's forecast" --license MIT --yes
 badger init --directory .              # make the current, empty directory a project
 ```
@@ -92,17 +100,26 @@ Let's create a badger project.
 Name
   The name people see. The program's file name is made from it.
 
-  My Tool › Weather Report
+  My Game › Weather Report
 
 Type
   What this project is.
 
-    ● tool       a command-line program
-    ○ app        a game or a multi-media application    later
+    ● app        a game or a multi-media application
+    ○ tool       a command-line program
     ○ library    Ruby code other projects require       later
     ○ plugin     one tool of the studio                 later
 
-  tool ›
+  app › tool
+
+Language
+  What it is written in.
+
+    ● c          built by your C compiler
+    ○ ruby       for a tool
+    ○ cpp        C++                                    later
+
+  c ›
 
 Version
   The release, MAJOR.MINOR.PATCH.
@@ -125,18 +142,22 @@ Version
 Created tool `Weather-Report` in ./Weather-Report
 
   To make the same project without questions:
-    badger new --name "Weather Report" --description "Prints today's forecast for a city" --yes
+    badger new --name "Weather Report" --type tool --description "Prints today's forecast for a city" --yes
 
 Next:
   cd Weather-Report
-  badger run --args Seattle    run it, passing "Seattle" to main(args)
-  badger test                  run its tests
-  badger build                 ship it as one program, in out/dist
+  cmake -S . -B out/build                 find what is in src/ and data/
+  cmake --build out/build                 build it and its tests
+  ctest --test-dir out/build -C Debug     run its tests
+README.md says how to run it.
 ```
 
+A tool in Ruby is followed by the commands that run, test and ship it: `badger run`,
+`badger test` and `badger build`.
+
 **Why it is shaped this way:**
-- **Six questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships.
-- **A closed set lists every value.** `--type` lists `tool`, `app`, `library`, and `plugin`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
+- **Seven questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships, and the language.
+- **A closed set lists every value.** `--type` lists `app`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `ruby`, and `cpp`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
 - **The question is the name, not the flag.** The confirmation is the values. The finished run prints the command that would make the same project without questions.
 - **Nothing is written until the user says Accept.** `Revise` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
@@ -183,13 +204,13 @@ Module
 Name
   The name people see. The program's file name is made from it.
 
-  My Tool › 3D!!
+  My Game › 3D!!
   ✗ A name must start with a letter. Try "Viewer 3D".
 
 Name
   The name people see. The program's file name is made from it.
 
-  My Tool › Weather Report
+  My Game › Weather Report
 ```
 
 ```text
@@ -220,7 +241,7 @@ to a temporary directory beside its destination and moved into place only
 at the end.
 
 ```text
-  A command-line tool made with badger. › ^C
+  A game made with badger. › ^C
 Cancelled. Nothing was created.
 ```
 
@@ -234,12 +255,12 @@ the questions would have shown.
 
 ```text
 $ badger new --yes
-Created tool `My-Tool` in ./My-Tool
+Created app `My-Game` in ./My-Game
 ```
 
 ```text
 $ badger new --name "Weather Report" --yes
-Created tool `Weather-Report` in ./Weather-Report
+Created app `Weather-Report` in ./Weather-Report
 ```
 
 ```text
@@ -266,28 +287,29 @@ error: unknown flag --colour. Did you mean --color?
 ```
 
 ```text
-$ badger new --name "Weather Report" --yes --dry-run
+$ badger new --name "Weather Report" --type tool --yes --dry-run
 Would create tool `Weather-Report` in ./Weather-Report:
   project.json
+  CMakeLists.txt
   README.md
   .gitignore
-  main.rb
-  internal/cli/app.rb
-  internal/cli/app_test.rb
-  lib/greeting.rb
-  lib/greeting_test.rb
+  .gitattributes
+  src/main.c
+  src/greeting/greeting.h
+  src/greeting/greeting.c
+  src/greeting/greeting_test.c
 and run `git init`.
 ```
 
 ```text
-$ badger new --name "Weather Report" --yes --no-scaffold --dry-run
+$ badger new --name "Weather Report" --type tool --yes --no-scaffold --dry-run
 Would create tool `Weather-Report` in ./Weather-Report, without the examples (--no-scaffold):
   project.json
+  CMakeLists.txt
   README.md
   .gitignore
-  main.rb
-  internal/cli/app.rb
-  internal/cli/app_test.rb
+  .gitattributes
+  src/main.c
 and run `git init`.
 ```
 
@@ -297,10 +319,11 @@ and run `git init`.
 
 | Flag | What it sets | Default | Asked when missing? |
 | --- | --- | --- | --- |
-| `--name <text>` | The display name, from which the others are derived | `My Tool`, or the name of `--directory` when it's given | Yes |
-| `--type <tool>` | The kind of project (`app`, `library` and `plugin` later) | `tool` | Yes |
+| `--name <text>` | The display name, from which the others are derived | `My Game` or `My Tool`, or the name of `--directory` when it's given | Yes |
+| `--type <app\|tool>` | The kind of project (`library` and `plugin` later) | `app`; `tool` with `--language ruby` | Yes |
+| `--language <c\|ruby>` | What it is written in: `ruby` is for a tool (`cpp` later) | `c` | Yes |
 | `--version <semver>` | Starting version, `MAJOR.MINOR.PATCH` | `0.1.0` | Yes |
-| `--description <text>` | One-line description | `A command-line tool made with badger.` | Yes |
+| `--description <text>` | One-line description | `A game made with badger.` or `A command-line tool made with badger.` | Yes |
 | `--publisher <text>` | Person or organization that publishes it | git `user.name`, else `Unknown Publisher` | Yes |
 | `--license <spdx>` | SPDX identifier, or `proprietary` | `MIT` | Yes |
 | `--binary <name>` | The program's file name, if it should differ from what's derived | Derived from `--name` | No: shown, editable |
@@ -311,7 +334,7 @@ and run `git init`.
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
-| `--no-scaffold` | Leave out the greeter (`lib/greeting.rb` and its test). `main.rb` and the command line in `internal/cli/` are always written | Off: the greeter is written | |
+| `--no-scaffold` | Leave out the example code and its tests. What is left builds and runs | Off: the example is written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
 | `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored; [decision 0019](decisions/0019-console-color.md)) | `auto` | |
@@ -375,7 +398,11 @@ Windows device names. Unlike Go, it never needs a `/vN` suffix (decision
 
 ## 7. What it creates
 
-The layout is decision [0011](decisions/0011-tool-project-layout.md)'s, as
+**In C**, the layout is decision [0056](decisions/0056-projects-in-c.md)'s, which
+[a project in C](projects.md) describes: `src/`, `data/`, and a `CMakeLists.txt` of a few
+lines. The files are the ones under `src/project/templates`, built into badger.
+
+**In Ruby**, the layout is decision [0011](decisions/0011-tool-project-layout.md)'s, as
 decision [0027](decisions/0027-scaffold-console-and-private-cli.md) places
 the pieces: one entry point at the root, shared code in `lib/`, the command
 line in `internal/`, and each test beside the code it tests.
@@ -385,6 +412,7 @@ Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
 ├── README.md            name, description, and how to run, test and ship it
 ├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
+├── .gitattributes       line endings, and which files are art and sound
 ├── main.rb              the entry point: the command line, Badger::Log and the greeter
 ├── lib/                 public: what other projects may require
 │   ├── greeting.rb      the tool's own work (left out by --no-scaffold)
@@ -465,8 +493,9 @@ end
 ```json
 {
   "format": "badger-project",
-  "version": 3,
+  "version": 4,
   "type": "tool",
+  "language": "ruby",
   "name": "Weather Report",
   "binary": "Weather-Report",
   "project_version": "0.1.0",
@@ -482,7 +511,7 @@ end
 ```
 
 - **One vocabulary.** The manifest's keys match the flags' names, so what a user types, what the summary shows and what the file holds use the same words.
-- **Version 1 files migrate.** Today's manifest calls the type `kind`; version 2 renames it `type`, and a `game` becomes an `app`.
+- **Older files migrate.** Version 1 called the type `kind`; version 2 renamed it `type`, and a `game` became an `app`. Version 4 added `language`, and a file from before it is in Ruby.
 - **`dependencies` is written empty now**, so that `badger get` and `badger install` have their place in every manifest from the start.
 
 ---
@@ -545,7 +574,7 @@ error: this directory is already a badger project (project.json).
   No git repository is made: the project is inside one already.
   ```
 
-- **`.gitignore` is always written**, with or without git, so that a later `git init` finds it. It is short, and each group says why it is there. It ignores what badger writes and what machines leave behind, never anything a project might mean to keep, such as editor settings:
+- **`.gitignore` is always written**, with or without git, so that a later `git init` finds it. It is short, and each group says why it is there. It ignores what badger writes and what machines leave behind, never anything a project might mean to keep, such as `.vscode/` or `.editorconfig`:
 
   ```text
   # badger's own, at the project's root: its working files, and the
@@ -557,11 +586,22 @@ error: this directory is already a badger project (project.json).
   .DS_Store
   Thumbs.db
 
-  # Editors' swap and backup files.
+  # Editors' swap and backup files, and what an IDE keeps for one machine.
   *.swp
   *.swo
   *~
+  /.vs/
+  /.idea/
+  /cmake-build-*/
+  /CMakeUserPresets.json
+
+  # Keys that sign programs, which are never shared.
+  *.pfx
+  *.p12
+  *.pvk
   ```
+
+- **`.gitattributes` is written beside it**: text has the same line endings on every system, and art, sound and fonts are binary.
 
 ---
 
@@ -583,7 +623,8 @@ Go's tools and Cargo also use 2 for usage errors.
 | --- | --- |
 | Positional arguments | None: every argument is a named flag |
 | `--version` | Kept, scoped to `new` |
-| Project type | `--type`, default `tool` |
+| Project type | `--type`, default `app` (decision 0056) |
+| Language | `--language`, default `c` (decision 0056) |
 | Name normalization | Case kept: "Weather Report" becomes `Weather-Report` and `Weather-Report.exe` |
 | Prompts | Every mandatory field, each with a default that Enter accepts |
 | `badger init` | An alias of `badger new` |

@@ -1,0 +1,148 @@
+include_guard(GLOBAL)
+
+#[[
+badger_project([LIBRARIES <target>...])
+
+Builds the project of the directory's project.json (docs/projects.md): what
+`badger new` writes calls it, and it is all that a project's CMakeLists.txt
+needs:
+
+  cmake_minimum_required(VERSION 3.25)
+  project(Weather-Report LANGUAGES C)
+  enable_testing()
+  find_package(TenaciousBadger REQUIRED CONFIG)
+  badger_project()
+
+Nothing is listed: a file added under src/ or data/ is found by the next build.
+
+  src/            Every .c file, in any directories. A header is included by its
+                  path from src/: "player/player.h".
+  src/main.c      The entry point, which tests are built without.
+  src/**/*_test.c Tests, in cases of TB_TEST() (badger/test.h). Each is a test of
+                  CTest's, and none is in the program.
+  data/           What the program reads. It is packed into the program, under
+                  the names it has in the project: "data/player.png".
+
+It makes these targets, which a CMakeLists.txt may add to after the call:
+
+  program         The program, named by the manifest's `binary`.
+  program_code    The code that the program and its tests share: all but main.c.
+  program_tests   The tests, where there are any.
+
+LIBRARIES are linked to all three. The code includes "badger_project.h", which
+is written from the manifest: the project's name, version and the like, and the
+archive of its data. An app, which draws, carries the engine's shaders too.
+]]
+function(badger_project)
+    cmake_parse_arguments(PARSE_ARGV 0 arg "" "" "LIBRARIES")
+    if(arg_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "badger_project: unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
+    endif()
+    set(manifest_file "${CMAKE_CURRENT_SOURCE_DIR}/project.json")
+    if(NOT EXISTS "${manifest_file}")
+        message(FATAL_ERROR "badger_project: ${CMAKE_CURRENT_SOURCE_DIR} has no project.json")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${manifest_file}")
+    file(READ "${manifest_file}" manifest)
+    foreach(key IN ITEMS type name binary project_version description id)
+        string(JSON value ERROR_VARIABLE problem GET "${manifest}" ${key})
+        if(problem OR value STREQUAL "")
+            message(FATAL_ERROR "badger_project: ${manifest_file} does not say its `${key}`")
+        endif()
+        set(project_${key} "${value}")
+        string(REPLACE "\\" "\\\\" value "${value}")
+        string(REPLACE "\"" "\\\"" value "${value}")
+        set(PROJECT_JSON_${key} "${value}")
+    endforeach()
+
+    get_property(several GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(NOT several AND NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Debug CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+    endif()
+
+    set(root "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${root}/*.c")
+    file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${root}/*.h")
+    set(tests "${sources}")
+    list(FILTER tests INCLUDE REGEX "_test\\.c$")
+    list(FILTER sources EXCLUDE REGEX "_test\\.c$")
+    if(NOT "${root}/main.c" IN_LIST sources)
+        message(FATAL_ERROR "badger_project: ${root} has no main.c, where the program starts")
+    endif()
+    list(REMOVE_ITEM sources "${root}/main.c")
+    source_group(TREE "${root}" FILES "${root}/main.c" ${sources} ${headers} ${tests})
+
+    set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.h.in"
+        "${generated}/badger_project.h" @ONLY)
+
+    file(GLOB_RECURSE data CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/*")
+    set(files "")
+    if(data)
+        set(files "data=${CMAKE_CURRENT_SOURCE_DIR}/data")
+    endif()
+
+    add_executable(program "${root}/main.c" ${headers})
+    set(targets program)
+    set(code "")
+    if(sources)
+        add_library(program_code OBJECT ${sources})
+        list(APPEND targets program_code)
+        set(code program_code)
+    endif()
+    if(tests)
+        badger_add_test_executable(program_tests SOURCES ${tests})
+        list(APPEND targets program_tests)
+    endif()
+    foreach(target IN LISTS targets)
+        target_include_directories(${target} PRIVATE "${root}" "${generated}")
+        badger_project_compile_settings(${target})
+        # The shared code brings the libraries with it: named here again, each
+        # would be on the linker's command line twice, which Apple's warns of.
+        if(target STREQUAL "program_code" OR NOT code)
+            target_link_libraries(${target} PUBLIC ${arg_LIBRARIES} TenaciousBadger::badger_static)
+        else()
+            target_link_libraries(${target} PRIVATE ${code})
+        endif()
+    endforeach()
+
+    # The same place with every generator: bin/Debug/<binary>.
+    set_target_properties(program PROPERTIES OUTPUT_NAME "${project_binary}"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
+    set(shaders "")
+    if(project_type STREQUAL "app")
+        set(shaders SHADERS)
+        # It opens a window, and no console with it. Its entry is main(), as on
+        # every other platform.
+        set_target_properties(program PROPERTIES WIN32_EXECUTABLE TRUE)
+        if(MSVC)
+            target_link_options(program PRIVATE "/ENTRY:mainCRTStartup")
+        endif()
+    endif()
+    badger_target_files(program NAME project_files ${shaders} EMPTY FILES ${files})
+    if(tests)
+        badger_target_files(program_tests NAME project_files EMPTY FILES ${files})
+    endif()
+endfunction()
+
+# How a project's own code is compiled: C17 with strong warnings, on the C
+# runtime that the library is built with.
+function(badger_project_compile_settings target)
+    set_target_properties(${target} PROPERTIES
+        C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(NOT MSVC)
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        return()
+    endif()
+    target_compile_options(${target} PRIVATE /W4 /utf-8)
+    # An installed library is linked as it was built: an SDK that holds only a
+    # Release one is what a Debug program links too, and brings its runtime.
+    get_target_property(imported TenaciousBadger::badger_static IMPORTED)
+    get_target_property(debug TenaciousBadger::badger_static IMPORTED_LOCATION_DEBUG)
+    if(imported AND NOT debug)
+        set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+    else()
+        set_target_properties(${target} PROPERTIES
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+endfunction()

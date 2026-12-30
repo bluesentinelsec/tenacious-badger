@@ -26,6 +26,8 @@ import tempfile
 import zipfile
 
 badger = sys.argv[1]
+# A tool in Ruby, which this tests; a project is in C unless it says otherwise.
+RUBY = ('--language', 'ruby')
 work = Path(sys.argv[2])
 work.mkdir(parents=True, exist_ok=True)
 environment = dict(os.environ)
@@ -67,7 +69,7 @@ end
 
 
 def make_project(root):
-    status, out, err = run(root, 'new', '--name', 'Weather Report', '--vcs', 'none', '--yes')
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Weather Report', '--vcs', 'none', '--yes')
     expect(status == 0, f'badger new: status {status}', out + err)
     project = root / 'Weather-Report'
     (project / 'data/words').mkdir(parents=True)

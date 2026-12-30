@@ -1028,6 +1028,8 @@ Tests and agents may run on the author's real devices.
 | Term | Meaning |
 | --- | --- |
 | Project | One of four kinds (`app`, `tool`, `library`, `plugin`): its `project.json`, and the code and content that kind holds (decision 0010) |
+| Language (of a project) | What a project is written in, which its manifest says: C unless it says otherwise, or Ruby; C++ is to come (decision 0056) |
+| Template (of a project) | A file under `src/project/templates`, which `badger new` writes to a new project with its values filled in |
 | App | A project that is a game or a multi-media application, started from a scene |
 | Tool | A project that is a command-line program: `main(args)` at the root (decision 0011). A daemon is a tool that runs until it is stopped |
 | Library | One importable part of a package: a Ruby entry file, or a native module and its CMake target. Also the kind of project a package is (`library`) |

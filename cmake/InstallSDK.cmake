@@ -54,6 +54,8 @@ install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerModule.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerShaders.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerFiles.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/BadgerProject.cmake"
+    "${PROJECT_SOURCE_DIR}/cmake/badger_project.h.in"
     DESTINATION lib/cmake/TenaciousBadger)
 
 if(MSVC)

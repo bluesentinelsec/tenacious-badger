@@ -410,3 +410,41 @@ TB_TEST(data_engine_formats, a_tool_needs_no_scene_and_its_names_are_checked)
     tb_data_diagnostics_destroy(diagnostics);
     tb_data_registry_destroy(registry);
 }
+
+/* Loads a project of a version, with members of its own; its language, and
+ * whether it is complete. */
+static void expect_project(int version, const char *members, const char *language, bool complete)
+{
+    tb_data_registry *const registry = data_engine_registry();
+    tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
+    tb_data_document *document = NULL;
+    char *const text = tb_fmt_string(NULL,
+                                     "{\"format\":\"badger-project\",\"version\":%d,"
+                                     "\"id\":\"io.x.y\",\"name\":\"N\"%s}",
+                                     version, members);
+
+    TB_TEST_CONTEXT("%s", text);
+    TB_TEST_EXPECT_UINT(data_load(registry, text, TB_DATA_STAGE_RUN, &document, diagnostics), ==,
+                        complete ? TB_DATA_OK : TB_DATA_INVALID);
+    if (complete)
+    {
+        TB_TEST_EXPECT_STRING(tb_data_string(tb_data_get(tb_data_root(document), "language"), NULL),
+                              ==, language);
+    }
+    tb_str_free(NULL, text);
+    tb_data_document_destroy(document);
+    tb_data_diagnostics_destroy(diagnostics);
+    tb_data_registry_destroy(registry);
+}
+
+/* A project of before there was a choice was in Ruby. One that says nothing is
+ * in C, and starts in its own main() rather than in a scene. */
+TB_TEST(data_engine_formats, a_project_says_its_language_and_an_older_one_is_in_ruby)
+{
+    expect_project(3, ",\"type\":\"tool\"", "ruby", true);
+    expect_project(3, ",\"type\":\"app\"", "ruby", false);
+    expect_project(4, ",\"type\":\"app\"", "c", true);
+    expect_project(4, ",\"type\":\"app\",\"language\":\"cpp\"", "cpp", true);
+    expect_project(4, ",\"type\":\"app\",\"language\":\"ruby\"", "ruby", false);
+    expect_project(4, ",\"language\":\"rust\"", "", false);
+}

@@ -1,0 +1,44 @@
+# @NAME@
+
+@DESCRIPTION@
+
+It is written in C with badger, and needs CMake, a C compiler and an installed badger to
+build.
+
+## Build it and test it
+
+```
+cmake -S . -B out/build
+cmake --build out/build
+ctest --test-dir out/build -C Debug
+```
+
+An IDE that opens a directory with a `CMakeLists.txt` does the same.
+
+## Run it
+
+```
+out/build/bin/Debug/@BINARY@
+```
+
+@EXAMPLE@The arrow keys, or a gamepad, move the player.
+`--display.window_mode=windowed` on the command line opens it in a window, in place of the
+whole display.
+
+## Where things are
+
+- `project.json`: the name, the version and what else is said of the project.
+  `badger_project.h` gives them to the code.
+- `src/main.c`: where the program starts. It is thin, and tests are built without it.
+- `src/game.c`: the game: what happens as it starts, at each step of its time, and in
+  each frame. For an application that is no game, have it use `tb_app_profile_desktop()`.
+@EXAMPLE@- `src/player/`: a part of the game in a directory of its own, with its test beside it.
+- `src/**/*_test.c`: tests, beside what they test. They never ship.
+- `data/`: art, sound and whatever else the program reads. It ships inside the program,
+  which reads it by the names it has here, such as `data/player.png`.
+- `out/` and `.badger/`: what is built. They are not committed.
+
+Files that are added to `src/` and `data/` are found by the next build. There is no list
+to keep.
+
+@COPYRIGHT@. Licensed under @LICENSE@.

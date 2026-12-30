@@ -1,0 +1,22 @@
+# Text has the same line endings on every system.
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# Art, sound and fonts are kept as they are.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
+*.tga binary
+*.hdr binary
+*.ico binary
+*.icns binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.flac binary
+*.glb binary
+*.bin binary
+*.ttf binary
+*.otf binary
+*.bpk binary

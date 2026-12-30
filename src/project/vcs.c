@@ -589,6 +589,7 @@ static const tb_vcs_backend tb_vcs_git_backend = {
     .summary = "git",
     .metadata_directory = ".git",
     .ignore_file = ".gitignore",
+    .attributes_file = ".gitattributes",
     .version = 2,
     .available = tb_vcs_git_available,
     .install_hint = "Install git from https://git-scm.com, or choose --vcs none.",

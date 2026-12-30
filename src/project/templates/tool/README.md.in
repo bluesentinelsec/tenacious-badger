@@ -1,0 +1,40 @@
+# @NAME@
+
+@DESCRIPTION@
+
+It is written in C with badger, and needs CMake, a C compiler and an installed badger to
+build.
+
+## Build it and test it
+
+```
+cmake -S . -B out/build
+cmake --build out/build
+ctest --test-dir out/build -C Debug
+```
+
+An IDE that opens a directory with a `CMakeLists.txt` does the same.
+
+## Run it
+
+```
+out/build/bin/Debug/@BINARY@ Seattle
+```
+
+It greets the name it is given. `--help` says what else it takes.
+
+## Where things are
+
+- `project.json`: the name, the version and what else is said of the project.
+  `badger_project.h` gives them to the code.
+- `src/main.c`: where the program starts: the command line. Tests are built without it.
+@EXAMPLE@- `src/greeting/`: the work of the tool, in a directory of its own, with its test beside it.
+- `src/**/*_test.c`: tests, beside what they test. They never ship.
+- `data/`: art, sound and whatever else the program reads. It ships inside the program,
+  which reads it by the names it has here, such as `data/words.txt`.
+- `out/` and `.badger/`: what is built. They are not committed.
+
+Files that are added to `src/` and `data/` are found by the next build. There is no list
+to keep.
+
+@COPYRIGHT@. Licensed under @LICENSE@.

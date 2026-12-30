@@ -60,12 +60,19 @@ typedef struct tb_new_choice
     bool later;
 } tb_new_choice;
 
-/* The four kinds of decision 0010. Only tool is made by `badger new`. */
+/* The four types of decision 0010. */
 static const tb_new_choice tb_new_types[] = {
+    {"app", "a game or a multi-media application", false},
     {"tool", "a command-line program", false},
-    {"app", "a game or a multi-media application", true},
     {"library", "Ruby code other projects require", true},
     {"plugin", "one tool of the studio", true},
+};
+
+/* The languages of decision 0056. */
+static const tb_new_choice tb_new_languages[] = {
+    {"c", "built by your C compiler", false},
+    {"ruby", "for a tool", false},
+    {"cpp", "C++", true},
 };
 
 /* The licenses a new project usually takes. Any other SPDX expression is
@@ -202,6 +209,8 @@ static const char *tb_new_hint(tb_project_field field)
         return "The name people see. The program's file name is made from it.";
     case TB_PROJECT_FIELD_TYPE:
         return "What this project is.";
+    case TB_PROJECT_FIELD_LANGUAGE:
+        return "What it is written in.";
     case TB_PROJECT_FIELD_VERSION:
         return "The release, MAJOR.MINOR.PATCH.";
     case TB_PROJECT_FIELD_DESCRIPTION:
@@ -236,6 +245,9 @@ static const tb_new_choice *tb_new_choices(tb_project_field field, size_t *count
     case TB_PROJECT_FIELD_TYPE:
         *count = sizeof(tb_new_types) / sizeof(tb_new_types[0]);
         return tb_new_types;
+    case TB_PROJECT_FIELD_LANGUAGE:
+        *count = sizeof(tb_new_languages) / sizeof(tb_new_languages[0]);
+        return tb_new_languages;
     case TB_PROJECT_FIELD_LICENSE:
         *count = sizeof(tb_new_licenses) / sizeof(tb_new_licenses[0]);
         return tb_new_licenses;
@@ -549,10 +561,11 @@ static bool tb_new_apply_flags(tb_new_run *run, const tb_new_flags *flags)
 {
     /* The directory and the binary first: the name's rule looks at them. */
     static const tb_project_field order[] = {
-        TB_PROJECT_FIELD_DIRECTORY, TB_PROJECT_FIELD_BINARY,  TB_PROJECT_FIELD_NAME,
-        TB_PROJECT_FIELD_TYPE,      TB_PROJECT_FIELD_VERSION, TB_PROJECT_FIELD_DESCRIPTION,
-        TB_PROJECT_FIELD_PUBLISHER, TB_PROJECT_FIELD_LICENSE, TB_PROJECT_FIELD_COPYRIGHT,
-        TB_PROJECT_FIELD_ID,        TB_PROJECT_FIELD_MODULE,  TB_PROJECT_FIELD_VCS,
+        TB_PROJECT_FIELD_DIRECTORY,   TB_PROJECT_FIELD_BINARY,    TB_PROJECT_FIELD_NAME,
+        TB_PROJECT_FIELD_TYPE,        TB_PROJECT_FIELD_LANGUAGE,  TB_PROJECT_FIELD_VERSION,
+        TB_PROJECT_FIELD_DESCRIPTION, TB_PROJECT_FIELD_PUBLISHER, TB_PROJECT_FIELD_LICENSE,
+        TB_PROJECT_FIELD_COPYRIGHT,   TB_PROJECT_FIELD_ID,        TB_PROJECT_FIELD_MODULE,
+        TB_PROJECT_FIELD_VCS,
     };
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
     char line[TB_NEW_LINE_CAPACITY] = {0};
@@ -650,6 +663,16 @@ static void tb_new_next_steps(tb_new_run *run)
         (void)tb_command_print(run->call, "  cd ");
         tb_new_print_argument(run, tb_str_starts_with(directory, "./") ? directory + 2 : directory);
         (void)tb_command_print(run->call, "\n");
+    }
+    if (tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_LANGUAGE), "c"))
+    {
+        (void)tb_command_print(run->call,
+                               "  cmake -S . -B out/build                 find what is in src/ "
+                               "and data/\n"
+                               "  cmake --build out/build                 build it and its tests\n"
+                               "  ctest --test-dir out/build -C Debug     run its tests\n"
+                               "README.md says how to run it.\n");
+        return;
     }
     (void)tb_command_print(run->call,
                            "  badger run --args Seattle    run it, passing \"Seattle\" to "
@@ -870,12 +893,17 @@ int tb_host_command_new(const tb_command_call *call)
         {.long_name = "name",
          .name = "TEXT",
          .text = &flags.values[TB_PROJECT_FIELD_NAME],
-         .help = "The display name, from which the others are derived. Default: My Tool, or the "
-                 "name of --directory."},
+         .help = "The display name, from which the others are derived. Default: My Game or My "
+                 "Tool, or the name of --directory."},
         {.long_name = "type",
          .name = "TYPE",
          .text = &flags.values[TB_PROJECT_FIELD_TYPE],
-         .help = "The kind of project: tool (app, library and plugin come later)."},
+         .help = "The kind of project: app, a game or a multi-media application, or tool, a "
+                 "command-line program (library and plugin come later). Default: app."},
+        {.long_name = "language",
+         .name = "LANGUAGE",
+         .text = &flags.values[TB_PROJECT_FIELD_LANGUAGE],
+         .help = "What it is written in: c, or ruby for a tool (cpp comes later). Default: c."},
         {.long_name = "version",
          .name = "SEMVER",
          .text = &flags.values[TB_PROJECT_FIELD_VERSION],
@@ -926,8 +954,8 @@ int tb_host_command_new(const tb_command_call *call)
          .help = "Show what would be created, and create nothing."},
         {.long_name = "no-scaffold",
          .flag = &flags.no_scaffold,
-         .help = "Leave out the greeter, lib/greeting.rb and its test. main.rb and the "
-                 "command line in internal/cli are always written."},
+         .help = "Leave out the example code and its tests, which show how a project is "
+                 "written. What is left still builds and runs."},
         {.long_name = "quiet", .flag = &flags.quiet, .help = "Say nothing once it is made."},
         {.long_name = "verbose", .flag = &flags.verbose, .help = "Say more."},
         {.long_name = "color",
@@ -941,17 +969,18 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Create a project: a command-line tool, with its manifest, a thin main.rb, the "
-            "command line in internal/cli, and, unless --no-scaffold, a greeter in lib/. "
-            "main logs with Badger::Log. It also writes a "
-            "README and a repository. Every value is a named flag. What is not given is asked "
+            "Create a project: a game or a command-line tool, in C unless --language says "
+            "otherwise, that builds and passes its tests as it is. It has a manifest, a README, "
+            "a repository and, unless --no-scaffold, example code to replace. Every value is a "
+            "named flag. What is not given is asked "
             "for when a person is at the terminal, each with a default that Enter accepts, then "
             "shown in a summary that can be edited; nothing is written until it is accepted. "
             "With --yes, or with no terminal, nothing is asked.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger new\n"
                   "  badger new --name \"Weather Report\"\n"
-                  "  badger new --name \"Weather Report\" --license MIT --yes\n"
+                  "  badger new --name \"Weather Report\" --type tool --yes\n"
+                  "  badger new --type tool --language ruby\n"
                   "  badger init --directory .\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),

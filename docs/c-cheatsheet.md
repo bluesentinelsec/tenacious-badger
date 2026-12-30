@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3263 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3264 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -317,6 +317,7 @@ A project: its `project.json` loaded and checked, its content mounted, its defau
 - `const char *tb_project_id(const tb_project *project)`: The project's `id`
 - `const char *tb_project_name(const tb_project *project)`: The project's `name`
 - `const char *tb_project_type(const tb_project *project)`: The project's `type`
+- `const char *tb_project_language(const tb_project *project)`: The project's `language`
 - `bool tb_project_is_application(const tb_project *project)`: Whether the project's `type` is `app`
 - `size_t tb_project_feature_count(const tb_project *project)`: How many features the project's `features` grants (decision 0009)
 - `const char *tb_project_feature(const tb_project *project, size_t index)`: A feature the project's `features` grants, by its name, such as "console", in the file's order

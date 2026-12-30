@@ -17,6 +17,8 @@ import sys
 import tempfile
 
 badger = sys.argv[1]
+# A tool in Ruby, which this tests; a project is in C unless it says otherwise.
+RUBY = ('--language', 'ruby')
 
 
 def run(directory, *arguments):
@@ -33,7 +35,7 @@ def expect(condition, message, output=''):
 
 
 def make_tool(root, name, *extra):
-    status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *extra)
+    status, out, err = run(root, 'new', *RUBY, '--name', name, '--vcs', 'none', '--yes', *extra)
     expect(status == 0, f'making {name}: status {status}', out + err)
     # The directory is the project's binary: its name, with each space a hyphen.
     return root / name.replace(' ', '-')

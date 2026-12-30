@@ -2,8 +2,10 @@
 
     python badger_new_test.py <badger>
 
-The project it makes must be a version 3 manifest of a tool granted the
-console, in decision 0011's layout: a thin main.rb, the application in
+An app and a tool in C are made with every file of their kind, and refused
+where they are not implemented; tools/verify_install.py builds them.
+
+A tool in Ruby must be a version 4 manifest of a tool granted the console, in decision 0011's layout: a thin main.rb, the application in
 internal/cli with its test, and the greeter unless --no-scaffold leaves it
 out, a README and an ignore file; all of its Ruby
 in the project's plain style, formatted as `badger format --check` wants; a
@@ -24,6 +26,8 @@ import sys
 import tempfile
 
 badger = sys.argv[1]
+# A tool in Ruby, which this tests; a project is in C unless it says otherwise.
+RUBY = ('--language', 'ruby')
 
 
 def run(directory, *arguments, environment=None):
@@ -69,20 +73,20 @@ def expect_plain_ruby(project):
 with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     root = Path(temporary)
 
-    status, out, err = run(root, 'new', '--name', 'Weather Report', '--description',
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Weather Report', '--description',
                            "Prints today's forecast for a city", '--yes')
     expect(status == 0, f'making it: status {status}', out + err)
     expect(out == 'Created tool `Weather-Report` in ./Weather-Report\n', 'what it says', out)
     project = root / 'Weather-Report'
     ruby = ['main.rb', 'internal/cli/app.rb', 'internal/cli/app_test.rb', 'lib/greeting.rb',
             'lib/greeting_test.rb']
-    for name in ['project.json', 'README.md', '.gitignore', *ruby]:
+    for name in ['project.json', 'README.md', '.gitignore', '.gitattributes', *ruby]:
         expect((project / name).is_file(), f'{name} is made')
     expect(not (project / 'src').exists() and not (project / 'test').exists(),
            'no src/ or test/')
     manifest = json.loads((project / 'project.json').read_text(encoding='utf-8'))
-    expect(manifest['format'] == 'badger-project' and manifest['version'] == 3,
-           'a version 3 manifest', manifest)
+    expect(manifest['format'] == 'badger-project' and manifest['version'] == 4,
+           'a version 4 manifest', manifest)
     expect(manifest['type'] == 'tool' and manifest['binary'] == 'Weather-Report',
            'a tool named Weather-Report', manifest)
     expect(manifest['features'] == ['console'] and manifest['dependencies'] == [],
@@ -102,21 +106,21 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
                checked.stdout.decode('utf-8') + checked.stderr.decode('utf-8'))
 
     # Taken, wrong, and dry: nothing is made, and a usage error is 2.
-    status, out, err = run(root, 'new', '--name', 'Weather Report', '--yes')
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Weather Report', '--yes')
     expect(status == 2 and 'already a badger project' in err, 'a taken directory', out + err)
-    status, out, err = run(root, 'new', '--name', 'Other', '--version', '1.0', '--yes')
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Other', '--version', '1.0', '--yes')
     expect(status == 2 and '"1.0" is not a semantic version' in err, 'a bad version', out + err)
     expect(not (root / 'Other').exists(), 'nothing made for a bad version')
-    status, out, err = run(root, 'new', '--name', 'Dry', '--yes', '--dry-run')
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Dry', '--yes', '--dry-run')
     expect(status == 0 and out.startswith('Would create tool `Dry` in ./Dry:'), 'a dry run',
            out + err)
     expect(not (root / 'Dry').exists(), 'nothing made by a dry run')
-    status, out, err = run(root, '-C', 'Weather-Report', 'new', '--directory', '.', '--yes')
+    status, out, err = run(root, '-C', 'Weather-Report', 'new', *RUBY, '--directory', '.', '--yes')
     expect(status == 2 and 'this directory is already a badger project' in err,
            '-C into a project', out + err)
 
     # --no-scaffold leaves the examples out, and keeps the application.
-    status, out, err = run(root, 'new', '--name', 'Bare', '--no-scaffold', '--vcs', 'none')
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Bare', '--no-scaffold', '--vcs', 'none')
     expect(status == 0, f'--no-scaffold: status {status}', out + err)
     expect((root / 'Bare' / 'internal' / 'cli' / 'app.rb').is_file()
            and not (root / 'Bare' / 'lib' / 'console.rb').exists()
@@ -128,8 +132,41 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     status, out, err = run(root, 'init', '--directory', 'sub_tool', '--vcs', 'none')
     expect(status == 0 and "Let's create" not in out, 'no questions without a terminal',
            out + err)
-    expect(out == 'Created tool `Sub-Tool` in sub_tool\n', 'named from its directory', out)
+    expect(out == 'Created app `Sub-Tool` in sub_tool\n', 'named from its directory', out)
     expect(not (root / 'sub_tool' / '.git').exists(), '--vcs none makes no repository')
+
+# In C: an app unless it says otherwise, a tool, and what is not made yet.
+with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
+    root = Path(temporary)
+    common = ['project.json', 'CMakeLists.txt', 'README.md', '.gitignore', '.gitattributes',
+              'src/main.c']
+    game = ['src/game.c', 'src/game.h']
+    player = ['data/player.png', 'src/player/player.c', 'src/player/player.h',
+              'src/player/player_test.c']
+    greeting = ['src/greeting/greeting.c', 'src/greeting/greeting.h',
+                'src/greeting/greeting_test.c']
+    for name, kind, options, files in [
+            ('Star-Road', 'app', [], common + game + player),
+            ('Bare-Road', 'app', ['--no-scaffold'], common + game),
+            ('Word-Count', 'tool', ['--type', 'tool'], common + greeting),
+            ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common)]:
+        status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *options)
+        expect(status == 0 and out == f'Created {kind} `{name}` in ./{name}\n' and err == '',
+               f'{name}: status {status}', out + err)
+        made = sorted(path.relative_to(root / name).as_posix()
+                      for path in (root / name).rglob('*') if path.is_file())
+        expect(made == sorted(files), f'the files of {name}', made)
+        manifest = json.loads((root / name / 'project.json').read_text(encoding='utf-8'))
+        expect(manifest['type'] == kind and manifest['language'] == 'c', name, manifest)
+        # What runs, tests and builds projects in Ruby says that this is not one.
+        for command in ['run', 'test', 'build']:
+            status, out, err = run(root / name, command)
+            expect(status != 0 and '"c": use CMake' in err, f'{command} in {name}', out + err)
+    for options in [['--language', 'cpp'], ['--type', 'library'], ['--type', 'plugin'],
+                    ['--type', 'app', '--language', 'ruby']]:
+        status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)
+        expect(status == 2 and 'not implemented yet' in err, f'{options}: {status}', out + err)
+    expect(not (root / 'Later').exists(), 'nothing made of a kind that is not implemented')
 
 # git off PATH: the project is made, with a warning that says what to do; asked
 # for by name, git is an error, and nothing is made.
@@ -137,7 +174,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     root = Path(temporary)
     no_git = without_git()
 
-    status, out, err = run(root, 'new', '--name', 'Lonely', '--yes', environment=no_git)
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Lonely', '--yes', environment=no_git)
     expect(status == 0 and out == 'Created tool `Lonely` in ./Lonely\n',
            f'made without git: status {status}', out + err)
     expect(err.startswith('warning: git was not found, so the project has no repository.')
@@ -147,14 +184,14 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
            and (root / 'Lonely' / '.gitignore').is_file()
            and not is_repository(root / 'Lonely'), 'the project, ready for git init', err)
 
-    status, out, err = run(root, 'new', '--name', 'Wanted', '--vcs', 'git', '--yes',
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Wanted', '--vcs', 'git', '--yes',
                            environment=no_git)
     expect(status == 2 and err.startswith('error: --vcs "git": git was not found.'),
            f'--vcs git without git: status {status}', out + err)
     expect(not (root / 'Wanted').exists() and sorted(entry.name for entry in root.iterdir())
            == ['Lonely'], 'nothing made, nothing left beside it')
 
-    status, out, err = run(root, 'new', '--name', 'Unwanted', '--vcs', 'none', '--yes',
+    status, out, err = run(root, 'new', *RUBY, '--name', 'Unwanted', '--vcs', 'none', '--yes',
                            environment=no_git)
     expect(status == 0 and err == '', '--vcs none without git: nothing to warn of', out + err)
 
@@ -162,7 +199,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
 if shutil.which('git') is not None:
     with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
         root = Path(temporary)
-        status, out, err = run(root, 'new', '--name', 'Stubborn', '--yes',
+        status, out, err = run(root, 'new', *RUBY, '--name', 'Stubborn', '--yes',
                                environment=with_failing_git())
         expect(status == 0 and out == 'Created tool `Stubborn` in ./Stubborn\n',
                f'made though git init failed: status {status}', out + err)
@@ -182,11 +219,11 @@ if shutil.which('git') is not None:
                               timeout=60)
         expect(made.returncode == 0, 'a repository to make the project in',
                made.stderr.decode('utf-8'))
-        status, out, err = run(root, 'new', '--name', 'Nested', '--yes')
+        status, out, err = run(root, 'new', *RUBY, '--name', 'Nested', '--yes')
         expect(status == 0 and err == '' and out == (
             'Created tool `Nested` in ./Nested\n'
             'No git repository is made: the project is inside one already.\n'),
             f'inside a repository: status {status}', out + err)
         expect(not is_repository(root / 'Nested'), 'no repository inside the repository')
-print('badger new made a tool project, in plain Ruby, refused what it should, and said what '
+print('badger new made projects in C, and a tool in plain Ruby, refused what it should, and said what '
       'became of its repository.')

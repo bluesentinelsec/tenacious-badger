@@ -181,6 +181,12 @@ const char *tb_project_type(const tb_project *project)
     return tb_data_string(tb_project_value(project, "type"), NULL);
 }
 
+const char *tb_project_language(const tb_project *project)
+{
+    TB_ASSERT(project != NULL);
+    return tb_data_string(tb_project_value(project, "language"), NULL);
+}
+
 bool tb_project_is_application(const tb_project *project)
 {
     TB_ASSERT(project != NULL);

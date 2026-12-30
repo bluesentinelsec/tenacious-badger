@@ -12,4 +12,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/BadgerShaders.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/BadgerFiles.cmake")
 # badger_add_test_executable: a project's own unit tests (badger/test.h).
 include("${CMAKE_CURRENT_LIST_DIR}/BadgerTest.cmake")
+# badger_project: a project made by badger new, built from its project.json.
+include("${CMAKE_CURRENT_LIST_DIR}/BadgerProject.cmake")
 check_required_components(TenaciousBadger)
