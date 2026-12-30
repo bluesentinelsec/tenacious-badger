@@ -58,6 +58,6 @@ clean:
 
 install:
 	$(CMAKE) --preset $(TB_INSTALL_PRESET) -DTB_INSTALL_DEBUG=$(TB_INSTALL_FLAG)
-	$(CMAKE) --build --preset $(TB_INSTALL_PRESET) --target badger --target badger_static --target badger-pack --target badger_studio
+	$(CMAKE) --build --preset $(TB_INSTALL_PRESET) --target badger --target badger_static --target badger_test --target badger-pack --target badger_studio
 	$(CMAKE) --install build/$(TB_INSTALL_PRESET) --config $(TB_INSTALL_CONFIG) --prefix "$(TB_INSTALL_PREFIX)"
 	@if [ "$(TB_INSTALL_PREFIX)" = "$(HOME)/.local" ]; then sh scripts/install-unix-path.sh "$(HOME)/.local/bin"; fi
