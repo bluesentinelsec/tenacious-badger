@@ -221,7 +221,7 @@ static bool received(fixture *made, tb_window_event_type type, tb_window_event *
 
 /* Whether the mouse did this at this place. The desktop's own mouse may do the same thing
  * elsewhere, before the event sent here or after it. */
-static bool mouse_was_at(fixture *made, tb_window_event_type type, float x, float y)
+static bool mouse_was_at(fixture *made, tb_window_event_type type, double x, double y)
 {
     tb_window_event event = TB_ZERO;
     bool found = false;
@@ -310,9 +310,9 @@ TB_TEST(platform_cocoa_window, the_mouse_moves_enters_and_leaves)
     fixture made = open_window();
 
     send_event(&made, made.view, "mouseEntered:", crossing_event(&made, MOUSE_ENTERED, 5.0, 6.0));
-    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, 5.0f, 6.0f));
+    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, 5.0, 6.0));
     send_event(&made, made.view, "mouseMoved:", mouse_event(&made, MOUSE_MOVED, 40.0, 50.0, 0));
-    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_MOVED, 40.0f, 50.0f));
+    TB_TEST_EXPECT(mouse_was_at(&made, TB_WINDOW_EVENT_MOUSE_MOVED, 40.0, 50.0));
     /* The cursor is hidden while the mouse is over the window, and shown
      * when it leaves. Whether the leave arrives as an event is not checked:
      * the desktop's own crossing events race the one sent here, and the
