@@ -14,7 +14,7 @@ ConstantBuffer<HdrConstants> Output : register(b0);
 // SMPTE ST 2084: 1 is 10,000 nits.
 float3 ToPQ(float3 part)
 {
-    const float3 power = pow(part, 0.1593017578125);
+    const float3 power = pow(max(part, 0.0), 0.1593017578125);
     return pow((0.8359375 + 18.8515625 * power) / (1.0 + 18.6875 * power), 78.84375);
 }
 float4 MainPS(VertexOut input) : SV_Target

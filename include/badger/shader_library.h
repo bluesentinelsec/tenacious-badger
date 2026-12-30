@@ -179,8 +179,9 @@ typedef enum tb_shader_origin
  * (tb_dxc_version()) for DXIL, its D3DCompiler (tb_d3dcompiler_version())
  * for DXBC. A shader in neither is compiled with tb_shader_compile(),
  * unless the lookup is library-only, or the request has no such compiler:
- * then it is UNAVAILABLE, and a diagnostic says why. A source with errors is compiled, so that the
- * diagnostics say what they are.
+ * then it is UNAVAILABLE, and a diagnostic says why. A shader that compiles
+ * with a warning is not kept in the cache, so that each compile says it. A source with errors is
+ * compiled, so that the diagnostics say what they are.
  * @param request Required, as tb_shader_compile() takes it.
  * @param lookup Required.
  * @param arena Where the output lives, as for tb_shader_compile().

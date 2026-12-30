@@ -135,7 +135,7 @@ float3 SkyAmbient(float3 normal)
 // 2014).
 float OpenToReflection(float open, float n_dot_v, float a)
 {
-    return saturate(pow(n_dot_v + open, exp2(-16.0 * a - 1.0)) - 1.0 + open);
+    return saturate(pow(max(n_dot_v + open, 0.0), exp2(-16.0 * a - 1.0)) - 1.0 + open);
 }
 // The sky, or the ambient light, as a surface reflects it.
 float3 SkyReflection(float3 view, float3 normal, float roughness, float n_dot_v, float open)

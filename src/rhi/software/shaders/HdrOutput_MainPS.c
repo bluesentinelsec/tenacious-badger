@@ -4,7 +4,7 @@
 #include "soft_shaders.h"
 
 #define TB_SOFT_NAME tb_soft_shader_HdrOutput_MainPS
-#define TB_SOFT_HASH UINT64_C(0x5354c1ccfeede7cc)
+#define TB_SOFT_HASH UINT64_C(0xbb6d172915aac92d)
 
 static const tb_soft_part tb_soft_inputs[] = {
     {"SV_Position", 4, false},
@@ -89,30 +89,33 @@ static void tb_soft_run(const tb_soft_context *context, size_t count,
         const tb_lanes v132 = tb_lanes_div_f(v121, tb_lanes_bits(0x461c4000u));
         const tb_lanes v133 = tb_lanes_div_f(v126, tb_lanes_bits(0x461c4000u));
         const tb_lanes v134 = tb_lanes_div_f(v131, tb_lanes_bits(0x461c4000u));
-        const tb_lanes v150 = tb_lanes_pow_f(v132, tb_lanes_bits(0x3e232000u));
-        const tb_lanes v151 = tb_lanes_pow_f(v133, tb_lanes_bits(0x3e232000u));
-        const tb_lanes v152 = tb_lanes_pow_f(v134, tb_lanes_bits(0x3e232000u));
-        const tb_lanes v153 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v150);
-        const tb_lanes v154 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v151);
-        const tb_lanes v155 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v152);
-        const tb_lanes v156 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v153);
-        const tb_lanes v157 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v154);
-        const tb_lanes v158 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v155);
-        const tb_lanes v159 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v150);
-        const tb_lanes v160 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v151);
-        const tb_lanes v161 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v152);
-        const tb_lanes v162 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v159);
-        const tb_lanes v163 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v160);
-        const tb_lanes v164 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v161);
-        const tb_lanes v165 = tb_lanes_div_f(v156, v162);
-        const tb_lanes v166 = tb_lanes_div_f(v157, v163);
-        const tb_lanes v167 = tb_lanes_div_f(v158, v164);
-        const tb_lanes v168 = tb_lanes_pow_f(v165, tb_lanes_bits(0x429db000u));
-        const tb_lanes v169 = tb_lanes_pow_f(v166, tb_lanes_bits(0x429db000u));
-        const tb_lanes v170 = tb_lanes_pow_f(v167, tb_lanes_bits(0x429db000u));
-        out[0] = v168;
-        out[1] = v169;
-        out[2] = v170;
+        const tb_lanes v151 = tb_lanes_max_f(v132, tb_lanes_bits(0x0u));
+        const tb_lanes v152 = tb_lanes_max_f(v133, tb_lanes_bits(0x0u));
+        const tb_lanes v153 = tb_lanes_max_f(v134, tb_lanes_bits(0x0u));
+        const tb_lanes v154 = tb_lanes_pow_f(v151, tb_lanes_bits(0x3e232000u));
+        const tb_lanes v155 = tb_lanes_pow_f(v152, tb_lanes_bits(0x3e232000u));
+        const tb_lanes v156 = tb_lanes_pow_f(v153, tb_lanes_bits(0x3e232000u));
+        const tb_lanes v157 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v154);
+        const tb_lanes v158 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v155);
+        const tb_lanes v159 = tb_lanes_mul_f(tb_lanes_bits(0x4196d000u), v156);
+        const tb_lanes v160 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v157);
+        const tb_lanes v161 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v158);
+        const tb_lanes v162 = tb_lanes_add_f(tb_lanes_bits(0x3f560000u), v159);
+        const tb_lanes v163 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v154);
+        const tb_lanes v164 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v155);
+        const tb_lanes v165 = tb_lanes_mul_f(tb_lanes_bits(0x41958000u), v156);
+        const tb_lanes v166 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v163);
+        const tb_lanes v167 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v164);
+        const tb_lanes v168 = tb_lanes_add_f(tb_lanes_bits(0x3f800000u), v165);
+        const tb_lanes v169 = tb_lanes_div_f(v160, v166);
+        const tb_lanes v170 = tb_lanes_div_f(v161, v167);
+        const tb_lanes v171 = tb_lanes_div_f(v162, v168);
+        const tb_lanes v172 = tb_lanes_pow_f(v169, tb_lanes_bits(0x429db000u));
+        const tb_lanes v173 = tb_lanes_pow_f(v170, tb_lanes_bits(0x429db000u));
+        const tb_lanes v174 = tb_lanes_pow_f(v171, tb_lanes_bits(0x429db000u));
+        out[0] = v172;
+        out[1] = v173;
+        out[2] = v174;
         out[3] = tb_lanes_bits(0x3f800000u);
         in += 4;
         out += 4;

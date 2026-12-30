@@ -306,6 +306,18 @@ static void give_code(const void *code, size_t size, tb_shader_compiled *output)
     output->code_size = size;
 }
 
+/* Whether a compile warned. */
+static bool has_warning(const tb_shader_compiled *compiled)
+{
+    bool found = false;
+
+    for (size_t index = 0; index < compiled->diagnostic_count && !found; index++)
+    {
+        found = compiled->diagnostics[index].severity == TB_SHADER_WARNING;
+    }
+    return found;
+}
+
 /* An output that says why a shader is unavailable, its message in `arena`. */
 static void give_reason(tb_arena *arena, const char *message, tb_shader_compiled *output)
 {
@@ -374,7 +386,8 @@ tb_shader_result tb_shader_compile_cached(const tb_shader_compile_request *reque
         return TB_SHADER_OK;
     }
     const tb_shader_result result = tb_shader_compile(request, arena, output);
-    if (result == TB_SHADER_OK && lookup->cache != NULL)
+    /* The cache holds code alone: kept there, a shader would warn once and never again. */
+    if (result == TB_SHADER_OK && lookup->cache != NULL && !has_warning(output))
     {
         (void)tb_shader_cache_put(lookup->cache, &entry, output->code, output->code_size);
     }

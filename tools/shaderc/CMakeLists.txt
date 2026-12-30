@@ -28,7 +28,7 @@ if(TB_SHADER_LIBRARIES)
     file(GLOB_RECURSE shader_files CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/shaders/*.hlsl" "${PROJECT_SOURCE_DIR}/shaders/*.hlsli")
     add_custom_command(OUTPUT ${TB_SHADER_LIBRARIES}
-        COMMAND badger-shaderc --quiet --root "${PROJECT_SOURCE_DIR}/shaders"
+        COMMAND badger-shaderc --quiet --warnings-as-errors --root "${PROJECT_SOURCE_DIR}/shaders"
             --output "${TB_SHADER_LIBRARY_DIRECTORY}" ${backend_arguments} "${TB_SHADER_MANIFEST}"
         DEPENDS badger-shaderc "${TB_SHADER_MANIFEST}" ${shader_files}
         COMMENT "Compiling the engine's shaders for ${TB_SHADER_BACKENDS}"
@@ -84,4 +84,13 @@ if(TB_BUILD_TESTS)
     add_test(NAME shaderc.refuses_a_manifest_with_errors
         COMMAND badger-shaderc --no-cache "${PROJECT_SOURCE_DIR}/shaders/Engine/Private/Sky.hlsl")
     set_tests_properties(shaderc.refuses_a_manifest_with_errors PROPERTIES WILL_FAIL TRUE)
+    # A shader with a warning, twice through one cache: it fails each time where that is
+    # asked, and only warns where it is not.
+    if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        add_test(NAME shaderc.fails_on_a_warning_when_asked
+            COMMAND "${CMAKE_COMMAND}" "-DSHADERC=$<TARGET_FILE:badger-shaderc>"
+                "-DROOT=${PROJECT_SOURCE_DIR}/tests/data/shaderc"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/warnings"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/check_warnings.cmake")
+    endif()
 endif()
