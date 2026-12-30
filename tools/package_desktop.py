@@ -61,8 +61,10 @@ def verify_windows_signatures(folder, publisher, leaving_out=None):
     with tempfile.TemporaryDirectory(prefix='tb-signatures-') as temporary:
         manifest = Path(temporary) / 'binaries.txt'
         manifest.write_text('\n'.join(str(path.resolve()) for path in binaries) + '\n', encoding='utf-8-sig')
+        # Windows' environment is copied with its names in capitals. PowerShell 5 loads the
+        # modules of its successor if it inherits where they are.
         environment = os.environ.copy()
-        environment.pop('PSModulePath', None)
+        environment.pop('PSMODULEPATH', None)
         run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
              '-File', ROOT / 'scripts/windows/Sign-Binary.ps1', '-Action', 'VerifyManifest',
              '-FilePath', manifest, '-CertificateFile', certificate], env=environment)

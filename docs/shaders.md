@@ -160,7 +160,7 @@ on, and what hot reload watches.
 ## The parser
 
 The parser reads the preprocessed tokens into a syntax tree, which type
-checking (#229) reads next. The tree records what the source says, not yet
+checking reads next. The tree records what the source says, not yet
 what it means. The parser reads HLSL 2021:
 
 - **Declarations:** structs and classes, with methods, bases and bit fields;

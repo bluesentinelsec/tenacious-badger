@@ -358,7 +358,9 @@ build where nothing changed takes about a second. The rest are captured
 `TB_DEMO_CARD_JOBS` at a time, half the machine's cores and at most six. A
 demo whose card cannot be captured, as on a machine with no display, is
 warned about, with the errors of its log, which is kept beside the cache,
-and the home screen makes its card; the build goes on. A change to the
+and the home screen makes its card; the build goes on. Captures that a time
+limit stopped beside others are made again one at a time, with a longer
+limit, and one stopped then is said to be. A change to the
 engine alone captures no card again: delete the cache for that.
 
 ## The shell

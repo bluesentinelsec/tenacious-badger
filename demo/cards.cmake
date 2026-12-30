@@ -17,6 +17,7 @@ cmake_minimum_required(VERSION 3.25)
 # capture changes, so that every card is captured again.
 set(card_format "card 1: 640 by 360, a tick a frame")
 set(card_timeout 90)
+set(card_alone_timeout 300)
 
 foreach(required TB_DEMO TB_DEMO_LIST TB_DEMO_CARDS TB_DEMO_CACHE)
     if(NOT DEFINED ${required})
@@ -73,8 +74,10 @@ if(pending_count EQUAL 0)
 endif()
 message(STATUS "badger: capturing ${pending_count} cards, ${TB_DEMO_JOBS} at a time")
 
-# A batch of captures at once: execute_process runs its commands together.
-function(card_capture batch)
+# A batch of captures at once: execute_process runs its commands together. One that the
+# time limit stopped beside the others is captured again by itself, with a longer one.
+function(card_capture batch timeout)
+    set(stopped "")
     set(commands "")
     foreach(name IN LISTS batch)
         card_frames("${card_${name}_seconds}" frames)
@@ -83,11 +86,21 @@ function(card_capture batch)
         list(APPEND commands COMMAND "${TB_DEMO}" --demo=${name} --card --frames=${frames}
             "--capture=${captured}" "--log-file=${TB_DEMO_CACHE}/${name}.log" ${card_arguments})
     endforeach()
-    execute_process(${commands} TIMEOUT ${card_timeout} RESULTS_VARIABLE results
+    execute_process(${commands} TIMEOUT ${timeout} RESULTS_VARIABLE results
         OUTPUT_QUIET ERROR_QUIET)
     foreach(name IN LISTS batch)
         set(captured "${TB_DEMO_CACHE}/${name}.capture.png")
         if(NOT EXISTS "${captured}")
+            # A batch that was stopped has one result, whichever of it was slow.
+            if("${results}" MATCHES "timeout")
+                if(timeout LESS card_alone_timeout)
+                    list(APPEND stopped "${name}")
+                else()
+                    message(WARNING "badger: the card of ${name} was not captured in ${timeout} "
+                        "seconds, and the home screen makes one")
+                endif()
+                continue()
+            endif()
             # Why, from the log: its errors and what could not be done.
             set(why "")
             if(EXISTS "${TB_DEMO_CACHE}/${name}.log")
@@ -106,6 +119,9 @@ function(card_capture batch)
         file(RENAME "${captured}" "${card_${name}_cached}")
         file(COPY_FILE "${card_${name}_cached}" "${TB_DEMO_CARDS}/${name}.png")
     endforeach()
+    foreach(name IN LISTS stopped)
+        card_capture("${name}" ${card_alone_timeout})
+    endforeach()
 endfunction()
 
 set(batch "")
@@ -113,10 +129,10 @@ foreach(name IN LISTS pending)
     list(APPEND batch "${name}")
     list(LENGTH batch batch_count)
     if(batch_count EQUAL TB_DEMO_JOBS)
-        card_capture("${batch}")
+        card_capture("${batch}" ${card_timeout})
         set(batch "")
     endif()
 endforeach()
 if(batch)
-    card_capture("${batch}")
+    card_capture("${batch}" ${card_timeout})
 endif()

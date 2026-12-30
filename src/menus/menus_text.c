@@ -5,6 +5,8 @@
 #include "badger/assert.h"
 #include "badger/str.h"
 
+#include <string.h>
+
 /* The place of a pattern that begins at a byte, or NULL. */
 static const tb_menus_place *tb_menus_place_at(const char *pattern, size_t at,
                                                const tb_menus_place *places, size_t place_count)
@@ -23,12 +25,11 @@ static const tb_menus_place *tb_menus_place_at(const char *pattern, size_t at,
 static size_t tb_menus_append(char *buffer, size_t capacity, size_t used, const char *text,
                               size_t length)
 {
-    for (size_t index = 0; index < length && used + 1 < capacity; index++)
-    {
-        buffer[used] = text[index];
-        used++;
-    }
-    return used;
+    const size_t room = capacity - 1u - used;
+    const size_t taken = length < room ? length : room;
+
+    memcpy(buffer + used, text, taken);
+    return used + taken;
 }
 
 size_t tb_menus_fill(char *buffer, size_t capacity, const char *pattern,
