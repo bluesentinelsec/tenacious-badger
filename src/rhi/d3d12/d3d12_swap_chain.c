@@ -91,7 +91,7 @@ static DXGI_FORMAT tb_d3d12_chain_format(tb_rhi_format format)
     case TB_RHI_FORMAT_R8G8B8A8_SRGB:
         return DXGI_FORMAT_R8G8B8A8_UNORM;
     default:
-        return tb_d3d12_format(format);
+        return tb_dxgi_format(format);
     }
 }
 
@@ -116,7 +116,7 @@ static tb_rhi_result tb_d3d12_chain_images(tb_d3d12_chain *chain, tb_rhi_swap_ch
     for (uint32_t index = 0; SUCCEEDED(result) && index < chain->count; index++)
     {
         chain->images[index] =
-            (tb_d3d12_texture){.target_format = tb_d3d12_format(chain->format), .swap_chain = true};
+            (tb_d3d12_texture){.target_format = tb_dxgi_format(chain->format), .swap_chain = true};
         result = IDXGISwapChain3_GetBuffer(chain->chain, index, &IID_ID3D12Resource,
                                            (void **)&chain->images[index].resource);
         images->objects[index] = &chain->images[index];

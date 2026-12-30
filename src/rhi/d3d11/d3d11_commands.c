@@ -1017,7 +1017,7 @@ static void tb_d3d11_replay_buffer(tb_d3d11_replay *replay, tb_d3d11_op op,
     else
     {
         ID3D11DeviceContext_IASetIndexBuffer(replay->context, buffer->buffer,
-                                             tb_d3d11_format(bind->format), (UINT)bind->offset);
+                                             tb_dxgi_format(bind->format), (UINT)bind->offset);
     }
 }
 

@@ -7,7 +7,7 @@ sudo apt-get update
 sudo apt-get install --yes --no-install-recommends libvulkan1 mesa-vulkan-drivers
 if [[ $# -gt 0 ]]; then
     set +e
-    "$1/bin/tb_tests" --verbose rhi_vulkan.a_triangle_covers_the_target
+    "$1/bin/tb_tests" --verbose rhi_draw.a_triangle_covers_the_target_on_vulkan
     status=$?
     set -e
     if [[ $status -eq 77 ]]; then

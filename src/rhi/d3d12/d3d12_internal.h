@@ -8,6 +8,7 @@
 
 #include "../rhi_backend.h"
 #include "../win32/dxgi_display.h"
+#include "../win32/dxgi_format.h"
 
 #include "badger/library.h"
 #include "badger/thread.h"
@@ -25,9 +26,6 @@
 /* Root parameters of the one root signature every pipeline shares. */
 #define TB_D3D12_ROOT_CONSTANTS 0u
 #define TB_D3D12_ROOT_CONSTANT_BUFFER 1u
-
-/* Descriptors of render and depth targets a command list writes at once. */
-#define TB_D3D12_LIST_TARGETS (TB_RHI_COLOR_TARGETS + 1u)
 
 typedef HRESULT(WINAPI *tb_d3d12_create_device)(IUnknown *, D3D_FEATURE_LEVEL, REFIID, void **);
 typedef HRESULT(WINAPI *tb_d3d12_get_debug_interface)(REFIID, void **);
@@ -127,9 +125,6 @@ struct tb_d3d12_list
     UINT stamp_count;
     uint64_t submission; /* the last that ran it */
 };
-
-/* The format D3D12 calls a format of the RHI. */
-DXGI_FORMAT tb_d3d12_format(tb_rhi_format format);
 
 /* Name an object for debuggers; NULL names nothing. */
 void tb_d3d12_name(ID3D12Object *object, const char *name);

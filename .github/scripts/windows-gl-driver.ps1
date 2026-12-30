@@ -25,7 +25,7 @@ $env:GALLIUM_DRIVER = 'llvmpipe'
 $env:TB_VULKAN_DRIVER = (Resolve-Path "$directory/x64/vulkan_lvp.dll").Path
 "TB_VULKAN_DRIVER=$env:TB_VULKAN_DRIVER" >> $env:GITHUB_ENV
 $vulkan = Join-Path $Build 'bin/tb_tests.exe'
-& $vulkan --verbose rhi_vulkan.a_triangle_covers_the_target
+& $vulkan --verbose rhi_draw.a_triangle_covers_the_target_on_vulkan
 if ($LASTEXITCODE -eq 77) { throw 'Windows rendering CI requires a Vulkan 1.3 device' }
 if ($LASTEXITCODE) { throw "Vulkan triangle readback failed ($LASTEXITCODE)" }
 

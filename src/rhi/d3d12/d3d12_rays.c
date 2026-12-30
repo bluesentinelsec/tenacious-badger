@@ -39,7 +39,7 @@ static void tb_d3d12_ray_triangles(const tb_rhi_ray_geometry_ref *ref,
     desc->Type = D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES;
     desc->Flags =
         from->opaque ? D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE : D3D12_RAYTRACING_GEOMETRY_FLAG_NONE;
-    to->IndexFormat = tb_d3d12_format(from->index_format);
+    to->IndexFormat = tb_dxgi_format(from->index_format);
     to->IndexCount = from->index_count;
     to->IndexBuffer = tb_d3d12_address_of(ref->indices) + from->index_offset;
     to->VertexFormat = DXGI_FORMAT_R32G32B32_FLOAT;
