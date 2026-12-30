@@ -1775,7 +1775,7 @@ over lava, lit by lamps, with fog, shadows, water, glass, embers and marks, on e
 ([the foundry demo](demo.md#the-foundry-demo)).
 
 The foundry is also a program of its own, one executable that needs nothing beside it:
-`foundry`, built with the studio and released by `tools/package_program.py`
+`foundry`, a project in C that `badger package` releases
 ([a program of one file](releasing.md#a-program-of-one-file)). A game of one scene has the
 same `main`: `tb_host_play()` in `badger/host.h`, with the host's pause and options, and the
 scene's files inside the program or beside it. `tb_host_options` has `archive` and `title`
@@ -1841,3 +1841,7 @@ that other machines may lack ([packaging it](projects.md#packaging-it)). In C it
 An application's description has a `version`: `tb_app_run()` answers a command line of
 `--version` alone with it, and opens nothing. A project that `badger new` made before this
 adds `description.version = PROJECT_VERSION;` to its `main.c` to be packaged.
+
+`badger_project(SCREENS)`, and `SCREENS` of `badger_target_files()`, put the engine's screens in
+a program, for a game that `tb_host_play()` runs; the SDK carries them. An app made by `badger
+new` asks a Windows laptop with two GPUs for the faster one.

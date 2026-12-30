@@ -129,8 +129,9 @@ int main(int count, char **values)
 }
 ```
 
-The archive holds the host's screens (`TB_HOST_CONTENT`), the scene's files at its root, and
-the shader libraries. The game's options are those of `badger studio` that concern one scene
+The archive holds the host's screens and the shader libraries, which `SCREENS` and `SHADERS`
+of `badger_target_files()` put in it, and the scene's files. In a project in C,
+`badger_project(SCREENS)` does it all, and the archive is `project_files`. The game's options are those of `badger studio` that concern one scene
 (`--set`, `--renderer`, `--frames`, `--capture`, `--navigate`, `--settings-file`,
 `--no-audio`, `--software`, `--log-file`), and `--selftest`, which checks that the game is
 whole. Started from a desktop, where nothing reads its output, it keeps `log.txt` beside the
@@ -156,17 +157,17 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `SOURCES` | Its C sources, relative to its directory; one defines `const tb_host_scene demo_scene_<NAME>` |
 | `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
 | `CARD_TIME` | Optional: when its card is captured, in seconds after it begins, with at most three decimals; 2 by default |
-| `PROGRAM` | Optional: build it as [a program of its own](#a-demo-as-a-program) too |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
 
-### A demo as a program
+### A demo as a project
 
-`PROGRAM` builds a demo a second time as one executable, `bin/<NAME>`, by
-`tb_host_play()`: linked with the static runtime, carrying its files, the host's screens
-and the shader libraries, and linked to nothing but the system's base libraries. The foundry
-is one. [Releasing a program](releasing.md#a-program-of-one-file) makes what is given to a
-player.
+A demo can also be [a project in C](projects.md) that `badger` builds, tests and packages by
+itself. The foundry is one. Its directory holds a project's files, and a `demo.cmake` with its
+`badger_demo_add()`, since its `CMakeLists.txt` is the project's. The title and the description
+are those of its `project.json`. Its files are in `data/`, and both the studio and the
+project's own program find them by that name: `data/smoke.png`. Its `src/main.c` is the
+program's alone, and gives the demo's scene to [`tb_host_play()`](#a-game-of-one-scene).
 
 ### Categories and the registry
 
@@ -623,7 +624,7 @@ looks, Shift runs, Escape gives the mouse back, and T returns to the camera's ow
 takes one back to where one last stood.
 
 The map is a grid of sectors, each a letter with a floor and a ceiling at heights of its
-own, in `demo/scenes/foundry/foundry_map.c`. That file knows no renderer, and its tests
+own, in `demo/scenes/foundry/src/foundry_map.c`. That file knows no renderer, and its tests
 check that the map is closed, that all of it is reached on foot, and that the camera's way
 is clear. Its surfaces are Poly Haven's, CC0, with their sources in a README beside them.
 Tests draw it by each renderer a platform has and compare the picture
@@ -1123,7 +1124,7 @@ frame.
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `studio.lists_its_demos`, `studio.help_is_written`, `studio.a_demo_not_registered_is_refused`, `studio.a_card_needs_a_demo`, `studio.writes_its_output_to_a_log_file` | The command line |
 | `host_play.*` in `tb_internal_tests` | A game of one scene: its command line, a run from the files it carries, a pause menu with no home, and a damaged program refused |
-| `demo_program.*_is_one_file` | Each demo that is a program, copied alone into an empty directory: linked to nothing but the system's base, holding no Ruby, played, paused and exited, and its log kept where nothing reads its output; skipped without a display |
+| `studio.the_foundry_is_a_project` | The foundry tested and packaged by an installed `badger`, and its program copied alone into an empty directory: holding no Ruby, played, paused and exited, and its log kept where nothing reads its output; skipped without a display |
 | `studio.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
 | `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
 | `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |

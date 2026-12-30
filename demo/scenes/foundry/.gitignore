@@ -1,0 +1,22 @@
+# badger's own, at the project's root: its working files, and the
+# builds and packages it writes.
+/.badger/
+/out/
+
+# What operating systems leave in a folder.
+.DS_Store
+Thumbs.db
+
+# Editors' swap and backup files, and what an IDE keeps for one machine.
+*.swp
+*.swo
+*~
+/.vs/
+/.idea/
+/cmake-build-*/
+/CMakeUserPresets.json
+
+# Keys that sign programs, which are never shared.
+*.pfx
+*.p12
+*.pvk

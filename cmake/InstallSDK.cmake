@@ -64,6 +64,13 @@ install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/badger_project.h.in"
     "${PROJECT_SOURCE_DIR}/cmake/badger_project.rc.in"
     DESTINATION lib/cmake/TenaciousBadger)
+# The screens of tb_host_play(), and what asks for a laptop's faster GPU.
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/host/"
+    DESTINATION lib/cmake/TenaciousBadger/screens)
+if(WIN32)
+    install(FILES "${PROJECT_SOURCE_DIR}/src/platform/win32/gpu_preference.c"
+        DESTINATION lib/cmake/TenaciousBadger)
+endif()
 # The icon of a project that names none.
 install(FILES "${PROJECT_SOURCE_DIR}/resources/icons/badger.png"
     DESTINATION lib/cmake/TenaciousBadger RENAME badger_project.png)

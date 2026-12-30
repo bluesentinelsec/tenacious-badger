@@ -1,4 +1,23 @@
-# The foundry demo's files
+# Foundry
+
+Corridors and halls of worn steel over lava, lit by lamps that flicker and glow: walk through
+them, or let the camera find its way. It is a project in C, made with badger, and a demo that
+the studio plays. In this directory:
+
+```sh
+badger run       # build it and play it
+badger test      # test its map
+badger package   # make what people download, in out/dist
+```
+
+W, A, S and D walk, Shift runs, the mouse looks, T gives the camera its own way again, and
+Escape gives the mouse back.
+
+On Windows, `badger package` puts NVIDIA's libraries in the package where
+`tools/fetch_streamline.py` has fetched them, for DLSS and Reflex. Read what
+[NVIDIA's license asks](../../../docs/renderer.md#nvidia-dlss) before you publish one.
+
+## Where its pictures come from
 
 The surfaces are from **Poly Haven** (polyhaven.com), released under Creative Commons Zero
 (CC0): http://creativecommons.org/publicdomain/zero/1.0/. They are its JPEG files at 1024

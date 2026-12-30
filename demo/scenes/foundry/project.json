@@ -1,0 +1,122 @@
+{
+  "format": "badger-project",
+  "version": 4,
+  "type": "app",
+  "language": "c",
+  "name": "Foundry",
+  "binary": "foundry",
+  "project_version": "0.1.0",
+  "description": "Corridors and halls of worn steel over lava, lit by lamps that flicker and glow: walk through them, or let the camera find its way.",
+  "publisher": "bluesentinelsec",
+  "copyright": "Copyright 2026 bluesentinelsec",
+  "license": "Apache-2.0",
+  "id": "io.github.bluesentinelsec.foundry",
+  "module": "",
+  "homepage": "https://github.com/bluesentinelsec/tenacious-badger",
+  "icon": "",
+  "features": [],
+  "dependencies": [],
+  "test_dependencies": [],
+  "platform_dependencies": {
+    "windows": [],
+    "macos": [],
+    "linux": []
+  },
+  "libraries": [],
+  "engine": "",
+  "retract": [],
+  "replace": [],
+  "packages": [],
+  "build": {
+    "data": "embed",
+    "obfuscate": false
+  },
+  "startup": {
+    "scene": ""
+  },
+  "flow": {
+    "initial": "",
+    "states": {}
+  },
+  "persistent": [],
+  "content": {
+    "mounts": [],
+    "packages": []
+  },
+  "settings": {
+    "defaults": {},
+    "development": {},
+    "release": {}
+  },
+  "input": {
+    "definitions": [],
+    "contexts": []
+  },
+  "rendering": {
+    "backends": [],
+    "lighting": "raster",
+    "design_resolution": [
+      1920.0,
+      1080.0
+    ],
+    "minimum_tier": "low"
+  },
+  "audio": {
+    "buses": [
+      {
+        "name": "music",
+        "parent": "master",
+        "volume": 1.0
+      },
+      {
+        "name": "effects",
+        "parent": "master",
+        "volume": 1.0
+      },
+      {
+        "name": "voice",
+        "parent": "master",
+        "volume": 1.0
+      }
+    ]
+  },
+  "localization": {
+    "default_language": "en",
+    "languages": [
+      "en"
+    ],
+    "string_tables": []
+  },
+  "modules": {
+    "engine": [],
+    "plugins": [],
+    "game": ""
+  },
+  "platforms": {
+    "windows": {
+      "executable": "",
+      "icon": ""
+    },
+    "macos": {
+      "bundle_id": "",
+      "minimum_os": "11.0",
+      "category": "public.app-category.games",
+      "info_plist": {}
+    },
+    "linux": {
+      "categories": [
+        "Game"
+      ],
+      "summary": "A demo of the Tenacious Badger runtime",
+      "metadata_license": "CC0-1.0",
+      "project_license": "Apache-2.0"
+    }
+  },
+  "application": {
+    "single_instance": false,
+    "file_types": [],
+    "render_on_demand": false,
+    "remember_window": false,
+    "confirm_close": false
+  }
+}

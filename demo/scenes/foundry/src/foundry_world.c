@@ -324,7 +324,7 @@ static bool load_surface(foundry_world *world, foundry_surface surface)
     for (int picture = 0; picture < PICTURES; picture++)
     {
         char path[96] = {0};
-        (void)tb_fmt_buffer(path, sizeof(path), "foundry/%s_%s.jpg", look->name, ends[picture]);
+        (void)tb_fmt_buffer(path, sizeof(path), "data/%s_%s.jpg", look->name, ends[picture]);
         pictures[picture] = load_picture(world, path, contents[picture]);
         if (pictures[picture] == NULL)
         {
@@ -471,9 +471,9 @@ static bool load_rest(foundry_world *world)
     static const float roughness[MARK_PICTURES] = {0.95f, 0.04f, 0.25f, 0.9f};
     tb_material_desc steel = TB_MATERIAL_DESC_INIT;
 
-    world->mark_pictures = load_picture(world, "foundry/marks.png", TB_TEXTURE_COLOR);
-    world->mark_normals = load_picture(world, "foundry/marks_normal.png", TB_TEXTURE_NORMAL);
-    world->puffs = load_picture(world, "foundry/smoke.png", TB_TEXTURE_COLOR);
+    world->mark_pictures = load_picture(world, "data/marks.png", TB_TEXTURE_COLOR);
+    world->mark_normals = load_picture(world, "data/marks_normal.png", TB_TEXTURE_NORMAL);
+    world->puffs = load_picture(world, "data/smoke.png", TB_TEXTURE_COLOR);
     if (world->mark_pictures == NULL || world->mark_normals == NULL || world->puffs == NULL)
     {
         return false;

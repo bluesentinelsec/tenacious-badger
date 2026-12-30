@@ -10,6 +10,10 @@
 # and the build compiles its sources into badger and writes the registry,
 # demo_registry.c, the table of demos that badger's main gives the host.
 # Everything else badger does is the runtime's. See docs/demo.md.
+#
+# A demo that is a project of its own too (docs/projects.md) says the line in a
+# demo.cmake, since its CMakeLists.txt is the project's. Its title and description
+# are its project.json's, and its files its data/.
 
 set_property(GLOBAL PROPERTY TB_DEMO_NAMES "")
 
@@ -54,12 +58,24 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # a directory mounted at the root of its VFS (`resources` beside its
 # CMakeLists.txt when it has one); and when its card is captured, in seconds
 # after it begins (CARD_TIME, 2 by default). Its sources define
-# `const tb_host_scene demo_scene_<NAME>` (badger/host.h). PROGRAM builds it
-# as a program of its own too (program.cmake).
+# `const tb_host_scene demo_scene_<NAME>` (badger/host.h). A project's title,
+# description and files are found, and need not be given.
 function(badger_demo_add)
-    cmake_parse_arguments(PARSE_ARGV 0 DEMO "PROGRAM"
+    cmake_parse_arguments(PARSE_ARGV 0 DEMO ""
         "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES;CARD_TIME"
         "SOURCES;BACKENDS;LIBRARIES")
+    # The demo's directory: that of the file that calls this.
+    set(directory "${CMAKE_CURRENT_LIST_DIR}")
+    set(DEMO_DATA "")
+    if(EXISTS "${directory}/project.json")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${directory}/project.json")
+        file(READ "${directory}/project.json" manifest)
+        string(JSON DEMO_TITLE GET "${manifest}" name)
+        string(JSON DEMO_DESCRIPTION GET "${manifest}" description)
+        if(IS_DIRECTORY "${directory}/data")
+            set(DEMO_DATA "${directory}/data")
+        endif()
+    endif()
     if(NOT DEMO_NAME MATCHES "^[a-z][a-z0-9_]*$")
         message(FATAL_ERROR "badger_demo_add: NAME must be a lower-case word: '${DEMO_NAME}'")
     endif()
@@ -92,15 +108,15 @@ function(badger_demo_add)
     endif()
     set(sources "")
     foreach(source IN LISTS DEMO_SOURCES)
-        get_filename_component(absolute "${source}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        get_filename_component(absolute "${source}" ABSOLUTE BASE_DIR "${directory}")
         list(APPEND sources "${absolute}")
     endforeach()
-    if(NOT DEMO_RESOURCES AND IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources")
-        set(DEMO_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+    if(NOT DEMO_RESOURCES AND IS_DIRECTORY "${directory}/resources")
+        set(DEMO_RESOURCES "${directory}/resources")
     endif()
     list(JOIN DEMO_BACKENDS " " backends)
     set_property(GLOBAL APPEND PROPERTY TB_DEMO_NAMES "${DEMO_NAME}")
-    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES CARD_TIME PROGRAM)
+    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES DATA CARD_TIME)
         set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_${field} "${DEMO_${field}}")
     endforeach()
     set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_BACKENDS "${backends}")
@@ -121,7 +137,11 @@ file(GLOB demo_lists CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scenes/*/CMa
 list(SORT demo_lists)
 foreach(demo_list IN LISTS demo_lists)
     get_filename_component(demo_directory "${demo_list}" DIRECTORY)
-    add_subdirectory("${demo_directory}")
+    if(EXISTS "${demo_directory}/demo.cmake")
+        include("${demo_directory}/demo.cmake")
+    else()
+        add_subdirectory("${demo_directory}")
+    endif()
 endforeach()
 
 # The registry: a table of every demo, written when the demos change.
@@ -133,7 +153,7 @@ set(demo_libraries "")
 set(demo_resource_commands "")
 set(demo_card_lines "")
 foreach(name IN LISTS demo_names)
-    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES SOURCES LIBRARIES CARD_TIME)
+    foreach(field TITLE CATEGORY DESCRIPTION BACKENDS RESOURCES DATA SOURCES LIBRARIES CARD_TIME)
         get_property(demo_${field} GLOBAL PROPERTY TB_DEMO_${name}_${field})
     endforeach()
     foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
@@ -141,8 +161,16 @@ foreach(name IN LISTS demo_names)
     endforeach()
     string(APPEND demo_declarations "extern const tb_host_scene demo_scene_${name};\n")
     set(demo_source_files "NULL")
+    # A project names its files as they are in it: data/smoke.png.
+    set(demo_root "${demo_RESOURCES}")
+    set(demo_place "")
+    if(demo_DATA)
+        get_filename_component(demo_root "${demo_DATA}" DIRECTORY)
+        set(demo_RESOURCES "${demo_DATA}")
+        set(demo_place "/data")
+    endif()
     if(demo_RESOURCES)
-        tb_demo_c_string("${demo_RESOURCES}" demo_source_files)
+        tb_demo_c_string("${demo_root}" demo_source_files)
         set(demo_source_files "DEMO_SOURCE_FILES(\"${demo_source_files}\")")
     endif()
     string(APPEND demo_rows "    {.name = \"${name}\",\n     .title = \"${demo_TITLE}\",\n"
@@ -164,7 +192,7 @@ foreach(name IN LISTS demo_names)
     string(APPEND demo_card_lines "${name}|${demo_CARD_TIME}|${demo_card_files}\n")
     if(demo_RESOURCES)
         list(APPEND demo_resource_commands COMMAND "${CMAKE_COMMAND}" -E copy_directory
-            "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger_studio>/Demo/Demos/${name}")
+            "${demo_RESOURCES}" "$<TARGET_FILE_DIR:badger_studio>/Demo/Demos/${name}${demo_place}")
     endif()
 endforeach()
 list(LENGTH demo_names demo_count)
@@ -256,18 +284,6 @@ target_compile_definitions(badger_studio PRIVATE
 tb_configure_target(badger_studio)
 tb_analyze_target(badger_studio)
 tb_strip_release(badger_studio)
-
-# The demos that are programs of their own too.
-include(program.cmake)
-set(demo_programs "")
-foreach(name IN LISTS demo_names)
-    get_property(program GLOBAL PROPERTY TB_DEMO_${name}_PROGRAM)
-    if(program)
-        tb_demo_program(${name})
-        list(APPEND demo_programs ${name})
-    endif()
-endforeach()
-set(TB_DEMO_PROGRAMS "${demo_programs}" CACHE INTERNAL "The demos built as programs of their own")
 
 # The content beside the executable, in Demo/: the host's screens, its
 # options menu among them, and each demo's files in Demo/Demos/<name>.
