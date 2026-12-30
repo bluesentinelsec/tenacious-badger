@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3264 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3267 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -3376,6 +3376,14 @@ A tool project shipped as one native program: what `badger build` does (decision
 
 - `int tb_build_run(const tb_build_options *options)`: Build a tool project to ship
 - `const char *tb_build_host_target(void)`: The host's target
+
+### `badger/project_build.h`
+
+A project in C built, run and tested: what `badger build`, `badger run` and `badger test` do in one (decision 0056, docs/projects.md).
+
+- `int tb_project_build(const tb_project_build_options *options, char **program)`: Build a project's program and its tests
+- `int tb_project_run(options, arguments, argument_count)`: Build a project, then run its program and wait for it to end
+- `int tb_project_test(const tb_project_build_options *options, const char *text)`: Build a project, then run its tests
 
 ### `badger/project_new.h`
 

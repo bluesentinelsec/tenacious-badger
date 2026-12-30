@@ -135,11 +135,13 @@ function(badger_project_compile_settings target)
         return()
     endif()
     target_compile_options(${target} PRIVATE /W4 /utf-8)
-    # An installed library is linked as it was built: an SDK that holds only a
-    # Release one is what a Debug program links too, and brings its runtime.
+    # An installed library is linked as it was built: an SDK that holds one
+    # configuration is what every program links, and brings its runtime.
     get_target_property(imported TenaciousBadger::badger_static IMPORTED)
-    get_target_property(debug TenaciousBadger::badger_static IMPORTED_LOCATION_DEBUG)
-    if(imported AND NOT debug)
+    get_target_property(configurations TenaciousBadger::badger_static IMPORTED_CONFIGURATIONS)
+    if(imported AND configurations STREQUAL "DEBUG")
+        set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreadedDebug")
+    elseif(imported AND NOT "DEBUG" IN_LIST configurations)
         set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
     else()
         set_target_properties(${target} PROPERTIES

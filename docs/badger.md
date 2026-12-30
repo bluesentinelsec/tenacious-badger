@@ -19,10 +19,10 @@ badger --log-file out.log demos # any command's output in a file
 badger new                      # a new project in C, asking for what it needs
 badger new --name "Weather Report" --yes   # the same, asking nothing
 badger -C tools init --directory weather   # init is new; -C runs it in tools/
-badger run --args Seattle       # run the tool project here, main(args) given ["Seattle"]
+badger run --args Seattle       # run the project here, given "Seattle"; in C, built first
 badger -C tools/weather run     # run one elsewhere
-badger test                     # run the tool project's tests
-badger build                    # ship it as one native program, in out/dist
+badger test                     # run the project's tests
+badger build                    # build a project in C, or ship a tool in Ruby
 badger build --data archive --obfuscate   # its data beside it, obfuscated
 badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
@@ -43,9 +43,9 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `plugins` | Lists every native plugin: its name, its version and its title, and what it reads and writes ([plugins](plugins.md)). |
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
-| `run [--args ARGUMENTS...]` | Runs the tool project in the current directory: [badger run](#badger-run). |
-| `build`, `package`, `dist` | Ships the tool project in the current directory as one native program: [badger build](#badger-build). `package` and `dist` are the same command. |
-| `test [--run TEXT] [--json]` | Runs the tests of the tool project in the current directory: [badger test](#badger-test). |
+| `run [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
+| `build`, `package`, `dist` | `build` builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)). For a tool in Ruby, all three ship it as one native program: [badger build](#badger-build). |
+| `test [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
 | `repl [--no-history] [--keys KEYS] [--gui]` | Evaluates Ruby as it is typed, in the current directory: [badger repl](#badger-repl). |
@@ -185,8 +185,9 @@ and `cargo run --` run theirs. It is the front end of `tb_tool_run()`
 
 A project whose `type` is not `tool` is not run as one: `project.json:1:1:
 error: a project of type "app" is not a tool, which runs main(args): set
-"type": "tool" [tool-type]`. Neither is one in C, which `run`, `test` and `build` say
-is built with CMake ([projects](projects.md)).
+"type": "tool" [tool-type]`. A project in C is
+built first, and an app is one that runs: [projects](projects.md#building-running-and-testing-it)
+has what `run`, `test` and `build` do for it.
 
 ## badger test
 

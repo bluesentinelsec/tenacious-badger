@@ -1048,6 +1048,18 @@ if(TARGET badger_studio)
             "$<TARGET_FILE:badger_studio>" "${CMAKE_CURRENT_BINARY_DIR}/badger_build")
     set_tests_properties(studio.build_ships_a_tool_that_runs_from_its_archive
         PROPERTIES TIMEOUT 1800)
+    # A project in C made, built, run and tested by an installed badger: this
+    # build is installed in a directory of its own first.
+    add_test(NAME studio.a_project_in_c_is_built_run_and_tested
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_project_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_project")
+    set_tests_properties(studio.a_project_in_c_is_built_run_and_tested PROPERTIES TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        # What links the instrumented engine links its counters' runtime too.
+        set_tests_properties(studio.a_project_in_c_is_built_run_and_tested PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
     # badger format: what badger new writes is formatted; --check, --diff,
     # in place, fmt, diagnostics, and what it leaves alone.
     add_test(NAME studio.format_formats_a_tool_project

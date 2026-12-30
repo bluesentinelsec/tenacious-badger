@@ -1815,3 +1815,10 @@ project has a `.gitattributes`. A version-control backend names that file in
 `badger_project()`, in the SDK's CMake package, builds such a project from its `project.json`:
 it finds its sources, its tests and its data. `badger_target_files()` takes `EMPTY`, for an
 archive that may have nothing in it yet, and `badger-pack` writes one when it is given no files.
+
+`badger build`, `badger run` and `badger test` serve a project in C
+([building, running and testing it](projects.md#building-running-and-testing-it)). `build` writes
+the path of the program it built, `run` builds before it runs, and `test` builds and runs every
+`*_test.c`; `--release` asks each for an optimized build. They run CMake on the project's own
+`CMakeLists.txt`, with the compiler they find. In C they are `tb_project_build()`,
+`tb_project_run()` and `tb_project_test()`, in `badger/project_build.h`.

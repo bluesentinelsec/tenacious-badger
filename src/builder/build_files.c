@@ -87,6 +87,23 @@ char *tb_build_join(const char *first, const char *second)
     return joined;
 }
 
+char *tb_build_executable_directory(void)
+{
+    size_t required = 0;
+    (void)tb_fs_get_location(TB_FS_EXECUTABLE, NULL, 0, &required);
+    if (required == 0)
+    {
+        return NULL;
+    }
+    char *path = tb_malloc(required + 1);
+    if (tb_fs_get_location(TB_FS_EXECUTABLE, path, required + 1, &required) != TB_FS_OK)
+    {
+        tb_free(path);
+        return NULL;
+    }
+    return path;
+}
+
 bool tb_build_is_file(const char *path)
 {
     tb_fs_info info = {0};

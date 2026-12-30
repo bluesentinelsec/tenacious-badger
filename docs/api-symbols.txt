@@ -1821,6 +1821,7 @@ tb_progress_update
 tb_progressbar
 tb_progressbar_class
 tb_project_apply_settings
+tb_project_build
 tb_project_check
 tb_project_destroy
 tb_project_document
@@ -1851,7 +1852,9 @@ tb_project_plan_set
 tb_project_plan_set_examples
 tb_project_plan_write
 tb_project_result_name
+tb_project_run
 tb_project_start_scene
+tb_project_test
 tb_project_type
 tb_project_type_summary
 tb_quat_from_axis_angle

@@ -158,10 +158,10 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
         expect(made == sorted(files), f'the files of {name}', made)
         manifest = json.loads((root / name / 'project.json').read_text(encoding='utf-8'))
         expect(manifest['type'] == kind and manifest['language'] == 'c', name, manifest)
-        # What runs, tests and builds projects in Ruby says that this is not one.
+        # This badger is not installed, so it has no engine to build them with.
         for command in ['run', 'test', 'build']:
             status, out, err = run(root / name, command)
-            expect(status != 0 and '"c": use CMake' in err, f'{command} in {name}', out + err)
+            expect(status == 1 and 'this badger is not installed' in err, f'{command} in {name}', out + err)
     for options in [['--language', 'cpp'], ['--type', 'library'], ['--type', 'plugin'],
                     ['--type', 'app', '--language', 'ruby']]:
         status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)

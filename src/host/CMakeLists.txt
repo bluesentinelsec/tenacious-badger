@@ -20,6 +20,7 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_play.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_new.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_plugins.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host_project.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_repl.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_run.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_build.c"

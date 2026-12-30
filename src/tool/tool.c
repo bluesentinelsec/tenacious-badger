@@ -137,9 +137,8 @@ static bool tb_tool_check_type(const tb_tool_session *session)
     if (!tb_str_equal(tb_project_language(session->project), "ruby"))
     {
         tb_tool_say(session->console,
-                    "project.json:1:1: error: only a project in Ruby is run and tested by badger "
-                    "yet, and this one's language is \"%s\": use CMake, as its README.md says "
-                    "[language]\n",
+                    "project.json:1:1: error: a project whose language is \"%s\" is no tool in "
+                    "Ruby: tb_project_run() and tb_project_test() are for one in C [language]\n",
                     tb_project_language(session->project));
         return false;
     }

@@ -72,6 +72,11 @@ void tb_build_error(const tb_build_session *session, const char *format, ...)
     tb_str_free(NULL, text);
 }
 
+void tb_build_flush(const tb_build_session *session)
+{
+    (void)session->console->flush(session->console->context);
+}
+
 void tb_build_echo(const tb_build_session *session, const char *text, size_t length)
 {
     tb_build_write(session, TB_SCRIPT_ERROR, text, length);
@@ -106,9 +111,8 @@ const char *tb_build_host_target(void)
 /* Checks the target; false, said, for any but the host's. */
 static bool tb_build_check_target(tb_build_session *session)
 {
-    const char *host = tb_build_host_target();
+    const char *host = session->target;
     const char *target = session->options->target;
-    session->target = host;
     if (target == NULL || tb_str_equal(target, host))
     {
         return true;
@@ -172,7 +176,7 @@ static bool tb_build_prepare_dist(tb_build_session *session)
     return true;
 }
 
-static void tb_build_release(tb_build_session *session)
+void tb_build_session_release(tb_build_session *session)
 {
     if (session->key_file != NULL)
     {
@@ -197,19 +201,25 @@ static void tb_build_release(tb_build_session *session)
     }
 }
 
+void tb_build_session_begin(tb_build_session *session, const tb_build_options *options)
+{
+    session->options = options;
+    session->console = options->console == NULL ? tb_script_standard_console() : options->console;
+    session->color_error = tb_build_colors(session->console, options->color);
+    session->target = tb_build_host_target();
+    tb_build_paths(session);
+}
+
 int tb_build_run(const tb_build_options *options)
 {
     TB_ASSERT(options != NULL && options->directory != NULL);
     tb_build_session session = {0};
-    session.options = options;
-    session.console = options->console == NULL ? tb_script_standard_console() : options->console;
-    session.color_error = tb_build_colors(session.console, options->color);
+    tb_build_session_begin(&session, options);
     int code = TB_BUILD_EXIT_FAILURE;
     if (!tb_build_check_target(&session))
     {
         goto done;
     }
-    tb_build_paths(&session);
     if (!tb_build_load_project(&session))
     {
         goto done;
@@ -228,7 +238,7 @@ int tb_build_run(const tb_build_options *options)
     }
     code = TB_BUILD_EXIT_SUCCESS;
 done:
-    (void)session.console->flush(session.console->context);
-    tb_build_release(&session);
+    tb_build_flush(&session);
+    tb_build_session_release(&session);
     return code;
 }

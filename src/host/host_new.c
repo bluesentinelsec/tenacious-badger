@@ -666,12 +666,14 @@ static void tb_new_next_steps(tb_new_run *run)
     }
     if (tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_LANGUAGE), "c"))
     {
+        const bool tool =
+            tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE), "tool");
         (void)tb_command_print(run->call,
-                               "  cmake -S . -B out/build                 find what is in src/ "
-                               "and data/\n"
-                               "  cmake --build out/build                 build it and its tests\n"
-                               "  ctest --test-dir out/build -C Debug     run its tests\n"
-                               "README.md says how to run it.\n");
+                               "  badger run%s    build it and run it\n"
+                               "  badger test%s   build it and run its tests\n"
+                               "  badger build%s  build it, and say where its program is\n",
+                               tool ? " --args Seattle" : "", tool ? "               " : "",
+                               tool ? "              " : "");
         return;
     }
     (void)tb_command_print(run->call,

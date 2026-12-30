@@ -65,6 +65,7 @@ The foundation layer so far, one public header per module under
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
 | `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |
+| `project_build.h` | [A project in C](projects.md#building-running-and-testing-it) built, run and tested, with CMake and the compiler found |
 | `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
 | `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
 | `scene.h` | [Scenes at run time](data-model.md#scenes-at-run-time): a scene file made into a tree of actors with its instances and base, a stack of scenes, and a project's flow |

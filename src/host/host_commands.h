@@ -29,14 +29,22 @@ int tb_host_command_repl(const tb_command_call *call);
  * studio's commands, and repl): its exit status is the studio's. */
 int tb_host_open_plugin(const tb_command_call *call, const char *name);
 
-/* `NAME test [--run TEXT] [--json]`: the tests of the tool project in the
- * current directory run (badger/tool.h); 0 when every test passes, and 1
+/* The current directory, where the project of a command is; false, said. */
+bool tb_host_project_directory(const tb_command_call *call, char *directory, size_t capacity);
+
+/* Whether the project in a directory is to be compiled, being in any language but
+ * Ruby. A directory with no project that loads is not: the commands' other path
+ * says what is wrong with it. */
+bool tb_host_project_is_native(const char *directory);
+
+/* `NAME test [--run TEXT] [--json] [--release]`: the tests of the project in the
+ * current directory run (badger/project_build.h, badger/tool.h); 0 when every test passes, and 1
  * otherwise. */
 int tb_host_command_test(const tb_command_call *call);
 
-/* `NAME build`, and `NAME package` and `NAME dist`: the tool project in the
- * current directory shipped as one native program (badger/build.h), as
- * docs/badger-build.md specifies; 0 when it shipped, 1 when it could not,
+/* `NAME build`, and for a tool in Ruby `NAME package` and `NAME dist`: the
+ * project in the current directory built (badger/project_build.h), or shipped as
+ * docs/badger-build.md specifies (badger/build.h); 0 when it was, 1 when it could not be,
  * and 2 for options that contradict. */
 int tb_host_command_build(const tb_command_call *call);
 

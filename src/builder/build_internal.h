@@ -57,6 +57,7 @@ typedef struct tb_build_session
     const tb_build_options *options;
     const tb_script_console *console;
     bool color_error;
+    bool native; /* The project is in C (build_native.c), not a tool in Ruby. */
     const char *target;
     const char *configuration; /* "Release" or "Debug". */
     char *directory;           /* The project's, as given. */
@@ -75,6 +76,11 @@ typedef struct tb_build_session
     char *archive;     /* The archive's path. */
 } tb_build_session;
 
+/* Starts a session: its options, its console, the host's target and its paths.
+ * Release it with tb_build_session_release(). */
+void tb_build_session_begin(tb_build_session *session, const tb_build_options *options);
+void tb_build_session_release(tb_build_session *session);
+
 /* ---------------------------------------------------------------------------
  * Messages (build.c).
  * ------------------------------------------------------------------------- */
@@ -85,6 +91,9 @@ void tb_build_say(const tb_build_session *session, const char *format, ...);
 /* A line on the error stream, a diagnostic colored where the stream is:
  * `file:line:column: severity: message [rule]` or `badger build: error: ...`. */
 void tb_build_error(const tb_build_session *session, const char *format, ...);
+
+/* Hands over what was said, before another program writes to the same streams. */
+void tb_build_flush(const tb_build_session *session);
 
 /* Text a program wrote, on the error stream, as it is. */
 void tb_build_echo(const tb_build_session *session, const char *text, size_t length);
@@ -102,6 +111,10 @@ bool tb_build_is_directory(const char *path);
 
 /* Makes a directory and its parents; false when it cannot. */
 bool tb_build_make_directories(const char *path);
+
+/* The directory badger is in; NULL when the system does not say. The caller
+ * frees with tb_free(). */
+char *tb_build_executable_directory(void);
 
 /* Removes a file, or a directory and all it holds; true when nothing is left. */
 bool tb_build_remove_tree(const char *path);

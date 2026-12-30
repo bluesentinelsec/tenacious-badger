@@ -5,23 +5,26 @@
 It is written in C with badger, and needs CMake, a C compiler and an installed badger to
 build.
 
-## Build it and test it
+## Build it, run it and test it
+
+```
+badger run --args Seattle
+badger test
+badger build --release
+```
+
+`badger run` builds what changed first. `badger build` writes where the program is.
+
+It greets the name it is given. `--help` says what else it takes.
+
+Without badger's commands, CMake does the same, and so does an IDE that opens a directory
+with a `CMakeLists.txt`:
 
 ```
 cmake -S . -B out/build
 cmake --build out/build
 ctest --test-dir out/build -C Debug
 ```
-
-An IDE that opens a directory with a `CMakeLists.txt` does the same.
-
-## Run it
-
-```
-out/build/bin/Debug/@BINARY@ Seattle
-```
-
-It greets the name it is given. `--help` says what else it takes.
 
 ## Where things are
 

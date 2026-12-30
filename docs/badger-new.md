@@ -146,14 +146,10 @@ Created tool `Weather-Report` in ./Weather-Report
 
 Next:
   cd Weather-Report
-  cmake -S . -B out/build                 find what is in src/ and data/
-  cmake --build out/build                 build it and its tests
-  ctest --test-dir out/build -C Debug     run its tests
-README.md says how to run it.
+  badger run --args Seattle    build it and run it
+  badger test                  build it and run its tests
+  badger build                 build it, and say where its program is
 ```
-
-A tool in Ruby is followed by the commands that run, test and ship it: `badger run`,
-`badger test` and `badger build`.
 
 **Why it is shaped this way:**
 - **Seven questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships, and the language.

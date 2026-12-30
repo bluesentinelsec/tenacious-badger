@@ -54,24 +54,6 @@ static const char *const tb_build_stamped[] = {"src", "include", "cmake", "CMake
  * The runtime's source.
  * ------------------------------------------------------------------------- */
 
-/* The directory badger is in; NULL when the system does not say. */
-static char *tb_build_executable_directory(void)
-{
-    size_t required = 0;
-    (void)tb_fs_get_location(TB_FS_EXECUTABLE, NULL, 0, &required);
-    if (required == 0)
-    {
-        return NULL;
-    }
-    char *path = tb_malloc(required + 1);
-    if (tb_fs_get_location(TB_FS_EXECUTABLE, path, required + 1, &required) != TB_FS_OK)
-    {
-        tb_free(path);
-        return NULL;
-    }
-    return path;
-}
-
 /* Whether a directory is the runtime's source, of this badger's version. */
 static bool tb_build_is_source(const char *directory)
 {
