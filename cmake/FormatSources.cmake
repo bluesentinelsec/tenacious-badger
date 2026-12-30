@@ -24,4 +24,6 @@ foreach(directory IN LISTS TB_FORMAT_DIRECTORIES)
 endforeach()
 file(GLOB_RECURSE TB_FORMAT_SOURCES LIST_DIRECTORIES false RELATIVE "${tb_format_root}"
     ${tb_format_globs})
+# What a project of the repository's was built into, which `badger build` writes in it.
+list(FILTER TB_FORMAT_SOURCES EXCLUDE REGEX "/(out|\\.badger)/")
 list(SORT TB_FORMAT_SOURCES)
