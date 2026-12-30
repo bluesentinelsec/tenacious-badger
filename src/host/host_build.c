@@ -1,7 +1,7 @@
 /* `badger build`: the project in the current directory built, and in C the
  * path of its program said (badger/project_build.h). A tool in Ruby is
  * shipped as one native program (decision 0022, badger/build.h), as `badger
- * package` and `badger dist` do too. Every argument
+ * package` and `badger dist` do of it too (host_package.c). Every argument
  * is a named flag, with a one-letter abbreviation where one is obvious
  * (decision 0014); the manifest's "build" holds the defaults they override.
  * -C, badger's own option, builds a project elsewhere, and its --verbose
@@ -32,12 +32,6 @@ static int tb_host_build_native(const tb_command_call *call, const char *directo
                                              .color = call->style->color};
     char *program = NULL;
 
-    if (!tb_str_ends_with(call->name, "build"))
-    {
-        tb_command_error(call, "packaging a project in C is not implemented yet: badger build "
-                               "builds its program");
-        return TB_BUILD_EXIT_FAILURE;
-    }
     const int code = tb_project_build(&native, &program);
     if (code == TB_BUILD_EXIT_SUCCESS)
     {

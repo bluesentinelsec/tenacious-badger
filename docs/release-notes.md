@@ -1829,5 +1829,15 @@ compiler and CMake and nothing else to be built.
 A project in C carries its icon, name, version, publisher and copyright in its program on
 Windows, from its manifest, with every build. On macOS its program runs on the oldest system
 that the engine does, or the manifest's `minimum_os` where that is later, and a Release build
-is stripped. `tb_icon_write()`, in `badger/icon.h`, writes a picture as an `.ico` or an
-`.icns`, and the SDK has the tool `badger-icon`, which does so from a build.
+is stripped. `tb_icon_write()`, in `badger/icon.h`, writes a picture as an `.ico`, an
+`.icns` or Linux's PNG, and the SDK has the tool `badger-icon`, which does so from a build.
+
+`badger package` makes what people download of a project in C, in one archive: the program,
+signed on Windows and macOS, its icon and metadata as its system's desktop reads them, its
+licenses and a README. It then unpacks the archive, runs the program, and warns of any library
+that other machines may lack ([packaging it](projects.md#packaging-it)). In C it is
+`tb_project_package()`, in `badger/project_build.h`.
+
+An application's description has a `version`: `tb_app_run()` answers a command line of
+`--version` alone with it, and opens nothing. A project that `badger new` made before this
+adds `description.version = PROJECT_VERSION;` to its `main.c` to be packaged.

@@ -104,7 +104,20 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
     project->license = tb_build_manifest_string(root, "license");
     project->id = tb_build_manifest_string(root, "id");
     project->module = tb_build_manifest_string(root, "module");
+    project->type = tb_str_dup(NULL, tb_project_type(loaded));
+    project->homepage = tb_build_manifest_string(root, "homepage");
+    project->macos_bundle_id = tb_build_manifest_string(root, "platforms.macos.bundle_id");
+    project->macos_category = tb_build_manifest_string(root, "platforms.macos.category");
+    project->linux_summary = tb_build_manifest_string(root, "platforms.linux.summary");
+    project->linux_metadata_license =
+        tb_build_manifest_string(root, "platforms.linux.metadata_license");
     project->icon = tb_build_manifest_file(root, "icon");
+    tb_data_node *const categories = tb_data_find(root, "platforms.linux.categories");
+    for (size_t index = 0; categories != NULL && index < tb_data_count(categories); index++)
+    {
+        tb_build_strings_push(&project->linux_categories,
+                              tb_data_string(tb_data_at(categories, index), NULL));
+    }
     for (size_t index = 0; index < tb_project_feature_count(loaded); index++)
     {
         tb_build_strings_push(&project->features, tb_project_feature(loaded, index));
@@ -189,14 +202,27 @@ done:
 
 void tb_build_project_release(tb_build_project *project)
 {
-    char **owned[] = {&project->name,        &project->binary,    &project->version,
-                      &project->description, &project->publisher, &project->copyright,
-                      &project->license,     &project->id,        &project->module,
-                      &project->icon};
+    char **owned[] = {&project->name,
+                      &project->binary,
+                      &project->version,
+                      &project->description,
+                      &project->publisher,
+                      &project->copyright,
+                      &project->license,
+                      &project->id,
+                      &project->module,
+                      &project->icon,
+                      &project->type,
+                      &project->homepage,
+                      &project->macos_bundle_id,
+                      &project->macos_category,
+                      &project->linux_summary,
+                      &project->linux_metadata_license};
     for (size_t index = 0; index < sizeof(owned) / sizeof(owned[0]); index++)
     {
         tb_str_free(NULL, *owned[index]);
     }
     tb_build_strings_release(&project->features);
+    tb_build_strings_release(&project->linux_categories);
     *project = (tb_build_project){0};
 }

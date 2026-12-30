@@ -148,7 +148,7 @@ expect(status == 0 and str(moved.resolve()) in str(Path(out.strip().splitlines()
 for arguments, status_wanted, said in [
         (['build', '--data', 'archive'], 2, 'takes --debug or --release alone'),
         (['build', '--debug', '--release'], 2, 'give one of them'),
-        (['package'], 1, 'packaging a project in C is not implemented yet'),
+        (['package', '--obfuscate'], 2, 'obfuscate'),
         (['test', '--json'], 2, '--json is not implemented')]:
     status, out, err = run(moved, *arguments)
     expect(status == status_wanted and said in err, ' '.join(arguments), status, out, err)

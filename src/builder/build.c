@@ -152,30 +152,6 @@ static void tb_build_paths(tb_build_session *session)
     session->configuration = options->debug ? "Debug" : "Release";
 }
 
-/* Names what ships, and makes its folder anew; false, said. */
-static bool tb_build_prepare_dist(tb_build_session *session)
-{
-    const tb_build_project *project = &session->project;
-    session->dist_name =
-        tb_fmt_string(NULL, "%s-%s-%s", project->binary, project->version, session->target);
-    char *dist = tb_build_join(session->output, "dist");
-    session->dist_folder = tb_build_join(dist, session->dist_name);
-    tb_str_free(NULL, dist);
-    session->program =
-        tb_fmt_string(NULL, "%s%s", project->binary, tb_build_host()->executable_suffix);
-    if (!tb_build_remove_tree(session->dist_folder) ||
-        !tb_build_make_directories(session->dist_folder) ||
-        !tb_build_make_directories(session->work))
-    {
-        tb_build_error(session,
-                       "badger build: error: %s could not be made afresh: is a program in it "
-                       "running? [output]\n",
-                       session->dist_folder);
-        return false;
-    }
-    return true;
-}
-
 void tb_build_session_release(tb_build_session *session)
 {
     if (session->key_file != NULL)

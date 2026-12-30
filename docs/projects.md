@@ -63,7 +63,7 @@ They are `project.json`'s, and the program carries them with every build, an IDE
 | --- | --- |
 | `name`, `project_version`, `publisher`, `copyright` | The program's properties, in Windows' Explorer. `badger_project.h` gives the name and the version to the code |
 | `binary` | The name of the program's file |
-| `icon` | The program's icon on Windows: a square picture, best a PNG of 1024 by 1024 pixels, such as `"/Game/icon.png"`, where `/Game` is the project's directory. Without one the program has badger's |
+| `icon` | The program's icon: a square picture, best a PNG of 1024 by 1024 pixels, such as `"/Game/icon.png"`, where `/Game` is the project's directory. Without one the program has badger's |
 | `platforms.macos.minimum_os` | The oldest macOS it runs on, where that is later than the engine's own, macOS 13 |
 
 A `--release` build is stripped of what only a debugger needs.
@@ -90,8 +90,8 @@ A `--release` build is stripped of what only a debugger needs.
   engine, such as a `badger` run from its build directory, uses the one that
   `CMAKE_PREFIX_PATH` leads to.
 
-They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`
-and `tb_project_test()`.
+They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`,
+`tb_project_test()` and, for what follows, `tb_project_package()`.
 
 CMake alone does the same, and so does an IDE that opens a directory with a
 `CMakeLists.txt`:
@@ -108,6 +108,49 @@ before CMake writes them anew. `badger build` sees to that itself.
 The program is `out/build/bin/Debug/<binary>`, with every generator. CMake finds badger
 where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`, which for a downloaded
 release is given its `Engine` directory.
+
+## Packaging it
+
+`badger package` makes what people download, for the system it runs on, and writes the path of
+one archive:
+
+```text
+$ badger package
+Building Star-Road 1.2.0 (Release)
+Packaged Star-Road 1.2.0 for windows-x64; it runs from its archive
+C:/games/Star-Road/out/dist/Star-Road-1.2.0-windows-x64.zip
+```
+
+The archive holds one folder of its name. Beside it in `out/dist` are that folder, the
+archive's SHA-256, and a JSON file that describes both.
+
+| System | An app | A tool | The archive |
+| --- | --- | --- | --- |
+| Windows | `Star-Road.exe`, signed | The same | `.zip` |
+| macOS | `Star Road.app`, with its `Info.plist` and icon, signed ad hoc | The program, signed ad hoc | `.zip`; `.tar.gz` for a tool |
+| Linux | The program, and in `share/` a desktop entry, AppStream metadata and an icon | The program | `.tar.gz` |
+
+Each folder also has `LICENSE`, `NOTICES` with the license of badger and of all that it
+carries, and a `README.txt` that says how to start the program. A project's `LICENSE` file is
+taken as it is; without one, its manifest's `license` is named, with a warning.
+
+- **It is checked.** The archive is unpacked and its program run with `--version`, which has
+  to write the project's version and exit 0. An app answers where its description has
+  `.version = PROJECT_VERSION`, as what `badger new` writes does, and opens no window for it. A
+  library that the program needs, and that other machines may lack, is a warning. A
+  package that fails is not left behind. `--no-check` packages a program without this.
+- **Files of its own** go with it where the project's `CMakeLists.txt` installs them:
+  `install(FILES manual.pdf DESTINATION docs)`, after `badger_project()`. They are beside
+  the program, and on macOS in the bundle's `Contents/Resources`.
+- **What desktops show** is the manifest's: `name`, `description`, `publisher`, `icon`, `id`,
+  `homepage`, and what `platforms.macos` and `platforms.linux` say.
+- **On Windows it is signed** with a certificate made once for the user who packages it, in
+  the name of the manifest's `publisher`. Windows does not know it, and may ask before the
+  program first runs. `BADGER_WINDOWS_SIGNING_THUMBPRINT` names a certificate of one's own in
+  the user's store, and `BADGER_WINDOWS_SIGN=0` leaves the program unsigned.
+- **On macOS it is not notarized**, so macOS asks before a downloaded program first runs.
+
+One system does not package for another: run it on each.
 
 ## `badger_project()`
 
@@ -131,4 +174,4 @@ An app carries the engine's shaders. Code is compiled as C17 with strong warning
 ## Not implemented yet
 
 `--language cpp`, an app in Ruby, `--type library` and `--type plugin` are refused, each by
-its name, and so is `badger package` in a project in C.
+its name. A package is not notarized for macOS, and has no installer (#938).

@@ -457,8 +457,8 @@ damaged copies.
 ## Icons
 
 `tb_icon_write()` (`badger/icon.h`) writes one square picture as a program's icon: an
-`.ico` for Windows, or an `.icns` for macOS, each with the picture at the sizes its
-system shows. A smaller size is averaged from the picture, and a larger one repeats its
+`.ico` for Windows or an `.icns` for macOS, each with the picture at the sizes its
+system shows, or a PNG of 256 pixels for Linux. A smaller size is averaged from the picture, and a larger one repeats its
 pixels, so that pixel art stays sharp. A picture of 1024 by 1024 pixels is enough for
 every size.
 

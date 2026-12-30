@@ -42,6 +42,11 @@ if(WIN32 AND TB_WINDOWS_SELF_SIGN)
     install(FILES "${TB_SIGNING_DIRECTORY}/self-signing.cer"
         "${TB_SIGNING_DIRECTORY}/signing.json" DESTINATION .)
 endif()
+# What `badger package` signs a project's program with.
+if(WIN32)
+    install(FILES "${PROJECT_SOURCE_DIR}/scripts/windows/Sign-Binary.ps1"
+        DESTINATION lib/cmake/TenaciousBadger)
+endif()
 install(EXPORT TenaciousBadgerTargets NAMESPACE TenaciousBadger::
     DESTINATION lib/cmake/TenaciousBadger)
 configure_package_config_file("${PROJECT_SOURCE_DIR}/cmake/TenaciousBadgerConfig.cmake.in"

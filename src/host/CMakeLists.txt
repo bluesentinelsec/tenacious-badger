@@ -17,6 +17,7 @@ set(TB_HOST_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/host_doc.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_format.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/host_package.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_play.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_new.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/host_plugins.c"

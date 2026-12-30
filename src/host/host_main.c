@@ -630,14 +630,13 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                               .summary = "Build the project here, and say where its program is.",
                               .run = tb_host_command_build,
                               .version = 1};
-    /* What build does for a tool in Ruby, by the names that say so. */
     const tb_command package = {.name = "package",
-                                .summary = "Ship the tool in Ruby here as one native program.",
-                                .run = tb_host_command_build,
+                                .summary = "Package the project here for people to download.",
+                                .run = tb_host_command_package,
                                 .version = 1};
     const tb_command dist = {.name = "dist",
-                             .summary = "Ship the tool in Ruby here as one native program.",
-                             .run = tb_host_command_build,
+                             .summary = "Package the project here: the same as package.",
+                             .run = tb_host_command_package,
                              .version = 1};
 
     (void)tb_command_register(registry, &create);

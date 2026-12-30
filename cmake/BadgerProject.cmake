@@ -29,6 +29,9 @@ It makes these targets, which a CMakeLists.txt may add to after the call:
   program_code    The code that the program and its tests share: all but main.c.
   program_tests   The tests, where there are any.
 
+`cmake --install` installs the program at the top of its prefix. What else the
+CMakeLists.txt installs, `badger package` puts beside it.
+
 On Windows the program carries the manifest's icon, name, version, publisher and
 copyright, as Explorer shows them. A Release build is stripped, and on macOS the
 program runs on the oldest macOS that both the manifest and the engine name.
@@ -117,6 +120,7 @@ function(badger_project)
     set_target_properties(program PROPERTIES OUTPUT_NAME "${project_binary}"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
     badger_project_link_settings(program)
+    install(TARGETS program RUNTIME DESTINATION .)
     if(WIN32)
         badger_project_resources(program "${manifest}" "${generated}")
     endif()

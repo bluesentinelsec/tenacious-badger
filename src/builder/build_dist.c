@@ -14,6 +14,8 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/tar.h"
+#include "badger/text.h"
+#include "badger/text_builder.h"
 #include "badger/version.h"
 #include "badger/zip.h"
 
@@ -29,9 +31,63 @@
 #define TB_BUILD_ARCHIVE_LEVEL 9
 #define TB_BUILD_NANOSECONDS_PER_SECOND 1000000000ll
 
+/* What is beside the archive, by what follows its name. */
+static const char *const tb_build_dist_endings[] = {"",        ".zip",           ".zip.sha256",
+                                                    ".tar.gz", ".tar.gz.sha256", ".json"};
+
 /* The files a project's license may be in, in the order they are looked for. */
 static const char *const tb_build_license_files[] = {"LICENSE", "LICENSE.md", "LICENSE.txt",
                                                      "COPYING"};
+
+/* ---------------------------------------------------------------------------
+ * The names of what ships.
+ * ------------------------------------------------------------------------- */
+
+/* Removes all that has the session's name in out/dist; false when something
+ * stays. */
+static bool tb_build_clear_dist(const tb_build_session *session)
+{
+    bool cleared = true;
+    for (size_t index = 0; index < sizeof(tb_build_dist_endings) / sizeof(tb_build_dist_endings[0]);
+         index++)
+    {
+        char *const path = tb_str_cat(NULL, session->dist_folder, tb_build_dist_endings[index]);
+        cleared = tb_build_remove_tree(path) && cleared;
+        tb_str_free(NULL, path);
+    }
+    return cleared;
+}
+
+bool tb_build_prepare_dist(tb_build_session *session)
+{
+    const tb_build_project *project = &session->project;
+    session->dist_name =
+        tb_fmt_string(NULL, "%s-%s-%s", project->binary, project->version, session->target);
+    char *dist = tb_build_join(session->output, "dist");
+    session->dist_folder = tb_build_join(dist, session->dist_name);
+    tb_str_free(NULL, dist);
+    session->program =
+        tb_fmt_string(NULL, "%s%s", project->binary, tb_build_host()->executable_suffix);
+    session->zip = tb_build_host()->zip;
+    if (!tb_build_clear_dist(session) || !tb_build_make_directories(session->dist_folder) ||
+        (!session->native && !tb_build_make_directories(session->work)))
+    {
+        tb_build_error(session,
+                       "badger build: error: %s could not be made afresh: is a program in it "
+                       "running? [output]\n",
+                       session->dist_folder);
+        return false;
+    }
+    return true;
+}
+
+void tb_build_remove_dist(const tb_build_session *session)
+{
+    if (session->dist_folder != NULL)
+    {
+        (void)tb_build_clear_dist(session);
+    }
+}
 
 /* ---------------------------------------------------------------------------
  * The folder's own files.
@@ -131,6 +187,115 @@ static bool tb_build_dist_notices(const tb_build_session *session)
     tb_str_free(NULL, mruby);
     tb_str_free(NULL, apache);
     tb_str_free(NULL, notice);
+    return written;
+}
+
+/* Adds a file of the installed engine's to NOTICES, under a heading; false, said,
+ * when it is not there. */
+static bool tb_build_add_notice(const tb_build_session *session, tb_text_builder *notices,
+                                const char *name)
+{
+    char *const path = tb_build_join(session->sdk, name);
+    size_t size = 0;
+    uint8_t *const bytes = tb_build_read_file(path, &size);
+    if (bytes == NULL)
+    {
+        tb_build_error(session, "badger package: error: the engine's %s is missing [license]\n",
+                       path);
+        tb_str_free(NULL, path);
+        return false;
+    }
+    char *const heading =
+        tb_fmt_string(NULL,
+                      "\n==========================================================="
+                      "=====================\n%s\n"
+                      "==========================================================="
+                      "=====================\n\n",
+                      name);
+    tb_text_builder_append(notices, tb_text_from_cstr(heading));
+    tb_text_builder_append(notices, tb_text_make((const char *)bytes, size));
+    tb_str_free(NULL, heading);
+    tb_free(bytes);
+    tb_str_free(NULL, path);
+    return true;
+}
+
+/* NOTICES of a project in C: the notice and the license of the engine it is linked
+ * to, and every license of what the engine carries of others. */
+static bool tb_build_dist_engine_notices(const tb_build_session *session)
+{
+    tb_text_builder notices = {0};
+    tb_build_strings licenses = {0};
+    size_t links = 0;
+    char *const directory = tb_build_join(session->sdk, "licenses");
+    char *const first =
+        tb_fmt_string(NULL, "%s is made with Tenacious Badger %s, and carries what these name.\n",
+                      session->project.binary, TB_VERSION_STRING);
+
+    tb_text_builder_init(&notices, NULL);
+    tb_text_builder_append(&notices, tb_text_from_cstr(first));
+    bool good = tb_build_add_notice(session, &notices, "NOTICE") &&
+                tb_build_add_notice(session, &notices, "LICENSE") &&
+                tb_build_list_files(directory, NULL, &licenses, &links);
+    for (size_t index = 0; good && index < licenses.count; index++)
+    {
+        char *const name = tb_fmt_string(NULL, "licenses/%s", licenses.items[index]);
+        good = tb_build_add_notice(session, &notices, name);
+        tb_str_free(NULL, name);
+    }
+    size_t length = 0;
+    char *const text = tb_text_builder_finish_cstr(&notices, &length);
+    good = good && tb_build_dist_write(session, "NOTICES", text, length);
+    tb_str_free(NULL, text);
+    tb_str_free(NULL, first);
+    tb_str_free(NULL, directory);
+    tb_build_strings_release(&licenses);
+    return good;
+}
+
+/* README.txt of a project in C, for who downloads its program; the project's own
+ * README is for who builds it. */
+static bool tb_build_dist_readme_txt(const tb_build_session *session)
+{
+    const tb_build_project *const project = &session->project;
+    const char *const name = project->name != NULL ? project->name : project->binary;
+    const bool tool = tb_str_equal(project->type, "tool");
+    const tb_build_desktop desktop = tb_build_host()->desktop;
+    char *start = NULL;
+
+    if (tool)
+    {
+        start = tb_fmt_string(NULL, "Run it in a terminal: %s --help", session->program);
+    }
+    else if (desktop == TB_BUILD_DESKTOP_ENTRY)
+    {
+        start = tb_fmt_string(NULL,
+                              "Run ./%s. share/ holds a desktop entry, metadata and an icon, for "
+                              "a desktop that takes them.",
+                              session->program);
+    }
+    else
+    {
+        start = tb_fmt_string(NULL, "Open %s.",
+                              desktop == TB_BUILD_DESKTOP_BUNDLE ? "the application in this folder"
+                                                                 : session->program);
+    }
+    const char *const signing =
+        desktop == TB_BUILD_DESKTOP_RESOURCES
+            ? "Windows may ask before it first runs, where it does not know who signed it.\n\n"
+        : desktop == TB_BUILD_DESKTOP_BUNDLE
+            ? "macOS asks before it first runs: allow it in System Settings, under Privacy & "
+              "Security.\n\n"
+            : "";
+    char *const text =
+        tb_fmt_string(NULL,
+                      "%s %s\n\n%s\n\n%s\n\n%s"
+                      "Its license is in LICENSE, and what it carries of others is in NOTICES.\n",
+                      name, project->version,
+                      project->description != NULL ? project->description : "", start, signing);
+    const bool written = tb_build_dist_write(session, "README.txt", text, tb_str_length(text));
+    tb_str_free(NULL, text);
+    tb_str_free(NULL, start);
     return written;
 }
 
@@ -264,7 +429,7 @@ static bool tb_build_archive_entries(const tb_build_session *session, tb_build_a
 /* Writes the archive of the folder's files; false, said. */
 static bool tb_build_write_archive(tb_build_session *session, const tb_build_strings *files)
 {
-    const bool zip = tb_build_host()->zip;
+    const bool zip = session->zip;
     char *dist = tb_build_join(session->output, "dist");
     char *name = tb_fmt_string(NULL, "%s%s", session->dist_name, zip ? ".zip" : ".tar.gz");
     session->archive = tb_build_join(dist, name);
@@ -325,20 +490,6 @@ static bool tb_build_file_sha256(const char *path, char hex[65], uint64_t *size)
     return true;
 }
 
-/* The part of a path after its last separator. */
-static const char *tb_build_leaf(const char *path)
-{
-    const char *leaf = path;
-    for (const char *at = path; *at != '\0'; at++)
-    {
-        if (*at == '/' || *at == '\\')
-        {
-            leaf = at + 1;
-        }
-    }
-    return leaf;
-}
-
 static void tb_build_json_pair(tb_json_writer *writer, const char *key, const char *value)
 {
     (void)tb_json_write_key(writer, key, tb_str_length(key));
@@ -393,7 +544,7 @@ static bool tb_build_write_manifest(const tb_build_session *session, const tb_bu
     tb_build_json_pair(writer, "name", project->name);
     tb_build_json_pair(writer, "binary", project->binary);
     tb_build_json_pair(writer, "project_version", project->version);
-    tb_build_json_pair(writer, "type", "tool");
+    tb_build_json_pair(writer, "type", project->type);
     tb_build_json_pair(writer, "id", project->id);
     tb_build_json_pair(writer, "module", project->module);
     tb_build_json_pair(writer, "target", session->target);
@@ -454,24 +605,35 @@ static bool tb_build_write_checksums(tb_build_session *session, const tb_build_s
     return good && tb_build_write_manifest(session, files, hex, size);
 }
 
-bool tb_build_finish_dist(tb_build_session *session)
+bool tb_build_write_documents(const tb_build_session *session)
 {
-    if (!tb_build_dist_license(session) || !tb_build_dist_notices(session) ||
-        !tb_build_dist_readme(session))
+    if (!tb_build_dist_license(session))
     {
         return false;
     }
+    return session->native
+               ? tb_build_dist_engine_notices(session) && tb_build_dist_readme_txt(session)
+               : tb_build_dist_notices(session) && tb_build_dist_readme(session);
+}
+
+bool tb_build_write_dist(tb_build_session *session)
+{
     tb_build_strings files = {0};
     size_t links = 0;
-    bool good = tb_build_list_files(session->dist_folder, NULL, &files, &links) &&
-                tb_build_write_archive(session, &files) &&
-                tb_build_write_checksums(session, &files);
-    if (good)
-    {
-        tb_build_say(session, "Built %s %s for %s:\n  %s\n  %s\n", session->project.binary,
-                     session->project.version, session->target, session->dist_folder,
-                     session->archive);
-    }
+    const bool good = tb_build_list_files(session->dist_folder, NULL, &files, &links) &&
+                      tb_build_write_archive(session, &files) &&
+                      tb_build_write_checksums(session, &files);
     tb_build_strings_release(&files);
     return good;
+}
+
+bool tb_build_finish_dist(tb_build_session *session)
+{
+    if (!tb_build_write_documents(session) || !tb_build_write_dist(session))
+    {
+        return false;
+    }
+    tb_build_say(session, "Built %s %s for %s:\n  %s\n  %s\n", session->project.binary,
+                 session->project.version, session->target, session->dist_folder, session->archive);
+    return true;
 }

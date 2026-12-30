@@ -44,7 +44,8 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
 | `run [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
-| `build`, `package`, `dist` | `build` builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)). For a tool in Ruby, all three ship it as one native program: [badger build](#badger-build). |
+| `build` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
+| `package [--no-check]`, `dist` | Packages a project in C for people to download, and writes its archive's path ([projects](projects.md#packaging-it)). For a tool in Ruby it is `badger build`, with its options. `dist` is the same command. |
 | `test [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
@@ -217,7 +218,7 @@ as `go test` and `cargo test` run theirs. It is the front end of
 
 ## badger build
 
-`badger build`, or `badger package` or `badger dist`, ships the tool project
+`badger build`, or `badger package` or `badger dist`, ships the tool in Ruby
 in the current directory as one native program for the machine it runs on,
 as [docs/badger-build.md](badger-build.md) specifies ([decision
 0022](decisions/0022-badger-build.md)). It is the front end of

@@ -20,7 +20,8 @@ def icon(*arguments):
 
 with tempfile.TemporaryDirectory(prefix='badger icon ') as temporary:
     folder = Path(temporary)
-    for name, magic in [('program.ico', b'\0\0\1\0'), ('program.icns', b'icns')]:
+    for name, magic in [('program.ico', b'\0\0\1\0'), ('program.icns', b'icns'),
+                        ('program.png', b'\x89PNG')]:
         # An older icon is replaced whole.
         (folder / name).write_bytes(b'x' * 1_000_000)
         assert icon(PICTURE, folder / name) == (0, ''), name
@@ -33,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='badger icon ') as temporary:
         + (40).to_bytes(4, 'little') + (2).to_bytes(4, 'little') + (1).to_bytes(4, 'little')
         + (1).to_bytes(2, 'little') + (24).to_bytes(2, 'little') + bytes(24) + bytes(8))
     for arguments, status, said in [
-            ([PICTURE, folder / 'icon.gif'], 2, 'an icon is an .ico or an .icns'),
+            ([PICTURE, folder / 'icon.gif'], 2, 'an icon is an .ico, an .icns or a .png'),
             ([folder / 'none.png', folder / 'a.ico'], 1, 'none.png'),
             ([folder / 'text.png', folder / 'a.ico'], 1, 'text.png'),
             ([folder / 'wide.bmp', folder / 'a.ico'], 1, 'as wide as it is tall'),
@@ -41,4 +42,4 @@ with tempfile.TemporaryDirectory(prefix='badger icon ') as temporary:
             ([PICTURE], 2, 'ICON')]:
         code, error = icon(*arguments)
         assert code == status and said in error, (arguments, code, error)
-print('badger-icon wrote both formats and refused what is no icon')
+print('badger-icon wrote each format and refused what is no icon')

@@ -330,6 +330,10 @@ def check_projects(executable, config):
             program = Path(built.stdout.strip())
             require(program.is_file(), f'{name} was not built as {program}')
             run([str(executable), 'test', *release], cwd=project)
+            if name.startswith('Made') and config == 'Release':
+                # It unpacks what it made, and runs that.
+                packaged = run([str(executable), 'package'], cwd=project, capture_output=True)
+                require(Path(packaged.stdout.strip()).is_file(), f'{name} was not packaged')
             if system == 'Linux' and arguments is drawn and not (
                     os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
                 print(f'{name} was built and tested, and not run: there is no display')

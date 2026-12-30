@@ -22,18 +22,30 @@ bool tb_host_project_directory(const tb_command_call *call, char *directory, siz
     return true;
 }
 
-bool tb_host_project_is_native(const char *directory)
+/* Whether a directory has a project in C or, with `ruby`, one in Ruby. A
+ * language to come is taken for C's, whose build says that it is not implemented. */
+static bool tb_host_project_is(const char *directory, bool ruby)
 {
     tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_project *project = NULL;
-    bool native = false;
+    bool is = false;
 
     if (tb_data_register_engine(registry) == TB_DATA_OK &&
         tb_project_load(registry, directory, NULL, &project, NULL) == TB_PROJECT_OK)
     {
-        native = !tb_str_equal(tb_project_language(project), "ruby");
+        is = tb_str_equal(tb_project_language(project), "ruby") == ruby;
         tb_project_destroy(project);
     }
     tb_data_registry_destroy(registry);
-    return native;
+    return is;
+}
+
+bool tb_host_project_is_native(const char *directory)
+{
+    return tb_host_project_is(directory, false);
+}
+
+bool tb_host_project_is_ruby(const char *directory)
+{
+    return tb_host_project_is(directory, true);
 }

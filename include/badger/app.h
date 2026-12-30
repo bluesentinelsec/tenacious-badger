@@ -498,6 +498,10 @@ typedef struct tb_app_desc
     /** Its name: its window's title, and what begins each line the runner
      * writes. Required. */
     const char *name;
+    /** Its version, "1.2.0"; NULL for none. With one, tb_app_run() answers a
+     * command line of `--version` alone with the name and the version, and opens
+     * nothing. */
+    const char *version;
     /** Its profile; required. Copied: an application changes a copy of a
      * profile to change a default. */
     const tb_app_profile *profile;

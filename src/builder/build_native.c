@@ -1,7 +1,7 @@
 /* A project in C built, run and tested (badger/project_build.h): CMake run on
  * the project's own CMakeLists.txt, with the compiler the host adapter finds
  * and the engine installed beside this badger. */
-#include "build_internal.h"
+#include "build_native.h"
 
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -10,6 +10,7 @@
 #include "badger/project_build.h"
 #include "badger/str.h"
 #include "badger/system.h"
+#include "badger/text.h"
 #include "badger/text_builder.h"
 
 #include <stdbool.h>
@@ -24,15 +25,6 @@
 #define TB_BUILD_PREFIX_VARIABLE "CMAKE_PREFIX_PATH"
 /* What a tree was configured with: one configured otherwise is made anew. */
 #define TB_BUILD_CONFIGURED_FILE "badger-configured.txt"
-
-/* A project's build, with what is this file's alone. */
-typedef struct tb_build_native
-{
-    tb_build_options options; /* What the session's parts read. */
-    tb_build_session session;
-    char *tree;    /* out/debug or out/release, absolute. */
-    char *package; /* The engine's CMake package; NULL where CMake is to find it. */
-} tb_build_native;
 
 /* Text with each backslash made a slash, which CMake reads on every system. */
 static char *tb_build_slashes(const char *path)
@@ -197,25 +189,58 @@ static bool tb_build_compile(tb_build_native *native)
     return built;
 }
 
+char *tb_build_native_cached(const tb_build_native *native, const char *name)
+{
+    char *const path = tb_build_join(native->tree, "CMakeCache.txt");
+    size_t size = 0;
+    char *const bytes = (char *)tb_build_read_file(path, &size);
+    char *const start = tb_fmt_string(NULL, "%s:", name);
+    tb_text_splitter lines =
+        tb_text_split(tb_text_make(bytes, bytes != NULL ? size : 0), TB_TEXT("\n"));
+    tb_text line = {0};
+    char *value = NULL;
+
+    /* Each entry is a line, NAME:TYPE=VALUE. */
+    while (value == NULL && tb_text_split_next(&lines, &line))
+    {
+        const size_t equals = tb_text_find_char(line, 0, TB_TEXT_END, '=');
+        if (equals != TB_TEXT_NOT_FOUND && tb_text_starts_with(line, tb_text_from_cstr(start)))
+        {
+            const tb_text rest =
+                tb_text_trim(tb_text_make(line.bytes + equals + 1, line.length - equals - 1),
+                             TB_TEXT_WHITESPACE);
+            if (rest.length == 0)
+            {
+                break;
+            }
+            value = tb_fmt_string(NULL, "%.*s", (int)rest.length, rest.bytes);
+        }
+    }
+    tb_str_free(NULL, start);
+    tb_free(bytes);
+    tb_str_free(NULL, path);
+    return value;
+}
+
 /* Where badger_project() has the program written. */
 static void tb_build_name_program(tb_build_native *native)
 {
     tb_build_session *const session = &native->session;
     char *const name = tb_fmt_string(NULL, "bin/%s/%s%s", session->configuration,
                                      session->project.binary, tb_build_host()->executable_suffix);
-    session->program = tb_build_join(native->tree, name);
+    native->built = tb_build_join(native->tree, name);
     tb_str_free(NULL, name);
 }
 
-static void tb_build_native_release(tb_build_native *native)
+void tb_build_native_release(tb_build_native *native)
 {
     tb_str_free(NULL, native->tree);
     tb_str_free(NULL, native->package);
+    tb_str_free(NULL, native->built);
     tb_build_session_release(&native->session);
 }
 
-/* Checks the project and the toolchain, and builds; false, said. */
-static bool tb_build_native_run(tb_build_native *native, const tb_project_build_options *options)
+bool tb_build_native_run(tb_build_native *native, const tb_project_build_options *options)
 {
     tb_build_session *const session = &native->session;
 
@@ -243,12 +268,12 @@ static bool tb_build_native_run(tb_build_native *native, const tb_project_build_
     {
         return false;
     }
-    if (!tb_build_is_file(session->program))
+    if (!tb_build_is_file(native->built))
     {
         tb_build_error(session,
                        "badger build: error: the project was built and its program is not %s: "
                        "CMakeLists.txt calls badger_project(), which writes it there [layout]\n",
-                       session->program);
+                       native->built);
         return false;
     }
     return true;
@@ -287,7 +312,7 @@ int tb_project_build(const tb_project_build_options *options, char **program)
 
     if (program != NULL)
     {
-        *program = built ? tb_str_dup(NULL, native.session.program) : NULL;
+        *program = built ? tb_str_dup(NULL, native.built) : NULL;
     }
     tb_build_native_release(&native);
     return built ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
@@ -302,8 +327,7 @@ int tb_project_run(const tb_project_build_options *options, const char *const *a
     TB_ASSERT(arguments != NULL || argument_count == 0);
     if (tb_build_native_run(&native, options))
     {
-        code = tb_build_run_inherited(&native.session, native.session.program, arguments,
-                                      argument_count);
+        code = tb_build_run_inherited(&native.session, native.built, arguments, argument_count);
     }
     tb_build_native_release(&native);
     return code;

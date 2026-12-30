@@ -10,10 +10,11 @@ build.
 ```
 badger run --args Seattle
 badger test
-badger build --release
+badger package
 ```
 
-`badger run` builds what changed first. `badger build` writes where the program is.
+`badger run` builds what changed first. `badger package` makes the archive that people
+download, and writes where it is.
 
 It greets the name it is given. `--help` says what else it takes.
 

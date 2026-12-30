@@ -113,6 +113,21 @@ TB_TEST(icon, macos_has_the_picture_at_every_size_up_to_its_own)
     expect_icns(48, "ic11ic12ic07ic08");
 }
 
+/* Linux has a directory for each size, so that the file is that size and no other. */
+TB_TEST(icon, linux_has_one_png_of_its_directorys_size)
+{
+    tb_bitmap *const picture = two_halves(48, 48);
+    tb_stream sink = {0};
+    size_t length = 0;
+
+    tb_stream_open_buffer(NULL, &sink);
+    TB_TEST_REQUIRE_UINT(tb_icon_write(picture, TB_ICON_PNG, &sink), ==, TB_BITMAP_OK);
+    const unsigned char *const icon = tb_stream_buffer_bytes(&sink, &length);
+    expect_image(icon, length, 256);
+    (void)tb_stream_close(&sink);
+    tb_bitmap_destroy(picture);
+}
+
 /* Pixel art drawn larger has no color between its own. */
 TB_TEST(icon, a_small_picture_stays_sharp)
 {

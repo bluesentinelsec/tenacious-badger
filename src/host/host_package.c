@@ -1,0 +1,70 @@
+/* `badger package`, and `badger dist`, its other name: the project in the current
+ * directory made into what people download. One in C is packaged by
+ * badger/project_build.h, and the path of its archive said. A tool in Ruby is shipped
+ * as `badger build` ships it, with the same options. */
+#include "host_commands.h"
+
+#include "badger/build.h"
+#include "badger/cli.h"
+#include "badger/command.h"
+#include "badger/project_build.h"
+#include "badger/str.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+
+/* Bytes enough for the current directory's path. */
+#define TB_PACKAGE_PATH_CAPACITY 4096
+
+int tb_host_command_package(const tb_command_call *call)
+{
+    bool no_check = false;
+    const tb_cli_option options[] = {
+        {.long_name = "no-check",
+         .flag = &no_check,
+         .help = "Do not unpack the archive and run its program with --version: for a program "
+                 "that does not answer it."},
+    };
+    const tb_cli_command command = {
+        .name = call->name,
+        .description =
+            "Package the project in the current directory for people to download: its program, "
+            "built for release, signed, with its icon, licenses and a README, in one archive for "
+            "the system badger runs on. The archive is unpacked and its program run, and the "
+            "archive's path is written. Results go in out/dist. A tool in Ruby takes the options "
+            "of badger build instead.\n\n",
+        .epilog = "Examples:\n\n"
+                  "  badger package\n"
+                  "  badger -C games/star-road package\n\n",
+        .options = options,
+        .option_count = TB_CLI_COUNT_OF(options),
+    };
+    tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
+    char directory[TB_PACKAGE_PATH_CAPACITY] = {0};
+    char *archive = NULL;
+
+    if (!tb_host_project_directory(call, directory, sizeof(directory)))
+    {
+        return TB_BUILD_EXIT_FAILURE;
+    }
+    if (tb_host_project_is_ruby(directory))
+    {
+        return tb_host_command_build(call);
+    }
+    if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
+    {
+        return tb_command_finish(call, &outcome);
+    }
+    tb_command_flush(call);
+    const tb_project_package_options package = {.directory = directory,
+                                                .no_check = no_check,
+                                                .verbose = call->style->verbosity > 0,
+                                                .color = call->style->color};
+    const int code = tb_project_package(&package, &archive);
+    if (code == TB_BUILD_EXIT_SUCCESS)
+    {
+        (void)tb_command_print(call, "%s\n", archive);
+    }
+    tb_str_free(NULL, archive);
+    return code;
+}
