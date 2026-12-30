@@ -12,6 +12,7 @@
 #include "badger/system.h"
 #include "badger/text.h"
 #include "badger/text_builder.h"
+#include "badger/version.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -82,12 +83,15 @@ static bool tb_build_find_engine(tb_build_native *native)
     return false;
 }
 
-/* What a tree is configured with, one to a line. */
+/* What a tree is configured with, one to a line. This badger's version is one: MSBuild
+ * takes no notice of a header that changed under a user's AppData, where badger may be
+ * installed, and would keep objects of an older engine's. */
 static char *tb_build_configuration_key(const tb_build_native *native)
 {
     const tb_build_toolchain *const toolchain = &native->session.toolchain;
     const char *const prefixes = getenv(TB_BUILD_PREFIX_VARIABLE);
-    return tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n", native->session.directory,
+    return tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n%s\n", TB_VERSION_STRING,
+                         native->session.directory,
                          native->package != NULL ? native->package
                          : prefixes != NULL      ? prefixes
                                                  : "",
