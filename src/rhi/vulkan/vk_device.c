@@ -359,6 +359,11 @@ typedef struct tb_vk_candidate
     bool presents;               /* To the window the device is made for, or there is none. */
 } tb_vk_candidate;
 
+/* The lanes of a software driver's vectors for which it traces rays. Mesa's crashes as it
+ * builds a structure where it has four, as on a processor of ARM's, and aborts where it has
+ * sixteen. */
+#define TB_VK_SOFTWARE_RAY_LANES 8u
+
 /* Whether a device traces rays from any shader, through structures the bindless heap
  * holds, built with scratch as the RHI aligns it. */
 static void tb_vk_query_rays(vk_device *device, const VkExtensionProperties *extensions,
@@ -383,6 +388,9 @@ static void tb_vk_query_rays(vk_device *device, const VkExtensionProperties *ext
     device->api.vkGetPhysicalDeviceFeatures2(candidate->physical, &features);
     VkPhysicalDeviceAccelerationStructurePropertiesKHR limits = {0};
     limits.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
+    VkPhysicalDeviceSubgroupProperties lanes = {0};
+    lanes.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
+    limits.pNext = &lanes;
     VkPhysicalDeviceProperties2 properties = {0};
     properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties.pNext = &limits;
@@ -390,8 +398,10 @@ static void tb_vk_query_rays(vk_device *device, const VkExtensionProperties *ext
     const uint32_t in_stage = limits.maxPerStageDescriptorUpdateAfterBindAccelerationStructures;
     const uint32_t in_set = limits.maxDescriptorSetUpdateAfterBindAccelerationStructures;
     candidate->most_accelerations = in_stage < in_set ? in_stage : in_set;
+    const bool dependable = candidate->properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU ||
+                            lanes.subgroupSize == TB_VK_SOFTWARE_RAY_LANES;
     candidate->rays =
-        queries.rayQuery && structures.accelerationStructure &&
+        dependable && queries.rayQuery && structures.accelerationStructure &&
         structures.descriptorBindingAccelerationStructureUpdateAfterBind &&
         limits.minAccelerationStructureScratchOffsetAlignment <= TB_RHI_RAY_SCRATCH_ALIGNMENT;
 }
