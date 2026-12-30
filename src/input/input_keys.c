@@ -183,42 +183,29 @@ tb_input_key tb_input_find_key(const char *name, size_t length)
     return TB_INPUT_KEY_NONE;
 }
 
+/* Keys of one kind are declared together: the mouse's motion, the triggers and sticks, and
+ * where the fingers are, which are the last. Every other key is a button. */
 tb_input_key_kind tb_input_key_kind_of(tb_input_key key)
 {
     TB_ASSERT(key > TB_INPUT_KEY_NONE && key < TB_INPUT_KEY_COUNT);
-    switch (key)
+    if (key == TB_INPUT_KEY_MOUSE_XY || key == TB_INPUT_KEY_GAMEPAD_LEFT_STICK ||
+        key == TB_INPUT_KEY_GAMEPAD_RIGHT_STICK)
     {
-    case TB_INPUT_KEY_GAMEPAD_LEFT_TRIGGER:
-    case TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER:
-    case TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X:
-    case TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y:
-    case TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_X:
-    case TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y:
-        return TB_INPUT_KEY_KIND_AXIS;
-    case TB_INPUT_KEY_MOUSE_WHEEL_UP:
-    case TB_INPUT_KEY_MOUSE_WHEEL_DOWN:
-    case TB_INPUT_KEY_MOUSE_WHEEL:
-    case TB_INPUT_KEY_MOUSE_X:
-    case TB_INPUT_KEY_MOUSE_Y:
-        return TB_INPUT_KEY_KIND_RELATIVE;
-    case TB_INPUT_KEY_MOUSE_XY:
-    case TB_INPUT_KEY_GAMEPAD_LEFT_STICK:
-    case TB_INPUT_KEY_GAMEPAD_RIGHT_STICK:
         return TB_INPUT_KEY_KIND_COMPOSITE;
-    case TB_INPUT_KEY_TOUCH_1_POSITION:
-    case TB_INPUT_KEY_TOUCH_2_POSITION:
-    case TB_INPUT_KEY_TOUCH_3_POSITION:
-    case TB_INPUT_KEY_TOUCH_4_POSITION:
-    case TB_INPUT_KEY_TOUCH_5_POSITION:
-    case TB_INPUT_KEY_TOUCH_6_POSITION:
-    case TB_INPUT_KEY_TOUCH_7_POSITION:
-    case TB_INPUT_KEY_TOUCH_8_POSITION:
-    case TB_INPUT_KEY_TOUCH_9_POSITION:
-    case TB_INPUT_KEY_TOUCH_10_POSITION:
-        return TB_INPUT_KEY_KIND_POSITION;
-    default:
-        return TB_INPUT_KEY_KIND_BUTTON;
     }
+    if (key >= TB_INPUT_KEY_MOUSE_WHEEL_UP && key <= TB_INPUT_KEY_MOUSE_Y)
+    {
+        return TB_INPUT_KEY_KIND_RELATIVE;
+    }
+    if (key >= TB_INPUT_KEY_GAMEPAD_LEFT_TRIGGER && key <= TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y)
+    {
+        return TB_INPUT_KEY_KIND_AXIS;
+    }
+    if (key >= TB_INPUT_KEY_TOUCH_1_POSITION)
+    {
+        return TB_INPUT_KEY_KIND_POSITION;
+    }
+    return TB_INPUT_KEY_KIND_BUTTON;
 }
 
 void tb_input_key_components(tb_input_key key, tb_input_key *x, tb_input_key *y)

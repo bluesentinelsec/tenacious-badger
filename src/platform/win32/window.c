@@ -190,6 +190,7 @@ static void tb_win32_describe_monitor(const tb_win32_system *native, HMONITOR mo
     DISPLAY_DEVICEW device_info = {.cb = sizeof(DISPLAY_DEVICEW)};
     HDC context = NULL;
 
+    info.cbSize = sizeof(info);
     (void)GetMonitorInfoW(monitor, (MONITORINFO *)&info);
     memcpy(device, info.szDevice, sizeof(info.szDevice));
     display->primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
@@ -264,6 +265,7 @@ static void tb_win32_display_device(const tb_window_system *system, size_t index
     HMONITOR monitor = NULL;
     MONITORINFOEXW info = {0};
 
+    info.cbSize = sizeof(info);
     tb_window_system_display(system, index, &wanted);
     monitor = MonitorFromPoint(
         (POINT){wanted.x + (LONG)wanted.width / 2, wanted.y + (LONG)wanted.height / 2},
