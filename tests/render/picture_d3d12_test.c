@@ -2,7 +2,9 @@
  * leaves an even scene as it is, glows about what is brighter than white, by how much
  * and as widely as it is asked to, and is the quality's to turn off; what moves is drawn
  * along its way, by the time the shutter is open and whatever the frame rate; and a grade,
- * a vignette, grain and fringes each change what they say and nothing else. */
+ * a vignette, grain and fringes each change what they say and nothing else; and the
+ * player's brightness is of the scene and the interface alike. */
+#include "badger/canvas.h"
 #include "badger/material.h"
 #include "badger/picture.h"
 #include "badger/renderer.h"
@@ -12,6 +14,7 @@
 #include "golden.h"
 #include "tb_test.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 static tb_rhi_backend tb_test_backend = TB_RHI_BACKEND_D3D12;
@@ -558,6 +561,106 @@ static void what_is_out_of_focus_is_spread_case(void)
     pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f});
     TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
     close_screen(&opened);
+}
+
+/* A frame of a gray, as linear light, with a square of the canvas in its middle, as it is
+ * shown, in a brightness. */
+static const uint8_t *draw_brightened(screen *opened, float brightness, float gray, float square)
+{
+    const tb_camera camera = tb_camera_orthographic(2.0f);
+    tb_renderer_quality quality = {
+        .render_scale = 1.0f, .max_lights = 16, .brightness = brightness};
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_set_quality(opened->renderer, &quality);
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
+    tb_canvas_fill_rect(opened->renderer,
+                        (tb_canvas_rect){(float)GOLDEN_WIDTH / 2.0f - 8.0f,
+                                         (float)GOLDEN_HEIGHT / 2.0f - 8.0f, 16.0f, 16.0f},
+                        (tb_vec4){square, square, square, 1});
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    return pixels;
+}
+
+/* What a shown value becomes. */
+static int brightened(int shown, float brightness)
+{
+    return (int)(powf((float)shown / 255.0f, 1.0f / brightness) * 255.0f + 0.5f);
+}
+
+/* The scene and the canvas over it grow brighter or darker by the same curve, black and
+ * white stay, and 1 and 0 leave a frame as it was. */
+static void brightness_is_of_all_that_is_shown_case(void)
+{
+    static const float asked[] = {0.5f, 1.4f, 2.0f};
+    screen opened = {0};
+
+    open_screen(&opened);
+    const uint8_t *pixels = draw_brightened(&opened, 1.0f, 0.05f, 0.7f);
+    const int scene = green(pixels, 40, 0);
+    const int canvas = green(pixels, 0, 0);
+    TB_TEST_REQUIRE(scene > 20 && canvas > scene && canvas < 235);
+    pixels = draw_brightened(&opened, 0.0f, 0.05f, 0.7f);
+    TB_TEST_EXPECT_INT(green(pixels, 40, 0), ==, scene);
+    TB_TEST_EXPECT_INT(green(pixels, 0, 0), ==, canvas);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(asked); index++)
+    {
+        TB_TEST_CONTEXT("brightness %f", (double)asked[index]);
+        pixels = draw_brightened(&opened, asked[index], 0.05f, 0.7f);
+        TB_TEST_EXPECT(abs(green(pixels, 40, 0) - brightened(scene, asked[index])) <= 1);
+        TB_TEST_EXPECT(abs(green(pixels, 0, 0) - brightened(canvas, asked[index])) <= 1);
+        pixels = draw_brightened(&opened, asked[index], 0.0f, 1.0f);
+        TB_TEST_EXPECT_INT(green(pixels, 40, 0), ==, 0);
+        TB_TEST_EXPECT_INT(green(pixels, 0, 0), ==, 255);
+    }
+    close_screen(&opened);
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_d3d12)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D12;
+    golden_skip_without_backend(tb_test_backend);
+    brightness_is_of_all_that_is_shown_case();
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_d3d11)
+{
+    tb_test_backend = TB_RHI_BACKEND_D3D11;
+    golden_skip_without_backend(tb_test_backend);
+    brightness_is_of_all_that_is_shown_case();
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_opengl)
+{
+    tb_test_backend = TB_RHI_BACKEND_OPENGL;
+    golden_skip_without_backend(tb_test_backend);
+    brightness_is_of_all_that_is_shown_case();
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_vulkan)
+{
+    tb_test_backend = TB_RHI_BACKEND_VULKAN;
+    golden_skip_without_backend(tb_test_backend);
+    brightness_is_of_all_that_is_shown_case();
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_metal)
+{
+    tb_test_backend = TB_RHI_BACKEND_METAL;
+    golden_skip_without_backend(tb_test_backend);
+    brightness_is_of_all_that_is_shown_case();
+}
+
+TB_TEST(picture_frame, brightness_is_of_all_that_is_shown_on_software)
+{
+    tb_test_backend = TB_RHI_BACKEND_SOFTWARE;
+    brightness_is_of_all_that_is_shown_case();
 }
 
 TB_TEST(picture_frame, bloom_glows_about_what_is_bright_on_d3d12)

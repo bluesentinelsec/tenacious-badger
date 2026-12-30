@@ -382,6 +382,28 @@ static tb_rhi_format tb_texture_format(tb_texture_content content)
     return TB_RHI_FORMAT_R8G8B8A8_UNORM;
 }
 
+/* Halve an image until neither side is over `most`: the pixels, to free, with `desc`'s
+ * size theirs; NULL, and nothing changed, for one that is small enough. */
+static uint8_t *tb_texture_shrink(tb_texture_desc *desc, const uint8_t *pixels, uint32_t most)
+{
+    uint8_t *made = NULL;
+
+    while (desc->width > most || desc->height > most)
+    {
+        const tb_texture_level from = {made != NULL ? made : pixels, (size_t)desc->width * 4u,
+                                       desc->width, desc->height};
+        const uint32_t width = tb_rhi_mip_size(desc->width, 1);
+        const uint32_t height = tb_rhi_mip_size(desc->height, 1);
+        uint8_t *const next = tb_malloc((size_t)width * height * 4u);
+        tb_texture_shrink_rows(&from, desc->content, next, (size_t)width * 4u, 0, height);
+        tb_free(made);
+        made = next;
+        desc->width = width;
+        desc->height = height;
+    }
+    return made;
+}
+
 /* Make a texture of `layers` square or flat images, as a 2D texture or a
  * cube, from pixels laid out one layer after another. */
 static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc *desc,
@@ -453,7 +475,25 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
 tb_texture *tb_texture_create(tb_renderer *renderer, const tb_texture_desc *desc,
                               const uint8_t *pixels, size_t size)
 {
-    return tb_texture_make(renderer, desc, TB_RHI_TEXTURE_2D, 1, pixels, size);
+    tb_texture_desc fitted = {0};
+    tb_texture *texture = NULL;
+    uint8_t *smaller = NULL;
+
+    TB_ASSERT(renderer != NULL && desc != NULL && pixels != NULL);
+    const uint32_t most = renderer->quality_asked.texture_side;
+    if (most == 0 || desc->no_mipmaps || desc->content == TB_TEXTURE_LIGHT)
+    {
+        return tb_texture_make(renderer, desc, TB_RHI_TEXTURE_2D, 1, pixels, size);
+    }
+    TB_ASSERT_MSG(size == (size_t)desc->width * desc->height * 4u,
+                  "width * height pixels of 4 bytes");
+    fitted = *desc;
+    smaller = tb_texture_shrink(&fitted, pixels, most);
+    texture =
+        tb_texture_make(renderer, &fitted, TB_RHI_TEXTURE_2D, 1, smaller != NULL ? smaller : pixels,
+                        (size_t)fitted.width * fitted.height * 4u);
+    tb_free(smaller);
+    return texture;
 }
 
 tb_texture *tb_texture_create_cube(tb_renderer *renderer, const tb_texture_desc *desc,

@@ -180,11 +180,12 @@ static void draw(bool hdr, float light, float interface_gray, float white, int *
 }
 
 /* Half of white and less is the same in both ranges, and so is the interface up
- * to its white. */
+ * to its white, whatever the player's brightness. */
 static void both_ranges_agree_up_to_half_of_white(tb_rhi_backend backend)
 {
     static const float lights[] = {0.02f, 0.1f, 0.3f, 0.55f};
     static const float grays[] = {0.0f, 0.2f, 0.6f, 1.0f};
+    static const float brightness[] = {0.0f, 0.7f, 1.0f, 1.3f};
 
     open_screen(backend);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(lights); index++)
@@ -195,6 +196,10 @@ static void both_ranges_agree_up_to_half_of_white(tb_rhi_backend backend)
         int interface = 0;
 
         TB_TEST_CONTEXT("light %f", (double)lights[index]);
+        tb_renderer_set_quality(opened.renderer,
+                                &(tb_renderer_quality){.render_scale = 1.0f,
+                                                       .max_lights = 16,
+                                                       .brightness = brightness[index]});
         draw(false, lights[index], grays[index], WHITE, &standard_scene, &standard_interface);
         draw(true, lights[index], grays[index], WHITE, &scene, &interface);
         TB_TEST_EXPECT_FLOAT_NEAR(scene, standard_scene, ROUNDING);

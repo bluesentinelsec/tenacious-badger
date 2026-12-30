@@ -14,7 +14,12 @@ typedef struct tb_particle_life
     float life;
     float size; /* when it was born */
     float spin;
+    float turn; /* from 0 to 1: it is drawn where the part drawn is over it */
 } tb_particle_life;
+
+/* What each birth adds to the last's turn, less its whole: the golden ratio, by which any
+ * number of births in a row are spread evenly, so that the part drawn is even too. */
+#define TB_PARTICLES_TURN 0.61803399f
 
 struct tb_particles
 {
@@ -23,6 +28,7 @@ struct tb_particles
     tb_rng rng;
     tb_particle *alive;      /* `effect.most` of them, `count` in use */
     tb_particle_life *lives; /* of each of `alive` */
+    tb_particle *drawn; /* `effect.most` of them: those of `alive` that are, once some are not */
     size_t count;
     tb_vec3 position;
     tb_quat orientation;
@@ -30,6 +36,7 @@ struct tb_particles
     bool placed;           /* once at least, so that `last_position` means something */
     bool emitting;
     float owed;    /* the part of a particle that the rate has yet to give */
+    float turn;    /* the last born's */
     float moved;   /* seconds of updates since it was last drawn */
     float seconds; /* since it was made, by which the air's eddies change */
 };
@@ -76,6 +83,11 @@ void tb_particles_destroy(tb_particles *particles)
     const size_t most = particles->effect.most;
     tb_allocator_free_array(&from, particles->alive, most, sizeof(tb_particle),
                             _Alignof(tb_particle));
+    if (particles->drawn != NULL)
+    {
+        tb_allocator_free_array(&from, particles->drawn, most, sizeof(tb_particle),
+                                _Alignof(tb_particle));
+    }
     tb_allocator_free_array(&from, particles->lives, most, sizeof(tb_particle_life),
                             _Alignof(tb_particle_life));
     tb_allocator_free(&from, particles, sizeof(*particles), _Alignof(tb_particles));
@@ -194,6 +206,9 @@ static void tb_particles_bear(tb_particles *particles, tb_vec3 position, float s
     within.z = tb_particles_between(particles, -effect->box.z, effect->box.z);
     *born = (tb_particle){0};
     *life = (tb_particle_life){0};
+    particles->turn += TB_PARTICLES_TURN;
+    particles->turn -= floorf(particles->turn);
+    life->turn = particles->turn;
     born->position = tb_vec3_add(position, tb_quat_rotate(particles->orientation, within));
     born->velocity = tb_vec3_scale(
         way, tb_particles_between(particles, effect->speed_least, effect->speed_most));
@@ -276,13 +291,44 @@ void tb_particles_update(tb_particles *particles, float seconds)
     particles->moved += seconds;
 }
 
+/* Those of an effect that are drawn where only a part of them is: each is, or is not, for
+ * all its life. */
+static size_t tb_particles_thin(tb_particles *particles, float share)
+{
+    size_t count = 0;
+
+    if (particles->drawn == NULL)
+    {
+        particles->drawn = tb_allocator_calloc(&particles->allocator, particles->effect.most,
+                                               sizeof(tb_particle), _Alignof(tb_particle));
+    }
+    for (size_t index = 0; index < particles->count; index++)
+    {
+        if (particles->lives[index].turn < share)
+        {
+            particles->drawn[count] = particles->alive[index];
+            count++;
+        }
+    }
+    return count;
+}
+
 void tb_particles_draw(tb_particles *particles, tb_renderer *renderer)
 {
+    tb_renderer_quality quality = {0};
+
     TB_ASSERT(particles != NULL);
+    tb_renderer_quality_of(renderer, &quality);
     tb_particle_look look = particles->effect.look;
 
     look.moved = particles->moved;
     particles->moved = 0.0f;
+    if (quality.particle_share < 1.0f)
+    {
+        const size_t count = tb_particles_thin(particles, quality.particle_share);
+        tb_renderer_draw_particles(renderer, &look, particles->drawn, count);
+        return;
+    }
     tb_renderer_draw_particles(renderer, &look, particles->alive, particles->count);
 }
 

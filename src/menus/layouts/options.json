@@ -960,7 +960,7 @@
                     "kind": "combobox",
                     "name": "anti_aliasing",
                     "properties": {
-                      "values": "Off\nFXAA\nTAA",
+                      "values": "Off\nTAA",
                       "width": 18,
                       "variable": "anti_aliasing"
                     },

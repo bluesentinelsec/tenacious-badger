@@ -26,6 +26,7 @@ const tb_soft_shader *const tb_soft_shaders[TB_SOFT_SHADER_COUNT] = {
     &tb_soft_shader_Canvas_MainVS,
     &tb_soft_shader_Canvas_MainPS,
     &tb_soft_shader_Canvas_OpacityPS,
+    &tb_soft_shader_Brightness_MainPS,
     &tb_soft_shader_DebugLines_MainVS,
     &tb_soft_shader_DebugLines_MainPS,
     &tb_soft_shader_DebugLinesOutput_MainPS,

@@ -151,6 +151,44 @@ TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
     tb_settings_destroy(settings);
 }
 
+/* Each group that sizes what is made, drawn or followed sets its own number, and the
+ * brightness is the display's. */
+TB_TEST(renderer_quality, textures_particles_water_and_brightness_are_their_settings)
+{
+    static const uint32_t sides[] = {512u, 1024u, 4096u, 0u};
+    static const float shares[] = {0.35f, 0.65f, 1.0f, 1.0f};
+    static const uint32_t steps[] = {0u, 12u, 24u, 48u};
+    tb_settings *const settings = tb_settings_create();
+    tb_engine_settings engine = {0};
+    tb_renderer_quality quality = {0};
+
+    tb_engine_settings_add(settings, NULL, &engine);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_FLOAT(quality.brightness, ==, 1.0f);
+    for (size_t level = 0; level < TB_TEST_COUNT_OF(sides); level++)
+    {
+        TB_TEST_CONTEXT("level %d", (int)level);
+        TB_TEST_REQUIRE_UINT(
+            tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_TEXTURES], level), ==,
+            TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(
+            tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_PARTICLES], level), ==,
+            TB_SETTING_OK);
+        TB_TEST_REQUIRE_UINT(
+            tb_setting_set_choice(engine.graphics.quality[TB_QUALITY_GROUP_WATER], level), ==,
+            TB_SETTING_OK);
+        tb_renderer_quality_from_settings(&engine, &quality);
+        TB_TEST_EXPECT_UINT(quality.texture_side, ==, sides[level]);
+        TB_TEST_EXPECT_FLOAT(quality.particle_share, ==, shares[level]);
+        TB_TEST_EXPECT_UINT(quality.seen_through_steps, ==, steps[level]);
+        TB_TEST_EXPECT_UINT(quality.reflection_steps, ==, 24u);
+    }
+    TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.display.brightness, 1.5), ==, TB_SETTING_OK);
+    tb_renderer_quality_from_settings(&engine, &quality);
+    TB_TEST_EXPECT_FLOAT(quality.brightness, ==, 1.5f);
+    tb_settings_destroy(settings);
+}
+
 /* The hybrid lighting traces every effect whose setting is on; the shadows,
  * only where shadows are drawn. */
 TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)

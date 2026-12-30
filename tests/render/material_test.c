@@ -106,6 +106,50 @@ TB_TEST(material_texture, a_texture_has_the_mip_chain_of_its_size)
     close_screen(&opened);
 }
 
+/* The quality's most texels a side halve what is made with mipmaps until it fits, and
+ * leave alone what is small enough, what has no mipmaps, and what is made already. */
+TB_TEST(material_texture, a_texture_is_no_larger_than_the_quality_has_it)
+{
+    const tb_texture_desc desc = {.width = 64, .height = 24};
+    const tb_texture_desc sharp = {.width = 64, .height = 24, .no_mipmaps = true};
+    tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
+    screen opened = {0};
+    tb_texture *made[4] = {0};
+    size_t size = 0;
+    uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t mips = 0;
+
+    open_screen(&opened, 0);
+    pixels = checker_pixels(64, 24, &size);
+    made[0] = tb_texture_create(opened.renderer, &desc, pixels, size);
+    quality.texture_side = 16;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    made[1] = tb_texture_create(opened.renderer, &desc, pixels, size);
+    made[2] = tb_texture_create(opened.renderer, &sharp, pixels, size);
+    quality.texture_side = 64;
+    tb_renderer_set_quality(opened.renderer, &quality);
+    made[3] = tb_texture_create(opened.renderer, &desc, pixels, size);
+    tb_texture_size(made[1], &width, &height, &mips);
+    TB_TEST_EXPECT_UINT(width, ==, 16);
+    TB_TEST_EXPECT_UINT(height, ==, 6);
+    TB_TEST_EXPECT_UINT(mips, ==, 5);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(made); index++)
+    {
+        if (index != 1)
+        {
+            TB_TEST_CONTEXT("texture %d", (int)index);
+            tb_texture_size(made[index], &width, &height, NULL);
+            TB_TEST_EXPECT_UINT(width, ==, 64);
+            TB_TEST_EXPECT_UINT(height, ==, 24);
+        }
+        tb_texture_destroy(opened.renderer, made[index]);
+    }
+    tb_free(pixels);
+    close_screen(&opened);
+}
+
 TB_TEST(material_texture, staging_requires_a_cooked_library_only_for_generated_mips)
 {
     screen opened = {0};

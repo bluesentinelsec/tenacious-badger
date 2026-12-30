@@ -117,7 +117,9 @@ typedef struct tb_texture_desc
  * @param pixels Required; `width * height * 4` bytes, or twice that for #TB_TEXTURE_LIGHT; copied.
  * @param size Bytes of `pixels`.
  * @return The texture, the caller's to destroy with tb_texture_destroy(); never NULL. Running out
- * of GPU memory is fatal, as it is for meshes and images.
+ * of GPU memory is fatal, as it is for meshes and images. It is smaller than asked for where
+ * the renderer's quality has a most (tb_renderer_quality::texture_side); tb_texture_size()
+ * says its size.
  */
 TB_API tb_texture *tb_texture_create(tb_renderer *renderer, const tb_texture_desc *desc,
                                      const uint8_t *pixels, size_t size);

@@ -27,7 +27,7 @@ typedef struct tb_hdr_constants
     uint32_t source;
     float white;
     float peak;
-    uint32_t unused;
+    float power;
 } tb_hdr_constants;
 
 void tb_renderer_set_hdr_output(tb_renderer *renderer, const tb_renderer_hdr_output *output)
@@ -200,26 +200,27 @@ bool tb_renderer_hdr_prepare(tb_renderer *renderer)
 
 static void tb_hdr_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_hdr_recording *const recording = pass->context;
+    const tb_finish_recording *const recording = pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_hdr_constants constants = {
         .source = tb_rhi_texture_index(renderer->device,
                                        tb_render_graph_rhi_texture(pass->graph, recording->source)),
         .white = renderer->hdr.white,
-        .peak = renderer->hdr.peak};
+        .peak = renderer->hdr.peak,
+        .power = tb_renderer_brightness_power(renderer)};
 
     tb_rhi_cmd_pipeline(pass->list, renderer->hdr.encode_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);
 }
 
-void tb_renderer_hdr_record(tb_renderer *renderer, tb_hdr_recording *recording,
+void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recording,
                             tb_render_graph_texture source, tb_render_graph_texture output)
 {
     tb_render_graph_pass pass = {
         .name = "hdr output", .execute = tb_hdr_execute, .context = recording};
 
-    *recording = (tb_hdr_recording){.renderer = renderer, .source = source};
+    *recording = (tb_finish_recording){.renderer = renderer, .source = source};
     pass.accesses[0] =
         (tb_render_graph_access){.texture = source, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;

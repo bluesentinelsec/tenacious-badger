@@ -129,6 +129,7 @@ static void ask_temporal(screen *opened, float render_scale)
     quality.shadow_size = 0;
     quality.occlusion_slices = 0;
     quality.reflection_steps = 0;
+    quality.seen_through_steps = 0;
     tb_renderer_set_quality(opened->renderer, &quality);
 }
 
@@ -509,9 +510,11 @@ typedef struct mirror_scene
 {
     tb_material *mirror;
     tb_material *red;
+    bool blended; /* the mirror is drawn with what is seen through */
 } mirror_scene;
 
-/* The middle pixel, of the mirror, with the panel at a place, by so many steps. */
+/* The middle pixel, of the mirror, with the panel at a place, by so many steps for a solid
+ * mirror, and none for the other kind. */
 static uint32_t middle_of_mirror(screen *opened, const mirror_scene *scene, tb_vec3 panel,
                                  uint32_t steps)
 {
@@ -527,7 +530,8 @@ static uint32_t middle_of_mirror(screen *opened, const mirror_scene *scene, tb_v
     quality.render_scale = 1.0f;
     quality.temporal_aa = false;
     quality.occlusion_slices = 0;
-    quality.reflection_steps = steps;
+    quality.reflection_steps = scene->blended ? 0u : steps;
+    quality.seen_through_steps = scene->blended ? steps : 0u;
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_capture_next_frame(opened->renderer);
     TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
@@ -565,6 +569,7 @@ static void mirror_shows_the_screen(bool blended)
     desc.metallic = 1.0f;
     desc.roughness = 0.0f;
     desc.blended = blended;
+    scene.blended = blended;
     scene.mirror = tb_material_create(opened.renderer, &desc);
     desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
     desc.unlit = true;

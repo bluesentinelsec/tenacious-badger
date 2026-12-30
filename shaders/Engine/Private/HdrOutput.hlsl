@@ -3,9 +3,10 @@
 // and goes on past 1: 1 is the white of the interface and of standard range, and
 // what is brighter is the scene's highlights. Blending in that encoding is what
 // makes the interface look as it does in standard range.
+#include "Brightness.hlsli"
 struct HdrConstants
 {
-    uint Source; float White; float Peak; uint Unused; // White and Peak in nits
+    uint Source; float White; float Peak; float Power; // White and Peak in nits
 };
 ConstantBuffer<HdrConstants> Output : register(b0);
 struct VertexOut { float4 Position : SV_Position; };
@@ -30,7 +31,7 @@ float4 MainPS(VertexOut input) : SV_Target
 {
     Texture2D<float4> source = ResourceDescriptorHeap[Output.Source];
     const float3 encoded = max(source.Load(int3(int2(input.Position.xy), 0)).rgb, 0.0);
-    const float3 nits = min(FromSRGB(encoded) * Output.White, Output.Peak);
+    const float3 nits = min(FromSRGB(Brightened(encoded, Output.Power)) * Output.White, Output.Peak);
     // BT.709's primaries in BT.2020's (ITU-R BT.2087).
     const float3 wide = float3(dot(nits, float3(0.6274039, 0.3292830, 0.0433131)),
                                dot(nits, float3(0.0690973, 0.9195404, 0.0113623)),

@@ -166,7 +166,7 @@ typedef struct tb_engine_settings
         tb_setting *ray_traced_reflections;
         tb_setting *ray_traced_bounce;
         tb_setting *ray_spacing;   /**< Pixels a side that share a ray of soft light. */
-        tb_setting *anti_aliasing; /**< off, fxaa or taa. */
+        tb_setting *anti_aliasing; /**< off or taa. */
         /** Each quality group, low to ultra, by its tb_quality_group. */
         tb_setting *quality[TB_QUALITY_GROUP_COUNT];
         tb_setting *shadows;               /**< Whether lights cast shadows. */
