@@ -30,6 +30,11 @@
  * truncated, or of another version of the format is refused, never read in
  * part.
  *
+ * @par Layer
+ * A library and its writer are primitives: bytes in, compiled shaders found by key out.
+ * tb_shader_compile_cached() is the productivity layer over them, the cache
+ * (badger/shader_cache.h) and the compiler (badger/shader.h).
+ *
  * @par Threading
  * An open library is immutable: every function that reads one is
  * thread-safe. A writer is externally synchronized.

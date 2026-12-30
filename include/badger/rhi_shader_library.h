@@ -1,5 +1,10 @@
 /** @file rhi_shader_library.h
  * @brief Create portable shaders and rebuild their pipelines from a destination's cooked library.
+ * @par Layer
+ * The productivity layer over tb_rhi_shader_create() (badger/rhi.h): a shader made here
+ * remembers what it was compiled from, so that a pipeline can be made again on a device of
+ * another backend.
+ *
  * @par Threading Thread-safe under the RHI resource lifetime contract. Both devices, the
  * source pipeline and the borrowed library must outlive a call that uses them.
  */

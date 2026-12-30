@@ -45,6 +45,12 @@
  * renderer logs it when it is made. tb_renderer_force_cpu_skinning() takes
  * the CPU path where the GPU's is there, to test it and to compare the two.
  *
+ * @par Layer
+ * Primitive: it skins the vertices it is given by the matrices it is given. The
+ * productivity layer is badger/render_model.h, which poses a model by its clips and draws it
+ * in one call; between them, badger/anim.h samples and blends clips into the matrices.
+ * tb_skin_vertices() is the arithmetic alone, with no renderer.
+ *
  * @par Threading
  * Stage-owned: called on the thread that renders, as the renderer's
  * functions are; but tb_skin_vertices() and tb_skinning_path_name() are

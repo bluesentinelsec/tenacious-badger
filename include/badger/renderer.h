@@ -67,6 +67,17 @@
  * **Conventions** are the engine's (docs/math.md): right-handed, Y up, a
  * camera looking down −Z, and reversed depth.
  *
+ * @par Layer
+ * Drawing is the primitive layer: a frame is begun, given what to draw, and ended, and
+ * nothing is kept but what was made and set. Over it, badger/render_model.h loads and poses
+ * whole models, badger/first_person.h moves a camera, and the application runner
+ * (badger/app.h) owns the window, the renderer and the loop.
+ * The functions named `_from_settings` are the productivity layer of those that take the same
+ * values: tb_renderer_quality_from_settings() of tb_renderer_set_quality(), and so with the
+ * display policy, high dynamic range and latency. Under the renderer are the render graph
+ * (badger/render_graph.h) and the RHI (badger/rhi.h), which tb_renderer_graph() and
+ * tb_renderer_device() give.
+ *
  * @par Threading
  * Stage-owned: every function is called on the thread that renders, except
  * the tb_debug_ functions, which are thread-safe.

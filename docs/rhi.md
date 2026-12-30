@@ -216,9 +216,8 @@ are kept apart:
 | Swap chain | `tb_rhi_swap_chain_create` | its images are textures |
 
 Objects are named by handles, a slot and a generation, not by pointers. The
-device keeps each object's description apart from the backend, so that a
-later change can rebuild every object on another backend while the game's
-handles stay valid (#218). A destroyed object's handle is stale at once, and
+device keeps each object's description apart from the backend, so that every
+object is rebuilt on another backend while the game's handles stay valid. A destroyed object's handle is stale at once, and
 its slot is reused under a new generation, so a stale handle never names
 another object. Using one is a contract violation caught in every build.
 
@@ -496,7 +495,6 @@ driver checks what the shader compiler wrote.
 
 - Indirect draws, and queries of kinds other than timestamps.
 - Async compute and copy queues: one queue does everything for now.
-- Rebuilding every object on another backend while the game runs (#218).
 
 ### Vulkan on Windows and Linux
 
@@ -666,7 +664,7 @@ device or retry. An already lost device returns `TB_RHI_DEVICE_LOST`.
 
 ### Recovering a lost device
 
-Metal and null advertise `TB_RHI_FEATURE_DEVICE_RECOVERY`. Once a submission,
+Vulkan, Metal and null advertise `TB_RHI_FEATURE_DEVICE_RECOVERY`. Once a submission,
 wait, or presentation reports device loss, release all swap chains and call
 `tb_rhi_device_recover()` between frames with exclusive access. Recovery
 rebuilds objects on the same physical adapter. It keeps resource handles
@@ -681,5 +679,5 @@ faces), and canvas images from CPU copies retained by the renderer.
 It regenerates mipmaps and the glyph atlas and restarts temporal history.
 A failure can be retried before drawing. Custom RHI resources and textures
 passed to `tb_texture_from_rhi()` still belong to their caller, who restores
-their contents. Switching to a different adapter or graphics API remains
-tracked in #218.
+their contents. `tb_renderer_switch_device()` goes to a different adapter or
+graphics API.

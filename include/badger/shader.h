@@ -35,6 +35,12 @@
  * Visual Studio and other editors jump to:
  * `/Engine/Private/Foo.hlsl(12,5): error: unterminated comment`.
  *
+ * @par Layer
+ * Primitive: it compiles the text it is given and keeps nothing. The productivity layer is
+ * tb_shader_compile_cached() (badger/shader_library.h), which finds a shader in a library or
+ * a cache before it compiles one, and the renderer (badger/renderer.h), which does that for
+ * its own.
+ *
  * @par Threading
  * tb_shader_preprocess() and tb_shader_compile() are thread-safe when each
  * call has its own arena and the loader is thread-safe, as the VFS loader

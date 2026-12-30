@@ -39,6 +39,10 @@
  * treats as a miss: it compiles, and its put replaces the entry. The cache
  * never trusts an entry it has not checked.
  *
+ * @par Layer
+ * Primitive: it stores and finds bytes by key and compiles nothing.
+ * tb_shader_compile_cached() (badger/shader_library.h) is the productivity layer over it.
+ *
  * @par Threading
  * Every function is thread-safe. A cache may be shared by any number of
  * threads, and its directory by any number of programs.

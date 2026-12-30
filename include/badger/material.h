@@ -47,6 +47,13 @@
  * anisotropically as the renderer's options and tb_renderer_set_anisotropy()
  * say: what the `graphics.anisotropic_filtering` setting holds.
  *
+ * @par Layer
+ * Primitive: textures and materials are made from what the caller gives, kept until the
+ * caller destroys them, and looked up by nobody. The productivity layer is
+ * badger/render_model.h, which makes a model's textures and materials from its file, and
+ * tb_sky_load() (badger/sky.h) for the texture of a sky. tb_texture_from_rhi() takes one
+ * that was made through badger/rhi.h.
+ *
  * @par Threading
  * Stage-owned: every function is called on the thread that renders, as the
  * renderer's are, except those marked thread-safe.
