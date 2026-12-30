@@ -1793,4 +1793,8 @@ that is shown, on every backend and in high dynamic range ([brightness](renderer
 A quality written out without `TB_RENDERER_QUALITY_INIT` has no reflections in what is seen
 through until it sets `seen_through_steps`, which was `reflection_steps` before.
 
+A demo drawn on a fixed clock (`--card`) blurs motion and adapts its exposure by that clock, so
+that a capture is the same on a fast machine and on a slow one. An automatic exposure goes by
+`tb_renderer_set_frame_seconds()`, as motion blur does.
+
 `graphics.anti_aliasing` no longer has `fxaa`, which did nothing: it is `off` or `taa`.

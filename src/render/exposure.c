@@ -160,7 +160,7 @@ void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *r
         tb_exposure_make_kept(renderer);
         renderer->exposure_follows = false;
     }
-    const double seconds = (double)(now - renderer->exposure_metered) * 1e-9;
+    const double seconds = tb_renderer_frame_seconds(renderer, renderer->exposure_metered, now);
     recording->renderer = renderer;
     recording->follows = renderer->exposure_follows;
     recording->to_bright = tb_exposure_share(renderer->exposure.to_bright, seconds);

@@ -259,11 +259,15 @@ runner of Windows, those cases skip.
 
 `tests/tools/studio_picture_test.py` runs a demo in the studio and compares its last frame
 with a reference in `tests/data/studio/`: how a whole scene looks, where a golden image is
-of one thing. The frame is averaged down to the reference's 80 by 45 parts, which makes a
-window's scale and the rounding of a GPU no matter. It matches when its parts are at most 1
-of 255 apart on average and none is over 32 apart. Every GPU we have is within 0.4 and 16,
-and every processor within 0.8 and 23. Lamps or marks that are missing are over it; shadows
-that are missing are just within it, and golden images are what holds those.
+of one thing. The scene is always drawn at 1280 by 720 pixels and then fitted to the window, since
+fine detail averages to other colors at another size and a window's depends on the display's
+scale. The frame is averaged down to the reference's 80 by 45 parts, which makes the
+rounding of a GPU no matter. It matches when its parts are at most 1 of 255 apart on
+average and none is over 24 apart. Every GPU we have is within 0.4 and 13, and every
+processor within 0.6 and 20. The foundry begins where one view needs much of what
+the renderer does: without normal maps a part of it is 33 apart, with lava that does not
+glow 53, and without shadows 65. On a processor there are no shadows to miss, and the other
+two are 45 and 143 apart.
 
 One reference is for GPUs, and one is for processors, on which the engine begins with less
 in a scene; a frame has to match either. With `--write` the script writes a reference
