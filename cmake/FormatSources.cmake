@@ -1,4 +1,4 @@
-# Finds every C source and header that clang-format maintains and sets
+# Finds every C and C++ source and header that clang-format maintains and sets
 # TB_FORMAT_SOURCES to their paths, sorted and relative to the repository root.
 # A new file needs no entry here: it is found by being in one of the
 # directories below.
@@ -12,8 +12,8 @@
 # they do not cover.
 set(TB_FORMAT_DIRECTORIES benchmarks cmake demo examples include plugins src tests tools)
 
-# C sources, headers, and the templates that headers are configured from.
-set(TB_FORMAT_PATTERNS *.c *.h *.h.in)
+# C and C++ sources, headers, and the templates that headers are configured from.
+set(TB_FORMAT_PATTERNS *.c *.cpp *.h *.h.in)
 
 get_filename_component(tb_format_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(tb_format_globs "")

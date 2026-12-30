@@ -13,8 +13,8 @@ review:
 newcomer gets from nothing to a running, tested program by pressing Enter a
 few times. An expert does the same with one line of flags.
 
-It makes a game or a multi-media application in C, a command-line tool in C, and
-a command-line tool in Ruby. Every other pair of type and language is "not
+It makes a game or a multi-media application, or a command-line tool, in C or in
+C++, and a command-line tool in Ruby. Every other pair of type and language is "not
 implemented yet", and is refused by name.
 
 ---
@@ -74,14 +74,15 @@ badger init [--flag value]...       the same command: init is an alias of new
   - `library` and `plugin` come later.
 - **The language is `--language`:**
   - `c` is the default;
-  - `ruby` is for a tool, and a project given only `--language ruby` is one;
-  - `cpp`, also written `c++`, comes later.
+  - `cpp`, also written `c++`, is C++;
+  - `ruby` is for a tool, and a project given only `--language ruby` is one.
 
 ```text
 badger new
 badger new --name "Weather Report"
 badger new --name "Weather Report" --type tool --version 0.1.0
 badger new --name "Weather Report" --type tool --language ruby
+badger new --name "Star Road" --language cpp
 badger new --name "Weather Report" --description "Prints today's forecast" --license MIT --yes
 badger init --directory .              # make the current, empty directory a project
 ```
@@ -116,8 +117,8 @@ Language
   What it is written in.
 
     ● c          built by your C compiler
+    ○ cpp        C++, built by your C++ compiler
     ○ ruby       for a tool
-    ○ cpp        C++                                    later
 
   c ›
 
@@ -153,7 +154,7 @@ Next:
 
 **Why it is shaped this way:**
 - **Seven questions, each a press of Enter if the value shown will do.** These are the fields that decision 0010 makes mandatory for software that ships, and the language.
-- **A closed set lists every value.** `--type` lists `app`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `ruby`, and `cpp`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
+- **A closed set lists every value.** `--type` lists `app`, `tool`, `library`, and `plugin`, and `--language` lists `c`, `cpp`, and `ruby`. `later` marks a kind this command does not create yet. `--license` lists the usual SPDX identifiers and still accepts another expression. `--vcs` lists `git` and `none`.
 - **The question is the name, not the flag.** The confirmation is the values. The finished run prints the command that would make the same project without questions.
 - **Nothing is written until the user says Accept.** `Revise` asks again by the field's name. `y`, `yes`, `n`, `no`, and `edit` still work.
 - **Defaults come from what the user already has:**
@@ -317,7 +318,7 @@ and run `git init`.
 | --- | --- | --- | --- |
 | `--name <text>` | The display name, from which the others are derived | `My Game` or `My Tool`, or the name of `--directory` when it's given | Yes |
 | `--type <app\|tool>` | The kind of project (`library` and `plugin` later) | `app`; `tool` with `--language ruby` | Yes |
-| `--language <c\|ruby>` | What it is written in: `ruby` is for a tool (`cpp` later) | `c` | Yes |
+| `--language <c\|cpp\|ruby>` | What it is written in: `ruby` is for a tool | `c` | Yes |
 | `--version <semver>` | Starting version, `MAJOR.MINOR.PATCH` | `0.1.0` | Yes |
 | `--description <text>` | One-line description | `A game made with badger.` or `A command-line tool made with badger.` | Yes |
 | `--publisher <text>` | Person or organization that publishes it | git `user.name`, else `Unknown Publisher` | Yes |
@@ -398,7 +399,8 @@ Windows device names. Unlike Go, it never needs a `/vN` suffix (decision
 
 **In C**, the layout is decision [0056](decisions/0056-projects-in-c.md)'s, which
 [a project in C](projects.md) describes: `src/`, `data/`, and a `CMakeLists.txt` of a few
-lines. The files are the ones under `src/project/templates`, built into badger.
+lines. **In C++** it is the same with `.cpp` files (decision
+[0057](decisions/0057-projects-in-cpp.md)). The files are the ones under `src/project/templates`, built into badger.
 
 **In Ruby**, the layout is decision [0011](decisions/0011-tool-project-layout.md)'s, as
 decision [0027](decisions/0027-scaffold-console-and-private-cli.md) places

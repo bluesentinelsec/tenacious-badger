@@ -47,6 +47,7 @@ typedef struct tb_build_project
     char *module;
     char *icon; /* Relative to the project, or NULL. */
     char *type; /* "app" or "tool". */
+    bool cpp;   /* It is in C++, whose compiler it needs beside C's. */
     char *homepage;
     char *macos_bundle_id;
     char *macos_category;
@@ -64,7 +65,7 @@ typedef struct tb_build_session
     const tb_build_options *options;
     const tb_script_console *console;
     bool color_error;
-    bool native; /* The project is in C (build_native.c), not a tool in Ruby. */
+    bool native; /* The project is compiled (build_native.c), not a tool in Ruby. */
     bool zip;    /* The archive is a .zip, as the host has them or the layout asks. */
     const char *target;
     const char *configuration; /* "Release" or "Debug". */

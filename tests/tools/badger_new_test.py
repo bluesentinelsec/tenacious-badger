@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     expect(out == 'Created app `Sub-Tool` in sub_tool\n', 'named from its directory', out)
     expect(not (root / 'sub_tool' / '.git').exists(), '--vcs none makes no repository')
 
-# In C: an app unless it says otherwise, a tool, and what is not made yet.
+# In C and in C++: an app unless it says otherwise, a tool, and what is not made yet.
 with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     root = Path(temporary)
     common = ['project.json', 'CMakeLists.txt', 'README.md', '.gitignore', '.gitattributes',
@@ -145,11 +145,19 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
               'src/player/player_test.c']
     greeting = ['src/greeting/greeting.c', 'src/greeting/greeting.h',
                 'src/greeting/greeting_test.c']
+
+    def in_cpp(files):
+        return [file.replace('.c', '.cpp') if file.endswith('.c') else file for file in files]
+
     for name, kind, options, files in [
             ('Star-Road', 'app', [], common + game + player),
             ('Bare-Road', 'app', ['--no-scaffold'], common + game),
             ('Word-Count', 'tool', ['--type', 'tool'], common + greeting),
-            ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common)]:
+            ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common),
+            ('Cpp-Road', 'app', ['--language', 'cpp'], in_cpp(common + game + player)),
+            ('Cpp-Count', 'tool', ['--language', 'c++', '--type', 'tool'],
+             in_cpp(common + greeting))]:
+        language = 'cpp' if '--language' in options else 'c'
         status, out, err = run(root, 'new', '--name', name, '--vcs', 'none', '--yes', *options)
         expect(status == 0 and out == f'Created {kind} `{name}` in ./{name}\n' and err == '',
                f'{name}: status {status}', out + err)
@@ -157,12 +165,13 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
                       for path in (root / name).rglob('*') if path.is_file())
         expect(made == sorted(files), f'the files of {name}', made)
         manifest = json.loads((root / name / 'project.json').read_text(encoding='utf-8'))
-        expect(manifest['type'] == kind and manifest['language'] == 'c', name, manifest)
+        expect(manifest['type'] == kind and manifest['language'] == language, name,
+               manifest)
         # This badger is not installed, so it has no engine to build them with.
         for command in ['run', 'test', 'build']:
             status, out, err = run(root / name, command)
             expect(status == 1 and 'this badger is not installed' in err, f'{command} in {name}', out + err)
-    for options in [['--language', 'cpp'], ['--type', 'library'], ['--type', 'plugin'],
+    for options in [['--type', 'library'], ['--type', 'plugin'],
                     ['--type', 'app', '--language', 'ruby']]:
         status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)
         expect(status == 2 and 'not implemented yet' in err, f'{options}: {status}', out + err)

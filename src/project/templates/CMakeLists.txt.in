@@ -2,7 +2,7 @@
 # Its name and version are project.json's. The files under src/ and data/ are found,
 # so there is no list of them to keep.
 cmake_minimum_required(VERSION 3.25)
-project(@BINARY@ LANGUAGES C)
+project(@BINARY@ LANGUAGES @LANGUAGES@)
 enable_testing()
 find_package(TenaciousBadger REQUIRED CONFIG)
 badger_project()

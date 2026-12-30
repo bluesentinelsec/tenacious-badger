@@ -1864,6 +1864,11 @@ The engine's sources are C++ too, to GCC, Clang and clang-cl, and CI holds them 
 target, `tb_cpp`. The engine stays C17 and is built as C
 ([C that is also C++](conventions.md#c-that-is-also-c)).
 
+`badger new --language cpp` makes a game or a tool in C++20, which `badger build`, `run`, `test`
+and `package` serve as they do one in C ([in C++](projects.md#in-c)). C and C++ files mix in one
+project. `badger_project()` finds `.cpp` files too, and refuses one in a project that has not
+enabled C++, which CMake would have left out without a word.
+
 `badger/gui.h` could not be included beside `badger/table.h` or `badger/progress.h`, which
 defined the same names. The GUI's have changed. What breaks, and what to write instead:
 

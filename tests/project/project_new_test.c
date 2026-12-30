@@ -366,12 +366,8 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
                    "\"plugin\" is not implemented yet. Use app or tool.");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
                    "\"game\" is not a type of project. Use app or tool.");
-    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "cpp",
-                   "\"cpp\" is not implemented yet. Use c, or ruby for a tool.");
-    expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "c++",
-                   "\"c++\" is not implemented yet. Use c, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "rust",
-                   "\"rust\" is not a language of badger's. Use c, or ruby for a tool.");
+                   "\"rust\" is not a language of badger's. Use c or cpp, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_BINARY, "my tool",
                    "\"my tool\" can't be a program's name: it may hold only letters, digits and "
                    "hyphens.");
@@ -425,13 +421,13 @@ TB_TEST(project_new, a_type_and_a_language_go_together)
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_TYPE), ==, "tool");
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Tool");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "app",
-                   "An app in Ruby is not implemented yet. Use tool, or --language c.");
+                   "An app in Ruby is not implemented yet. Use tool, or --language c or cpp.");
     tb_project_plan_destroy(plan);
 
     plan = make_plan("/work", registry);
     set(plan, TB_PROJECT_FIELD_TYPE, "app");
     expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby",
-                   "An app in Ruby is not implemented yet. Use c, or --type tool.");
+                   "An app in Ruby is not implemented yet. Use c or cpp, or --type tool.");
     set(plan, TB_PROJECT_FIELD_TYPE, "tool");
     TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_LANGUAGE), ==, "c");
     set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
@@ -443,10 +439,10 @@ TB_TEST(project_new, a_type_and_a_language_go_together)
  * Writing.
  * ------------------------------------------------------------------------- */
 
-/* Writes a project in C of a type, with the examples and without, and checks
+/* Writes a project of a type in a language, with the examples and without, and checks
  * its files, its manifest, and that no word of a template is left in them. */
-static void expect_c_project(const char *type, bool examples, size_t file_count,
-                             size_t feature_count)
+static void expect_project(const char *type, const char *language, bool examples, size_t file_count,
+                           size_t feature_count)
 {
     char workspace[TEST_PATH_CAPACITY] = {0};
     char directory[TEST_PATH_CAPACITY] = {0};
@@ -457,10 +453,11 @@ static void expect_c_project(const char *type, bool examples, size_t file_count,
     tb_data_registry *const data = tb_data_registry_create(NULL);
     tb_project *project = NULL;
 
-    TB_TEST_CONTEXT("%s, %s the examples", type, examples ? "with" : "without");
+    TB_TEST_CONTEXT("%s in %s, %s the examples", type, language, examples ? "with" : "without");
     make_workspace(workspace, sizeof(workspace));
     tb_project_plan *const plan = make_plan(workspace, registry);
     set(plan, TB_PROJECT_FIELD_TYPE, type);
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, language);
     set(plan, TB_PROJECT_FIELD_NAME, "Star Road");
     tb_project_plan_set_examples(plan, examples);
     TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, file_count);
@@ -479,7 +476,7 @@ static void expect_c_project(const char *type, bool examples, size_t file_count,
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(data), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_project_load(data, directory, NULL, &project, NULL), ==, TB_PROJECT_OK);
     TB_TEST_EXPECT_STRING(tb_project_type(project), ==, type);
-    TB_TEST_EXPECT_STRING(tb_project_language(project), ==, "c");
+    TB_TEST_EXPECT_STRING(tb_project_language(project), ==, language);
     TB_TEST_EXPECT_UINT(tb_project_feature_count(project), ==, feature_count);
     tb_project_destroy(project);
     tb_data_registry_destroy(data);
@@ -490,10 +487,40 @@ static void expect_c_project(const char *type, bool examples, size_t file_count,
 
 TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
 {
-    expect_c_project("app", true, 12, 0);
-    expect_c_project("app", false, 8, 0);
-    expect_c_project("tool", true, 9, 1);
-    expect_c_project("tool", false, 6, 1);
+    expect_project("app", "c", true, 12, 0);
+    expect_project("app", "c", false, 8, 0);
+    expect_project("tool", "c", true, 9, 1);
+    expect_project("tool", "c", false, 6, 1);
+}
+
+TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
+{
+    expect_project("app", "cpp", true, 12, 0);
+    expect_project("app", "cpp", false, 8, 0);
+    expect_project("tool", "cpp", true, 9, 1);
+    expect_project("tool", "cpp", false, 6, 1);
+}
+
+TB_TEST(project_new, a_project_in_cpp_says_so_in_its_files)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    /* It is called c++ too, and a manifest has the one name for it. */
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "c++");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_LANGUAGE), ==, "cpp");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_TYPE), ==, "app");
+    const char *text = tb_project_plan_file_text(plan, "CMakeLists.txt");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, " LANGUAGES C CXX)\n") != TB_STR_NOT_FOUND);
+    text = tb_project_plan_file_text(plan, "README.md");
+    TB_TEST_REQUIRE(text != NULL);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "a C++ compiler") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "`src/main.cpp`") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT(tb_project_plan_file_text(plan, "src/main.c") == NULL);
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
 }
 
 TB_TEST(project_new, the_files_of_c_hold_the_projects_values)

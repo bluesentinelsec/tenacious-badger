@@ -15,18 +15,20 @@ needs:
 
 Nothing is listed: a file added under src/ or data/ is found by the next build.
 
-  src/            Every .c file, in any directories. A header is included by its
-                  path from src/: "player/player.h".
-  src/main.c      The entry point, which tests are built without.
-  src/**/*_test.c Tests, in cases of TB_TEST() (badger/test.h). Each is a test of
-                  CTest's, and none is in the program.
+  src/            Every .c and .cpp file, in any directories. A header is included
+                  by its path from src/: "player/player.h".
+  src/main.c      The entry point, or main.cpp, which tests are built without.
+  src/**/*_test.c Tests, or *_test.cpp, in cases of TB_TEST() (badger/test.h). Each
+                  is a test of CTest's, and none is in the program.
   data/           What the program reads. It is packed into the program, under
                   the names it has in the project: "data/player.png".
+
+A project with .cpp files says `LANGUAGES C CXX`: what is generated for it is in C.
 
 It makes these targets, which a CMakeLists.txt may add to after the call:
 
   program         The program, named by the manifest's `binary`.
-  program_code    The code that the program and its tests share: all but main.c.
+  program_code    The code that the program and its tests share: all but main.
   program_tests   The tests, where there are any.
 
 `cmake --install` installs the program at the top of its prefix. What else the
@@ -72,16 +74,28 @@ function(badger_project)
     endif()
 
     set(root "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${root}/*.c")
-    file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${root}/*.h")
+    file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${root}/*.c" "${root}/*.cpp")
+    file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${root}/*.h" "${root}/*.hpp")
+    badger_project_check_languages("${sources}")
     set(tests "${sources}")
-    list(FILTER tests INCLUDE REGEX "_test\\.c$")
-    list(FILTER sources EXCLUDE REGEX "_test\\.c$")
-    if(NOT "${root}/main.c" IN_LIST sources)
-        message(FATAL_ERROR "badger_project: ${root} has no main.c, where the program starts")
+    list(FILTER tests INCLUDE REGEX "_test\\.(c|cpp)$")
+    list(FILTER sources EXCLUDE REGEX "_test\\.(c|cpp)$")
+    set(main "")
+    foreach(file IN ITEMS "${root}/main.c" "${root}/main.cpp")
+        if(file IN_LIST sources)
+            list(APPEND main "${file}")
+        endif()
+    endforeach()
+    list(LENGTH main count)
+    if(count EQUAL 0)
+        message(FATAL_ERROR
+            "badger_project: ${root} has no main.c or main.cpp, where the program starts")
+    elseif(count EQUAL 2)
+        message(FATAL_ERROR
+            "badger_project: ${root} has both main.c and main.cpp: a program starts in one")
     endif()
-    list(REMOVE_ITEM sources "${root}/main.c")
-    source_group(TREE "${root}" FILES "${root}/main.c" ${sources} ${headers} ${tests})
+    list(REMOVE_ITEM sources "${main}")
+    source_group(TREE "${root}" FILES "${main}" ${sources} ${headers} ${tests})
 
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
     configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.h.in"
@@ -93,7 +107,7 @@ function(badger_project)
         set(files "data=${CMAKE_CURRENT_SOURCE_DIR}/data")
     endif()
 
-    add_executable(program "${root}/main.c" ${headers})
+    add_executable(program "${main}" ${headers})
     set(targets program)
     set(code "")
     if(sources)
@@ -147,6 +161,22 @@ function(badger_project)
     endif()
 endfunction()
 
+# Whether the project enabled the language of each source: CMake leaves a file of
+# another out of the build without a word.
+function(badger_project_check_languages sources)
+    get_property(languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+    if(NOT C IN_LIST languages)
+        message(FATAL_ERROR "badger_project: C is needed, whatever a project is written in: "
+            "write LANGUAGES C, or LANGUAGES C CXX, in the call of project()")
+    endif()
+    list(FILTER sources INCLUDE REGEX "\\.cpp$")
+    if(sources AND NOT CXX IN_LIST languages)
+        list(GET sources 0 first)
+        message(FATAL_ERROR "badger_project: ${first} is C++, which the project does not build: "
+            "write LANGUAGES C CXX in the call of project()")
+    endif()
+endfunction()
+
 # The oldest macOS a program runs on, unless whoever configures it said: the later
 # of the manifest's and the engine's, which it is linked to.
 function(badger_project_macos_target manifest)
@@ -168,7 +198,7 @@ function(badger_project_link_settings target)
         target_link_options(${target} PRIVATE -Wl,-dead_strip "$<$<CONFIG:Release>:-Wl,-x,-S>")
     elseif(NOT MSVC)
         target_link_options(${target} PRIVATE -static-libgcc -Wl,--gc-sections
-            "$<$<CONFIG:Release>:-s>")
+            "$<$<LINK_LANGUAGE:CXX>:-static-libstdc++>" "$<$<CONFIG:Release>:-s>")
     endif()
 endfunction()
 
@@ -228,13 +258,15 @@ function(badger_project_resources target manifest generated)
     target_sources(${target} PRIVATE "${generated}/program.rc" "${generated}/program.ico")
 endfunction()
 
-# How a project's own code is compiled: C17 with strong warnings, on the C
+# How a project's own code is compiled: C17 or C++20 with strong warnings, on the C
 # runtime that the library is built with.
 function(badger_project_compile_settings target)
     set_target_properties(${target} PROPERTIES
-        C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+        C_STANDARD 17 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+        CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     if(NOT MSVC)
-        target_compile_options(${target} PRIVATE -Wall -Wextra)
+        # In C++, -Wextra holds that a structure must name every member or none.
+        target_compile_options(${target} PRIVATE -Wall "$<$<COMPILE_LANGUAGE:C>:-Wextra>")
         return()
     endif()
     target_compile_options(${target} PRIVATE /W4 /utf-8)

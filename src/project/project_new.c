@@ -23,9 +23,8 @@
 #define TB_PROJECT_DEFAULT_LICENSE "MIT"
 #define TB_PROJECT_UNKNOWN_HANDLE "unknown"
 
-/* The types and languages that a project may have and badger makes none of yet. */
+/* The types that a project may have and badger makes none of yet. */
 static const char *const tb_project_types_to_come[] = {"library", "plugin"};
-static const char *const tb_project_languages_to_come[] = {"cpp", "c++"};
 
 static const struct
 {
@@ -776,7 +775,8 @@ static bool tb_project_check_type(const tb_project_plan *plan, const char *value
     if (tb_project_kind_find(value, NULL) != NULL)
     {
         (void)tb_fmt_buffer(message, capacity,
-                            "An app in Ruby is not implemented yet. Use tool, or --language c.");
+                            "An app in Ruby is not implemented yet. Use tool, or --language c or "
+                            "cpp.");
     }
     else if (tb_project_among(value, tb_project_types_to_come, to_come))
     {
@@ -795,9 +795,6 @@ static bool tb_project_check_type(const tb_project_plan *plan, const char *value
 static bool tb_project_check_language(const tb_project_plan *plan, const char *value, char *message,
                                       size_t capacity)
 {
-    const size_t to_come =
-        sizeof(tb_project_languages_to_come) / sizeof(tb_project_languages_to_come[0]);
-
     if (tb_project_kind_find(plan->given[TB_PROJECT_FIELD_TYPE], value) != NULL)
     {
         return true;
@@ -805,18 +802,13 @@ static bool tb_project_check_language(const tb_project_plan *plan, const char *v
     if (tb_project_kind_find(NULL, value) != NULL)
     {
         (void)tb_fmt_buffer(message, capacity,
-                            "An app in Ruby is not implemented yet. Use c, or --type tool.");
-    }
-    else if (tb_project_among(value, tb_project_languages_to_come, to_come))
-    {
-        (void)tb_fmt_buffer(message, capacity,
-                            "\"%s\" is not implemented yet. Use c, or ruby for a tool.", value);
+                            "An app in Ruby is not implemented yet. Use c or cpp, or --type tool.");
     }
     else
     {
-        (void)tb_fmt_buffer(message, capacity,
-                            "\"%s\" is not a language of badger's. Use c, or ruby for a tool.",
-                            value);
+        (void)tb_fmt_buffer(
+            message, capacity,
+            "\"%s\" is not a language of badger's. Use c or cpp, or ruby for a tool.", value);
     }
     return false;
 }
@@ -883,7 +875,7 @@ static bool tb_project_check_ci(tb_project_plan *plan, const char *value, char *
                             "\"%s\" is not a CI service badger knows. Use github.", value);
         return false;
     }
-    if (!tb_str_equal(tb_project_plan_kind(plan)->language, "c"))
+    if (tb_str_equal(tb_project_plan_kind(plan)->language, "ruby"))
     {
         (void)tb_fmt_buffer(message, capacity,
                             "A workflow for a project in Ruby is not implemented yet.");
@@ -956,6 +948,10 @@ bool tb_project_plan_set(tb_project_plan *plan, tb_project_field field, const ch
     TB_ASSERT(plan != NULL && field < TB_PROJECT_FIELD_COUNT && value != NULL);
     TB_ASSERT(message != NULL && capacity > 0);
     message[0] = '\0';
+    if (field == TB_PROJECT_FIELD_LANGUAGE && tb_str_equal(value, "c++"))
+    {
+        value = "cpp"; /* What a manifest calls it. */
+    }
     if (!tb_project_check_value(plan, field, value, message, capacity))
     {
         return false;

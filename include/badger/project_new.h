@@ -34,8 +34,9 @@
  * publisher's name made a handle.
  *
  * **What is made**: an app, which is a game until it is made something else,
- * and a command-line tool, both in C; and a command-line tool in Ruby. A
- * library, a plugin, and anything in C++ are refused as not implemented yet.
+ * and a command-line tool, both in C or in C++; and a command-line tool in
+ * Ruby. An app in Ruby, a library and a plugin are refused as not implemented
+ * yet.
  *
  * **What is written** for every project:
  * - `project.json`, the manifest, written in full by the data model
@@ -54,6 +55,9 @@
  * - unless the examples are left out (`--no-scaffold`), a directory of code with
  *   its test beside it, `src/player/` or `src/greeting/`, and for an app a
  *   picture it draws, `data/player.png`.
+ *
+ * **In C++** (decision 0057), the same, with `.cpp` for `.c`, for a C++ compiler
+ * beside the C one.
  *
  * **In Ruby** (decision 0011):
  * - `main.rb`, the one entry point: `def main(args)`, which only hands the
@@ -116,10 +120,11 @@
 /** @brief A value of a new project. The first seven are asked for when not given. */
 typedef enum tb_project_field
 {
-    TB_PROJECT_FIELD_NAME,        /**< The display name, free text. */
-    TB_PROJECT_FIELD_TYPE,        /**< The type: `app` or `tool`. */
-    TB_PROJECT_FIELD_LANGUAGE,    /**< What it is written in: `c`, or `ruby` for a tool. */
-    TB_PROJECT_FIELD_VERSION,     /**< The starting version, a semantic version. */
+    TB_PROJECT_FIELD_NAME,     /**< The display name, free text. */
+    TB_PROJECT_FIELD_TYPE,     /**< The type: `app` or `tool`. */
+    TB_PROJECT_FIELD_LANGUAGE, /**< What it is written in: `c`, `cpp` or `c++`, which is `cpp`; or
+                                  `ruby` for a tool. */
+    TB_PROJECT_FIELD_VERSION,  /**< The starting version, a semantic version. */
     TB_PROJECT_FIELD_DESCRIPTION, /**< One line about it. */
     TB_PROJECT_FIELD_PUBLISHER,   /**< Who publishes it. */
     TB_PROJECT_FIELD_LICENSE,     /**< An SPDX license, or `proprietary`. */

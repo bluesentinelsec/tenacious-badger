@@ -1,14 +1,15 @@
-# A project in C
+# A project in C or C++
 
 `badger new` makes a game or a command-line tool in C that builds, runs and
 passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
 It needs CMake, a C compiler and an installed badger, and none of badger's
-source.
+source. With `--language cpp` it is [in C++](#in-c), and all else here is the same.
 
 ```text
 badger new                                          # a game, asking for what it needs
 badger new --name "Star Road" --yes                 # the same, asking nothing
 badger new --name "Word Count" --type tool --yes    # a command-line tool
+badger new --name "Star Road" --language cpp        # a game in C++
 
 badger run                                          # build it and run it
 badger test                                         # build it and run its tests
@@ -54,6 +55,22 @@ A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
   | --- | --- |
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
   | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
+
+## In C++
+
+`badger new --language cpp` writes the same project in C++20 (decision
+[0057](decisions/0057-projects-in-cpp.md)): `main.cpp`, `game.cpp`, and `*_test.cpp` for its
+tests. It needs a C++ compiler beside the C one, `$CXX` or `c++` where that is not Visual Studio.
+
+- **The engine's API is the C one**, and its headers are included as they are
+  ([from C++](consuming.md#from-c)).
+- **C and C++ mix.** Either project may hold `.c` and `.cpp` files. One in C first says
+  `LANGUAGES C CXX` in the `project()` of its `CMakeLists.txt`, and the build says so when it
+  meets C++ before that.
+- **No exception may leave a function that badger calls**, such as a tick or a draw: the engine is
+  C, and has nothing to catch it with.
+- **The program needs no C++ runtime installed**: it carries its own on Windows and Linux, and
+  macOS has one.
 
 ## Its name, version and icon
 
@@ -175,7 +192,7 @@ add after the call:
 | Target | Is |
 | --- | --- |
 | `program` | The program, named by the manifest's `binary` |
-| `program_code` | What the program and its tests share: all but `main.c` |
+| `program_code` | What the program and its tests share: all but `main.c` or `main.cpp` |
 | `program_tests` | The tests, where there are any |
 
 `badger_project(LIBRARIES some_library)` links a library to all three.
@@ -186,7 +203,7 @@ does not do, a project writes CMake of its own over the same library
 
 The program is linked with `badger_static`, so it needs no library of badger's beside it.
 An app carries the engine's shaders, and on a Windows laptop with two GPUs asks for the faster
-one. Code is compiled as C17 with strong warnings.
+one. Code is compiled as C17 or C++20 with strong warnings.
 
 ## A finished one
 
@@ -196,5 +213,5 @@ the program. CI tests it, packages it and plays it on every platform.
 
 ## Not implemented yet
 
-`--language cpp`, an app in Ruby, `--type library` and `--type plugin` are refused, each by
+An app in Ruby, `--type library` and `--type plugin` are refused, each by
 its name. A package is not notarized for macOS, and has no installer (#938).
