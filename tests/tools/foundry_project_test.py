@@ -102,7 +102,9 @@ def colors_of(picture):
 
 
 SOURCE = package()
-with tempfile.TemporaryDirectory(prefix='tb-program-') as temporary, ExitStack() as undo:
+# Windows may hold a program open for a moment after it has ended.
+with (tempfile.TemporaryDirectory(prefix='tb-program-', ignore_cleanup_errors=True) as temporary,
+      ExitStack() as undo):
     root = Path(temporary).resolve()
     alone = root / 'alone'
     home = root / 'home'
