@@ -106,7 +106,7 @@ if windows:
                '"$($s.SignerCertificate.Subject)|$($s.Status)"')
     shown = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', command],
                            env={**{key: value for key, value in environment.items()
-                                   if key != 'PSModulePath'},
+                                   if key.upper() != 'PSMODULEPATH'},
                                 'TB_PROGRAM': str(folder / 'Star-Road.exe')},
                            capture_output=True, text=True, timeout=120).stdout.strip()
     expect(shown.startswith('CN=someone|') and not shown.endswith(('NotSigned', 'HashMismatch')),
