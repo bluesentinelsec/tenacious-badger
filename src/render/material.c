@@ -3,6 +3,7 @@
  * the pipeline that draws a mesh into the G-buffer with a material's
  * textures, reached by their bindless indices. */
 #include "renderer_internal.h"
+#include "srgb.h"
 
 #include "badger/assert.h"
 #include "badger/fatal.h"
@@ -165,7 +166,7 @@ void tb_texture_shrink_rows(const tb_texture_level *from, tb_texture_content con
     for (unsigned level = 0; level < 256u && content == TB_TEXTURE_COLOR; level++)
     {
         const float v = (float)level / 255.0f;
-        linear[level] = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+        linear[level] = tb_srgb_decode(v);
     }
     for (uint32_t y = first; y < first + count; y++)
     {
@@ -206,7 +207,7 @@ void tb_texture_shrink_rows(const tb_texture_level *from, tb_texture_content con
                 float v = fminf(1.0f, fmaxf(0.0f, value[c]));
                 if (c < 3 && content == TB_TEXTURE_COLOR)
                 {
-                    v = v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1.0f / 2.4f) - 0.055f;
+                    v = tb_srgb_encode(v);
                 }
                 next[y * next_pitch + x * 4u + c] = (uint8_t)lroundf(v * 255.0f);
             }

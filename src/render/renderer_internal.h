@@ -35,6 +35,8 @@ struct tb_shader_library;
 
 /* Frames the CPU prepares while the GPU draws the ones before. */
 #define TB_RENDERER_FRAMES 2u
+/* Bytes each frame in flight may write for its draws' constants and lines. */
+#define TB_RENDERER_UPLOAD_BYTES ((uint64_t)16 * 1024 * 1024)
 /* The jitter's positions before they repeat, as Unreal's default. */
 #define TB_TEMPORAL_SAMPLES 8u
 #define TB_RENDERER_COLOR_FORMAT TB_RHI_FORMAT_B8G8R8A8_UNORM
@@ -52,11 +54,11 @@ struct tb_shader_library;
 #define TB_RENDERER_NORMAL_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_SURFACE_FORMAT TB_RHI_FORMAT_R8G8B8A8_UNORM
 #define TB_RENDERER_EMISSIVE_FORMAT TB_RHI_FORMAT_R11G11B10_FLOAT
-/* How far each pixel moved since the last frame, in the scene's texture
- * coordinates; TB_RENDERER_NO_MOTION where no mesh was drawn. */
 #define TB_RENDERER_BEHIND_FORMAT TB_RHI_FORMAT_R32_FLOAT /* depth, copied to be read */
 #define TB_RENDERER_SEEN_THROUGH_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT
 #define TB_RENDERER_GUIDE_FORMAT TB_RHI_FORMAT_R16G16B16A16_FLOAT /* what decals are told */
+/* How far each pixel moved since the last frame, in the scene's texture
+ * coordinates; TB_RENDERER_NO_MOTION where no mesh was drawn. */
 #define TB_RENDERER_MOTION_FORMAT TB_RHI_FORMAT_R16G16_FLOAT
 #define TB_RENDERER_NO_MOTION 4.0f
 #define TB_RENDERER_GBUFFER_TARGETS 5u
@@ -1857,6 +1859,15 @@ tb_rhi_format tb_renderer_output_format(const tb_renderer *renderer);
 tb_rhi_result tb_renderer_output_pipelines(tb_renderer *renderer, tb_rhi_format format,
                                            tb_output_pipelines *pipelines, tb_rhi_error *error);
 void tb_renderer_output_pipelines_destroy(tb_renderer *renderer, tb_output_pipelines *pipelines);
+
+/* The pipelines every frame draws with. */
+tb_rhi_result tb_renderer_pipelines(tb_renderer *renderer, tb_rhi_error *error);
+
+/* The window's swap chain, at its size now. */
+tb_rhi_result tb_renderer_open_chain(tb_renderer *renderer, tb_rhi_error *error);
+
+/* `result`, with why written to `error`, which may be NULL. */
+tb_rhi_result tb_renderer_fail(tb_rhi_error *error, tb_rhi_result result, const char *format, ...);
 
 /* Each of them, made by the source that draws with it. */
 tb_rhi_result tb_renderer_tonemap_pipeline(tb_renderer *renderer, tb_rhi_format format,
