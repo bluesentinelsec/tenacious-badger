@@ -44,6 +44,21 @@ static void tb_build_say_manifest(const tb_build_session *session,
     }
 }
 
+/* A file the manifest names, by its path from the project's directory, which is
+ * what /Game stands for; NULL for none. */
+static char *tb_build_manifest_file(tb_data_node *root, const char *path)
+{
+    static const char game[] = "/Game/";
+    char *const named = tb_build_manifest_string(root, path);
+    if (named == NULL || !tb_str_starts_with(named, game))
+    {
+        return named;
+    }
+    char *const file = tb_str_dup(NULL, named + sizeof(game) - 1);
+    tb_str_free(NULL, named);
+    return file;
+}
+
 /* Checks that this build is for a project of a type in a language; false, said. */
 static bool tb_build_check_kind(const tb_build_session *session, const char *type,
                                 const char *language)
@@ -89,7 +104,7 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
     project->license = tb_build_manifest_string(root, "license");
     project->id = tb_build_manifest_string(root, "id");
     project->module = tb_build_manifest_string(root, "module");
-    project->icon = tb_build_manifest_string(root, "icon");
+    project->icon = tb_build_manifest_file(root, "icon");
     for (size_t index = 0; index < tb_project_feature_count(loaded); index++)
     {
         tb_build_strings_push(&project->features, tb_project_feature(loaded, index));

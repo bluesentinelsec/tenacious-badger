@@ -1825,3 +1825,9 @@ the path of the program it built, `run` builds before it runs, and `test` builds
 
 The desktop export carries the compiled engine, in `Engine/`, so a project in C needs a C
 compiler and CMake and nothing else to be built.
+
+A project in C carries its icon, name, version, publisher and copyright in its program on
+Windows, from its manifest, with every build. On macOS its program runs on the oldest system
+that the engine does, or the manifest's `minimum_os` where that is later, and a Release build
+is stripped. `tb_icon_write()`, in `badger/icon.h`, writes a picture as an `.ico` or an
+`.icns`, and the SDK has the tool `badger-icon`, which does so from a build.

@@ -454,6 +454,27 @@ picture in each form, pins the pixels of noise by their checksum, changes each
 field a header has, and decodes every cut of two files and thousands of
 damaged copies.
 
+## Icons
+
+`tb_icon_write()` (`badger/icon.h`) writes one square picture as a program's icon: an
+`.ico` for Windows, or an `.icns` for macOS, each with the picture at the sizes its
+system shows. A smaller size is averaged from the picture, and a larger one repeats its
+pixels, so that pixel art stays sharp. A picture of 1024 by 1024 pixels is enough for
+every size.
+
+```c
+tb_bitmap *picture = NULL;
+tb_stream file = {0};
+if (tb_bitmap_load(vfs, "icon.png", NULL, NULL, &picture, NULL) == TB_BITMAP_OK &&
+    tb_stream_open_file(path, TB_FILE_WRITE | TB_FILE_CREATE, NULL, &file) == TB_FS_OK)
+{
+    result = tb_icon_write(picture, TB_ICON_ICO, &file);
+}
+```
+
+`badger-icon PICTURE ICON` does it from a build, and `badger_project()` runs it for the
+icon a [project](projects.md#its-name-version-and-icon) names.
+
 ## Sprites that play
 
 A sprite sheet, its image, an animation playing and its frame drawn, on

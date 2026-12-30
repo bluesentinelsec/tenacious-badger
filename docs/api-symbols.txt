@@ -1212,6 +1212,7 @@ tb_host_main
 tb_host_play
 tb_host_run
 tb_host_settings_add
+tb_icon_write
 tb_iconview
 tb_iconview_activate
 tb_iconview_active

@@ -29,6 +29,10 @@ It makes these targets, which a CMakeLists.txt may add to after the call:
   program_code    The code that the program and its tests share: all but main.c.
   program_tests   The tests, where there are any.
 
+On Windows the program carries the manifest's icon, name, version, publisher and
+copyright, as Explorer shows them. A Release build is stripped, and on macOS the
+program runs on the oldest macOS that both the manifest and the engine name.
+
 LIBRARIES are linked to all three. The code includes "badger_project.h", which
 is written from the manifest: the project's name, version and the like, and the
 archive of its data. An app, which draws, carries the engine's shaders too.
@@ -55,6 +59,9 @@ function(badger_project)
         set(PROJECT_JSON_${key} "${value}")
     endforeach()
 
+    if(APPLE)
+        badger_project_macos_target("${manifest}")
+    endif()
     get_property(several GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
     if(NOT several AND NOT CMAKE_BUILD_TYPE)
         set(CMAKE_BUILD_TYPE Debug CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
@@ -109,6 +116,10 @@ function(badger_project)
     # The same place with every generator: bin/Debug/<binary>.
     set_target_properties(program PROPERTIES OUTPUT_NAME "${project_binary}"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
+    badger_project_link_settings(program)
+    if(WIN32)
+        badger_project_resources(program "${manifest}" "${generated}")
+    endif()
     set(shaders "")
     if(project_type STREQUAL "app")
         set(shaders SHADERS)
@@ -123,6 +134,77 @@ function(badger_project)
     if(tests)
         badger_target_files(program_tests NAME project_files EMPTY FILES ${files})
     endif()
+endfunction()
+
+# The oldest macOS a program runs on, unless whoever configures it said: the later
+# of the manifest's and the engine's, which it is linked to.
+function(badger_project_macos_target manifest)
+    if(CMAKE_OSX_DEPLOYMENT_TARGET)
+        return()
+    endif()
+    get_property(target GLOBAL PROPERTY BADGER_MACOS_DEPLOYMENT_TARGET)
+    string(JSON asked ERROR_VARIABLE problem GET "${manifest}" platforms macos minimum_os)
+    if(NOT problem AND asked VERSION_GREATER "${target}")
+        set(target "${asked}")
+    endif()
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "${target}" CACHE STRING "Oldest macOS it runs on" FORCE)
+endfunction()
+
+# How a program is linked: without what nothing calls or names in a Release
+# build, and on Linux needing no library of the compiler's own.
+function(badger_project_link_settings target)
+    if(APPLE)
+        target_link_options(${target} PRIVATE -Wl,-dead_strip "$<$<CONFIG:Release>:-Wl,-x,-S>")
+    elseif(NOT MSVC)
+        target_link_options(${target} PRIVATE -static-libgcc -Wl,--gc-sections
+            "$<$<CONFIG:Release>:-s>")
+    endif()
+endfunction()
+
+# What Explorer shows of a program: its icon, name, version, publisher and
+# copyright, from the manifest. With no icon of its own it has badger's.
+function(badger_project_resources target manifest generated)
+    foreach(key IN ITEMS name binary project_version publisher copyright icon)
+        string(JSON value ERROR_VARIABLE problem GET "${manifest}" ${key})
+        if(problem)
+            set(value "")
+        endif()
+        set(${key} "${value}")
+        # In a resource script a quote is doubled, and a backslash escapes.
+        string(REPLACE "\\" "\\\\" value "${value}")
+        string(REPLACE "\"" "\"\"" value "${value}")
+        set(PROJECT_RC_${key} "${value}")
+    endforeach()
+    if(NOT project_version MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+        message(FATAL_ERROR
+            "badger_project: \"project_version\" is not MAJOR.MINOR.PATCH: ${project_version}")
+    endif()
+    set(PROJECT_RC_numbers "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3}")
+
+    set(picture "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.png")
+    if(icon)
+        # /Game is the project's own directory.
+        string(REGEX REPLACE "^/Game/" "" icon "${icon}")
+        get_filename_component(picture "${icon}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(NOT EXISTS "${picture}")
+            message(FATAL_ERROR "badger_project: the manifest's icon is not there: ${picture}")
+        endif()
+    endif()
+    set(tool badger-icon)
+    if(TARGET TenaciousBadger::badger-icon)
+        set(tool TenaciousBadger::badger-icon)
+    endif()
+    add_custom_command(OUTPUT "${generated}/program.ico"
+        COMMAND ${tool} "${picture}" "${generated}/program.ico"
+        DEPENDS ${tool} "${picture}"
+        COMMENT "Making the program's icon"
+        VERBATIM)
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.rc.in"
+        "${generated}/program.rc" @ONLY)
+    set_source_files_properties("${generated}/program.rc" PROPERTIES
+        OBJECT_DEPENDS "${generated}/program.ico"
+        COMPILE_DEFINITIONS "$<$<CONFIG:Debug>:PROJECT_DEBUG>")
+    target_sources(${target} PRIVATE "${generated}/program.rc" "${generated}/program.ico")
 endfunction()
 
 # How a project's own code is compiled: C17 with strong warnings, on the C

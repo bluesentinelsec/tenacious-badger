@@ -116,12 +116,15 @@ if(PROJECT_IS_TOP_LEVEL OR TB_BUILD_TESTS)
 else()
     add_subdirectory(tests/framework EXCLUDE_FROM_ALL)
 endif()
-# badger-pack, which badger_target_files() runs. A project that builds the
-# engine in its own tree builds it only where it calls that.
+# badger-pack and badger-icon, which badger_target_files() and badger_project()
+# run. A project that builds the engine in its own tree builds them only where it
+# calls those.
 if(PROJECT_IS_TOP_LEVEL)
     add_subdirectory(tools/pack)
+    add_subdirectory(tools/icon)
 else()
     add_subdirectory(tools/pack EXCLUDE_FROM_ALL)
+    add_subdirectory(tools/icon EXCLUDE_FROM_ALL)
 endif()
 if(TB_BUILD_STUDIO)
     # The native plugins first: the studio's registry lists them.
