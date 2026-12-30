@@ -1,7 +1,7 @@
 /* Linux: the desktop's own dialog program, which shows a box as the rest of
- * the desktop looks: KDE's kdialog, or zenity, which every other desktop
- * with a portal has. SDL and Steam do the same. Each is given the message as
- * one argument, with no shell between. */
+ * the desktop looks: KDE's kdialog, or GNOME's zenity. Each is given the
+ * message as one argument, with no shell between, so that nothing in it is
+ * run. */
 #include "../shared/message_box_driver.h"
 
 #include "badger/assert.h"
