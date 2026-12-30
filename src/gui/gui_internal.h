@@ -641,7 +641,7 @@ void tb_gui_table_model_follow(tb_table_model *model, tb_widget table, tb_table_
                                bool follows);
 void tb_gui_table_model_forget(tb_table_model *model, tb_table_model *const *holder);
 void tb_gui_table_model_gone(tb_widget table);
-tb_table_model *tb_gui_table_model_of_source(const tb_table_source *source);
+tb_table_model *tb_gui_table_model_of_source(const tb_table_view_source *source);
 void tb_gui_register_notebook(tb_gui *gui);
 void tb_gui_register_panedwindow(tb_gui *gui);
 void tb_gui_register_message_box(tb_gui *gui);

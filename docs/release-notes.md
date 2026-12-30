@@ -1855,3 +1855,16 @@ has `tb_vcs_backend.commit_all`.
 
 An option of a command line may be given without its value, where `tb_cli_option.alone` says
 what it is then.
+
+The public headers are C++ as well as C17 ([from C++](consuming.md#from-c)): a program in C++
+includes them as they are, and so does a test. `badger/language.h` spells what the two languages
+write differently.
+
+`badger/gui.h` could not be included beside `badger/table.h` or `badger/progress.h`, which
+defined the same names. The GUI's have changed. What breaks, and what to write instead:
+
+| Was | Is |
+| --- | --- |
+| `tb_table()`, `tb_table_desc` and every other `tb_table_*` of the GUI's table but its models | `tb_table_view()`, `tb_table_view_desc`, `tb_table_view_*`. `tb_table_model` and its functions are as they were, and so is the container of `badger/table.h` |
+| `tb_progress_mode` of a progress bar | `tb_progress_bar_mode` |
+| `tb_script_feature.requires`, `.require_count` | `.needs`, `.need_count` |

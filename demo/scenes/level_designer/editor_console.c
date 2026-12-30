@@ -111,11 +111,11 @@ static void console_refresh(level_editor *editor)
     const tb_widget table = editor->widgets.console_table;
 
     editor->console_shown = editor->console.revision;
-    (void)tb_table_refresh(table);
-    const size_t rows = tb_table_row_count(table);
-    if (rows > 0 && tb_table_selection(table, NULL, 0) == 0)
+    (void)tb_table_view_refresh(table);
+    const size_t rows = tb_table_view_row_count(table);
+    if (rows > 0 && tb_table_view_selection(table, NULL, 0) == 0)
     {
-        (void)tb_table_see(table, tb_table_row_at(table, rows - 1u));
+        (void)tb_table_view_see(table, tb_table_view_row_at(table, rows - 1u));
     }
 }
 
@@ -444,7 +444,7 @@ static void console_on_copy(const tb_gui_event *event, void *user)
     level_editor *const editor = user;
 
     (void)event;
-    if (tb_table_copy_rows(editor->widgets.console_table) == 0)
+    if (tb_table_view_copy_rows(editor->widgets.console_table) == 0)
     {
         level_editor_say(editor, LEVEL_LOG_INFO, "Choose lines of the log to copy.");
     }
@@ -461,14 +461,15 @@ tb_widget editor_build_console(level_editor *editor, tb_widget parent)
         bar, &(tb_button_desc){.text = "Copy", .command = console_on_copy, .user = editor});
     const tb_widget clear = tb_button(
         bar, &(tb_button_desc){.text = "Clear", .command = console_on_clear, .user = editor});
-    const tb_widget table = tb_table(page, &(tb_table_desc){.source = {.user = editor,
-                                                                       .row_count = console_count,
-                                                                       .cell_text = console_cell,
-                                                                       .cell_color = console_color},
-                                                            .selectmode = TB_LISTBOX_EXTENDED,
-                                                            .height = 3,
-                                                            .width = 320.0f,
-                                                            .no_headings = true});
+    const tb_widget table =
+        tb_table_view(page, &(tb_table_view_desc){.source = {.user = editor,
+                                                             .row_count = console_count,
+                                                             .cell_text = console_cell,
+                                                             .cell_color = console_color},
+                                                  .selectmode = TB_LISTBOX_EXTENDED,
+                                                  .height = 3,
+                                                  .width = 320.0f,
+                                                  .no_headings = true});
     const tb_widget entry = tb_entry(
         page, &(tb_entry_desc){.variable = editor->console_command,
                                .placeholder =
@@ -479,16 +480,16 @@ tb_widget editor_build_console(level_editor *editor, tb_widget parent)
     editor->widgets.console_table = table;
     editor->widgets.console_entry = entry;
     editor->widgets.console_search = search;
-    (void)tb_table_add_column(
-        table,
-        &(tb_table_column_desc){.heading = "Time", .width = CONSOLE_TIME_WIDTH, .no_sort = true});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Severity",
-                                                             .width = CONSOLE_SEVERITY_WIDTH,
-                                                             .no_sort = true});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Message",
-                                                             .width = CONSOLE_MESSAGE_WIDTH,
-                                                             .no_sort = true});
-    (void)tb_table_set_filter(table, console_filter, editor);
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Time",
+                                                                       .width = CONSOLE_TIME_WIDTH,
+                                                                       .no_sort = true});
+    (void)tb_table_view_add_column(
+        table, &(tb_table_view_column_desc){
+                   .heading = "Severity", .width = CONSOLE_SEVERITY_WIDTH, .no_sort = true});
+    (void)tb_table_view_add_column(
+        table, &(tb_table_view_column_desc){
+                   .heading = "Message", .width = CONSOLE_MESSAGE_WIDTH, .no_sort = true});
+    (void)tb_table_view_set_filter(table, console_filter, editor);
     for (size_t severity = 0; severity < LEVEL_LOG_COMMAND; severity++)
     {
         const tb_widget check = tb_checkbutton(

@@ -9,6 +9,7 @@
 #define TB_ASSERT_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -81,8 +82,8 @@ TB_API void tb_assert_set_handler(tb_assert_handler *handler, void *context);
  * @par Threading Thread-safe once the handler is installed; concurrent failures
  * each reach the handler.
  */
-TB_API _Noreturn void tb_assert_fail(const char *expression, const char *message, const char *file,
-                                     int line, const char *function);
+TB_API TB_NORETURN void tb_assert_fail(const char *expression, const char *message,
+                                       const char *file, int line, const char *function);
 
 /**
  * @brief Report whether the engine library itself was built with assertions.
@@ -101,7 +102,11 @@ TB_API bool tb_assert_library_enabled(void);
  * @param condition Integer constant expression that must be non-zero.
  * @param message String literal shown by the compiler when the check fails.
  */
+#if defined(__cplusplus)
+#define TB_STATIC_ASSERT(condition, message) static_assert(condition, message)
+#else
 #define TB_STATIC_ASSERT(condition, message) _Static_assert(condition, message)
+#endif
 
 #if TB_ASSERT_ENABLED
 /**

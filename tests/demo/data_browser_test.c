@@ -199,7 +199,7 @@ TB_TEST(demo_data_browser, a_hundred_thousand_records_are_no_widget_each)
     data_browser_open(&browser, fixture.gui, RECORDS);
     gui_update(&fixture);
     gui_update(&fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, RECORDS);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, RECORDS);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).widgets, <, 40);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).commands, <, 400);
     TB_TEST_EXPECT(
@@ -235,39 +235,41 @@ TB_TEST(demo_data_browser, records_are_sorted_by_a_heading_and_filtered_by_the_s
     const tb_vec2 price_heading = {table.x + 600.0f + 40.0f, table.y + 8.0f};
     gui_click(&fixture, price_heading);
     bool descending = true;
-    TB_TEST_EXPECT_UINT(tb_table_sort_column(browser.table, &descending), ==, DATA_COLUMN_PRICE);
+    TB_TEST_EXPECT_UINT(tb_table_view_sort_column(browser.table, &descending), ==,
+                        DATA_COLUMN_PRICE);
     TB_TEST_EXPECT(!descending);
     double before = -1.0;
     for (size_t position = 0; position < 200; position++)
     {
-        const double price = browser.store.records[tb_table_row_at(browser.table, position)].price;
+        const double price =
+            browser.store.records[tb_table_view_row_at(browser.table, position)].price;
         TB_TEST_EXPECT(price >= before);
         before = price;
     }
     gui_click(&fixture, price_heading);
-    (void)tb_table_sort_column(browser.table, &descending);
+    (void)tb_table_view_sort_column(browser.table, &descending);
     TB_TEST_EXPECT(descending);
-    TB_TEST_EXPECT(browser.store.records[tb_table_row_at(browser.table, 0)].price >=
-                   browser.store.records[tb_table_row_at(browser.table, 19999)].price);
+    TB_TEST_EXPECT(browser.store.records[tb_table_view_row_at(browser.table, 0)].price >=
+                   browser.store.records[tb_table_view_row_at(browser.table, 19999)].price);
     TB_TEST_EXPECT(tb_str_find(tb_widget_text(browser.message).bytes, 0, TB_STR_END, "Price") !=
                    TB_STR_NOT_FOUND);
 
     /* Typed in the search field: fewer rows, each holding the text. */
     TB_TEST_REQUIRE(tb_widget_focus(browser.search));
     gui_type(&fixture, "brass gear");
-    const size_t shown = tb_table_row_count(browser.table);
+    const size_t shown = tb_table_view_row_count(browser.table);
     TB_TEST_EXPECT_UINT(shown, >, 0);
     TB_TEST_EXPECT_UINT(shown, <, 2000);
     for (size_t position = 0; position < shown && position < 50; position++)
     {
         const data_record *const record =
-            &browser.store.records[tb_table_row_at(browser.table, position)];
+            &browser.store.records[tb_table_view_row_at(browser.table, position)];
         TB_TEST_EXPECT(tb_str_starts_with(record->name, "Brass Gear"));
     }
     /* Cleared, every row is back, still sorted. */
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_key(&fixture, TB_KEY_BACKSPACE, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, 20000);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, 20000);
     data_browser_close(&browser);
     gui_fixture_close(&fixture);
 }
@@ -284,29 +286,29 @@ TB_TEST(demo_data_browser, a_cell_is_edited_in_place_and_checked)
     gui_fixture_open(&fixture, 1.0f);
     data_browser_open(&browser, fixture.gui, 1000);
     gui_update(&fixture);
-    TB_TEST_REQUIRE(tb_table_edit(browser.table, 4, DATA_COLUMN_QUANTITY));
+    TB_TEST_REQUIRE(tb_table_view_edit(browser.table, 4, DATA_COLUMN_QUANTITY));
     gui_update(&fixture);
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "777");
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_INT(browser.store.records[4].quantity, ==, 777);
-    TB_TEST_EXPECT(!tb_table_editing(browser.table, &row, &column));
+    TB_TEST_EXPECT(!tb_table_view_editing(browser.table, &row, &column));
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(browser.message), TB_TEXT("Saved.")));
 
     /* Not a number: refused, the editor stays, and the window says why. */
-    TB_TEST_REQUIRE(tb_table_edit(browser.table, 4, DATA_COLUMN_QUANTITY));
+    TB_TEST_REQUIRE(tb_table_view_edit(browser.table, 4, DATA_COLUMN_QUANTITY));
     gui_update(&fixture);
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "plenty");
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_INT(browser.store.records[4].quantity, ==, 777);
-    TB_TEST_EXPECT(tb_table_editing(browser.table, &row, &column));
+    TB_TEST_EXPECT(tb_table_view_editing(browser.table, &row, &column));
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(browser.message),
                                  TB_TEXT("A quantity is a whole number from 0 to 1,000,000.")));
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
-    TB_TEST_EXPECT(!tb_table_editing(browser.table, &row, &column));
+    TB_TEST_EXPECT(!tb_table_view_editing(browser.table, &row, &column));
     /* An id is not edited at all. */
-    TB_TEST_EXPECT(!tb_table_edit(browser.table, 4, DATA_COLUMN_ID));
+    TB_TEST_EXPECT(!tb_table_view_edit(browser.table, 4, DATA_COLUMN_ID));
     data_browser_close(&browser);
     gui_fixture_close(&fixture);
 }
@@ -323,19 +325,19 @@ TB_TEST(demo_data_browser, rows_are_added_deleted_exported_and_imported)
     data_browser_add(&browser);
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(browser.store.count, ==, 301);
-    TB_TEST_EXPECT(tb_table_selected(browser.table, 300));
-    TB_TEST_EXPECT_UINT(tb_table_active(browser.table), ==, 300);
+    TB_TEST_EXPECT(tb_table_view_selected(browser.table, 300));
+    TB_TEST_EXPECT_UINT(tb_table_view_active(browser.table), ==, 300);
 
     /* Nothing chosen, nothing deleted. */
-    tb_table_clear_selection(browser.table);
+    tb_table_view_clear_selection(browser.table);
     TB_TEST_EXPECT_UINT(data_browser_delete_selected(&browser), ==, 0);
-    TB_TEST_REQUIRE(tb_table_select(browser.table, 0, true));
-    TB_TEST_REQUIRE(tb_table_select(browser.table, 7, true));
+    TB_TEST_REQUIRE(tb_table_view_select(browser.table, 0, true));
+    TB_TEST_REQUIRE(tb_table_view_select(browser.table, 7, true));
     TB_TEST_EXPECT_UINT(data_browser_delete_selected(&browser), ==, 2);
     TB_TEST_EXPECT_UINT(browser.store.count, ==, 299);
     TB_TEST_EXPECT_UINT(browser.store.records[0].id, ==, 2);
-    TB_TEST_EXPECT_UINT(tb_table_selection(browser.table, NULL, 0), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, 299);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(browser.table, NULL, 0), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, 299);
 
     /* Without a place of the user's, it says so and writes nothing. */
     TB_TEST_EXPECT(!data_browser_export(&browser));
@@ -351,12 +353,12 @@ TB_TEST(demo_data_browser, rows_are_added_deleted_exported_and_imported)
                                       browser.path, sizeof(browser.path), &required),
                          ==, TB_PATH_OK);
     TB_TEST_REQUIRE(data_browser_export(&browser));
-    TB_TEST_REQUIRE(tb_table_select(browser.table, 1, true));
+    TB_TEST_REQUIRE(tb_table_view_select(browser.table, 1, true));
     TB_TEST_EXPECT_UINT(data_browser_delete_selected(&browser), ==, 1);
     TB_TEST_EXPECT_UINT(browser.store.count, ==, 298);
     TB_TEST_REQUIRE(data_browser_import(&browser));
     TB_TEST_EXPECT_UINT(browser.store.count, ==, 299);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, 299);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, 299);
     (void)tb_fs_remove((tb_path_view){browser.path, tb_str_length(browser.path)});
     data_browser_close(&browser);
     gui_fixture_close(&fixture);

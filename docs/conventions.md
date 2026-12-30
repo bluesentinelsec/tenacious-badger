@@ -66,6 +66,12 @@ is `NULL`, and need no enumeration: `tb_utf8_validate`, `tb_atom_find`.
 - **One public header for a module**, named for the module:
   `badger/table.h` declares `tb_table_*`. Including it is enough to use the
   module.
+- **A name is one header's.** Two headers never define one name, so a program includes any of
+  them together.
+- **A public header is C++ too** ([from C++](consuming.md#from-c)). `TB_API` gives a function
+  C's name in both languages, and `badger/language.h` spells what differs: `TB_LITERAL(type)`
+  for a value made in place, `TB_ALIGN_OF(type)`, `TB_NORETURN`. No member is named as a C++
+  keyword is, and a starting value names members in the order they are declared.
 - **A platform interface has a header of its own**, because every function in
   it is implemented once for each operating system and the build checks that
   list: `platform.h`, `thread.h`, `system.h`, `virtual_memory.h`, `file.h`.

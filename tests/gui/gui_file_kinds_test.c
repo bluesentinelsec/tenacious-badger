@@ -526,12 +526,12 @@ TB_TEST(gui_file_kinds, content_files_cannot_hold_yet_fails_rather_than_vanish)
 
     /* A table's columns and its source, and an icon grid's source, are the
      * application's: an empty table saves, and one with either does not. */
-    const tb_widget table = tb_table(root, NULL);
+    const tb_widget table = tb_table_view(root, NULL);
     char *const empty_table = saved_text(table);
     tb_free(empty_table);
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Name"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Name"});
     expect_unsaved(table, "$.root", "table columns");
-    TB_TEST_REQUIRE(tb_table_set_source(table, &(tb_table_source){.row_count = no_rows}));
+    TB_TEST_REQUIRE(tb_table_view_set_source(table, &(tb_table_view_source){.row_count = no_rows}));
     expect_unsaved(table, "$.root", "table source");
     const tb_widget icons = tb_iconview(root, NULL);
     char *const empty_icons = saved_text(icons);

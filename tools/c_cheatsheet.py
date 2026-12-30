@@ -71,7 +71,7 @@ GROUPS = [
      ['host.h', 'host_kit.h', 'tool.h', 'build.h', 'project_build.h', 'project_new.h',
       'naming.h', 'license.h', 'semver.h', 'vcs.h', 'forge.h', 'dependencies.h', 'doc.h', 'ruby_format.h']),
     ('The foundation', 'Memory, containers, text and the platform, under everything else.',
-     ['memory.h', 'allocator.h', 'arena.h', 'pool.h', 'memory_debug.h', 'virtual_memory.h',
+     ['language.h', 'memory.h', 'allocator.h', 'arena.h', 'pool.h', 'memory_debug.h', 'virtual_memory.h',
       'array.h', 'list.h', 'ring.h', 'table.h', 'set.h', 'bit.h', 'atom.h', 'sort.h', 'hash.h',
       'str.h', 'text.h', 'utf8.h', 'fmt.h', 'decimal.h', 'size.h', 'core.h', 'ap.h', 'xp.h',
       'random.h', 'platform.h', 'system.h', 'library.h', 'stack.h', 'assert.h', 'fatal.h',

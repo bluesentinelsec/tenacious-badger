@@ -900,6 +900,7 @@ tb_add_probe_test(core_memory_debug.reports_and_aborts ExpectMemoryDebug.cmake)
 # Checks of the source text. They run with the tests so that a violation fails
 # locally, before it fails in CI.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_subdirectory(cpp)
 add_test(NAME core_log.stderr_output_and_failure
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/log_sink_test.py"
         "$<TARGET_FILE:tb_probe>")

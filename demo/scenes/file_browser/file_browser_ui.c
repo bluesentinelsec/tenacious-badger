@@ -20,7 +20,7 @@ static void browser_say(file_browser *browser, const char *message)
 
 static size_t browser_selected(const file_browser *browser)
 {
-    return browser->view == FILE_VIEW_LIST ? tb_table_selection(browser->table, NULL, 0)
+    return browser->view == FILE_VIEW_LIST ? tb_table_view_selection(browser->table, NULL, 0)
                                            : tb_iconview_selection(browser->grid, NULL, 0);
 }
 
@@ -91,10 +91,10 @@ static void browser_refresh(file_browser *browser)
             browser->shown_count++;
         }
     }
-    tb_table_clear_selection(browser->table);
+    tb_table_view_clear_selection(browser->table);
     tb_iconview_clear_selection(browser->grid);
-    (void)tb_table_set_filter(browser->table, browser_row_shown, browser);
-    (void)tb_table_refresh(browser->table);
+    (void)tb_table_view_set_filter(browser->table, browser_row_shown, browser);
+    (void)tb_table_view_refresh(browser->table);
     (void)tb_iconview_refresh(browser->grid);
     browser_count(browser);
 }
@@ -192,7 +192,7 @@ bool file_browser_go(file_browser *browser, const char *path)
         return false;
     }
     (void)tb_var_set_text(browser->path, browser->list.path);
-    (void)tb_table_sort(browser->table, SIZE_MAX, false);
+    (void)tb_table_view_sort(browser->table, SIZE_MAX, false);
     browser_refresh(browser);
     browser_say(browser, browser->list.skipped > 0 ? "Some names were too long to show." : "");
     return true;
@@ -314,7 +314,7 @@ static void browser_on_table_activate(const tb_gui_event *event, void *user)
     file_browser *const browser = user;
 
     (void)event;
-    (void)file_browser_activate(browser, tb_table_active(browser->table));
+    (void)file_browser_activate(browser, tb_table_view_active(browser->table));
 }
 
 static void browser_on_grid_activate(const tb_gui_event *event, void *user)
@@ -330,10 +330,10 @@ static void browser_on_grid_activate(const tb_gui_event *event, void *user)
 static void browser_on_edit(const tb_gui_event *event, void *user)
 {
     file_browser *const browser = user;
-    tb_table_edit_result result = {0};
+    tb_table_view_edit_result result = {0};
 
     (void)event;
-    if (tb_table_last_edit(browser->table, &result))
+    if (tb_table_view_last_edit(browser->table, &result))
     {
         browser_say(browser, result.refused ? result.reason : "Renamed.");
     }
@@ -345,7 +345,7 @@ static void browser_on_key(const tb_gui_event *event, void *user)
     file_browser *const browser = user;
 
     if (event->key == TB_KEY_BACKSPACE &&
-        !tb_table_editing(browser->table, &(size_t){0}, &(size_t){0}))
+        !tb_table_view_editing(browser->table, &(size_t){0}, &(size_t){0}))
     {
         (void)file_browser_up(browser);
         tb_gui_accept_event(event);
@@ -436,27 +436,28 @@ void file_browser_open(file_browser *browser, tb_gui *gui, size_t count)
     (void)tb_grid(status, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_EW});
     browser_build_bar(browser, bar);
 
-    browser->table = tb_table(root, &(tb_table_desc){.source = {.user = browser,
-                                                                .row_count = browser_row_count,
-                                                                .cell_text = browser_cell_text,
-                                                                .compare = browser_compare,
-                                                                .set_text = browser_set_text},
-                                                     .selectmode = TB_LISTBOX_EXTENDED,
-                                                     .height = 18,
-                                                     .striped = true,
-                                                     .command = browser_on_select,
-                                                     .activate_command = browser_on_table_activate,
-                                                     .edit_command = browser_on_edit,
-                                                     .user = browser});
+    browser->table =
+        tb_table_view(root, &(tb_table_view_desc){.source = {.user = browser,
+                                                             .row_count = browser_row_count,
+                                                             .cell_text = browser_cell_text,
+                                                             .compare = browser_compare,
+                                                             .set_text = browser_set_text},
+                                                  .selectmode = TB_LISTBOX_EXTENDED,
+                                                  .height = 18,
+                                                  .striped = true,
+                                                  .command = browser_on_select,
+                                                  .activate_command = browser_on_table_activate,
+                                                  .edit_command = browser_on_edit,
+                                                  .user = browser});
     for (int32_t column = 0; column < FILE_COLUMN_COUNT; column++)
     {
-        (void)tb_table_add_column(
+        (void)tb_table_view_add_column(
             browser->table,
-            &(tb_table_column_desc){.heading = file_column_name((file_column)column),
-                                    .width = widths[column],
-                                    .align = column == FILE_COLUMN_SIZE ? TB_FONT_ALIGN_RIGHT
-                                                                        : TB_FONT_ALIGN_LEFT,
-                                    .editable = column == FILE_COLUMN_NAME});
+            &(tb_table_view_column_desc){.heading = file_column_name((file_column)column),
+                                         .width = widths[column],
+                                         .align = column == FILE_COLUMN_SIZE ? TB_FONT_ALIGN_RIGHT
+                                                                             : TB_FONT_ALIGN_LEFT,
+                                         .editable = column == FILE_COLUMN_NAME});
     }
     (void)tb_grid(browser->table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
     (void)tb_bind(browser->table, TB_GUI_EVENT_KEY, browser_on_key, browser);

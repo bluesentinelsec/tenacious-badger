@@ -239,27 +239,27 @@ static int records_compare(void *user, size_t left, size_t right, size_t column)
  * copied: the table asks for the cells in view. */
 static void build_table(gui_bench *bench, tb_widget root)
 {
-    bench->table = tb_table(root, &(tb_table_desc){.source = {.user = bench,
-                                                              .row_count = records_count,
-                                                              .cell_text = records_cell,
-                                                              .compare = records_compare},
-                                                   .selectmode = TB_LISTBOX_EXTENDED,
-                                                   .striped = true});
+    bench->table = tb_table_view(root, &(tb_table_view_desc){.source = {.user = bench,
+                                                                        .row_count = records_count,
+                                                                        .cell_text = records_cell,
+                                                                        .compare = records_compare},
+                                                             .selectmode = TB_LISTBOX_EXTENDED,
+                                                             .striped = true});
     (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
     (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
     (void)grid_at(bench->table, 0, 0, TB_STICKY_NSEW);
-    (void)tb_table_add_column(bench->table,
-                              &(tb_table_column_desc){.heading = "Record", .width = 400.0f});
-    (void)tb_table_add_column(
-        bench->table,
-        &(tb_table_column_desc){.heading = "Value", .width = 200.0f, .align = TB_FONT_ALIGN_RIGHT});
-    (void)tb_table_add_column(bench->table,
-                              &(tb_table_column_desc){.heading = "State", .width = 200.0f});
+    (void)tb_table_view_add_column(
+        bench->table, &(tb_table_view_column_desc){.heading = "Record", .width = 400.0f});
+    (void)tb_table_view_add_column(
+        bench->table, &(tb_table_view_column_desc){
+                          .heading = "Value", .width = 200.0f, .align = TB_FONT_ALIGN_RIGHT});
+    (void)tb_table_view_add_column(
+        bench->table, &(tb_table_view_column_desc){.heading = "State", .width = 200.0f});
 }
 
 static void act_table(gui_bench *bench, size_t frame)
 {
-    (void)tb_table_see(bench->table, (frame * 37) % bench->size);
+    (void)tb_table_view_see(bench->table, (frame * 37) % bench->size);
 }
 
 /* Ten thousand items in a hundred groups, all open. */
@@ -1099,9 +1099,9 @@ static void run_sort(void *context)
     gui_bench *const bench = context;
 
     bench->table_descending = !bench->table_descending;
-    (void)tb_table_sort(bench->table, 1, bench->table_descending);
+    (void)tb_table_view_sort(bench->table, 1, bench->table_descending);
     tb_gui_update(bench->gui, 1.0 / 60.0);
-    tb_bench_keep(tb_table_row_at(bench->table, 0));
+    tb_bench_keep(tb_table_view_row_at(bench->table, 0));
 }
 
 static void build_nothing(gui_bench *bench, tb_widget root)

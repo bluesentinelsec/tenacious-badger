@@ -269,7 +269,7 @@ tb_gui_field *tb_gui_field_of(tb_widget widget)
     {
         return tb_widget_data(widget);
     }
-    if (kind == tb_table_class() && tb_table_editing(widget, NULL, NULL))
+    if (kind == tb_table_view_class() && tb_table_view_editing(widget, NULL, NULL))
     {
         return tb_widget_data(widget);
     }

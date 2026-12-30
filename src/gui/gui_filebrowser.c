@@ -582,13 +582,13 @@ static size_t tb_gui_browser_icon_count(void *user)
 {
     const tb_gui_browser *const browser = user;
 
-    return tb_table_row_count(browser->table);
+    return tb_table_view_row_count(browser->table);
 }
 
 /* The entry an icon stands for: the table's row at the icon's place. */
 static size_t tb_gui_browser_icon_row(const tb_gui_browser *browser, size_t index)
 {
-    return tb_table_row_at(browser->table, index);
+    return tb_table_view_row_at(browser->table, index);
 }
 
 static tb_text tb_gui_browser_icon_label(void *user, size_t index, char *buffer, size_t capacity)
@@ -642,7 +642,7 @@ static bool tb_gui_browser_icon_drag(void *user, size_t index, tb_gui_drag_desc 
 /* The rows changed: both views ask again. */
 static void tb_gui_browser_show_rows(tb_gui_browser *browser)
 {
-    (void)tb_table_refresh(browser->table);
+    (void)tb_table_view_refresh(browser->table);
     (void)tb_iconview_refresh(browser->icons);
     browser->shown = browser->self.gui->time;
     browser->shown_count = browser->count;
@@ -654,7 +654,7 @@ static void tb_gui_browser_forget_entries(tb_gui_browser *browser)
     browser->loading = false;
     browser->count = 0;
     browser->names_length = 0;
-    tb_table_clear_selection(browser->table);
+    tb_table_view_clear_selection(browser->table);
     tb_iconview_clear_selection(browser->icons);
 }
 
@@ -798,7 +798,7 @@ static size_t tb_gui_browser_active(const tb_gui_browser *browser)
 {
     if (browser->view == TB_FILE_VIEW_LIST)
     {
-        return tb_table_active(browser->table);
+        return tb_table_view_active(browser->table);
     }
     const size_t icon = tb_iconview_active(browser->icons);
     return icon == SIZE_MAX ? SIZE_MAX : tb_gui_browser_icon_row(browser, icon);
@@ -807,17 +807,17 @@ static size_t tb_gui_browser_active(const tb_gui_browser *browser)
 /* Choose one entry alone, in both views, and show it. */
 static void tb_gui_browser_choose(tb_gui_browser *browser, size_t row)
 {
-    const size_t place = tb_table_position_of(browser->table, row);
+    const size_t place = tb_table_view_position_of(browser->table, row);
 
-    tb_table_clear_selection(browser->table);
+    tb_table_view_clear_selection(browser->table);
     tb_iconview_clear_selection(browser->icons);
     if (place == SIZE_MAX)
     {
         return;
     }
-    (void)tb_table_select(browser->table, row, true);
-    (void)tb_table_activate(browser->table, row);
-    (void)tb_table_see(browser->table, row);
+    (void)tb_table_view_select(browser->table, row, true);
+    (void)tb_table_view_activate(browser->table, row);
+    (void)tb_table_view_see(browser->table, row);
     (void)tb_iconview_select(browser->icons, place, true);
     (void)tb_iconview_activate(browser->icons, place);
     (void)tb_iconview_see(browser->icons, place);
@@ -852,26 +852,27 @@ static void tb_gui_browser_choose_wanted(tb_gui_browser *browser)
 /* Carry what is chosen from the view that was shown to the other. */
 static void tb_gui_browser_carry_selection(tb_gui_browser *browser, tb_file_view to)
 {
-    const size_t places = tb_table_row_count(browser->table);
+    const size_t places = tb_table_view_row_count(browser->table);
 
     if (to == TB_FILE_VIEW_ICONS)
     {
         tb_iconview_clear_selection(browser->icons);
         for (size_t place = 0; place < places; place++)
         {
-            if (tb_table_selected(browser->table, tb_table_row_at(browser->table, place)))
+            if (tb_table_view_selected(browser->table, tb_table_view_row_at(browser->table, place)))
             {
                 (void)tb_iconview_select(browser->icons, place, true);
             }
         }
         return;
     }
-    tb_table_clear_selection(browser->table);
+    tb_table_view_clear_selection(browser->table);
     for (size_t place = 0; place < places; place++)
     {
         if (tb_iconview_selected(browser->icons, place))
         {
-            (void)tb_table_select(browser->table, tb_table_row_at(browser->table, place), true);
+            (void)tb_table_view_select(browser->table, tb_table_view_row_at(browser->table, place),
+                                       true);
         }
     }
 }
@@ -952,7 +953,7 @@ static void tb_gui_browser_on_search(const tb_gui_event *event, void *user)
 
     memcpy(text, typed.bytes, typed.length);
     text[typed.length] = '\0';
-    (void)tb_table_set_filter_text(browser->table, text, &column, 1);
+    (void)tb_table_view_set_filter_text(browser->table, text, &column, 1);
     (void)tb_iconview_refresh(browser->icons);
     tb_iconview_clear_selection(browser->icons);
     tb_blocks_free(tb_gui_browser_blocks(browser), text);
@@ -1190,34 +1191,35 @@ tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
     tb_gui_browser_make_bar(browser, bar);
     tb_widget_set_visible(bar, !chosen.no_bar);
 
-    browser->table = tb_table(
-        widget, &(tb_table_desc){.source = {.user = browser,
-                                            .row_count = tb_gui_browser_row_count,
-                                            .cell_text = tb_gui_browser_cell,
-                                            .compare = tb_gui_browser_compare,
-                                            .set_text = tb_gui_browser_set_text},
-                                 .selectmode = chosen.selectmode,
-                                 .height = chosen.height,
-                                 .width = TB_GUI_BROWSER_NAME_WIDTH + TB_GUI_BROWSER_SIZE_WIDTH +
-                                          TB_GUI_BROWSER_DATE_WIDTH + TB_GUI_BROWSER_BAR_ROOM,
-                                 .command = tb_gui_browser_on_select,
-                                 .activate_command = tb_gui_browser_on_activate,
-                                 .sort_command = tb_gui_browser_on_sort,
-                                 .user = browser});
+    browser->table = tb_table_view(
+        widget,
+        &(tb_table_view_desc){.source = {.user = browser,
+                                         .row_count = tb_gui_browser_row_count,
+                                         .cell_text = tb_gui_browser_cell,
+                                         .compare = tb_gui_browser_compare,
+                                         .set_text = tb_gui_browser_set_text},
+                              .selectmode = chosen.selectmode,
+                              .height = chosen.height,
+                              .width = TB_GUI_BROWSER_NAME_WIDTH + TB_GUI_BROWSER_SIZE_WIDTH +
+                                       TB_GUI_BROWSER_DATE_WIDTH + TB_GUI_BROWSER_BAR_ROOM,
+                              .command = tb_gui_browser_on_select,
+                              .activate_command = tb_gui_browser_on_activate,
+                              .sort_command = tb_gui_browser_on_sort,
+                              .user = browser});
     tb_widget_set_name(browser->table, "list");
-    (void)tb_table_add_column(browser->table,
-                              &(tb_table_column_desc){.heading = "Name",
-                                                      .width = TB_GUI_BROWSER_NAME_WIDTH,
-                                                      .editable = true});
-    (void)tb_table_add_column(browser->table,
-                              &(tb_table_column_desc){.heading = "Size",
-                                                      .width = TB_GUI_BROWSER_SIZE_WIDTH,
-                                                      .align = TB_FONT_ALIGN_RIGHT});
-    (void)tb_table_add_column(
-        browser->table,
-        &(tb_table_column_desc){.heading = "Modified (UTC)", .width = TB_GUI_BROWSER_DATE_WIDTH});
-    (void)tb_table_set_filter(browser->table, tb_gui_browser_accepts, browser);
-    (void)tb_table_sort(browser->table, TB_GUI_BROWSER_NAME_COLUMN, false);
+    (void)tb_table_view_add_column(browser->table,
+                                   &(tb_table_view_column_desc){.heading = "Name",
+                                                                .width = TB_GUI_BROWSER_NAME_WIDTH,
+                                                                .editable = true});
+    (void)tb_table_view_add_column(browser->table,
+                                   &(tb_table_view_column_desc){.heading = "Size",
+                                                                .width = TB_GUI_BROWSER_SIZE_WIDTH,
+                                                                .align = TB_FONT_ALIGN_RIGHT});
+    (void)tb_table_view_add_column(
+        browser->table, &(tb_table_view_column_desc){.heading = "Modified (UTC)",
+                                                     .width = TB_GUI_BROWSER_DATE_WIDTH});
+    (void)tb_table_view_set_filter(browser->table, tb_gui_browser_accepts, browser);
+    (void)tb_table_view_sort(browser->table, TB_GUI_BROWSER_NAME_COLUMN, false);
     (void)tb_grid(browser->table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
     (void)tb_bind(browser->table, TB_GUI_EVENT_CLICK, tb_gui_browser_on_click, browser);
 
@@ -1348,14 +1350,14 @@ size_t tb_file_browser_shown_count(tb_widget widget)
 {
     const tb_gui_browser *const browser = tb_gui_browser_of(widget);
 
-    return browser != NULL ? tb_table_row_count(browser->table) : 0;
+    return browser != NULL ? tb_table_view_row_count(browser->table) : 0;
 }
 
 size_t tb_file_browser_shown_at(tb_widget widget, size_t position)
 {
     const tb_gui_browser *const browser = tb_gui_browser_of(widget);
 
-    return browser != NULL ? tb_table_row_at(browser->table, position) : SIZE_MAX;
+    return browser != NULL ? tb_table_view_row_at(browser->table, position) : SIZE_MAX;
 }
 
 size_t tb_file_browser_path(tb_widget widget, size_t index, char *buffer, size_t capacity)
@@ -1392,9 +1394,9 @@ size_t tb_file_browser_selection(tb_widget widget, size_t *indices, size_t capac
     }
     if (browser->view == TB_FILE_VIEW_LIST)
     {
-        return tb_table_selection(browser->table, indices, capacity);
+        return tb_table_view_selection(browser->table, indices, capacity);
     }
-    const size_t places = tb_table_row_count(browser->table);
+    const size_t places = tb_table_view_row_count(browser->table);
     for (size_t place = 0; place < places; place++)
     {
         if (tb_iconview_selected(browser->icons, place))
@@ -1473,7 +1475,7 @@ bool tb_file_browser_set_patterns(tb_widget widget, const char *patterns)
                            : NULL;
     tb_blocks_free(tb_gui_browser_blocks(browser), browser->patterns);
     browser->patterns = copy;
-    tb_table_clear_selection(browser->table);
+    tb_table_view_clear_selection(browser->table);
     tb_iconview_clear_selection(browser->icons);
     tb_gui_browser_show_rows(browser);
     return true;
@@ -1489,7 +1491,7 @@ bool tb_file_browser_set_filter_text(tb_widget widget, const char *text)
         return false;
     }
     (void)tb_widget_set_text(browser->search, text != NULL ? text : "");
-    (void)tb_table_set_filter_text(browser->table, text, &column, 1);
+    (void)tb_table_view_set_filter_text(browser->table, text, &column, 1);
     (void)tb_iconview_refresh(browser->icons);
     tb_iconview_clear_selection(browser->icons);
     return true;
@@ -1506,7 +1508,7 @@ bool tb_file_browser_rename(tb_widget widget, size_t index)
     /* A name is edited in the list, which has a field for it. */
     tb_gui_browser_show_view(browser, TB_FILE_VIEW_LIST);
     tb_gui_layout(widget.gui);
-    return tb_table_edit(browser->table, index, TB_GUI_BROWSER_NAME_COLUMN);
+    return tb_table_view_edit(browser->table, index, TB_GUI_BROWSER_NAME_COLUMN);
 }
 
 bool tb_file_browser_make_directory(tb_widget widget, const char *name)

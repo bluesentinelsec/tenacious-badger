@@ -279,7 +279,7 @@ TB_TEST(demo_file_browser, ten_thousand_entries_are_no_widget_each_in_either_vie
     file_browser_open(&browser, fixture.gui, ENTRIES);
     gui_update(&fixture);
     gui_update(&fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, ENTRIES);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, ENTRIES);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).widgets, <, 40);
     const size_t list_commands = stats_of(&fixture).commands;
     TB_TEST_EXPECT_UINT(list_commands, <, 500);
@@ -327,22 +327,22 @@ TB_TEST(demo_file_browser, entries_are_searched_and_renamed_in_place)
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(browser.search));
     gui_type(&fixture, "TERRAIN");
-    const size_t shown = tb_table_row_count(browser.table);
+    const size_t shown = tb_table_view_row_count(browser.table);
     TB_TEST_EXPECT_UINT(shown, >, 500);
     TB_TEST_EXPECT_UINT(shown, <, 1500);
     TB_TEST_EXPECT_UINT(tb_iconview_size(browser.grid), ==, shown);
     for (size_t position = 0; position < 40; position++)
     {
-        const size_t entry = tb_table_row_at(browser.table, position);
+        const size_t entry = tb_table_view_row_at(browser.table, position);
         TB_TEST_EXPECT(tb_str_starts_with(browser.list.entries[entry].name, "terrain_"));
         TB_TEST_EXPECT_UINT(file_browser_grid_row(&browser, position), ==, entry);
     }
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_key(&fixture, TB_KEY_BACKSPACE, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, ENTRIES);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, ENTRIES);
 
     const size_t last = ENTRIES - 1;
-    TB_TEST_REQUIRE(tb_table_edit(browser.table, last, FILE_COLUMN_NAME));
+    TB_TEST_REQUIRE(tb_table_view_edit(browser.table, last, FILE_COLUMN_NAME));
     gui_update(&fixture);
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "plan.md");
@@ -350,18 +350,18 @@ TB_TEST(demo_file_browser, entries_are_searched_and_renamed_in_place)
     TB_TEST_EXPECT_STRING(browser.list.entries[last].name, ==, "plan.md");
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(browser.message), TB_TEXT("Renamed.")));
 
-    TB_TEST_REQUIRE(tb_table_edit(browser.table, last, FILE_COLUMN_NAME));
+    TB_TEST_REQUIRE(tb_table_view_edit(browser.table, last, FILE_COLUMN_NAME));
     gui_update(&fixture);
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "a/b");
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_STRING(browser.list.entries[last].name, ==, "plan.md");
-    TB_TEST_EXPECT(tb_table_editing(browser.table, &row, &column));
+    TB_TEST_EXPECT(tb_table_view_editing(browser.table, &row, &column));
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(browser.message),
                                  TB_TEXT("A name has no slash, colon or line break.")));
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
     /* A size is not edited. */
-    TB_TEST_EXPECT(!tb_table_edit(browser.table, last, FILE_COLUMN_SIZE));
+    TB_TEST_EXPECT(!tb_table_view_edit(browser.table, last, FILE_COLUMN_SIZE));
     file_browser_close(&browser);
     gui_fixture_close(&fixture);
 }
@@ -439,7 +439,7 @@ TB_TEST(demo_file_browser, folders_of_the_disk_are_entered_and_left)
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_REQUIRE_UINT(browser.list.count, ==, 3);
     TB_TEST_EXPECT_STRING(browser.list.path, ==, directory);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(browser.table), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, 3);
     TB_TEST_EXPECT(
         tb_text_equal(tb_widget_text(browser.status), TB_TEXT("3 of 3 entries, 0 chosen")));
 

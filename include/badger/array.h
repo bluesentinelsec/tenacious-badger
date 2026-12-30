@@ -47,6 +47,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -81,7 +82,8 @@ TB_API tb_array *tb_array_create(const tb_allocator *allocator, size_t element_s
  * @param type Element type.
  * @return The array; never NULL.
  */
-#define TB_ARRAY_CREATE(allocator, type) tb_array_create((allocator), sizeof(type), _Alignof(type))
+#define TB_ARRAY_CREATE(allocator, type)                                                           \
+    tb_array_create((allocator), sizeof(type), TB_ALIGN_OF(type))
 
 /**
  * @brief Create an array with the same elements as another.

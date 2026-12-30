@@ -48,6 +48,7 @@
 #define TB_ALLOCATOR_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stddef.h>
 
@@ -196,7 +197,7 @@ TB_API void tb_allocator_free_array(const tb_allocator *allocator, void *memory,
  * @return Pointer to the object, aligned for its type; never NULL.
  */
 #define TB_ALLOCATOR_NEW(allocator, type)                                                          \
-    ((type *)tb_allocator_calloc((allocator), 1, sizeof(type), _Alignof(type)))
+    ((type *)tb_allocator_calloc((allocator), 1, sizeof(type), TB_ALIGN_OF(type)))
 
 /**
  * @brief Allocate a zero-filled array: `TB_ALLOCATOR_NEW_ARRAY(allocator, vertex, count)`.
@@ -207,7 +208,7 @@ TB_API void tb_allocator_free_array(const tb_allocator *allocator, void *memory,
  * TB_ALLOCATOR_DELETE_ARRAY() and the same count.
  */
 #define TB_ALLOCATOR_NEW_ARRAY(allocator, type, count)                                             \
-    ((type *)tb_allocator_calloc((allocator), (count), sizeof(type), _Alignof(type)))
+    ((type *)tb_allocator_calloc((allocator), (count), sizeof(type), TB_ALIGN_OF(type)))
 
 /**
  * @brief Release an object from TB_ALLOCATOR_NEW().
@@ -216,7 +217,7 @@ TB_API void tb_allocator_free_array(const tb_allocator *allocator, void *memory,
  * @param object Object to release; NULL is ignored.
  */
 #define TB_ALLOCATOR_DELETE(allocator, type, object)                                               \
-    tb_allocator_free_array((allocator), (object), 1, sizeof(type), _Alignof(type))
+    tb_allocator_free_array((allocator), (object), 1, sizeof(type), TB_ALIGN_OF(type))
 
 /**
  * @brief Release an array from TB_ALLOCATOR_NEW_ARRAY().
@@ -226,7 +227,7 @@ TB_API void tb_allocator_free_array(const tb_allocator *allocator, void *memory,
  * @param count The number of elements it was allocated with.
  */
 #define TB_ALLOCATOR_DELETE_ARRAY(allocator, type, array, count)                                   \
-    tb_allocator_free_array((allocator), (array), (count), sizeof(type), _Alignof(type))
+    tb_allocator_free_array((allocator), (array), (count), sizeof(type), TB_ALIGN_OF(type))
 
 /* -------------------------------------------------------------------------
  * Allocation for callers that can recover.

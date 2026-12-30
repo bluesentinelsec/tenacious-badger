@@ -56,6 +56,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stddef.h>
 
@@ -199,7 +200,7 @@ TB_API void tb_arena_destroy(tb_arena *arena);
  * @param size Bytes to allocate; 0 is served as 1, so the result is always a
  * unique pointer.
  * @param alignment Required alignment in bytes; a power of two. Use
- * `_Alignof(type)` for an object of a known type.
+ * `TB_ALIGN_OF(type)` for an object of a known type.
  * @return A block of at least `size` bytes whose address is a multiple of
  * `alignment`; never NULL. It belongs to the arena: do not free it. It is
  * valid until the arena is destroyed, reset, or rewound past it.
@@ -232,7 +233,7 @@ TB_API void *tb_arena_calloc(tb_arena *arena, size_t count, size_t size, size_t 
  * @return Pointer to the object, aligned for its type; never NULL.
  */
 #define TB_ARENA_NEW(arena, type)                                                                  \
-    ((type *)tb_arena_calloc((arena), 1, sizeof(type), _Alignof(type)))
+    ((type *)tb_arena_calloc((arena), 1, sizeof(type), TB_ALIGN_OF(type)))
 
 /**
  * @brief Allocate a zero-filled array: `TB_ARENA_NEW_ARRAY(arena, vertex, count)`.
@@ -242,7 +243,7 @@ TB_API void *tb_arena_calloc(tb_arena *arena, size_t count, size_t size, size_t 
  * @return Pointer to the first element, aligned for its type; never NULL.
  */
 #define TB_ARENA_NEW_ARRAY(arena, type, count)                                                     \
-    ((type *)tb_arena_calloc((arena), (count), sizeof(type), _Alignof(type)))
+    ((type *)tb_arena_calloc((arena), (count), sizeof(type), TB_ALIGN_OF(type)))
 
 /* -------------------------------------------------------------------------
  * Allocation for callers that can recover.

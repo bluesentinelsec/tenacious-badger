@@ -220,6 +220,46 @@ typedef struct tb_settings_family
     bool for_players;
 } tb_settings_family;
 
+/** @brief What a setting of #TB_SETTING_BOOLEAN is defined by. */
+typedef struct tb_setting_boolean_definition
+{
+    bool default_value; /**< Its built-in value. */
+} tb_setting_boolean_definition;
+
+/** @brief What a setting of #TB_SETTING_INTEGER is defined by. */
+typedef struct tb_setting_integer_definition
+{
+    int64_t default_value; /**< Its built-in value; within the range. */
+    int64_t minimum;       /**< The least value accepted. */
+    int64_t maximum;       /**< The greatest value accepted; at least `minimum`. */
+} tb_setting_integer_definition;
+
+/** @brief What a setting of #TB_SETTING_NUMBER is defined by. */
+typedef struct tb_setting_number_definition
+{
+    double default_value; /**< Its built-in value; within the range. */
+    double minimum;       /**< The least value accepted; finite. */
+    double maximum;       /**< The greatest value accepted; finite, at least `minimum`. */
+} tb_setting_number_definition;
+
+/** @brief What a setting of #TB_SETTING_CHOICE is defined by. */
+typedef struct tb_setting_choice_definition
+{
+    /** The choices' names, each a word as a family's name is. */
+    const char *const *names;
+    size_t count;         /**< 1 to #TB_SETTING_CHOICE_LIMIT. */
+    size_t default_value; /**< The index of its built-in choice. */
+} tb_setting_choice_definition;
+
+/** @brief What a setting of #TB_SETTING_TEXT is defined by. */
+typedef struct tb_setting_text_definition
+{
+    const char *default_value; /**< Its built-in text, UTF-8; NULL for empty. */
+    /** The longest text accepted, in bytes; 0 for
+     * #TB_SETTING_DEFAULT_TEXT_LIMIT. */
+    size_t limit;
+} tb_setting_text_definition;
+
 /** @brief How a setting is defined. Exactly the member that `type` names of
  * the anonymous union is read. */
 typedef struct tb_setting_definition
@@ -231,41 +271,11 @@ typedef struct tb_setting_definition
     const char *description;
     tb_setting_type type; /**< The kind of value it holds. */
     union {
-        /** For #TB_SETTING_BOOLEAN. */
-        struct
-        {
-            bool default_value; /**< Its built-in value. */
-        } boolean;
-        /** For #TB_SETTING_INTEGER. */
-        struct
-        {
-            int64_t default_value; /**< Its built-in value; within the range. */
-            int64_t minimum;       /**< The least value accepted. */
-            int64_t maximum;       /**< The greatest value accepted; at least `minimum`. */
-        } integer;
-        /** For #TB_SETTING_NUMBER. */
-        struct
-        {
-            double default_value; /**< Its built-in value; within the range. */
-            double minimum;       /**< The least value accepted; finite. */
-            double maximum;       /**< The greatest value accepted; finite, at least `minimum`. */
-        } number;
-        /** For #TB_SETTING_CHOICE. */
-        struct
-        {
-            /** The choices' names, each a word as a family's name is. */
-            const char *const *names;
-            size_t count;         /**< 1 to #TB_SETTING_CHOICE_LIMIT. */
-            size_t default_value; /**< The index of its built-in choice. */
-        } choice;
-        /** For #TB_SETTING_TEXT. */
-        struct
-        {
-            const char *default_value; /**< Its built-in text, UTF-8; NULL for empty. */
-            /** The longest text accepted, in bytes; 0 for
-             * #TB_SETTING_DEFAULT_TEXT_LIMIT. */
-            size_t limit;
-        } text;
+        tb_setting_boolean_definition boolean; /**< For #TB_SETTING_BOOLEAN. */
+        tb_setting_integer_definition integer; /**< For #TB_SETTING_INTEGER. */
+        tb_setting_number_definition number;   /**< For #TB_SETTING_NUMBER. */
+        tb_setting_choice_definition choice;   /**< For #TB_SETTING_CHOICE. */
+        tb_setting_text_definition text;       /**< For #TB_SETTING_TEXT. */
     };
 } tb_setting_definition;
 

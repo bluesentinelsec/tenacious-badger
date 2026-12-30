@@ -49,6 +49,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -77,7 +78,7 @@ typedef struct tb_text
  * @brief The text of a string literal, as an expression: `TB_TEXT(".png")`.
  * @param literal A string literal. Its terminator is not part of the text.
  */
-#define TB_TEXT(literal) ((tb_text){sizeof(literal) - 1, (literal)})
+#define TB_TEXT(literal) (TB_LITERAL(tb_text){sizeof(literal) - 1, (literal)})
 
 /**
  * @brief The text of a string literal, as an initializer for a constant:

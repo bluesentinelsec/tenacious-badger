@@ -4,14 +4,16 @@
 #ifndef TB_API_H
 #define TB_API_H
 
+#include "badger/language.h"
+
 /** @brief Marks a public engine symbol. Standard C has no way to publish a
  * symbol from a shared library, so this adds nothing: a port that builds one
  * supplies its own api.h with its adapter. */
-#define TB_API
+#define TB_API TB_EXTERN_C
 
 /** @brief Marks a symbol a shared library of a program's own publishes, as
  * a native module's entry (badger/module.h). It adds nothing, as #TB_API
  * adds nothing here. */
-#define TB_EXPORT
+#define TB_EXPORT TB_EXTERN_C
 
 #endif

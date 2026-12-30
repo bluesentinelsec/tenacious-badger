@@ -888,7 +888,7 @@ own.
 ### Tables
 
 A `table` shows the rows of a **data source** in columns under headings.
-The rows are the application's: a `tb_table_source` is a few functions
+The rows are the application's: a `tb_table_view_source` is a few functions
 with a pointer of the caller's, and the table asks them for what it draws.
 
 | Function | What it gives | |
@@ -912,11 +912,11 @@ static tb_text cell(void *user, size_t row, size_t column, char *buffer, size_t 
     return tb_text_make(buffer, tb_fmt_buffer(buffer, capacity, "%d", at->stock));
 }
 
-tb_widget table = tb_table(pane, &(tb_table_desc){
+tb_widget table = tb_table_view(pane, &(tb_table_view_desc){
     .source = {.user = &stock, .row_count = count, .cell_text = cell},
     .selectmode = TB_LISTBOX_EXTENDED, .height = 20, .striped = true});
-tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item", .width = 240});
-tb_table_add_column(table, &(tb_table_column_desc){.heading = "In stock",
+tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Item", .width = 240});
+tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "In stock",
                                                    .align = TB_FONT_ALIGN_RIGHT});
 ```
 
@@ -924,40 +924,40 @@ tb_table_add_column(table, &(tb_table_column_desc){.heading = "In stock",
 for the selection, and nothing of a row's content. Each frame it asks for
 the cells of the rows in view, and of the columns in view, so a hundred
 thousand records cost what the window does, and there is no widget for a
-row. When the source's rows change, `tb_table_refresh` has the table ask
+row. When the source's rows change, `tb_table_view_refresh` has the table ask
 again.
 
 **Sorting.** A click on a heading sorts by its column, and a second click
 the other way round; the heading shows which. The table sorts its order
 with the source's `compare`, or by the cells' text byte by byte, and rows
-that compare equal keep the order they had. `tb_table_sort` does it from a
+that compare equal keep the order they had. `tb_table_view_sort` does it from a
 program, and `SIZE_MAX` for a column puts the rows back in the source's
 order; a column made `no_sort` is not sorted by a click.
 
-**Filtering.** `tb_table_set_filter_text(table, "ore", columns, count)`
+**Filtering.** `tb_table_view_set_filter_text(table, "ore", columns, count)`
 shows only the rows that hold a text in some columns, the case of ASCII
-letters ignored, as a search box wants; `tb_table_set_filter` shows those a
-function accepts; and both hold at once. `tb_table_row_count` is the rows
-shown, `tb_table_row_at` the source's row at a place on the screen, and
-`tb_table_position_of` the place of a row.
+letters ignored, as a search box wants; `tb_table_view_set_filter` shows those a
+function accepts; and both hold at once. `tb_table_view_row_count` is the rows
+shown, `tb_table_view_row_at` the source's row at a place on the screen, and
+`tb_table_view_position_of` the place of a row.
 
 **Choosing.** Rows are chosen in a list box's four modes, by the mouse and
 the keyboard as a [list's](#lists) are, and a range follows the order on
 the screen. Every function names a row by its number in the source, so
-`tb_table_selection` is the same rows whichever way the table is sorted,
+`tb_table_view_selection` is the same rows whichever way the table is sorted,
 and a row a filter leaves out stays chosen. A double click or Enter
-activates a row (`activate_command`, with `tb_table_active` saying which).
+activates a row (`activate_command`, with `tb_table_view_active` saying which).
 
 **Editing in place.** In a column made `editable`, of a source with a
 `set_text`, F2 or a double click puts a field over the cell, its text
-selected (`tb_table_edit` from a program). The field edits as an entry
+selected (`tb_table_view_edit` from a program). The field edits as an entry
 does. Enter, a press elsewhere in the table, or the focus leaving gives
 the text to the source. A source that refuses keeps the editor open,
 ringed in the style's `invalid_color`, and the `edit_command` reads why
-with `tb_table_last_edit`. Escape puts the cell back.
+with `tb_table_view_last_edit`. Escape puts the cell back.
 
 **The model.** `tb_table_model` is the productivity layer: rows of text the
-engine holds, for a table that needs no callback. `tb_table_set_model`
+engine holds, for a table that needs no callback. `tb_table_view_set_model`
 shows it, and the table then follows the model's rows by itself as they
 are inserted, set, deleted and sorted. A column marked numeric
 (`tb_table_model_set_numeric`) sorts "9" before "10", and a validator
@@ -970,7 +970,7 @@ leaves every table that shows it empty, never holding a model that is gone.
 tb_table_model *model = tb_table_model_create(2);
 tb_table_model_insert(model, SIZE_MAX, (const char *[]){"Rope", "10"}, 2);
 tb_table_model_set_numeric(model, 1, true);
-tb_table_set_model(table, model);
+tb_table_view_set_model(table, model);
 ```
 
 A table scrolls itself both ways, with the wheel (sideways with Shift, or
@@ -2544,7 +2544,7 @@ tb_grid_row_configure(over, 1, &(tb_grid_track){.weight = 1.0f});
   names the step it would take back ("Undo Move Crate"), and
   `tb_menu_item_label()` reads it.
 - **A table's chosen rows are copied** by Control+C, and by
-  `tb_table_copy_rows()`: a line for each row, in the order shown, its
+  `tb_table_view_copy_rows()`: a line for each row, in the order shown, its
   cells between tabs.
 - **A tree takes an item at its end at once.** An item inserted after the
   last child (`SIZE_MAX`) is linked to it without a walk along its

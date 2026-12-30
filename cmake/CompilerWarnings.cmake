@@ -26,10 +26,13 @@ function(tb_configure_compiler target)
             "$<$<AND:$<COMPILE_LANGUAGE:C>,$<CONFIG:Debug>>:/Od;/Zi>")
     elseif(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
         target_compile_options(${target} PRIVATE
-            -Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion
-            -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wformat=2
-            -Wundef -Wcast-qual -Wwrite-strings -Wswitch-enum
-            -Wdouble-promotion -Wvla
+            # The engine's own languages; what is C++ has flags of its own.
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wall;-Wextra;-Wpedantic;-Werror>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wconversion;-Wsign-conversion>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wshadow;-Wstrict-prototypes>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wmissing-prototypes;-Wformat=2>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wundef;-Wcast-qual;-Wwrite-strings>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wswitch-enum;-Wdouble-promotion;-Wvla>"
             # Floats are rounded as written, with no multiply-add fused:
             # the same build gives the same results (docs/math.md).
             -ffp-contract=off

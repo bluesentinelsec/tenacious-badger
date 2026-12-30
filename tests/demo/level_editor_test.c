@@ -668,35 +668,35 @@ TB_TEST(level_editor, the_console_is_filtered_searched_and_typed_in)
     TB_TEST_REQUIRE(level_editor_run(made.editor, "log 500"));
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(console->line_count, >, 500);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, console->line_count);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, console->line_count);
     /* Without information, the rest. */
     gui_click(&made.fixture,
               gui_middle(tb_widget_rect(made.widgets->console_filters[LEVEL_LOG_INFO])));
     gui_update(&made.fixture);
     gui_update(&made.fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==,
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==,
                         console->line_count - console->counts[LEVEL_LOG_INFO]);
     /* Searched: the errors are the lines that speak of a shader. */
     gui_click(&made.fixture, gui_middle(tb_widget_rect(made.widgets->console_search)));
     gui_type(&made.fixture, "SHADER");
     gui_update(&made.fixture);
     gui_update(&made.fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, console->counts[LEVEL_LOG_ERROR]);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, console->counts[LEVEL_LOG_ERROR]);
     TB_TEST_EXPECT_UINT(console->counts[LEVEL_LOG_ERROR], ==, 5);
     /* Rows chosen are copied as lines. */
-    TB_TEST_REQUIRE(tb_table_select(table, tb_table_row_at(table, 0), true));
-    TB_TEST_EXPECT_UINT(tb_table_copy_rows(table), ==, 1);
+    TB_TEST_REQUIRE(tb_table_view_select(table, tb_table_view_row_at(table, 0), true));
+    TB_TEST_EXPECT_UINT(tb_table_view_copy_rows(table), ==, 1);
     const tb_text copied = tb_gui_clipboard(made.fixture.gui);
     TB_TEST_REQUIRE(copied.length > 30);
     TB_TEST_EXPECT(memcmp(copied.bytes + copied.length - 5, "(97)\n", 5) == 0);
-    tb_table_clear_selection(table);
+    tb_table_view_clear_selection(table);
     gui_key(&made.fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_key(&made.fixture, TB_KEY_BACKSPACE, 0);
     gui_click(&made.fixture,
               gui_middle(tb_widget_rect(made.widgets->console_filters[LEVEL_LOG_INFO])));
     gui_update(&made.fixture);
     gui_update(&made.fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, console->line_count);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, console->line_count);
 
     /* The command line: Tab completes a name begun, Enter runs it, and Up
      * recalls it. */
@@ -741,13 +741,13 @@ TB_TEST(level_editor, the_console_is_filtered_searched_and_typed_in)
     gui_update(&made.fixture);
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(console->line_count, >, 100000);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, console->line_count);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, console->line_count);
     tb_gui_stats_of(made.fixture.gui, &stats);
     TB_TEST_EXPECT_UINT(stats.widgets, ==, widgets);
     TB_TEST_EXPECT_UINT(stats.commands, <, 3000);
     TB_TEST_REQUIRE(level_editor_run(made.editor, "clear"));
     gui_update(&made.fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 0);
     close_editor(&made);
 }
 

@@ -175,7 +175,7 @@ static bool file_browser_event(tb_host_kit *box, void *state, const tb_window_ev
     {
         /* Escape is the host's, and pauses, unless a name is being edited. */
         return event->key != TB_KEY_ESCAPE ||
-               tb_table_editing(scene->browser.table, &(size_t){0}, &(size_t){0});
+               tb_table_view_editing(scene->browser.table, &(size_t){0}, &(size_t){0});
     }
     return false;
 }

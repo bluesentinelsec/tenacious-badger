@@ -165,10 +165,9 @@ typedef struct tb_script_feature
     const char *version; /**< The semantic version of what it defines: "0.1.0". */
     const char *summary; /**< What it is, in a line. */
     /** Features it needs granted with it, by name. */
-    const char *const *
-        requires;
-    size_t require_count; /**< Names in `requires`. */
-    bool compiled;        /**< Whether this build carries it. */
+    const char *const *needs;
+    size_t need_count; /**< Names in `needs`. */
+    bool compiled;     /**< Whether this build carries it. */
 } tb_script_feature;
 
 /**

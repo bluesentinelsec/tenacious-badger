@@ -52,6 +52,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 #include "badger/terminal.h"
 
 #include <stdbool.h>
@@ -95,11 +96,12 @@ typedef struct tb_screen_color
 
 /** @brief An indexed color, as an expression: `TB_SCREEN_INDEXED(9)`. */
 #define TB_SCREEN_INDEXED(index)                                                                   \
-    ((tb_screen_color){TB_SCREEN_COLOR_INDEXED, (uint8_t)(index), 0, 0, 0})
+    (TB_LITERAL(tb_screen_color){TB_SCREEN_COLOR_INDEXED, (uint8_t)(index), 0, 0, 0})
 
 /** @brief An RGB color, as an expression: `TB_SCREEN_RGB(255, 128, 0)`. */
 #define TB_SCREEN_RGB(red, green, blue)                                                            \
-    ((tb_screen_color){TB_SCREEN_COLOR_RGB, 0, (uint8_t)(red), (uint8_t)(green), (uint8_t)(blue)})
+    (TB_LITERAL(tb_screen_color){TB_SCREEN_COLOR_RGB, 0, (uint8_t)(red), (uint8_t)(green),         \
+                                 (uint8_t)(blue)})
 
 /** @brief Attributes of a style, as bits of its `attributes`. */
 typedef enum tb_screen_attribute

@@ -5,6 +5,7 @@
 #define TB_PLATFORM_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -113,7 +114,7 @@ TB_API void tb_platform_wait_until(uint64_t deadline);
  * that must survive before calling.
  * @par Threading Thread-safe; the first call ends the process.
  */
-TB_API _Noreturn void tb_platform_abort(void);
+TB_API TB_NORETURN void tb_platform_abort(void);
 
 /**
  * @brief Write bytes to the standard error stream with the system's own
