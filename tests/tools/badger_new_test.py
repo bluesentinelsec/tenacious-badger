@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     project = root / 'Weather-Report'
     ruby = ['main.rb', 'internal/cli/app.rb', 'internal/cli/app_test.rb', 'lib/greeting.rb',
             'lib/greeting_test.rb']
-    for name in ['project.json', 'README.md', '.gitignore', '.gitattributes', *ruby]:
+    for name in ['project.json', 'README.md', 'LICENSE', '.gitignore', '.gitattributes', *ruby]:
         expect((project / name).is_file(), f'{name} is made')
     expect(not (project / 'src').exists() and not (project / 'test').exists(),
            'no src/ or test/')
@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
 # In C and in C++: an app unless it says otherwise, a tool, and what is not made yet.
 with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     root = Path(temporary)
-    common = ['project.json', 'CMakeLists.txt', 'README.md', '.gitignore', '.gitattributes',
+    common = ['project.json', 'CMakeLists.txt', 'README.md', 'LICENSE', '.gitignore', '.gitattributes',
               'src/main.c']
     game = ['src/game.c', 'src/game.h']
     player = ['data/player.png', 'src/player/player.c', 'src/player/player.h',

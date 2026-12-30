@@ -1885,3 +1885,7 @@ defined the same names. The GUI's have changed. What breaks, and what to write i
 | `tb_table()`, `tb_table_desc` and every other `tb_table_*` of the GUI's table but its models | `tb_table_view()`, `tb_table_view_desc`, `tb_table_view_*`. `tb_table_model` and its functions are as they were, and so is the container of `badger/table.h` |
 | `tb_progress_mode` of a progress bar | `tb_progress_bar_mode` |
 | `tb_script_feature.requires`, `.require_count` | `.needs`, `.need_count` |
+
+`badger new` writes the project's `LICENSE` for the licenses it has the text of: MIT, ISC, 0BSD,
+the two BSD ones, Zlib, Apache-2.0 and `proprietary`. For another it warns that the file is yours to
+add. `badger package` ships it.

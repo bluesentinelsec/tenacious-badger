@@ -28,6 +28,11 @@
 /* The templates of the version control's own files. */
 #define TB_PROJECT_IGNORE_TEMPLATE "gitignore"
 #define TB_PROJECT_ATTRIBUTES_TEMPLATE "gitattributes"
+/* Where the texts of licenses are, each named by its SPDX identifier. */
+#define TB_PROJECT_LICENSE_TEMPLATES "licenses/"
+
+/* The license's text, for the license the plan names. */
+#define TB_PROJECT_LICENSE_FILE {.name = "LICENSE", .license = true}
 
 /* -------------------------------------------------------------------------
  * The files.
@@ -293,6 +298,7 @@ static char *tb_project_ruby_readme(tb_project_plan *plan)
 static const tb_project_file tb_project_ruby_tool_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "README.md", .make = tb_project_ruby_readme},
+    TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
     {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
     {.name = "main.rb", .make = tb_project_main_rb},
@@ -311,6 +317,7 @@ static const tb_project_file tb_project_c_app_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     {.name = "README.md", .template_path = "app/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
     {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
     {.name = "src/main.c", .template_path = "app/src/main.c"},
@@ -329,6 +336,7 @@ static const tb_project_file tb_project_c_tool_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     {.name = "README.md", .template_path = "tool/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
     {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
     {.name = "src/main.c", .template_path = "tool/src/main.c", .bare_path = "tool/bare/main.c"},
@@ -349,6 +357,7 @@ static const tb_project_file tb_project_cpp_app_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     {.name = "README.md", .template_path = "app/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
     {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
     {.name = "src/main.cpp", .template_path = "cpp/app/src/main.cpp"},
@@ -375,6 +384,7 @@ static const tb_project_file tb_project_cpp_tool_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
     {.name = "README.md", .template_path = "tool/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
     {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
     {.name = "src/main.cpp",
@@ -447,7 +457,8 @@ const tb_project_kind *tb_project_kind_find(const char *type, const char *langua
  * Templates.
  * ------------------------------------------------------------------------- */
 
-static const tb_project_template *tb_project_template_find(const char *path)
+/* A template by its path; NULL for one that is not built in. */
+static const tb_project_template *tb_project_template_look(const char *path)
 {
     const tb_project_template *found = NULL;
 
@@ -458,14 +469,43 @@ static const tb_project_template *tb_project_template_find(const char *path)
             found = &tb_project_templates[index];
         }
     }
+    return found;
+}
+
+static const tb_project_template *tb_project_template_find(const char *path)
+{
+    const tb_project_template *const found = tb_project_template_look(path);
+
     TB_ASSERT_MSG(found != NULL, "a kind of project names a template that is not built in");
     return found;
 }
 
+/* The text of the license the plan names; NULL where badger has none, as of a license
+ * expression, whose texts are the author's to gather. */
+static const tb_project_template *tb_project_license_template(tb_project_plan *plan)
+{
+    const char *const license = tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE);
+    char path[TB_PROJECT_PATH_CAPACITY] = {0};
+    const tb_project_template *found = NULL;
+
+    (void)tb_fmt_buffer(path, sizeof(path), TB_PROJECT_LICENSE_TEMPLATES "%s.in", license);
+    found = tb_project_template_look(path);
+    if (found == NULL)
+    {
+        (void)tb_fmt_buffer(path, sizeof(path), TB_PROJECT_LICENSE_TEMPLATES "%s", license);
+        found = tb_project_template_look(path);
+    }
+    return found;
+}
+
 /* The template of a file as the plan stands; NULL for one that is made. */
-static const tb_project_template *tb_project_file_template(const tb_project_plan *plan,
+static const tb_project_template *tb_project_file_template(tb_project_plan *plan,
                                                            const tb_project_file *file)
 {
+    if (file->license)
+    {
+        return tb_project_license_template(plan);
+    }
     if (file->template_path == NULL)
     {
         return NULL;
@@ -557,11 +597,12 @@ static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_
 }
 
 /* Whether the plan writes a file of its kind. */
-static bool tb_project_writes(const tb_project_plan *plan, const tb_project_file *file)
+static bool tb_project_writes(tb_project_plan *plan, const tb_project_file *file)
 {
     const char *const ci = plan->given[TB_PROJECT_FIELD_CI];
     const bool checked = ci != NULL && !tb_str_equal(ci, "none");
-    return (!file->example || tb_project_plan_examples(plan)) && (!file->ci || checked);
+    return (!file->example || tb_project_plan_examples(plan)) && (!file->ci || checked) &&
+           (!file->license || tb_project_license_template(plan) != NULL);
 }
 
 size_t tb_project_plan_files(tb_project_plan *plan, const char **names, size_t capacity)
