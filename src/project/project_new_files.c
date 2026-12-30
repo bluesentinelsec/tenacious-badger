@@ -381,15 +381,17 @@ const tb_project_kind *tb_project_kind_find(const char *type, const char *langua
 
 static const tb_project_template *tb_project_template_find(const char *path)
 {
-    for (size_t index = 0; index < tb_project_template_count; index++)
+    const tb_project_template *found = NULL;
+
+    for (size_t index = 0; index < tb_project_template_count && found == NULL; index++)
     {
         if (tb_str_equal(tb_project_templates[index].path, path))
         {
-            return &tb_project_templates[index];
+            found = &tb_project_templates[index];
         }
     }
-    TB_ASSERT_MSG(false, "a kind of project names a template that is not built in");
-    return NULL;
+    TB_ASSERT_MSG(found != NULL, "a kind of project names a template that is not built in");
+    return found;
 }
 
 /* The template of a file as the plan stands; NULL for one that is made. */
