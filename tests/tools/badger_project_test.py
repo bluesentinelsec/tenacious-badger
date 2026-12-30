@@ -145,7 +145,7 @@ expect(status == 0 and str(moved.resolve()) in str(Path(out.strip().splitlines()
        'built where it moved to', out, err)
 
 # Another badger builds everything anew, though it is installed where this one was.
-tree = next((moved / 'out').glob('**/badger-configured.txt'))
+tree = next((moved / 'out' / 'debug').glob('**/badger-configured.txt'))
 kept = tree.with_name('kept-by-the-same-badger')
 kept.write_text('')
 status, out, err = run(moved, 'build')
