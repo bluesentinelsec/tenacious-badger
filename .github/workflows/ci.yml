@@ -137,13 +137,15 @@ jobs:
             done
           done
       # After the exports above are extracted by their pattern in dist/.
-      - name: Package, extract, and play the foundry, a program of one file
+      - name: Package the foundry with badger, extract it, and play it
         if: matrix.build_type == 'Release' && matrix.toolchain != 'linux-clang'
         shell: bash
         run: >
-          python3 tools/package_program.py --build build/ci --program foundry --output dist
-          ${{ matrix.toolchain == 'windows-msvc' && '--play d3d12 --software' || '' }}
-          ${{ matrix.toolchain == 'linux-gcc' && '--play vulkan --software' || '' }}
+          python3 tests/tools/foundry_project_test.py "$(command -v cmake)" build/ci Release
+          "$RUNNER_TEMP/foundry" --output dist
+          ${{ matrix.toolchain == 'windows-msvc' && '--draw --renderer=d3d12 --software' || '' }}
+          ${{ matrix.toolchain == 'linux-gcc' && '--draw --renderer=vulkan --software' || '' }}
+          || [ $? -eq 77 ]
       - name: Package and externally invoke the dynamic/static SDK
         if: matrix.toolchain != 'linux-clang'
         run: python3 tools/package_sdk.py --build build/ci --prefix stage/sdk --configuration ${{ matrix.build_type }} --output dist

@@ -1,0 +1,5 @@
+streamline/ holds the libraries of NVIDIA DLSS and NVIDIA Reflex, which this program uses on a
+GeForce RTX. They are (c) NVIDIA Corporation, under the licenses beside them.
+
+NVIDIA, GeForce RTX, NVIDIA DLSS and NVIDIA Reflex are trademarks or registered trademarks of
+NVIDIA Corporation.

@@ -164,12 +164,21 @@ add after the call:
 | `program_code` | What the program and its tests share: all but `main.c` |
 | `program_tests` | The tests, where there are any |
 
-`badger_project(LIBRARIES some_library)` links a library to all three. For anything it
+`badger_project(LIBRARIES some_library)` links a library to all three.
+`badger_project(SCREENS)` puts the engine's screens in the program, for a game whose `main`
+is `tb_host_play()` ([a game of one scene](demo.md#a-game-of-one-scene)). For anything it
 does not do, a project writes CMake of its own over the same library
 ([consuming](consuming.md)): nothing here is needed to use badger.
 
 The program is linked with `badger_static`, so it needs no library of badger's beside it.
-An app carries the engine's shaders. Code is compiled as C17 with strong warnings.
+An app carries the engine's shaders, and on a Windows laptop with two GPUs asks for the faster
+one. Code is compiled as C17 with strong warnings.
+
+## A finished one
+
+[`demo/scenes/foundry`](../demo/scenes/foundry) is a game of one scene as such a project: its
+code and its test, its pictures, and a `CMakeLists.txt` that ships a vendor's libraries beside
+the program. CI tests it, packages it and plays it on every platform.
 
 ## Not implemented yet
 

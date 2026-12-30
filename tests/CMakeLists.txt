@@ -272,8 +272,6 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
     demo/courtyard_fair_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard/courtyard_fair.c"
-    demo/foundry_map_test.c
-    "${PROJECT_SOURCE_DIR}/demo/scenes/foundry/foundry_map.c"
     demo/data_browser_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
@@ -466,7 +464,6 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The data browser demo's records and window, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard"
-        "${PROJECT_SOURCE_DIR}/demo/scenes/foundry"
         "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
         # The graph editor demo's graph and window, tested the same way.
         "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
@@ -1115,14 +1112,18 @@ if(TARGET badger_studio)
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/repl_plugin_test.py"
             "$<TARGET_FILE:badger_studio>")
     set_tests_properties(studio.lists_and_opens_its_plugins PROPERTIES SKIP_RETURN_CODE 77)
-    # Each demo that is a program of its own too, copied alone into an empty
-    # directory and played there with the null renderer.
-    foreach(program IN LISTS TB_DEMO_PROGRAMS)
-        add_test(NAME demo_program.${program}_is_one_file
-            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_program_test.py"
-                "$<TARGET_FILE:badger_demo_${program}>")
-        set_tests_properties(demo_program.${program}_is_one_file PROPERTIES SKIP_RETURN_CODE 77)
-    endforeach()
+    # The foundry, a demo that is a project too: tested, packaged and played by
+    # an installed badger, as its author would (docs/projects.md).
+    add_test(NAME studio.the_foundry_is_a_project
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/foundry_project_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/foundry_project")
+    set_tests_properties(studio.the_foundry_is_a_project PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        set_tests_properties(studio.the_foundry_is_a_project PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
     # A card captured as the build captures it, twice the same; skipped
     # where there is no display.
     add_test(NAME studio.captures_a_card_the_same_each_time

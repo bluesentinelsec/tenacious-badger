@@ -17,20 +17,29 @@
 #            NAME; under no name, `=PATH`, they are at the root.
 #   SHADERS  Carry the engine's shader libraries too, `Shaders/<backend>.tbsl`,
 #            where the renderer looks for them.
+#   SCREENS  Carry the engine's screens too, `Content/UI/...`: the pause menu,
+#            the options and the rest that tb_host_play() shows (badger/host.h).
 #   EMPTY    Make the archive even where there is nothing to put in it.
 #
 # It serves a program that builds the engine in its own tree (FetchContent)
 # and one that found an installed SDK (find_package).
+
+# Where the engine's screens are: in its source, unless an installed package said.
+get_property(badger_screens_known GLOBAL PROPERTY BADGER_SCREENS SET)
+if(NOT badger_screens_known)
+    set_property(GLOBAL PROPERTY BADGER_SCREENS "${CMAKE_CURRENT_LIST_DIR}/../resources/host")
+endif()
+
 function(badger_target_files target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "SHADERS;EMPTY" "NAME" "FILES")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "SHADERS;SCREENS;EMPTY" "NAME" "FILES")
     if(NOT TARGET ${target})
         message(FATAL_ERROR "badger_target_files(${target}): there is no such target")
     endif()
     if(NOT arg_NAME MATCHES "^[A-Za-z_][A-Za-z0-9_]*$")
         message(FATAL_ERROR "badger_target_files(${target}): NAME must be a name in C: '${arg_NAME}'")
     endif()
-    if(NOT arg_FILES AND NOT arg_SHADERS AND NOT arg_EMPTY)
-        message(FATAL_ERROR "badger_target_files(${target}): give it FILES, or SHADERS")
+    if(NOT arg_FILES AND NOT arg_SHADERS AND NOT arg_SCREENS AND NOT arg_EMPTY)
+        message(FATAL_ERROR "badger_target_files(${target}): give it FILES, SHADERS or SCREENS")
     endif()
     if(TARGET TenaciousBadger::badger-pack)
         set(packer TenaciousBadger::badger-pack)
@@ -40,6 +49,10 @@ function(badger_target_files target)
 
     set(entries "")
     set(depends "")
+    if(arg_SCREENS)
+        get_property(screens GLOBAL PROPERTY BADGER_SCREENS)
+        list(APPEND arg_FILES "=${screens}")
+    endif()
     foreach(entry IN LISTS arg_FILES)
         if(NOT entry MATCHES "^([^=]*)=(.+)$")
             message(FATAL_ERROR "badger_target_files(${target}): a file is NAME=PATH: '${entry}'")

@@ -132,7 +132,8 @@ badger_target_files(my_game NAME my_game_files SHADERS
 links it into the program. Each of `FILES` is `NAME=PATH`: a file, or a
 directory whose files are packed under `NAME`; `=PATH` packs a directory's
 files at the root. `SHADERS` adds the engine's shader libraries, in place of
-`badger_target_shaders()`. What changes is packed again by the next build.
+`badger_target_shaders()`, and `SCREENS` the pause menu, the options and the other screens
+that `tb_host_play()` shows. What changes is packed again by the next build.
 
 The program declares the archive by the name it was given, and hands it to
 the application runner, which reads it as it reads files beside the

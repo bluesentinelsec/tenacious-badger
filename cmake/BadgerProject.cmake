@@ -1,7 +1,7 @@
 include_guard(GLOBAL)
 
 #[[
-badger_project([LIBRARIES <target>...])
+badger_project([SCREENS] [LIBRARIES <target>...])
 
 Builds the project of the directory's project.json (docs/projects.md): what
 `badger new` writes calls it, and it is all that a project's CMakeLists.txt
@@ -36,12 +36,13 @@ On Windows the program carries the manifest's icon, name, version, publisher and
 copyright, as Explorer shows them. A Release build is stripped, and on macOS the
 program runs on the oldest macOS that both the manifest and the engine name.
 
-LIBRARIES are linked to all three. The code includes "badger_project.h", which
+SCREENS carries the engine's screens, for a game that tb_host_play() runs
+(badger/host.h). LIBRARIES are linked to all three. The code includes "badger_project.h", which
 is written from the manifest: the project's name, version and the like, and the
 archive of its data. An app, which draws, carries the engine's shaders too.
 ]]
 function(badger_project)
-    cmake_parse_arguments(PARSE_ARGV 0 arg "" "" "LIBRARIES")
+    cmake_parse_arguments(PARSE_ARGV 0 arg "SCREENS" "" "LIBRARIES")
     if(arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "badger_project: unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
     endif()
@@ -124,9 +125,15 @@ function(badger_project)
     if(WIN32)
         badger_project_resources(program "${manifest}" "${generated}")
     endif()
-    set(shaders "")
+    set(carried "")
+    if(arg_SCREENS)
+        list(APPEND carried SCREENS)
+    endif()
     if(project_type STREQUAL "app")
-        set(shaders SHADERS)
+        list(APPEND carried SHADERS)
+        if(WIN32)
+            badger_project_prefer_discrete_gpu(program)
+        endif()
         # It opens a window, and no console with it. Its entry is main(), as on
         # every other platform.
         set_target_properties(program PROPERTIES WIN32_EXECUTABLE TRUE)
@@ -134,7 +141,7 @@ function(badger_project)
             target_link_options(program PRIVATE "/ENTRY:mainCRTStartup")
         endif()
     endif()
-    badger_target_files(program NAME project_files ${shaders} EMPTY FILES ${files})
+    badger_target_files(program NAME project_files ${carried} EMPTY FILES ${files})
     if(tests)
         badger_target_files(program_tests NAME project_files EMPTY FILES ${files})
     endif()
@@ -163,6 +170,16 @@ function(badger_project_link_settings target)
         target_link_options(${target} PRIVATE -static-libgcc -Wl,--gc-sections
             "$<$<CONFIG:Release>:-s>")
     endif()
+endfunction()
+
+# Asks a laptop with two GPUs for the faster, by what its drivers read in the
+# program itself. Drivers read nothing of a library's.
+function(badger_project_prefer_discrete_gpu target)
+    set(source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/gpu_preference.c")
+    if(NOT EXISTS "${source}")
+        set(source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/platform/win32/gpu_preference.c")
+    endif()
+    target_sources(${target} PRIVATE "${source}")
 endfunction()
 
 # What Explorer shows of a program: its icon, name, version, publisher and
