@@ -706,9 +706,9 @@ static void tb_app_release(tb_app *app)
                        app->desc->callbacks.report == NULL && !app->desc->no_message_box &&
                        app->desc->frames == 0;
 
-    if (app->opened)
+    if (app->opened && driver != NULL)
     {
-        app->profile.driver->close_front(app);
+        driver->close_front(app);
     }
     tb_app_finish_work(app);
     tb_app_release_shutdown(app);
