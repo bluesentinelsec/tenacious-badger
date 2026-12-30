@@ -21,7 +21,8 @@
 tb_data_registry *tb_data_registry_create(const tb_allocator *allocator)
 {
     const tb_blocks blocks = tb_blocks_make(allocator);
-    tb_data_registry *const registry = tb_blocks_calloc(&blocks, 1, sizeof(tb_data_registry));
+    tb_data_registry *const registry =
+        (tb_data_registry *)tb_blocks_calloc(&blocks, 1, sizeof(tb_data_registry));
 
     registry->blocks = blocks;
     return registry;
@@ -367,7 +368,7 @@ tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_typ
     {
         return TB_DATA_DUPLICATE;
     }
-    made = tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_type));
+    made = (tb_data_type *)tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_type));
     made->registry = registry;
     made->defaults = tb_data_document_new(&registry->blocks, NULL);
     made->info = (tb_data_type_info){
@@ -388,8 +389,8 @@ tb_data_result tb_data_define_type(tb_data_registry *registry, const tb_data_typ
             tb_data_type_destroy(made);
             return TB_DATA_TOO_LARGE;
         }
-        registry->types = tb_blocks_realloc_array(&registry->blocks, registry->types, capacity,
-                                                  sizeof(tb_data_type *));
+        registry->types = (tb_data_type **)tb_blocks_realloc_array(
+            &registry->blocks, registry->types, capacity, sizeof(tb_data_type *));
         registry->type_capacity = capacity;
     }
     memmove(registry->types + slot + 1, registry->types + slot,
@@ -747,7 +748,8 @@ tb_data_result tb_data_add_field(tb_data_type *type, const tb_data_field_info *i
         {
             return TB_DATA_INVALID;
         }
-        if (container && !tb_data_default_fits(&(tb_data_field_info){.kind = info->kind}, value))
+        if (container &&
+            !tb_data_default_fits(TB_TEMPORARY(tb_data_field_info, .kind = info->kind), value))
         {
             return TB_DATA_INVALID;
         }
@@ -774,8 +776,8 @@ tb_data_result tb_data_add_field(tb_data_type *type, const tb_data_field_info *i
         {
             return TB_DATA_TOO_LARGE;
         }
-        type->fields = tb_blocks_realloc_array(&type->registry->blocks, type->fields, capacity,
-                                               sizeof(tb_data_field *));
+        type->fields = (tb_data_field **)tb_blocks_realloc_array(
+            &type->registry->blocks, type->fields, capacity, sizeof(tb_data_field *));
         type->field_capacity = capacity;
     }
     type->fields[type->field_count] = field;
@@ -828,11 +830,11 @@ tb_data_result tb_data_define_format(tb_data_registry *registry, const tb_data_f
         {
             return TB_DATA_TOO_LARGE;
         }
-        registry->formats = tb_blocks_realloc_array(&registry->blocks, registry->formats, capacity,
-                                                    sizeof(tb_data_format *));
+        registry->formats = (tb_data_format **)tb_blocks_realloc_array(
+            &registry->blocks, registry->formats, capacity, sizeof(tb_data_format *));
         registry->format_capacity = capacity;
     }
-    format = tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_format));
+    format = (tb_data_format *)tb_blocks_calloc(&registry->blocks, 1, sizeof(tb_data_format));
     format->name = tb_blocks_copy_string(&registry->blocks, info->name);
     format->root_type = tb_blocks_copy_string(&registry->blocks, info->root_type);
     format->doc = info->doc != NULL ? tb_blocks_copy_string(&registry->blocks, info->doc) : NULL;
@@ -869,9 +871,9 @@ tb_data_result tb_data_add_migration(tb_data_registry *registry, const char *nam
             return TB_DATA_DUPLICATE;
         }
     }
-    format->migrations =
-        tb_blocks_realloc_array(&registry->blocks, format->migrations, format->migration_count + 1,
-                                sizeof(tb_data_migration));
+    format->migrations = (tb_data_migration *)tb_blocks_realloc_array(
+        &registry->blocks, format->migrations, format->migration_count + 1,
+        sizeof(tb_data_migration));
     format->migrations[format->migration_count] =
         (tb_data_migration){.from = from, .function = function, .context = context};
     format->migration_count++;

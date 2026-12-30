@@ -220,7 +220,7 @@ tb_bitmap *tb_bitmap_try_create(uint32_t width, uint32_t height, tb_bitmap_forma
 
     if (size > 0)
     {
-        pixels = tb_allocator_try_calloc(allocator, size, 1, TB_BITMAP_PIXEL_ALIGNMENT);
+        pixels = (uint8_t *)tb_allocator_try_calloc(allocator, size, 1, TB_BITMAP_PIXEL_ALIGNMENT);
         if (pixels == NULL)
         {
             return NULL;
@@ -234,7 +234,8 @@ tb_bitmap *tb_bitmap_create(uint32_t width, uint32_t height, tb_bitmap_format fo
 {
     const size_t size = tb_bitmap_packed_size(width, height, format);
     uint8_t *const pixels =
-        size > 0 ? tb_allocator_calloc(allocator, size, 1, TB_BITMAP_PIXEL_ALIGNMENT) : NULL;
+        (uint8_t *)(size > 0 ? tb_allocator_calloc(allocator, size, 1, TB_BITMAP_PIXEL_ALIGNMENT)
+                             : NULL);
     return tb_bitmap_own(pixels, size, width, height, format, allocator);
 }
 
@@ -269,7 +270,8 @@ tb_bitmap *tb_bitmap_create_from(const void *pixels, size_t size, uint32_t width
     tb_bitmap *const bitmap = tb_bitmap_create(width, height, format, allocator);
     if (bitmap->size > 0)
     {
-        tb_bitmap_copy_rows(bitmap->pixels, bitmap->stride, pixels, stride, bitmap->stride, height);
+        tb_bitmap_copy_rows(bitmap->pixels, bitmap->stride, (const uint8_t *)pixels, stride,
+                            bitmap->stride, height);
     }
     return bitmap;
 }
@@ -281,7 +283,7 @@ tb_bitmap *tb_bitmap_wrap(void *pixels, size_t size, uint32_t width, uint32_t he
     tb_bitmap *const bitmap = tb_bitmap_new(allocator, width, height, format);
     bitmap->stride = stride;
     bitmap->size = tb_bitmap_extent(width, height, stride, format);
-    bitmap->pixels = bitmap->size > 0 ? pixels : NULL;
+    bitmap->pixels = (uint8_t *)(bitmap->size > 0 ? pixels : NULL);
     return bitmap;
 }
 

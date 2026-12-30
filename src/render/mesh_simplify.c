@@ -216,7 +216,7 @@ static void find_places(tb_simplifier *simplifier)
     {
         slot_count *= 2u;
     }
-    slots = tb_calloc(slot_count, sizeof(*slots));
+    slots = (uint32_t *)tb_calloc(slot_count, sizeof(*slots));
     for (size_t index = 0; index < simplifier->vertex_count; index++)
     {
         const uint32_t vertex = (uint32_t)index;
@@ -811,22 +811,22 @@ static void collapse_place(tb_simplifier *simplifier, const tb_around *around,
 tb_simplifier *tb_simplifier_create(const tb_mesh_vertex *vertices, size_t vertex_count,
                                     const uint32_t *indices, size_t index_count)
 {
-    tb_simplifier *const made = tb_calloc(1, sizeof(*made));
+    tb_simplifier *const made = (tb_simplifier *)tb_calloc(1, sizeof(*made));
 
     made->vertices = vertices;
     made->vertex_count = vertex_count;
     made->triangle_count = index_count / 3u;
-    made->corners = tb_calloc(index_count, sizeof(*made->corners));
-    made->next_corner = tb_calloc(index_count, sizeof(*made->next_corner));
-    made->place_of = tb_calloc(vertex_count, sizeof(*made->place_of));
-    made->next_wedge = tb_calloc(vertex_count, sizeof(*made->next_wedge));
-    made->became = tb_calloc(vertex_count, sizeof(*made->became));
-    made->first = tb_calloc(vertex_count, sizeof(*made->first));
-    made->seen = tb_calloc(vertex_count, sizeof(*made->seen));
-    made->used = tb_calloc(vertex_count, sizeof(*made->used));
-    made->quadrics = tb_calloc(vertex_count, sizeof(*made->quadrics));
-    made->queued = tb_calloc(vertex_count, sizeof(*made->queued));
-    made->heap = tb_calloc(vertex_count, sizeof(*made->heap));
+    made->corners = (uint32_t *)tb_calloc(index_count, sizeof(*made->corners));
+    made->next_corner = (uint32_t *)tb_calloc(index_count, sizeof(*made->next_corner));
+    made->place_of = (uint32_t *)tb_calloc(vertex_count, sizeof(*made->place_of));
+    made->next_wedge = (uint32_t *)tb_calloc(vertex_count, sizeof(*made->next_wedge));
+    made->became = (uint32_t *)tb_calloc(vertex_count, sizeof(*made->became));
+    made->first = (uint32_t *)tb_calloc(vertex_count, sizeof(*made->first));
+    made->seen = (uint32_t *)tb_calloc(vertex_count, sizeof(*made->seen));
+    made->used = (bool *)tb_calloc(vertex_count, sizeof(*made->used));
+    made->quadrics = (tb_quadric *)tb_calloc(vertex_count, sizeof(*made->quadrics));
+    made->queued = (bool *)tb_calloc(vertex_count, sizeof(*made->queued));
+    made->heap = (tb_heap_entry *)tb_calloc(vertex_count, sizeof(*made->heap));
     find_places(made);
     take_triangles(made, indices);
     make_quadrics(made);

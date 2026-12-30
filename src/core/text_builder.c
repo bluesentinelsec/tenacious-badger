@@ -102,14 +102,14 @@ static bool tb_text_builder_grow(tb_text_builder *builder, size_t additional, bo
     }
     if (builder->bytes == NULL)
     {
-        bytes = tb_allocator_try_alloc(allocator, tb_text_builder_size(capacity),
-                                       TB_TEXT_BUILDER_ALIGNMENT);
+        bytes = (char *)tb_allocator_try_alloc(allocator, tb_text_builder_size(capacity),
+                                               TB_TEXT_BUILDER_ALIGNMENT);
     }
     else
     {
-        bytes = tb_allocator_try_realloc(allocator, builder->bytes,
-                                         tb_text_builder_size(builder->capacity),
-                                         tb_text_builder_size(capacity), TB_TEXT_BUILDER_ALIGNMENT);
+        bytes = (char *)tb_allocator_try_realloc(
+            allocator, builder->bytes, tb_text_builder_size(builder->capacity),
+            tb_text_builder_size(capacity), TB_TEXT_BUILDER_ALIGNMENT);
     }
     if (bytes == NULL)
     {
@@ -385,13 +385,13 @@ static char *tb_text_builder_hand_over(tb_text_builder *builder, size_t size)
 
     if (builder->bytes == NULL)
     {
-        bytes = tb_allocator_alloc(allocator, size, TB_TEXT_BUILDER_ALIGNMENT);
+        bytes = (char *)tb_allocator_alloc(allocator, size, TB_TEXT_BUILDER_ALIGNMENT);
     }
     else
     {
-        bytes =
-            tb_allocator_realloc(allocator, builder->bytes, tb_text_builder_size(builder->capacity),
-                                 size, TB_TEXT_BUILDER_ALIGNMENT);
+        bytes = (char *)tb_allocator_realloc(allocator, builder->bytes,
+                                             tb_text_builder_size(builder->capacity), size,
+                                             TB_TEXT_BUILDER_ALIGNMENT);
     }
     tb_text_builder_forget(builder);
     return bytes;

@@ -176,7 +176,7 @@ bool tb_linux_read_all(int descriptor, int other, void (*pump)(void *context), v
 
 bool tb_linux_write_all(int descriptor, const void *bytes, size_t length, uint64_t patience)
 {
-    const char *const content = bytes;
+    const char *const content = (const char *)bytes;
     const int milliseconds = (int)((patience + 999999u) / 1000000u);
     sigset_t pipe_signal;
     sigset_t previous;
@@ -294,7 +294,7 @@ static bool tb_wl_clipboard_load(tb_wl_clipboard *clipboard)
 
 tb_wl_clipboard *tb_wl_clipboard_open(tb_window_system *system, void *display)
 {
-    tb_wl_clipboard *const clipboard = tb_calloc(1, sizeof(tb_wl_clipboard));
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)tb_calloc(1, sizeof(tb_wl_clipboard));
 
     clipboard->system = system;
     clipboard->display = display;
@@ -396,10 +396,10 @@ static tb_wl_offer *tb_wl_clipboard_claim(tb_wl_clipboard *clipboard, void *prox
 
 static void tb_wl_offer_type(void *data, void *proxy, const char *type)
 {
-    tb_wl_offer *const offer = data;
+    tb_wl_offer *const offer = (tb_wl_offer *)data;
 
     (void)proxy;
-    offer->types = tb_realloc_array(offer->types, offer->count + 1u, sizeof(char *));
+    offer->types = (char **)tb_realloc_array(offer->types, offer->count + 1u, sizeof(char *));
     offer->types[offer->count] = tb_str_dup(NULL, type);
     offer->count++;
 }
@@ -428,8 +428,8 @@ static struct
 /* The compositor announces an offer, then says what it is of. */
 static void tb_wl_device_data_offer(void *data, void *device, void *proxy)
 {
-    tb_wl_clipboard *const clipboard = data;
-    tb_wl_offer *const offer = tb_calloc(1, sizeof(tb_wl_offer));
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
+    tb_wl_offer *const offer = (tb_wl_offer *)tb_calloc(1, sizeof(tb_wl_offer));
 
     (void)device;
     offer->owner = clipboard;
@@ -443,7 +443,7 @@ static void tb_wl_device_data_offer(void *data, void *device, void *proxy)
 static void tb_wl_device_enter(void *data, void *device, uint32_t serial, void *surface, int32_t x,
                                int32_t y, void *proxy)
 {
-    tb_wl_clipboard *const clipboard = data;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
 
     (void)device;
     (void)serial;
@@ -456,7 +456,7 @@ static void tb_wl_device_enter(void *data, void *device, uint32_t serial, void *
 
 static void tb_wl_device_leave(void *data, void *device)
 {
-    tb_wl_clipboard *const clipboard = data;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
 
     (void)device;
     tb_wl_clipboard_destroy_offer(clipboard, clipboard->drag);
@@ -482,7 +482,7 @@ static void tb_wl_device_drop(void *data, void *device)
  * told what the clipboard holds. */
 static void tb_wl_device_selection(void *data, void *device, void *proxy)
 {
-    tb_wl_clipboard *const clipboard = data;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
 
     (void)device;
     tb_wl_clipboard_destroy_offer(clipboard, clipboard->selection);
@@ -551,7 +551,7 @@ static void tb_wl_source_target(void *data, void *source, const char *type)
  * into the pipe the program gave, which is then closed. */
 static void tb_wl_source_send(void *data, void *source, const char *type, int32_t descriptor)
 {
-    tb_wl_clipboard *const clipboard = data;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
     size_t length = 0;
     void *const bytes = tb_clipboard_store_serve(&clipboard->store, type, &length);
 
@@ -563,7 +563,7 @@ static void tb_wl_source_send(void *data, void *source, const char *type, int32_
 /* Another program copied: what this one offered is not asked for again. */
 static void tb_wl_source_cancelled(void *data, void *source)
 {
-    tb_wl_clipboard *const clipboard = data;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)data;
 
     if (source != clipboard->source)
     {
@@ -664,7 +664,7 @@ static tb_clipboard_result tb_wl_clipboard_query(tb_window_system *system, tb_cl
 
 static void tb_wl_clipboard_pump(void *context)
 {
-    tb_wl_clipboard *const clipboard = context;
+    tb_wl_clipboard *const clipboard = (tb_wl_clipboard *)context;
 
     clipboard->system->ops->pump(clipboard->system, 0);
 }

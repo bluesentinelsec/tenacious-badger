@@ -17,7 +17,7 @@ typedef union tb_allocator_scalar {
     void (*function)(void);
 } tb_allocator_scalar;
 
-#define TB_ALLOCATOR_HEAP_ALIGNMENT _Alignof(tb_allocator_scalar)
+#define TB_ALLOCATOR_HEAP_ALIGNMENT TB_ALIGN_OF(tb_allocator_scalar)
 
 static bool tb_allocator_is_power_of_two(size_t value)
 {

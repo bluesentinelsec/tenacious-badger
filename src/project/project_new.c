@@ -86,7 +86,7 @@ const char *tb_project_type_summary(const char *type)
 
 tb_project_plan *tb_project_plan_create(const tb_project_plan_options *options)
 {
-    tb_project_plan *const plan = tb_calloc(1, sizeof(*plan));
+    tb_project_plan *const plan = (tb_project_plan *)tb_calloc(1, sizeof(*plan));
 
     TB_ASSERT(options != NULL && options->working_directory != NULL && options->vcs != NULL);
     plan->working_directory = tb_str_dup(NULL, options->working_directory);
@@ -337,7 +337,7 @@ typedef struct tb_project_contents
 static tb_project_contents tb_project_look(tb_project_plan *plan, const char *path)
 {
     tb_project_contents contents = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_directory directory = {0};
     char name[TB_PROJECT_PATH_CAPACITY] = {0};
     char only[TB_PROJECT_PATH_CAPACITY] = {0};
@@ -466,7 +466,7 @@ bool tb_project_plan_reuses_repository(tb_project_plan *plan)
 /* The nearest directory that exists at or above `path`, into `buffer`. */
 static bool tb_project_existing_ancestor(const char *path, char *buffer, size_t capacity)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     size_t needed = 0;
 
     (void)tb_fmt_buffer(buffer, capacity, "%s", path);
@@ -1000,7 +1000,7 @@ static void tb_project_remove_tree(const char *path)
     char name[TB_PROJECT_PATH_CAPACITY] = {0};
     size_t required = 0;
     const tb_path_view view = {path, tb_str_length(path)};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
     {
@@ -1097,6 +1097,7 @@ static bool tb_project_check_all(tb_project_plan *plan, char *message, size_t ca
 
 tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *message, size_t capacity)
 {
+    bool moved = false;
     char destination[TB_PROJECT_PATH_CAPACITY] = {0};
     char parent[TB_PROJECT_PATH_CAPACITY] = {0};
     char temporary[TB_PROJECT_PATH_CAPACITY] = {0};
@@ -1148,10 +1149,10 @@ tb_project_write_result tb_project_plan_write(tb_project_plan *plan, char *messa
         tb_project_remove_repository(backend, temporary);
         unversioned = true;
     }
-    const bool moved =
-        exists ? tb_project_move_entries(temporary, destination)
-               : tb_fs_rename((tb_path_view){temporary, tb_str_length(temporary)},
-                              (tb_path_view){destination, tb_str_length(destination)}) == TB_FS_OK;
+    moved = exists
+                ? tb_project_move_entries(temporary, destination)
+                : tb_fs_rename((tb_path_view){temporary, tb_str_length(temporary)},
+                               (tb_path_view){destination, tb_str_length(destination)}) == TB_FS_OK;
     if (!moved)
     {
         (void)tb_fmt_buffer(message, capacity, "could not move the project into %s.",

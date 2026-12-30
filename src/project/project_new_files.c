@@ -515,7 +515,7 @@ static char *tb_project_file_bytes(tb_project_plan *plan, const tb_project_file 
     if (from != NULL && !tb_str_ends_with(from->path, ".in"))
     {
         *length = from->length;
-        bytes = tb_malloc(from->length + 1);
+        bytes = (char *)tb_malloc(from->length + 1);
         /* The zero that follows a template's bytes is copied too. */
         memcpy(bytes, from->bytes, from->length + 1);
         return bytes;
@@ -563,6 +563,8 @@ static void tb_project_set_string(tb_data_node *root, const char *path, const ch
 /* The manifest, written in full by the data model. */
 static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *length)
 {
+    tb_data_node *root = NULL;
+    tb_data_node *features = NULL;
     const tb_project_kind *const kind = tb_project_plan_kind(plan);
     tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_document *document = NULL;
@@ -576,7 +578,7 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
         goto cleanup;
         /* coverage-on */
     }
-    tb_data_node *const root = tb_data_root(document);
+    root = tb_data_root(document);
     tb_project_set_string(root, "type", kind->type);
     tb_project_set_string(root, "language", kind->language);
     tb_project_set_string(root, "name", tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME));
@@ -590,7 +592,7 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     tb_project_set_string(root, "license", tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
     tb_project_set_string(root, "id", tb_project_plan_get(plan, TB_PROJECT_FIELD_ID));
     tb_project_set_string(root, "module", tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE));
-    tb_data_node *const features = tb_data_get(root, "features");
+    features = tb_data_get(root, "features");
     TB_ASSERT(features != NULL);
     tb_data_set_array(features);
     if (kind->feature != NULL)

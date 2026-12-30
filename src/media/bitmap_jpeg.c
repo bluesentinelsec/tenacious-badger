@@ -617,10 +617,10 @@ static bool jpeg_lay_out(const jpeg_decoder *decoder, jpeg_component *component)
     component->blocks_down = decoder->units_down * component->down;
     component->stride = (size_t)component->blocks_across * JPEG_SIDE;
     const size_t blocks = (size_t)component->blocks_across * component->blocks_down;
-    component->samples = tb_try_calloc(blocks, JPEG_BLOCK);
+    component->samples = (uint8_t *)tb_try_calloc(blocks, JPEG_BLOCK);
     if (decoder->progressive)
     {
-        component->coefficients = tb_try_calloc(blocks, JPEG_BLOCK * sizeof(int16_t));
+        component->coefficients = (int16_t *)tb_try_calloc(blocks, JPEG_BLOCK * sizeof(int16_t));
     }
     return component->samples != NULL && (!decoder->progressive || component->coefficients != NULL);
 }
@@ -974,7 +974,7 @@ tb_bitmap_result tb_bitmap_decode_jpeg(const uint8_t *bytes, size_t length, uint
                                        tb_bitmap **bitmap, tb_bitmap_error *error)
 {
     /* On the heap: it is about 13 KiB, most of it tables of codes. */
-    jpeg_decoder *const decoder = tb_calloc(1, sizeof(*decoder));
+    jpeg_decoder *const decoder = (jpeg_decoder *)tb_calloc(1, sizeof(*decoder));
 
     TB_ASSERT(tb_bitmap_is_jpeg(bytes, length));
     decoder->bytes = bytes;

@@ -172,11 +172,11 @@ static tb_rhi_result tb_d3d11_open_adapter(tb_d3d11_device *device,
 
     if (options->adapter == TB_RHI_ADAPTER_SOFTWARE)
     {
-        result =
-            IDXGIFactory2_QueryInterface(device->factory, &IID_IDXGIFactory4, (void **)&factory4);
+        result = IDXGIFactory2_QueryInterface(device->factory, TB_COM_ID(IID_IDXGIFactory4),
+                                              (void **)&factory4);
         if (SUCCEEDED(result))
         {
-            result = IDXGIFactory4_EnumWarpAdapter(factory4, &IID_IDXGIAdapter1,
+            result = IDXGIFactory4_EnumWarpAdapter(factory4, TB_COM_ID(IID_IDXGIAdapter1),
                                                    (void **)&device->adapter);
             IDXGIFactory4_Release(factory4);
         }
@@ -189,7 +189,8 @@ static tb_rhi_result tb_d3d11_open_adapter(tb_d3d11_device *device,
                    : tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "d3d11: WARP makes no device (0x%08lx)",
                                  (unsigned long)result);
     }
-    (void)IDXGIFactory2_QueryInterface(device->factory, &IID_IDXGIFactory6, (void **)&factory6);
+    (void)IDXGIFactory2_QueryInterface(device->factory, TB_COM_ID(IID_IDXGIFactory6),
+                                       (void **)&factory6);
     for (UINT index = 0;; index++)
     {
         IDXGIAdapter1 *adapter = NULL;
@@ -200,7 +201,7 @@ static tb_rhi_result tb_d3d11_open_adapter(tb_d3d11_device *device,
                                                   ? DXGI_GPU_PREFERENCE_MINIMUM_POWER
                                                   : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
             result = IDXGIFactory6_EnumAdapterByGpuPreference(
-                factory6, index, order, &IID_IDXGIAdapter1, (void **)&adapter);
+                factory6, index, order, TB_COM_ID(IID_IDXGIAdapter1), (void **)&adapter);
         }
         else
         {
@@ -296,7 +297,7 @@ static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
                                             tb_rhi_device_info *info, tb_rhi_error *error)
 {
     (void)window;
-    tb_d3d11_device *device = tb_calloc(1, sizeof(*device));
+    tb_d3d11_device *device = (tb_d3d11_device *)tb_calloc(1, sizeof(*device));
     IDXGIFactory5 *factory5 = NULL;
     BOOL tearing = FALSE;
     HRESULT result = S_OK;
@@ -309,11 +310,11 @@ static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
         goto failed;
     }
     result = device->create_factory(options->validation ? DXGI_CREATE_FACTORY_DEBUG : 0,
-                                    &IID_IDXGIFactory2, (void **)&device->factory);
+                                    TB_COM_ID(IID_IDXGIFactory2), (void **)&device->factory);
     if (FAILED(result) && options->validation)
     {
         /* coverage-off: the machines the tests run on have DXGI's debug layer */
-        result = device->create_factory(0, &IID_IDXGIFactory2, (void **)&device->factory);
+        result = device->create_factory(0, TB_COM_ID(IID_IDXGIFactory2), (void **)&device->factory);
         /* coverage-on */
     }
     if (FAILED(result))
@@ -324,8 +325,8 @@ static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
         goto failed;
         /* coverage-on */
     }
-    if (SUCCEEDED(
-            IDXGIFactory2_QueryInterface(device->factory, &IID_IDXGIFactory5, (void **)&factory5)))
+    if (SUCCEEDED(IDXGIFactory2_QueryInterface(device->factory, TB_COM_ID(IID_IDXGIFactory5),
+                                               (void **)&factory5)))
     {
         if (SUCCEEDED(IDXGIFactory5_CheckFeatureSupport(
                 factory5, DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tearing, sizeof(tearing))))
@@ -341,11 +342,11 @@ static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
     }
     if (options->validation)
     {
-        (void)ID3D11Device_QueryInterface(device->device, &IID_ID3D11InfoQueue,
+        (void)ID3D11Device_QueryInterface(device->device, TB_COM_ID(IID_ID3D11InfoQueue),
                                           (void **)&device->info_queue);
     }
-    (void)ID3D11DeviceContext_QueryInterface(device->context, &IID_ID3DUserDefinedAnnotation,
-                                             (void **)&device->annotation);
+    (void)ID3D11DeviceContext_QueryInterface(
+        device->context, TB_COM_ID(IID_ID3DUserDefinedAnnotation), (void **)&device->annotation);
     tb_d3d11_describe(device, info);
     made = tb_d3d11_constant_buffers(device, error);
     if (made != TB_RHI_OK)
@@ -353,9 +354,10 @@ static tb_rhi_result tb_d3d11_device_create(struct tb_window *window,
         goto failed;
     }
     device->view_count = info->bindless_resources;
-    device->views = tb_calloc(device->view_count, sizeof(*device->views));
+    device->views = (tb_d3d11_view *)tb_calloc(device->view_count, sizeof(*device->views));
     device->sampler_count = info->bindless_samplers;
-    device->samplers = tb_calloc(device->sampler_count, sizeof(*device->samplers));
+    device->samplers =
+        (ID3D11SamplerState **)tb_calloc(device->sampler_count, sizeof(*device->samplers));
     tb_d3d11_drain_messages(device);
     *state = device;
     return TB_RHI_OK;
@@ -373,7 +375,7 @@ failed:
 
 static void tb_d3d11_device_destroy(void *state)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
 
     tb_d3d11_release_lists(device);
     for (size_t index = 0; index < device->pending_count; index++)
@@ -445,7 +447,7 @@ uint64_t tb_d3d11_poll(tb_d3d11_device *device)
 
 static uint64_t tb_d3d11_completed(void *state)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
     uint64_t completed = 0;
 
     tb_mutex_lock(&device->context_lock);
@@ -456,7 +458,7 @@ static uint64_t tb_d3d11_completed(void *state)
 
 static tb_rhi_result tb_d3d11_wait(void *state, uint64_t submission)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
     bool done = false;
 
     tb_mutex_lock(&device->context_lock);
@@ -484,7 +486,7 @@ static tb_rhi_result tb_d3d11_wait(void *state, uint64_t submission)
 
 static void tb_d3d11_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
 
     tb_dxgi_display_of(&device->display, device->create_factory, window, display);
 }

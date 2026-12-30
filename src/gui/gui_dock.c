@@ -133,7 +133,8 @@ static const tb_widget_class *tb_gui_dock_overlay_class(void);
 
 tb_gui_dock *tb_gui_dock_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == tb_dock_class() ? tb_widget_data(widget) : NULL;
+    return (tb_gui_dock *)(tb_widget_class_of(widget) == tb_dock_class() ? tb_widget_data(widget)
+                                                                         : NULL);
 }
 
 /* ---------------------------------------------------------------------------
@@ -161,7 +162,7 @@ static float tb_gui_dock_clamp(float value, float low, float high)
 
 static void tb_gui_dock_init(tb_widget widget, void *data)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     dock->blocks = &widget.gui->blocks;
     dock->root = TB_DOCK_NONE;
@@ -184,7 +185,7 @@ static void tb_gui_dock_panel_free(const tb_blocks *blocks, tb_dock_panel *panel
 
 static void tb_gui_dock_destroy(tb_widget widget, void *data)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     tb_gui_dock_keep_free(widget, dock);
     for (size_t index = 0; index < dock->panel_count; index++)
@@ -225,8 +226,8 @@ static uint32_t tb_gui_dock_panel_new(tb_gui_dock *dock)
     if (dock->panel_count == dock->panel_capacity)
     {
         dock->panel_capacity = dock->panel_capacity == 0 ? TB_DOCK_FIRST : dock->panel_capacity * 2;
-        dock->panels = tb_blocks_realloc_array(dock->blocks, dock->panels, dock->panel_capacity,
-                                               sizeof(*dock->panels));
+        dock->panels = (tb_dock_panel *)tb_blocks_realloc_array(
+            dock->blocks, dock->panels, dock->panel_capacity, sizeof(*dock->panels));
     }
     dock->panels[dock->panel_count] = (tb_dock_panel){0};
     dock->panel_count++;
@@ -281,8 +282,8 @@ uint32_t tb_gui_dock_group_new(tb_widget widget, tb_gui_dock *dock)
         {
             dock->group_capacity =
                 dock->group_capacity == 0 ? TB_DOCK_FIRST : dock->group_capacity * 2;
-            dock->groups = tb_blocks_realloc_array(dock->blocks, dock->groups, dock->group_capacity,
-                                                   sizeof(*dock->groups));
+            dock->groups = (tb_dock_group *)tb_blocks_realloc_array(
+                dock->blocks, dock->groups, dock->group_capacity, sizeof(*dock->groups));
         }
         found = (uint32_t)dock->group_count;
         dock->group_count++;
@@ -294,7 +295,7 @@ uint32_t tb_gui_dock_group_new(tb_widget widget, tb_gui_dock *dock)
      * The dock's data is its own block, which making a widget does not
      * move. */
     const tb_widget frame = tb_widget_create(widget, tb_gui_dock_frame_class());
-    tb_gui_dock_frame *const held = tb_widget_data(frame);
+    tb_gui_dock_frame *const held = (tb_gui_dock_frame *)tb_widget_data(frame);
     if (held != NULL)
     {
         held->group = found;
@@ -316,8 +317,8 @@ static uint32_t tb_gui_dock_node_new(tb_gui_dock *dock)
     if (dock->node_count == dock->node_capacity)
     {
         dock->node_capacity = dock->node_capacity == 0 ? TB_DOCK_FIRST : dock->node_capacity * 2;
-        dock->nodes = tb_blocks_realloc_array(dock->blocks, dock->nodes, dock->node_capacity,
-                                              sizeof(*dock->nodes));
+        dock->nodes = (tb_dock_node *)tb_blocks_realloc_array(
+            dock->blocks, dock->nodes, dock->node_capacity, sizeof(*dock->nodes));
     }
     dock->node_count++;
     return (uint32_t)(dock->node_count - 1);
@@ -415,8 +416,8 @@ void tb_gui_dock_group_float(tb_gui_dock *dock, uint32_t group, tb_canvas_rect r
     if (dock->float_count == dock->float_capacity)
     {
         dock->float_capacity = dock->float_capacity == 0 ? TB_DOCK_FIRST : dock->float_capacity * 2;
-        dock->floats = tb_blocks_realloc_array(dock->blocks, dock->floats, dock->float_capacity,
-                                               sizeof(*dock->floats));
+        dock->floats = (uint32_t *)tb_blocks_realloc_array(
+            dock->blocks, dock->floats, dock->float_capacity, sizeof(*dock->floats));
     }
     dock->floats[dock->float_count] = group;
     dock->float_count++;
@@ -483,7 +484,7 @@ static void tb_gui_dock_group_forget(tb_gui_dock *dock, uint32_t group)
     }
     if (dock->target.group == group)
     {
-        dock->target = (tb_dock_target){0};
+        dock->target = (tb_dock_target)TB_ZERO;
     }
     if (dock->press_group == group)
     {
@@ -515,8 +516,8 @@ void tb_gui_dock_group_add(tb_gui_dock *dock, uint32_t group, uint32_t panel, si
     if (held->count == held->capacity)
     {
         held->capacity = held->capacity == 0 ? TB_DOCK_FIRST : held->capacity * 2;
-        held->tabs =
-            tb_blocks_realloc_array(dock->blocks, held->tabs, held->capacity, sizeof(*held->tabs));
+        held->tabs = (uint32_t *)tb_blocks_realloc_array(dock->blocks, held->tabs, held->capacity,
+                                                         sizeof(*held->tabs));
     }
     for (size_t index = held->count; index > place; index--)
     {
@@ -996,7 +997,7 @@ static void tb_gui_dock_put(tb_widget child, tb_canvas_rect rect)
 
 static void tb_gui_dock_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     tb_gui_dock_prune(widget, dock);
     dock->inner = rect;
@@ -1028,7 +1029,7 @@ static void tb_gui_dock_arrange(tb_widget widget, void *data, tb_canvas_rect rec
 
 static tb_vec2 tb_gui_dock_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_dock *const dock = data;
+    const tb_gui_dock *const dock = (const tb_gui_dock *)data;
     const tb_vec2 least =
         dock->root != TB_DOCK_NONE ? tb_gui_dock_least(widget, dock, dock->root) : (tb_vec2){0};
 
@@ -1439,7 +1440,7 @@ static void tb_gui_dock_drag_begin(tb_widget widget, tb_gui_dock *dock, tb_widge
     dock->drag_group = group;
     dock->drag_panel = panel;
     dock->drag_over = TB_DOCK_NONE;
-    dock->target = (tb_dock_target){0};
+    dock->target = (tb_dock_target)TB_ZERO;
     /* A floating group dragged whole follows the mouse. */
     dock->drag_moves = held->floating && tb_gui_dock_drags_group(dock);
     dock->drag_start = tb_gui_dock_float_seen(dock, group);
@@ -1471,7 +1472,7 @@ static uint32_t *tb_gui_dock_carried(const tb_gui_dock *dock, size_t *count)
     const tb_dock_group *const group = &dock->groups[dock->drag_group];
     const bool whole = dock->drag_panel == TB_DOCK_NONE;
     uint32_t *const panels =
-        tb_blocks_alloc(dock->blocks, (whole ? group->count : 1) * sizeof(*panels));
+        (uint32_t *)tb_blocks_alloc(dock->blocks, (whole ? group->count : 1) * sizeof(*panels));
 
     *count = whole ? group->count : 1;
     for (size_t index = 0; index < *count; index++)
@@ -1662,7 +1663,7 @@ static void tb_gui_dock_resize(tb_widget widget, tb_gui_dock *dock, tb_vec2 poin
 static bool tb_gui_dock_frame_group(tb_widget frame, const void *data, tb_widget *widget,
                                     tb_gui_dock **dock, uint32_t *group)
 {
-    const tb_gui_dock_frame *const held = data;
+    const tb_gui_dock_frame *const held = (const tb_gui_dock_frame *)data;
 
     *widget = tb_widget_parent(frame);
     *dock = tb_gui_dock_of(*widget);
@@ -2063,7 +2064,7 @@ static const tb_widget_class *tb_gui_dock_overlay_class(void)
 
 static void tb_gui_dock_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_dock *const dock = data;
+    const tb_gui_dock *const dock = (const tb_gui_dock *)data;
     const tb_style *const style = tb_style_of(widget);
 
     /* Its docked groups and its sashes cover it: its own ground is drawn
@@ -2146,7 +2147,7 @@ static bool tb_gui_dock_key(tb_widget widget, tb_gui_dock *dock, const tb_gui_ev
 
 static bool tb_gui_dock_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     switch (event->kind)
     {
@@ -2239,7 +2240,7 @@ static bool tb_gui_dock_event(tb_widget widget, void *data, const tb_gui_event *
 
 static bool tb_gui_dock_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     (void)widget;
     if (!(value->number >= 0.0f))
@@ -2252,7 +2253,7 @@ static bool tb_gui_dock_set_width(tb_widget widget, void *data, const tb_gui_val
 
 static bool tb_gui_dock_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_dock *const dock = data;
+    const tb_gui_dock *const dock = (const tb_gui_dock *)data;
 
     (void)widget;
     *value = tb_gui_float(dock->width);
@@ -2261,7 +2262,7 @@ static bool tb_gui_dock_get_width(tb_widget widget, const void *data, tb_gui_val
 
 static bool tb_gui_dock_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_dock *const dock = data;
+    tb_gui_dock *const dock = (tb_gui_dock *)data;
 
     (void)widget;
     if (!(value->number >= 0.0f))
@@ -2274,7 +2275,7 @@ static bool tb_gui_dock_set_height(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_dock_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_dock *const dock = data;
+    const tb_gui_dock *const dock = (const tb_gui_dock *)data;
 
     (void)widget;
     *value = tb_gui_float(dock->height);
@@ -2300,7 +2301,7 @@ static const tb_gui_property tb_gui_dock_properties[] = {
  * file holds (tb_dock_save()). */
 static const char *tb_gui_dock_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_dock *const dock = data;
+    const tb_gui_dock *const dock = (const tb_gui_dock *)data;
 
     (void)widget;
     for (size_t index = 0; index < dock->panel_count; index++)
@@ -2314,12 +2315,12 @@ static const char *tb_gui_dock_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_dock_kind = {.name = "dock",
-                                                 .role = TB_GUI_ROLE_DOCK,
                                                  .data_size = sizeof(tb_gui_dock),
                                                  .properties = tb_gui_dock_properties,
                                                  .property_count =
                                                      TB_GUI_COUNT_OF(tb_gui_dock_properties),
                                                  .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                 .role = TB_GUI_ROLE_DOCK,
                                                  .init = tb_gui_dock_init,
                                                  .destroy = tb_gui_dock_destroy,
                                                  .measure = tb_gui_dock_measure,

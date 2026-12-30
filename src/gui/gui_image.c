@@ -30,7 +30,7 @@ static tb_gui_image *tb_gui_image_of(tb_widget widget);
 
 static void tb_gui_image_init(tb_widget widget, void *data)
 {
-    tb_gui_image *const image = data;
+    tb_gui_image *const image = (tb_gui_image *)data;
 
     (void)widget;
     image->tint = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
@@ -55,7 +55,7 @@ static void tb_gui_image_release(tb_gui_image *image)
 static void tb_gui_image_destroy(tb_widget widget, void *data)
 {
     (void)widget;
-    tb_gui_image_release(data);
+    tb_gui_image_release((tb_gui_image *)data);
 }
 
 /* The image's size in units: a pixel a unit. */
@@ -74,7 +74,7 @@ static tb_vec2 tb_gui_image_size(const tb_gui_image *image)
 
 static tb_vec2 tb_gui_image_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_image *const image = data;
+    const tb_gui_image *const image = (const tb_gui_image *)data;
     const tb_vec2 size = tb_gui_image_size(image);
 
     (void)widget;
@@ -123,7 +123,7 @@ static const tb_widget_style_desc tb_gui_image_style = {.name = "Image",
 
 static void tb_gui_image_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_image *const image = data;
+    const tb_gui_image *const image = (const tb_gui_image *)data;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const bool disabled = (tb_widget_state(widget) & TB_WIDGET_DISABLED) != 0;
     tb_vec4 tint = image->tint;
@@ -153,7 +153,7 @@ static bool tb_gui_image_set_size(float *slot, const tb_gui_value *value)
 
 static bool tb_gui_image_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_image *const image = data;
+    tb_gui_image *const image = (tb_gui_image *)data;
 
     (void)widget;
     return tb_gui_image_set_size(&image->width, value);
@@ -161,7 +161,7 @@ static bool tb_gui_image_set_width(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_image_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_image *const image = data;
+    const tb_gui_image *const image = (const tb_gui_image *)data;
 
     (void)widget;
     *value = tb_gui_float(image->width);
@@ -170,7 +170,7 @@ static bool tb_gui_image_get_width(tb_widget widget, const void *data, tb_gui_va
 
 static bool tb_gui_image_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_image *const image = data;
+    tb_gui_image *const image = (tb_gui_image *)data;
 
     (void)widget;
     return tb_gui_image_set_size(&image->height, value);
@@ -178,7 +178,7 @@ static bool tb_gui_image_set_height(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_image_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_image *const image = data;
+    const tb_gui_image *const image = (const tb_gui_image *)data;
 
     (void)widget;
     *value = tb_gui_float(image->height);
@@ -212,19 +212,19 @@ static const tb_gui_property tb_gui_image_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_image_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_image *const image = data;
+    const tb_gui_image *const image = (const tb_gui_image *)data;
 
     (void)widget;
     return image->image != NULL ? "an image" : NULL;
 }
 
 static const tb_widget_class tb_gui_image_kind = {.name = "image",
-                                                  .role = TB_GUI_ROLE_IMAGE,
                                                   .data_size = sizeof(tb_gui_image),
                                                   .properties = tb_gui_image_properties,
                                                   .property_count =
                                                       TB_GUI_COUNT_OF(tb_gui_image_properties),
                                                   .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                  .role = TB_GUI_ROLE_IMAGE,
                                                   .init = tb_gui_image_init,
                                                   .destroy = tb_gui_image_destroy,
                                                   .measure = tb_gui_image_measure,
@@ -234,7 +234,9 @@ static const tb_widget_class tb_gui_image_kind = {.name = "image",
 
 static tb_gui_image *tb_gui_image_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_image_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_image *)(tb_widget_class_of(widget) == &tb_gui_image_kind
+                                ? tb_widget_data(widget)
+                                : NULL);
 }
 
 const tb_widget_class *tb_image_widget_class(void)

@@ -177,7 +177,7 @@ bool tb_gui_read_number(tb_text text, double *value)
 
 tb_ui_font_measures tb_gui_values_measures(tb_widget widget)
 {
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     if (resolved.font == NULL)
@@ -198,7 +198,7 @@ float tb_gui_values_char_width(tb_widget widget, int32_t characters)
 
     if (!(width > 0.0f))
     {
-        width = tb_gui_widget_font(widget, (tb_font_spec){0}).size * TB_GUI_FALLBACK_CHAR;
+        width = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_FALLBACK_CHAR;
     }
     return width * (float)characters;
 }
@@ -224,7 +224,7 @@ void tb_gui_values_paint_line(tb_gui_paint *paint, tb_text text, float x, tb_can
                               tb_canvas_rect clip, tb_vec4 color)
 {
     tb_gui *const gui = paint->gui;
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec)TB_ZERO);
     const tb_ui_text_run run = {.font = resolved.font, .size = resolved.size};
 
     if (resolved.font == NULL || text.length == 0)
@@ -267,15 +267,15 @@ tb_gui_field *tb_gui_field_of(tb_widget widget)
      * text only while one is. */
     if (kind == tb_entry_class() || kind == tb_text_box_class() || kind == tb_spinbox_class())
     {
-        return tb_widget_data(widget);
+        return (tb_gui_field *)tb_widget_data(widget);
     }
     if (kind == tb_table_view_class() && tb_table_view_editing(widget, NULL, NULL))
     {
-        return tb_widget_data(widget);
+        return (tb_gui_field *)tb_widget_data(widget);
     }
     if (kind == tb_treeview_class() && tb_treeview_editing(widget) != TB_TREE_ROOT)
     {
-        return tb_widget_data(widget);
+        return (tb_gui_field *)tb_widget_data(widget);
     }
     return NULL;
 }

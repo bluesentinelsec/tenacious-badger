@@ -6,7 +6,7 @@
 #include "../rhi_backend.h"
 
 #define WIN32_LEAN_AND_MEAN
-#define COBJMACROS
+#include "../../platform/win32/com.h"
 #include <windows.h>
 
 #include <dxgi1_6.h>

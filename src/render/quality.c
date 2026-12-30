@@ -96,7 +96,7 @@ static void tb_quality_check_rays(const tb_rhi_device_info *info,
 static tb_renderer_capabilities tb_quality_raster_for(const tb_rhi_device_info *info,
                                                       tb_renderer_profile profile)
 {
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     const bool bindless = (info->features & TB_RHI_FEATURE_HEAP_INDICES) != 0;
 
     capabilities.profile = TB_RENDERER_PROFILE_FULL;

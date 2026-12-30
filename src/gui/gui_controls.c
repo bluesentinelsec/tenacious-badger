@@ -45,7 +45,7 @@ static float tb_gui_separator_thickness(tb_widget widget)
 
 static tb_vec2 tb_gui_separator_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_separator *const separator = data;
+    const tb_gui_separator *const separator = (const tb_gui_separator *)data;
     const float thickness = tb_gui_separator_thickness(widget);
 
     return separator->orient == TB_GUI_ORIENT_HORIZONTAL ? (tb_vec2){0.0f, thickness}
@@ -54,7 +54,7 @@ static tb_vec2 tb_gui_separator_measure(tb_widget widget, const void *data)
 
 static void tb_gui_separator_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_separator *const separator = data;
+    const tb_gui_separator *const separator = (const tb_gui_separator *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float thickness = tb_gui_separator_thickness(widget);
@@ -86,11 +86,11 @@ static const tb_gui_property tb_gui_separator_properties[] = {
 
 static const tb_widget_class tb_gui_separator_kind = {
     .name = "separator",
-    .role = TB_GUI_ROLE_SEPARATOR,
     .data_size = sizeof(tb_gui_separator),
     .properties = tb_gui_separator_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_separator_properties),
     .mouse_filter = TB_GUI_MOUSE_PASS,
+    .role = TB_GUI_ROLE_SEPARATOR,
     .measure = tb_gui_separator_measure,
     .draw = tb_gui_separator_draw,
     .style = &tb_gui_separator_style};
@@ -102,7 +102,7 @@ const tb_widget_class *tb_separator_class(void)
 
 tb_widget tb_separator(tb_widget parent, const tb_separator_desc *desc)
 {
-    const tb_separator_desc chosen = desc != NULL ? *desc : (tb_separator_desc){0};
+    const tb_separator_desc chosen = desc != NULL ? *desc : (tb_separator_desc)TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_separator_kind);
     const tb_gui_value orient = tb_gui_enum((int32_t)chosen.orient);
 
@@ -154,7 +154,7 @@ static float tb_gui_labelframe_title_height(tb_widget widget, const tb_gui_label
 
 static tb_vec2 tb_gui_labelframe_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_labelframe *const frame = data;
+    const tb_gui_labelframe *const frame = (const tb_gui_labelframe *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const tb_gui_text_block block = {.text = tb_gui_string_text(&frame->text)};
     const tb_vec2 title = tb_widget_measure_text(widget, &block);
@@ -166,7 +166,7 @@ static tb_vec2 tb_gui_labelframe_measure(tb_widget widget, const void *data)
 
 static tb_gui_edges tb_gui_labelframe_insets(tb_widget widget, const void *data)
 {
-    const tb_gui_labelframe *const frame = data;
+    const tb_gui_labelframe *const frame = (const tb_gui_labelframe *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const float edge = frame->padding + style->border_width;
 
@@ -177,7 +177,7 @@ static tb_gui_edges tb_gui_labelframe_insets(tb_widget widget, const void *data)
 
 static void tb_gui_labelframe_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_labelframe *const frame = data;
+    const tb_gui_labelframe *const frame = (const tb_gui_labelframe *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float title = tb_gui_labelframe_title_height(widget, frame);
@@ -197,7 +197,7 @@ static void tb_gui_labelframe_draw(tb_widget widget, const void *data, tb_gui_pa
 
 static bool tb_gui_labelframe_set_padding(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_labelframe *const frame = data;
+    tb_gui_labelframe *const frame = (tb_gui_labelframe *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -210,7 +210,7 @@ static bool tb_gui_labelframe_set_padding(tb_widget widget, void *data, const tb
 
 static bool tb_gui_labelframe_get_padding(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_labelframe *const frame = data;
+    const tb_gui_labelframe *const frame = (const tb_gui_labelframe *)data;
 
     (void)widget;
     *value = tb_gui_float(frame->padding);
@@ -231,11 +231,11 @@ static const tb_gui_property tb_gui_labelframe_properties[] = {
 
 static const tb_widget_class tb_gui_labelframe_kind = {
     .name = "labelframe",
-    .role = TB_GUI_ROLE_GROUP,
     .data_size = sizeof(tb_gui_labelframe),
     .properties = tb_gui_labelframe_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_labelframe_properties),
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_GROUP,
     .measure = tb_gui_labelframe_measure,
     .insets = tb_gui_labelframe_insets,
     .draw = tb_gui_labelframe_draw,
@@ -410,7 +410,7 @@ static float tb_gui_segmented_text_width(tb_widget widget, const tb_gui_segmente
 
 static tb_vec2 tb_gui_segmented_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_segmented *const control = data;
+    const tb_gui_segmented *const control = (const tb_gui_segmented *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const tb_gui_edges padding = style->padding;
     const float segment =
@@ -447,7 +447,7 @@ static int32_t tb_gui_segmented_at(tb_widget widget, const tb_gui_segmented *con
 
 static void tb_gui_segmented_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_segmented *const control = data;
+    const tb_gui_segmented *const control = (const tb_gui_segmented *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const int32_t count = tb_gui_segmented_count(control);
@@ -527,7 +527,7 @@ static bool tb_gui_segmented_key(tb_widget widget, tb_gui_segmented *control, tb
 
 static bool tb_gui_segmented_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_segmented *const control = data;
+    tb_gui_segmented *const control = (tb_gui_segmented *)data;
 
     switch (event->kind)
     {
@@ -577,13 +577,13 @@ static bool tb_gui_segmented_event(tb_widget widget, void *data, const tb_gui_ev
 static bool tb_gui_segmented_get_current(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    *value = tb_gui_int(tb_gui_segmented_chosen(data));
+    *value = tb_gui_int(tb_gui_segmented_chosen((const tb_gui_segmented *)data));
     return true;
 }
 
 static bool tb_gui_segmented_set_current(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_segmented *const control = data;
+    tb_gui_segmented *const control = (tb_gui_segmented *)data;
 
     (void)widget;
     if (value->integer == TB_GUI_SEGMENT_NONE && !tb_var_alive(control->variable))
@@ -601,7 +601,7 @@ static bool tb_gui_segmented_set_current(tb_widget widget, void *data, const tb_
 
 static bool tb_gui_segmented_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_segmented *const control = data;
+    const tb_gui_segmented *const control = (const tb_gui_segmented *)data;
 
     (void)widget;
     *value = tb_gui_variable(control->variable);
@@ -610,7 +610,7 @@ static bool tb_gui_segmented_get_variable(tb_widget widget, const void *data, tb
 
 static bool tb_gui_segmented_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_segmented *const control = data;
+    tb_gui_segmented *const control = (tb_gui_segmented *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -622,7 +622,7 @@ static bool tb_gui_segmented_set_variable(tb_widget widget, void *data, const tb
 
 static void tb_gui_segmented_init(tb_widget widget, void *data)
 {
-    tb_gui_segmented *const control = data;
+    tb_gui_segmented *const control = (tb_gui_segmented *)data;
 
     (void)widget;
     control->current = TB_GUI_SEGMENT_NONE;
@@ -647,12 +647,12 @@ static const tb_gui_property tb_gui_segmented_properties[] = {
 
 static const tb_widget_class tb_gui_segmented_kind = {
     .name = "segmented",
-    .role = TB_GUI_ROLE_TAB_LIST,
     .data_size = sizeof(tb_gui_segmented),
     .properties = tb_gui_segmented_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_segmented_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TAB_LIST,
     .init = tb_gui_segmented_init,
     .measure = tb_gui_segmented_measure,
     .draw = tb_gui_segmented_draw,
@@ -666,7 +666,9 @@ const tb_widget_class *tb_segmented_class(void)
 
 static tb_gui_segmented *tb_gui_segmented_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_segmented_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_segmented *)(tb_widget_class_of(widget) == &tb_gui_segmented_kind
+                                    ? tb_widget_data(widget)
+                                    : NULL);
 }
 
 tb_widget tb_segmented(tb_widget parent, const tb_segmented_desc *desc)
@@ -735,7 +737,7 @@ static const tb_widget_style_desc tb_gui_surface_style = {
 
 static tb_vec2 tb_gui_surface_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_surface *const surface = data;
+    const tb_gui_surface *const surface = (const tb_gui_surface *)data;
 
     (void)widget;
     return (tb_vec2){surface->width, surface->height};
@@ -743,7 +745,7 @@ static tb_vec2 tb_gui_surface_measure(tb_widget widget, const void *data)
 
 static void tb_gui_surface_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_surface *const surface = data;
+    const tb_gui_surface *const surface = (const tb_gui_surface *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
@@ -774,7 +776,7 @@ static bool tb_gui_surface_set_size(float *slot, const tb_gui_value *value)
 
 static bool tb_gui_surface_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_surface *const surface = data;
+    tb_gui_surface *const surface = (tb_gui_surface *)data;
 
     (void)widget;
     return tb_gui_surface_set_size(&surface->width, value);
@@ -782,7 +784,7 @@ static bool tb_gui_surface_set_width(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_surface_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_surface *const surface = data;
+    const tb_gui_surface *const surface = (const tb_gui_surface *)data;
 
     (void)widget;
     *value = tb_gui_float(surface->width);
@@ -791,7 +793,7 @@ static bool tb_gui_surface_get_width(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_surface_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_surface *const surface = data;
+    tb_gui_surface *const surface = (tb_gui_surface *)data;
 
     (void)widget;
     return tb_gui_surface_set_size(&surface->height, value);
@@ -799,7 +801,7 @@ static bool tb_gui_surface_set_height(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_surface_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_surface *const surface = data;
+    const tb_gui_surface *const surface = (const tb_gui_surface *)data;
 
     (void)widget;
     *value = tb_gui_float(surface->height);
@@ -821,12 +823,12 @@ static const tb_gui_property tb_gui_surface_properties[] = {
 
 static const tb_widget_class tb_gui_surface_kind = {
     .name = "surface",
-    .role = TB_GUI_ROLE_CANVAS,
     .data_size = sizeof(tb_gui_surface),
     .properties = tb_gui_surface_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_surface_properties),
     .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_NOT_TYPED,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_CANVAS,
     .measure = tb_gui_surface_measure,
     .draw = tb_gui_surface_draw,
     .style = &tb_gui_surface_style};
@@ -843,7 +845,8 @@ tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc)
     const tb_gui_value width = tb_gui_float(chosen.width);
     const tb_gui_value height = tb_gui_float(chosen.height);
 
-    tb_gui_surface *const surface = tb_widget_alive(widget) ? tb_widget_data(widget) : NULL;
+    tb_gui_surface *const surface =
+        (tb_gui_surface *)(tb_widget_alive(widget) ? tb_widget_data(widget) : NULL);
 
     (void)tb_widget_set(widget, "width", &width);
     (void)tb_widget_set(widget, "height", &height);
@@ -857,7 +860,9 @@ tb_widget tb_surface(tb_widget parent, const tb_surface_desc *desc)
 
 static tb_gui_surface *tb_gui_surface_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_surface_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_surface *)(tb_widget_class_of(widget) == &tb_gui_surface_kind
+                                  ? tb_widget_data(widget)
+                                  : NULL);
 }
 
 bool tb_surface_set_draw(tb_widget surface, tb_surface_draw *draw, void *user)
@@ -909,13 +914,14 @@ tb_widget tb_surface_overlay(tb_widget surface)
     {
         return data->overlay;
     }
-    const tb_widget overlay = tb_frame(surface, &(tb_frame_desc){.padding = TB_GUI_SURFACE_INSET});
+    const tb_widget overlay =
+        tb_frame(surface, TB_TEMPORARY(tb_frame_desc, .padding = TB_GUI_SURFACE_INSET));
     /* Seen through by the eye, a frame without a background, and by the
      * mouse: only the widgets in it are found. */
     tb_widget_set_mouse_filter(overlay, TB_GUI_MOUSE_IGNORE);
-    (void)tb_grid(overlay, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(surface, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(surface, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(overlay, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(surface, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(surface, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     data->overlay = overlay;
     return overlay;
 }
@@ -970,7 +976,7 @@ float tb_surface_aspect(tb_widget surface)
 
 static tb_widget tb_gui_make_bar(tb_widget parent, const char *style)
 {
-    const tb_widget bar = tb_frame(parent, &(tb_frame_desc){.background = true});
+    const tb_widget bar = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .background = true));
 
     tb_widget_set_style(bar, style);
     return bar;

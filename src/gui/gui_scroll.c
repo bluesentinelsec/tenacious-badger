@@ -131,7 +131,7 @@ typedef struct tb_gui_scrollframe
 
 static void tb_gui_scrollframe_init(tb_widget widget, void *data)
 {
-    tb_gui_scrollframe *const frame = data;
+    tb_gui_scrollframe *const frame = (tb_gui_scrollframe *)data;
 
     (void)widget;
     frame->xscroll = true;
@@ -142,7 +142,7 @@ static void tb_gui_scrollframe_init(tb_widget widget, void *data)
 
 /* A scroll frame's style: its box, and its bars' elements. */
 static const tb_style_element tb_gui_scrollframe_elements[TB_GUI_BAR_ELEMENTS] = {
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(0)};
 
 static const tb_widget_style_desc tb_gui_scrollframe_style = {.name = "Scrollframe",
                                                               .states = TB_WIDGET_DISABLED,
@@ -152,7 +152,7 @@ static const tb_widget_style_desc tb_gui_scrollframe_style = {.name = "Scrollfra
 
 static tb_vec2 tb_gui_scrollframe_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_scrollframe *const frame = data;
+    const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
     const tb_vec2 grid = tb_grid_request(widget);
     const float bar = tb_gui_bar_width(widget);
     tb_vec2 wanted = {frame->width > 0.0f ? frame->width : grid.x,
@@ -168,7 +168,7 @@ static tb_vec2 tb_gui_scrollframe_measure(tb_widget widget, const void *data)
 
 static tb_gui_edges tb_gui_scrollframe_insets(tb_widget widget, const void *data)
 {
-    const tb_gui_scrollframe *const frame = data;
+    const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
     const float edge = frame->border ? tb_style_in(widget, 0)->border_width : 0.0f;
 
     return (tb_gui_edges){edge, edge, edge, edge};
@@ -177,7 +177,7 @@ static tb_gui_edges tb_gui_scrollframe_insets(tb_widget widget, const void *data
 static tb_gui_viewport tb_gui_scrollframe_viewport(tb_widget widget, void *data,
                                                    tb_canvas_rect inner)
 {
-    tb_gui_scrollframe *const frame = data;
+    tb_gui_scrollframe *const frame = (tb_gui_scrollframe *)data;
     const tb_vec2 grid = tb_grid_request(widget);
     const float bar = tb_gui_bar_width(widget);
     tb_vec2 seen = {inner.width, inner.height};
@@ -216,7 +216,7 @@ static tb_gui_bar tb_gui_scrollframe_bar(tb_widget widget, const tb_gui_scrollfr
 
 static void tb_gui_scrollframe_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_scrollframe *const frame = data;
+    const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
     const tb_style *const style = tb_style_of(widget);
 
     tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), style->radius, style->background);
@@ -315,7 +315,7 @@ static bool tb_gui_scrollframe_wheel(tb_widget widget, const tb_gui_scrollframe 
 
 static bool tb_gui_scrollframe_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_scrollframe *const frame = data;
+    tb_gui_scrollframe *const frame = (tb_gui_scrollframe *)data;
     tb_gui_bar_part part = TB_GUI_BAR_NONE;
 
     switch (event->kind)
@@ -377,7 +377,7 @@ static bool tb_gui_scrollframe_set_size(float *slot, const tb_gui_value *value)
 
 static bool tb_gui_scrollframe_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scrollframe *const frame = data;
+    tb_gui_scrollframe *const frame = (tb_gui_scrollframe *)data;
 
     (void)widget;
     return tb_gui_scrollframe_set_size(&frame->width, value);
@@ -385,7 +385,7 @@ static bool tb_gui_scrollframe_set_width(tb_widget widget, void *data, const tb_
 
 static bool tb_gui_scrollframe_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scrollframe *const frame = data;
+    const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
 
     (void)widget;
     *value = tb_gui_float(frame->width);
@@ -394,7 +394,7 @@ static bool tb_gui_scrollframe_get_width(tb_widget widget, const void *data, tb_
 
 static bool tb_gui_scrollframe_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scrollframe *const frame = data;
+    tb_gui_scrollframe *const frame = (tb_gui_scrollframe *)data;
 
     (void)widget;
     return tb_gui_scrollframe_set_size(&frame->height, value);
@@ -402,7 +402,7 @@ static bool tb_gui_scrollframe_set_height(tb_widget widget, void *data, const tb
 
 static bool tb_gui_scrollframe_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scrollframe *const frame = data;
+    const tb_gui_scrollframe *const frame = (const tb_gui_scrollframe *)data;
 
     (void)widget;
     *value = tb_gui_float(frame->height);
@@ -453,11 +453,11 @@ static const tb_gui_property tb_gui_scrollframe_properties[] = {
 
 static const tb_widget_class tb_gui_scrollframe_kind = {
     .name = "scrollframe",
-    .role = TB_GUI_ROLE_SCROLL_AREA,
     .data_size = sizeof(tb_gui_scrollframe),
     .properties = tb_gui_scrollframe_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_scrollframe_properties),
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_SCROLL_AREA,
     .init = tb_gui_scrollframe_init,
     .measure = tb_gui_scrollframe_measure,
     .insets = tb_gui_scrollframe_insets,

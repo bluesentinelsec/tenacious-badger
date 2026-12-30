@@ -19,11 +19,11 @@ tb_mixer *tb_mixer_create(const tb_audio_format *format, size_t voice_limit,
         return NULL;
     }
     const tb_blocks blocks = tb_blocks_make(allocator);
-    tb_mixer *const mixer = tb_blocks_calloc(&blocks, 1, sizeof(*mixer));
+    tb_mixer *const mixer = (tb_mixer *)tb_blocks_calloc(&blocks, 1, sizeof(*mixer));
     mixer->blocks = blocks;
     mixer->format = *format;
     mixer->limit = voice_limit;
-    mixer->slots = tb_blocks_calloc(&blocks, voice_limit, sizeof(*mixer->slots));
+    mixer->slots = (tb_mixer_slot *)tb_blocks_calloc(&blocks, voice_limit, sizeof(*mixer->slots));
     for (size_t index = 0; index < TB_MIXER_BUS_COUNT; index++)
     {
         tb_mixer_set_volume(mixer, (tb_mixer_bus)index, 1.0f);
@@ -51,6 +51,9 @@ void tb_mixer_destroy(tb_mixer *mixer)
 tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sound *sound,
                                       tb_mixer_clip **clip)
 {
+    size_t byte_count = 0;
+    const void *samples = NULL;
+    tb_mixer_clip *prepared = NULL;
     TB_ASSERT(mixer != NULL);
     TB_ASSERT(sound != NULL);
     TB_ASSERT(clip != NULL);
@@ -76,13 +79,14 @@ tb_sound_result tb_mixer_prepare_clip(const tb_mixer *mixer, const tb_sound *sou
     {
         goto cleanup;
     }
-    size_t byte_count = 0;
-    const void *const samples = tb_sound_samples(copy, &byte_count);
-    tb_mixer_clip *const prepared = tb_blocks_calloc(&mixer->blocks, 1, sizeof(*prepared));
+    byte_count = 0;
+    samples = tb_sound_samples(copy, &byte_count);
+    prepared = (tb_mixer_clip *)tb_blocks_calloc(&mixer->blocks, 1, sizeof(*prepared));
     prepared->blocks = mixer->blocks;
     prepared->format = mixer->format;
     prepared->frames = tb_sound_frame_count(copy);
-    prepared->samples = tb_blocks_calloc(&mixer->blocks, byte_count / sizeof(float), sizeof(float));
+    prepared->samples =
+        (float *)tb_blocks_calloc(&mixer->blocks, byte_count / sizeof(float), sizeof(float));
     memcpy(prepared->samples, samples, byte_count);
     for (size_t index = 0; index < byte_count / sizeof(float); index++)
     {
@@ -338,13 +342,14 @@ tb_mixer_stream *tb_mixer_stream_create(const tb_mixer *mixer, uint32_t sample_r
     {
         return NULL;
     }
-    tb_mixer_stream *const stream = tb_blocks_calloc(&mixer->blocks, 1, sizeof(*stream));
+    tb_mixer_stream *const stream =
+        (tb_mixer_stream *)tb_blocks_calloc(&mixer->blocks, 1, sizeof(*stream));
     stream->blocks = mixer->blocks;
     stream->format = (tb_audio_format){sample_rate, mixer->format.channels};
     stream->step = (double)sample_rate / (double)mixer->format.sample_rate;
     stream->capacity = capacity_frames;
-    stream->samples =
-        tb_blocks_calloc(&mixer->blocks, capacity_frames * mixer->format.channels, sizeof(float));
+    stream->samples = (float *)tb_blocks_calloc(
+        &mixer->blocks, capacity_frames * mixer->format.channels, sizeof(float));
     return stream;
 }
 

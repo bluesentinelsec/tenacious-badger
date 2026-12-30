@@ -165,8 +165,8 @@ static uint32_t tb_gui_take_slot(tb_gui *gui)
     if (gui->node_count == gui->node_capacity)
     {
         gui->node_capacity = tb_gui_grown(gui->node_capacity);
-        gui->nodes = tb_blocks_realloc_array(&gui->blocks, gui->nodes, gui->node_capacity,
-                                             sizeof(*gui->nodes));
+        gui->nodes = (tb_gui_node *)tb_blocks_realloc_array(
+            &gui->blocks, gui->nodes, gui->node_capacity, sizeof(*gui->nodes));
     }
     TB_ASSERT_MSG(gui->node_count < TB_GUI_NO_NODE, "too many widgets");
     gui->nodes[gui->node_count] = (tb_gui_node){.generation = 1};
@@ -180,7 +180,8 @@ static void tb_gui_push_slot(tb_gui *gui, uint32_t **slots, size_t *count, size_
     if (*count == *capacity)
     {
         *capacity = tb_gui_grown(*capacity);
-        *slots = tb_blocks_realloc_array(&gui->blocks, *slots, *capacity, sizeof(**slots));
+        *slots =
+            (uint32_t *)tb_blocks_realloc_array(&gui->blocks, *slots, *capacity, sizeof(**slots));
     }
     (*slots)[*count] = slot;
     (*count)++;
@@ -385,7 +386,8 @@ tb_gui *tb_gui_create(const tb_gui_options *options)
     gui->zoom = chosen->scale > 0.0f ? chosen->scale : 1.0f;
     gui->cursor = TB_CURSOR_ARROW;
     gui->arena = tb_arena_create(TB_GUI_ARENA_CHUNK);
-    gui->measured = tb_blocks_calloc(&gui->blocks, TB_GUI_MEASURE_PLACES, sizeof(*gui->measured));
+    gui->measured = (tb_gui_measured *)tb_blocks_calloc(&gui->blocks, TB_GUI_MEASURE_PLACES,
+                                                        sizeof(*gui->measured));
     gui->layout_epoch = 1;
     gui->paint.arena = gui->arena;
     gui->paint.blocks = &gui->blocks;
@@ -505,8 +507,8 @@ void tb_gui_resize(tb_gui *gui, uint32_t width, uint32_t height, float display_s
 
     TB_ASSERT(gui != NULL);
     const tb_viewport viewport = tb_viewport_compute(
-        &logical,
-        &(tb_viewport_frame){.width = width, .height = height, .display_scale = display_scale});
+        &logical, TB_TEMPORARY(tb_viewport_frame, .width = width, .height = height,
+                               .display_scale = display_scale));
     tb_gui_set_viewport(gui, &viewport);
 }
 
@@ -617,8 +619,8 @@ bool tb_gui_register_class(tb_gui *gui, const tb_widget_class *kind)
     if (gui->class_count == gui->class_capacity)
     {
         gui->class_capacity = tb_gui_grown(gui->class_capacity);
-        gui->classes = tb_blocks_realloc_array(&gui->blocks, (void *)gui->classes,
-                                               gui->class_capacity, sizeof(*gui->classes));
+        gui->classes = (const tb_widget_class **)tb_blocks_realloc_array(
+            &gui->blocks, (void *)gui->classes, gui->class_capacity, sizeof(*gui->classes));
     }
     gui->classes[gui->class_count] = kind;
     gui->class_count++;
@@ -894,8 +896,8 @@ static const tb_font *tb_gui_catalog_font(tb_gui *gui, tb_font_spec spec)
     if (gui->font_count == gui->font_capacity)
     {
         gui->font_capacity = tb_gui_grown(gui->font_capacity);
-        gui->fonts = tb_blocks_realloc_array(&gui->blocks, gui->fonts, gui->font_capacity,
-                                             sizeof(*gui->fonts));
+        gui->fonts = (tb_gui_font_entry *)tb_blocks_realloc_array(
+            &gui->blocks, gui->fonts, gui->font_capacity, sizeof(*gui->fonts));
     }
     gui->fonts[gui->font_count] = (tb_gui_font_entry){.spec = spec, .font = font};
     gui->font_count++;

@@ -48,7 +48,7 @@ static tb_library_result tb_posix_library_application_path(const char *name, cha
     /* coverage-on */
     first = strlen(directory);
     second = strlen(name);
-    *path = malloc(first + second + 2);
+    *path = (char *)malloc(first + second + 2);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (*path == NULL)
     {
@@ -87,7 +87,7 @@ static tb_library_result tb_posix_library_exact_path(const char *name, char **pa
         tb_native_library_say(error, "not an absolute path");
         return TB_LIBRARY_INVALID;
     }
-    *path = malloc(length + 1);
+    *path = (char *)malloc(length + 1);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (*path == NULL)
     {

@@ -116,7 +116,7 @@ static void tb_options_on_message(tb_message_result result, void *user)
  * renderer that presents. */
 static tb_rhi_backend tb_options_next_backend(const tb_options_menu *menu)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     if (menu->desc.renderer == NULL)
     {
@@ -162,7 +162,7 @@ static void tb_options_show_switch(const tb_options_menu *menu)
     /* coverage-off: switching needs a renderer that presents, which the engine's headless
      * tests have not; badger's tests switch in a window */
     (void)tb_menus_fill(text, sizeof(text), menu->strings.switch_to,
-                        &(tb_menus_place){"{backend}", tb_rhi_backend_name(next)}, 1);
+                        TB_TEMPORARY(tb_menus_place, "{backend}", tb_rhi_backend_name(next)), 1);
     if (!tb_text_equal(tb_widget_text(button), tb_text_from_cstr(text)))
     {
         (void)tb_widget_set_text(button, text);
@@ -258,7 +258,7 @@ static void tb_options_close(tb_options_menu *menu)
 
 static void tb_options_on_keep(tb_message_result result, void *user)
 {
-    tb_options_menu *const menu = user;
+    tb_options_menu *const menu = (tb_options_menu *)user;
 
     if (result == TB_MESSAGE_RESULT_CANCEL)
     {
@@ -294,37 +294,37 @@ void tb_options_menu_back(tb_options_menu *menu)
 static void tb_options_on_apply(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)tb_options_menu_apply(user);
+    (void)tb_options_menu_apply((tb_options_menu *)user);
 }
 
 static void tb_options_on_revert(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_options_menu_revert(user);
+    tb_options_menu_revert((tb_options_menu *)user);
 }
 
 static void tb_options_on_defaults(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_options_menu_restore_defaults(user);
+    tb_options_menu_restore_defaults((tb_options_menu *)user);
 }
 
 static void tb_options_on_switch(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)tb_options_menu_switch_renderer(user);
+    (void)tb_options_menu_switch_renderer((tb_options_menu *)user);
 }
 
 static void tb_options_on_back(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_options_menu_back(user);
+    tb_options_menu_back((tb_options_menu *)user);
 }
 
 static void tb_options_on_back_event(const tb_gui_event *event, void *user)
 {
     tb_gui_accept_event(event);
-    tb_options_menu_back(user);
+    tb_options_menu_back((tb_options_menu *)user);
 }
 
 static const struct
@@ -368,8 +368,9 @@ static void tb_options_name_displays(const tb_options_menu *menu)
         memcpy(names + used, line, length);
         used += length;
     }
-    (void)tb_widget_set(list, "values",
-                        &(tb_gui_value){TB_GUI_TYPE_TEXT, {.text = tb_text_make(names, used)}});
+    (void)tb_widget_set(
+        list, "values",
+        TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_TEXT, {.text = tb_text_make(names, used)}));
 }
 
 /* ---------------------------------------------------------------------------
@@ -442,7 +443,7 @@ static uint32_t tb_options_binding_classes(const tb_options_menu *menu,
 
 static void tb_options_on_binding(const tb_gui_event *event, void *user)
 {
-    const tb_options_binding *const row = user;
+    const tb_options_binding *const row = (const tb_options_binding *)user;
     tb_options_menu *const menu = row->menu;
     tb_input_mapping_info info = {0};
 
@@ -453,11 +454,10 @@ static void tb_options_on_binding(const tb_gui_event *event, void *user)
     }
     tb_input_context_mapping_at(menu->desc.input, row->context, row->mapping, &info);
     menu->listening = (size_t)(row - menu->bindings);
-    tb_input_listen(
-        menu->desc.input,
-        &(tb_input_listen_desc){.player = tb_options_player(menu),
-                                .classes = tb_options_binding_classes(menu, row),
-                                .type = tb_input_action_type(menu->desc.input, info.action)});
+    tb_input_listen(menu->desc.input,
+                    TB_TEMPORARY(tb_input_listen_desc, .player = tb_options_player(menu),
+                                 .classes = tb_options_binding_classes(menu, row),
+                                 .type = tb_input_action_type(menu->desc.input, info.action)));
     tb_options_label_bindings(menu);
 }
 
@@ -471,7 +471,7 @@ static void tb_options_rebound(const tb_options_menu *menu)
 
 static void tb_options_on_reset_bindings(const tb_gui_event *event, void *user)
 {
-    tb_options_menu *const menu = user;
+    tb_options_menu *const menu = (tb_options_menu *)user;
 
     (void)event;
     tb_options_stop_listening(menu);
@@ -513,7 +513,7 @@ static void tb_options_bind_captured(tb_options_menu *menu, const tb_options_bin
  * cancel, which keeps the key it had. */
 static void tb_options_follow_listening(tb_options_menu *menu)
 {
-    tb_input_capture capture = {0};
+    tb_input_capture capture = TB_ZERO;
 
     if (menu->listening == TB_OPTIONS_NOT_LISTENING)
     {
@@ -579,17 +579,16 @@ static void tb_options_add_binding(tb_options_menu *menu, tb_widget frame, tb_in
     const tb_vec2 spacing = {TB_OPTIONS_BINDING_SPACING, TB_OPTIONS_BINDING_SPACING};
 
     tb_input_context_mapping_at(menu->desc.input, context, mapping, &info);
-    const tb_widget label = tb_label(
-        frame, &(tb_label_desc){.text = tb_input_action_name(menu->desc.input, info.action)});
-    (void)tb_grid(label, &(tb_grid_options){.row = at,
-                                            .sticky = TB_STICKY_W,
-                                            .padx = {0.0f, TB_OPTIONS_BINDING_GAP},
-                                            .pady = spacing});
+    const tb_widget label =
+        tb_label(frame, TB_TEMPORARY(tb_label_desc,
+                                     .text = tb_input_action_name(menu->desc.input, info.action)));
+    (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .row = at, .sticky = TB_STICKY_W,
+                                      .padx = {0.0f, TB_OPTIONS_BINDING_GAP}, .pady = spacing));
     *row = (tb_options_binding){.menu = menu, .context = context, .mapping = mapping};
-    row->button =
-        tb_button(frame, &(tb_button_desc){.command = tb_options_on_binding, .user = row});
-    (void)tb_grid(row->button, &(tb_grid_options){
-                                   .row = at, .column = 1, .sticky = TB_STICKY_W, .pady = spacing});
+    row->button = tb_button(
+        frame, TB_TEMPORARY(tb_button_desc, .command = tb_options_on_binding, .user = row));
+    (void)tb_grid(row->button, TB_TEMPORARY(tb_grid_options, .row = at, .column = 1,
+                                            .sticky = TB_STICKY_W, .pady = spacing));
     menu->binding_count++;
 }
 
@@ -626,7 +625,7 @@ static void tb_options_build_bindings(tb_options_menu *menu)
     {
         return;
     }
-    menu->bindings = tb_calloc(count, sizeof(*menu->bindings));
+    menu->bindings = (tb_options_binding *)tb_calloc(count, sizeof(*menu->bindings));
     for (size_t index = 0; index < tb_input_context_count(menu->desc.input); index++)
     {
         const tb_input_context context = tb_input_context_at(menu->desc.input, index);
@@ -641,14 +640,12 @@ static void tb_options_build_bindings(tb_options_menu *menu)
         }
     }
     const tb_widget reset =
-        tb_button(frame, &(tb_button_desc){.text = menu->strings.reset_bindings,
-                                           .command = tb_options_on_reset_bindings,
-                                           .user = menu});
+        tb_button(frame, TB_TEMPORARY(tb_button_desc, .text = menu->strings.reset_bindings,
+                                      .command = tb_options_on_reset_bindings, .user = menu));
     tb_widget_set_name(reset, "reset_bindings");
-    (void)tb_grid(reset, &(tb_grid_options){.row = (int32_t)count,
-                                            .column = 1,
-                                            .sticky = TB_STICKY_W,
-                                            .pady = {TB_OPTIONS_BINDING_GAP, 0.0f}});
+    (void)tb_grid(reset,
+                  TB_TEMPORARY(tb_grid_options, .row = (int32_t)count, .column = 1,
+                               .sticky = TB_STICKY_W, .pady = {TB_OPTIONS_BINDING_GAP, 0.0f}));
     tb_options_label_bindings(menu);
 }
 
@@ -669,14 +666,12 @@ void tb_options_menu_set_screen(tb_options_menu *menu, tb_widget screen)
     size_t preset_count = menu->desc.preset_count;
     const tb_graphics_preset *const presets =
         menu->desc.presets != NULL ? menu->desc.presets : tb_graphics_presets(&preset_count);
-    tb_options_graphics_open(
-        &menu->graphics, menu->gui, screen,
-        &(tb_options_graphics_desc){.engine = menu->desc.engine,
-                                    .renderer = menu->desc.renderer,
-                                    .presets = presets,
-                                    .preset_count = preset_count,
-                                    .displays = menu->desc.displays,
-                                    .display_count = menu->desc.display_count});
+    tb_options_graphics_open(&menu->graphics, menu->gui, screen,
+                             TB_TEMPORARY(tb_options_graphics_desc, .engine = menu->desc.engine,
+                                          .renderer = menu->desc.renderer, .presets = presets,
+                                          .preset_count = preset_count,
+                                          .displays = menu->desc.displays,
+                                          .display_count = menu->desc.display_count));
     tb_options_build_bindings(menu);
     menu->pending_shown = false;
 }
@@ -710,7 +705,7 @@ void tb_options_menu_set_strings(tb_options_menu *menu, const tb_options_menu_st
 
 tb_options_menu *tb_options_menu_create(tb_gui *gui, const tb_options_menu_desc *desc)
 {
-    tb_options_menu *const menu = tb_calloc(1, sizeof(*menu));
+    tb_options_menu *const menu = (tb_options_menu *)tb_calloc(1, sizeof(*menu));
 
     menu->gui = gui;
     menu->desc = *desc;

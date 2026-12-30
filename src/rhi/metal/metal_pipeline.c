@@ -34,12 +34,12 @@ bool tb_metal_read_bindings(const tb_rhi_shader_desc *shader, tb_metal_bindings 
     {
         return true;
     }
-    const char *line = shader->code;
+    const char *line = (const char *)shader->code;
     const char *const end = line + shader->size;
     const char prefix[] = "// tb_bind ";
     while (line < end)
     {
-        const char *const newline = memchr(line, '\n', (size_t)(end - line));
+        const char *const newline = (const char *)memchr(line, '\n', (size_t)(end - line));
         const char *const stop = newline != NULL ? newline : end;
         if ((size_t)(stop - line) >= sizeof(prefix) - 1 &&
             memcmp(line, prefix, sizeof(prefix) - 1) == 0)
@@ -98,7 +98,8 @@ static bool vertex_layout(tb_metal_device *d, const tb_rhi_graphics_pipeline_ref
     {
         void *const input =
             TB_METAL_METHOD(d, void *, unsigned long)(inputs, d->selector("objectAtIndex:"), i);
-        const char *const name = tb_metal_get(d, tb_metal_get(d, input, "name"), "UTF8String");
+        const char *const name =
+            (const char *)tb_metal_get(d, tb_metal_get(d, input, "name"), "UTF8String");
         const unsigned long slot =
             ((unsigned long (*)(void *, void *))d->send)(input, d->selector("attributeIndex"));
         const tb_rhi_vertex_attribute *attr = NULL;
@@ -163,7 +164,11 @@ tb_rhi_result tb_metal_graphics_pipeline_create(void *state,
                                                 const tb_rhi_graphics_pipeline_ref *ref,
                                                 void **object, tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    void *native_error = NULL;
+    void *pipeline = NULL;
+    tb_metal_pipeline *made = NULL;
+    void *depth = NULL;
+    tb_metal_device *const d = (tb_metal_device *)state;
     const tb_rhi_graphics_pipeline_desc *const desc = ref->desc;
     void *const pool = d->pool_push();
     void *const descriptor = tb_metal_get(d, d->get_class("MTLRenderPipelineDescriptor"), "new");
@@ -191,8 +196,8 @@ tb_rhi_result tb_metal_graphics_pipeline_create(void *state,
         tb_metal_number(d, tb_metal_color(d, descriptor, index),
                         "setPixelFormat:", tb_metal_pixel_format(desc->colors[index]));
     }
-    void *native_error = NULL;
-    void *const pipeline = TB_METAL_METHOD(d, void *, void *, void **)(
+    native_error = NULL;
+    pipeline = TB_METAL_METHOD(d, void *, void *, void **)(
         d->gpu, d->selector("newRenderPipelineStateWithDescriptor:error:"), descriptor,
         &native_error);
     if (pipeline == NULL)
@@ -204,7 +209,7 @@ tb_rhi_result tb_metal_graphics_pipeline_create(void *state,
         goto cleanup;
     }
     static const unsigned long primitives[] = {3, 4, 1, 2, 0};
-    tb_metal_pipeline *const made = tb_calloc(1, sizeof(*made));
+    made = (tb_metal_pipeline *)tb_calloc(1, sizeof(*made));
     made->state = pipeline;
     made->primitive = primitives[desc->topology];
     made->cull = desc->cull == TB_RHI_CULL_BACK ? 2ul : desc->cull == TB_RHI_CULL_FRONT ? 1ul : 0ul;
@@ -212,7 +217,7 @@ tb_rhi_result tb_metal_graphics_pipeline_create(void *state,
     made->wireframe = desc->wireframe;
     made->bias = desc->depth_bias;
     made->slope = desc->depth_bias_slope;
-    void *const depth = tb_metal_get(d, d->get_class("MTLDepthStencilDescriptor"), "new");
+    depth = tb_metal_get(d, d->get_class("MTLDepthStencilDescriptor"), "new");
     tb_metal_number(d, depth, "setDepthCompareFunction:",
                     desc->depth_test ? desc->depth_compare : TB_RHI_COMPARE_ALWAYS);
     TB_METAL_METHOD(d, void, bool)(depth, d->selector("setDepthWriteEnabled:"), desc->depth_write);
@@ -241,7 +246,7 @@ cleanup:
 }
 void tb_metal_pipeline_destroy(void *state, void *object)
 {
-    tb_metal_pipeline *const pipeline = object;
+    tb_metal_pipeline *const pipeline = (tb_metal_pipeline *)object;
     tb_metal_release(state, pipeline->depth);
     tb_metal_release(state, pipeline->state);
     tb_free(pipeline);
@@ -251,7 +256,7 @@ void tb_metal_pipeline_destroy(void *state, void *object)
 static bool group_size(const tb_rhi_shader_desc *desc, unsigned long group[3])
 {
     const char prefix[] = "// tb_numthreads ";
-    const char *const source = desc->code;
+    const char *const source = (const char *)desc->code;
     size_t at = sizeof(prefix) - 1;
     if (desc->size < at || memcmp(source, prefix, at) != 0)
     {
@@ -284,7 +289,7 @@ tb_rhi_result tb_metal_compute_pipeline_create(void *state,
                                                void **object, tb_rhi_error *error)
 {
     (void)desc;
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     unsigned long group[3] = {0};
     if (!group_size(shader_desc, group))
     {
@@ -298,8 +303,8 @@ tb_rhi_result tb_metal_compute_pipeline_create(void *state,
     tb_rhi_result result = TB_RHI_OK;
     if (!native)
     {
-        const char *const why =
-            tb_metal_get(d, tb_metal_get(d, native_error, "localizedDescription"), "UTF8String");
+        const char *const why = (const char *)tb_metal_get(
+            d, tb_metal_get(d, native_error, "localizedDescription"), "UTF8String");
         result = tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "Metal compute pipeline: %s", why);
     }
     else if (group[0] * group[1] * group[2] >
@@ -312,7 +317,7 @@ tb_rhi_result tb_metal_compute_pipeline_create(void *state,
     }
     else
     {
-        tb_metal_pipeline *const made = tb_calloc(1, sizeof(*made));
+        tb_metal_pipeline *const made = (tb_metal_pipeline *)tb_calloc(1, sizeof(*made));
         made->state = native;
         memcpy(made->group, group, sizeof(group));
         if (d->argument_buffers ||

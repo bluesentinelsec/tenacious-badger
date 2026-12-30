@@ -107,13 +107,14 @@ static bool tb_ui_system_clipboard_read(void *user, char **text, size_t *length)
     void *bytes = NULL;
     size_t read = 0;
 
-    switch (tb_clipboard_read(user, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &read))
+    switch (tb_clipboard_read((tb_window_system *)user, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT,
+                              &bytes, &read))
     {
     case TB_CLIPBOARD_OK:
         /* Programs of Windows end lines with "\r\n"; the interface's text
          * has "\n" alone. */
-        *text = bytes;
-        *length = tb_ui_clipboard_unix_lines(bytes, read);
+        *text = (char *)bytes;
+        *length = tb_ui_clipboard_unix_lines((char *)bytes, read);
         return true;
     case TB_CLIPBOARD_EMPTY:
     case TB_CLIPBOARD_NO_FORMAT:
@@ -138,7 +139,8 @@ static bool tb_ui_system_clipboard_write(void *user, tb_text text)
 {
     const tb_clipboard_item item = {TB_CLIPBOARD_TEXT, text.bytes, text.length};
 
-    return tb_clipboard_write(user, TB_CLIPBOARD_SYSTEM, &item, 1) == TB_CLIPBOARD_OK;
+    return tb_clipboard_write((tb_window_system *)user, TB_CLIPBOARD_SYSTEM, &item, 1) ==
+           TB_CLIPBOARD_OK;
 }
 
 void tb_ui_clipboard_state_use_system(tb_ui_clipboard_state *state, tb_window_system *system)

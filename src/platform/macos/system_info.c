@@ -395,7 +395,7 @@ static tb_system_result tb_macos_read_process_ids(pid_t **ids, size_t *count)
         {
             return TB_SYSTEM_NO_MEMORY;
         }
-        list = malloc(capacity * sizeof(*list));
+        list = (pid_t *)malloc(capacity * sizeof(*list));
         if (list == NULL)
         {
             return TB_SYSTEM_NO_MEMORY;

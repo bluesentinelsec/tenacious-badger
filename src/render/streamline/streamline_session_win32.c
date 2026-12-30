@@ -15,7 +15,7 @@
 #include "badger/utf8.h"
 #include "badger/version.h"
 
-#define COBJMACROS
+#include "../../platform/win32/com.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -186,8 +186,8 @@ bool tb_streamline_available(tb_rhi_device *device, char *why, size_t capacity)
 {
     char directory[TB_STREAMLINE_PATH_CAPACITY] = {0};
     char loader[TB_STREAMLINE_PATH_CAPACITY] = {0};
-    tb_rhi_device_info info = {0};
-    tb_fs_info file = {0};
+    tb_rhi_device_info info = TB_ZERO;
+    tb_fs_info file = TB_ZERO;
 
     tb_rhi_device_info_of(device, &info);
     if (info.backend != TB_RHI_BACKEND_D3D12)
@@ -250,7 +250,7 @@ static void tb_streamline_put_in_front(const tb_streamline *session, void **obje
  * does when it stands in for what makes them. */
 static void tb_streamline_make(void *user, void **factory)
 {
-    const tb_streamline *const session = user;
+    const tb_streamline *const session = (const tb_streamline *)user;
 
     if (session->generating)
     {
@@ -260,7 +260,7 @@ static void tb_streamline_make(void *user, void **factory)
 
 static void tb_streamline_attach(void *user, void **swap_chain)
 {
-    const tb_streamline *const session = user;
+    const tb_streamline *const session = (const tb_streamline *)user;
 
     if (!tb_streamline_stands_in(session, *swap_chain))
     {
@@ -270,7 +270,7 @@ static void tb_streamline_attach(void *user, void **swap_chain)
 
 static void tb_streamline_detach(void *user, void **swap_chain)
 {
-    const tb_streamline *const session = user;
+    const tb_streamline *const session = (const tb_streamline *)user;
     void *native = NULL;
 
     if (((tb_sl_native_function *)session->found.native)(*swap_chain, &native) != TB_SL_OK ||
@@ -400,7 +400,7 @@ static void tb_streamline_stop(tb_streamline *session)
 static tb_streamline *tb_streamline_open(tb_rhi_device *device, char *why, size_t capacity)
 {
     wchar_t directory[TB_STREAMLINE_PATH_CAPACITY] = {0};
-    tb_streamline *const session = tb_calloc(1, sizeof(*session));
+    tb_streamline *const session = (tb_streamline *)tb_calloc(1, sizeof(*session));
 
     session->device = device;
     if (!tb_rhi_native_device_of(device, &session->native) ||
@@ -411,10 +411,9 @@ static tb_streamline *tb_streamline_open(tb_rhi_device *device, char *why, size_
         return NULL;
     }
     session->hooked = tb_rhi_device_hook_swap_chains(
-        device, &(tb_rhi_swap_chain_hook){.make = tb_streamline_make,
-                                          .attach = tb_streamline_attach,
-                                          .detach = tb_streamline_detach,
-                                          .user = session});
+        device, TB_TEMPORARY(tb_rhi_swap_chain_hook, .make = tb_streamline_make,
+                             .attach = tb_streamline_attach, .detach = tb_streamline_detach,
+                             .user = session));
     return session;
 }
 

@@ -659,7 +659,7 @@ static const char *print_syntax(const tb_shader_syntax *syntax, tb_arena *arena,
     }
     const char nul = '\0';
     (void)tb_array_push(out.text, &nul);
-    return tb_array_data(out.text);
+    return (const char *)tb_array_data(out.text);
 }
 
 const char *tb_shader_syntax_print(const tb_shader_syntax *syntax, tb_arena *arena)

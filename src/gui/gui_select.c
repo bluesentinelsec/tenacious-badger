@@ -35,7 +35,7 @@ static void tb_gui_selection_reserve(tb_gui_selection *selection)
     {
         return;
     }
-    selection->bits = tb_blocks_realloc(selection->blocks, selection->bits, bytes);
+    selection->bits = (uint8_t *)tb_blocks_realloc(selection->blocks, selection->bits, bytes);
     memset(selection->bits + selection->capacity, 0, bytes - selection->capacity);
     selection->capacity = bytes;
 }

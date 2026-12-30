@@ -797,7 +797,11 @@ static void bmp_encode_row(const tb_bitmap *bitmap, uint32_t y, tb_bitmap_bmp_de
 tb_bitmap_result tb_bitmap_write_bmp(const tb_bitmap *bitmap, tb_bitmap_bmp_depth depth,
                                      tb_stream *sink, tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    uint64_t pixel_bits = 0;
+    uint64_t stride = 0;
+    uint64_t header = 0;
+    uint64_t file_size = 0;
+    tb_bitmap_error ignored = TB_ZERO;
     tb_bitmap_error *const found = error != NULL ? error : &ignored;
     uint8_t headers[BMP_FILE_HEADER + BMP_V5_HEADER] = {0};
     uint8_t *row = NULL;
@@ -813,11 +817,10 @@ tb_bitmap_result tb_bitmap_write_bmp(const tb_bitmap *bitmap, tb_bitmap_bmp_dept
                                 "a bitmap of no pixels, which no BMP file holds");
         goto done;
     }
-    const uint64_t pixel_bits = depth == TB_BITMAP_BMP_32 ? 32u : 24u;
-    const uint64_t stride = ((uint64_t)bitmap->width * pixel_bits + 31u) / 32u * 4u;
-    const uint64_t header =
-        BMP_FILE_HEADER + (depth == TB_BITMAP_BMP_32 ? BMP_V5_HEADER : BMP_INFO_HEADER);
-    const uint64_t file_size = header + stride * bitmap->height;
+    pixel_bits = depth == TB_BITMAP_BMP_32 ? 32u : 24u;
+    stride = ((uint64_t)bitmap->width * pixel_bits + 31u) / 32u * 4u;
+    header = BMP_FILE_HEADER + (depth == TB_BITMAP_BMP_32 ? BMP_V5_HEADER : BMP_INFO_HEADER);
+    file_size = header + stride * bitmap->height;
     /* coverage-off: only a bitmap of more than 4 GiB is, which a test cannot afford */
     if (file_size > UINT32_MAX)
     {
@@ -833,7 +836,7 @@ tb_bitmap_result tb_bitmap_write_bmp(const tb_bitmap *bitmap, tb_bitmap_bmp_dept
                                 "the stream refused the headers");
         goto done;
     }
-    row = tb_calloc((size_t)stride, 1u);
+    row = (uint8_t *)tb_calloc((size_t)stride, 1u);
     for (uint32_t written = 0; written < bitmap->height; written++)
     {
         bmp_encode_row(bitmap, bitmap->height - 1u - written, depth, row);

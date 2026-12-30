@@ -42,6 +42,7 @@ tb_rhi_result tb_vk_fail(tb_rhi_error *error, VkResult result, const char *what)
 VkFormat tb_vk_format(tb_rhi_format format)
 {
     static const VkFormat formats[TB_RHI_FORMAT_COUNT] = {
+        [TB_RHI_FORMAT_UNKNOWN] = VK_FORMAT_UNDEFINED,
         [TB_RHI_FORMAT_R8_UNORM] = VK_FORMAT_R8_UNORM,
         [TB_RHI_FORMAT_R8G8_UNORM] = VK_FORMAT_R8G8_UNORM,
         [TB_RHI_FORMAT_R8G8B8A8_UNORM] = VK_FORMAT_R8G8B8A8_UNORM,
@@ -190,7 +191,7 @@ static bool tb_vk_has_layer(vk_device *device, const char *name)
     {
         return false;
     }
-    VkLayerProperties *const layers = tb_calloc(count, sizeof(*layers));
+    VkLayerProperties *const layers = (VkLayerProperties *)tb_calloc(count, sizeof(*layers));
     bool found = false;
     if (device->api.vkEnumerateInstanceLayerProperties(&count, layers) == VK_SUCCESS)
     {
@@ -227,7 +228,7 @@ static VkBool32 TB_VK_CALL tb_vk_message(VkFlags severity, VkFlags types,
     const VkFlags of_use = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
                            VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
     const tb_log_level level = (types & of_use) != 0 ? tb_vk_level(severity) : TB_LOG_DEBUG;
-    struct tb_log *const log = user;
+    struct tb_log *const log = (tb_log *)user;
     if (log != NULL && data != NULL && data->pMessage != NULL)
     {
         (void)tb_log_log(log, level, "vulkan: %s", data->pMessage);
@@ -259,7 +260,7 @@ static tb_rhi_result tb_vk_create_instance(vk_device *device, bool validation, t
     uint32_t available = 0;
     (void)device->api.vkEnumerateInstanceExtensionProperties(NULL, &available, NULL);
     VkExtensionProperties *const extensions =
-        tb_calloc(available == 0 ? 1u : available, sizeof(*extensions));
+        (VkExtensionProperties *)tb_calloc(available == 0 ? 1u : available, sizeof(*extensions));
     (void)device->api.vkEnumerateInstanceExtensionProperties(NULL, &available, extensions);
     const char *surface[4] = {0};
     const size_t surface_count = tb_vk_platform_surface_extensions(surface, 4);
@@ -419,7 +420,8 @@ static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceK
     }
     uint32_t count = 0;
     device->api.vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, NULL);
-    VkQueueFamilyProperties *const families = tb_calloc(count == 0 ? 1u : count, sizeof(*families));
+    VkQueueFamilyProperties *const families =
+        (VkQueueFamilyProperties *)tb_calloc(count == 0 ? 1u : count, sizeof(*families));
     device->api.vkGetPhysicalDeviceQueueFamilyProperties(physical, &count, families);
     candidate->family = VK_QUEUE_FAMILY_IGNORED;
     const VkFlags wanted = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
@@ -436,7 +438,7 @@ static void tb_vk_query(vk_device *device, VkPhysicalDevice physical, VkSurfaceK
     uint32_t available = 0;
     (void)device->api.vkEnumerateDeviceExtensionProperties(physical, NULL, &available, NULL);
     VkExtensionProperties *const extensions =
-        tb_calloc(available == 0 ? 1u : available, sizeof(*extensions));
+        (VkExtensionProperties *)tb_calloc(available == 0 ? 1u : available, sizeof(*extensions));
     (void)device->api.vkEnumerateDeviceExtensionProperties(physical, NULL, &available, extensions);
     candidate->swapchain = tb_vk_has_extension(extensions, available, "VK_KHR_swapchain");
     tb_vk_query_rays(device, extensions, available, candidate);
@@ -537,9 +539,9 @@ static tb_rhi_result tb_vk_choose(vk_device *device, tb_rhi_adapter_preference p
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Vulkan found no GPU");
     }
     /* coverage-on */
-    VkPhysicalDevice *const physical = tb_calloc(count, sizeof(*physical));
+    VkPhysicalDevice *const physical = (VkPhysicalDevice *)tb_calloc(count, sizeof(*physical));
     result = device->api.vkEnumeratePhysicalDevices(device->instance, &count, physical);
-    tb_vk_candidate *const candidate = tb_calloc(1, sizeof(*candidate));
+    tb_vk_candidate *const candidate = (tb_vk_candidate *)tb_calloc(1, sizeof(*candidate));
     int best = -1;
     char lacking[TB_RHI_MESSAGE_CAPACITY] = {0};
     for (uint32_t i = 0; i < count && (result == VK_SUCCESS || result == VK_INCOMPLETE); i++)
@@ -936,7 +938,7 @@ static void tb_vk_describe(const vk_device *device, tb_rhi_device_info *info)
 
 static void tb_vk_device_destroy(void *state)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     tb_vk_platform_forget_display(device);
     if (device->device != NULL)
     {
@@ -1007,15 +1009,15 @@ static tb_rhi_result tb_vk_device_create(struct tb_window *window,
                                          const tb_rhi_device_options *options, void **state,
                                          tb_rhi_device_info *info, tb_rhi_error *error)
 {
-    vk_device *const device = tb_calloc(1, sizeof(*device));
-    tb_vk_candidate *const chosen = tb_calloc(1, sizeof(*chosen));
+    vk_device *const device = (vk_device *)tb_calloc(1, sizeof(*device));
+    tb_vk_candidate *const chosen = (tb_vk_candidate *)tb_calloc(1, sizeof(*chosen));
     device->log = options->log;
     tb_rhi_result made = tb_vk_open(device, error);
     if (made == TB_RHI_OK)
     {
         made = tb_vk_create_instance(device, options->validation, error);
     }
-    device->instance_users = tb_calloc(1, sizeof(*device->instance_users));
+    device->instance_users = (uint32_t *)tb_calloc(1, sizeof(*device->instance_users));
     *device->instance_users = 1;
     /* A surface of the window, to ask which queues present to it. */
     VkSurfaceKHR probe = VK_NULL_HANDLE;
@@ -1057,9 +1059,9 @@ static tb_rhi_result tb_vk_device_replacement(void *old, const tb_rhi_device_inf
                                               uint64_t submission, void **replacement,
                                               tb_rhi_error *error)
 {
-    const vk_device *const previous = old;
-    vk_device *const device = tb_calloc(1, sizeof(*device));
-    tb_vk_candidate *const chosen = tb_calloc(1, sizeof(*chosen));
+    const vk_device *const previous = (const vk_device *)old;
+    vk_device *const device = (vk_device *)tb_calloc(1, sizeof(*device));
+    tb_vk_candidate *const chosen = (tb_vk_candidate *)tb_calloc(1, sizeof(*chosen));
     device->log = previous->log;
     device->library = previous->library;
     device->get_instance_proc = previous->get_instance_proc;
@@ -1141,9 +1143,10 @@ void tb_vk_setup_image(vk_device *device, VkImage image, VkFlags aspect)
     if (device->setup_count == device->setup_capacity)
     {
         device->setup_capacity = device->setup_capacity == 0 ? 16u : device->setup_capacity * 2u;
-        device->setup = tb_realloc_array(device->setup, device->setup_capacity, sizeof(VkImage));
-        device->setup_aspects =
-            tb_realloc_array(device->setup_aspects, device->setup_capacity, sizeof(VkFlags));
+        device->setup =
+            (VkImage *)tb_realloc_array(device->setup, device->setup_capacity, sizeof(VkImage));
+        device->setup_aspects = (VkFlags *)tb_realloc_array(
+            device->setup_aspects, device->setup_capacity, sizeof(VkFlags));
     }
     device->setup[device->setup_count] = image;
     device->setup_aspects[device->setup_count] = aspect;
@@ -1272,7 +1275,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     {
         BATCH = 64
     };
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     /* The setup list and the caller's: on the stack for a usual count, on
      * the heap for more, so that a submission holds any count of lists. */
     VkCommandBufferSubmitInfo batch[BATCH + 1] = {0};
@@ -1281,7 +1284,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     TB_ASSERT_MSG(count < UINT32_MAX, "more lists than one submission holds");
     if (count > BATCH)
     {
-        buffers = tb_calloc(count + 1, sizeof(*buffers));
+        buffers = (VkCommandBufferSubmitInfo *)tb_calloc(count + 1, sizeof(*buffers));
     }
     tb_mutex_lock(&device->queue_lock);
     uint32_t at = 0;
@@ -1294,7 +1297,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     }
     for (size_t i = 0; i < count; i++)
     {
-        vk_list *const list = lists[i];
+        vk_list *const list = (vk_list *)lists[i];
         tb_vk_resolve_timestamps(list);
         if (i + 1 == count)
         {
@@ -1325,7 +1328,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
     }
     for (size_t i = 0; i < count; i++)
     {
-        vk_list *const list = lists[i];
+        vk_list *const list = (vk_list *)lists[i];
         list->submission = submission;
         tb_vk_list_discard(device, list);
     }
@@ -1344,7 +1347,7 @@ tb_rhi_result tb_vk_submit(void *state, void *const *lists, size_t count, uint64
 
 uint64_t tb_vk_completed(void *state)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     uint64_t value = 0;
     if (device->api.vkGetSemaphoreCounterValue(device->device, device->timeline, &value) ==
         VK_ERROR_DEVICE_LOST)
@@ -1356,7 +1359,7 @@ uint64_t tb_vk_completed(void *state)
 
 tb_rhi_result tb_vk_wait(void *state, uint64_t submission)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     VkSemaphoreWaitInfo wait = {0};
     wait.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
     wait.semaphoreCount = 1;

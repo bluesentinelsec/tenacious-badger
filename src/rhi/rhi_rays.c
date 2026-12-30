@@ -172,8 +172,8 @@ static void tb_rhi_build_one(tb_rhi_command_list *list, const tb_rhi_acceleratio
     tb_rhi_ray_geometry_ref geometries[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
     tb_rhi_acceleration_ref ref = {.geometries = geometries,
                                    .geometry_count = build->geometry_count,
-                                   .instance_count = build->instance_count,
                                    .top = kept->max_instances != 0,
+                                   .instance_count = build->instance_count,
                                    .flags = kept->flags};
 
     TB_ASSERT_MSG(build->geometry_count == kept->geometry_count,

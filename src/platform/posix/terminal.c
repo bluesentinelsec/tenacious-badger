@@ -276,7 +276,7 @@ static void tb_posix_terminal_unwatch_resizes(void)
 
 static bool tb_posix_terminal_size(void *native, tb_terminal_size *size)
 {
-    const tb_posix_terminal *terminal = native;
+    const tb_posix_terminal *terminal = (const tb_posix_terminal *)native;
     struct winsize window = {0};
 
     if (ioctl(terminal->output, TIOCGWINSZ, &window) != 0 &&
@@ -291,7 +291,7 @@ static bool tb_posix_terminal_size(void *native, tb_terminal_size *size)
 
 static void tb_posix_terminal_close(void *native)
 {
-    tb_posix_terminal *terminal = native;
+    tb_posix_terminal *terminal = (tb_posix_terminal *)native;
     tb_posix_terminal_unwatch_resizes();
     const tb_allocator allocator = terminal->allocator;
     TB_ALLOCATOR_DELETE(&allocator, tb_posix_terminal, terminal);
@@ -301,7 +301,7 @@ static void tb_posix_terminal_close(void *native)
 static tb_terminal_result tb_posix_terminal_enter_raw(void *native, const char *leave,
                                                       size_t leave_length, tb_terminal_error *error)
 {
-    const tb_posix_terminal *terminal = native;
+    const tb_posix_terminal *terminal = (const tb_posix_terminal *)native;
     struct termios cooked = {0};
 
     TB_ASSERT(leave_length <= sizeof(tb_posix_terminal_leave));
@@ -367,7 +367,7 @@ static void tb_posix_terminal_take_resizes(tb_posix_terminal *terminal,
         return;
     }
     terminal->size = size;
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     event.type = TB_TERMINAL_EVENT_RESIZE;
     event.size = size;
     input->event(input->context, &event);
@@ -377,7 +377,7 @@ static tb_terminal_result tb_posix_terminal_read(void *native, uint64_t nanoseco
                                                  const tb_terminal_input *input,
                                                  tb_terminal_error *error)
 {
-    tb_posix_terminal *terminal = native;
+    tb_posix_terminal *terminal = (tb_posix_terminal *)native;
     const int resizes = tb_posix_terminal_resize_pipe[0];
     struct timeval timeout = {0};
     struct timeval *wait = NULL;
@@ -444,7 +444,7 @@ static tb_terminal_result tb_posix_terminal_read(void *native, uint64_t nanoseco
 static tb_terminal_result tb_posix_terminal_write(void *native, const char *bytes, size_t length,
                                                   tb_terminal_error *error)
 {
-    const tb_posix_terminal *terminal = native;
+    const tb_posix_terminal *terminal = (const tb_posix_terminal *)native;
     while (length > 0)
     {
         const ssize_t written = write(terminal->output, bytes, length);

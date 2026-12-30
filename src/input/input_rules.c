@@ -185,14 +185,15 @@ void tb_input_rules_copy(const tb_blocks *blocks, tb_input_rules *rules,
     *rules = (tb_input_rules){0};
     if (modifier_count > 0)
     {
-        rules->modifiers =
-            tb_blocks_realloc_array(blocks, NULL, modifier_count, sizeof(*modifiers));
+        rules->modifiers = (tb_input_modifier *)tb_blocks_realloc_array(
+            blocks, NULL, modifier_count, sizeof(*modifiers));
         memcpy(rules->modifiers, modifiers, modifier_count * sizeof(*modifiers));
         rules->modifier_count = modifier_count;
     }
     if (trigger_count > 0)
     {
-        rules->triggers = tb_blocks_realloc_array(blocks, NULL, trigger_count, sizeof(*triggers));
+        rules->triggers = (tb_input_trigger *)tb_blocks_realloc_array(blocks, NULL, trigger_count,
+                                                                      sizeof(*triggers));
         memcpy(rules->triggers, triggers, trigger_count * sizeof(*triggers));
         rules->trigger_count = trigger_count;
     }

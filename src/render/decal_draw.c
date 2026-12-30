@@ -62,7 +62,8 @@ void tb_renderer_draw_decal(tb_renderer *renderer, const tb_decal *decal)
     if (held->count == held->capacity)
     {
         held->capacity = held->capacity == 0 ? 32 : held->capacity * 2;
-        held->all = tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
+        held->all =
+            (tb_frame_decal *)tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
     }
     held->all[held->count] = (tb_frame_decal){.decal = *decal, .offset = UINT64_MAX};
     held->count++;
@@ -156,7 +157,7 @@ void tb_renderer_decals_upload(tb_renderer *renderer, tb_mat4 projection, tb_mat
 static uint32_t tb_decal_index_of(const tb_render_graph_pass_context *pass,
                                   tb_render_graph_texture texture)
 {
-    const tb_decal_recording *const recording = pass->context;
+    const tb_decal_recording *const recording = (const tb_decal_recording *)pass->context;
 
     return tb_rhi_texture_index(recording->renderer->device,
                                 tb_render_graph_rhi_texture(pass->graph, texture));
@@ -164,7 +165,7 @@ static uint32_t tb_decal_index_of(const tb_render_graph_pass_context *pass,
 
 static void tb_decal_record_guide(const tb_render_graph_pass_context *pass)
 {
-    const tb_decal_recording *const recording = pass->context;
+    const tb_decal_recording *const recording = (const tb_decal_recording *)pass->context;
     const uint32_t indices[2] = {tb_decal_index_of(pass, recording->gbuffer[0]),
                                  tb_decal_index_of(pass, recording->gbuffer[1])};
 
@@ -175,7 +176,7 @@ static void tb_decal_record_guide(const tb_render_graph_pass_context *pass)
 
 static void tb_decal_record_all(const tb_render_graph_pass_context *pass)
 {
-    const tb_decal_recording *const recording = pass->context;
+    const tb_decal_recording *const recording = (const tb_decal_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     tb_decal_indices indices = {
         .sampler = tb_rhi_sampler_index(renderer->device, renderer->material_sampler),
@@ -213,12 +214,11 @@ void tb_renderer_decals_record(tb_renderer *renderer, tb_decal_recording *record
         return;
     }
     recording->renderer = renderer;
-    recording->guide =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_RENDERER_GUIDE_FORMAT,
-                                                              .width = renderer->render_width,
-                                                              .height = renderer->render_height},
-                                       "decal guide");
+    recording->guide = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RENDERER_GUIDE_FORMAT,
+                     .width = renderer->render_width, .height = renderer->render_height),
+        "decal guide");
     for (uint32_t target = 0; target < 2; target++)
     {
         pass.accesses[target] = (tb_render_graph_access){.texture = recording->gbuffer[target],
@@ -257,14 +257,14 @@ tb_rhi_result tb_renderer_decals_create(tb_renderer *renderer, tb_rhi_error *err
                                .alpha_source = TB_RHI_BLEND_ONE,
                                .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
     tb_rhi_graphics_pipeline_desc guide = {
-        .name = "decal guide", .color_count = 1, .colors = {TB_RENDERER_GUIDE_FORMAT}};
+        .colors = {TB_RENDERER_GUIDE_FORMAT}, .color_count = 1, .name = "decal guide"};
     tb_rhi_graphics_pipeline_desc desc = {
-        .name = "decal",
         .cull = TB_RHI_CULL_FRONT,
-        .color_count = TB_RENDERER_GBUFFER_MOTION,
+        .blend = {over, over, over, over},
         .colors = {TB_RENDERER_BASE_COLOR_FORMAT, TB_RENDERER_NORMAL_FORMAT,
                    TB_RENDERER_SURFACE_FORMAT, TB_RENDERER_EMISSIVE_FORMAT},
-        .blend = {over, over, over, over}};
+        .color_count = TB_RENDERER_GBUFFER_MOTION,
+        .name = "decal"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

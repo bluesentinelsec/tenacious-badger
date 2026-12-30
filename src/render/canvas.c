@@ -45,7 +45,7 @@ static tb_rhi_result tb_image_upload(tb_rhi_device *device, tb_image *image, tb_
     const size_t row = (size_t)region.width * 4u;
     const size_t pitch = (row + TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u) &
                          ~(size_t)(TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT - 1u);
-    uint8_t *staged = tb_calloc(region.height, pitch);
+    uint8_t *staged = (uint8_t *)tb_calloc(region.height, pitch);
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
 
@@ -57,12 +57,11 @@ static tb_rhi_result tb_image_upload(tb_rhi_device *device, tb_image *image, tb_
             tb_image_premultiply(&staged[pitch * y], region.width);
         }
     }
-    const tb_rhi_result result =
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = (uint64_t)pitch * region.height,
-                                                   .memory = TB_RHI_MEMORY_UPLOAD,
-                                                   .name = "image pixels"},
-                             &staging, error);
+    const tb_rhi_result result = tb_rhi_buffer_create(
+        device,
+        TB_TEMPORARY(tb_rhi_buffer_desc, .size = (uint64_t)pitch * region.height,
+                     .memory = TB_RHI_MEMORY_UPLOAD, .name = "image pixels"),
+        &staging, error);
     if (result != TB_RHI_OK)
     {
         tb_free(staged);
@@ -72,16 +71,15 @@ static tb_rhi_result tb_image_upload(tb_rhi_device *device, tb_image *image, tb_
     tb_free(staged);
     list = tb_rhi_command_list_begin(device);
     tb_rhi_cmd_barrier(
-        list, &(tb_rhi_barrier){.texture = image->source.texture,
-                                .before = first ? TB_RHI_STATE_COMMON : TB_RHI_STATE_SHADER_READ,
-                                .after = TB_RHI_STATE_COPY_DEST});
-    tb_rhi_cmd_copy_buffer_to_texture(list, &(tb_rhi_texture_copy){.buffer = staging,
-                                                                   .row_pitch = (uint32_t)pitch,
-                                                                   .texture = image->source.texture,
-                                                                   .region = region});
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image->source.texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+        list, TB_TEMPORARY(tb_rhi_barrier, .texture = image->source.texture,
+                           .before = first ? TB_RHI_STATE_COMMON : TB_RHI_STATE_SHADER_READ,
+                           .after = TB_RHI_STATE_COPY_DEST));
+    tb_rhi_cmd_copy_buffer_to_texture(
+        list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging, .row_pitch = (uint32_t)pitch,
+                           .texture = image->source.texture, .region = region));
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image->source.texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */
@@ -110,18 +108,17 @@ tb_image *tb_image_create(tb_renderer *renderer, const tb_image_desc *desc, cons
                   "an image of a size the device makes");
     TB_ASSERT_MSG(pixels == NULL ? size == 0 : size == (size_t)desc->width * desc->height * 4u,
                   "width * height RGBA pixels, or none");
-    image = tb_calloc(1, sizeof(*image));
+    image = (tb_image *)tb_calloc(1, sizeof(*image));
     image->width = desc->width;
     image->height = desc->height;
     image->premultiplied = desc->premultiplied;
-    if (tb_rhi_texture_create(
-            renderer->device,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                   .width = desc->width,
-                                   .height = desc->height,
-                                   .usage = TB_RHI_TEXTURE_SAMPLED,
-                                   .name = desc->name != NULL ? desc->name : "image"},
-            &image->source.texture, &error) != TB_RHI_OK)
+    if (tb_rhi_texture_create(renderer->device,
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                           .width = desc->width, .height = desc->height,
+                                           .usage = TB_RHI_TEXTURE_SAMPLED,
+                                           .name = desc->name != NULL ? desc->name : "image"),
+                              &image->source.texture, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for an image: %s", error.message);
     }
@@ -133,7 +130,7 @@ tb_image *tb_image_create(tb_renderer *renderer, const tb_image_desc *desc, cons
     {
         tb_fatal("renderer: no memory for an image's pixels: %s", error.message);
     }
-    image->pixels = tb_calloc((size_t)desc->width * desc->height, 4u);
+    image->pixels = (uint8_t *)tb_calloc((size_t)desc->width * desc->height, 4u);
     if (pixels != NULL)
     {
         memcpy(image->pixels, pixels, size);
@@ -196,7 +193,7 @@ void tb_image_size(const tb_image *image, uint32_t *width, uint32_t *height)
 
 tb_canvas_view tb_canvas_view_logical(const tb_renderer *renderer)
 {
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     TB_ASSERT(renderer != NULL);
     tb_window_state_of(renderer->window, &state);
@@ -321,8 +318,8 @@ void tb_canvas_draw_image(tb_renderer *renderer, const tb_image *image, tb_vec2 
                           tb_vec4 tint)
 {
     TB_ASSERT(image != NULL);
-    tb_canvas_draw_sprite(renderer,
-                          &(tb_canvas_sprite){.image = image, .position = position, .tint = tint});
+    tb_canvas_draw_sprite(renderer, TB_TEMPORARY(tb_canvas_sprite, .image = image,
+                                                 .position = position, .tint = tint));
 }
 
 void tb_canvas_draw_sprite(tb_renderer *renderer, const tb_canvas_sprite *sprite)
@@ -375,11 +372,10 @@ void tb_canvas_draw_nine_slice(tb_renderer *renderer, const tb_canvas_nine_slice
     {
         tb_canvas_draw_sprite(
             renderer,
-            &(tb_canvas_sprite){.image = slice->image,
-                                .source = slices[index].source,
-                                .position = {slices[index].rect.x, slices[index].rect.y},
-                                .size = {slices[index].rect.width, slices[index].rect.height},
-                                .tint = tint});
+            TB_TEMPORARY(tb_canvas_sprite, .image = slice->image, .source = slices[index].source,
+                         .position = {slices[index].rect.x, slices[index].rect.y},
+                         .size = {slices[index].rect.width, slices[index].rect.height},
+                         .tint = tint));
     }
 }
 
@@ -426,32 +422,31 @@ tb_rhi_result tb_renderer_canvas_create(tb_renderer *renderer, uint32_t glyph_at
     tb_rhi_graphics_pipeline_desc desc = {0};
     tb_rhi_result result = TB_RHI_OK;
 
-    result = tb_rhi_sampler_create(renderer->device,
-                                   &(tb_rhi_sampler_desc){.address_u = TB_RHI_ADDRESS_CLAMP,
-                                                          .address_v = TB_RHI_ADDRESS_CLAMP,
-                                                          .address_w = TB_RHI_ADDRESS_CLAMP,
-                                                          .name = "canvas linear"},
-                                   &renderer->canvas_samplers[0], error);
+    result = tb_rhi_sampler_create(
+        renderer->device,
+        TB_TEMPORARY(tb_rhi_sampler_desc, .address_u = TB_RHI_ADDRESS_CLAMP,
+                     .address_v = TB_RHI_ADDRESS_CLAMP, .address_w = TB_RHI_ADDRESS_CLAMP,
+                     .name = "canvas linear"),
+        &renderer->canvas_samplers[0], error);
     if (result == TB_RHI_OK)
     {
-        result = tb_rhi_sampler_create(renderer->device,
-                                       &(tb_rhi_sampler_desc){.min_filter = TB_RHI_FILTER_NEAREST,
-                                                              .mag_filter = TB_RHI_FILTER_NEAREST,
-                                                              .mip_filter = TB_RHI_FILTER_NEAREST,
-                                                              .address_u = TB_RHI_ADDRESS_CLAMP,
-                                                              .address_v = TB_RHI_ADDRESS_CLAMP,
-                                                              .address_w = TB_RHI_ADDRESS_CLAMP,
-                                                              .name = "canvas nearest"},
-                                       &renderer->canvas_samplers[1], error);
+        result = tb_rhi_sampler_create(
+            renderer->device,
+            TB_TEMPORARY(tb_rhi_sampler_desc, .min_filter = TB_RHI_FILTER_NEAREST,
+                         .mag_filter = TB_RHI_FILTER_NEAREST, .mip_filter = TB_RHI_FILTER_NEAREST,
+                         .address_u = TB_RHI_ADDRESS_CLAMP, .address_v = TB_RHI_ADDRESS_CLAMP,
+                         .address_w = TB_RHI_ADDRESS_CLAMP, .name = "canvas nearest"),
+            &renderer->canvas_samplers[1], error);
     }
     if (result != TB_RHI_OK)
     {
         return result;
     }
-    renderer->canvas_white = tb_image_create(
-        renderer,
-        &(tb_image_desc){.width = 1, .height = 1, .filter = TB_IMAGE_NEAREST, .name = "white"},
-        white, sizeof(white));
+    renderer->canvas_white =
+        tb_image_create(renderer,
+                        TB_TEMPORARY(tb_image_desc, .width = 1, .height = 1,
+                                     .filter = TB_IMAGE_NEAREST, .name = "white"),
+                        white, sizeof(white));
     result = tb_renderer_text_create(renderer, glyph_atlas_size, error);
     if (result != TB_RHI_OK)
     {
@@ -507,7 +502,7 @@ static uint32_t tb_canvas_count_runs(const tb_canvas_quad *quads, uint32_t count
 static void tb_canvas_record_quads(const tb_render_graph_pass_context *pass,
                                    tb_rhi_pipeline pipeline)
 {
-    const tb_canvas_draw *const draw = pass->context;
+    const tb_canvas_draw *const draw = (const tb_canvas_draw *)pass->context;
     const tb_renderer *const renderer = draw->renderer;
     const uint32_t quads =
         tb_rhi_buffer_index(renderer->device, renderer->frames[renderer->slot].upload);
@@ -536,14 +531,14 @@ static void tb_canvas_record_quads(const tb_render_graph_pass_context *pass,
 
 static void tb_renderer_record_canvas(const tb_render_graph_pass_context *pass)
 {
-    const tb_canvas_draw *const draw = pass->context;
+    const tb_canvas_draw *const draw = (const tb_canvas_draw *)pass->context;
 
     tb_canvas_record_quads(pass, tb_renderer_output(draw->renderer)->canvas);
 }
 
 static void tb_renderer_record_canvas_opacity(const tb_render_graph_pass_context *pass)
 {
-    const tb_canvas_draw *const draw = pass->context;
+    const tb_canvas_draw *const draw = (const tb_canvas_draw *)pass->context;
 
     tb_canvas_record_quads(pass, draw->renderer->canvas_opacity_pipeline);
 }

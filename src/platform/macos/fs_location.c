@@ -28,7 +28,7 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
         {
             return TB_FS_OS_ERROR;
         }
-        name = malloc(needed);
+        name = (char *)malloc(needed);
         if (name == NULL)
         {
             return TB_FS_NO_MEMORY;

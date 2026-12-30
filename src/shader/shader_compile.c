@@ -67,7 +67,7 @@ static void add_error(compile *state, const char *message)
 static const char *copy_string(tb_arena *arena, const char *string)
 {
     const size_t length = tb_str_length(string);
-    char *const copy = tb_arena_try_alloc(arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_try_alloc(arena, length + 1, 1);
     if (copy != NULL)
     {
         memcpy(copy, string, length + 1);
@@ -89,8 +89,8 @@ static void *copy_items(tb_arena *arena, const void *items, size_t count, size_t
 static bool copy_signature(tb_arena *arena, const tb_shader_signature_element *elements,
                            size_t count, const tb_shader_signature_element **out)
 {
-    tb_shader_signature_element *const copy = copy_items(arena, elements, count, sizeof(*elements),
-                                                         _Alignof(tb_shader_signature_element));
+    tb_shader_signature_element *const copy = (tb_shader_signature_element *)copy_items(
+        arena, elements, count, sizeof(*elements), TB_ALIGN_OF(tb_shader_signature_element));
     if (copy == NULL)
     {
         return false;
@@ -110,9 +110,9 @@ static bool copy_signature(tb_arena *arena, const tb_shader_signature_element *e
 static bool copy_buffers(tb_arena *arena, const tb_shader_reflection *reflection,
                          tb_shader_reflection *out)
 {
-    tb_shader_constant_buffer *const buffers =
-        copy_items(arena, reflection->buffers, reflection->buffer_count,
-                   sizeof(tb_shader_constant_buffer), _Alignof(tb_shader_constant_buffer));
+    tb_shader_constant_buffer *const buffers = (tb_shader_constant_buffer *)copy_items(
+        arena, reflection->buffers, reflection->buffer_count, sizeof(tb_shader_constant_buffer),
+        TB_ALIGN_OF(tb_shader_constant_buffer));
     if (buffers == NULL)
     {
         return false;
@@ -120,9 +120,9 @@ static bool copy_buffers(tb_arena *arena, const tb_shader_reflection *reflection
     for (size_t index = 0; index < reflection->buffer_count; index++)
     {
         const tb_shader_constant_buffer *const source = &reflection->buffers[index];
-        tb_shader_variable *const variables =
-            copy_items(arena, source->variables, source->variable_count, sizeof(tb_shader_variable),
-                       _Alignof(tb_shader_variable));
+        tb_shader_variable *const variables = (tb_shader_variable *)copy_items(
+            arena, source->variables, source->variable_count, sizeof(tb_shader_variable),
+            TB_ALIGN_OF(tb_shader_variable));
         buffers[index].name = copy_string(arena, source->name);
         if (variables == NULL || buffers[index].name == NULL)
         {
@@ -154,8 +154,8 @@ static bool copy_reflection(tb_arena *arena, const tb_shader_reflection *reflect
         return false;
     }
     tb_shader_binding *const bindings =
-        copy_items(arena, reflection->bindings, reflection->binding_count,
-                   sizeof(tb_shader_binding), _Alignof(tb_shader_binding));
+        (tb_shader_binding *)copy_items(arena, reflection->bindings, reflection->binding_count,
+                                        sizeof(tb_shader_binding), TB_ALIGN_OF(tb_shader_binding));
     if (bindings == NULL)
     {
         return false;
@@ -176,9 +176,10 @@ static bool copy_output(const compile *state, const tb_shader_reflection *reflec
                         tb_arena *arena, tb_shader_compiled *output)
 {
     const size_t count = tb_array_length(state->diagnostics);
-    const tb_shader_diagnostic *const source = tb_array_data(state->diagnostics);
-    tb_shader_diagnostic *const diagnostics = copy_items(
-        arena, source, count, sizeof(tb_shader_diagnostic), _Alignof(tb_shader_diagnostic));
+    const tb_shader_diagnostic *const source =
+        (const tb_shader_diagnostic *)tb_array_data(state->diagnostics);
+    tb_shader_diagnostic *const diagnostics = (tb_shader_diagnostic *)copy_items(
+        arena, source, count, sizeof(tb_shader_diagnostic), TB_ALIGN_OF(tb_shader_diagnostic));
     if (diagnostics == NULL)
     {
         return false;
@@ -439,14 +440,14 @@ static bool write_spirv(compile *state, const tb_shader_reflection *reflection)
 tb_shader_result tb_shader_compile(const tb_shader_compile_request *request, tb_arena *arena,
                                    tb_shader_compiled *output)
 {
-    const tb_shader_compiled empty = {0};
+    const tb_shader_compiled empty = TB_ZERO;
     *output = empty;
     compile state = {0};
     state.scratch = tb_arena_create(0);
     state.allocator = tb_arena_allocator(state.scratch);
     state.diagnostics = TB_ARRAY_CREATE(&state.allocator, tb_shader_diagnostic);
     tb_shader_result result = TB_SHADER_OK;
-    tb_shader_reflection reflection = {0};
+    tb_shader_reflection reflection = TB_ZERO;
     const char *const target_problem = check_target(request);
     if (request->entry_point == NULL || request->entry_point[0] == '\0' ||
         (size_t)request->stage >= STAGE_COUNT)

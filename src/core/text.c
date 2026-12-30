@@ -358,7 +358,7 @@ static char *tb_text_new_bytes(const tb_allocator *allocator, size_t length)
     {
         return NULL;
     }
-    return tb_allocator_alloc(allocator, length, TB_TEXT_ALIGNMENT);
+    return (char *)tb_allocator_alloc(allocator, length, TB_TEXT_ALIGNMENT);
 }
 
 tb_text tb_text_join(const tb_allocator *allocator, const tb_text *texts, size_t count,
@@ -428,7 +428,7 @@ char *tb_text_to_cstr(const tb_allocator *allocator, tb_text text)
     {
         tb_memory_fail(1, text.length, TB_TEXT_ALIGNMENT);
     }
-    string = tb_allocator_alloc(allocator, size, TB_TEXT_ALIGNMENT);
+    string = (char *)tb_allocator_alloc(allocator, size, TB_TEXT_ALIGNMENT);
     tb_text_copy_bytes(string, text.bytes, text.length);
     string[text.length] = '\0';
     return string;

@@ -405,7 +405,7 @@ guards, in a loop, before going on. `tb_condition_wait_for` adds a time limit,
 counted on the engine's [clock](#clock): it reports the limit only when at
 least that long has passed, whatever the system's own timer does.
 
-**A variable for each thread is the C keyword `_Thread_local`.** MSVC, GCC,
+**A variable for each thread is `TB_THREAD_LOCAL`, the C keyword `_Thread_local`.** MSVC, GCC,
 Clang, and AppleClang all provide it, so it needs no interface of its own. It
 starts at zero in every new thread. Nothing runs when a thread ends: a thread
 that gives its variable something to release must release it before it
@@ -520,7 +520,7 @@ another object. The cost is a lock for each signal and each wait.
 
 ### Values that each thread has for itself
 
-`_Thread_local` gives every thread its own copy of a variable, and is what to
+`TB_THREAD_LOCAL` gives every thread its own copy of a variable, and is what to
 use when the variable is known as the program is compiled. A `tb_thread_local`
 is for the two things it cannot do: a place that is made at run time, and a
 value that needs something done with it when its thread ends.

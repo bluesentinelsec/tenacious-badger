@@ -334,8 +334,8 @@ static tb_text tb_completion_view(const tb_completion *completion, tb_completion
  * the first added first. */
 static int tb_completion_compare_texts(const void *left, const void *right, void *context)
 {
-    const tb_completion_ranked *first = left;
-    const tb_completion_ranked *second = right;
+    const tb_completion_ranked *first = (const tb_completion_ranked *)left;
+    const tb_completion_ranked *second = (const tb_completion_ranked *)right;
     (void)context;
     const int order = tb_text_compare(first->text, second->text);
     if (order != 0)
@@ -517,9 +517,9 @@ static bool tb_completion_match(const tb_completion *completion, tb_text text, t
 
 static int tb_completion_compare_ranks(const void *left, const void *right, void *context)
 {
-    const tb_completion_ranked *first = left;
-    const tb_completion_ranked *second = right;
-    const tb_completion *completion = context;
+    const tb_completion_ranked *first = (const tb_completion_ranked *)left;
+    const tb_completion_ranked *second = (const tb_completion_ranked *)right;
+    const tb_completion *completion = (const tb_completion *)context;
     if (first->kind != second->kind)
     {
         return first->kind < second->kind ? -1 : 1;

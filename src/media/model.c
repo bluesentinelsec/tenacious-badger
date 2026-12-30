@@ -44,7 +44,8 @@ void *tb_model_alloc(tb_model *model, size_t count, size_t size)
         return NULL;
     }
     const size_t bytes = sizeof(*block) + count * size;
-    block = tb_allocator_try_calloc(&model->allocator, 1, bytes, TB_MODEL_ALIGNMENT);
+    block =
+        (tb_model_block *)tb_allocator_try_calloc(&model->allocator, 1, bytes, TB_MODEL_ALIGNMENT);
     if (block == NULL)
     {
         return NULL;
@@ -197,7 +198,7 @@ tb_model_result tb_model_read_file(tb_gltf *gltf, const char *path, const uint8_
         result = tb_model_file_fail(gltf, TB_MODEL_TOO_LARGE, path, "a file longer than the limit");
         goto done;
     }
-    buffer = tb_model_alloc(gltf->scratch, (size_t)size, 1);
+    buffer = (uint8_t *)tb_model_alloc(gltf->scratch, (size_t)size, 1);
     if (buffer == NULL)
     {
         result = tb_model_file_fail(gltf, TB_MODEL_NO_MEMORY, path, "no memory for the file");
@@ -229,7 +230,7 @@ static tb_model_result tb_model_make(const uint8_t *bytes, size_t length, bool l
 {
     const tb_model_decode_options none = {0};
     const tb_model_decode_options *const given = options != NULL ? options : &none;
-    tb_model_error ignored = {0};
+    tb_model_error ignored = TB_ZERO;
     tb_model scratch = {.allocator = tb_allocator_resolve(allocator)};
     tb_gltf gltf = {
         .scratch = &scratch,
@@ -249,7 +250,8 @@ static tb_model_result tb_model_make(const uint8_t *bytes, size_t length, bool l
     {
         return tb_gltf_fail(&gltf, TB_MODEL_INVALID, NULL, 0, "limits over what memory can hold");
     }
-    gltf.model = tb_allocator_try_calloc(allocator, 1, sizeof(tb_model), alignof(tb_model));
+    gltf.model =
+        (tb_model *)tb_allocator_try_calloc(allocator, 1, sizeof(tb_model), alignof(tb_model));
     if (gltf.model == NULL)
     {
         return tb_gltf_no_memory(&gltf);
@@ -284,8 +286,9 @@ tb_model_result tb_model_decode(const void *bytes, size_t length, struct tb_vfs 
 {
     TB_ASSERT(bytes != NULL || length == 0);
     TB_ASSERT(model != NULL);
-    return tb_model_make(bytes, length, false, options != NULL ? options->name : NULL, vfs, options,
-                         allocator, model, error);
+    return tb_model_make((const uint8_t *)bytes, length, false,
+                         options != NULL ? options->name : NULL, vfs, options, allocator, model,
+                         error);
 }
 
 tb_model_result tb_model_load(struct tb_vfs *vfs, const char *path,

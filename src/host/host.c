@@ -129,24 +129,23 @@ typedef struct tb_host
 void tb_host_settings_add(tb_settings *settings, tb_host_settings *host)
 {
     tb_settings_add_family(settings,
-                           &(tb_settings_family){.name = "demo",
-                                                 .title = "Demo host",
-                                                 .description = "How the host moves between "
-                                                                "its home screen and its scenes.",
-                                                 .for_players = true});
+                           TB_TEMPORARY(tb_settings_family, .name = "demo", .title = "Demo host",
+                                        .description = "How the host moves between "
+                                                       "its home screen and its scenes.",
+                                        .for_players = true));
     host->fade_seconds = tb_settings_add(
-        settings, &(tb_setting_definition){.name = "demo.fade_seconds",
-                                           .description = "How long the fades to black and back "
-                                                          "take, in seconds; 0 cuts.",
-                                           .type = TB_SETTING_NUMBER,
-                                           .number = {0.35, 0.0, TB_HOST_MOST_FADE_SECONDS}});
+        settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "demo.fade_seconds",
+                     .description = "How long the fades to black and back "
+                                    "take, in seconds; 0 cuts.",
+                     .type = TB_SETTING_NUMBER, .number = {0.35, 0.0, TB_HOST_MOST_FADE_SECONDS}));
     host->fade_easing = tb_settings_add(
-        settings, &(tb_setting_definition){.name = "demo.fade_easing",
-                                           .description = "How a fade moves: evenly, or slower at "
-                                                          "its ends.",
-                                           .type = TB_SETTING_CHOICE,
-                                           .choice = {tb_host_easing_choices, TB_HOST_EASING_COUNT,
-                                                      TB_HOST_EASING_SMOOTH}});
+        settings, TB_TEMPORARY(tb_setting_definition, .name = "demo.fade_easing",
+                               .description = "How a fade moves: evenly, or slower at "
+                                              "its ends.",
+                               .type = TB_SETTING_CHOICE,
+                               .choice = {tb_host_easing_choices, TB_HOST_EASING_COUNT,
+                                          TB_HOST_EASING_SMOOTH}));
 }
 
 /* ---------------------------------------------------------------------------
@@ -167,14 +166,14 @@ static void tb_host_pause(tb_host *host)
 
 static void tb_host_on_play(void *user, const tb_host_entry *entry)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     (void)tb_host_director_open(host->director, entry);
 }
 
 static void tb_host_on_resume(void *user)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     tb_host_director_set_paused(host->director, false);
     tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
@@ -182,7 +181,7 @@ static void tb_host_on_resume(void *user)
 
 static void tb_host_on_return_home(void *user)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
     (void)tb_host_director_return_home(host->director);
@@ -190,7 +189,7 @@ static void tb_host_on_return_home(void *user)
 
 static void tb_host_on_exit(void *user)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     tb_host_shell_show(host->shell, TB_HOST_SCREEN_NONE);
     (void)tb_host_director_exit(host->director);
@@ -248,7 +247,7 @@ static void tb_host_focus_lost(tb_host *host)
  * let go. */
 static void tb_host_on_gamepad(void *user, const tb_game_gamepad_event *event)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     if (event->type != TB_GAMEPAD_EVENT_DISCONNECTED || !event->in_use)
     {
@@ -335,7 +334,7 @@ static bool tb_host_is_input(tb_window_event_type type)
 
 static bool tb_host_on_event(void *user, const tb_window_event *event)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
     const tb_window_event_type type = event->type;
 
     /* A mouse move over the home screen can select a different card between
@@ -376,14 +375,14 @@ static bool tb_host_on_event(void *user, const tb_window_event *event)
 
 static void tb_host_on_begin(void *user)
 {
-    const tb_host *const host = user;
+    const tb_host *const host = (const tb_host *)user;
 
     tb_renderer_wait_for_input(host->renderer);
 }
 
 static void tb_host_on_tick(void *user, const tb_game_time *time)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
 
     tb_host_director_tick(host->director, time->tick_seconds);
 }
@@ -418,7 +417,7 @@ static void tb_host_apply_settings(tb_host *host)
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_renderer_hdr_output hdr = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     uint32_t changes = 0;
 
     if (vsync != host->vsync_version)
@@ -629,7 +628,7 @@ typedef struct tb_host_check_frame
 
 static bool tb_host_draw_for_check(void *user)
 {
-    const tb_host_check_frame *const drawn = user;
+    const tb_host_check_frame *const drawn = (const tb_host_check_frame *)user;
 
     return tb_host_draw(drawn->host, drawn->frame);
 }
@@ -807,7 +806,7 @@ static void tb_host_save_capture(tb_host *host)
 
 static void tb_host_on_frame(void *user, const tb_game_time *time)
 {
-    tb_host *const host = user;
+    tb_host *const host = (tb_host *)user;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -894,7 +893,7 @@ static bool tb_host_files(const char *relative, char path[TB_HOST_PATH_CAPACITY]
 {
     char resources[TB_HOST_PATH_CAPACITY] = {0};
     char bundled[TB_HOST_PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (!tb_host_beside(relative, path))
     {
@@ -997,7 +996,7 @@ static bool tb_host_read_navigation(tb_host *host, const char *script)
         }
         char word[TB_HOST_WORD_CAPACITY] = {0};
         const size_t size = at - start;
-        tb_host_input_action action = {0};
+        tb_host_input_action action = TB_ZERO;
         if (size >= sizeof(word) || host->navigation_count >= TB_HOST_MOST_NAVIGATION)
         {
             (void)tb_fmt_print_error("%s: error: --navigate: too long\n", host->options->name);
@@ -1023,7 +1022,7 @@ static bool tb_host_read_navigation(tb_host *host, const char *script)
 
 static void tb_host_trace(void *user, const tb_host_entry *entry, const char *what)
 {
-    const tb_host *const host = user;
+    const tb_host *const host = (const tb_host *)user;
 
     (void)tb_fmt_print("%s: scene %s: %s\n", host->options->name, entry->name, what);
 }
@@ -1032,7 +1031,7 @@ static int tb_host_open_renderer(tb_host *host)
 {
     tb_renderer_options options = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     if (!tb_host_shader_files(host))
     {
@@ -1084,8 +1083,8 @@ static int tb_host_open_renderer(tb_host *host)
 /* Begin with a picture the GPU can hold a rate with, until the player chooses. */
 static void tb_host_begin_preset(const tb_host *host)
 {
-    tb_rhi_device_info info = {0};
-    tb_window_state state = {0};
+    tb_rhi_device_info info = TB_ZERO;
+    tb_window_state state = TB_ZERO;
     size_t preset = TB_GRAPHICS_PRESET_COUNT;
 
     if (host->options->no_device_preset || host->renderer == NULL)
@@ -1142,9 +1141,9 @@ static int tb_host_open_shell(tb_host *host)
         .display_count = host->display_count,
         .entries = options->entries,
         .entry_count = options->entry_count,
+        .alone = options->direct,
         .categories = options->categories,
         .category_count = options->category_count,
-        .alone = options->direct,
         .callbacks = {.play = tb_host_on_play,
                       .resume = tb_host_on_resume,
                       .return_home = tb_host_on_return_home,
@@ -1164,7 +1163,7 @@ static int tb_host_open_shell(tb_host *host)
 
 static uint64_t tb_host_fixed_now(void *context)
 {
-    const tb_host_fixed_clock *const clock = context;
+    const tb_host_fixed_clock *const clock = (const tb_host_fixed_clock *)context;
 
     return clock->now;
 }
@@ -1191,17 +1190,16 @@ static void tb_host_open_loop(tb_host *host)
         tb_renderer_set_frame_seconds(
             host->renderer, (float)((double)host->fixed_clock.step / TB_HOST_NANOSECONDS));
     }
-    host->loop = tb_game_loop_create(
-        &(tb_game_loop_options){.system = host->system,
-                                .window = host->window,
-                                .settings = host->engine,
-                                .clock = host->options->fixed_clock ? &fixed : NULL,
-                                .callbacks = {.begin = tb_host_on_begin,
-                                              .tick = tb_host_on_tick,
-                                              .frame = tb_host_on_frame,
-                                              .event = tb_host_on_event,
-                                              .gamepad = tb_host_on_gamepad,
-                                              .context = host}});
+    host->loop =
+        tb_game_loop_create(TB_TEMPORARY(tb_game_loop_options, .system = host->system,
+                                         .window = host->window, .settings = host->engine,
+                                         .callbacks = {.begin = tb_host_on_begin,
+                                                       .tick = tb_host_on_tick,
+                                                       .frame = tb_host_on_frame,
+                                                       .event = tb_host_on_event,
+                                                       .gamepad = tb_host_on_gamepad,
+                                                       .context = host},
+                                         .clock = host->options->fixed_clock ? &fixed : NULL));
     host->gamepads = tb_game_loop_gamepads(host->loop);
     if (host->options->navigate == NULL)
     {
@@ -1234,11 +1232,9 @@ static void tb_host_open_scenes(tb_host *host)
         .audio = host->options->audio};
     host->context = tb_host_context_create(&context);
     host->director = tb_host_director_create(
-        &(tb_host_director_options){.context = host->context,
-                                    .fade_seconds = tb_host_fade_seconds(host),
-                                    .ease = tb_host_fade_ease(host),
-                                    .trace = tb_host_trace,
-                                    .user = host});
+        TB_TEMPORARY(tb_host_director_options, .context = host->context,
+                     .fade_seconds = tb_host_fade_seconds(host), .ease = tb_host_fade_ease(host),
+                     .trace = tb_host_trace, .user = host));
     host->fade_version = tb_setting_version(host->options->host->fade_seconds) +
                          tb_setting_version(host->options->host->fade_easing);
 }
@@ -1309,7 +1305,7 @@ static int tb_host_open(tb_host *host)
 
 int tb_host_run(const tb_host_options *options)
 {
-    tb_host *const host = tb_calloc(1, sizeof(*host));
+    tb_host *const host = (tb_host *)tb_calloc(1, sizeof(*host));
     int status = EXIT_SUCCESS;
 
     /* Every field the options call required, so that what a context hands
@@ -1356,6 +1352,8 @@ int tb_host_run(const tb_host_options *options)
 
 int tb_host_check_content(const tb_host_options *options)
 {
+    tb_host_shell_options shell = TB_ZERO;
+    tb_host_shell *made = NULL;
     tb_vfs *const content = tb_host_content(options);
     tb_font_catalog *const catalog = tb_font_catalog_create(NULL);
     char error[TB_HOST_SHELL_ERROR_CAPACITY] = {0};
@@ -1371,17 +1369,17 @@ int tb_host_check_content(const tb_host_options *options)
         (void)tb_fmt_print("content: not built; this build of the runtime carries no fonts\n");
         goto cleanup;
     }
-    const tb_host_shell_options shell = {.name = options->name,
-                                         .content = content,
-                                         .catalog = catalog,
-                                         .settings = options->settings,
-                                         .engine = options->engine,
-                                         .entries = options->entries,
-                                         .entry_count = options->entry_count,
-                                         .categories = options->categories,
-                                         .category_count = options->category_count,
-                                         .alone = options->direct};
-    tb_host_shell *const made = tb_host_shell_create(&shell, error);
+    shell = TB_LITERAL(tb_host_shell_options){.name = options->name,
+                                              .content = content,
+                                              .catalog = catalog,
+                                              .settings = options->settings,
+                                              .engine = options->engine,
+                                              .entries = options->entries,
+                                              .entry_count = options->entry_count,
+                                              .alone = options->direct,
+                                              .categories = options->categories,
+                                              .category_count = options->category_count};
+    made = tb_host_shell_create(&shell, error);
     if (made == NULL)
     {
         (void)tb_fmt_print_error("%s: error: the home screen cannot be built: %s\n", options->name,

@@ -29,7 +29,7 @@
 
 static tb_shader_form_expression new_expression(tb_shader_form_expression_kind kind, uint32_t type)
 {
-    tb_shader_form_expression expression = {0};
+    tb_shader_form_expression expression = TB_ZERO;
     expression.kind = kind;
     expression.type = type;
     expression.space = TB_SHADER_FORM_VALUE;
@@ -114,7 +114,7 @@ uint32_t tb_shader_lower_load(tb_shader_lowerer *lowerer, uint32_t pointer)
 
 void tb_shader_lower_store(tb_shader_lowerer *lowerer, uint32_t pointer, uint32_t value)
 {
-    tb_shader_form_statement store = {0};
+    tb_shader_form_statement store = TB_ZERO;
     store.kind = TB_SHADER_FORM_STORE;
     store.next = TB_SHADER_FORM_NONE;
     store.operands[0] = pointer;
@@ -1025,7 +1025,7 @@ static uint32_t branch_value(tb_shader_lowerer *lowerer, uint32_t condition, uin
         tb_shader_lower_store(lowerer, tb_shader_lower_local(lowerer, temporary), otherwise);
     }
     tb_shader_lower_flush(lowerer);
-    tb_shader_form_statement test = {0};
+    tb_shader_form_statement test = TB_ZERO;
     test.kind = TB_SHADER_FORM_IF;
     test.next = TB_SHADER_FORM_NONE;
     test.operands[0] = condition;
@@ -1324,7 +1324,7 @@ static uint32_t add_call(tb_shader_lowerer *lowerer, uint32_t function, uint32_t
                          uint32_t method, const uint32_t *arguments, uint32_t count,
                          uint32_t result_type)
 {
-    tb_shader_form_statement call = {0};
+    tb_shader_form_statement call = TB_ZERO;
     call.kind = TB_SHADER_FORM_CALL;
     call.next = TB_SHADER_FORM_NONE;
     call.operands[0] = TB_SHADER_FORM_NONE;

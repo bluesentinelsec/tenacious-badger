@@ -19,11 +19,11 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
         ((size_t)last.first_index + (size_t)last.index_count) * sizeof(*indices);
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
-    const tb_rhi_result result =
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = mesh->vertex_bytes + index_bytes,
-                                                   .memory = TB_RHI_MEMORY_UPLOAD},
-                             &staging, error);
+    const tb_rhi_result result = tb_rhi_buffer_create(
+        device,
+        TB_TEMPORARY(tb_rhi_buffer_desc, .size = mesh->vertex_bytes + index_bytes,
+                     .memory = TB_RHI_MEMORY_UPLOAD),
+        &staging, error);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -59,7 +59,7 @@ static tb_rhi_result tb_mesh_upload(tb_rhi_device *device, const tb_mesh *mesh,
 /* A sphere around a mesh's vertices, each of which begins with its place. */
 static void tb_mesh_measure(tb_mesh *mesh, size_t stride)
 {
-    const unsigned char *const bytes = mesh->cpu_vertices;
+    const unsigned char *const bytes = (const unsigned char *)mesh->cpu_vertices;
     tb_vec3 low = {INFINITY, INFINITY, INFINITY};
     tb_vec3 high = {-INFINITY, -INFINITY, -INFINITY};
     float farthest = 0.0f;
@@ -113,7 +113,7 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     mesh->cpu_vertices = tb_malloc(vertex_bytes);
     memcpy(mesh->cpu_vertices, vertices, vertex_bytes);
     tb_mesh_measure(mesh, skinned ? sizeof(tb_skinned_vertex) : sizeof(tb_mesh_vertex));
-    mesh->cpu_indices = tb_malloc(index_bytes);
+    mesh->cpu_indices = (uint32_t *)tb_malloc(index_bytes);
     for (size_t index = 0; index < level_count; index++)
     {
         memcpy(&mesh->cpu_indices[mesh->levels[index].first_index], levels[index].indices,
@@ -122,18 +122,17 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
     mesh->source.mesh = mesh;
     mesh->source.upload = tb_mesh_restore;
     tb_list_push_back(&renderer->sources, &mesh->source.link);
-    if (tb_rhi_buffer_create(renderer->device,
-                             &(tb_rhi_buffer_desc){.size = vertex_bytes,
-                                                   .usage = TB_RHI_BUFFER_SHADER_READ |
-                                                            (skinned ? 0u : TB_RHI_BUFFER_VERTEX),
-                                                   .name = "mesh vertices"},
-                             &mesh->vertices, &error) != TB_RHI_OK ||
-        tb_rhi_buffer_create(
+    if (tb_rhi_buffer_create(
             renderer->device,
-            &(tb_rhi_buffer_desc){.size = index_bytes,
-                                  .usage = TB_RHI_BUFFER_INDEX | TB_RHI_BUFFER_SHADER_READ,
-                                  .name = "mesh indices"},
-            &mesh->indices, &error) != TB_RHI_OK ||
+            TB_TEMPORARY(tb_rhi_buffer_desc, .size = vertex_bytes,
+                         .usage = TB_RHI_BUFFER_SHADER_READ | (skinned ? 0u : TB_RHI_BUFFER_VERTEX),
+                         .name = "mesh vertices"),
+            &mesh->vertices, &error) != TB_RHI_OK ||
+        tb_rhi_buffer_create(renderer->device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = index_bytes,
+                                          .usage = TB_RHI_BUFFER_INDEX | TB_RHI_BUFFER_SHADER_READ,
+                                          .name = "mesh indices"),
+                             &mesh->indices, &error) != TB_RHI_OK ||
         tb_mesh_upload(renderer->device, mesh, vertices, mesh->cpu_indices, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for a mesh: %s", error.message);
@@ -143,9 +142,9 @@ void tb_renderer_mesh_init(tb_renderer *renderer, tb_mesh *mesh, const void *ver
 tb_mesh *tb_mesh_create(tb_renderer *renderer, const tb_mesh_vertex *vertices, size_t vertex_count,
                         const uint32_t *indices, size_t index_count)
 {
-    return tb_mesh_create_levels(renderer, vertices, vertex_count,
-                                 &(tb_mesh_level){.indices = indices, .index_count = index_count},
-                                 1);
+    return tb_mesh_create_levels(
+        renderer, vertices, vertex_count,
+        TB_TEMPORARY(tb_mesh_level, .indices = indices, .index_count = index_count), 1);
 }
 
 tb_mesh *tb_mesh_create_levels(tb_renderer *renderer, const tb_mesh_vertex *vertices,
@@ -165,7 +164,7 @@ tb_mesh *tb_mesh_create_levels(tb_renderer *renderer, const tb_mesh_vertex *vert
         TB_ASSERT_MSG(levels[index].error >= (index == 0 ? 0.0f : levels[index - 1u].error),
                       "each level with an error no less than the one before");
     }
-    tb_mesh *const mesh = tb_calloc(1, sizeof(*mesh));
+    tb_mesh *const mesh = (tb_mesh *)tb_calloc(1, sizeof(*mesh));
     tb_renderer_mesh_init(renderer, mesh, vertices, vertex_count * sizeof(*vertices), levels,
                           level_count, false);
     return mesh;

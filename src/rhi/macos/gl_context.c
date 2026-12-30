@@ -44,6 +44,12 @@ tb_rhi_result tb_gl_context_bind(tb_gl_context *context, const tb_library_bindin
 tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_context **context,
                                  tb_rhi_error *error)
 {
+    CGLError (*choose)(const CGLPixelFormatAttribute *, CGLPixelFormatObj *, int *) = NULL;
+    void (*release_format)(CGLPixelFormatObj) = NULL;
+    CGLError (*create)(CGLPixelFormatObj, CGLContextObj, CGLContextObj *) = NULL;
+    CGLError status = kCGLNoError;
+    CGLPixelFormatObj format = NULL;
+    int matches = 0;
     (void)window;
     (void)debug;
     TB_ASSERT(context != NULL);
@@ -51,13 +57,6 @@ tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_con
     tb_gl_context *const made = TB_NEW(tb_gl_context);
     tb_library_error why = TB_LIBRARY_ERROR_INIT;
     tb_rhi_result result = TB_RHI_OK;
-    if (tb_library_open("OpenGL.framework/OpenGL", TB_LIBRARY_SEARCH_SYSTEM, &made->framework,
-                        &why) != TB_LIBRARY_OK)
-    {
-        result = tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL: %s", why.message);
-        goto failed;
-    }
-
     tb_library_function symbols[9] = {0};
     const tb_library_binding bindings[] = {
         {"CGLChoosePixelFormat", &symbols[0], true}, {"CGLReleasePixelFormat", &symbols[1], true},
@@ -65,14 +64,23 @@ tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_con
         {"CGLGetCurrentContext", &symbols[4], true}, {"CGLSetCurrentContext", &symbols[5], true},
         {"CGLGetParameter", &symbols[6], true},      {"CGLFlushDrawable", &symbols[7], true},
         {"CGLSetParameter", &symbols[8], true}};
+    const CGLPixelFormatAttribute attributes[] = {
+        kCGLPFAOpenGLProfile,        (CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,
+        kCGLPFADoubleBuffer,         kCGLPFAColorSize,
+        (CGLPixelFormatAttribute)24, kCGLPFAAlphaSize,
+        (CGLPixelFormatAttribute)8,  (CGLPixelFormatAttribute)0};
+    if (tb_library_open("OpenGL.framework/OpenGL", TB_LIBRARY_SEARCH_SYSTEM, &made->framework,
+                        &why) != TB_LIBRARY_OK)
+    {
+        result = tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL: %s", why.message);
+        goto failed;
+    }
+
     result = tb_gl_context_bind(made, bindings, sizeof(bindings) / sizeof(bindings[0]), error);
     if (result != TB_RHI_OK)
     {
         goto failed;
     }
-    CGLError (*choose)(const CGLPixelFormatAttribute *, CGLPixelFormatObj *, int *) = NULL;
-    void (*release_format)(CGLPixelFormatObj) = NULL;
-    CGLError (*create)(CGLPixelFormatObj, CGLContextObj, CGLContextObj *) = NULL;
     memcpy(&choose, &symbols[0], sizeof(choose));
     memcpy(&release_format, &symbols[1], sizeof(release_format));
     memcpy(&create, &symbols[2], sizeof(create));
@@ -84,14 +92,7 @@ tb_rhi_result tb_gl_context_open(struct tb_window *window, bool debug, tb_gl_con
     memcpy(&made->set_parameter, &symbols[8], sizeof(made->set_parameter));
     memcpy(&made->flush, &symbols[7], sizeof(made->flush));
 
-    const CGLPixelFormatAttribute attributes[] = {
-        kCGLPFAOpenGLProfile,        (CGLPixelFormatAttribute)kCGLOGLPVersion_GL4_Core,
-        kCGLPFADoubleBuffer,         kCGLPFAColorSize,
-        (CGLPixelFormatAttribute)24, kCGLPFAAlphaSize,
-        (CGLPixelFormatAttribute)8,  0};
-    CGLPixelFormatObj format = NULL;
-    int matches = 0;
-    CGLError status = choose(attributes, &format, &matches);
+    status = choose(attributes, &format, &matches);
     if (status == kCGLNoError && format != NULL && matches > 0)
     {
         status = create(format, NULL, &made->native);
@@ -150,7 +151,7 @@ tb_rhi_result tb_gl_context_leave(tb_gl_context *context, const tb_gl_current *p
                                   tb_rhi_error *error)
 {
     TB_ASSERT(context != NULL);
-    const CGLError status = context->activate(previous->context);
+    const CGLError status = context->activate((CGLContextObj)previous->context);
     return status == kCGLNoError ? TB_RHI_OK
                                  : tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,
                                                "OpenGL: restoring context (CGL %d)", (int)status);
@@ -241,7 +242,7 @@ tb_rhi_result tb_gl_context_update(tb_gl_context *context, tb_rhi_error *error)
 tb_rhi_result tb_gl_context_attach(tb_gl_context *context, tb_window *window, tb_rhi_error *error)
 {
     TB_ASSERT(context != NULL && window != NULL);
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     if (context->wrapper != NULL || native.backend != TB_WINDOW_BACKEND_COCOA)
     {

@@ -75,6 +75,11 @@ jobs:
         run: >
           cmake --build build/ci --config ${{ matrix.build_type }}
           --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
+      # The macOS adapter and Metal are read as C++ here, where they are built
+      # already; the other platforms have a job of their own.
+      - name: Read every source as C++
+        if: matrix.platform == 'macOS'
+        run: cmake --build build/ci --target tb_cpp
       - name: Install pinned Mesa and verify Windows OpenGL and Vulkan triangle readback
         if: matrix.toolchain == 'windows-msvc' && matrix.build_type == 'Release'
         run: ./.github/scripts/windows-gl-driver.ps1 -Build build/ci
@@ -294,6 +299,54 @@ jobs:
           cmake --build build/analyze --config Debug
           --parallel "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "$NUMBER_OF_PROCESSORS")"
           ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+
+  sources-as-cpp:
+    name: The sources as C++ / ${{ matrix.platform }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            os: windows-2025-vs2026
+            compiler: clang-cl
+          - platform: Linux
+            os: ubuntu-26.04
+            compiler: GCC
+            cc: gcc
+          - platform: Linux
+            os: ubuntu-26.04
+            compiler: Clang
+            cc: clang
+    env:
+      CONFIGURE: >-
+        cmake -S . -B build/cpp -DCMAKE_BUILD_TYPE=Release
+        -DTB_BUILD_TESTS=OFF -DTB_BUILD_BENCHMARKS=OFF -DTB_WINDOWS_SELF_SIGN=OFF
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the check against arguments with known answers
+        run: python3 tools/check_sources_as_cpp.py --self-test
+      - name: Read every source as C++
+        if: matrix.platform == 'Linux'
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          $CONFIGURE
+          cmake --build build/cpp --parallel "$(getconf _NPROCESSORS_ONLN)" --target tb_cpp
+      # Ninja, since Visual Studio's generator writes no compilation database.
+      # The engine is built with MSVC, and clang-cl reads what it compiled.
+      - name: Read every source as C++
+        if: matrix.platform == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          if exist "%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" set "PATH=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
+          %CONFIGURE% -G Ninja || exit /b 1
+          cmake --build build/cpp --target tb_cpp
 
   benchmarks:
     name: Benchmarks against the base / ${{ matrix.platform }} / ${{ matrix.compiler }}

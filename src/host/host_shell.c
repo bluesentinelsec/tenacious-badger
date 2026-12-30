@@ -143,7 +143,7 @@ tb_host_screen tb_host_shell_screen(const tb_host_shell *shell)
 
 static void tb_host_shell_on_exit_answer(tb_message_result result, void *user)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
 
     shell->asking = false;
     if (result == TB_MESSAGE_RESULT_YES)
@@ -177,7 +177,7 @@ void tb_host_shell_ask_exit(tb_host_shell *shell)
 
 static void tb_host_shell_on_said(tb_message_result result, void *user)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
 
     (void)result;
     if (shell->screen != TB_HOST_SCREEN_NONE)
@@ -225,30 +225,30 @@ static void tb_host_shell_back(tb_host_shell *shell)
 static void tb_host_shell_on_back_event(const tb_gui_event *event, void *user)
 {
     tb_gui_accept_event(event);
-    tb_host_shell_back(user);
+    tb_host_shell_back((tb_host_shell *)user);
 }
 
 static void tb_host_shell_on_back(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_host_shell_back(user);
+    tb_host_shell_back((tb_host_shell *)user);
 }
 
 static void tb_host_shell_on_resume(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_host_shell_resume(user);
+    tb_host_shell_resume((tb_host_shell *)user);
 }
 
 static void tb_host_shell_on_options(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_host_shell_show(user, TB_HOST_SCREEN_OPTIONS);
+    tb_host_shell_show((tb_host_shell *)user, TB_HOST_SCREEN_OPTIONS);
 }
 
 static void tb_host_shell_on_return_home(const tb_gui_event *event, void *user)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
 
     (void)event;
     tb_host_shell_trace(shell, "return home");
@@ -258,12 +258,12 @@ static void tb_host_shell_on_return_home(const tb_gui_event *event, void *user)
 static void tb_host_shell_on_exit(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_host_shell_ask_exit(user);
+    tb_host_shell_ask_exit((tb_host_shell *)user);
 }
 
 static void tb_host_shell_on_toggle_view(const tb_gui_event *event, void *user)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
 
     (void)event;
     tb_host_home_toggle_view(shell->home);
@@ -284,19 +284,19 @@ static void tb_host_shell_on_home_key(const tb_gui_event *event, void *user)
 
 static void tb_host_shell_options_closed(void *user)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
 
     tb_host_shell_show(shell, shell->options_from);
 }
 
 static void tb_host_shell_options_trace(void *user, const char *what)
 {
-    tb_host_shell_trace(user, what);
+    tb_host_shell_trace((const tb_host_shell *)user, what);
 }
 
 static void tb_host_shell_chosen(void *user, const tb_host_entry *entry)
 {
-    tb_host_shell *const shell = user;
+    tb_host_shell *const shell = (tb_host_shell *)user;
     char line[160] = {0};
 
     (void)tb_fmt_buffer(line, sizeof(line), "open %s", entry->name);
@@ -369,7 +369,7 @@ static void tb_host_shell_prepare(tb_host_shell *shell, tb_host_screen screen, t
 
 static void tb_host_shell_on_reload(tb_widget widget, const tb_gui_file_error *error, void *user)
 {
-    const tb_host_screen_watch *const watch = user;
+    const tb_host_screen_watch *const watch = (const tb_host_screen_watch *)user;
 
     if (error != NULL)
     {
@@ -386,7 +386,7 @@ static void tb_host_shell_on_reload(tb_widget widget, const tb_gui_file_error *e
 static bool tb_host_shell_load(tb_host_shell *shell, char error[TB_HOST_SHELL_ERROR_CAPACITY])
 {
     const tb_widget root = tb_gui_root(shell->gui);
-    tb_gui_file_error failed = {0};
+    tb_gui_file_error failed = TB_ZERO;
 
     if (tb_theme_load_file(shell->sizes, shell->options.content, TB_HOST_THEME_PATH, &failed) !=
         TB_GUI_FILE_OK)
@@ -410,8 +410,9 @@ static bool tb_host_shell_load(tb_host_shell *shell, char error[TB_HOST_SHELL_ER
         if (shell->options.watch)
         {
             (void)tb_gui_watch(made, shell->options.content, path,
-                               &(tb_gui_watch_options){.callback = tb_host_shell_on_reload,
-                                                       .user = &shell->watches[index]});
+                               TB_TEMPORARY(tb_gui_watch_options,
+                                            .callback = tb_host_shell_on_reload,
+                                            .user = &shell->watches[index]));
         }
     }
     return true;
@@ -461,7 +462,7 @@ static void tb_host_shell_make_home(tb_host_shell *shell)
 tb_host_shell *tb_host_shell_create(const tb_host_shell_options *options,
                                     char error[TB_HOST_SHELL_ERROR_CAPACITY])
 {
-    tb_host_shell *const shell = tb_calloc(1, sizeof(*shell));
+    tb_host_shell *const shell = (tb_host_shell *)tb_calloc(1, sizeof(*shell));
     tb_ui_theme palette = tb_ui_theme_dark();
 
     error[0] = '\0';
@@ -478,8 +479,9 @@ tb_host_shell *tb_host_shell_create(const tb_host_shell_options *options,
         return NULL;
     }
     tb_ui_theme_set_fonts(&palette, &shell->fonts);
-    shell->gui = tb_gui_create(&(tb_gui_options){
-        .theme = &palette, .catalog = options->catalog, .layer = TB_HOST_SHELL_LAYER});
+    shell->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = options->catalog,
+                                   .layer = TB_HOST_SHELL_LAYER));
     tb_gui_set_settings(shell->gui, options->settings);
     /* Drawn by the look the player chose, as every plugin's GUI is, so the
      * studio looks the same wherever it is. */
@@ -493,8 +495,8 @@ tb_host_shell *tb_host_shell_create(const tb_host_shell_options *options,
     tb_host_shell_make_options(shell);
     shell->sizes = tb_theme_create();
     const tb_widget root = tb_gui_root(shell->gui);
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     if (!tb_host_shell_load(shell, error))
     {
         tb_host_shell_destroy(shell, NULL);

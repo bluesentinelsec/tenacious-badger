@@ -73,7 +73,7 @@ static tb_rhi_result tb_vk_transfer_begin(vk_transfer *transfer, size_t bytes, t
         {
             return allocated;
         }
-        transfer->staging = made;
+        transfer->staging = (vk_buffer *)made;
     }
     VkResult result = device->api.vkResetCommandPool(device->device, transfer->pool, 0);
     if (result == VK_SUCCESS)
@@ -214,14 +214,14 @@ static tb_rhi_result tb_vk_transfer_read(vk_transfer *download, const tb_rhi_dev
                            VK_ACCESS_2_TRANSFER_READ_BIT);
     if (copy->bytes != 0)
     {
-        const vk_buffer *const source = copy->source;
+        const vk_buffer *const source = (const vk_buffer *)copy->source;
         const VkBufferCopy region = {.size = copy->bytes};
         api->vkCmdCopyBuffer(download->commands, source->buffer, download->staging->buffer, 1,
                              &region);
     }
     else
     {
-        const vk_texture *const source = copy->source;
+        const vk_texture *const source = (const vk_texture *)copy->source;
         api->vkCmdCopyImageToBuffer(download->commands, source->image, VK_IMAGE_LAYOUT_GENERAL,
                                     download->staging->buffer, regions->count, regions->images);
     }
@@ -245,14 +245,14 @@ static tb_rhi_result tb_vk_transfer_write(vk_transfer *upload, const vk_transfer
     const vk_api *const api = &upload->device->api;
     if (copy->bytes != 0)
     {
-        const vk_buffer *const destination = copy->destination;
+        const vk_buffer *const destination = (const vk_buffer *)copy->destination;
         const VkBufferCopy region = {.size = copy->bytes};
         api->vkCmdCopyBuffer(upload->commands, upload->staging->buffer, destination->buffer, 1,
                              &region);
     }
     else
     {
-        const vk_texture *const destination = copy->destination;
+        const vk_texture *const destination = (const vk_texture *)copy->destination;
         tb_vk_transfer_setup_image(upload, destination);
         api->vkCmdCopyBufferToImage(upload->commands, upload->staging->buffer, destination->image,
                                     VK_IMAGE_LAYOUT_GENERAL, regions->count, regions->images);
@@ -297,7 +297,7 @@ tb_rhi_result tb_vk_copy_resources(vk_device *old, vk_device *fresh,
         }
         else
         {
-            const vk_texture *const texture = copy->source;
+            const vk_texture *const texture = (const vk_texture *)copy->source;
             /* An image that never made it into a submission has no contents. */
             if (tb_vk_image_is_pending(old, texture->image))
             {

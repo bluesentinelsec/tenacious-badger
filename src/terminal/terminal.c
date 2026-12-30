@@ -216,8 +216,8 @@ void tb_terminal_size_of(tb_terminal *terminal, tb_terminal_size *size)
 
 static void tb_terminal_queue(void *context, const tb_terminal_event *event)
 {
-    tb_terminal *terminal = context;
-    tb_terminal_queued queued = {0};
+    tb_terminal *terminal = (tb_terminal *)context;
+    tb_terminal_queued queued = TB_ZERO;
 
     queued.event = *event;
     if (event->type == TB_TERMINAL_EVENT_PASTE)
@@ -234,7 +234,7 @@ static void tb_terminal_queue(void *context, const tb_terminal_event *event)
 
 static void tb_terminal_take_bytes(void *context, const char *bytes, size_t length)
 {
-    tb_terminal *terminal = context;
+    tb_terminal *terminal = (tb_terminal *)context;
     tb_terminal_decoder_feed(&terminal->decoder, bytes, length, tb_terminal_queue, terminal);
 }
 
@@ -282,7 +282,7 @@ tb_terminal_result tb_terminal_read(tb_terminal *terminal, uint64_t nanoseconds,
     uint64_t deadline = 0;
 
     TB_ASSERT(terminal != NULL && event != NULL);
-    *event = (tb_terminal_event){0};
+    *event = (tb_terminal_event)TB_ZERO;
     /* The last event read has been given, its paste with it: an empty queue
      * starts again. */
     if (terminal->next_event == tb_array_length(terminal->events))
@@ -345,7 +345,7 @@ tb_terminal_result tb_terminal_write(tb_terminal *terminal, const void *bytes, s
     {
         return tb_terminal_succeed(error);
     }
-    return terminal->driver->send(terminal->native, bytes, length, error);
+    return terminal->driver->send(terminal->native, (const char *)bytes, length, error);
 }
 
 /* ---------------------------------------------------------------------------
@@ -354,7 +354,7 @@ tb_terminal_result tb_terminal_write(tb_terminal *terminal, const void *bytes, s
 
 static void tb_virtual_close(void *native)
 {
-    tb_terminal_virtual *state = native;
+    tb_terminal_virtual *state = (tb_terminal_virtual *)native;
     tb_array_destroy(state->input);
     tb_array_destroy(state->output);
     const tb_allocator allocator = state->allocator;
@@ -377,7 +377,7 @@ static void tb_virtual_leave_raw(void *native)
 
 static bool tb_virtual_size(void *native, tb_terminal_size *size)
 {
-    const tb_terminal_virtual *state = native;
+    const tb_terminal_virtual *state = (const tb_terminal_virtual *)native;
     *size = state->size;
     return true;
 }
@@ -387,7 +387,7 @@ static bool tb_virtual_size(void *native, tb_terminal_size *size)
 static tb_terminal_result tb_virtual_read(void *native, uint64_t nanoseconds,
                                           const tb_terminal_input *input, tb_terminal_error *error)
 {
-    tb_terminal_virtual *state = native;
+    tb_terminal_virtual *state = (tb_terminal_virtual *)native;
     const size_t length = tb_array_length(state->input);
 
     (void)nanoseconds;
@@ -411,7 +411,7 @@ static tb_terminal_result tb_virtual_read(void *native, uint64_t nanoseconds,
 static tb_terminal_result tb_virtual_write(void *native, const char *bytes, size_t length,
                                            tb_terminal_error *error)
 {
-    tb_terminal_virtual *state = native;
+    tb_terminal_virtual *state = (tb_terminal_virtual *)native;
     tb_array_append(state->output, bytes, length);
     return tb_terminal_succeed(error);
 }
@@ -445,7 +445,7 @@ static tb_terminal_virtual *tb_terminal_virtual_of(const tb_terminal *terminal)
 {
     TB_ASSERT(terminal != NULL);
     TB_ASSERT_MSG(tb_terminal_is_virtual(terminal), "the terminal is not virtual");
-    return terminal->native;
+    return (tb_terminal_virtual *)terminal->native;
 }
 
 void tb_terminal_feed(tb_terminal *terminal, const void *bytes, size_t length)
@@ -470,7 +470,7 @@ void tb_terminal_resize_virtual(tb_terminal *terminal, const tb_terminal_size *s
         return;
     }
     state->size = *size;
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     event.type = TB_TERMINAL_EVENT_RESIZE;
     event.size = *size;
     tb_terminal_queue(terminal, &event);

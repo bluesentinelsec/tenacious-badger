@@ -707,7 +707,7 @@ void tb_rf_check_rules(const tb_rf_source *source, const char *file, tb_array *d
     rules.messages = messages;
     /* Which tokens end a literal: the others of their kind are whole
      * single-quoted strings. */
-    bool *ends = tb_calloc(rules.count + 1, sizeof(bool));
+    bool *ends = (bool *)tb_calloc(rules.count + 1, sizeof(bool));
     for (size_t index = 0; index < rules.count; index++)
     {
         int kind = rules.tokens[index].kind;

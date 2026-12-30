@@ -117,24 +117,24 @@ static tb_bitmap_result tb_bitmap_decode_limited(const void *bytes, size_t lengt
 
     if (length >= sizeof(bmp_signature) && memcmp(bytes, bmp_signature, sizeof(bmp_signature)) == 0)
     {
-        return tb_bitmap_decode_bmp(bytes, length, limits->max_side, limits->max_pixels, allocator,
-                                    bitmap, error);
+        return tb_bitmap_decode_bmp((const uint8_t *)bytes, length, limits->max_side,
+                                    limits->max_pixels, allocator, bitmap, error);
     }
     if (length >= sizeof(tb_bitmap_png_signature) &&
         memcmp(bytes, tb_bitmap_png_signature, sizeof(tb_bitmap_png_signature)) == 0)
     {
-        return tb_bitmap_decode_png(bytes, length, limits->max_side, limits->max_pixels, allocator,
-                                    bitmap, error);
+        return tb_bitmap_decode_png((const uint8_t *)bytes, length, limits->max_side,
+                                    limits->max_pixels, allocator, bitmap, error);
     }
-    if (tb_bitmap_is_jpeg(bytes, length))
+    if (tb_bitmap_is_jpeg((const uint8_t *)bytes, length))
     {
-        return tb_bitmap_decode_jpeg(bytes, length, limits->max_side, limits->max_pixels, allocator,
-                                     bitmap, error);
+        return tb_bitmap_decode_jpeg((const uint8_t *)bytes, length, limits->max_side,
+                                     limits->max_pixels, allocator, bitmap, error);
     }
-    if (tb_bitmap_is_tga(bytes, length))
+    if (tb_bitmap_is_tga((const uint8_t *)bytes, length))
     {
-        return tb_bitmap_decode_tga(bytes, length, limits->max_side, limits->max_pixels, allocator,
-                                    bitmap, error);
+        return tb_bitmap_decode_tga((const uint8_t *)bytes, length, limits->max_side,
+                                    limits->max_pixels, allocator, bitmap, error);
     }
     return tb_bitmap_fail(error, TB_BITMAP_UNKNOWN_FORMAT, TB_BITMAP_NO_OFFSET,
                           "bytes of no image format the engine reads");
@@ -148,7 +148,7 @@ static tb_bitmap_error *tb_bitmap_begin(tb_bitmap **bitmap, tb_bitmap_error *err
     TB_ASSERT(bitmap != NULL);
     *bitmap = NULL;
     tb_bitmap_error *const found = error != NULL ? error : ignored;
-    *found = (tb_bitmap_error){.reason = "", .offset = TB_BITMAP_NO_OFFSET};
+    *found = (tb_bitmap_error){.offset = TB_BITMAP_NO_OFFSET, .reason = ""};
     return found;
 }
 
@@ -157,7 +157,7 @@ tb_bitmap_result tb_bitmap_decode(const void *bytes, size_t length,
                                   const tb_allocator *allocator, tb_bitmap **bitmap,
                                   tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    tb_bitmap_error ignored = TB_ZERO;
     tb_bitmap_error *const found = tb_bitmap_begin(bitmap, error, &ignored);
     tb_bitmap_limits limits = {0};
     tb_bitmap_result result = TB_BITMAP_OK;
@@ -198,7 +198,7 @@ tb_bitmap_result tb_bitmap_read_all(tb_stream *stream, uint64_t max_bytes, uint8
             /* One byte past the limit is room to see that the stream goes on. */
             const uint64_t wanted = capacity == 0 ? TB_BITMAP_READ_CHUNK : (uint64_t)capacity * 2u;
             const size_t grown = (size_t)(wanted < max_bytes + 1u ? wanted : max_bytes + 1u);
-            uint8_t *const larger = tb_try_realloc(buffer, grown);
+            uint8_t *const larger = (uint8_t *)tb_try_realloc(buffer, grown);
             /* coverage-off: the heap refuses a block of at most the limit only when it is exhausted
              */
             if (larger == NULL)
@@ -251,7 +251,7 @@ tb_bitmap_result tb_bitmap_read(tb_stream *stream, const tb_bitmap_decode_option
                                 const tb_allocator *allocator, tb_bitmap **bitmap,
                                 tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    tb_bitmap_error ignored = TB_ZERO;
     tb_bitmap_error *const found = tb_bitmap_begin(bitmap, error, &ignored);
     tb_bitmap_limits limits = {0};
     tb_bitmap_result result = TB_BITMAP_OK;
@@ -317,7 +317,7 @@ tb_bitmap_result tb_bitmap_load(struct tb_vfs *vfs, const char *path,
                                 const tb_allocator *allocator, tb_bitmap **bitmap,
                                 tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    tb_bitmap_error ignored = TB_ZERO;
     tb_bitmap_error *const found = tb_bitmap_begin(bitmap, error, &ignored);
     tb_bitmap_limits limits = {0};
     tb_stream stream = {0};

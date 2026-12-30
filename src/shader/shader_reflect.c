@@ -1102,7 +1102,7 @@ static void lay_out_buffer(reflector *state, const tb_shader_form_global *global
         buffer->size = place_buffer_members(state, variables, structure);
         buffer->top_count = structure->member_count;
     }
-    buffer->variables = tb_array_data(variables);
+    buffer->variables = (const tb_shader_variable *)tb_array_data(variables);
     buffer->variable_count = tb_array_length(variables);
 }
 
@@ -1135,7 +1135,7 @@ static void reflect_buffers(reflector *state, tb_shader_reflection *reflection)
             }
         }
     }
-    reflection->buffers = tb_array_data(buffers);
+    reflection->buffers = (const tb_shader_constant_buffer *)tb_array_data(buffers);
     reflection->buffer_count = tb_array_length(buffers);
 }
 
@@ -1330,7 +1330,7 @@ static void reflect_thread_group(const tb_shader_form_function *entry,
 const char *tb_shader_reflect(const tb_shader_form *form, tb_arena *arena,
                               tb_shader_reflection *reflection)
 {
-    const tb_shader_reflection empty = {0};
+    const tb_shader_reflection empty = TB_ZERO;
     *reflection = empty;
     if (tb_array_length(form->entry_points) != 1)
     {
@@ -1358,13 +1358,14 @@ const char *tb_shader_reflect(const tb_shader_form *form, tb_arena *arena,
     reflect_bindings(&state);
     reflect_buffers(&state, reflection);
     reflection->features = reflect_features(&state);
-    reflection->inputs = tb_array_data(state.inputs);
+    reflection->inputs = (const tb_shader_signature_element *)tb_array_data(state.inputs);
     reflection->input_count = tb_array_length(state.inputs);
-    reflection->outputs = tb_array_data(state.outputs);
+    reflection->outputs = (const tb_shader_signature_element *)tb_array_data(state.outputs);
     reflection->output_count = tb_array_length(state.outputs);
-    reflection->patch_constants = tb_array_data(state.patch_constants);
+    reflection->patch_constants =
+        (const tb_shader_signature_element *)tb_array_data(state.patch_constants);
     reflection->patch_constant_count = tb_array_length(state.patch_constants);
-    reflection->bindings = tb_array_data(state.bindings);
+    reflection->bindings = (const tb_shader_binding *)tb_array_data(state.bindings);
     reflection->binding_count = tb_array_length(state.bindings);
     return state.error;
 }

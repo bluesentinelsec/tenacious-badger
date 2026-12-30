@@ -19,7 +19,7 @@ typedef struct tb_stream_memory
 static tb_stream_result tb_stream_memory_read_at(void *state, uint64_t offset, void *bytes,
                                                  size_t capacity, size_t *transferred)
 {
-    const tb_stream_memory *const memory = state;
+    const tb_stream_memory *const memory = (const tb_stream_memory *)state;
     const size_t count = tb_stream_available(memory->length, offset, capacity);
     if (count > 0)
     {
@@ -32,7 +32,7 @@ static tb_stream_result tb_stream_memory_read_at(void *state, uint64_t offset, v
 static tb_stream_result tb_stream_memory_read(void *state, void *bytes, size_t capacity,
                                               size_t *transferred)
 {
-    tb_stream_memory *const memory = state;
+    tb_stream_memory *const memory = (tb_stream_memory *)state;
     const tb_stream_result result =
         tb_stream_memory_read_at(state, memory->position, bytes, capacity, transferred);
     memory->position += *transferred;
@@ -42,7 +42,7 @@ static tb_stream_result tb_stream_memory_read(void *state, void *bytes, size_t c
 static tb_stream_result tb_stream_memory_seek(void *state, int64_t offset, tb_stream_origin origin,
                                               uint64_t *position)
 {
-    tb_stream_memory *const memory = state;
+    tb_stream_memory *const memory = (tb_stream_memory *)state;
     const tb_stream_result result =
         tb_stream_resolve_seek(memory->position, memory->length, offset, origin, &memory->position);
     *position = memory->position;
@@ -51,14 +51,14 @@ static tb_stream_result tb_stream_memory_seek(void *state, int64_t offset, tb_st
 
 static tb_stream_result tb_stream_memory_size(void *state, uint64_t *size)
 {
-    const tb_stream_memory *const memory = state;
+    const tb_stream_memory *const memory = (const tb_stream_memory *)state;
     *size = memory->length;
     return TB_STREAM_OK;
 }
 
 static tb_stream_result tb_stream_memory_close(void *state)
 {
-    tb_stream_memory *const memory = state;
+    tb_stream_memory *const memory = (tb_stream_memory *)state;
     const tb_allocator allocator = memory->allocator;
     TB_ALLOCATOR_DELETE(&allocator, tb_stream_memory, memory);
     return TB_STREAM_OK;
@@ -83,7 +83,7 @@ void tb_stream_open_memory(const void *bytes, size_t length, const tb_allocator 
     resolved = tb_allocator_resolve(allocator);
     memory = TB_ALLOCATOR_NEW(&resolved, tb_stream_memory);
     *memory = (tb_stream_memory){0};
-    memory->bytes = bytes;
+    memory->bytes = (const unsigned char *)bytes;
     memory->length = length;
     memory->allocator = resolved;
     stream->functions = &tb_stream_memory_functions;
@@ -106,7 +106,7 @@ typedef struct tb_stream_buffer
 static tb_stream_result tb_stream_buffer_read_at(void *state, uint64_t offset, void *bytes,
                                                  size_t capacity, size_t *transferred)
 {
-    const tb_stream_buffer *const buffer = state;
+    const tb_stream_buffer *const buffer = (const tb_stream_buffer *)state;
     const size_t count = tb_stream_available(buffer->length, offset, capacity);
     if (count > 0)
     {
@@ -119,7 +119,7 @@ static tb_stream_result tb_stream_buffer_read_at(void *state, uint64_t offset, v
 static tb_stream_result tb_stream_buffer_read(void *state, void *bytes, size_t capacity,
                                               size_t *transferred)
 {
-    tb_stream_buffer *const buffer = state;
+    tb_stream_buffer *const buffer = (tb_stream_buffer *)state;
     const tb_stream_result result =
         tb_stream_buffer_read_at(state, buffer->position, bytes, capacity, transferred);
     buffer->position += *transferred;
@@ -139,8 +139,8 @@ static tb_stream_result tb_stream_buffer_reserve(tb_stream_buffer *buffer, size_
     {
         return TB_STREAM_TOO_LARGE;
     }
-    resized =
-        tb_allocator_try_realloc(&buffer->allocator, buffer->bytes, buffer->capacity, grown, 1);
+    resized = (unsigned char *)tb_allocator_try_realloc(&buffer->allocator, buffer->bytes,
+                                                        buffer->capacity, grown, 1);
     if (resized == NULL)
     {
         return TB_STREAM_NO_MEMORY;
@@ -153,10 +153,10 @@ static tb_stream_result tb_stream_buffer_reserve(tb_stream_buffer *buffer, size_
 static tb_stream_result tb_stream_buffer_write(void *state, const void *bytes, size_t length,
                                                size_t *transferred)
 {
-    tb_stream_buffer *const buffer = state;
+    tb_stream_buffer *const buffer = (tb_stream_buffer *)state;
     size_t start = {0};
     size_t end = {0};
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     if (buffer->position > (uint64_t)SIZE_MAX)
     {
         return TB_STREAM_TOO_LARGE;
@@ -188,7 +188,7 @@ static tb_stream_result tb_stream_buffer_write(void *state, const void *bytes, s
 static tb_stream_result tb_stream_buffer_seek(void *state, int64_t offset, tb_stream_origin origin,
                                               uint64_t *position)
 {
-    tb_stream_buffer *const buffer = state;
+    tb_stream_buffer *const buffer = (tb_stream_buffer *)state;
     const tb_stream_result result =
         tb_stream_resolve_seek(buffer->position, buffer->length, offset, origin, &buffer->position);
     *position = buffer->position;
@@ -197,14 +197,14 @@ static tb_stream_result tb_stream_buffer_seek(void *state, int64_t offset, tb_st
 
 static tb_stream_result tb_stream_buffer_size(void *state, uint64_t *size)
 {
-    const tb_stream_buffer *const buffer = state;
+    const tb_stream_buffer *const buffer = (const tb_stream_buffer *)state;
     *size = buffer->length;
     return TB_STREAM_OK;
 }
 
 static tb_stream_result tb_stream_buffer_close(void *state)
 {
-    tb_stream_buffer *const buffer = state;
+    tb_stream_buffer *const buffer = (tb_stream_buffer *)state;
     const tb_allocator allocator = buffer->allocator;
     if (buffer->bytes != NULL)
     {
@@ -244,7 +244,7 @@ const unsigned char *tb_stream_buffer_bytes(const tb_stream *stream, size_t *len
     TB_ASSERT(length != NULL);
     TB_ASSERT_MSG(stream->functions == &tb_stream_buffer_functions,
                   "the stream is not from tb_stream_open_buffer");
-    buffer = stream->state;
+    buffer = (const tb_stream_buffer *)stream->state;
     *length = buffer->length;
     return buffer->bytes;
 }

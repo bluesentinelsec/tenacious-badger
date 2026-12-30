@@ -125,7 +125,7 @@ static mrb_value tb_script_test_assert_includes(mrb_state *mrb, mrb_value self)
 
 static mrb_value tb_script_test_yield(mrb_state *mrb, void *userdata)
 {
-    const mrb_value *block = userdata;
+    const mrb_value *block = (const mrb_value *)userdata;
     return mrb_yield_argv(mrb, *block, 0, NULL);
 }
 
@@ -180,7 +180,7 @@ typedef struct tb_script_test_capture
 static bool tb_script_test_capture_write(void *context, tb_script_stream stream, const char *bytes,
                                          size_t length)
 {
-    tb_script_test_capture *capture = context;
+    tb_script_test_capture *capture = (tb_script_test_capture *)context;
     size_t which = stream == TB_SCRIPT_ERROR ? 1 : 0;
     size_t needed = capture->length[which] + length;
     if (needed < length)
@@ -194,7 +194,7 @@ static bool tb_script_test_capture_write(void *context, tb_script_stream stream,
         {
             capacity = capacity * 2;
         }
-        capture->bytes[which] = tb_realloc(capture->bytes[which], capacity);
+        capture->bytes[which] = (char *)tb_realloc(capture->bytes[which], capacity);
         capture->capacity[which] = capacity;
     }
     if (length > 0)
@@ -234,7 +234,7 @@ typedef struct tb_script_test_saved
 
 static mrb_value tb_script_test_call_main(mrb_state *mrb, void *userdata)
 {
-    const mrb_value *args = userdata;
+    const mrb_value *args = (const mrb_value *)userdata;
     return mrb_funcall_argv(mrb, mrb_top_self(mrb), mrb_intern_lit(mrb, TB_SCRIPT_TEST_ENTRY), 1,
                             args);
 }
@@ -289,7 +289,7 @@ static mrb_int tb_script_test_exit_code(mrb_state *mrb, mrb_value exception)
 static void tb_script_test_set_aside(mrb_state *mrb, tb_script_test_saved *saved,
                                      const tb_script_console *capture, mrb_value args)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     saved->console = script->console;
     saved->input = script->input;
     saved->input_length = script->input_length;
@@ -315,7 +315,7 @@ static void tb_script_test_set_aside(mrb_state *mrb, tb_script_test_saved *saved
 
 static void tb_script_test_put_back(mrb_state *mrb, const tb_script_test_saved *saved)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     tb_free(script->input);
     script->console = saved->console;
     script->input = saved->input;
@@ -474,7 +474,7 @@ static int tb_script_test_collect_method(mrb_state *mrb, mrb_sym name, mrb_metho
                                          void *userdata)
 {
     (void)method;
-    tb_script_test_methods *methods = userdata;
+    tb_script_test_methods *methods = (tb_script_test_methods *)userdata;
     const char *text = mrb_sym_name(mrb, name);
     if (text != NULL && tb_str_starts_with(text, TB_SCRIPT_TEST_PREFIX))
     {
@@ -557,7 +557,7 @@ typedef struct tb_script_test_collection
 /* Builds the list of [class, method] pairs, and their names, "Class#test_x". */
 static mrb_value tb_script_test_collect_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_test_collection *collection = userdata;
+    tb_script_test_collection *collection = (tb_script_test_collection *)userdata;
     tb_script *script = collection->script;
     mrb_value test = mrb_obj_value(tb_script_test_class(mrb));
     mrb_value classes = mrb_iv_get(mrb, test, mrb_intern_lit(mrb, TB_SCRIPT_TEST_CLASSES));
@@ -574,7 +574,7 @@ static mrb_value tb_script_test_collect_body(mrb_state *mrb, void *userdata)
     }
     mrb_iv_set(mrb, test, mrb_intern_lit(mrb, TB_SCRIPT_TEST_LIST), list);
     size_t count = (size_t)RARRAY_LEN(list);
-    script->test_names = tb_calloc(count == 0 ? 1 : count, sizeof(char *));
+    script->test_names = (char **)tb_calloc(count == 0 ? 1 : count, sizeof(char *));
     for (size_t index = 0; index < count; index++)
     {
         mrb_value pair = RARRAY_PTR(list)[index];
@@ -618,7 +618,7 @@ const char *tb_script_test_name(const tb_script *script, size_t index)
 
 static mrb_value tb_script_test_run_body(mrb_state *mrb, void *userdata)
 {
-    const size_t *index = userdata;
+    const size_t *index = (const size_t *)userdata;
     mrb_value list = mrb_iv_get(mrb, mrb_obj_value(tb_script_test_class(mrb)),
                                 mrb_intern_lit(mrb, TB_SCRIPT_TEST_LIST));
     mrb_value pair = mrb_ary_ref(mrb, list, (mrb_int)*index);

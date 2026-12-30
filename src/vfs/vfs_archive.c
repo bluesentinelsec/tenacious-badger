@@ -240,7 +240,7 @@ static tb_vfs_result tb_vfs_probe(tb_vfs_mounted *archive, tb_vfs_mounted_kind *
 static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t length,
                                          const tb_allocator *allocator, tb_stream *stream)
 {
-    tb_vfs_mounted *const archive = state;
+    tb_vfs_mounted *const archive = (tb_vfs_mounted *)state;
     const tb_vfs_node *const node = tb_vfs_index_find(&archive->index, name, length);
     if (length == 0 || (node != NULL && node->kind == TB_VFS_DIRECTORY))
     {
@@ -270,20 +270,20 @@ static tb_vfs_result tb_vfs_archive_open(void *state, const char *name, size_t l
 static tb_vfs_result tb_vfs_archive_query(void *state, const char *name, size_t length,
                                           tb_vfs_info *info)
 {
-    const tb_vfs_mounted *const archive = state;
+    const tb_vfs_mounted *const archive = (const tb_vfs_mounted *)state;
     return tb_vfs_index_query(&archive->index, name, length, info);
 }
 
 static tb_vfs_result tb_vfs_archive_list(void *state, const char *directory, size_t length,
                                          tb_vfs_list_function *function, void *context)
 {
-    const tb_vfs_mounted *const archive = state;
+    const tb_vfs_mounted *const archive = (const tb_vfs_mounted *)state;
     return tb_vfs_index_list(&archive->index, directory, length, function, context);
 }
 
 static void tb_vfs_archive_release(void *state)
 {
-    tb_vfs_mounted *const archive = state;
+    tb_vfs_mounted *const archive = (tb_vfs_mounted *)state;
     const tb_allocator allocator = archive->allocator;
     tb_package_close(archive->package);
     tb_zip_close(archive->zip);

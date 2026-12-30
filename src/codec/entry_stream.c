@@ -36,7 +36,7 @@ static bool tb_entry_verify(tb_entry_stream *stream)
 static tb_stream_result tb_entry_read(void *state, void *bytes, size_t capacity,
                                       size_t *transferred)
 {
-    tb_entry_stream *const stream = state;
+    tb_entry_stream *const stream = (tb_entry_stream *)state;
     size_t want = capacity;
     tb_stream_result result = TB_STREAM_OK;
     *transferred = 0;
@@ -84,14 +84,14 @@ void tb_entry_layers_close(tb_entry_layers *layers)
 
 static tb_stream_result tb_entry_size(void *state, uint64_t *size)
 {
-    const tb_entry_stream *const stream = state;
+    const tb_entry_stream *const stream = (const tb_entry_stream *)state;
     *size = stream->size;
     return TB_STREAM_OK;
 }
 
 static tb_stream_result tb_entry_release(void *state)
 {
-    tb_entry_stream *const stream = state;
+    tb_entry_stream *const stream = (tb_entry_stream *)state;
     const tb_allocator allocator = stream->allocator;
     tb_entry_layers_close(&stream->layers);
     TB_ALLOCATOR_DELETE(&allocator, tb_entry_stream, stream);

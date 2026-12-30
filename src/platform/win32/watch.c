@@ -137,7 +137,7 @@ static tb_watch_result tb_win32_watch_root(tb_path_view directory, WCHAR **root,
     {
         return TB_WATCH_INVALID;
     }
-    given = tb_calloc((size_t)units + 1, sizeof(WCHAR));
+    given = (WCHAR *)tb_calloc((size_t)units + 1, sizeof(WCHAR));
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, directory.data, (int)directory.length,
                             given, units) != units)
     {
@@ -157,7 +157,7 @@ static tb_watch_result tb_win32_watch_root(tb_path_view directory, WCHAR **root,
         result = tb_win32_watch_failure(GetLastError());
         goto cleanup;
     }
-    absolute = tb_calloc((size_t)needed + 1, sizeof(WCHAR));
+    absolute = (WCHAR *)tb_calloc((size_t)needed + 1, sizeof(WCHAR));
     written = GetFullPathNameW(given, needed, absolute, NULL);
     if (written == 0 || written >= needed)
     {
@@ -186,7 +186,7 @@ static tb_watch_result tb_win32_watch_root(tb_path_view directory, WCHAR **root,
         rest_length--;
     }
     /* Zeroed, so the copy ends with a NUL. */
-    verbatim = tb_calloc(prefix_length + rest_length + 1, sizeof(WCHAR));
+    verbatim = (WCHAR *)tb_calloc(prefix_length + rest_length + 1, sizeof(WCHAR));
     for (size_t index = 0; index < prefix_length; index++)
     {
         verbatim[index] = prefix[index];
@@ -241,7 +241,7 @@ static tb_watch_result tb_win32_watch_start(tb_win32_watch *watch)
 tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_options *options,
                                      void **native)
 {
-    tb_win32_watch *const watch = tb_calloc(1, sizeof(*watch));
+    tb_win32_watch *const watch = (tb_win32_watch *)tb_calloc(1, sizeof(*watch));
     BY_HANDLE_FILE_INFORMATION information = {0};
     tb_watch_result result = TB_WATCH_OK;
     size_t buffer_size = options->buffer_size;
@@ -306,7 +306,7 @@ failure:
 
 void tb_watch_native_close(void *native)
 {
-    tb_win32_watch *const watch = native;
+    tb_win32_watch *const watch = (tb_win32_watch *)native;
 
     if (watch->is_reading)
     {
@@ -331,7 +331,7 @@ static size_t tb_win32_watch_name(tb_win32_watch *watch, const WCHAR *name, size
 
     if (needed > watch->name_capacity)
     {
-        watch->name = tb_realloc(watch->name, needed);
+        watch->name = (char *)tb_realloc(watch->name, needed);
         watch->name_capacity = needed;
     }
     if (units != 0)
@@ -364,7 +364,7 @@ static bool tb_win32_watch_is_directory(tb_win32_watch *watch, const WCHAR *name
 
     if (needed > watch->item_capacity)
     {
-        watch->item = tb_realloc_array(watch->item, needed, sizeof(WCHAR));
+        watch->item = (WCHAR *)tb_realloc_array(watch->item, needed, sizeof(WCHAR));
         watch->item_capacity = needed;
     }
     memcpy(watch->item, watch->root, watch->root_length * sizeof(WCHAR));
@@ -383,7 +383,7 @@ static void tb_win32_watch_keep_old_name(tb_win32_watch *watch, size_t length)
 {
     if (length + 1 > watch->old_name_capacity)
     {
-        watch->old_name = tb_realloc(watch->old_name, length + 1);
+        watch->old_name = (char *)tb_realloc(watch->old_name, length + 1);
         watch->old_name_capacity = length + 1;
     }
     memcpy(watch->old_name, watch->name, length + 1);
@@ -445,7 +445,7 @@ static void tb_win32_watch_take_records(tb_win32_watch *watch, DWORD transferred
                                         tb_watch_queue *queue)
 {
     const size_t header = offsetof(FILE_NOTIFY_INFORMATION, FileName);
-    const BYTE *const bytes = watch->buffer;
+    const BYTE *const bytes = (const BYTE *)watch->buffer;
     size_t offset = 0;
 
     for (;;)
@@ -502,7 +502,7 @@ static DWORD tb_win32_watch_milliseconds(uint64_t nanoseconds)
 
 tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_watch_queue *queue)
 {
-    tb_win32_watch *const watch = native;
+    tb_win32_watch *const watch = (tb_win32_watch *)native;
     DWORD transferred = 0;
     DWORD waited = 0;
 

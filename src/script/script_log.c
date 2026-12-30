@@ -32,7 +32,7 @@ static const mrb_data_type tb_script_log_type = {"Badger::Log", NULL};
 static void tb_script_handler_release(mrb_state *mrb, void *handler)
 {
     (void)mrb;
-    tb_log_handler_release(handler);
+    tb_log_handler_release((tb_log_handler *)handler);
 }
 
 static const mrb_data_type tb_script_log_handler_type = {"Badger::Log::Handler",
@@ -60,12 +60,13 @@ static void tb_script_log_check(mrb_state *mrb, tb_log_result result, const char
 
 static tb_log *tb_script_log_of(mrb_state *mrb, mrb_value self)
 {
-    return mrb_data_get_ptr(mrb, self, &tb_script_log_type);
+    return (tb_log *)mrb_data_get_ptr(mrb, self, &tb_script_log_type);
 }
 
 static tb_log_handler *tb_script_handler_of(mrb_state *mrb, mrb_value value)
 {
-    tb_log_handler *const handler = mrb_data_get_ptr(mrb, value, &tb_script_log_handler_type);
+    tb_log_handler *const handler =
+        (tb_log_handler *)mrb_data_get_ptr(mrb, value, &tb_script_log_handler_type);
     if (handler == NULL)
     {
         mrb_raise(mrb, E_TYPE_ERROR, "a Badger::Log::Handler is required");

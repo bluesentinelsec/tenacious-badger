@@ -62,7 +62,7 @@ static bool tb_device_capture_frame(tb_renderer *renderer, const tb_renderer_dev
     /* The renderer packs its captured rows: four bytes a pixel, no padding. */
     const size_t bytes = (size_t)capture->width * capture->height * 4u;
     capture->hash = tb_hash_bytes(pixels, bytes);
-    capture->pixels = tb_malloc(bytes);
+    capture->pixels = (uint8_t *)tb_malloc(bytes);
     memcpy(capture->pixels, pixels, bytes);
     return true;
 }
@@ -104,7 +104,7 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
                                       const tb_device_capture *before,
                                       tb_renderer_device_report *report, tb_rhi_error *error)
 {
-    tb_rhi_device_info original = {0};
+    tb_rhi_device_info original = TB_ZERO;
     tb_rhi_device_options options = check->device;
     tb_device_capture middle = {0};
     tb_rhi_result result = TB_RHI_OK;
@@ -118,7 +118,7 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
     if (tb_device_capture_frame(renderer, check, &middle))
     {
         const tb_device_difference difference = tb_device_compare(before, &middle);
-        tb_rhi_device_info destination = {0};
+        tb_rhi_device_info destination = TB_ZERO;
         tb_rhi_device_info_of(tb_renderer_device(renderer), &destination);
         report->switched = middle.hash;
         report->switched_changed = difference.changed;
@@ -155,7 +155,7 @@ static tb_rhi_result tb_device_switch(tb_renderer *renderer, const tb_renderer_d
 static tb_rhi_result tb_device_stage(tb_renderer *renderer, const tb_renderer_device_check *check,
                                      tb_rhi_error *error)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_device_options options = check->device;
     tb_rhi_device *staged = NULL;
 
@@ -213,7 +213,7 @@ static void tb_device_judge(tb_renderer *renderer, const tb_renderer_device_chec
                             tb_renderer_device_report *report)
 {
     const tb_device_difference difference = tb_device_compare(before, after);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(tb_renderer_device(renderer), &info);
     report->before = before->hash;

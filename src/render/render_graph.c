@@ -136,7 +136,7 @@ static void tb_rg_write(tb_render_graph *graph, const char *format, ...)
     if (graph->dump_length + needed + 1 > graph->dump_capacity)
     {
         graph->dump_capacity = (graph->dump_length + needed + 1) * 2;
-        graph->dump = tb_realloc(graph->dump, graph->dump_capacity);
+        graph->dump = (char *)tb_realloc(graph->dump, graph->dump_capacity);
     }
     (void)tb_fmt_vbuffer(graph->dump + graph->dump_length, needed + 1, format, again);
     va_end(again);
@@ -162,7 +162,7 @@ tb_render_graph *tb_render_graph_create(tb_rhi_device *device)
     tb_render_graph *graph = NULL;
 
     TB_ASSERT(device != NULL);
-    graph = tb_calloc(1, sizeof(*graph));
+    graph = (tb_render_graph *)tb_calloc(1, sizeof(*graph));
     graph->device = device;
     return graph;
 }
@@ -255,8 +255,8 @@ static uint32_t tb_rg_add_resource(tb_render_graph *graph, tb_rg_kind kind, cons
     {
         graph->resource_capacity =
             graph->resource_capacity == 0 ? 32 : graph->resource_capacity * 2;
-        graph->resources =
-            tb_realloc_array(graph->resources, graph->resource_capacity, sizeof(*graph->resources));
+        graph->resources = (tb_rg_resource *)tb_realloc_array(
+            graph->resources, graph->resource_capacity, sizeof(*graph->resources));
     }
     resource = &graph->resources[graph->resource_count];
     *resource = (tb_rg_resource){
@@ -388,8 +388,8 @@ void tb_render_graph_add_pass(tb_render_graph *graph, const tb_render_graph_pass
     if (graph->pass_count == graph->pass_capacity)
     {
         graph->pass_capacity = graph->pass_capacity == 0 ? 16 : graph->pass_capacity * 2;
-        graph->passes =
-            tb_realloc_array(graph->passes, graph->pass_capacity, sizeof(*graph->passes));
+        graph->passes = (tb_rg_pass *)tb_realloc_array(graph->passes, graph->pass_capacity,
+                                                       sizeof(*graph->passes));
     }
     pass = &graph->passes[graph->pass_count];
     *pass = (tb_rg_pass){.desc = *desc};
@@ -567,7 +567,8 @@ static void tb_rg_acquire(tb_render_graph *graph, tb_rg_resource *resource)
         if (graph->pool_count == graph->pool_capacity)
         {
             graph->pool_capacity = graph->pool_capacity == 0 ? 16 : graph->pool_capacity * 2;
-            graph->pool = tb_realloc_array(graph->pool, graph->pool_capacity, sizeof(*graph->pool));
+            graph->pool = (tb_rg_pooled *)tb_realloc_array(graph->pool, graph->pool_capacity,
+                                                           sizeof(*graph->pool));
         }
         pooled = &graph->pool[graph->pool_count];
         *pooled = (tb_rg_pooled){.kind = resource->kind,
@@ -735,7 +736,7 @@ static tb_rg_timed *tb_rg_begin_timed(tb_render_graph *graph)
 {
     tb_rg_timed *const timed = &graph->timed[graph->frame % TB_RG_TIMED_FRAMES];
     const uint64_t completed = tb_rhi_completed(graph->device);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     const tb_rhi_buffer_desc desc = {.size = TB_RG_TIMED_PASSES * 2u * sizeof(uint64_t),
                                      .memory = TB_RHI_MEMORY_READBACK,
                                      .name = "render graph timings"};

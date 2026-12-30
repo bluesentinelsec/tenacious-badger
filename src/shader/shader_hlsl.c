@@ -136,7 +136,7 @@ static void error_at(writer *out, tb_shader_location location, const char *messa
             return;
         }
     }
-    tb_shader_diagnostic diagnostic = {0};
+    tb_shader_diagnostic diagnostic = TB_ZERO;
     diagnostic.severity = TB_SHADER_ERROR;
     diagnostic.path = "";
     if (location.line > 0 && location.file < out->request->file_count)
@@ -165,7 +165,7 @@ static void lacks(writer *out, tb_shader_location location, const char *what)
 static const char *identifier(writer *out, const char *name)
 {
     const size_t length = tb_str_length(name);
-    char *const copy = tb_arena_alloc(out->arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(out->arena, length + 1, 1);
     for (size_t at = 0; at < length; at++)
     {
         const char byte = name[at];
@@ -581,15 +581,16 @@ static void assign_slots(writer *out)
 {
     const size_t function_count = tb_shader_form_function_count(out->form);
     first_free_registers(out);
-    out->slot_of = tb_arena_calloc(out->arena, function_count == 0 ? 1 : function_count,
-                                   sizeof(uint32_t *), _Alignof(uint32_t *));
+    out->slot_of =
+        (uint32_t **)tb_arena_calloc(out->arena, function_count == 0 ? 1 : function_count,
+                                     sizeof(uint32_t *), TB_ALIGN_OF(uint32_t *));
     for (size_t function_index = 0; function_index < function_count; function_index++)
     {
         const tb_shader_form_function *const function =
             tb_shader_form_function_at(out->form, (uint32_t)function_index);
         const size_t count = tb_shader_form_expression_count(function);
-        uint32_t *const slots = tb_arena_alloc(
-            out->arena, (count == 0 ? 1 : count) * sizeof(uint32_t), _Alignof(uint32_t));
+        uint32_t *const slots = (uint32_t *)tb_arena_alloc(
+            out->arena, (count == 0 ? 1 : count) * sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
         for (size_t index = 0; index < count; index++)
         {
             const tb_shader_form_expression *const expression =
@@ -1441,10 +1442,10 @@ static void find_aliases(writer *out)
     const tb_shader_form_function *const function = out->function;
     const size_t local_count = tb_array_length(function->locals);
     const size_t statement_count = tb_shader_form_statement_count(function);
-    uint32_t *const stores = tb_arena_calloc(out->arena, local_count == 0 ? 1 : local_count,
-                                             sizeof(uint32_t), _Alignof(uint32_t));
-    out->aliases = tb_arena_calloc(out->arena, local_count == 0 ? 1 : local_count,
-                                   sizeof(local_alias), _Alignof(local_alias));
+    uint32_t *const stores = (uint32_t *)tb_arena_calloc(
+        out->arena, local_count == 0 ? 1 : local_count, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
+    out->aliases = (local_alias *)tb_arena_calloc(out->arena, local_count == 0 ? 1 : local_count,
+                                                  sizeof(local_alias), TB_ALIGN_OF(local_alias));
     for (size_t index = 0; index < local_count; index++)
     {
         out->aliases[index].store = TB_SHADER_FORM_NONE;
@@ -1764,8 +1765,8 @@ bool tb_shader_write_hlsl(const tb_shader_hlsl_request *request, tb_arena *arena
     const char nul = '\0';
     hlsl->length = tb_array_length(out.text);
     (void)tb_array_push(out.text, &nul);
-    hlsl->text = tb_array_data(out.text);
-    hlsl->lines = tb_array_data(out.lines);
+    hlsl->text = (const char *)tb_array_data(out.text);
+    hlsl->lines = (const tb_shader_location *)tb_array_data(out.lines);
     hlsl->line_count = tb_array_length(out.lines);
     for (uint32_t index = 0; index < out.slot_count; index++)
     {

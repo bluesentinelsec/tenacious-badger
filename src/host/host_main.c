@@ -266,7 +266,7 @@ static int tb_host_cli_run(tb_host_cli *cli)
  * content, without a window. */
 static int tb_host_cli_selftest(const tb_command_call *call)
 {
-    tb_host_cli *const cli = call->context;
+    tb_host_cli *const cli = (tb_host_cli *)call->context;
     const tb_host_program *const program = cli->program;
     const tb_cli_command command = {
         .name = call->name,
@@ -290,8 +290,9 @@ static int tb_host_cli_selftest(const tb_command_call *call)
         return EXIT_FAILURE;
     }
     settings = tb_settings_create();
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = program->developer},
-                           &engine);
+    tb_engine_settings_add(
+        settings, TB_TEMPORARY(tb_engine_settings_options, .developer = program->developer),
+        &engine);
     tb_host_settings_add(settings, &host);
     const tb_host_options options = {.name = program->name,
                                      .settings = settings,
@@ -317,7 +318,7 @@ static int tb_host_cli_selftest(const tb_command_call *call)
 /* `NAME demos`: every scene registered. */
 static int tb_host_cli_demos(const tb_command_call *call)
 {
-    const tb_host_cli *const cli = call->context;
+    const tb_host_cli *const cli = (const tb_host_cli *)call->context;
     const tb_cli_command command = {.name = call->name,
                                     .description = "List the demos, each with its category and "
                                                    "title; `studio --demo NAME` plays one.\n\n"};
@@ -340,7 +341,7 @@ static int tb_host_cli_demos(const tb_command_call *call)
  * and writes. */
 static int tb_host_cli_plugins(const tb_command_call *call)
 {
-    const tb_host_cli *const cli = call->context;
+    const tb_host_cli *const cli = (const tb_host_cli *)call->context;
     const tb_cli_command command = {
         .name = call->name,
         .description = "List the native plugins linked into this program, each with its version "
@@ -374,104 +375,104 @@ static int tb_host_cli_plugins(const tb_command_call *call)
  * --log-file says before anything is written, then run the host. */
 static int tb_host_cli_studio(const tb_command_call *call)
 {
-    tb_host_cli *const cli = call->context;
+    tb_host_cli *const cli = (tb_host_cli *)call->context;
     const tb_cli_option options[] = {
         {.long_name = "demo",
          .name = "NAME",
-         .text = &cli->start,
-         .help = "Play this demo at once, from the home screen; the demos command names them."},
+         .help = "Play this demo at once, from the home screen; the demos command names them.",
+         .text = &cli->start},
         {.long_name = "plugin",
          .name = "NAME",
-         .text = &cli->plugin,
          .help = "Open this plugin by itself, with no home screen, and exit when it ends; the "
-                 "plugins command names them."},
+                 "plugins command names them.",
+         .text = &cli->plugin},
         {.long_name = "set",
          .name = "NAME=VALUE",
+         .help = "Give a setting a value for this session; may be given more than once.",
          .texts = cli->values,
          .capacity = TB_HOST_MOST_VALUES,
-         .count = &cli->value_count,
-         .help = "Give a setting a value for this session; may be given more than once."},
+         .count = &cli->value_count},
         {.long_name = "renderer",
          .name = "NAME",
-         .text = &cli->renderer_name,
          .help = "The graphics API to draw through: auto, d3d12, d3d11, vulkan, opengl, metal, "
-                 "software, or null; the same as --set graphics.renderer=NAME."},
+                 "software, or null; the same as --set graphics.renderer=NAME.",
+         .text = &cli->renderer_name},
         {.long_name = "frames",
          .name = "COUNT",
+         .help = "Stop after this many frames, as tests do; the same as --set "
+                 "developer.frame_count=COUNT.",
          .integer = &cli->frames,
          .minimum = 1,
-         .maximum = INT64_MAX,
-         .help = "Stop after this many frames, as tests do; the same as --set "
-                 "developer.frame_count=COUNT."},
+         .maximum = INT64_MAX},
         {.long_name = "navigate",
          .name = "ACTIONS",
-         .text = &cli->navigation,
          .help = "Give the host these actions, one a frame while nothing fades, as tests do: up, "
                  "down, left, right, accept, back, next, previous, tab_next, tab_previous, menu, "
-                 "or wait, joined by commas; each screen and scene is then written out."},
+                 "or wait, joined by commas; each screen and scene is then written out.",
+         .text = &cli->navigation},
         {.long_name = "capture",
          .name = "FILE",
-         .text = &cli->capture,
          .help = "With --frames, save the last frame as this file: BMP when it ends in .bmp, PNG "
-                 "otherwise."},
+                 "otherwise.",
+         .text = &cli->capture},
         {.long_name = "card",
-         .flag = &cli->card,
          .help = "Capture the card of the demo --demo names, as the build does: the demo by "
                  "itself, with no home screen, fades or overlays, in a small window, one tick a "
-                 "frame, so that with --frames and --capture each run saves the same picture."},
+                 "frame, so that with --frames and --capture each run saves the same picture.",
+         .flag = &cli->card},
         {.long_name = "trace",
-         .flag = &cli->trace,
-         .help = "Write each screen shown and each choice to standard output."},
+         .help = "Write each screen shown and each choice to standard output.",
+         .flag = &cli->trace},
         {.long_name = "no-audio",
-         .flag = &cli->no_audio,
-         .help = "Open no audio device: the demos' sounds play to nothing."},
+         .help = "Open no audio device: the demos' sounds play to nothing.",
+         .flag = &cli->no_audio},
         {.long_name = "settings-file",
          .name = "FILE",
-         .text = &cli->settings_file,
-         .help = "Use this settings file in place of the player's usual one."},
+         .help = "Use this settings file in place of the player's usual one.",
+         .text = &cli->settings_file},
         {.long_name = "software",
-         .flag = &cli->software,
-         .help = "Request a software graphics adapter, including when switching renderers."},
+         .help = "Request a software graphics adapter, including when switching renderers.",
+         .flag = &cli->software},
         {.long_name = "validation",
-         .flag = &cli->validation,
-         .help = "Turn on the graphics API's validation, such as the D3D12 debug layer."},
+         .help = "Turn on the graphics API's validation, such as the D3D12 debug layer.",
+         .flag = &cli->validation},
         {.long_name = "inspector",
-         .flag = &cli->inspector,
          .help = "Start the demos that have an inspector with it shown: every setting, and the "
-                 "frame's statistics. F1 or the backquote shows and hides it."},
+                 "frame's statistics. F1 or the backquote shows and hides it.",
+         .flag = &cli->inspector},
         {.long_name = "cpu-skinning",
-         .flag = &cli->cpu_skinning,
-         .help = "Skin meshes on the CPU, as a device that cannot skin on the GPU does."},
+         .help = "Skin meshes on the CPU, as a device that cannot skin on the GPU does.",
+         .flag = &cli->cpu_skinning},
         {.long_name = "ui-scale",
          .name = "PERCENT",
+         .help = "Draw the demos' own interfaces at this share of the display's scale: 150 is "
+                 "half as large again. The default is 100.",
          .integer = &cli->ui_scale,
          .minimum = TB_HOST_UI_SCALE_LEAST,
-         .maximum = TB_HOST_UI_SCALE_MOST,
-         .help = "Draw the demos' own interfaces at this share of the display's scale: 150 is "
-                 "half as large again. The default is 100."},
+         .maximum = TB_HOST_UI_SCALE_MOST},
         {.long_name = "log-file",
          .name = "FILE",
-         .text = &cli->log_file,
          .help = "Write the log and all other output to this file, made or emptied, in place of "
                  "standard output and standard error, which nothing reads under Proton; as the "
-                 "program's own --log-file, given here for the studio alone."},
+                 "program's own --log-file, given here for the studio alone.",
+         .text = &cli->log_file},
         {.long_name = "recreate-renderer-on-pause",
-         .flag = &cli->recreate_on_pause,
          .help = "At the first pause, make the graphics device again, and fail unless the "
-                 "paused frame is the same after, as tests do."},
+                 "paused frame is the same after, as tests do.",
+         .flag = &cli->recreate_on_pause},
         {.long_name = "switch-renderer-on-pause",
          .name = "NAME",
-         .text = &cli->switch_on_pause,
          .help = "At the first pause, draw the paused scene with this backend, switch back, and "
-                 "fail unless the frame is the same, as tests do."},
+                 "fail unless the frame is the same, as tests do.",
+         .text = &cli->switch_on_pause},
         {.long_name = "stage-scene-on-pause",
-         .flag = &cli->stage_scene_on_pause,
          .help = "At the first pause, refuse a destination too small for the scene, stage the "
-                 "scene on a second device, and fail unless the frame is the same, as tests do."},
+                 "scene on a second device, and fail unless the frame is the same, as tests do.",
+         .flag = &cli->stage_scene_on_pause},
         {.long_name = "lose-device-on-pause",
-         .flag = &cli->lose_device_on_pause,
          .help = "At the first pause, report the graphics device lost, recover it, and fail "
-                 "unless the frame is the same, as tests do."},
+                 "unless the frame is the same, as tests do.",
+         .flag = &cli->lose_device_on_pause},
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -497,7 +498,7 @@ static int tb_host_cli_studio(const tb_command_call *call)
 
 int tb_host_open_plugin(const tb_command_call *call, const char *name)
 {
-    tb_host_cli *const cli = call->context;
+    tb_host_cli *const cli = (tb_host_cli *)call->context;
 
     if (cli == NULL)
     {
@@ -512,7 +513,7 @@ int tb_host_open_plugin(const tb_command_call *call, const char *name)
  * --log-file says, before any command writes. */
 static int tb_host_cli_start(const tb_command_program *commands, void *context)
 {
-    tb_host_cli *const cli = context;
+    tb_host_cli *const cli = (tb_host_cli *)context;
 
     if (cli->program_log_file != NULL && !tb_process_write_output_to(cli->program_log_file))
     {
@@ -661,28 +662,28 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
 int tb_host_main(const tb_host_program *program, int count, char **values)
 {
     tb_arguments arguments = TB_ARGUMENTS_INIT;
-    tb_host_cli *const cli = tb_calloc(1, sizeof(*cli));
+    tb_host_cli *const cli = (tb_host_cli *)tb_calloc(1, sizeof(*cli));
     tb_command_registry *const registry = tb_command_registry_create();
     const tb_cli_option options[] = {
         {.short_name = 'C',
          .name = "DIR",
-         .text = &cli->program_directory,
-         .help = "Run as if started in DIR, as go, git and cargo do."},
-        {.long_name = "quiet", .flag = &cli->quiet, .help = "Say less."},
-        {.long_name = "verbose", .flag = &cli->verbose, .help = "Say more."},
+         .help = "Run as if started in DIR, as go, git and cargo do.",
+         .text = &cli->program_directory},
+        {.long_name = "quiet", .help = "Say less.", .flag = &cli->quiet},
+        {.long_name = "verbose", .help = "Say more.", .flag = &cli->verbose},
         {.long_name = "color",
          .name = "WHEN",
+         .help = "Color the output: auto (each stream at a terminal, unless NO_COLOR is set or "
+                 "TERM is dumb; FORCE_COLOR forces it), always, or never.",
          .choice = &cli->color,
          .choices = tb_host_color_choices,
-         .choice_count = TB_CLI_COUNT_OF(tb_host_color_choices),
-         .help = "Color the output: auto (each stream at a terminal, unless NO_COLOR is set or "
-                 "TERM is dumb; FORCE_COLOR forces it), always, or never."},
+         .choice_count = TB_CLI_COUNT_OF(tb_host_color_choices)},
         {.long_name = "log-file",
          .name = "FILE",
-         .text = &cli->program_log_file,
          .help = "Write the log and all other output of the command to this file, made or "
                  "emptied, in place of standard output and standard error, which nothing reads "
-                 "under Proton."},
+                 "under Proton.",
+         .text = &cli->program_log_file},
     };
     const tb_command_program commands = {.name = program->name,
                                          .version = TB_VERSION_STRING,

@@ -173,11 +173,11 @@ static void *tb_json_arena_alloc(tb_json_builder *builder, size_t count, size_t 
 
 static tb_json_value *tb_json_new_value(tb_json_builder *builder, tb_json_type type, size_t offset)
 {
-    tb_json_value *const value =
-        tb_json_arena_alloc(builder, 1, sizeof(tb_json_value), _Alignof(tb_json_value));
+    tb_json_value *const value = (tb_json_value *)tb_json_arena_alloc(
+        builder, 1, sizeof(tb_json_value), TB_ALIGN_OF(tb_json_value));
     if (value != NULL)
     {
-        *value = (tb_json_value){0};
+        *value = (tb_json_value)TB_ZERO;
         value->type = type;
         value->offset = offset;
     }
@@ -188,7 +188,7 @@ static tb_json_value *tb_json_new_value(tb_json_builder *builder, tb_json_type t
 static const char *tb_json_copy_text(tb_json_builder *builder, const tb_json_token *token,
                                      size_t *length)
 {
-    char *const copy = tb_json_arena_alloc(builder, token->length + 1, 1, 1);
+    char *const copy = (char *)tb_json_arena_alloc(builder, token->length + 1, 1, 1);
     if (copy == NULL)
     {
         return NULL;
@@ -244,8 +244,8 @@ static tb_json_result tb_json_close_container(tb_json_builder *builder, size_t *
     container->count = count;
     if (container->type == TB_JSON_ARRAY)
     {
-        const tb_json_value **items =
-            tb_json_arena_alloc(builder, count, sizeof(*items), _Alignof(const tb_json_value *));
+        const tb_json_value **items = (const tb_json_value **)tb_json_arena_alloc(
+            builder, count, sizeof(*items), TB_ALIGN_OF(const tb_json_value *));
         if (items == NULL)
         {
             return TB_JSON_NO_MEMORY;
@@ -258,9 +258,10 @@ static tb_json_result tb_json_close_container(tb_json_builder *builder, size_t *
     }
     else
     {
-        tb_json_member *const members =
-            tb_json_arena_alloc(builder, count, sizeof(*members), _Alignof(tb_json_member));
-        size_t *const order = tb_json_arena_alloc(builder, count, sizeof(*order), _Alignof(size_t));
+        tb_json_member *const members = (tb_json_member *)tb_json_arena_alloc(
+            builder, count, sizeof(*members), TB_ALIGN_OF(tb_json_member));
+        size_t *const order =
+            (size_t *)tb_json_arena_alloc(builder, count, sizeof(*order), TB_ALIGN_OF(size_t));
         if (members == NULL || order == NULL)
         {
             return TB_JSON_NO_MEMORY;
@@ -368,7 +369,7 @@ tb_json_result tb_json_parse(const char *text, size_t length, const tb_json_opti
     tb_json_builder builder = {0};
     tb_json_reader *reader = NULL;
     tb_json_result result = TB_JSON_OK;
-    tb_json_error found = {0};
+    tb_json_error found = TB_ZERO;
     TB_ASSERT(text != NULL || length == 0);
     TB_ASSERT(arena != NULL);
     TB_ASSERT(root != NULL);
@@ -382,7 +383,7 @@ tb_json_result tb_json_parse(const char *text, size_t length, const tb_json_opti
     reader = tb_json_reader_create(text, length, options, NULL);
     for (;;)
     {
-        tb_json_token token = {0};
+        tb_json_token token = TB_ZERO;
         size_t failure_offset = 0;
         result = tb_json_reader_next(reader, &token);
         if (result != TB_JSON_OK)

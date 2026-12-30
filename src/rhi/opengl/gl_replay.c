@@ -86,12 +86,12 @@ static bool same_target(const gl_target_key *left, const gl_target_key *right)
 static void bind_target(gl_device *d, const tb_rhi_pass_ref *pass)
 {
     gl_api *const g = &d->api;
-    const gl_texture *const depth = pass->depth_texture.object;
+    const gl_texture *const depth = (const gl_texture *)pass->depth_texture.object;
     gl_target made = {0};
     GLenum colors[TB_RHI_COLOR_TARGETS] = {0};
     for (uint32_t i = 0; i < pass->color_count; i++)
     {
-        made.key.textures[i] = pass->color_textures[i].object;
+        made.key.textures[i] = (const gl_texture *)pass->color_textures[i].object;
         made.key.mips[i] = pass->colors[i].mip;
         made.key.layers[i] = pass->colors[i].layer;
     }
@@ -125,7 +125,8 @@ static void bind_target(gl_device *d, const tb_rhi_pass_ref *pass)
     if (d->target_count == d->target_capacity)
     {
         d->target_capacity = d->target_capacity == 0 ? 64 : d->target_capacity * 2;
-        d->targets = tb_realloc_array(d->targets, d->target_capacity, sizeof(*d->targets));
+        d->targets =
+            (gl_target *)tb_realloc_array(d->targets, d->target_capacity, sizeof(*d->targets));
     }
     d->targets[d->target_count] = made;
     d->target_count++;
@@ -134,7 +135,7 @@ static void bind_target(gl_device *d, const tb_rhi_pass_ref *pass)
 static void begin_pass(gl_device *d, const tb_rhi_pass_ref *pass)
 {
     gl_api *const g = &d->api;
-    const gl_texture *const depth = pass->depth_texture.object;
+    const gl_texture *const depth = (const gl_texture *)pass->depth_texture.object;
     bind_target(d, pass);
     g->Viewport(0, 0, (GLsizei)pass->width, (GLsizei)pass->height);
     g->DepthRange(0, 1);
@@ -461,7 +462,7 @@ static void draw_geometry(replay *r, const gl_draw *draw)
 static void upload_rows(gl_api *g, const tb_rhi_texture_copy_ref *copy, uint32_t first,
                         uint32_t rows, const void *pixels)
 {
-    const gl_texture *const t = copy->texture.object;
+    const gl_texture *const t = (const gl_texture *)copy->texture.object;
     const gl_format fmt = tb_gl_format(t->desc.format);
     const uint32_t side = tb_rhi_format_block_side(t->desc.format);
     const GLint y = copy->region.y + (GLint)(first * side);
@@ -497,8 +498,8 @@ static void upload_rows(gl_api *g, const tb_rhi_texture_copy_ref *copy, uint32_t
 static void upload_image(gl_device *d, const tb_rhi_texture_copy_ref *copy)
 {
     gl_api *const g = &d->api;
-    const gl_texture *const t = copy->texture.object;
-    const gl_buffer *const b = copy->buffer;
+    const gl_texture *const t = (const gl_texture *)copy->texture.object;
+    const gl_buffer *const b = (const gl_buffer *)copy->buffer;
     const uint32_t side = tb_rhi_format_block_side(t->desc.format);
     const uint32_t rows = (copy->region.height + side - 1u) / side;
     const size_t row =
@@ -523,7 +524,7 @@ static void upload_image(gl_device *d, const tb_rhi_texture_copy_ref *copy)
         upload_rows(g, copy, 0, rows, bytes);
         return;
     }
-    uint8_t *const packed = tb_calloc(rows, row);
+    uint8_t *const packed = (uint8_t *)tb_calloc(rows, row);
     for (uint32_t y = 0; y < rows; y++)
     {
         memcpy(packed + y * row, bytes + (size_t)y * copy->row_pitch, row);
@@ -537,8 +538,8 @@ static void upload_image(gl_device *d, const tb_rhi_texture_copy_ref *copy)
 static void read_image(gl_device *d, const tb_rhi_texture_copy_ref *copy)
 {
     gl_api *const g = &d->api;
-    const gl_texture *const t = copy->texture.object;
-    const gl_buffer *const b = copy->buffer;
+    const gl_texture *const t = (const gl_texture *)copy->texture.object;
+    const gl_buffer *const b = (const gl_buffer *)copy->buffer;
     const gl_format fmt = tb_gl_format(t->desc.format);
     const bool depth = tb_rhi_format_is_depth(t->desc.format);
     const GLenum attachment = t->desc.format == TB_RHI_FORMAT_D24_UNORM_S8_UINT
@@ -636,7 +637,7 @@ static void upload_pushes(gl_device *d, void *const *lists, size_t count)
     {
         tb_free(d->pushes);
         d->push_capacity = bytes * 2;
-        d->pushes = tb_calloc(d->push_capacity, 1);
+        d->pushes = (uint8_t *)tb_calloc(d->push_capacity, 1);
     }
     uint8_t *at = d->pushes;
     for (size_t i = 0; i < count; i++)
@@ -684,14 +685,14 @@ static void replay_list(replay *r)
 
 tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64_t submission)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     size_t first_push = 0;
     tb_gl_enter(d);
     tb_gl_flush_uploads(d);
     upload_pushes(d, lists, count);
     for (size_t i = 0; i < count; i++)
     {
-        gl_list *const list = lists[i];
+        gl_list *const list = (gl_list *)lists[i];
         replay r = {.device = d, .list = list, .first_push = first_push, .submission = submission};
         replay_list(&r);
         first_push += tb_array_length(list->pushes);
@@ -700,7 +701,8 @@ tb_rhi_result tb_gl_submit(void *state, void *const *lists, size_t count, uint64
     if (d->pending_count == d->pending_capacity)
     {
         d->pending_capacity = d->pending_capacity == 0 ? 8 : d->pending_capacity * 2;
-        d->pending = tb_realloc_array(d->pending, d->pending_capacity, sizeof(*d->pending));
+        d->pending =
+            (gl_pending *)tb_realloc_array(d->pending, d->pending_capacity, sizeof(*d->pending));
     }
     d->pending[d->pending_count] =
         (gl_pending){d->api.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0), submission};
@@ -754,7 +756,7 @@ static uint64_t progress(gl_device *d, GLuint64 nanoseconds)
 
 uint64_t tb_gl_completed(void *state)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     tb_mutex_lock(&d->lock);
     const bool idle = d->pending_count == 0;
     const uint64_t completed = d->completed;
@@ -764,7 +766,7 @@ uint64_t tb_gl_completed(void *state)
 
 tb_rhi_result tb_gl_wait(void *state, uint64_t submission)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     bool waiting = true;
     bool lost = false;
     while (waiting)

@@ -77,7 +77,7 @@ static void tb_rf_build_units(tb_rf_rewriter *rewriter, tb_array *units)
     while (index < count)
     {
         int kind = tokens[index].kind;
-        tb_rf_unit unit = {0};
+        tb_rf_unit unit = TB_ZERO;
         unit.kind = kind;
         unit.token = index;
         unit.begin = tokens[index].begin;
@@ -596,7 +596,7 @@ static void tb_rf_add_edit(tb_rf_rewriter *rewriter, size_t begin, size_t end, c
     edit.begin = begin;
     edit.end = end;
     edit.length = length;
-    edit.text = tb_malloc(length + 1);
+    edit.text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(edit.text, text, length);
@@ -938,7 +938,7 @@ typedef struct tb_rf_quoted_rewrite
 
 static void tb_rf_rewrite_text_token(tb_rf_rewriter *rewriter, size_t token, void *data)
 {
-    tb_rf_quoted_rewrite *quoted = data;
+    tb_rf_quoted_rewrite *quoted = (tb_rf_quoted_rewrite *)data;
     const tb_rf_token *text_token = &rewriter->tokens[token];
     size_t begin = text_token->begin;
     size_t end = text_token->end;

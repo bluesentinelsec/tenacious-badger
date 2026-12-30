@@ -284,7 +284,8 @@ static tb_bitmap_color tga_color(const uint8_t *bytes, uint32_t bits, bool alpha
     case 24:
         return (tb_bitmap_color){bytes[2], bytes[1], bytes[0], UINT8_MAX};
     default:
-        return (tb_bitmap_color){bytes[2], bytes[1], bytes[0], alpha ? bytes[3] : UINT8_MAX};
+        return (tb_bitmap_color){bytes[2], bytes[1], bytes[0],
+                                 (uint8_t)(alpha ? bytes[3] : UINT8_MAX)};
     }
 }
 
@@ -568,7 +569,8 @@ static size_t tga_compress_row(const uint8_t *row, uint32_t width, uint8_t *out)
 tb_bitmap_result tb_bitmap_write_tga(const tb_bitmap *bitmap, bool compress, tb_stream *sink,
                                      tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    size_t row_bytes = 0;
+    tb_bitmap_error ignored = TB_ZERO;
     tb_bitmap_error *const found = error != NULL ? error : &ignored;
     uint8_t header[TGA_HEADER] = {0};
     uint8_t footer[TGA_FOOTER] = {0};
@@ -597,11 +599,11 @@ tb_bitmap_result tb_bitmap_write_tga(const tb_bitmap *bitmap, bool compress, tb_
                                 "the stream refused the file");
         goto done;
     }
-    const size_t row_bytes = (size_t)bitmap->width * 4u;
-    row = tb_malloc(row_bytes);
+    row_bytes = (size_t)bitmap->width * 4u;
+    row = (uint8_t *)tb_malloc(row_bytes);
     if (compress)
     {
-        packed = tb_malloc(row_bytes + bitmap->width);
+        packed = (uint8_t *)tb_malloc(row_bytes + bitmap->width);
     }
     for (uint32_t y = 0; y < bitmap->height; y++)
     {

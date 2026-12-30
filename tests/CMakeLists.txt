@@ -936,6 +936,8 @@ add_test(NAME source_checks.foundation_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_foundation.py" --self-test)
 add_test(NAME source_checks.analyzer_driver_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/analyze_with_clang.py" --self-test)
+add_test(NAME source_checks.sources_as_cpp_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_sources_as_cpp.py" --self-test)
 add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test

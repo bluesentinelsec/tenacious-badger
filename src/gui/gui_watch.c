@@ -58,7 +58,7 @@ static void tb_gui_watch_remove(tb_gui *gui, size_t index)
 static bool tb_gui_watch_hash(tb_gui *gui, const tb_gui_watch_entry *entry, char **bytes,
                               size_t *length, uint64_t *hash)
 {
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
 
     if (tb_gui_read_file(&gui->blocks, entry->vfs, entry->path, bytes, length, &ignored) !=
         TB_GUI_FILE_OK)
@@ -101,8 +101,8 @@ bool tb_gui_watch(tb_widget widget, struct tb_vfs *vfs, const char *path,
     {
         gui->watch_capacity =
             gui->watch_capacity == 0 ? TB_GUI_FIRST_WATCHES : gui->watch_capacity * 2;
-        gui->watches = tb_blocks_realloc_array(&gui->blocks, gui->watches, gui->watch_capacity,
-                                               sizeof(*gui->watches));
+        gui->watches = (tb_gui_watch_entry *)tb_blocks_realloc_array(
+            &gui->blocks, gui->watches, gui->watch_capacity, sizeof(*gui->watches));
     }
     gui->watches[gui->watch_count] = entry;
     gui->watch_count++;
@@ -135,7 +135,7 @@ static void tb_gui_watch_reload(tb_gui *gui, size_t index, const char *bytes, si
     const tb_widget old = entry->widget;
     tb_gui_reload_callback *const callback = entry->callback;
     void *const user = entry->user;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_widget made = TB_WIDGET_NONE;
     const tb_gui_file_result result =
         tb_gui_load(tb_widget_parent(old), bytes, length, entry->path, &made, &error);
@@ -164,7 +164,7 @@ static void tb_gui_watch_reload_theme(tb_gui_watch_entry *entry, const char *byt
     tb_theme_reload_callback *const callback = entry->theme_callback;
     tb_theme *const theme = entry->theme;
     void *const user = entry->user;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     const tb_gui_file_result result = tb_theme_load(theme, bytes, length, entry->path, &error);
 
     if (callback != NULL)
@@ -218,8 +218,8 @@ bool tb_gui_watch_theme(tb_gui *gui, tb_theme *theme, struct tb_vfs *vfs, const 
     {
         gui->watch_capacity =
             gui->watch_capacity == 0 ? TB_GUI_FIRST_WATCHES : gui->watch_capacity * 2;
-        gui->watches = tb_blocks_realloc_array(&gui->blocks, gui->watches, gui->watch_capacity,
-                                               sizeof(*gui->watches));
+        gui->watches = (tb_gui_watch_entry *)tb_blocks_realloc_array(
+            &gui->blocks, gui->watches, gui->watch_capacity, sizeof(*gui->watches));
     }
     gui->watches[gui->watch_count] = entry;
     gui->watch_count++;

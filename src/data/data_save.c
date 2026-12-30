@@ -182,7 +182,7 @@ static void tb_data_save_map(tb_data_saver *saver, const tb_data_node *object,
     tb_data_write_begin_object(saver);
     if (object->count > 0)
     {
-        order = tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
+        order = (size_t *)tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
         tb_data_sorted_members(object, order_field, order);
         for (size_t index = 0; index < object->count; index++)
         {
@@ -367,7 +367,7 @@ static void tb_data_save_members(tb_data_saver *saver, const tb_data_node *objec
     }
     if (object != NULL && object->count > 0)
     {
-        order = tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
+        order = (size_t *)tb_blocks_alloc(saver->blocks, object->count * sizeof(size_t));
         tb_data_sorted_members(object, NULL, order);
         for (size_t index = 0; index < object->count && saver->result == TB_DATA_OK; index++)
         {

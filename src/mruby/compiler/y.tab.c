@@ -1777,7 +1777,7 @@ static void prohibit_literals(parser_state *p, node *n)
 #define YY_REINTERPRET_CAST(Type, Val) ((Type)(Val))
 #endif
 #ifndef YY_NULLPTR
-#define YY_NULLPTR ((void *)0)
+#define YY_NULLPTR NULL
 #endif
 
 /* Use api.header.include to #include this header

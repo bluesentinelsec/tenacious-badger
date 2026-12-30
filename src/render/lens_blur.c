@@ -79,7 +79,7 @@ static uint32_t tb_lens_sampler(const tb_renderer *renderer)
 
 static void tb_lens_half_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_lens_recording *const recording = pass->context;
+    const tb_lens_recording *const recording = (const tb_lens_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const tb_lens_half constants = {
         .inverse = {1.0f / (float)recording->width, 1.0f / (float)recording->height},
@@ -101,7 +101,7 @@ static void tb_lens_half_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_lens_gather_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_lens_recording *const recording = pass->context;
+    const tb_lens_recording *const recording = (const tb_lens_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const float width = (float)recording->width;
     const float height = (float)recording->height;
@@ -120,7 +120,7 @@ static void tb_lens_gather_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_lens_fill_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_lens_recording *const recording = pass->context;
+    const tb_lens_recording *const recording = (const tb_lens_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const tb_lens_fill constants = {
         .blurred = tb_renderer_picture_index(renderer, pass, recording->blurred),
@@ -132,7 +132,7 @@ static void tb_lens_fill_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_lens_apply_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_lens_recording *const recording = pass->context;
+    const tb_lens_recording *const recording = (const tb_lens_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const float width = (float)renderer->scene_rect.width;
     const float height = (float)renderer->scene_rect.height;
@@ -225,9 +225,9 @@ void tb_renderer_lens_record(tb_renderer *renderer, tb_lens_recording *recording
 
 tb_rhi_result tb_renderer_lens_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "depth of field half",
+    tb_rhi_graphics_pipeline_desc desc = {.colors = {TB_LENS_FORMAT, TB_LENS_REACH_FORMAT},
                                           .color_count = 2,
-                                          .colors = {TB_LENS_FORMAT, TB_LENS_REACH_FORMAT}};
+                                          .name = "depth of field half"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

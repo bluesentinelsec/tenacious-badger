@@ -183,40 +183,29 @@ tb_input_key tb_input_find_key(const char *name, size_t length)
     return TB_INPUT_KEY_NONE;
 }
 
-/* The kind of each key that is not a button. */
-static const unsigned char tb_input_key_kinds[TB_INPUT_KEY_COUNT] = {
-    [TB_INPUT_KEY_MOUSE_WHEEL_UP] = TB_INPUT_KEY_KIND_RELATIVE,
-    [TB_INPUT_KEY_MOUSE_WHEEL_DOWN] = TB_INPUT_KEY_KIND_RELATIVE,
-    [TB_INPUT_KEY_MOUSE_WHEEL] = TB_INPUT_KEY_KIND_RELATIVE,
-    [TB_INPUT_KEY_MOUSE_X] = TB_INPUT_KEY_KIND_RELATIVE,
-    [TB_INPUT_KEY_MOUSE_Y] = TB_INPUT_KEY_KIND_RELATIVE,
-    [TB_INPUT_KEY_MOUSE_XY] = TB_INPUT_KEY_KIND_COMPOSITE,
-    [TB_INPUT_KEY_GAMEPAD_LEFT_TRIGGER] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_LEFT_STICK] = TB_INPUT_KEY_KIND_COMPOSITE,
-    [TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_X] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y] = TB_INPUT_KEY_KIND_AXIS,
-    [TB_INPUT_KEY_GAMEPAD_RIGHT_STICK] = TB_INPUT_KEY_KIND_COMPOSITE,
-    [TB_INPUT_KEY_TOUCH_1_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_2_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_3_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_4_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_5_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_6_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_7_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_8_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_9_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-    [TB_INPUT_KEY_TOUCH_10_POSITION] = TB_INPUT_KEY_KIND_POSITION,
-};
-
-TB_STATIC_ASSERT(TB_INPUT_KEY_KIND_BUTTON == 0, "a key the table leaves out is a button");
-
+/* Keys of one kind are declared together: the mouse's motion, the triggers and sticks, and
+ * where the fingers are, which are the last. Every other key is a button. */
 tb_input_key_kind tb_input_key_kind_of(tb_input_key key)
 {
     TB_ASSERT(key > TB_INPUT_KEY_NONE && key < TB_INPUT_KEY_COUNT);
-    return (tb_input_key_kind)tb_input_key_kinds[key];
+    if (key == TB_INPUT_KEY_MOUSE_XY || key == TB_INPUT_KEY_GAMEPAD_LEFT_STICK ||
+        key == TB_INPUT_KEY_GAMEPAD_RIGHT_STICK)
+    {
+        return TB_INPUT_KEY_KIND_COMPOSITE;
+    }
+    if (key >= TB_INPUT_KEY_MOUSE_WHEEL_UP && key <= TB_INPUT_KEY_MOUSE_Y)
+    {
+        return TB_INPUT_KEY_KIND_RELATIVE;
+    }
+    if (key >= TB_INPUT_KEY_GAMEPAD_LEFT_TRIGGER && key <= TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y)
+    {
+        return TB_INPUT_KEY_KIND_AXIS;
+    }
+    if (key >= TB_INPUT_KEY_TOUCH_1_POSITION)
+    {
+        return TB_INPUT_KEY_KIND_POSITION;
+    }
+    return TB_INPUT_KEY_KIND_BUTTON;
 }
 
 void tb_input_key_components(tb_input_key key, tb_input_key *x, tb_input_key *y)

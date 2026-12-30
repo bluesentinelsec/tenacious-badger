@@ -166,7 +166,7 @@ void tb_shader_render(const tb_shader_unit *unit, bool line_markers, tb_array *t
 
 static const char *copy_bytes(tb_arena *arena, const char *bytes, size_t length)
 {
-    char *const copy = tb_arena_try_alloc(arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_try_alloc(arena, length + 1, 1);
     if (copy == NULL)
     {
         return NULL;
@@ -188,9 +188,9 @@ static bool copy_diagnostics(const tb_shader_unit *unit, tb_arena *arena,
                              tb_shader_preprocessed *output)
 {
     const size_t count = unit->diagnostic_count;
-    tb_shader_diagnostic *const diagnostics =
-        tb_arena_try_calloc(arena, count == 0 ? 1 : count, sizeof(tb_shader_diagnostic),
-                            _Alignof(tb_shader_diagnostic));
+    tb_shader_diagnostic *const diagnostics = (tb_shader_diagnostic *)tb_arena_try_calloc(
+        arena, count == 0 ? 1 : count, sizeof(tb_shader_diagnostic),
+        TB_ALIGN_OF(tb_shader_diagnostic));
     if (diagnostics == NULL)
     {
         return false;
@@ -213,8 +213,8 @@ static bool copy_diagnostics(const tb_shader_unit *unit, tb_arena *arena,
 static bool copy_dependencies(const tb_shader_unit *unit, tb_arena *arena,
                               tb_shader_preprocessed *output)
 {
-    const char **const dependencies = tb_arena_try_calloc(
-        arena, unit->file_count == 0 ? 1 : unit->file_count, sizeof(char *), _Alignof(char *));
+    const char **const dependencies = (const char **)tb_arena_try_calloc(
+        arena, unit->file_count == 0 ? 1 : unit->file_count, sizeof(char *), TB_ALIGN_OF(char *));
     if (dependencies == NULL)
     {
         return false;
@@ -263,7 +263,7 @@ tb_shader_result tb_shader_preprocess(const tb_shader_preprocess_request *reques
         tb_shader_render(&unit, (request->flags & TB_SHADER_LINE_MARKERS) != 0, text, NULL);
     }
     const size_t length = tb_array_length(text);
-    const char *const bytes = length == 0 ? "" : tb_array_data(text);
+    const char *const bytes = (const char *)(length == 0 ? "" : tb_array_data(text));
     const tb_arena_mark mark = tb_arena_get_mark(arena);
     if (!copy_output(&unit, bytes, length, arena, output))
     {
@@ -282,11 +282,11 @@ tb_shader_result tb_shader_preprocess(const tb_shader_preprocess_request *reques
 static tb_shader_load_result load_from_vfs(void *context, const char *path, size_t length,
                                            tb_arena *arena, const char **text, size_t *text_length)
 {
-    tb_vfs *const vfs = context;
+    tb_vfs *const vfs = (tb_vfs *)context;
     /* `/Engine/Public/Common.hlsli` is the name `Engine/Public/Common.hlsli`. */
     const char *const name = path + 1;
     const size_t name_length = length - 1;
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     const tb_vfs_result queried = tb_vfs_query(vfs, name, name_length, &info);
     if (queried == TB_VFS_NOT_FOUND || (queried == TB_VFS_OK && info.kind != TB_VFS_FILE))
     {
@@ -303,7 +303,7 @@ static tb_shader_load_result load_from_vfs(void *context, const char *path, size
     {
         return opened == TB_VFS_NOT_FOUND ? TB_SHADER_LOAD_NOT_FOUND : TB_SHADER_LOAD_FAILED;
     }
-    char *const bytes = tb_arena_alloc(arena, size + 1, 1);
+    char *const bytes = (char *)tb_arena_alloc(arena, size + 1, 1);
     const tb_stream_result read =
         size == 0 ? TB_STREAM_OK : tb_stream_read_exact(&stream, bytes, size);
     (void)tb_stream_close(&stream);

@@ -19,7 +19,7 @@ tb_library *tb_native_library_record(const char *name)
         return NULL;
     }
     /* coverage-on */
-    library = malloc(sizeof(tb_library) + length + 1);
+    library = (tb_library *)malloc(sizeof(tb_library) + length + 1);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (library == NULL)
     {

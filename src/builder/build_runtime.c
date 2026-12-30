@@ -159,7 +159,7 @@ static char *tb_build_cache_root(void)
     {
         return NULL;
     }
-    char *base = tb_malloc(required + 1);
+    char *base = (char *)tb_malloc(required + 1);
     if (tb_fs_get_location(TB_FS_USER_CACHE, base, required + 1, &required) != TB_FS_OK)
     {
         tb_free(base);
@@ -198,7 +198,7 @@ static char *tb_build_entry_identity(const tb_build_session *session)
 static void tb_build_stamp_path(tb_sha256_state *hash, const char *source, const char *name)
 {
     char *path = tb_build_join(source, name);
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     if (tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK)
     {
         char *line =
@@ -268,7 +268,7 @@ static bool tb_build_lock(const tb_build_session *session, const char *lock)
             (void)tb_file_close(&file);
             return true;
         }
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         const int64_t now =
             tb_platform_utc_nanoseconds() / (int64_t)TB_BUILD_NANOSECONDS_PER_SECOND;
         if (made == TB_FS_EXISTS && tb_fs_query(view, &info) == TB_FS_OK &&

@@ -18,8 +18,8 @@ void tb_debug_line(tb_renderer *renderer, tb_vec3 a, tb_vec3 b, tb_vec4 color, u
     if (lines->count + 2 > lines->capacity)
     {
         lines->capacity = lines->capacity == 0 ? 1024 : lines->capacity * 2;
-        lines->vertices =
-            tb_realloc_array(lines->vertices, lines->capacity, sizeof(*lines->vertices));
+        lines->vertices = (tb_renderer_line_vertex *)tb_realloc_array(
+            lines->vertices, lines->capacity, sizeof(*lines->vertices));
     }
     lines->vertices[lines->count] = (tb_renderer_line_vertex){a, color};
     lines->vertices[lines->count + 1] = (tb_renderer_line_vertex){b, color};

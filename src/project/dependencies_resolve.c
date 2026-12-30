@@ -72,8 +72,8 @@ typedef struct tb_resolve
 
 static void tb_resolve_keep_tag(void *context, const char *tag, const char *commit)
 {
-    tb_resolve *const resolve = ((void **)context)[0];
-    tb_array *const tags = ((void **)context)[1];
+    tb_resolve *const resolve = (tb_resolve *)((void **)context)[0];
+    tb_array *const tags = (tb_array *)((void **)context)[1];
     const tb_resolve_tag kept = {tb_dependencies_keep(resolve->arena, tag),
                                  tb_dependencies_keep(resolve->arena, commit)};
 
@@ -183,7 +183,7 @@ static tb_dependencies_result tb_resolve_versions(void *context, const char *mod
                                                   void *visit_context, char *message,
                                                   size_t capacity)
 {
-    tb_resolve *const resolve = context;
+    tb_resolve *const resolve = (tb_resolve *)context;
     char repository[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char directory[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     const tb_array *tags = NULL;
@@ -233,7 +233,7 @@ static tb_dependencies_result tb_resolve_parse(tb_resolve *resolve, const char *
 
     if (result != TB_DEPENDENCIES_OK)
     {
-        tb_data_diagnostic first = {0};
+        tb_data_diagnostic first = TB_ZERO;
         for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
         {
             tb_data_diagnostics_at(diagnostics, index, &first);
@@ -271,7 +271,7 @@ static tb_resolve_package *tb_resolve_find(const tb_resolve *resolve, const char
 static tb_resolve_package *tb_resolve_add(tb_resolve *resolve, const char *module,
                                           const char *version)
 {
-    tb_resolve_package *const package = tb_calloc(1, sizeof(*package));
+    tb_resolve_package *const package = (tb_resolve_package *)tb_calloc(1, sizeof(*package));
 
     package->module = tb_dependencies_keep(resolve->arena, module);
     package->version = version != NULL ? tb_dependencies_keep(resolve->arena, version) : NULL;
@@ -363,7 +363,7 @@ static bool tb_resolve_cached_manifest(tb_resolve *resolve, tb_resolve_package *
     /* Each line is ended in place, so the next is looked for in bytes. */
     for (size_t line = 0; line < TB_DEPENDENCIES_COUNT_OF(lines); line++)
     {
-        const char *const end = memchr(data + begin, '\n', info.length - begin);
+        const char *const end = (const char *)memchr(data + begin, '\n', info.length - begin);
         if (begin >= info.length || end == NULL)
         {
             break;
@@ -557,7 +557,7 @@ static tb_dependencies_result tb_resolve_manifest(void *context, const char *mod
                                                   const tb_dependency_manifest **manifest,
                                                   char *message, size_t capacity)
 {
-    tb_resolve *const resolve = context;
+    tb_resolve *const resolve = (tb_resolve *)context;
     tb_resolve_package *package = NULL;
 
     (void)message;
@@ -606,7 +606,7 @@ typedef struct tb_resolve_newest
 
 static void tb_resolve_collect_version(void *context, const char *version)
 {
-    tb_resolve_newest *const newest = context;
+    tb_resolve_newest *const newest = (tb_resolve_newest *)context;
     tb_semver parsed = TB_SEMVER_INIT;
     tb_semver current = TB_SEMVER_INIT;
 
@@ -874,7 +874,8 @@ static tb_dependencies_result tb_resolve_pin_all(tb_resolve *resolve,
     }
     if (selected_count + removed > 0)
     {
-        resolution->packages = tb_calloc(selected_count + removed, sizeof(*resolution->packages));
+        resolution->packages = (tb_dependency_resolved *)tb_calloc(selected_count + removed,
+                                                                   sizeof(*resolution->packages));
     }
     for (size_t index = 0; index < selected_count; index++)
     {
@@ -1025,7 +1026,7 @@ static tb_dependencies_result tb_resolve_read_project(tb_resolve *resolve, const
     if (tb_data_load(resolve->registry, (const char *)text.data, text.length, &options, document,
                      diagnostics) != TB_DATA_OK)
     {
-        tb_data_diagnostic first = {0};
+        tb_data_diagnostic first = TB_ZERO;
         for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
         {
             tb_data_diagnostics_at(diagnostics, index, &first);
@@ -1178,7 +1179,7 @@ tb_dependencies_result tb_dependencies_resolve(const char *directory,
     tb_dependency_lock *lock = NULL;
     tb_dependency_selection *selection = NULL;
     tb_dependencies_resolution *made = NULL;
-    tb_dependency_select_options select = {0};
+    tb_dependency_select_options select = TB_ZERO;
     tb_dependency_graph graph = {0};
     char manifest_path[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char lock_path[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
@@ -1195,7 +1196,7 @@ tb_dependencies_result tb_dependencies_resolve(const char *directory,
     resolve.arena = tb_arena_create(TB_DEPENDENCIES_ARENA_CHUNK);
     resolve.packages = TB_ARRAY_CREATE(NULL, tb_resolve_package *);
     resolve.repositories = TB_ARRAY_CREATE(NULL, tb_resolve_repository);
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_dependencies_resolution *)tb_calloc(1, sizeof(*made));
     if (!tb_dependencies_join(manifest_path, sizeof(manifest_path), directory,
                               TB_PROJECT_FILE_NAME) ||
         !tb_dependencies_join(lock_path, sizeof(lock_path), directory,

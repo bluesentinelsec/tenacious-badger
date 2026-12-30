@@ -31,7 +31,7 @@ typedef struct tb_gui_frame
 
 static bool tb_gui_frame_set_padding(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_frame *const frame = data;
+    tb_gui_frame *const frame = (tb_gui_frame *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -44,7 +44,7 @@ static bool tb_gui_frame_set_padding(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_frame_get_padding(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_frame *const frame = data;
+    const tb_gui_frame *const frame = (const tb_gui_frame *)data;
 
     (void)widget;
     *value = tb_gui_float(frame->padding);
@@ -55,7 +55,7 @@ static bool tb_gui_frame_get_padding(tb_widget widget, const void *data, tb_gui_
  * leaves it to the game. */
 static bool tb_gui_frame_set_background(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_frame *const frame = data;
+    tb_gui_frame *const frame = (tb_gui_frame *)data;
 
     frame->background = value->boolean;
     tb_widget_set_mouse_filter(widget, value->boolean ? TB_GUI_MOUSE_STOP : TB_GUI_MOUSE_PASS);
@@ -64,7 +64,7 @@ static bool tb_gui_frame_set_background(tb_widget widget, void *data, const tb_g
 
 static bool tb_gui_frame_get_background(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_frame *const frame = data;
+    const tb_gui_frame *const frame = (const tb_gui_frame *)data;
 
     (void)widget;
     *value = tb_gui_bool(frame->background);
@@ -76,7 +76,7 @@ static bool tb_gui_frame_get_background(tb_widget widget, const void *data, tb_g
  * that only lays others out takes no room of its style's. */
 static tb_gui_edges tb_gui_frame_insets(tb_widget widget, const void *data)
 {
-    const tb_gui_frame *const frame = data;
+    const tb_gui_frame *const frame = (const tb_gui_frame *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const float border = frame->border ? style->border_width : 0.0f;
     const tb_gui_edges padding = frame->background ? style->padding : (tb_gui_edges){0};
@@ -88,7 +88,7 @@ static tb_gui_edges tb_gui_frame_insets(tb_widget widget, const void *data)
 
 static void tb_gui_frame_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_frame *const frame = data;
+    const tb_gui_frame *const frame = (const tb_gui_frame *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
@@ -203,7 +203,7 @@ tb_vec2 tb_gui_measure_block(tb_widget widget, const tb_gui_text_block *block)
 
 float tb_gui_line_height(tb_widget widget)
 {
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     if (resolved.font == NULL)
@@ -216,7 +216,7 @@ float tb_gui_line_height(tb_widget widget)
 
 static tb_vec2 tb_gui_label_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_text_block block = tb_gui_label_block(data);
+    const tb_gui_text_block block = tb_gui_label_block((const tb_gui_label *)data);
     return tb_gui_measure_block(widget, &block);
 }
 
@@ -233,7 +233,7 @@ static tb_gui_edges tb_gui_label_insets(tb_widget widget, const void *data)
 
 static void tb_gui_label_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_text_block block = tb_gui_label_block(data);
+    const tb_gui_text_block block = tb_gui_label_block((const tb_gui_label *)data);
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_gui_edges insets = tb_gui_label_insets(widget, data);
@@ -251,7 +251,7 @@ static const tb_widget_style_desc tb_gui_label_style = {.name = "Label",
 
 static bool tb_gui_label_set_wrap(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_label *const label = data;
+    tb_gui_label *const label = (tb_gui_label *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -264,7 +264,7 @@ static bool tb_gui_label_set_wrap(tb_widget widget, void *data, const tb_gui_val
 
 static bool tb_gui_label_get_wrap(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_label *const label = data;
+    const tb_gui_label *const label = (const tb_gui_label *)data;
 
     (void)widget;
     *value = tb_gui_float(label->wrap_length);
@@ -298,12 +298,12 @@ static const tb_gui_property tb_gui_label_properties[] = {
 };
 
 static const tb_widget_class tb_gui_label_kind = {.name = "label",
-                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .data_size = sizeof(tb_gui_label),
                                                   .properties = tb_gui_label_properties,
                                                   .property_count =
                                                       TB_GUI_COUNT_OF(tb_gui_label_properties),
                                                   .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .measure = tb_gui_label_measure,
                                                   .insets = tb_gui_label_insets,
                                                   .draw = tb_gui_label_draw,
@@ -350,7 +350,7 @@ static tb_gui_text_block tb_gui_button_block(const tb_gui_button *button)
 
 static tb_vec2 tb_gui_button_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_text_block block = tb_gui_button_block(data);
+    const tb_gui_text_block block = tb_gui_button_block((const tb_gui_button *)data);
     return tb_gui_measure_block(widget, &block);
 }
 
@@ -383,7 +383,7 @@ static tb_gui_edges tb_gui_button_insets(tb_widget widget, const void *data)
 
 static void tb_gui_button_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_button *const button = data;
+    const tb_gui_button *const button = (const tb_gui_button *)data;
     const uint32_t state = tb_widget_state(widget);
     const tb_style *const style = tb_style_shown(widget, state);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
@@ -403,7 +403,7 @@ static void tb_gui_button_draw(tb_widget widget, const void *data, tb_gui_paint 
 
 static bool tb_gui_button_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    const tb_gui_button *const button = data;
+    const tb_gui_button *const button = (const tb_gui_button *)data;
 
     switch (event->kind)
     {
@@ -462,13 +462,13 @@ static const tb_gui_property tb_gui_button_properties[] = {
 };
 
 static const tb_widget_class tb_gui_button_kind = {.name = "button",
-                                                   .role = TB_GUI_ROLE_BUTTON,
                                                    .data_size = sizeof(tb_gui_button),
                                                    .properties = tb_gui_button_properties,
                                                    .property_count =
                                                        TB_GUI_COUNT_OF(tb_gui_button_properties),
                                                    .flags = TB_WIDGET_CLASS_FOCUSABLE,
                                                    .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                   .role = TB_GUI_ROLE_BUTTON,
                                                    .measure = tb_gui_button_measure,
                                                    .insets = tb_gui_button_insets,
                                                    .draw = tb_gui_button_draw,

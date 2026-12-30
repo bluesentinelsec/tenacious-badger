@@ -68,7 +68,7 @@ static tb_dependencies_result tb_dependencies_git_list_tags(void *context, const
                                                             void *visit_context, char *message,
                                                             size_t capacity)
 {
-    tb_dependency_git *const git = context;
+    tb_dependency_git *const git = (tb_dependency_git *)context;
     char url[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char said[TB_VCS_MESSAGE_CAPACITY] = {0};
     tb_dependencies_result usable = TB_DEPENDENCIES_OK;
@@ -137,7 +137,7 @@ static tb_dependencies_result tb_dependencies_git_read_file(void *context, const
                                                             char **text, size_t *length,
                                                             char *message, size_t capacity)
 {
-    tb_dependency_git *const git = context;
+    tb_dependency_git *const git = (tb_dependency_git *)context;
     char store[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char said[TB_VCS_MESSAGE_CAPACITY] = {0};
     bool missing = false;
@@ -166,7 +166,7 @@ static tb_dependencies_result tb_dependencies_git_export_tree(
     void *context, const char *repository, const char *commit, const char *directory,
     tb_dependency_path_visitor *executable, void *visit_context, char *message, size_t capacity)
 {
-    tb_dependency_git *const git = context;
+    tb_dependency_git *const git = (tb_dependency_git *)context;
     char store[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     char said[TB_VCS_MESSAGE_CAPACITY] = {0};
     const tb_dependencies_result fetched =
@@ -190,7 +190,7 @@ tb_dependency_git *tb_dependencies_git_create(const tb_vcs_backend *backend, con
     tb_dependency_git *git = NULL;
 
     TB_ASSERT(backend != NULL && store != NULL && backend->available != NULL);
-    git = tb_calloc(1, sizeof(*git));
+    git = (tb_dependency_git *)tb_calloc(1, sizeof(*git));
     git->backend = backend;
     git->store = tb_str_dup(NULL, store);
     git->table.name = backend->name;
@@ -297,9 +297,9 @@ static tb_memory_repository *tb_memory_repository_of(tb_dependency_memory *memor
     {
         return repository;
     }
-    memory->repositories =
-        tb_dependencies_grow(memory->repositories, memory->repository_count,
-                             &memory->repository_capacity, sizeof(*memory->repositories));
+    memory->repositories = (tb_memory_repository *)tb_dependencies_grow(
+        memory->repositories, memory->repository_count, &memory->repository_capacity,
+        sizeof(*memory->repositories));
     repository = &memory->repositories[memory->repository_count];
     *repository = (tb_memory_repository){0};
     repository->name = tb_str_dup(NULL, name);
@@ -315,9 +315,9 @@ static tb_memory_commit *tb_memory_commit_of(tb_memory_repository *repository, c
     {
         return commit;
     }
-    repository->commits =
-        tb_dependencies_grow(repository->commits, repository->commit_count,
-                             &repository->commit_capacity, sizeof(*repository->commits));
+    repository->commits = (tb_memory_commit *)tb_dependencies_grow(
+        repository->commits, repository->commit_count, &repository->commit_capacity,
+        sizeof(*repository->commits));
     commit = &repository->commits[repository->commit_count];
     *commit = (tb_memory_commit){0};
     commit->name = tb_str_dup(NULL, name);
@@ -345,8 +345,8 @@ void tb_dependencies_memory_add_file(tb_dependency_memory *memory, const char *r
     }
     if (file == NULL)
     {
-        found->files = tb_dependencies_grow(found->files, found->file_count, &found->file_capacity,
-                                            sizeof(*found->files));
+        found->files = (tb_memory_file *)tb_dependencies_grow(
+            found->files, found->file_count, &found->file_capacity, sizeof(*found->files));
         file = &found->files[found->file_count];
         file->path = tb_str_dup(NULL, path);
         found->file_count++;
@@ -371,8 +371,8 @@ void tb_dependencies_memory_add_tag(tb_dependency_memory *memory, const char *re
             return;
         }
     }
-    found->tags = tb_dependencies_grow(found->tags, found->tag_count, &found->tag_capacity,
-                                       sizeof(*found->tags));
+    found->tags = (tb_memory_tag *)tb_dependencies_grow(found->tags, found->tag_count,
+                                                        &found->tag_capacity, sizeof(*found->tags));
     found->tags[found->tag_count].name = tb_str_dup(NULL, tag);
     found->tags[found->tag_count].commit = tb_str_dup(NULL, commit);
     found->tag_count++;
@@ -383,7 +383,7 @@ static tb_dependencies_result tb_memory_list_tags(void *context, const char *rep
                                                   void *visit_context, char *message,
                                                   size_t capacity)
 {
-    tb_dependency_memory *const memory = context;
+    tb_dependency_memory *const memory = (tb_dependency_memory *)context;
     const tb_memory_repository *const found = tb_memory_find_repository(memory, repository);
 
     memory->calls++;
@@ -403,7 +403,7 @@ static tb_dependencies_result tb_memory_read_file(void *context, const char *rep
                                                   const char *commit, const char *path, char **text,
                                                   size_t *length, char *message, size_t capacity)
 {
-    tb_dependency_memory *const memory = context;
+    tb_dependency_memory *const memory = (tb_dependency_memory *)context;
     const tb_memory_commit *const found =
         tb_memory_find_commit(tb_memory_find_repository(memory, repository), commit);
 
@@ -427,7 +427,7 @@ static tb_dependencies_result tb_memory_export_tree(void *context, const char *r
                                                     void *visit_context, char *message,
                                                     size_t capacity)
 {
-    tb_dependency_memory *const memory = context;
+    tb_dependency_memory *const memory = (tb_dependency_memory *)context;
     const tb_memory_commit *const found =
         tb_memory_find_commit(tb_memory_find_repository(memory, repository), commit);
 
@@ -466,7 +466,7 @@ static tb_dependencies_result tb_memory_export_tree(void *context, const char *r
 
 tb_dependency_memory *tb_dependencies_memory_create(void)
 {
-    tb_dependency_memory *const memory = tb_calloc(1, sizeof(*memory));
+    tb_dependency_memory *const memory = (tb_dependency_memory *)tb_calloc(1, sizeof(*memory));
 
     memory->table.name = "memory";
     memory->table.version = 1;

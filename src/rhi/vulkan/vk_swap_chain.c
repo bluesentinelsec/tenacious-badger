@@ -184,7 +184,7 @@ static bool tb_vk_offers_hdr10(vk_device *device, struct tb_window *window)
 
 void tb_vk_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     const uint64_t now = tb_platform_clock_nanoseconds();
     tb_rhi_display told = {0};
 
@@ -223,7 +223,7 @@ static tb_rhi_result tb_vk_chain_make(vk_chain *chain, tb_rhi_error *error)
         return tb_vk_fail(error, result, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
     }
     /* coverage-on */
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_window_state_of(chain->window, &state);
     VkExtent2D extent = caps.currentExtent;
     if (extent.width == TB_VK_EXTENT_UNDEFINED)
@@ -445,7 +445,7 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
                                       const tb_rhi_swap_chain_desc *desc, void **object,
                                       tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     /* coverage-off: every device tested that presents has VK_KHR_swapchain */
     if (!device->swapchains)
     {
@@ -481,7 +481,7 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
     {
         made = tb_vk_chain_make(chain, error);
     }
-    tb_window_state window_state = {0};
+    tb_window_state window_state = TB_ZERO;
     tb_window_state_of(window, &window_state);
     chain->targets.count = desc->images;
     chain->targets.format = desc->format;
@@ -510,8 +510,8 @@ tb_rhi_result tb_vk_swap_chain_create(void *state, struct tb_window *window,
 
 void tb_vk_swap_chain_destroy(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_chain *const chain = object;
+    vk_device *const device = (vk_device *)state;
+    vk_chain *const chain = (vk_chain *)object;
     tb_mutex_lock(&device->queue_lock);
     vk_chain **link = &device->chains;
     while (*link != chain)
@@ -539,8 +539,8 @@ static void tb_vk_adopt_chain(vk_chain *chain, vk_chain *staged)
     const tb_rhi_swap_chain_images fresh_targets = staged->targets;
     for (uint32_t i = 0; i < chain->targets.count; i++)
     {
-        vk_texture *const source = chain->targets.objects[i];
-        vk_texture *const destination = fresh_targets.objects[i];
+        vk_texture *const source = (vk_texture *)chain->targets.objects[i];
+        vk_texture *const destination = (vk_texture *)fresh_targets.objects[i];
         const vk_texture previous = *source;
         *source = *destination;
         *destination = previous;
@@ -559,8 +559,9 @@ static void tb_vk_adopt_chain(vk_chain *chain, vk_chain *staged)
 tb_rhi_result tb_vk_device_copy(void *source, void *destination, const tb_rhi_device_copy *copies,
                                 size_t count, tb_rhi_error *error)
 {
-    vk_device *const old = source;
-    vk_device *const fresh = destination;
+    VkResult idle = TB_ZERO;
+    vk_device *const old = (vk_device *)source;
+    vk_device *const fresh = (vk_device *)destination;
     if (old->chains == NULL)
     {
         return tb_vk_copy_resources(old, fresh, copies, count, error);
@@ -580,9 +581,9 @@ tb_rhi_result tb_vk_device_copy(void *source, void *destination, const tb_rhi_de
         staged->vsync = chain->vsync;
         staged->current = chain->current;
         staged->targets = (tb_rhi_swap_chain_images){.count = chain->targets.count,
-                                                     .format = chain->targets.format,
                                                      .width = chain->targets.width,
-                                                     .height = chain->targets.height};
+                                                     .height = chain->targets.height,
+                                                     .format = chain->targets.format};
         result = tb_vk_chain_frames(staged, error);
         if (result == TB_RHI_OK)
         {
@@ -604,14 +605,15 @@ tb_rhi_result tb_vk_device_copy(void *source, void *destination, const tb_rhi_de
             (void)tb_array_push(all, &copy);
         }
     }
-    result = tb_vk_copy_resources(old, fresh, tb_array_data(all), tb_array_length(all), error);
+    result = tb_vk_copy_resources(old, fresh, (const tb_rhi_device_copy *)tb_array_data(all),
+                                  tb_array_length(all), error);
     if (result != TB_RHI_OK)
     {
         goto done;
     }
     /* Present submissions are independent of the RHI timeline and there
      * may be no initialized targets to copy. */
-    const VkResult idle = old->api.vkQueueWaitIdle(old->queue);
+    idle = old->api.vkQueueWaitIdle(old->queue);
     if (idle != VK_SUCCESS)
     {
         result = tb_vk_fail(error, idle, "wait for the old Vulkan swap chains");
@@ -671,7 +673,7 @@ static void tb_vk_image_barrier(vk_device *device, VkCommandBuffer buffer, VkIma
 static void tb_vk_record_present(vk_chain *chain, VkCommandBuffer buffer, uint32_t index)
 {
     vk_device *const device = chain->device;
-    const vk_texture *const source = chain->targets.objects[chain->current];
+    const vk_texture *const source = (const vk_texture *)chain->targets.objects[chain->current];
     VkCommandBufferBeginInfo begin = {0};
     begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -698,8 +700,8 @@ static void tb_vk_record_present(vk_chain *chain, VkCommandBuffer buffer, uint32
 
 tb_rhi_result tb_vk_swap_chain_present(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_chain *const chain = object;
+    vk_device *const device = (vk_device *)state;
+    vk_chain *const chain = (vk_chain *)object;
     const uint32_t frame = chain->frame % TB_VK_FRAMES;
     VkResult result =
         device->api.vkWaitForFences(device->device, 1, &chain->done[frame], VK_TRUE, UINT64_MAX);
@@ -803,14 +805,14 @@ tb_rhi_result tb_vk_swap_chain_resize(void *state, void *object, uint32_t width,
                                       bool vsync, tb_rhi_swap_chain_images *images,
                                       tb_rhi_error *error)
 {
-    vk_device *const device = state;
-    vk_chain *const chain = object;
-    tb_window_state window = {0};
+    vk_device *const device = (vk_device *)state;
+    vk_chain *const chain = (vk_chain *)object;
+    tb_window_state window = TB_ZERO;
     tb_window_state_of(chain->window, &window);
     tb_rhi_swap_chain_images next = {.count = chain->targets.count,
-                                     .format = chain->targets.format,
                                      .width = width != 0 ? width : window.pixel_width,
-                                     .height = height != 0 ? height : window.pixel_height};
+                                     .height = height != 0 ? height : window.pixel_height,
+                                     .format = chain->targets.format};
     /* coverage-off: only a minimized window has no pixels, which tests do not make */
     if (next.width == 0 || next.height == 0)
     {

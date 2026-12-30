@@ -129,12 +129,13 @@ tb_skeleton *tb_skeleton_create(const tb_skeleton_desc *desc)
     {
         return NULL;
     }
-    skeleton = tb_calloc(1, sizeof(*skeleton));
+    skeleton = (tb_skeleton *)tb_calloc(1, sizeof(*skeleton));
     skeleton->joint_count = desc->joint_count;
-    skeleton->parents = tb_calloc(desc->joint_count, sizeof(*skeleton->parents));
-    skeleton->names = tb_calloc(desc->joint_count, sizeof(*skeleton->names));
-    skeleton->rest = tb_calloc(desc->joint_count, sizeof(*skeleton->rest));
-    skeleton->inverse_bind = tb_calloc(desc->joint_count, sizeof(*skeleton->inverse_bind));
+    skeleton->parents = (uint32_t *)tb_calloc(desc->joint_count, sizeof(*skeleton->parents));
+    skeleton->names = (char **)tb_calloc(desc->joint_count, sizeof(*skeleton->names));
+    skeleton->rest = (tb_anim_transform *)tb_calloc(desc->joint_count, sizeof(*skeleton->rest));
+    skeleton->inverse_bind =
+        (tb_mat4 *)tb_calloc(desc->joint_count, sizeof(*skeleton->inverse_bind));
     for (size_t joint = 0; joint < desc->joint_count; joint++)
     {
         const tb_skeleton_joint *const given = &desc->joints[joint];
@@ -148,7 +149,7 @@ tb_skeleton *tb_skeleton_create(const tb_skeleton_desc *desc)
                desc->joint_count * sizeof(*skeleton->inverse_bind));
         return skeleton;
     }
-    model = tb_calloc(desc->joint_count, sizeof(*model));
+    model = (tb_mat4 *)tb_calloc(desc->joint_count, sizeof(*model));
     tb_anim_model_pose(skeleton, skeleton->rest, model, desc->joint_count);
     for (size_t joint = 0; joint < desc->joint_count; joint++)
     {
@@ -253,7 +254,7 @@ static bool tb_anim_channel_valid(const tb_anim_channel *channel)
 /* Each joint's entry of each path, before any channel is entered. */
 static void tb_anim_clip_clear_table(tb_anim_clip *clip)
 {
-    clip->table = tb_calloc(clip->table_joints * TB_ANIM_PATHS, sizeof(*clip->table));
+    clip->table = (uint32_t *)tb_calloc(clip->table_joints * TB_ANIM_PATHS, sizeof(*clip->table));
     for (size_t entry = 0; entry < clip->table_joints * TB_ANIM_PATHS; entry++)
     {
         clip->table[entry] = TB_ANIM_NO_TRACK;
@@ -275,8 +276,8 @@ static void tb_anim_track_copy(tb_anim_track *track, const tb_anim_channel *chan
     track->path = channel->path;
     track->interpolation = channel->interpolation;
     track->key_count = channel->key_count;
-    track->times = tb_calloc(channel->key_count, sizeof(*track->times));
-    track->values = tb_calloc(channel->key_count, floats * sizeof(*track->values));
+    track->times = (float *)tb_calloc(channel->key_count, sizeof(*track->times));
+    track->values = (float *)tb_calloc(channel->key_count, floats * sizeof(*track->values));
     memcpy(track->times, channel->times, channel->key_count * sizeof(*track->times));
     memcpy(track->values, channel->values, channel->key_count * floats * sizeof(*track->values));
     if (channel->path != TB_ANIM_ROTATION)
@@ -307,9 +308,9 @@ tb_anim_clip *tb_anim_clip_create(const tb_anim_clip_desc *desc)
     {
         return NULL;
     }
-    clip = tb_calloc(1, sizeof(*clip));
+    clip = (tb_anim_clip *)tb_calloc(1, sizeof(*clip));
     clip->name = desc->name != NULL ? tb_str_dup(NULL, desc->name) : NULL;
-    clip->tracks = tb_calloc(desc->channel_count, sizeof(*clip->tracks));
+    clip->tracks = (tb_anim_track *)tb_calloc(desc->channel_count, sizeof(*clip->tracks));
     for (size_t index = 0; index < desc->channel_count; index++)
     {
         const tb_anim_channel *const channel = &desc->channels[index];
@@ -746,7 +747,7 @@ typedef struct tb_anim_batch
 
 static void tb_anim_evaluate_range(void *argument, size_t first, size_t count)
 {
-    const tb_anim_batch *const batch = argument;
+    const tb_anim_batch *const batch = (const tb_anim_batch *)argument;
 
     for (size_t index = first; index < first + count; index++)
     {

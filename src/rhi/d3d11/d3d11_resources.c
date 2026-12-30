@@ -17,7 +17,7 @@ static void tb_d3d11_name(ID3D11DeviceChild *object, const char *name)
     {
         return;
     }
-    (void)ID3D11DeviceChild_SetPrivateData(object, &WKPDID_D3DDebugObjectName,
+    (void)ID3D11DeviceChild_SetPrivateData(object, TB_COM_ID(WKPDID_D3DDebugObjectName),
                                            (UINT)tb_str_length(name), name);
 }
 
@@ -70,8 +70,8 @@ static void tb_d3d11_track_upload(tb_d3d11_device *device, tb_d3d11_buffer *buff
         {
             device->upload_capacity =
                 device->upload_capacity == 0 ? 16 : device->upload_capacity * 2;
-            device->uploads = tb_realloc_array(device->uploads, device->upload_capacity,
-                                               sizeof(*device->uploads));
+            device->uploads = (tb_d3d11_buffer **)tb_realloc_array(
+                device->uploads, device->upload_capacity, sizeof(*device->uploads));
         }
         device->uploads[device->upload_count] = buffer;
         device->upload_count++;
@@ -98,7 +98,7 @@ static HRESULT tb_d3d11_buffer_views(tb_d3d11_device *device, tb_d3d11_buffer *b
 
     if (buffer->indices.read != TB_RHI_NO_INDEX && buffer->buffer != NULL)
     {
-        D3D11_SHADER_RESOURCE_VIEW_DESC view = {0};
+        D3D11_SHADER_RESOURCE_VIEW_DESC view = TB_ZERO;
         view.Format = DXGI_FORMAT_R32_TYPELESS;
         view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
         view.BufferEx.NumElements = words;
@@ -110,7 +110,7 @@ static HRESULT tb_d3d11_buffer_views(tb_d3d11_device *device, tb_d3d11_buffer *b
     }
     if (SUCCEEDED(result) && buffer->indices.write != TB_RHI_NO_INDEX && buffer->buffer != NULL)
     {
-        D3D11_UNORDERED_ACCESS_VIEW_DESC view = {0};
+        D3D11_UNORDERED_ACCESS_VIEW_DESC view = TB_ZERO;
         view.Format = DXGI_FORMAT_R32_TYPELESS;
         view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
         view.Buffer.NumElements = words;
@@ -126,8 +126,8 @@ static HRESULT tb_d3d11_buffer_views(tb_d3d11_device *device, tb_d3d11_buffer *b
 tb_rhi_result tb_d3d11_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_buffer *const buffer = tb_calloc(1, sizeof(*buffer));
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_buffer *const buffer = (tb_d3d11_buffer *)tb_calloc(1, sizeof(*buffer));
     const UINT binds = tb_d3d11_buffer_binds(desc->usage);
     HRESULT result = S_OK;
 
@@ -144,7 +144,7 @@ tb_rhi_result tb_d3d11_buffer_create(void *state, const tb_rhi_buffer_desc *desc
      * buffer, which each draw reads its constants from. */
     if (desc->memory != TB_RHI_MEMORY_GPU || (desc->usage & TB_RHI_BUFFER_CONSTANT) != 0)
     {
-        buffer->cpu = tb_calloc(1, (size_t)desc->size);
+        buffer->cpu = (uint8_t *)tb_calloc(1, (size_t)desc->size);
     }
     if (desc->memory != TB_RHI_MEMORY_READBACK && (binds != 0 || desc->memory == TB_RHI_MEMORY_GPU))
     {
@@ -177,8 +177,8 @@ tb_rhi_result tb_d3d11_buffer_create(void *state, const tb_rhi_buffer_desc *desc
 
 void tb_d3d11_buffer_destroy(void *state, void *object)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_buffer *const buffer = object;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_buffer *const buffer = (tb_d3d11_buffer *)object;
 
     tb_d3d11_clear_views(device, &buffer->indices);
     if (buffer->memory == TB_RHI_MEMORY_UPLOAD && buffer->buffer != NULL)
@@ -210,8 +210,8 @@ void tb_d3d11_buffer_destroy(void *state, void *object)
 void tb_d3d11_buffer_write(void *state, void *object, uint64_t offset, const void *data,
                            size_t size)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_buffer *const buffer = object;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_buffer *const buffer = (tb_d3d11_buffer *)object;
 
     memcpy(buffer->cpu + offset, data, size);
     if (buffer->buffer == NULL)
@@ -235,8 +235,8 @@ void tb_d3d11_buffer_write(void *state, void *object, uint64_t offset, const voi
 
 void tb_d3d11_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_buffer *const buffer = object;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_buffer *const buffer = (tb_d3d11_buffer *)object;
 
     if (buffer->memory == TB_RHI_MEMORY_READBACK)
     {
@@ -317,7 +317,7 @@ static tb_shader_dxbc_view tb_d3d11_shape(const tb_rhi_texture_desc *desc)
 static HRESULT tb_d3d11_storage_view(tb_d3d11_device *device, tb_d3d11_texture *texture,
                                      uint32_t mip, uint32_t index)
 {
-    D3D11_UNORDERED_ACCESS_VIEW_DESC view = {0};
+    D3D11_UNORDERED_ACCESS_VIEW_DESC view = TB_ZERO;
     HRESULT result = S_OK;
 
     view.Format = tb_d3d11_storage_format(texture->desc.format);
@@ -353,7 +353,7 @@ static HRESULT tb_d3d11_texture_views(tb_d3d11_device *device, tb_d3d11_texture 
 
     if (indices->read != TB_RHI_NO_INDEX)
     {
-        D3D11_SHADER_RESOURCE_VIEW_DESC view = {0};
+        D3D11_SHADER_RESOURCE_VIEW_DESC view = TB_ZERO;
         view.Format = tb_d3d11_read_format(desc->format);
         if (desc->kind == TB_RHI_TEXTURE_CUBE)
         {
@@ -397,9 +397,9 @@ static HRESULT tb_d3d11_texture_views(tb_d3d11_device *device, tb_d3d11_texture 
 tb_rhi_result tb_d3d11_texture_create(void *state, const tb_rhi_texture_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
     D3D11_TEXTURE2D_DESC made = {0};
-    tb_d3d11_texture *const texture = tb_calloc(1, sizeof(*texture));
+    tb_d3d11_texture *const texture = (tb_d3d11_texture *)tb_calloc(1, sizeof(*texture));
     HRESULT result = S_OK;
 
     texture->desc = *desc;
@@ -474,8 +474,8 @@ void tb_d3d11_texture_release_views(tb_d3d11_texture *texture)
 
 void tb_d3d11_texture_destroy(void *state, void *object)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_texture *const texture = object;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_texture *const texture = (tb_d3d11_texture *)object;
 
     tb_d3d11_clear_views(device, &texture->indices);
     tb_d3d11_texture_release_views(texture);
@@ -491,11 +491,11 @@ ID3D11RenderTargetView *tb_d3d11_target_view(tb_d3d11_device *device, tb_d3d11_t
 {
     const uint32_t count = texture->desc.mips * texture->desc.layers;
     const uint32_t index = layer * texture->desc.mips + mip;
-    D3D11_RENDER_TARGET_VIEW_DESC view = {0};
+    D3D11_RENDER_TARGET_VIEW_DESC view = TB_ZERO;
 
     if (texture->targets == NULL)
     {
-        texture->targets = tb_calloc(count, sizeof(*texture->targets));
+        texture->targets = (ID3D11RenderTargetView **)tb_calloc(count, sizeof(*texture->targets));
     }
     if (texture->targets[index] != NULL)
     {
@@ -527,7 +527,7 @@ ID3D11DepthStencilView *tb_d3d11_depth_view(tb_d3d11_device *device, tb_d3d11_te
                                             bool read_only)
 {
     const size_t index = read_only ? 1u : 0u;
-    D3D11_DEPTH_STENCIL_VIEW_DESC view = {0};
+    D3D11_DEPTH_STENCIL_VIEW_DESC view = TB_ZERO;
 
     if (texture->depth[index] != NULL)
     {
@@ -567,8 +567,8 @@ static D3D11_COMPARISON_FUNC tb_d3d11_compare(tb_rhi_compare compare)
 tb_rhi_result tb_d3d11_sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
-    D3D11_SAMPLER_DESC sampler = {0};
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    D3D11_SAMPLER_DESC sampler = TB_ZERO;
     ID3D11SamplerState *made = NULL;
     UINT filter = 0;
     HRESULT result = S_OK;
@@ -611,8 +611,8 @@ tb_rhi_result tb_d3d11_sampler_create(void *state, const tb_rhi_sampler_desc *de
 
 void tb_d3d11_sampler_destroy(void *state, void *object)
 {
-    tb_d3d11_device *const device = state;
-    ID3D11SamplerState *const sampler = object;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    ID3D11SamplerState *const sampler = (ID3D11SamplerState *)object;
 
     tb_mutex_lock(&device->context_lock);
     for (uint32_t index = 0; index < device->sampler_count; index++)
@@ -634,11 +634,11 @@ void tb_d3d11_sampler_destroy(void *state, void *object)
 tb_rhi_result tb_d3d11_shader_create(void *state, const tb_rhi_shader_desc *desc, void **object,
                                      tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
     tb_d3d11_shader *shader = NULL;
     HRESULT result = S_OK;
 
-    shader = tb_calloc(1, sizeof(*shader));
+    shader = (tb_d3d11_shader *)tb_calloc(1, sizeof(*shader));
     shader->stage = desc->stage;
     shader->bytes = tb_malloc(desc->size);
     memcpy(shader->bytes, desc->code, desc->size);
@@ -692,7 +692,7 @@ tb_rhi_result tb_d3d11_shader_create(void *state, const tb_rhi_shader_desc *desc
 
 void tb_d3d11_shader_destroy(void *state, void *object)
 {
-    tb_d3d11_shader *const shader = object;
+    tb_d3d11_shader *const shader = (tb_d3d11_shader *)object;
 
     (void)state;
     (void)ID3D11DeviceChild_Release(shader->object);
@@ -729,7 +729,7 @@ static HRESULT tb_d3d11_states(tb_d3d11_device *device, const tb_rhi_graphics_pi
                                tb_d3d11_pipeline *made)
 {
     D3D11_BLEND_DESC blend = {0};
-    D3D11_RASTERIZER_DESC rasterizer = {0};
+    D3D11_RASTERIZER_DESC rasterizer = TB_ZERO;
     D3D11_DEPTH_STENCIL_DESC depth = {0};
     HRESULT result = S_OK;
 
@@ -780,12 +780,12 @@ tb_rhi_result tb_d3d11_graphics_pipeline_create(void *state,
                                                 const tb_rhi_graphics_pipeline_ref *pipeline,
                                                 void **object, tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
     const tb_rhi_graphics_pipeline_desc *const desc = pipeline->desc;
-    const tb_d3d11_shader *const vertex = pipeline->vertex;
-    const tb_d3d11_shader *const pixel = pipeline->pixel;
+    const tb_d3d11_shader *const vertex = (const tb_d3d11_shader *)pipeline->vertex;
+    const tb_d3d11_shader *const pixel = (const tb_d3d11_shader *)pipeline->pixel;
     D3D11_INPUT_ELEMENT_DESC elements[TB_RHI_VERTEX_ATTRIBUTES] = {0};
-    tb_d3d11_pipeline *const made = tb_calloc(1, sizeof(*made));
+    tb_d3d11_pipeline *const made = (tb_d3d11_pipeline *)tb_calloc(1, sizeof(*made));
     HRESULT result = S_OK;
 
     for (uint32_t index = 0; index < desc->attribute_count; index++)
@@ -838,8 +838,8 @@ tb_rhi_result tb_d3d11_compute_pipeline_create(void *state,
                                                void *shader, const tb_rhi_shader_desc *shader_desc,
                                                void **object, tb_rhi_error *error)
 {
-    const tb_d3d11_shader *const compute = shader;
-    tb_d3d11_pipeline *const made = tb_calloc(1, sizeof(*made));
+    const tb_d3d11_shader *const compute = (const tb_d3d11_shader *)shader;
+    tb_d3d11_pipeline *const made = (tb_d3d11_pipeline *)tb_calloc(1, sizeof(*made));
 
     (void)state;
     (void)desc;
@@ -856,7 +856,7 @@ tb_rhi_result tb_d3d11_compute_pipeline_create(void *state,
 
 void tb_d3d11_pipeline_destroy(void *state, void *object)
 {
-    tb_d3d11_pipeline *const pipeline = object;
+    tb_d3d11_pipeline *const pipeline = (tb_d3d11_pipeline *)object;
 
     (void)state;
     if (pipeline->vertex != NULL)

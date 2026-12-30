@@ -75,6 +75,8 @@ def run_lrama(ruby, lrama):
 # warnings flag, with what replaces it. Each must be found exactly once, so a
 # new lrama that writes something else fails here instead of passing it on.
 SKELETON_REWRITES = [
+    # A null pointer that C++ takes for one of any type, as C does.
+    ('#   define YY_NULLPTR ((void*)0)\n', '#   define YY_NULLPTR NULL\n'),
     # The error-message builder takes the grammar's parse parameter, which it
     # never uses; its signature is the skeleton's.
     ('''yysyntax_error (YYPTRDIFF_T *yymsg_alloc, char **yymsg,

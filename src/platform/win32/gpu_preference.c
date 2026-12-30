@@ -9,10 +9,19 @@
  * they carry no tb_ prefix. Unreal exports the same pair from its launcher. */
 #include <stdint.h>
 
-/** NVIDIA Optimus: 1 runs the process's graphics on the discrete GPU. */
-__declspec(dllexport) extern const uint32_t NvOptimusEnablement;
-__declspec(dllexport) const uint32_t NvOptimusEnablement = 1;
+#if defined(__cplusplus)
+extern "C"
+{
+#endif
 
-/** AMD PowerXpress: 1 asks for the high-performance GPU. */
-__declspec(dllexport) extern const uint32_t AmdPowerXpressRequestHighPerformance;
-__declspec(dllexport) const uint32_t AmdPowerXpressRequestHighPerformance = 1;
+    /** NVIDIA Optimus: 1 runs the process's graphics on the discrete GPU. */
+    __declspec(dllexport) extern const uint32_t NvOptimusEnablement;
+    __declspec(dllexport) const uint32_t NvOptimusEnablement = 1;
+
+    /** AMD PowerXpress: 1 asks for the high-performance GPU. */
+    __declspec(dllexport) extern const uint32_t AmdPowerXpressRequestHighPerformance;
+    __declspec(dllexport) const uint32_t AmdPowerXpressRequestHighPerformance = 1;
+
+#if defined(__cplusplus)
+}
+#endif

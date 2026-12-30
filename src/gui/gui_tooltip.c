@@ -26,7 +26,7 @@ static const tb_widget_style_desc tb_gui_tooltip_style = {.name = "Tooltip"};
 
 static tb_gui_text_block tb_gui_tooltip_block(tb_widget widget, const tb_gui_tooltip *tooltip)
 {
-    const float em = tb_gui_widget_font(widget, (tb_font_spec){0}).size;
+    const float em = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size;
 
     return (tb_gui_text_block){.text = tb_gui_string_text(&tooltip->text),
                                .wrap_length = em * TB_GUI_TOOLTIP_WRAP_EMS,
@@ -54,7 +54,7 @@ static float tb_gui_tooltip_heading(tb_widget widget, const tb_gui_tooltip *tool
 
 static tb_vec2 tb_gui_tooltip_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_text_block block = tb_gui_tooltip_block(widget, data);
+    const tb_gui_text_block block = tb_gui_tooltip_block(widget, (const tb_gui_tooltip *)data);
     const tb_vec2 text = tb_gui_measure_block(widget, &block);
 
     /* Over a card, its text's height is part of its insets. */
@@ -67,13 +67,14 @@ static tb_gui_edges tb_gui_tooltip_insets(tb_widget widget, const void *data)
     const float border = style->border_width;
 
     return (tb_gui_edges){style->padding.left + border,
-                          style->padding.top + border + tb_gui_tooltip_heading(widget, data),
+                          style->padding.top + border +
+                              tb_gui_tooltip_heading(widget, (const tb_gui_tooltip *)data),
                           style->padding.right + border, style->padding.bottom + border};
 }
 
 static void tb_gui_tooltip_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_text_block block = tb_gui_tooltip_block(widget, data);
+    const tb_gui_text_block block = tb_gui_tooltip_block(widget, (const tb_gui_tooltip *)data);
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float border = style->border_width;
@@ -88,7 +89,7 @@ static void tb_gui_tooltip_draw(tb_widget widget, const void *data, tb_gui_paint
 
 static bool tb_gui_tooltip_set_delay(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_tooltip *const tooltip = data;
+    tb_gui_tooltip *const tooltip = (tb_gui_tooltip *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -101,7 +102,7 @@ static bool tb_gui_tooltip_set_delay(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_tooltip_get_delay(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_tooltip *const tooltip = data;
+    const tb_gui_tooltip *const tooltip = (const tb_gui_tooltip *)data;
 
     (void)widget;
     *value = tb_gui_float(tooltip->delay);
@@ -121,12 +122,12 @@ static const tb_gui_property tb_gui_tooltip_properties[] = {
 };
 
 static const tb_widget_class tb_gui_tooltip_kind = {.name = "tooltip",
-                                                    .role = TB_GUI_ROLE_TOOLTIP,
                                                     .data_size = sizeof(tb_gui_tooltip),
                                                     .properties = tb_gui_tooltip_properties,
                                                     .property_count =
                                                         TB_GUI_COUNT_OF(tb_gui_tooltip_properties),
                                                     .mouse_filter = TB_GUI_MOUSE_IGNORE,
+                                                    .role = TB_GUI_ROLE_TOOLTIP,
                                                     .measure = tb_gui_tooltip_measure,
                                                     .insets = tb_gui_tooltip_insets,
                                                     .draw = tb_gui_tooltip_draw,
@@ -162,7 +163,7 @@ static tb_widget tb_gui_tooltip_for(tb_gui *gui, tb_widget hovered)
              child = tb_gui_node_at(gui, child)->next)
         {
             const tb_gui_node *const node = tb_gui_node_at(gui, child);
-            const tb_gui_tooltip *const tooltip = node->data;
+            const tb_gui_tooltip *const tooltip = (const tb_gui_tooltip *)node->data;
             /* One with text, or with a card of widgets in it. */
             if (node->kind == &tb_gui_tooltip_kind && node->visible &&
                 (tooltip->text.length > 0 || node->first_child != TB_GUI_NO_NODE))
@@ -180,7 +181,7 @@ static tb_widget tb_gui_tooltip_for(tb_gui *gui, tb_widget hovered)
 static bool tb_gui_tooltip_blank(tb_gui *gui, tb_widget widget)
 {
     const tb_gui_node *const node = tb_gui_node_at(gui, widget.index);
-    const tb_gui_tooltip *const tooltip = node->data;
+    const tb_gui_tooltip *const tooltip = (const tb_gui_tooltip *)node->data;
 
     if (tooltip->text.length > 0)
     {
@@ -234,7 +235,7 @@ void tb_gui_update_tooltips(tb_gui *gui)
     {
         return;
     }
-    const tb_gui_tooltip *const tooltip = tb_widget_data(found);
+    const tb_gui_tooltip *const tooltip = (const tb_gui_tooltip *)tb_widget_data(found);
     const double delay =
         (double)(tooltip->delay > 0.0f ? tooltip->delay : gui->theme.tooltip_delay);
     if (!tb_widget_alive(gui->tooltip) &&
@@ -271,17 +272,16 @@ void tb_gui_update_tooltips(tb_gui *gui)
     if (focused)
     {
         /* Below the widget itself: there is no mouse to hang it from. */
-        (void)tb_widget_popup(
-            found, &(tb_gui_popup_options){.anchor = tb_gui_node_at(gui, gui->focus.index)->rect,
-                                           .placement = TB_GUI_POPUP_BELOW,
-                                           .passive = true});
+        (void)tb_widget_popup(found,
+                              TB_TEMPORARY(tb_gui_popup_options,
+                                           .anchor = tb_gui_node_at(gui, gui->focus.index)->rect,
+                                           .placement = TB_GUI_POPUP_BELOW, .passive = true));
         return;
     }
     (void)tb_widget_popup(
-        found, &(tb_gui_popup_options){
-                   .anchor = {.x = gui->mouse.x, .y = gui->mouse.y + TB_GUI_TOOLTIP_DROP},
-                   .placement = TB_GUI_POPUP_AT,
-                   .passive = true});
+        found, TB_TEMPORARY(tb_gui_popup_options,
+                            .anchor = {.x = gui->mouse.x, .y = gui->mouse.y + TB_GUI_TOOLTIP_DROP},
+                            .placement = TB_GUI_POPUP_AT, .passive = true));
 }
 
 void tb_gui_register_tooltip(tb_gui *gui)

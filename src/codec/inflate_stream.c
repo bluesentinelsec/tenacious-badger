@@ -79,7 +79,7 @@ static tb_stream_result tb_inflate_stream_next_member(tb_inflate_stream *stream,
 static tb_stream_result tb_inflate_stream_read(void *state, void *bytes, size_t capacity,
                                                size_t *transferred)
 {
-    tb_inflate_stream *const stream = state;
+    tb_inflate_stream *const stream = (tb_inflate_stream *)state;
     for (;;)
     {
         size_t used = 0;
@@ -122,7 +122,7 @@ static tb_stream_result tb_inflate_stream_read(void *state, void *bytes, size_t 
 
 static tb_stream_result tb_inflate_stream_release(void *state)
 {
-    tb_inflate_stream *const stream = state;
+    tb_inflate_stream *const stream = (tb_inflate_stream *)state;
     const tb_allocator allocator = stream->allocator;
     tb_inflater_destroy(stream->inflater);
     TB_ALLOCATOR_DELETE(&allocator, tb_inflate_stream, stream);

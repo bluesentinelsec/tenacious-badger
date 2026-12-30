@@ -127,7 +127,7 @@ const char *tb_audio_output_name(tb_audio_output output)
 static void tb_audio_device_render_mixer(void *context, float *samples, size_t frame_count,
                                          uint32_t channels)
 {
-    const tb_audio *const audio = context;
+    const tb_audio *const audio = (const tb_audio *)context;
 
     tb_mixer_render(audio->mixer, samples, frame_count, channels);
 }
@@ -227,7 +227,7 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
     *audio = NULL;
     if (report != NULL)
     {
-        *report = (tb_audio_report){0};
+        *report = (tb_audio_report)TB_ZERO;
     }
     if (!tb_audio_options_valid(&chosen))
     {
@@ -239,7 +239,7 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
         return TB_AUDIO_INVALID;
     }
     const tb_blocks blocks = tb_blocks_make(chosen.allocator);
-    tb_audio *const opened = tb_blocks_calloc(&blocks, 1, sizeof(*opened));
+    tb_audio *const opened = (tb_audio *)tb_blocks_calloc(&blocks, 1, sizeof(*opened));
     opened->blocks = blocks;
     opened->voice_limit = chosen.voice_limit != 0 ? chosen.voice_limit : TB_AUDIO_DEFAULT_VOICES;
     opened->vfs = chosen.vfs;
@@ -312,8 +312,8 @@ tb_audio_result tb_audio_open(const tb_audio_options *options, tb_audio **audio,
     }
     if (opened->output == TB_AUDIO_OUTPUT_SILENT)
     {
-        opened->scratch = tb_blocks_calloc(&blocks, TB_AUDIO_SILENT_BLOCK * opened->format.channels,
-                                           sizeof(float));
+        opened->scratch = (float *)tb_blocks_calloc(
+            &blocks, TB_AUDIO_SILENT_BLOCK * opened->format.channels, sizeof(float));
     }
     if (!chosen.no_default_decoders)
     {
@@ -503,8 +503,8 @@ tb_audio_result tb_audio_load_sound(tb_audio *audio, const char *path, tb_audio_
     if (audio->sound_count == audio->sound_capacity)
     {
         audio->sound_capacity = audio->sound_capacity != 0 ? audio->sound_capacity * 2 : 16;
-        audio->sounds = tb_blocks_realloc_array(&audio->blocks, audio->sounds,
-                                                audio->sound_capacity, sizeof(*audio->sounds));
+        audio->sounds = (tb_audio_sound *)tb_blocks_realloc_array(
+            &audio->blocks, audio->sounds, audio->sound_capacity, sizeof(*audio->sounds));
     }
     audio->use_counter++;
     audio->sounds[audio->sound_count] =
@@ -722,7 +722,7 @@ static void tb_audio_pass_silently(tb_audio *audio, double seconds)
 
 void tb_audio_update(tb_audio *audio, double seconds)
 {
-    tb_audio_device_event event = {0};
+    tb_audio_device_event event = TB_ZERO;
 
     TB_ASSERT(audio != NULL);
     TB_ASSERT(tb_audio_seconds_valid(seconds));

@@ -172,12 +172,12 @@ static tb_shader_library_result open_owned(uint8_t *bytes, size_t size, tb_shade
         return result;
     }
     const size_t compiler_length = tb_shader_load_u32(bytes + HEADER_COMPILER_LENGTH_OFFSET);
-    tb_shader_library *const opened = tb_calloc(1, sizeof(*opened));
+    tb_shader_library *const opened = (tb_shader_library *)tb_calloc(1, sizeof(*opened));
     opened->bytes = bytes;
     opened->size = size;
     opened->table = bytes + table_offset;
     opened->count = count;
-    opened->compiler = tb_malloc(compiler_length + 1);
+    opened->compiler = (char *)tb_malloc(compiler_length + 1);
     memcpy(opened->compiler, bytes + HEADER_SIZE, compiler_length);
     opened->compiler[compiler_length] = '\0';
     *library = opened;
@@ -187,7 +187,7 @@ static tb_shader_library_result open_owned(uint8_t *bytes, size_t size, tb_shade
 tb_shader_library_result tb_shader_library_open(const void *bytes, size_t size,
                                                 tb_shader_library **library)
 {
-    uint8_t *const copy = tb_aligned_alloc(ALIGNMENT, size);
+    uint8_t *const copy = (uint8_t *)tb_aligned_alloc(ALIGNMENT, size);
     if (size > 0)
     {
         memcpy(copy, bytes, size);
@@ -198,7 +198,7 @@ tb_shader_library_result tb_shader_library_open(const void *bytes, size_t size,
 tb_shader_library_result tb_shader_library_load(struct tb_vfs *vfs, const char *name, size_t length,
                                                 tb_shader_library **library)
 {
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_stream stream = {0};
     *library = NULL;
     const tb_vfs_result queried = tb_vfs_query(vfs, name, length, &info);
@@ -212,7 +212,7 @@ tb_shader_library_result tb_shader_library_load(struct tb_vfs *vfs, const char *
         return TB_SHADER_LIBRARY_READ_FAILED;
     }
     const size_t size = (size_t)info.size;
-    uint8_t *const bytes = tb_aligned_alloc(ALIGNMENT, size);
+    uint8_t *const bytes = (uint8_t *)tb_aligned_alloc(ALIGNMENT, size);
     const tb_stream_result read =
         size == 0 ? TB_STREAM_OK : tb_stream_read_exact(&stream, bytes, size);
     (void)tb_stream_close(&stream);
@@ -309,10 +309,10 @@ static void give_code(const void *code, size_t size, tb_shader_compiled *output)
 /* An output that says why a shader is unavailable, its message in `arena`. */
 static void give_reason(tb_arena *arena, const char *message, tb_shader_compiled *output)
 {
-    tb_shader_diagnostic *const diagnostic =
-        tb_arena_calloc(arena, 1, sizeof(*diagnostic), _Alignof(tb_shader_diagnostic));
+    tb_shader_diagnostic *const diagnostic = (tb_shader_diagnostic *)tb_arena_calloc(
+        arena, 1, sizeof(*diagnostic), TB_ALIGN_OF(tb_shader_diagnostic));
     const size_t length = tb_str_length(message);
-    char *const copy = tb_arena_alloc(arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(arena, length + 1, 1);
     memcpy(copy, message, length + 1);
     diagnostic->severity = TB_SHADER_ERROR;
     diagnostic->path = "";
@@ -326,7 +326,7 @@ tb_shader_result tb_shader_compile_cached(const tb_shader_compile_request *reque
                                           tb_shader_compiled *output, tb_shader_key *key,
                                           tb_shader_origin *origin)
 {
-    const tb_shader_compiled empty = {0};
+    const tb_shader_compiled empty = TB_ZERO;
     const tb_shader_key no_key = {0};
     const void *code = NULL;
     size_t size = 0;
@@ -387,7 +387,7 @@ tb_shader_result tb_shader_compile_cached(const tb_shader_compile_request *reque
 
 tb_shader_library_writer *tb_shader_library_writer_create(void)
 {
-    return tb_calloc(1, sizeof(tb_shader_library_writer));
+    return (tb_shader_library_writer *)tb_calloc(1, sizeof(tb_shader_library_writer));
 }
 
 void tb_shader_library_writer_destroy(tb_shader_library_writer *writer)
@@ -422,12 +422,12 @@ bool tb_shader_library_writer_add(tb_shader_library_writer *writer, const tb_sha
     if (writer->count == writer->capacity)
     {
         writer->capacity = writer->capacity == 0 ? 16 : writer->capacity * 2;
-        writer->entries =
-            tb_realloc_array(writer->entries, writer->capacity, sizeof(writer->entries[0]));
+        writer->entries = (writer_entry *)tb_realloc_array(writer->entries, writer->capacity,
+                                                           sizeof(writer->entries[0]));
     }
     writer_entry *const entry = &writer->entries[writer->count];
     entry->key = *key;
-    entry->code = tb_malloc(size);
+    entry->code = (uint8_t *)tb_malloc(size);
     memcpy(entry->code, code, size);
     entry->size = size;
     writer->count++;
@@ -436,8 +436,8 @@ bool tb_shader_library_writer_add(tb_shader_library_writer *writer, const tb_sha
 
 static int compare_entries(const void *left, const void *right, void *context)
 {
-    const writer_entry *const a = left;
-    const writer_entry *const b = right;
+    const writer_entry *const a = (const writer_entry *)left;
+    const writer_entry *const b = (const writer_entry *)right;
     (void)context;
     return memcmp(a->key.bytes, b->key.bytes, TB_SHADER_KEY_SIZE);
 }
@@ -477,7 +477,7 @@ bool tb_shader_library_writer_finish(tb_shader_library_writer *writer, const cha
     {
         return false;
     }
-    uint8_t *const out = tb_arena_calloc(arena, 1, total, ALIGNMENT);
+    uint8_t *const out = (uint8_t *)tb_arena_calloc(arena, 1, total, ALIGNMENT);
     memcpy(out + HEADER_MAGIC_OFFSET, library_magic, sizeof(library_magic));
     tb_shader_store_u32(out + HEADER_VERSION_OFFSET, LIBRARY_VERSION);
     tb_shader_store_u32(out + HEADER_COUNT_OFFSET, (uint32_t)writer->count);

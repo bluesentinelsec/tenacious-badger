@@ -61,7 +61,7 @@ static char tb_settings_escape(char character)
 
 static char *tb_settings_copy_text(const char *text, size_t length)
 {
-    char *const copy = tb_malloc(length + 1);
+    char *const copy = (char *)tb_malloc(length + 1);
 
     if (length > 0)
     {
@@ -84,7 +84,7 @@ char *tb_settings_unquote(const char *text, size_t length, size_t *unquoted_leng
         *unquoted_length = length;
         return tb_settings_copy_text(text, length);
     }
-    unquoted = tb_malloc(length);
+    unquoted = (char *)tb_malloc(length);
     while (index < length && text[index] != '"')
     {
         char character = text[index];

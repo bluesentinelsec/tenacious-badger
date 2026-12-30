@@ -130,7 +130,7 @@ static tb_system_result tb_linux_read_whole(const char *path, char **text, size_
     {
         return tb_linux_system_result_of(errno);
     }
-    buffer = malloc(capacity);
+    buffer = (char *)malloc(capacity);
     /* coverage-off: memory for a file of a few kilobytes, and a read of /proc that fails */
     if (buffer == NULL)
     {
@@ -162,7 +162,7 @@ static tb_system_result tb_linux_read_whole(const char *path, char **text, size_
         }
         /* coverage-on */
         capacity *= 2;
-        larger = realloc(buffer, capacity);
+        larger = (char *)realloc(buffer, capacity);
         /* coverage-off: as above */
         if (larger == NULL)
         {
@@ -469,7 +469,7 @@ static tb_system_result tb_linux_read_process_ids(uint64_t **ids, size_t *count)
     {
         return tb_linux_system_result_of(errno);
     }
-    list = malloc(capacity * sizeof(*list));
+    list = (uint64_t *)malloc(capacity * sizeof(*list));
     if (list == NULL)
     {
         result = TB_SYSTEM_NO_MEMORY;
@@ -508,7 +508,7 @@ static tb_system_result tb_linux_read_process_ids(uint64_t **ids, size_t *count)
             }
             /* coverage-on */
             capacity *= 2;
-            larger = realloc(list, capacity * sizeof(*list));
+            larger = (uint64_t *)realloc(list, capacity * sizeof(*list));
             /* coverage-off: as above */
             if (larger == NULL)
             {

@@ -126,7 +126,8 @@ static tb_rhi_result replace_device(tb_rhi_device *device, bool recover, tb_rhi_
     }
     tb_array *const changes = TB_ARRAY_CREATE(NULL, replacement);
     tb_array *const copies = TB_ARRAY_CREATE(NULL, tb_rhi_device_copy);
-    for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind < TB_RHI_KIND_COUNT; kind++)
+    for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind < TB_RHI_KIND_COUNT;
+         kind = (tb_rhi_kind)(kind + 1))
     {
         const tb_rhi_table *const slots = &device->tables[kind];
         for (uint32_t i = 0; i < slots->used; i++)
@@ -154,7 +155,8 @@ static tb_rhi_result replace_device(tb_rhi_device *device, bool recover, tb_rhi_
     }
     if (!recover)
     {
-        result = table->device_copy(device->state, fresh, tb_array_data(copies),
+        result = table->device_copy(device->state, fresh,
+                                    (const tb_rhi_device_copy *)tb_array_data(copies),
                                     tb_array_length(copies), error);
         device->lost = result == TB_RHI_DEVICE_LOST;
     }

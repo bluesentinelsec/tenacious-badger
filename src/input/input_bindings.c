@@ -49,7 +49,7 @@ static tb_input_file_result tb_input_bindings_fail(tb_input_bindings_reader *rea
     const size_t offset = tb_json_offset_of(value);
     size_t line_start = 0;
 
-    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .reason = reason, .line = 1};
+    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
     if (member != NULL)
     {
         (void)tb_fmt_buffer(error->path, sizeof(error->path), "%s.%s", reader->path, member);
@@ -291,8 +291,8 @@ static tb_input_file_result tb_input_bindings_read(tb_input_bindings_reader *rea
     {
         return tb_input_bindings_fail(reader, list, "bindings", "an array", NULL);
     }
-    reader->rebinds = tb_blocks_calloc(tb_input_blocks(reader->input), tb_json_count(list) + 1,
-                                       sizeof(*reader->rebinds));
+    reader->rebinds = (tb_input_read_rebind *)tb_blocks_calloc(
+        tb_input_blocks(reader->input), tb_json_count(list) + 1, sizeof(*reader->rebinds));
     for (size_t index = 0; index < tb_json_count(list); index++)
     {
         (void)tb_fmt_buffer(reader->path, sizeof(reader->path), "$.bindings[%zu]", index);
@@ -309,7 +309,7 @@ tb_input_file_result tb_input_load_bindings(tb_input_player *player, const char 
                                             size_t length, const char *name,
                                             tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_bindings_reader reader = {.player = player,
                                        .text = text,
                                        .length = length,
@@ -317,7 +317,7 @@ tb_input_file_result tb_input_load_bindings(tb_input_player *player, const char 
                                        .error = error != NULL ? error : &ignored,
                                        .path = "$"};
     const tb_json_options options = {.max_depth = TB_INPUT_BINDINGS_JSON_DEPTH};
-    tb_json_error json_error = {0};
+    tb_json_error json_error = TB_ZERO;
     const tb_json_value *root = NULL;
     tb_arena *const arena = tb_arena_create(0);
     tb_input_file_result result = TB_INPUT_FILE_OK;
@@ -356,7 +356,7 @@ cleanup:
 tb_input_file_result tb_input_load_bindings_file(tb_input_player *player, tb_vfs *vfs,
                                                  const char *path, tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_file_error *const found = error != NULL ? error : &ignored;
     char *text = NULL;
     size_t length = 0;
@@ -439,7 +439,7 @@ static void tb_input_bindings_write_one(tb_input_bindings_writer *writer, const 
 tb_input_file_result tb_input_save_bindings(const tb_input_player *player, tb_stream *sink,
                                             tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_file_error *const found = error != NULL ? error : &ignored;
     tb_input_bindings_writer writer = {0};
 

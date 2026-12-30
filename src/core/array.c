@@ -58,9 +58,9 @@ static bool tb_array_set_capacity(tb_array *array, size_t capacity)
         return false;
     }
     /* The current size cannot overflow: the storage exists. */
-    data = tb_allocator_try_realloc(&array->allocator, array->data,
-                                    array->capacity * array->element_size, size,
-                                    array->element_alignment);
+    data = (unsigned char *)tb_allocator_try_realloc(&array->allocator, array->data,
+                                                     array->capacity * array->element_size, size,
+                                                     array->element_alignment);
     if (data == NULL)
     {
         return false;

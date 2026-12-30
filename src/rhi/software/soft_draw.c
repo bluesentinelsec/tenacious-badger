@@ -244,7 +244,8 @@ static void reserve_kept(soft_chunk *chunk, uint32_t vertices)
     if (words > chunk->vertex_capacity)
     {
         chunk->vertex_capacity = words + words / 2u;
-        chunk->kept = tb_realloc_array(chunk->kept, chunk->vertex_capacity, sizeof(*chunk->kept));
+        chunk->kept =
+            (uint32_t *)tb_realloc_array(chunk->kept, chunk->vertex_capacity, sizeof(*chunk->kept));
     }
 }
 
@@ -464,8 +465,8 @@ static soft_triangle *next_triangle(soft_chunk *chunk)
     {
         chunk->triangle_capacity =
             chunk->triangle_capacity == 0 ? 256u : chunk->triangle_capacity * 2u;
-        chunk->triangles =
-            tb_realloc_array(chunk->triangles, chunk->triangle_capacity, sizeof(*chunk->triangles));
+        chunk->triangles = (soft_triangle *)tb_realloc_array(
+            chunk->triangles, chunk->triangle_capacity, sizeof(*chunk->triangles));
     }
     return &chunk->triangles[chunk->triangle_count];
 }
@@ -747,8 +748,8 @@ static void bin(const work *w, uint32_t *cursors)
     if (tiles + 1u > chunk->start_capacity)
     {
         chunk->start_capacity = tiles + 1u;
-        chunk->starts =
-            tb_realloc_array(chunk->starts, chunk->start_capacity, sizeof(*chunk->starts));
+        chunk->starts = (uint32_t *)tb_realloc_array(chunk->starts, chunk->start_capacity,
+                                                     sizeof(*chunk->starts));
     }
     memset(cursors, 0, tiles * sizeof(*cursors));
     for (uint32_t index = 0; index < chunk->triangle_count; index++)
@@ -773,8 +774,8 @@ static void bin(const work *w, uint32_t *cursors)
     if (total > chunk->binned_capacity)
     {
         chunk->binned_capacity = total + total / 2u;
-        chunk->binned =
-            tb_realloc_array(chunk->binned, chunk->binned_capacity, sizeof(*chunk->binned));
+        chunk->binned = (uint32_t *)tb_realloc_array(chunk->binned, chunk->binned_capacity,
+                                                     sizeof(*chunk->binned));
     }
     for (uint32_t index = 0; index < chunk->triangle_count; index++)
     {
@@ -818,8 +819,8 @@ void tb_soft_run_chunk(soft_device *device, soft_chunk *chunk)
               .draw = draw,
               .pipeline = pipeline,
               .scratch = scratch,
-              .references = lists,
               .vertices = (wanted *)(void *)(lists + references),
+              .references = lists,
               .corners = (corner *)(void *)(lists + references + (size_t)vertices * 2u),
               .half_x = view->width * 0.5f,
               .half_y = view->height * 0.5f,

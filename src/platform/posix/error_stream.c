@@ -7,7 +7,7 @@
 
 void tb_platform_write_error(const void *bytes, size_t length)
 {
-    const unsigned char *next = bytes;
+    const unsigned char *next = (const unsigned char *)bytes;
 
     TB_ASSERT(bytes != NULL || length == 0);
     while (length > 0)

@@ -16,7 +16,7 @@
 
 tb_sound_result tb_sound_convert_format(tb_sound *sound, tb_sound_format format)
 {
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     size_t size = 0;
 
     TB_ASSERT(sound != NULL);
@@ -84,7 +84,7 @@ static void mix_frame(tb_sound_format format, const unsigned char *source, uint3
 
 tb_sound_result tb_sound_convert_channels(tb_sound *sound, uint32_t channels, uint32_t channel_mask)
 {
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     size_t size = 0;
 
     TB_ASSERT(sound != NULL);
@@ -147,7 +147,7 @@ static void resample_loops(tb_sound *sound, uint32_t from, uint32_t to)
 
 tb_sound_result tb_sound_resample(tb_sound *sound, uint32_t sample_rate)
 {
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     size_t size = 0;
 
     TB_ASSERT(sound != NULL);

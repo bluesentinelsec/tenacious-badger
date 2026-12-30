@@ -51,7 +51,7 @@ static void tb_upscale_axis(float units, uint32_t pixels, float *extent, float *
 
 static void tb_upscale_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_upscale_recording *const recording = pass->context;
+    const tb_upscale_recording *const recording = (const tb_upscale_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_viewport *const viewport = &renderer->viewport;
     const bool nearest = tb_upscale_is_nearest(&renderer->viewport_policy, viewport);
@@ -115,7 +115,7 @@ void tb_renderer_upscale_record_opacity(tb_renderer *renderer, tb_upscale_record
 
 static void tb_copy_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_upscale_recording *const recording = pass->context;
+    const tb_upscale_recording *const recording = (const tb_upscale_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const float width = (float)renderer->width;
     const float height = (float)renderer->height;
@@ -150,7 +150,7 @@ void tb_renderer_copy_record(tb_renderer *renderer, tb_upscale_recording *record
 tb_rhi_result tb_renderer_upscale_pipeline(tb_renderer *renderer, tb_rhi_format format,
                                            tb_rhi_pipeline *pipeline, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "viewport upscale", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "viewport upscale"};
 
     desc.colors[0] = format;
     return tb_renderer_pipeline(renderer, "/Engine/Private/Upscale.hlsl", NULL, &desc, pipeline,
@@ -159,7 +159,7 @@ tb_rhi_result tb_renderer_upscale_pipeline(tb_renderer *renderer, tb_rhi_format 
 
 tb_rhi_result tb_renderer_upscale_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "interface opacity upscale", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "interface opacity upscale"};
 
     if (!renderer->deferred)
     {

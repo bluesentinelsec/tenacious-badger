@@ -230,7 +230,7 @@ static bool tb_vcs_git_list_tags(void *context, const char *url, tb_vcs_tag_visi
     {
         /* Lines before are ended in place, so the next is looked for in bytes. */
         const char *const found =
-            memchr(outcome.output + begin, '\n', outcome.output_length - begin);
+            (const char *)memchr(outcome.output + begin, '\n', outcome.output_length - begin);
         const size_t end = found != NULL ? (size_t)(found - outcome.output) : outcome.output_length;
         char *commit = NULL;
         char *tag = NULL;
@@ -285,7 +285,7 @@ static bool tb_vcs_git_make_store(const char *store, char *message, size_t capac
     const char *const arguments[] = {"init", "--bare", "--quiet", store};
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
     char head[TB_VCS_PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     (void)tb_fmt_buffer(head, sizeof(head), "%s/HEAD", store);
     if (tb_fs_query(tb_path_from_string(head), &info) == TB_FS_OK)
@@ -359,6 +359,7 @@ static bool tb_vcs_git_read_file(void *context, const char *store, const char *c
     char git_directory[TB_VCS_PATH_CAPACITY] = {0};
     char object[TB_VCS_PATH_CAPACITY] = {0};
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+    const char *const list[] = {git_directory, "ls-tree", "--full-tree", commit, "--", path};
 
     (void)context;
     TB_ASSERT(store != NULL && commit != NULL && path != NULL && text != NULL && length != NULL &&
@@ -366,7 +367,6 @@ static bool tb_vcs_git_read_file(void *context, const char *store, const char *c
     *missing = false;
     (void)tb_fmt_buffer(git_directory, sizeof(git_directory), "--git-dir=%s", store);
     /* ls-tree tells a file that is not there from a failure, in any language. */
-    const char *const list[] = {git_directory, "ls-tree", "--full-tree", commit, "--", path};
     if (!tb_vcs_git_run(NULL, list, TB_VCS_COUNT_OF(list), &outcome))
     {
         tb_vcs_git_failed(&outcome, "ls-tree", message, capacity);
@@ -389,7 +389,7 @@ static bool tb_vcs_git_read_file(void *context, const char *store, const char *c
         tb_process_outcome_release(&outcome);
         return false;
     }
-    char *const copy = tb_malloc(outcome.output_length + 1u);
+    char *const copy = (char *)tb_malloc(outcome.output_length + 1u);
     if (outcome.output_length > 0)
     {
         memcpy(copy, outcome.output, outcome.output_length);
@@ -422,7 +422,8 @@ static void tb_vcs_environment_push(tb_vcs_environment *environment, char *entry
             tb_fatal("vcs: an environment of more variables than memory holds");
             /* coverage-on */
         }
-        environment->entries = tb_realloc_array(environment->entries, capacity, sizeof(char *));
+        environment->entries =
+            (char **)tb_realloc_array(environment->entries, capacity, sizeof(char *));
         environment->capacity = capacity;
     }
     environment->entries[environment->count] = entry;
@@ -431,7 +432,7 @@ static void tb_vcs_environment_push(tb_vcs_environment *environment, char *entry
 
 static bool tb_vcs_environment_visit(const char *name, const char *value, void *context)
 {
-    tb_vcs_environment *const environment = context;
+    tb_vcs_environment *const environment = (tb_vcs_environment *)context;
 
     if (!tb_str_equal(name, environment->skip))
     {
@@ -482,6 +483,15 @@ static bool tb_vcs_git_export_tree(void *context, const char *store, const char 
     tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
     tb_file index_file = {0};
     bool exported = false;
+    const char *const checkout[] = {"-c",
+                                    "core.autocrlf=false",
+                                    "-c",
+                                    "core.symlinks=false",
+                                    git_directory,
+                                    work_tree,
+                                    "checkout-index",
+                                    "--all",
+                                    "--force"};
 
     (void)context;
     TB_ASSERT(store != NULL && commit != NULL && directory != NULL && executable != NULL &&
@@ -502,6 +512,7 @@ static bool tb_vcs_git_export_tree(void *context, const char *store, const char 
     (void)tb_environment_visit(tb_vcs_environment_visit, &environment);
     tb_vcs_environment_push(&environment, tb_fmt_string(NULL, "GIT_INDEX_FILE=%s", index_path));
 
+    const char *const list[] = {git_directory, "ls-tree", "-r", "-z", "--full-tree", commit};
     const char *const read_tree[] = {git_directory, "read-tree", commit};
     if (!tb_vcs_git_run_with(NULL, read_tree, TB_VCS_COUNT_OF(read_tree),
                              (const char *const *)environment.entries, environment.count,
@@ -511,15 +522,6 @@ static bool tb_vcs_git_export_tree(void *context, const char *store, const char 
         goto cleanup;
     }
     tb_process_outcome_release(&outcome);
-    const char *const checkout[] = {"-c",
-                                    "core.autocrlf=false",
-                                    "-c",
-                                    "core.symlinks=false",
-                                    git_directory,
-                                    work_tree,
-                                    "checkout-index",
-                                    "--all",
-                                    "--force"};
     if (!tb_vcs_git_run_with(NULL, checkout, TB_VCS_COUNT_OF(checkout),
                              (const char *const *)environment.entries, environment.count,
                              TB_VCS_GIT_FETCH_TIMEOUT, &outcome))
@@ -528,7 +530,6 @@ static bool tb_vcs_git_export_tree(void *context, const char *store, const char 
         goto cleanup;
     }
     tb_process_outcome_release(&outcome);
-    const char *const list[] = {git_directory, "ls-tree", "-r", "-z", "--full-tree", commit};
     if (!tb_vcs_git_run(NULL, list, TB_VCS_COUNT_OF(list), &outcome))
     {
         tb_vcs_git_failed(&outcome, "ls-tree", message, capacity);
@@ -614,7 +615,7 @@ const tb_vcs_backend *tb_vcs_none(void)
 
 tb_vcs_registry *tb_vcs_registry_create(void)
 {
-    tb_vcs_registry *const registry = tb_calloc(1, sizeof(*registry));
+    tb_vcs_registry *const registry = (tb_vcs_registry *)tb_calloc(1, sizeof(*registry));
     tb_vcs_register(registry, tb_vcs_git());
     tb_vcs_register(registry, tb_vcs_none());
     return registry;
@@ -654,7 +655,8 @@ void tb_vcs_register(tb_vcs_registry *registry, const tb_vcs_backend *backend)
             return;
             /* coverage-on */
         }
-        registry->backends = tb_realloc_array(registry->backends, capacity, sizeof(tb_vcs_backend));
+        registry->backends = (tb_vcs_backend *)tb_realloc_array(registry->backends, capacity,
+                                                                sizeof(tb_vcs_backend));
         registry->capacity = capacity;
     }
     registry->backends[registry->count] = *backend;

@@ -123,7 +123,7 @@ static float tb_gui_indicator_gap(tb_widget widget)
 
 static tb_vec2 tb_gui_choice_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_choice *const choice = data;
+    const tb_gui_choice *const choice = (const tb_gui_choice *)data;
     const tb_gui_text_block block = {.text = tb_gui_string_text(&choice->text)};
     const float side = tb_gui_indicator_width(widget);
     const float line = tb_gui_values_measures(widget).line_height;
@@ -162,7 +162,7 @@ static const tb_style *tb_gui_choice_style(tb_widget widget, const tb_gui_choice
 
 static void tb_gui_checkbutton_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_choice *const choice = data;
+    const tb_gui_choice *const choice = (const tb_gui_choice *)data;
     const tb_style *const style = tb_gui_choice_style(widget, choice);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_canvas_rect box = tb_gui_indicator_rect(widget, rect);
@@ -186,7 +186,7 @@ static void tb_gui_checkbutton_draw(tb_widget widget, const void *data, tb_gui_p
  * off and at the right while it is on. */
 static void tb_gui_switch_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_choice *const choice = data;
+    const tb_gui_choice *const choice = (const tb_gui_choice *)data;
     const tb_style *const style = tb_gui_choice_style(widget, choice);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_canvas_rect track = tb_gui_indicator_rect(widget, rect);
@@ -205,7 +205,7 @@ static void tb_gui_switch_draw(tb_widget widget, const void *data, tb_gui_paint 
 
 static void tb_gui_radiobutton_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_choice *const choice = data;
+    const tb_gui_choice *const choice = (const tb_gui_choice *)data;
     const tb_style *const style = tb_gui_choice_style(widget, choice);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_canvas_rect circle = tb_gui_indicator_rect(widget, rect);
@@ -247,7 +247,7 @@ static tb_widget tb_gui_radio_neighbour(tb_widget widget, const tb_gui_choice *c
             passed = true;
             continue;
         }
-        const tb_gui_choice *const other = tb_widget_data(child);
+        const tb_gui_choice *const other = (const tb_gui_choice *)tb_widget_data(child);
         const bool same = tb_widget_class_of(child) == tb_radiobutton_class() &&
                           tb_var_equal(other->variable, choice->variable) &&
                           tb_gui_node_shown_enabled(child.gui, child.index);
@@ -350,12 +350,12 @@ static bool tb_gui_choice_event(tb_widget widget, tb_gui_choice *choice, const t
 
 static bool tb_gui_checkbutton_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    return tb_gui_choice_event(widget, data, event, false);
+    return tb_gui_choice_event(widget, (tb_gui_choice *)data, event, false);
 }
 
 static bool tb_gui_radiobutton_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    return tb_gui_choice_event(widget, data, event, true);
+    return tb_gui_choice_event(widget, (tb_gui_choice *)data, event, true);
 }
 
 /* ---------------------------------------------------------------------------
@@ -364,7 +364,7 @@ static bool tb_gui_radiobutton_event(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_choice_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_choice *const choice = data;
+    const tb_gui_choice *const choice = (const tb_gui_choice *)data;
 
     (void)widget;
     *value = tb_gui_variable(choice->variable);
@@ -373,7 +373,7 @@ static bool tb_gui_choice_get_variable(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_choice_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_choice *const choice = data;
+    tb_gui_choice *const choice = (tb_gui_choice *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -386,21 +386,21 @@ static bool tb_gui_choice_set_variable(tb_widget widget, void *data, const tb_gu
 static bool tb_gui_choice_get_selected(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    *value = tb_gui_bool(tb_gui_choice_selected(data));
+    *value = tb_gui_bool(tb_gui_choice_selected((const tb_gui_choice *)data));
     return true;
 }
 
 static bool tb_gui_checkbutton_set_selected(tb_widget widget, void *data, const tb_gui_value *value)
 {
     (void)widget;
-    tb_gui_choice_set(data, value->boolean, false);
+    tb_gui_choice_set((tb_gui_choice *)data, value->boolean, false);
     return true;
 }
 
 static bool tb_gui_radiobutton_set_selected(tb_widget widget, void *data, const tb_gui_value *value)
 {
     (void)widget;
-    tb_gui_choice_set(data, value->boolean, true);
+    tb_gui_choice_set((tb_gui_choice *)data, value->boolean, true);
     return true;
 }
 
@@ -442,7 +442,7 @@ static const tb_gui_property tb_gui_radiobutton_properties[] = {
 
 static void tb_gui_checkbutton_init(tb_widget widget, void *data)
 {
-    tb_gui_choice *const choice = data;
+    tb_gui_choice *const choice = (tb_gui_choice *)data;
 
     (void)widget;
     tb_gui_string_set(&widget.gui->blocks, &choice->on_value, tb_text_from_cstr("1"));
@@ -451,12 +451,12 @@ static void tb_gui_checkbutton_init(tb_widget widget, void *data)
 
 static const tb_widget_class tb_gui_checkbutton_kind = {
     .name = "checkbutton",
-    .role = TB_GUI_ROLE_CHECK_BOX,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_checkbutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_checkbutton_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_CHECK_BOX,
     .init = tb_gui_checkbutton_init,
     .measure = tb_gui_choice_measure,
     .draw = tb_gui_checkbutton_draw,
@@ -465,12 +465,12 @@ static const tb_widget_class tb_gui_checkbutton_kind = {
 
 static const tb_widget_class tb_gui_radiobutton_kind = {
     .name = "radiobutton",
-    .role = TB_GUI_ROLE_RADIO_BUTTON,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_radiobutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_radiobutton_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_RADIO_BUTTON,
     .measure = tb_gui_choice_measure,
     .draw = tb_gui_radiobutton_draw,
     .event = tb_gui_radiobutton_event,
@@ -480,12 +480,12 @@ static const tb_widget_class tb_gui_radiobutton_kind = {
  * and its events are a check button's. */
 static const tb_widget_class tb_gui_switch_kind = {
     .name = "switch",
-    .role = TB_GUI_ROLE_SWITCH,
     .data_size = sizeof(tb_gui_choice),
     .properties = tb_gui_checkbutton_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_checkbutton_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_SWITCH,
     .init = tb_gui_checkbutton_init,
     .measure = tb_gui_choice_measure,
     .draw = tb_gui_switch_draw,

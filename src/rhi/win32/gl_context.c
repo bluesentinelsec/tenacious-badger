@@ -59,14 +59,14 @@ static bool load_driver(tb_gl_context *ctx, tb_library_error *why)
     tb_library_result loaded = TB_LIBRARY_OK;
     if (capacity)
     {
-        wchar_t *const wide = tb_calloc(capacity, sizeof(*wide));
+        wchar_t *const wide = (wchar_t *)tb_calloc(capacity, sizeof(*wide));
         const DWORD length = GetEnvironmentVariableW(variable, wide, capacity);
         size_t bytes = 0;
         char *path = NULL;
         if (length && length < capacity &&
             tb_utf8_from_utf16((const uint16_t *)wide, length, NULL, 0, &bytes))
         {
-            path = tb_calloc(bytes + 1, 1);
+            path = (char *)tb_calloc(bytes + 1, 1);
             (void)tb_utf8_from_utf16((const uint16_t *)wide, length, path, bytes, &bytes);
         }
         loaded = tb_library_open(path ? path : "", TB_LIBRARY_SEARCH_PATH, &ctx->gl, why);
@@ -178,7 +178,7 @@ static tb_gl_current current(tb_gl_context *ctx)
 tb_rhi_result tb_gl_context_leave(tb_gl_context *ctx, const tb_gl_current *saved,
                                   tb_rhi_error *error)
 {
-    return ctx->make_current(saved->display, saved->context)
+    return ctx->make_current((HDC)saved->display, (HGLRC)saved->context)
                ? TB_RHI_OK
                : tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "WGL: restoring current context (%lu)",
                              GetLastError());
@@ -275,10 +275,10 @@ tb_rhi_result tb_gl_context_open(tb_window *window, bool debug, tb_gl_context **
     POINT origin = {0};
     if (window)
     {
-        tb_window_native native = {0};
+        tb_window_native native = TB_ZERO;
         tb_window_native_of(window, &native);
         if (native.backend != TB_WINDOW_BACKEND_WIN32 || !native.window ||
-            !ClientToScreen(native.window, &origin))
+            !ClientToScreen((HWND)native.window, &origin))
         {
             return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "WGL: no Win32 display for this window");
         }
@@ -360,10 +360,10 @@ tb_rhi_result tb_gl_context_bind(tb_gl_context *ctx, const tb_library_binding *b
 
 tb_rhi_result tb_gl_context_attach(tb_gl_context *ctx, tb_window *window, tb_rhi_error *error)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     if (ctx->drawable.window || native.backend != TB_WINDOW_BACKEND_WIN32 || !native.window ||
-        !open_surface(ctx, native.window, (POINT){0}, &ctx->drawable))
+        !open_surface(ctx, (HWND)native.window, (POINT){0}, &ctx->drawable))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "WGL: cannot attach this game window");
     }

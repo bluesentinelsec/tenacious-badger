@@ -1273,7 +1273,7 @@ tb_deflate_result tb_deflater_run(tb_deflater *deflater, const void *input, size
                                   size_t *input_used, void *output, size_t output_capacity,
                                   size_t *output_written, tb_deflate_flush flush)
 {
-    const unsigned char *const bytes = input;
+    const unsigned char *const bytes = (const unsigned char *)input;
     TB_ASSERT(deflater != NULL);
     TB_ASSERT(input != NULL || input_length == 0);
     TB_ASSERT(output != NULL || output_capacity == 0);
@@ -1295,7 +1295,7 @@ tb_deflate_result tb_deflater_run(tb_deflater *deflater, const void *input, size
     {
         tb_deflate_progress progress = TB_DEFLATE_PROGRESS_NEED_INPUT;
         bool flushing = false;
-        if (!tb_deflate_drain(deflater, output, output_capacity, output_written))
+        if (!tb_deflate_drain(deflater, (unsigned char *)output, output_capacity, output_written))
         {
             return TB_DEFLATE_OK;
         }

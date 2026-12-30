@@ -68,7 +68,7 @@ static float tb_gui_radial_fraction(const tb_gui_radial *radial)
 
 static tb_vec2 tb_gui_radial_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
     const float inside = tb_gui_radial_size(radial) - 2.0f * tb_gui_radial_thickness(radial);
 
     (void)widget;
@@ -78,7 +78,7 @@ static tb_vec2 tb_gui_radial_measure(tb_widget widget, const void *data)
 /* What is in it is placed inside its ring. */
 static tb_gui_edges tb_gui_radial_insets(tb_widget widget, const void *data)
 {
-    const float thick = tb_gui_radial_thickness(data);
+    const float thick = tb_gui_radial_thickness((const tb_gui_radial *)data);
 
     (void)widget;
     return (tb_gui_edges){thick, thick, thick, thick};
@@ -86,7 +86,7 @@ static tb_gui_edges tb_gui_radial_insets(tb_widget widget, const void *data)
 
 static void tb_gui_radial_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float thick = tb_gui_radial_thickness(radial);
@@ -109,7 +109,7 @@ static void tb_gui_radial_draw(tb_widget widget, const void *data, tb_gui_paint 
 
 static bool tb_gui_radial_get_value(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
 
     (void)widget;
     *value = tb_gui_float(tb_var_alive(radial->variable) ? (float)tb_var_get_float(radial->variable)
@@ -119,7 +119,7 @@ static bool tb_gui_radial_get_value(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_radial_set_value(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_radial *const radial = data;
+    tb_gui_radial *const radial = (tb_gui_radial *)data;
 
     (void)widget;
     if (isnan(value->number))
@@ -136,7 +136,7 @@ static bool tb_gui_radial_set_value(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_radial_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
 
     (void)widget;
     *value = tb_gui_variable(radial->variable);
@@ -145,7 +145,7 @@ static bool tb_gui_radial_get_variable(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_radial_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_radial *const radial = data;
+    tb_gui_radial *const radial = (tb_gui_radial *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -168,7 +168,7 @@ static bool tb_gui_radial_set_length(float *length, const tb_gui_value *value)
 
 static bool tb_gui_radial_set_maximum(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_radial *const radial = data;
+    tb_gui_radial *const radial = (tb_gui_radial *)data;
 
     (void)widget;
     return tb_gui_radial_set_length(&radial->maximum, value);
@@ -176,7 +176,7 @@ static bool tb_gui_radial_set_maximum(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_radial_get_maximum(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
 
     (void)widget;
     *value = tb_gui_float(radial->maximum);
@@ -185,7 +185,7 @@ static bool tb_gui_radial_get_maximum(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_radial_set_size(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_radial *const radial = data;
+    tb_gui_radial *const radial = (tb_gui_radial *)data;
 
     (void)widget;
     return tb_gui_radial_set_length(&radial->size, value);
@@ -193,7 +193,7 @@ static bool tb_gui_radial_set_size(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_radial_get_size(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
 
     (void)widget;
     *value = tb_gui_float(radial->size);
@@ -202,7 +202,7 @@ static bool tb_gui_radial_get_size(tb_widget widget, const void *data, tb_gui_va
 
 static bool tb_gui_radial_set_thickness(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_radial *const radial = data;
+    tb_gui_radial *const radial = (tb_gui_radial *)data;
 
     (void)widget;
     return tb_gui_radial_set_length(&radial->thickness, value);
@@ -210,7 +210,7 @@ static bool tb_gui_radial_set_thickness(tb_widget widget, void *data, const tb_g
 
 static bool tb_gui_radial_get_thickness(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_radial *const radial = data;
+    const tb_gui_radial *const radial = (const tb_gui_radial *)data;
 
     (void)widget;
     *value = tb_gui_float(radial->thickness);
@@ -244,12 +244,12 @@ static const tb_gui_property tb_gui_radial_properties[] = {
 };
 
 static const tb_widget_class tb_gui_radial_kind = {.name = "radial",
-                                                   .role = TB_GUI_ROLE_PROGRESS,
                                                    .data_size = sizeof(tb_gui_radial),
                                                    .properties = tb_gui_radial_properties,
                                                    .property_count =
                                                        TB_GUI_COUNT_OF(tb_gui_radial_properties),
                                                    .mouse_filter = TB_GUI_MOUSE_IGNORE,
+                                                   .role = TB_GUI_ROLE_PROGRESS,
                                                    .measure = tb_gui_radial_measure,
                                                    .insets = tb_gui_radial_insets,
                                                    .draw = tb_gui_radial_draw,
@@ -264,7 +264,7 @@ tb_widget tb_radial(tb_widget parent, const tb_radial_desc *desc)
 {
     const tb_radial_desc chosen = desc != NULL ? *desc : (tb_radial_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_radial_kind);
-    tb_gui_radial *const radial = tb_widget_data(widget);
+    tb_gui_radial *const radial = (tb_gui_radial *)tb_widget_data(widget);
 
     if (radial == NULL)
     {
@@ -281,8 +281,8 @@ tb_widget tb_radial(tb_widget parent, const tb_radial_desc *desc)
         (void)tb_widget_set(widget, "variable", &variable);
     }
     /* What is in it sits at its middle. */
-    (void)tb_grid_row_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return widget;
 }
 
@@ -312,16 +312,18 @@ static const tb_gui_property tb_gui_toasts_properties[] = {
 };
 
 static const tb_widget_class tb_gui_toasts_kind = {.name = "toasts",
-                                                   .role = TB_GUI_ROLE_GROUP,
                                                    .data_size = sizeof(tb_gui_toasts),
                                                    .properties = tb_gui_toasts_properties,
                                                    .property_count =
                                                        TB_GUI_COUNT_OF(tb_gui_toasts_properties),
-                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE};
+                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE,
+                                                   .role = TB_GUI_ROLE_GROUP};
 
 static tb_gui_toasts *tb_gui_toasts_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_toasts_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_toasts *)(tb_widget_class_of(widget) == &tb_gui_toasts_kind
+                                 ? tb_widget_data(widget)
+                                 : NULL);
 }
 
 const tb_widget_class *tb_toasts_class(void)
@@ -370,16 +372,18 @@ static void tb_gui_toast_draw(tb_widget widget, const void *data, tb_gui_paint *
 }
 
 static const tb_widget_class tb_gui_toast_kind = {.name = "toast",
-                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .data_size = sizeof(tb_gui_toast),
                                                   .mouse_filter = TB_GUI_MOUSE_IGNORE,
+                                                  .role = TB_GUI_ROLE_LABEL,
                                                   .insets = tb_gui_toast_insets,
                                                   .draw = tb_gui_toast_draw,
                                                   .style = &tb_gui_toast_style};
 
 static tb_gui_toast *tb_gui_toast_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_toast_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_toast *)(tb_widget_class_of(widget) == &tb_gui_toast_kind
+                                ? tb_widget_data(widget)
+                                : NULL);
 }
 
 size_t tb_toasts_count(tb_widget widget)
@@ -420,12 +424,10 @@ bool tb_toast_dismiss(tb_widget toast)
     data->leaving = true;
     /* In place of the fade it was waiting for, or the one bringing it in. */
     (void)tb_widget_stop_animations(toast, false);
-    return tb_animation_running(
-        tb_widget_animate(toast, &(tb_animation_desc){.property = "opacity",
-                                                      .to = tb_gui_float(0.0f),
-                                                      .duration = TB_GUI_TOAST_OUT,
-                                                      .ease = TB_GUI_EASE_IN,
-                                                      .done = tb_gui_toast_gone}));
+    return tb_animation_running(tb_widget_animate(
+        toast, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                            .duration = TB_GUI_TOAST_OUT, .ease = TB_GUI_EASE_IN,
+                            .done = tb_gui_toast_gone)));
 }
 
 /* A toast on its way out, sent away before its time. */
@@ -478,25 +480,22 @@ tb_widget tb_toast(tb_widget widget, const char *text)
     }
     const tb_widget toast = tb_widget_create(widget, &tb_gui_toast_kind);
     const tb_widget label =
-        tb_label(toast, &(tb_label_desc){.text = text, .wrap_length = toasts->width});
+        tb_label(toast, TB_TEMPORARY(tb_label_desc, .text = text, .wrap_length = toasts->width));
 
     tb_widget_set_mouse_filter(label, TB_GUI_MOUSE_IGNORE);
-    (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(toast, &(tb_grid_options){
-                             .row = row, .sticky = TB_STICKY_EW, .pady = {0.0f, TB_GUI_TOAST_GAP}});
+    (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
+    (void)tb_grid(toast, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_EW,
+                                      .pady = {0.0f, TB_GUI_TOAST_GAP}));
     /* In from the side as it fades in; out again once it has stayed. */
     (void)tb_widget_set_opacity(toast, 0.0f);
     const tb_animation in = tb_widget_animate(
-        toast, &(tb_animation_desc){
-                   .property = "opacity", .to = tb_gui_float(1.0f), .duration = TB_GUI_TOAST_IN});
+        toast, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(1.0f),
+                            .duration = TB_GUI_TOAST_IN));
     (void)tb_widget_slide_in(toast, (tb_vec2){TB_GUI_TOAST_SLIDE, 0.0f}, TB_GUI_TOAST_IN);
-    (void)tb_widget_animate(toast, &(tb_animation_desc){.property = "opacity",
-                                                        .to = tb_gui_float(0.0f),
-                                                        .duration = TB_GUI_TOAST_OUT,
-                                                        .delay = toasts->seconds,
-                                                        .ease = TB_GUI_EASE_IN,
-                                                        .after = in,
-                                                        .done = tb_gui_toast_gone});
+    (void)tb_widget_animate(
+        toast, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                            .duration = TB_GUI_TOAST_OUT, .delay = toasts->seconds,
+                            .ease = TB_GUI_EASE_IN, .after = in, .done = tb_gui_toast_gone));
     return toast;
 }
 

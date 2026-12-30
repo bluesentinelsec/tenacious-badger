@@ -104,7 +104,7 @@ static tb_sprite_result fail(sprite_reader *reader, const tb_json_value *where, 
 {
     const size_t offset = tb_json_offset_of(where);
     tb_sprite_error *const e = reader->error;
-    *e = (tb_sprite_error){.result = result, .reason = reason, .line = 1, .column = 1};
+    *e = (tb_sprite_error){.result = result, .line = 1, .column = 1, .reason = reason};
     (void)tb_fmt_buffer(e->path, sizeof(e->path), "%s%s%s", reader->path, field != NULL ? "." : "",
                         field != NULL ? field : "");
     for (size_t i = 0; i < offset; i++)
@@ -449,7 +449,7 @@ tb_sprite_result tb_sprite_sheet_load(tb_sprite_sheet *sheet, const char *text, 
 {
     TB_ASSERT(sheet != NULL);
     TB_ASSERT(text != NULL || length == 0);
-    tb_sprite_error ignored = {0};
+    tb_sprite_error ignored = TB_ZERO;
     sprite_reader r = {.sheet = sheet,
                        .text = text,
                        .name = name,
@@ -467,16 +467,16 @@ tb_sprite_result tb_sprite_sheet_load(tb_sprite_sheet *sheet, const char *text, 
     const size_t animations = tb_sprite_sheet_animation_count(sheet);
     r.arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
-    tb_json_error parse = {0};
+    tb_json_error parse = TB_ZERO;
     const tb_json_options options = {.max_depth = 32};
     tb_sprite_result result = TB_SPRITE_OK;
     if (tb_json_parse(text, length, &options, r.arena, &root, &parse) != TB_JSON_OK)
     {
         *r.error = (tb_sprite_error){.result = TB_SPRITE_MALFORMED,
+                                     .path = "$",
                                      .line = parse.line,
                                      .column = parse.column,
-                                     .reason = parse.reason,
-                                     .path = "$"};
+                                     .reason = parse.reason};
         describe(r.error, name);
         result = TB_SPRITE_MALFORMED;
     }
@@ -496,7 +496,7 @@ tb_sprite_result tb_sprite_sheet_load_file(tb_sprite_sheet *sheet, tb_vfs *vfs, 
                                            tb_sprite_error *error)
 {
     TB_ASSERT(sheet != NULL && vfs != NULL && path != NULL);
-    tb_sprite_error ignored = {0};
+    tb_sprite_error ignored = TB_ZERO;
     tb_sprite_error *const e = error != NULL ? error : &ignored;
     tb_stream stream = {0};
     uint64_t length = 0;
@@ -520,7 +520,7 @@ tb_sprite_result tb_sprite_sheet_load_file(tb_sprite_sheet *sheet, tb_vfs *vfs, 
         describe(e, path);
         goto done;
     }
-    text = tb_malloc((size_t)length + 1u);
+    text = (char *)tb_malloc((size_t)length + 1u);
     if (tb_stream_read_exact(&stream, text, (size_t)length) != TB_STREAM_OK)
     {
         *e = (tb_sprite_error){.result = result, .reason = "could not read sprite file"};

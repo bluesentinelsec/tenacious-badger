@@ -45,7 +45,7 @@ static WCHAR *tb_win32_wide(const char *text)
     {
         return NULL;
     }
-    wide = malloc((size_t)needed * sizeof(WCHAR));
+    wide = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     if (wide == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */
@@ -74,9 +74,9 @@ static void tb_win32_put(tb_win32_builder *builder, WCHAR character)
     if (builder->length + 1 >= builder->capacity)
     {
         const size_t capacity = builder->capacity == 0 ? 256u : builder->capacity * 2u;
-        WCHAR *const grown = capacity <= TB_WIN32_BUILDER_LIMIT
-                                 ? realloc(builder->text, capacity * sizeof(WCHAR))
-                                 : NULL;
+        WCHAR *const grown = (WCHAR *)(capacity <= TB_WIN32_BUILDER_LIMIT
+                                           ? realloc(builder->text, capacity * sizeof(WCHAR))
+                                           : NULL);
         if (grown == NULL)
         {
             /* Longer than any command line or environment the engine
@@ -197,7 +197,7 @@ size_t tb_process_current_directory(char *buffer, size_t capacity)
         return 0;
         /* coverage-on */
     }
-    wide = malloc((size_t)needed * sizeof(WCHAR));
+    wide = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     if (wide == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */
@@ -376,7 +376,7 @@ static WCHAR *tb_win32_find_program(const WCHAR *name)
     {
         return NULL;
     }
-    path = malloc((size_t)needed * sizeof(WCHAR));
+    path = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     if (path == NULL || GetEnvironmentVariableW(L"PATH", path, needed) >= needed)
     {
         /* coverage-off: out of memory, or PATH changed between the calls */
@@ -441,7 +441,7 @@ static void tb_win32_sort_names(WCHAR **entries, size_t count)
  * regard to case, as CreateProcessW asks; from malloc, NULL on failure. */
 static WCHAR *tb_win32_environment(const char *const *entries, size_t count)
 {
-    WCHAR **wide = calloc(count > 0 ? count : 1u, sizeof(*wide));
+    WCHAR **wide = (WCHAR **)calloc(count > 0 ? count : 1u, sizeof(*wide));
     tb_win32_builder builder = {0};
     bool converted = wide != NULL;
 
@@ -573,7 +573,7 @@ static void tb_win32_close(HANDLE *handle)
 
 static DWORD WINAPI tb_win32_read_capture(LPVOID parameter)
 {
-    tb_win32_capture *const capture = parameter;
+    tb_win32_capture *const capture = (tb_win32_capture *)parameter;
     char chunk[TB_WIN32_READ_CHUNK];
 
     for (;;)
@@ -591,7 +591,7 @@ static DWORD WINAPI tb_win32_read_capture(LPVOID parameter)
             {
                 capacity *= 2u;
             }
-            char *const grown = realloc(capture->bytes, capacity);
+            char *const grown = (char *)realloc(capture->bytes, capacity);
             if (grown == NULL)
             {
                 /* coverage-off: allocation fails only when the system is out of memory */
@@ -622,7 +622,7 @@ static tb_process_status tb_win32_start(const WCHAR *program, WCHAR *command_lin
     tb_process_status status = TB_PROCESS_START_FAILED;
 
     (void)InitializeProcThreadAttributeList(NULL, 1, 0, &size);
-    list = malloc(size);
+    list = (LPPROC_THREAD_ATTRIBUTE_LIST)malloc(size);
     if (list == NULL || !InitializeProcThreadAttributeList(list, 1, 0, &size))
     {
         /* coverage-off: only a system out of memory fails here */
@@ -722,7 +722,7 @@ static bool tb_win32_finish_readers(tb_win32_streams *streams, tb_process_outcom
         complete = complete && !capture->failed;
         if (capture->bytes == NULL)
         {
-            capture->bytes = malloc(1);
+            capture->bytes = (char *)malloc(1);
             if (capture->bytes == NULL)
             {
                 /* coverage-off: allocation fails only when the system is out of memory */
@@ -792,8 +792,8 @@ static tb_process_status tb_win32_convert(const tb_process_command *command,
     {
         return TB_PROCESS_NOT_FOUND;
     }
-    converted->arguments =
-        calloc(command->argument_count > 0 ? command->argument_count : 1u, sizeof(WCHAR *));
+    converted->arguments = (WCHAR **)calloc(
+        command->argument_count > 0 ? command->argument_count : 1u, sizeof(WCHAR *));
     if (converted->arguments == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */

@@ -152,7 +152,7 @@ float tb_gui_bar_width(tb_widget widget)
 
 /* A scroll bar's style: its bar's elements. */
 static const tb_style_element tb_gui_scrollbar_elements[TB_GUI_BAR_ELEMENTS] = {
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(0)};
 
 static const tb_widget_style_desc tb_gui_scrollbar_style = {.name = "Scrollbar",
                                                             .states = TB_WIDGET_DISABLED,
@@ -178,7 +178,7 @@ typedef struct tb_gui_scrollbar
 
 static void tb_gui_scrollbar_init(tb_widget widget, void *data)
 {
-    tb_gui_scrollbar *const scrollbar = data;
+    tb_gui_scrollbar *const scrollbar = (tb_gui_scrollbar *)data;
 
     (void)widget;
     scrollbar->last = 1.0f;
@@ -196,7 +196,7 @@ static tb_gui_bar tb_gui_scrollbar_bar(tb_widget widget, const tb_gui_scrollbar 
 
 static tb_vec2 tb_gui_scrollbar_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_scrollbar *const scrollbar = data;
+    const tb_gui_scrollbar *const scrollbar = (const tb_gui_scrollbar *)data;
     const float width = tb_gui_bar_width(widget);
 
     if (scrollbar->orient == TB_GUI_ORIENT_VERTICAL)
@@ -208,7 +208,7 @@ static tb_vec2 tb_gui_scrollbar_measure(tb_widget widget, const void *data)
 
 static void tb_gui_scrollbar_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_scrollbar *const scrollbar = data;
+    const tb_gui_scrollbar *const scrollbar = (const tb_gui_scrollbar *)data;
     const tb_gui_bar bar = tb_gui_scrollbar_bar(widget, scrollbar);
 
     tb_gui_bar_draw(paint, &bar, scrollbar->hot || scrollbar->dragging, tb_style_of(widget));
@@ -231,7 +231,7 @@ static void tb_gui_scrollbar_move(tb_widget widget, tb_gui_scrollbar *scrollbar,
 
 static bool tb_gui_scrollbar_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_scrollbar *const scrollbar = data;
+    tb_gui_scrollbar *const scrollbar = (tb_gui_scrollbar *)data;
     const tb_gui_bar bar = tb_gui_scrollbar_bar(widget, scrollbar);
 
     switch (event->kind)
@@ -314,7 +314,7 @@ static bool tb_gui_scrollbar_set_fraction(float *slot, const tb_gui_value *value
 
 static bool tb_gui_scrollbar_set_first(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scrollbar *const scrollbar = data;
+    tb_gui_scrollbar *const scrollbar = (tb_gui_scrollbar *)data;
 
     (void)widget;
     return tb_gui_scrollbar_set_fraction(&scrollbar->first, value);
@@ -322,7 +322,7 @@ static bool tb_gui_scrollbar_set_first(tb_widget widget, void *data, const tb_gu
 
 static bool tb_gui_scrollbar_get_first(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scrollbar *const scrollbar = data;
+    const tb_gui_scrollbar *const scrollbar = (const tb_gui_scrollbar *)data;
 
     (void)widget;
     *value = tb_gui_float(scrollbar->first);
@@ -331,7 +331,7 @@ static bool tb_gui_scrollbar_get_first(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_scrollbar_set_last(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scrollbar *const scrollbar = data;
+    tb_gui_scrollbar *const scrollbar = (tb_gui_scrollbar *)data;
 
     (void)widget;
     return tb_gui_scrollbar_set_fraction(&scrollbar->last, value);
@@ -339,7 +339,7 @@ static bool tb_gui_scrollbar_set_last(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_scrollbar_get_last(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scrollbar *const scrollbar = data;
+    const tb_gui_scrollbar *const scrollbar = (const tb_gui_scrollbar *)data;
 
     (void)widget;
     *value = tb_gui_float(scrollbar->last);
@@ -366,11 +366,11 @@ static const tb_gui_property tb_gui_scrollbar_properties[] = {
 
 static const tb_widget_class tb_gui_scrollbar_kind = {
     .name = "scrollbar",
-    .role = TB_GUI_ROLE_SCROLL_BAR,
     .data_size = sizeof(tb_gui_scrollbar),
     .properties = tb_gui_scrollbar_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_scrollbar_properties),
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_SCROLL_BAR,
     .init = tb_gui_scrollbar_init,
     .measure = tb_gui_scrollbar_measure,
     .draw = tb_gui_scrollbar_draw,
@@ -384,7 +384,7 @@ const tb_widget_class *tb_scrollbar_class(void)
 
 tb_widget tb_scrollbar(tb_widget parent, const tb_scrollbar_desc *desc)
 {
-    const tb_scrollbar_desc chosen = desc != NULL ? *desc : (tb_scrollbar_desc){0};
+    const tb_scrollbar_desc chosen = desc != NULL ? *desc : (tb_scrollbar_desc)TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_scrollbar_kind);
     const tb_gui_value orient = tb_gui_enum((int32_t)chosen.orient);
     const tb_gui_value command = tb_gui_command_of(chosen.command, chosen.user);
@@ -397,7 +397,9 @@ tb_widget tb_scrollbar(tb_widget parent, const tb_scrollbar_desc *desc)
 bool tb_scrollbar_set(tb_widget scrollbar, float first, float last)
 {
     tb_gui_scrollbar *const data =
-        tb_widget_class_of(scrollbar) == &tb_gui_scrollbar_kind ? tb_widget_data(scrollbar) : NULL;
+        (tb_gui_scrollbar *)(tb_widget_class_of(scrollbar) == &tb_gui_scrollbar_kind
+                                 ? tb_widget_data(scrollbar)
+                                 : NULL);
 
     if (data == NULL || !(first >= 0.0f) || !(last <= 1.0f) || !(first <= last))
     {
@@ -411,7 +413,9 @@ bool tb_scrollbar_set(tb_widget scrollbar, float first, float last)
 bool tb_scrollbar_get(tb_widget scrollbar, float *first, float *last)
 {
     const tb_gui_scrollbar *const data =
-        tb_widget_class_of(scrollbar) == &tb_gui_scrollbar_kind ? tb_widget_data(scrollbar) : NULL;
+        (const tb_gui_scrollbar *)(tb_widget_class_of(scrollbar) == &tb_gui_scrollbar_kind
+                                       ? tb_widget_data(scrollbar)
+                                       : NULL);
 
     TB_ASSERT(first != NULL);
     TB_ASSERT(last != NULL);

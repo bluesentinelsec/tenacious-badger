@@ -136,7 +136,7 @@ char *tb_shader_path_resolve(const char *including, const char *include, size_t 
     {
         total += 1 + stack.length[index];
     }
-    char *const path = tb_arena_alloc(arena, total + 1, 1);
+    char *const path = (char *)tb_arena_alloc(arena, total + 1, 1);
     size_t written = 0;
     for (size_t index = 0; index < stack.count; index++)
     {

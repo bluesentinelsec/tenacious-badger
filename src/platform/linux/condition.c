@@ -17,7 +17,7 @@
 #define TB_LINUX_WAIT_SECONDS_MAX UINT64_C(1000000000)
 
 /* coverage-off: runs only when a system call below fails, which no test can arrange */
-static _Noreturn void tb_linux_condition_fail(const char *diagnostic)
+static TB_NORETURN void tb_linux_condition_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }

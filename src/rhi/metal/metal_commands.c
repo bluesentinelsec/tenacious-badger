@@ -45,8 +45,8 @@ typedef struct metal_list
 
 void *tb_metal_list_begin(void *state)
 {
-    tb_metal_device *const d = state;
-    metal_list *const list = tb_calloc(1, sizeof(*list));
+    tb_metal_device *const d = (tb_metal_device *)state;
+    metal_list *const list = (metal_list *)tb_calloc(1, sizeof(*list));
     list->device = d;
     void *const pool = d->pool_push();
     list->commands = tb_metal_get(d, tb_metal_get(d, d->queue, "commandBuffer"), "retain");
@@ -61,29 +61,29 @@ void *tb_metal_list_commands(void *list)
 }
 tb_metal_device *tb_metal_list_device(void *object, tb_metal_timing **timing)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     *timing = list->timing;
     return list->device;
 }
 void tb_metal_list_discard(void *state, void *object)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     if (list->render != NULL)
     {
         tb_metal_cmd_end_pass(list);
     }
-    tb_metal_timing_discard(state, list->timing);
+    tb_metal_timing_discard((tb_metal_device *)state, list->timing);
     tb_metal_release(state, list->commands);
     tb_free(list);
 }
 
 tb_rhi_result tb_metal_submit(void *state, void *const *lists, size_t count, uint64_t submission)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     void *const pool = d->pool_push();
     for (size_t index = 0; index < count; index++)
     {
-        metal_list *const list = lists[index];
+        metal_list *const list = (metal_list *)lists[index];
         tb_metal_queue_commit(d, list->commands, list->timing, index + 1 == count ? submission : 0);
         list->timing = NULL;
         tb_metal_list_discard(d, list);
@@ -105,7 +105,7 @@ void tb_metal_cmd_barriers(void *list, const tb_rhi_barrier_ref *barriers, size_
 }
 void tb_metal_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
     void *const desc =
@@ -149,7 +149,7 @@ void tb_metal_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
 
 void tb_metal_cmd_end_pass(void *object)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_call(list->device, list->render, "endEncoding");
     tb_metal_release(list->device, list->render);
     list->render = NULL;
@@ -157,7 +157,7 @@ void tb_metal_cmd_end_pass(void *object)
 void tb_metal_cmd_viewport(void *object, float x, float y, float width, float height,
                            float near_depth, float far_depth)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     const metal_viewport viewport = {(double)x,      (double)y,          (double)width,
                                      (double)height, (double)near_depth, (double)far_depth};
@@ -169,7 +169,7 @@ static unsigned long clamp_edge(int64_t edge, uint32_t limit)
 }
 void tb_metal_cmd_scissor(void *object, tb_rhi_rect rect)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     const unsigned long x = clamp_edge(rect.x, list->width);
     const unsigned long y = clamp_edge(rect.y, list->height);
@@ -179,25 +179,25 @@ void tb_metal_cmd_scissor(void *object, tb_rhi_rect rect)
 }
 void tb_metal_cmd_pipeline(void *object, void *pipeline, bool compute)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     (void)compute;
-    list->pipeline = pipeline;
+    list->pipeline = (tb_metal_pipeline *)pipeline;
 }
 void tb_metal_cmd_push_constants(void *object, const void *data, size_t size)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     memcpy(list->constants, data, size);
 }
 void tb_metal_cmd_constant_buffer(void *object, uint32_t slot, void *buffer, uint64_t offset)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     list->buffers[slot] = buffer;
     list->offsets[slot] = offset;
 }
 void tb_metal_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint64_t size,
                                tb_rhi_format format)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     (void)size;
     list->indices = buffer;
     list->index_offset = offset;
@@ -206,7 +206,7 @@ void tb_metal_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint
 void tb_metal_cmd_vertex_buffer(void *object, uint32_t slot, void *buffer, uint64_t offset,
                                 uint64_t size, uint32_t stride)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     (void)size;
     (void)stride;
     list->vertices[slot] = buffer;
@@ -227,7 +227,7 @@ static uint32_t uniform_index(metal_list *list, const tb_msl_slot *slot)
         {
             return TB_RHI_NO_INDEX;
         }
-        bytes = tb_metal_get(d, buffer, "contents");
+        bytes = (const uint8_t *)tb_metal_get(d, buffer, "contents");
         if (bytes == NULL)
         {
             return TB_RHI_NO_INDEX;
@@ -373,7 +373,7 @@ static void prepare_draw(metal_list *list)
 }
 void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
     void *const encoder =
@@ -392,7 +392,7 @@ void tb_metal_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
 void tb_metal_cmd_draw_indexed(void *object, uint32_t indices, uint32_t instances, uint32_t first,
                                int32_t vertex, uint32_t instance)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     prepare_draw(list);
     const unsigned long offset =
@@ -408,7 +408,7 @@ void tb_metal_cmd_draw_indexed(void *object, uint32_t indices, uint32_t instance
 void tb_metal_cmd_draw(void *object, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
                        uint32_t first_instance)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     prepare_draw(list);
     TB_METAL_METHOD(d, void, unsigned long, unsigned long, unsigned long, unsigned long,
@@ -421,7 +421,7 @@ void tb_metal_cmd_draw(void *object, uint32_t vertices, uint32_t instances, uint
 void tb_metal_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, void *source,
                               uint64_t source_offset, uint64_t size)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
     void *const encoder =
@@ -435,7 +435,7 @@ void tb_metal_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, vo
 
 static void texture_copy(void *object, const tb_rhi_texture_copy_ref *copy, bool upload)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
     void *const encoder =
@@ -476,12 +476,12 @@ void tb_metal_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_r
 }
 void tb_metal_cmd_timestamp(void *object, void *dest, uint64_t dest_offset)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_timing_stamp(list->device, list->timing, dest, dest_offset);
 }
 void tb_metal_cmd_begin_marker(void *object, const char *name)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_device *const d = list->device;
     void *const pool = d->pool_push();
     void *const string = TB_METAL_METHOD(d, void *, const char *)(
@@ -491,6 +491,6 @@ void tb_metal_cmd_begin_marker(void *object, const char *name)
 }
 void tb_metal_cmd_end_marker(void *object)
 {
-    metal_list *const list = object;
+    metal_list *const list = (metal_list *)object;
     tb_metal_call(list->device, list->commands, "popDebugGroup");
 }

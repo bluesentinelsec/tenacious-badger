@@ -430,8 +430,8 @@ static void tb_font_accumulate_aliased(float *band, size_t stride, const tb_font
 static int tb_font_compare_tops(const void *left, const void *right, void *context)
 {
     (void)context;
-    const tb_font_edge *a = left;
-    const tb_font_edge *b = right;
+    const tb_font_edge *a = (const tb_font_edge *)left;
+    const tb_font_edge *b = (const tb_font_edge *)right;
     if (a->y0 < b->y0)
     {
         return -1;
@@ -521,8 +521,8 @@ static tb_font_result tb_font_raster_pass(const tb_font_outline *outline,
     const tb_arena_mark mark = tb_arena_get_mark(scratch);
     tb_font_edges edges = {0};
     edges.capacity = lines * TB_FONT_PIECES_PER_LINE;
-    edges.edges =
-        tb_arena_alloc(scratch, edges.capacity * sizeof(tb_font_edge), _Alignof(tb_font_edge));
+    edges.edges = (tb_font_edge *)tb_arena_alloc(scratch, edges.capacity * sizeof(tb_font_edge),
+                                                 TB_ALIGN_OF(tb_font_edge));
     edges.width = (float)target->width;
     tb_font_store_outline(&edges, outline, placement);
     if (mode == TB_FONT_RASTER_SMOOTH && !*overlap && tb_font_any_edges_cross(&edges))
@@ -531,8 +531,8 @@ static tb_font_result tb_font_raster_pass(const tb_font_outline *outline,
     }
 
     const size_t stride = (size_t)target->width + 2;
-    float *band =
-        tb_arena_alloc(scratch, stride * TB_FONT_BAND_ROWS * sizeof(float), _Alignof(float));
+    float *band = (float *)tb_arena_alloc(scratch, stride * TB_FONT_BAND_ROWS * sizeof(float),
+                                          TB_ALIGN_OF(float));
     for (uint32_t band_top = 0; band_top < target->height; band_top += TB_FONT_BAND_ROWS)
     {
         const uint32_t rows = target->height - band_top < TB_FONT_BAND_ROWS
@@ -582,8 +582,8 @@ static void tb_font_oversample(const tb_font_outline *outline,
     const uint32_t factor = TB_FONT_OVERSAMPLE;
     const tb_arena_mark mark = tb_arena_get_mark(scratch);
     const uint32_t fine_width = target->width * factor;
-    uint8_t *fine =
-        tb_arena_alloc(scratch, (size_t)fine_width * factor * TB_FONT_OVERSAMPLED_ROWS, 1);
+    uint8_t *fine = (uint8_t *)tb_arena_alloc(
+        scratch, (size_t)fine_width * factor * TB_FONT_OVERSAMPLED_ROWS, 1);
     for (uint32_t top = 0; top < target->height; top += TB_FONT_OVERSAMPLED_ROWS)
     {
         const uint32_t rows = target->height - top < TB_FONT_OVERSAMPLED_ROWS
@@ -762,7 +762,7 @@ static tb_font_result tb_font_draw_outline(const tb_font *font, const tb_font_ou
         return TB_FONT_OK;
     }
     const size_t size = (size_t)image->width * image->height;
-    image->pixels = tb_arena_alloc(arena, size, 1);
+    image->pixels = (uint8_t *)tb_arena_alloc(arena, size, 1);
     const tb_font_raster_placement placement = {
         tb_font_scale(font, options->pixels_per_em),
         tb_font_raster_subpixel(options->subpixel_x) - (float)image->left, (float)image->top};

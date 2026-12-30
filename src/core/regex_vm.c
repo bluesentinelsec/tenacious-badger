@@ -588,23 +588,23 @@ static bool tb_regex_vm_search(tb_regex_matcher *matcher, tb_text input, size_t 
 static void tb_regex_threads_make(const tb_allocator *allocator, tb_regex_threads *threads,
                                   size_t program_length)
 {
-    threads->dense =
-        tb_allocator_calloc(allocator, program_length, sizeof(uint32_t), _Alignof(uint32_t));
-    threads->sparse =
-        tb_allocator_calloc(allocator, program_length, sizeof(uint32_t), _Alignof(uint32_t));
+    threads->dense = (uint32_t *)tb_allocator_calloc(allocator, program_length, sizeof(uint32_t),
+                                                     TB_ALIGN_OF(uint32_t));
+    threads->sparse = (uint32_t *)tb_allocator_calloc(allocator, program_length, sizeof(uint32_t),
+                                                      TB_ALIGN_OF(uint32_t));
 }
 
 static void tb_regex_threads_release(const tb_allocator *allocator, tb_regex_threads *threads,
                                      size_t program_length, size_t slot_capacity)
 {
     tb_allocator_free(allocator, threads->dense, program_length * sizeof(uint32_t),
-                      _Alignof(uint32_t));
+                      TB_ALIGN_OF(uint32_t));
     tb_allocator_free(allocator, threads->sparse, program_length * sizeof(uint32_t),
-                      _Alignof(uint32_t));
+                      TB_ALIGN_OF(uint32_t));
     if (threads->slots != NULL)
     {
         tb_allocator_free(allocator, threads->slots,
-                          program_length * slot_capacity * sizeof(size_t), _Alignof(size_t));
+                          program_length * slot_capacity * sizeof(size_t), TB_ALIGN_OF(size_t));
     }
 }
 
@@ -622,22 +622,22 @@ static void tb_regex_matcher_reserve(tb_regex_matcher *matcher, size_t slot_coun
     if (!tb_size_multiply(program_length, slot_count, &bytes) ||
         !tb_size_multiply(bytes, sizeof(size_t), &bytes))
     {
-        tb_memory_fail(program_length, slot_count * sizeof(size_t), _Alignof(size_t));
+        tb_memory_fail(program_length, slot_count * sizeof(size_t), TB_ALIGN_OF(size_t));
     }
     for (size_t list = 0; list < 2; list++)
     {
         tb_regex_threads *const threads = &matcher->threads[list];
 
-        threads->slots = tb_allocator_realloc(&matcher->allocator, threads->slots,
-                                              program_length * old_capacity * sizeof(size_t), bytes,
-                                              _Alignof(size_t));
+        threads->slots = (size_t *)tb_allocator_realloc(
+            &matcher->allocator, threads->slots, program_length * old_capacity * sizeof(size_t),
+            bytes, TB_ALIGN_OF(size_t));
     }
-    matcher->captures =
-        tb_allocator_realloc(&matcher->allocator, matcher->captures, old_capacity * sizeof(size_t),
-                             slot_count * sizeof(size_t), _Alignof(size_t));
-    matcher->matched =
-        tb_allocator_realloc(&matcher->allocator, matcher->matched, old_capacity * sizeof(size_t),
-                             slot_count * sizeof(size_t), _Alignof(size_t));
+    matcher->captures = (size_t *)tb_allocator_realloc(
+        &matcher->allocator, matcher->captures, old_capacity * sizeof(size_t),
+        slot_count * sizeof(size_t), TB_ALIGN_OF(size_t));
+    matcher->matched = (size_t *)tb_allocator_realloc(
+        &matcher->allocator, matcher->matched, old_capacity * sizeof(size_t),
+        slot_count * sizeof(size_t), TB_ALIGN_OF(size_t));
     matcher->slot_capacity = slot_count;
 }
 
@@ -645,8 +645,8 @@ tb_regex_matcher *tb_regex_matcher_create(const tb_allocator *allocator, const t
 {
     TB_ASSERT_MSG(regex != NULL, "a matcher is made for a compiled pattern");
     const tb_allocator resolved = tb_allocator_resolve(allocator);
-    tb_regex_matcher *const matcher =
-        tb_allocator_calloc(&resolved, 1, sizeof(tb_regex_matcher), _Alignof(tb_regex_matcher));
+    tb_regex_matcher *const matcher = (tb_regex_matcher *)tb_allocator_calloc(
+        &resolved, 1, sizeof(tb_regex_matcher), TB_ALIGN_OF(tb_regex_matcher));
     const size_t program_length = regex->program_length;
 
     matcher->allocator = resolved;
@@ -657,16 +657,16 @@ tb_regex_matcher *tb_regex_matcher_create(const tb_allocator *allocator, const t
         tb_regex_threads_make(&resolved, &matcher->look_threads[list], program_length);
     }
     /* Each instruction followed pushes at most one frame. */
-    matcher->stack = tb_allocator_calloc(&resolved, program_length + 1, sizeof(tb_regex_frame),
-                                         _Alignof(tb_regex_frame));
-    matcher->look_stack = tb_allocator_calloc(&resolved, program_length + 1, sizeof(tb_regex_frame),
-                                              _Alignof(tb_regex_frame));
+    matcher->stack = (tb_regex_frame *)tb_allocator_calloc(
+        &resolved, program_length + 1, sizeof(tb_regex_frame), TB_ALIGN_OF(tb_regex_frame));
+    matcher->look_stack = (tb_regex_frame *)tb_allocator_calloc(
+        &resolved, program_length + 1, sizeof(tb_regex_frame), TB_ALIGN_OF(tb_regex_frame));
     if (regex->look_count > 0)
     {
-        matcher->look_positions =
-            tb_allocator_calloc(&resolved, regex->look_count, sizeof(size_t), _Alignof(size_t));
-        matcher->look_results =
-            tb_allocator_calloc(&resolved, regex->look_count, sizeof(bool), _Alignof(bool));
+        matcher->look_positions = (size_t *)tb_allocator_calloc(
+            &resolved, regex->look_count, sizeof(size_t), TB_ALIGN_OF(size_t));
+        matcher->look_results = (bool *)tb_allocator_calloc(&resolved, regex->look_count,
+                                                            sizeof(bool), TB_ALIGN_OF(bool));
     }
     /* The whole match, which nearly every search asks for. */
     tb_regex_matcher_reserve(matcher, 2);
@@ -695,19 +695,20 @@ void tb_regex_matcher_destroy(tb_regex_matcher *matcher)
         tb_regex_threads_release(&allocator, &matcher->look_threads[list], program_length, 0);
     }
     tb_allocator_free(&allocator, matcher->stack, (program_length + 1) * sizeof(tb_regex_frame),
-                      _Alignof(tb_regex_frame));
+                      TB_ALIGN_OF(tb_regex_frame));
     tb_allocator_free(&allocator, matcher->look_stack,
-                      (program_length + 1) * sizeof(tb_regex_frame), _Alignof(tb_regex_frame));
-    tb_allocator_free(&allocator, matcher->captures, capacity * sizeof(size_t), _Alignof(size_t));
-    tb_allocator_free(&allocator, matcher->matched, capacity * sizeof(size_t), _Alignof(size_t));
+                      (program_length + 1) * sizeof(tb_regex_frame), TB_ALIGN_OF(tb_regex_frame));
+    tb_allocator_free(&allocator, matcher->captures, capacity * sizeof(size_t),
+                      TB_ALIGN_OF(size_t));
+    tb_allocator_free(&allocator, matcher->matched, capacity * sizeof(size_t), TB_ALIGN_OF(size_t));
     if (matcher->look_positions != NULL)
     {
         tb_allocator_free(&allocator, matcher->look_positions,
-                          matcher->regex->look_count * sizeof(size_t), _Alignof(size_t));
+                          matcher->regex->look_count * sizeof(size_t), TB_ALIGN_OF(size_t));
         tb_allocator_free(&allocator, matcher->look_results,
-                          matcher->regex->look_count * sizeof(bool), _Alignof(bool));
+                          matcher->regex->look_count * sizeof(bool), TB_ALIGN_OF(bool));
     }
-    tb_allocator_free(&allocator, matcher, sizeof(tb_regex_matcher), _Alignof(tb_regex_matcher));
+    tb_allocator_free(&allocator, matcher, sizeof(tb_regex_matcher), TB_ALIGN_OF(tb_regex_matcher));
 }
 
 bool tb_regex_find(tb_regex_matcher *matcher, tb_text input, size_t start, tb_regex_span *groups,

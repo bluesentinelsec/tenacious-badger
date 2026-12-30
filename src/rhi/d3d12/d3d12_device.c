@@ -131,12 +131,12 @@ static tb_rhi_result tb_d3d12_open_adapter(tb_d3d12_device *device,
 
     if (preference == TB_RHI_ADAPTER_SOFTWARE)
     {
-        result = IDXGIFactory6_EnumWarpAdapter(device->factory, &IID_IDXGIAdapter1,
+        result = IDXGIFactory6_EnumWarpAdapter(device->factory, TB_COM_ID(IID_IDXGIAdapter1),
                                                (void **)&device->adapter);
         if (SUCCEEDED(result))
         {
             result = device->create_device((IUnknown *)device->adapter, D3D_FEATURE_LEVEL_12_0,
-                                           &IID_ID3D12Device, (void **)&device->device);
+                                           TB_COM_ID(IID_ID3D12Device), (void **)&device->device);
         }
         return SUCCEEDED(result)
                    ? TB_RHI_OK
@@ -147,15 +147,15 @@ static tb_rhi_result tb_d3d12_open_adapter(tb_d3d12_device *device,
     {
         IDXGIAdapter1 *adapter = NULL;
         DXGI_ADAPTER_DESC1 desc = {0};
-        if (FAILED(IDXGIFactory6_EnumAdapterByGpuPreference(device->factory, index, order,
-                                                            &IID_IDXGIAdapter1, (void **)&adapter)))
+        if (FAILED(IDXGIFactory6_EnumAdapterByGpuPreference(
+                device->factory, index, order, TB_COM_ID(IID_IDXGIAdapter1), (void **)&adapter)))
         {
             break;
         }
         (void)IDXGIAdapter1_GetDesc1(adapter, &desc);
         if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 &&
             SUCCEEDED(device->create_device((IUnknown *)adapter, D3D_FEATURE_LEVEL_12_0,
-                                            &IID_ID3D12Device, (void **)&device->device)))
+                                            TB_COM_ID(IID_ID3D12Device), (void **)&device->device)))
         {
             device->adapter = adapter;
             return TB_RHI_OK;
@@ -193,8 +193,8 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
     DXGI_ADAPTER_DESC1 desc = {0};
     D3D12_FEATURE_DATA_D3D12_OPTIONS options = {0};
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5 = {0};
-    D3D12_FEATURE_DATA_D3D12_OPTIONS7 options7 = {0};
-    D3D12_FEATURE_DATA_D3D12_OPTIONS12 options12 = {0};
+    D3D12_FEATURE_DATA_D3D12_OPTIONS7 options7 = TB_ZERO;
+    D3D12_FEATURE_DATA_D3D12_OPTIONS12 options12 = TB_ZERO;
     D3D12_FEATURE_DATA_ARCHITECTURE architecture = {0};
     UINT64 frequency = 0;
     size_t written = 0;
@@ -231,7 +231,7 @@ static void tb_d3d12_describe(tb_d3d12_device *device, tb_rhi_device_info *info)
     info->features |= TB_RHI_FEATURE_BLOCK_COMPRESSION;
     info->features |= device->bindless ? TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES : 0u;
     if (options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 &&
-        SUCCEEDED(ID3D12Device_QueryInterface(device->device, &IID_ID3D12Device5,
+        SUCCEEDED(ID3D12Device_QueryInterface(device->device, TB_COM_ID(IID_ID3D12Device5),
                                               (void **)&device->rays)))
     {
         info->features |= TB_RHI_FEATURE_RAY_QUERY;
@@ -257,7 +257,7 @@ static tb_rhi_result tb_d3d12_heap(tb_d3d12_device *device, D3D12_DESCRIPTOR_HEA
         type, count,
         visible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
     const HRESULT result = ID3D12Device_CreateDescriptorHeap(
-        device->device, &desc, &IID_ID3D12DescriptorHeap, (void **)heap);
+        device->device, &desc, TB_COM_ID(IID_ID3D12DescriptorHeap), (void **)heap);
     return SUCCEEDED(result) ? TB_RHI_OK : tb_d3d12_fail(error, result, "CreateDescriptorHeap");
 }
 
@@ -265,8 +265,8 @@ static tb_rhi_result tb_d3d12_heap(tb_d3d12_device *device, D3D12_DESCRIPTOR_HEA
  * buffers at b1 and b2, and both heaps indexed directly by shaders. */
 static tb_rhi_result tb_d3d12_root_signature(tb_d3d12_device *device, tb_rhi_error *error)
 {
-    D3D12_ROOT_PARAMETER1 parameters[1 + TB_RHI_CONSTANT_BUFFER_SLOTS] = {0};
-    D3D12_VERSIONED_ROOT_SIGNATURE_DESC desc = {0};
+    D3D12_ROOT_PARAMETER1 parameters[1 + TB_RHI_CONSTANT_BUFFER_SLOTS] = TB_ZERO;
+    D3D12_VERSIONED_ROOT_SIGNATURE_DESC desc = TB_ZERO;
     ID3DBlob *blob = NULL;
     ID3DBlob *errors = NULL;
     HRESULT result = S_OK;
@@ -294,7 +294,7 @@ static tb_rhi_result tb_d3d12_root_signature(tb_d3d12_device *device, tb_rhi_err
     {
         result = ID3D12Device_CreateRootSignature(
             device->device, 0, ID3D10Blob_GetBufferPointer(blob), ID3D10Blob_GetBufferSize(blob),
-            &IID_ID3D12RootSignature, (void **)&device->root);
+            TB_COM_ID(IID_ID3D12RootSignature), (void **)&device->root);
     }
     if (blob != NULL)
     {
@@ -314,7 +314,7 @@ static tb_rhi_result tb_d3d12_device_create(struct tb_window *window,
                                             tb_rhi_device_info *info, tb_rhi_error *error)
 {
     (void)window;
-    tb_d3d12_device *device = tb_calloc(1, sizeof(*device));
+    tb_d3d12_device *device = (tb_d3d12_device *)tb_calloc(1, sizeof(*device));
     const D3D12_COMMAND_QUEUE_DESC queue = {D3D12_COMMAND_LIST_TYPE_DIRECT, 0,
                                             D3D12_COMMAND_QUEUE_FLAG_NONE, 0};
     IDXGIFactory5 *factory5 = NULL;
@@ -331,22 +331,22 @@ static tb_rhi_result tb_d3d12_device_create(struct tb_window *window,
     if (options->validation)
     {
         ID3D12Debug *debug = NULL;
-        if (SUCCEEDED(device->get_debug_interface(&IID_ID3D12Debug, (void **)&debug)))
+        if (SUCCEEDED(device->get_debug_interface(TB_COM_ID(IID_ID3D12Debug), (void **)&debug)))
         {
             ID3D12Debug_EnableDebugLayer(debug);
             ID3D12Debug_Release(debug);
         }
     }
     result = device->create_factory(options->validation ? DXGI_CREATE_FACTORY_DEBUG : 0,
-                                    &IID_IDXGIFactory6, (void **)&device->factory);
+                                    TB_COM_ID(IID_IDXGIFactory6), (void **)&device->factory);
     if (FAILED(result))
     {
         made = tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "d3d12: DXGI 1.6 is not here (0x%08lx)",
                            (unsigned long)result);
         goto failed;
     }
-    if (SUCCEEDED(
-            IDXGIFactory6_QueryInterface(device->factory, &IID_IDXGIFactory5, (void **)&factory5)))
+    if (SUCCEEDED(IDXGIFactory6_QueryInterface(device->factory, TB_COM_ID(IID_IDXGIFactory5),
+                                               (void **)&factory5)))
     {
         if (SUCCEEDED(IDXGIFactory5_CheckFeatureSupport(
                 factory5, DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tearing, sizeof(tearing))))
@@ -362,20 +362,21 @@ static tb_rhi_result tb_d3d12_device_create(struct tb_window *window,
     }
     if (options->validation)
     {
-        (void)ID3D12Device_QueryInterface(device->device, &IID_ID3D12InfoQueue,
+        (void)ID3D12Device_QueryInterface(device->device, TB_COM_ID(IID_ID3D12InfoQueue),
                                           (void **)&device->info_queue);
     }
-    result = ID3D12Device_CreateCommandQueue(device->device, &queue, &IID_ID3D12CommandQueue,
-                                             (void **)&device->queue);
+    result = ID3D12Device_CreateCommandQueue(
+        device->device, &queue, TB_COM_ID(IID_ID3D12CommandQueue), (void **)&device->queue);
     if (SUCCEEDED(result))
     {
         result = ID3D12Device_CreateFence(device->device, 0, D3D12_FENCE_FLAG_NONE,
-                                          &IID_ID3D12Fence, (void **)&device->fence);
+                                          TB_COM_ID(IID_ID3D12Fence), (void **)&device->fence);
     }
     if (SUCCEEDED(result))
     {
-        result = ID3D12Device_CreateFence(device->device, 0, D3D12_FENCE_FLAG_NONE,
-                                          &IID_ID3D12Fence, (void **)&device->flush_fence);
+        result =
+            ID3D12Device_CreateFence(device->device, 0, D3D12_FENCE_FLAG_NONE,
+                                     TB_COM_ID(IID_ID3D12Fence), (void **)&device->flush_fence);
     }
     if (FAILED(result))
     {
@@ -427,7 +428,7 @@ failed:
 
 static void tb_d3d12_device_destroy(void *state)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
 
     tb_d3d12_release_lists(device);
     tb_d3d12_drain_messages(device);
@@ -454,7 +455,7 @@ static void tb_d3d12_device_destroy(void *state)
 
 static uint64_t tb_d3d12_completed(void *state)
 {
-    const tb_d3d12_device *const device = state;
+    const tb_d3d12_device *const device = (const tb_d3d12_device *)state;
     const UINT64 completed = ID3D12Fence_GetCompletedValue(device->fence);
 
     /* A removed device's fence reads all ones. */
@@ -476,7 +477,7 @@ tb_rhi_result tb_d3d12_flush(tb_d3d12_device *device)
 
 static tb_rhi_result tb_d3d12_wait(void *state, uint64_t submission)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
     HRESULT result = S_OK;
 
     if (ID3D12Fence_GetCompletedValue(device->fence) < submission)
@@ -494,7 +495,7 @@ static tb_rhi_result tb_d3d12_wait(void *state, uint64_t submission)
 
 static void tb_d3d12_native_device(void *state, tb_rhi_native_device *native)
 {
-    const tb_d3d12_device *const device = state;
+    const tb_d3d12_device *const device = (const tb_d3d12_device *)state;
     DXGI_ADAPTER_DESC1 desc = {0};
 
     TB_STATIC_ASSERT(sizeof(desc.AdapterLuid) == sizeof(native->adapter), "a LUID of 8 bytes");
@@ -523,7 +524,7 @@ static void *tb_d3d12_native_list(void *list)
 
 static void tb_d3d12_native_list_end(void *list)
 {
-    tb_d3d12_list_bind(list);
+    tb_d3d12_list_bind((tb_d3d12_list *)list);
 }
 
 static const tb_rhi_native_table tb_d3d12_native = {.device = tb_d3d12_native_device,
@@ -535,7 +536,7 @@ static const tb_rhi_native_table tb_d3d12_native = {.device = tb_d3d12_native_de
 
 static void tb_d3d12_display_of(void *state, struct tb_window *window, tb_rhi_display *display)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
 
     tb_dxgi_display_of(&device->display, device->create_factory, window, display);
 }

@@ -14,7 +14,7 @@
 #include "badger/thread.h"
 
 #define WIN32_LEAN_AND_MEAN
-#define COBJMACROS
+#include "../../platform/win32/com.h"
 #include <windows.h>
 
 #include <d3d12.h>

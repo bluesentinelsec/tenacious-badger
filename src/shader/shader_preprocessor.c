@@ -122,14 +122,14 @@ typedef struct preprocessor
 
 static uint64_t name_hash(const void *key)
 {
-    const name_key *const name = key;
+    const name_key *const name = (const name_key *)key;
     return tb_hash_bytes(name->text, name->length);
 }
 
 static bool name_equal(const void *left, const void *right)
 {
-    const name_key *const a = left;
-    const name_key *const b = right;
+    const name_key *const a = (const name_key *)left;
+    const name_key *const b = (const name_key *)right;
     return a->length == b->length && memcmp(a->text, b->text, a->length) == 0;
 }
 
@@ -147,7 +147,7 @@ static bool token_equals(const tb_shader_token *token, const char *text)
 
 static source_file *file_at(const preprocessor *state, uint32_t index)
 {
-    return tb_array_at(state->files, index);
+    return (source_file *)tb_array_at(state->files, index);
 }
 
 static const frame *top_frame(const preprocessor *state)
@@ -420,7 +420,7 @@ static macro *find_macro(const preprocessor *state, const tb_shader_token *token
         return NULL;
     }
     const name_key name = token_name(token);
-    return tb_table_get(state->macros, &name);
+    return (macro *)tb_table_get(state->macros, &name);
 }
 
 /* The index of the parameter a token names, or -1. */
@@ -525,7 +525,7 @@ static void append_string(preprocessor *state, expansion *out, const tb_shader_t
     {
         length += token->token.length * 2 + 1;
     }
-    char *const text = tb_arena_alloc(state->arena, length, 1);
+    char *const text = (char *)tb_arena_alloc(state->arena, length, 1);
     size_t written = 0;
     text[written] = '"';
     written++;
@@ -570,7 +570,7 @@ static void note_paste_error(void *context, tb_shader_location location, const c
 static void paste(preprocessor *state, pp_token *left, const tb_shader_token *right)
 {
     const size_t length = left->token.length + right->length;
-    char *const text = tb_arena_alloc(state->arena, length + 1, 1);
+    char *const text = (char *)tb_arena_alloc(state->arena, length + 1, 1);
     memcpy(text, left->token.text, left->token.length);
     memcpy(text + left->token.length, right->text, right->length);
     text[length] = '\0';
@@ -989,7 +989,7 @@ static pp_token *read_parameters(preprocessor *state, macro *definition, pp_toke
     tb_array *const parameters = TB_ARRAY_CREATE(&state->allocator, name_key);
     if (continues_line(token) && tb_shader_token_is(&token->token, ")"))
     {
-        definition->parameters = tb_array_data(parameters);
+        definition->parameters = (name_key *)tb_array_data(parameters);
         return token->next;
     }
     for (;;)
@@ -1008,7 +1008,7 @@ static pp_token *read_parameters(preprocessor *state, macro *definition, pp_toke
         token = token->next;
         if (continues_line(token) && tb_shader_token_is(&token->token, ")"))
         {
-            definition->parameters = tb_array_data(parameters);
+            definition->parameters = (name_key *)tb_array_data(parameters);
             definition->parameter_count = tb_array_length(parameters);
             return token->next;
         }
@@ -1083,7 +1083,7 @@ static void directive_define(preprocessor *state, const pp_token *directive)
         return;
     }
     macro *const definition = TB_ARENA_NEW(state->arena, macro);
-    char *const text = tb_arena_alloc(state->arena, name->token.length + 1, 1);
+    char *const text = (char *)tb_arena_alloc(state->arena, name->token.length + 1, 1);
     memcpy(text, name->token.text, name->token.length);
     text[name->token.length] = '\0';
     definition->name.text = text;
@@ -1107,13 +1107,13 @@ static void directive_define(preprocessor *state, const pp_token *directive)
         (void)tb_array_push(body, &token->token);
         token = token->next;
     }
-    definition->body = tb_array_data(body);
+    definition->body = (tb_shader_token *)tb_array_data(body);
     definition->body_count = tb_array_length(body);
     if (!check_body(state, definition))
     {
         return;
     }
-    const macro *const existing = tb_table_get(state->macros, &definition->name);
+    const macro *const existing = (const macro *)tb_table_get(state->macros, &definition->name);
     if (existing != NULL && !same_definition(existing, definition))
     {
         WARNING_AT(state, name->token.location, "'%s' is redefined", definition->name.text);
@@ -1217,9 +1217,9 @@ static bool evaluate_condition(preprocessor *state, const pp_token *directive)
         (void)tb_array_push(tokens, &token->token);
     }
     int64_t value = 0;
-    const bool evaluated =
-        tb_shader_evaluate_condition(tb_array_data(tokens), tb_array_length(tokens),
-                                     directive->token.location, report_error, state, &value);
+    const bool evaluated = tb_shader_evaluate_condition(
+        (const tb_shader_token *)tb_array_data(tokens), tb_array_length(tokens),
+        directive->token.location, report_error, state, &value);
     return evaluated && value != 0;
 }
 
@@ -1274,7 +1274,7 @@ static conditional *innermost(const preprocessor *state)
     {
         return NULL;
     }
-    return tb_array_at(state->conditionals, depth - 1);
+    return (conditional *)tb_array_at(state->conditionals, depth - 1);
 }
 
 /* `#if`, `#ifdef` and `#ifndef`. Returns where reading goes on. */
@@ -1365,7 +1365,7 @@ static uint32_t file_index(preprocessor *state, const char *path, size_t length)
         return (uint32_t)(found - 1);
     }
     source_file file = {0};
-    char *const copy = tb_arena_alloc(state->arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(state->arena, length + 1, 1);
     memcpy(copy, path, length);
     copy[length] = '\0';
     file.path.text = copy;
@@ -1633,7 +1633,7 @@ static const char *line_text(preprocessor *state, const pp_token *begin, size_t 
     {
         total += token->token.length + 1;
     }
-    char *const text = tb_arena_alloc(state->arena, total + 1, 1);
+    char *const text = (char *)tb_arena_alloc(state->arena, total + 1, 1);
     size_t written = 0;
     for (const pp_token *token = begin; continues_line(token); token = token->next)
     {
@@ -1913,7 +1913,7 @@ static const char *defines_text(preprocessor *state, size_t *length)
         tb_array_append(text, line, tb_str_length(line));
     }
     *length = tb_array_length(text);
-    return *length == 0 ? "" : tb_array_data(text);
+    return (const char *)((const char *)*length == 0 ? "" : tb_array_data(text));
 }
 
 static void define_builtin(preprocessor *state, const char *name, macro_kind kind)
@@ -1988,12 +1988,12 @@ tb_shader_result tb_shader_preprocess_unit(const tb_shader_preprocess_request *r
         paths[index] = file->path.text;
         read[index] = file->read;
     }
-    unit->tokens = tb_array_data(state.output);
+    unit->tokens = (tb_shader_token *)tb_array_data(state.output);
     unit->token_count = tb_array_length(state.output);
     unit->files = paths;
     unit->files_read = read;
     unit->file_count = file_count;
-    unit->diagnostics = tb_array_data(state.diagnostics);
+    unit->diagnostics = (tb_shader_diagnostic *)tb_array_data(state.diagnostics);
     unit->diagnostic_count = tb_array_length(state.diagnostics);
     unit->error_count = state.error_count;
     return result;

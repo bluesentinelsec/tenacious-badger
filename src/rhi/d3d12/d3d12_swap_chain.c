@@ -57,7 +57,7 @@ static IDXGIFactory6 *tb_d3d12_chain_factory(const tb_d3d12_device *device)
 
 void tb_d3d12_hook_swap_chains(void *state, const tb_rhi_swap_chain_hook *hook)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
 
     TB_ASSERT_MSG(hook == NULL || device->hook.attach == NULL, "a second swap chain hook");
     if (hook != NULL)
@@ -117,7 +117,7 @@ static tb_rhi_result tb_d3d12_chain_images(tb_d3d12_chain *chain, tb_rhi_swap_ch
     {
         chain->images[index] =
             (tb_d3d12_texture){.target_format = tb_dxgi_format(chain->format), .swap_chain = true};
-        result = IDXGISwapChain3_GetBuffer(chain->chain, index, &IID_ID3D12Resource,
+        result = IDXGISwapChain3_GetBuffer(chain->chain, index, TB_COM_ID(IID_ID3D12Resource),
                                            (void **)&chain->images[index].resource);
         images->objects[index] = &chain->images[index];
     }
@@ -160,9 +160,9 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,
                                          tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
-    tb_window_native native = {0};
-    tb_window_state window_state = {0};
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    tb_window_native native = TB_ZERO;
+    tb_window_state window_state = TB_ZERO;
     DXGI_SWAP_CHAIN_DESC1 chain_desc = {0};
     IDXGISwapChain1 *chain1 = NULL;
     tb_d3d12_chain *made = NULL;
@@ -176,7 +176,7 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "d3d12: a swap chain needs a Win32 window");
     }
     tb_window_state_of(window, &window_state);
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_d3d12_chain *)tb_calloc(1, sizeof(*made));
     made->count = desc->images;
     made->format = desc->format;
     made->vsync = desc->vsync;
@@ -208,8 +208,8 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
     {
         (void)IDXGIFactory6_MakeWindowAssociation(device->factory, (HWND)native.window,
                                                   DXGI_MWA_NO_ALT_ENTER);
-        result =
-            IDXGISwapChain1_QueryInterface(chain1, &IID_IDXGISwapChain3, (void **)&made->chain);
+        result = IDXGISwapChain1_QueryInterface(chain1, TB_COM_ID(IID_IDXGISwapChain3),
+                                                (void **)&made->chain);
         (void)IDXGISwapChain1_Release(chain1);
     }
     if (FAILED(result))
@@ -237,8 +237,8 @@ tb_rhi_result tb_d3d12_swap_chain_create(void *state, struct tb_window *window,
 
 void tb_d3d12_swap_chain_destroy(void *state, void *chain)
 {
-    tb_d3d12_device *const device = state;
-    tb_d3d12_chain *const d3d12_chain = chain;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    tb_d3d12_chain *const d3d12_chain = (tb_d3d12_chain *)chain;
     tb_d3d12_chain **link = &device->chains;
 
     (void)tb_d3d12_flush(device);
@@ -255,7 +255,7 @@ void tb_d3d12_swap_chain_destroy(void *state, void *chain)
 
 uint32_t tb_d3d12_swap_chain_current(void *state, void *chain)
 {
-    tb_d3d12_chain *const d3d12_chain = chain;
+    tb_d3d12_chain *const d3d12_chain = (tb_d3d12_chain *)chain;
 
     (void)state;
     return IDXGISwapChain3_GetCurrentBackBufferIndex(d3d12_chain->chain);
@@ -263,8 +263,8 @@ uint32_t tb_d3d12_swap_chain_current(void *state, void *chain)
 
 tb_rhi_result tb_d3d12_swap_chain_present(void *state, void *chain)
 {
-    tb_d3d12_device *const device = state;
-    tb_d3d12_chain *const d3d12_chain = chain;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    tb_d3d12_chain *const d3d12_chain = (tb_d3d12_chain *)chain;
     const bool tear = !d3d12_chain->vsync && d3d12_chain->tearing;
     const HRESULT result = IDXGISwapChain3_Present(d3d12_chain->chain, d3d12_chain->vsync ? 1u : 0u,
                                                    tear ? DXGI_PRESENT_ALLOW_TEARING : 0u);
@@ -281,16 +281,16 @@ tb_rhi_result tb_d3d12_swap_chain_resize(void *state, void *chain, uint32_t widt
                                          bool vsync, tb_rhi_swap_chain_images *images,
                                          tb_rhi_error *error)
 {
-    tb_d3d12_chain *const d3d12_chain = chain;
+    tb_d3d12_chain *const d3d12_chain = (tb_d3d12_chain *)chain;
     HRESULT result = S_OK;
 
     /* The last presents may still read the images. */
-    if (tb_d3d12_flush(state) != TB_RHI_OK)
+    if (tb_d3d12_flush((tb_d3d12_device *)state) != TB_RHI_OK)
     {
         return tb_rhi_fail(error, TB_RHI_DEVICE_LOST, "d3d12: the device was lost");
     }
     tb_d3d12_chain_release_images(d3d12_chain);
-    tb_d3d12_forget_lists(state);
+    tb_d3d12_forget_lists((tb_d3d12_device *)state);
     d3d12_chain->vsync = vsync;
     result = IDXGISwapChain3_ResizeBuffers(
         d3d12_chain->chain, d3d12_chain->count, width, height, DXGI_FORMAT_UNKNOWN,

@@ -109,8 +109,8 @@ static tb_vfs_result tb_vfs_resolve(const tb_vfs_directory *directory, const cha
 static tb_vfs_result tb_vfs_directory_open(void *state, const char *name, size_t length,
                                            const tb_allocator *allocator, tb_stream *stream)
 {
-    const tb_vfs_directory *const directory = state;
-    tb_fs_info info = {0};
+    const tb_vfs_directory *const directory = (const tb_vfs_directory *)state;
+    tb_fs_info info = TB_ZERO;
     char *path = NULL;
     tb_fs_result opened = TB_FS_OK;
     tb_vfs_result result = tb_vfs_resolve(directory, name, length, &info);
@@ -132,8 +132,8 @@ static tb_vfs_result tb_vfs_directory_open(void *state, const char *name, size_t
 static tb_vfs_result tb_vfs_directory_query(void *state, const char *name, size_t length,
                                             tb_vfs_info *info)
 {
-    const tb_vfs_directory *const directory = state;
-    tb_fs_info native = {0};
+    const tb_vfs_directory *const directory = (const tb_vfs_directory *)state;
+    tb_fs_info native = TB_ZERO;
     const tb_vfs_result result = tb_vfs_resolve(directory, name, length, &native);
     if (result != TB_VFS_OK)
     {
@@ -153,15 +153,15 @@ static void tb_vfs_list_child(const tb_vfs_directory *directory, const char *par
 {
     char *full = NULL;
     size_t full_length = 0;
-    tb_fs_info native = {0};
-    tb_vfs_info info = {0};
+    tb_fs_info native = TB_ZERO;
+    tb_vfs_info info = TB_ZERO;
     if (!tb_vfs_name_is_valid(child, child_length, false) ||
         memchr(child, '/', child_length) != NULL)
     {
         return;
     }
     full_length = parent_length + (parent_length > 0 ? 1u : 0u) + child_length;
-    full = tb_allocator_alloc(&directory->allocator, full_length, 1);
+    full = (char *)tb_allocator_alloc(&directory->allocator, full_length, 1);
     if (parent_length > 0)
     {
         memcpy(full, parent, parent_length);
@@ -182,8 +182,8 @@ static void tb_vfs_list_child(const tb_vfs_directory *directory, const char *par
 static tb_vfs_result tb_vfs_directory_list(void *state, const char *name, size_t length,
                                            tb_vfs_list_function *function, void *context)
 {
-    const tb_vfs_directory *const directory = state;
-    tb_fs_info info = {0};
+    const tb_vfs_directory *const directory = (const tb_vfs_directory *)state;
+    tb_fs_info info = TB_ZERO;
     tb_directory iterator = {0};
     char *path = NULL;
     char *buffer = NULL;
@@ -205,14 +205,15 @@ static tb_vfs_result tb_vfs_directory_list(void *state, const char *name, size_t
     {
         return tb_vfs_from_fs(opened);
     }
-    buffer = tb_allocator_alloc(&directory->allocator, capacity, 1);
+    buffer = (char *)tb_allocator_alloc(&directory->allocator, capacity, 1);
     for (;;)
     {
         size_t required = 0;
         const tb_fs_result next = tb_directory_next(&iterator, buffer, capacity, &required);
         if (next == TB_FS_BUFFER_TOO_SMALL)
         {
-            buffer = tb_allocator_realloc(&directory->allocator, buffer, capacity, required, 1);
+            buffer =
+                (char *)tb_allocator_realloc(&directory->allocator, buffer, capacity, required, 1);
             capacity = required;
             continue;
         }
@@ -234,7 +235,7 @@ static tb_vfs_result tb_vfs_directory_list(void *state, const char *name, size_t
 
 static void tb_vfs_directory_release(void *state)
 {
-    tb_vfs_directory *const directory = state;
+    tb_vfs_directory *const directory = (tb_vfs_directory *)state;
     const tb_allocator allocator = directory->allocator;
     tb_allocator_free(&allocator, directory->root, directory->root_length + 1, 1);
     TB_ALLOCATOR_DELETE(&allocator, tb_vfs_directory, directory);
@@ -254,7 +255,7 @@ tb_vfs_result tb_vfs_directory_source(const tb_allocator *allocator, const char 
     const tb_path_style style = tb_fs_native_style();
     const size_t length = tb_str_length(path);
     tb_path_parts parts = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_vfs_directory *directory = NULL;
     tb_fs_result queried = TB_FS_OK;
     if (tb_path_parse(style, (tb_path_view){path, length}, &parts) != TB_PATH_OK ||
@@ -275,7 +276,7 @@ tb_vfs_result tb_vfs_directory_source(const tb_allocator *allocator, const char 
     directory->allocator = resolved;
     directory->style = style;
     directory->root_length = length;
-    directory->root = tb_allocator_alloc(&resolved, length + 1, 1);
+    directory->root = (char *)tb_allocator_alloc(&resolved, length + 1, 1);
     memcpy(directory->root, path, length + 1);
     *source = (tb_vfs_source){.functions = &tb_vfs_directory_functions, .state = directory};
     return TB_VFS_OK;

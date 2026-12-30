@@ -178,7 +178,7 @@ static bool tb_ring_set_capacity(tb_ring *ring, size_t capacity)
     {
         return false;
     }
-    data = tb_allocator_try_alloc(&ring->allocator, size, ring->element_alignment);
+    data = (unsigned char *)tb_allocator_try_alloc(&ring->allocator, size, ring->element_alignment);
     if (data == NULL)
     {
         return false;

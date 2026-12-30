@@ -59,7 +59,7 @@ tb_cancel *tb_cancel_create(const tb_cancel_options *options)
 static void tb_cancel_on_shutdown(tb_shutdown_reason reason, void *context)
 {
     (void)reason;
-    (void)tb_cancel_request(context, TB_CANCEL_SHUTDOWN);
+    (void)tb_cancel_request((tb_cancel *)context, TB_CANCEL_SHUTDOWN);
 }
 
 void tb_cancel_destroy(tb_cancel *token)

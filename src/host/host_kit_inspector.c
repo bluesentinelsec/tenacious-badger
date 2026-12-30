@@ -112,28 +112,29 @@ static void inspector_follow_look(tb_host_kit_inspector *inspector)
 tb_host_kit_inspector *tb_host_kit_inspector_create(tb_host_kit *box, tb_settings *settings,
                                                     const tb_engine_settings *engine, bool shown)
 {
-    tb_host_kit_inspector *const inspector = tb_calloc(1, sizeof(*inspector));
+    tb_host_kit_inspector *const inspector =
+        (tb_host_kit_inspector *)tb_calloc(1, sizeof(*inspector));
 
     inspector->settings = settings;
     inspector->engine = engine;
     inspector->shown = shown;
     inspector->setting_count = tb_settings_count(settings);
-    inspector->texts = tb_calloc(inspector->setting_count, sizeof(*inspector->texts));
-    inspector->text_versions = tb_calloc(inspector->setting_count, sizeof(uint64_t));
+    inspector->texts = (char **)tb_calloc(inspector->setting_count, sizeof(*inspector->texts));
+    inspector->text_versions = (uint64_t *)tb_calloc(inspector->setting_count, sizeof(uint64_t));
     for (size_t index = 0; index < inspector->setting_count; index++)
     {
         const tb_setting *const setting = tb_settings_at(settings, index);
         if (tb_setting_type_of(setting) == TB_SETTING_TEXT)
         {
-            inspector->texts[index] = tb_calloc(tb_setting_text_limit(setting) + 1, 1);
+            inspector->texts[index] = (char *)tb_calloc(tb_setting_text_limit(setting) + 1, 1);
         }
     }
-    inspector->dump = tb_calloc(INSPECTOR_DUMP_CAPACITY, 1);
+    inspector->dump = (char *)tb_calloc(INSPECTOR_DUMP_CAPACITY, 1);
     if (!tb_ui_fonts_open(box->catalog, NULL, &inspector->fonts))
     {
         return inspector; /* a build that carries no fonts shows no inspector */
     }
-    inspector->ui = tb_ui_create(&(tb_ui_options){.layer = INSPECTOR_LAYER});
+    inspector->ui = tb_ui_create(TB_TEMPORARY(tb_ui_options, .layer = INSPECTOR_LAYER));
     inspector_follow_look(inspector);
     return inspector;
 }
@@ -468,7 +469,7 @@ static void inspector_dump(const tb_host_kit_inspector *inspector, tb_ui *ui)
  * settings set within what the profile allows. */
 static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
 {
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_quality quality = {0};
     uint32_t width = 0;
     uint32_t height = 0;
@@ -504,7 +505,7 @@ static void inspector_renderer(tb_host_kit *box, tb_ui *ui)
 /* Where the renderer skins, and why; and a switch to force the CPU. */
 static void inspector_skinning(tb_host_kit *box, tb_ui *ui)
 {
-    tb_skinning_info skinning = {0};
+    tb_skinning_info skinning = TB_ZERO;
     char line[TB_RHI_MESSAGE_CAPACITY + 16] = {0};
 
     tb_renderer_skinning_info(box->renderer, &skinning);

@@ -105,7 +105,7 @@ static tb_model_result tb_gltf_split(tb_gltf *gltf, const tb_gltf_primitive *pri
 {
     const size_t triangles = count - 2u;
     uint32_t *const indices =
-        tb_model_alloc(gltf->model, triangles * TB_GLTF_VECTOR, sizeof(*indices));
+        (uint32_t *)tb_model_alloc(gltf->model, triangles * TB_GLTF_VECTOR, sizeof(*indices));
 
     if (indices == NULL)
     {
@@ -156,7 +156,7 @@ static tb_model_result tb_gltf_read_run(tb_gltf *gltf, const tb_json_value *obje
         }
         return TB_MODEL_OK;
     }
-    *run = tb_model_alloc(gltf->model, vertices, sizeof(**run));
+    *run = (uint32_t *)tb_model_alloc(gltf->model, vertices, sizeof(**run));
     if (*run == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -220,7 +220,7 @@ static void tb_gltf_normalize(tb_vec3 *normals, size_t count)
 static void *tb_gltf_unshare(tb_gltf *gltf, const tb_model_primitive *made, const void *values,
                              size_t size)
 {
-    uint8_t *const copy = tb_model_alloc(gltf->model, made->index_count, size);
+    uint8_t *const copy = (uint8_t *)tb_model_alloc(gltf->model, made->index_count, size);
 
     for (size_t corner = 0; copy != NULL && corner < made->index_count; corner++)
     {
@@ -234,11 +234,12 @@ static void *tb_gltf_unshare(tb_gltf *gltf, const tb_model_primitive *made, cons
 static tb_model_result tb_gltf_make_normals(tb_gltf *gltf, tb_model_primitive *made)
 {
     const size_t corners = made->index_count;
-    uint32_t *const indices = tb_model_alloc(gltf->model, corners, sizeof(*indices));
-    tb_vec3 *const normals = tb_model_alloc(gltf->model, corners, sizeof(*normals));
+    uint32_t *const indices = (uint32_t *)tb_model_alloc(gltf->model, corners, sizeof(*indices));
+    tb_vec3 *const normals = (tb_vec3 *)tb_model_alloc(gltf->model, corners, sizeof(*normals));
     const tb_vec3 *const positions =
-        tb_gltf_unshare(gltf, made, made->positions, sizeof(*made->positions));
-    const tb_vec2 *const uvs = tb_gltf_unshare(gltf, made, made->uvs, sizeof(*made->uvs));
+        (const tb_vec3 *)tb_gltf_unshare(gltf, made, made->positions, sizeof(*made->positions));
+    const tb_vec2 *const uvs =
+        (const tb_vec2 *)tb_gltf_unshare(gltf, made, made->uvs, sizeof(*made->uvs));
 
     if (indices == NULL || normals == NULL || positions == NULL || uvs == NULL)
     {
@@ -246,8 +247,10 @@ static tb_model_result tb_gltf_make_normals(tb_gltf *gltf, tb_model_primitive *m
     }
     if (made->joints != NULL)
     {
-        made->joints = tb_gltf_unshare(gltf, made, made->joints, sizeof(*made->joints));
-        made->weights = tb_gltf_unshare(gltf, made, made->weights, sizeof(*made->weights));
+        made->joints =
+            (const uint16_t (*)[4])tb_gltf_unshare(gltf, made, made->joints, sizeof(*made->joints));
+        made->weights =
+            (const float (*)[4])tb_gltf_unshare(gltf, made, made->weights, sizeof(*made->weights));
         if (made->joints == NULL || made->weights == NULL)
         {
             return tb_gltf_no_memory(gltf);
@@ -309,7 +312,8 @@ static tb_model_result tb_gltf_read_weights(tb_gltf *gltf, const tb_gltf_primiti
         return tb_gltf_primitive_fail(gltf, primitive, TB_MODEL_MALFORMED,
                                       "joints without as many weights");
     }
-    uint16_t *const joints = tb_model_alloc(gltf->model, count * TB_GLTF_JOINTS, sizeof(*joints));
+    uint16_t *const joints =
+        (uint16_t *)tb_model_alloc(gltf->model, count * TB_GLTF_JOINTS, sizeof(*joints));
     if (joints == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -380,7 +384,7 @@ static tb_model_result tb_gltf_read_primitive(tb_gltf *gltf, const tb_json_value
     }
     if (uvs == NULL)
     {
-        uvs = tb_model_alloc(gltf->model, made->vertex_count, sizeof(tb_vec2));
+        uvs = (float *)tb_model_alloc(gltf->model, made->vertex_count, sizeof(tb_vec2));
         if (uvs == NULL)
         {
             return tb_gltf_no_memory(gltf);
@@ -417,7 +421,8 @@ static tb_model_result tb_gltf_read_mesh(tb_gltf *gltf, const tb_json_value *mes
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, "meshes", index, "it has no primitives");
     }
     made->name = tb_gltf_name(gltf, mesh);
-    tb_model_primitive *const parts = tb_model_alloc(gltf->model, count, sizeof(*parts));
+    tb_model_primitive *const parts =
+        (tb_model_primitive *)tb_model_alloc(gltf->model, count, sizeof(*parts));
     if (made->name == NULL || parts == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -440,7 +445,7 @@ tb_model_result tb_gltf_read_meshes(tb_gltf *gltf)
 {
     size_t count = 0;
     const tb_json_value *const meshes = tb_gltf_array(gltf->root, "meshes", &count);
-    tb_model_mesh *const made = tb_model_alloc(gltf->model, count, sizeof(*made));
+    tb_model_mesh *const made = (tb_model_mesh *)tb_model_alloc(gltf->model, count, sizeof(*made));
 
     if (made == NULL)
     {

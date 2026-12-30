@@ -143,8 +143,8 @@ static bool tb_table_set_slot_count(tb_table *table, size_t slot_count)
 {
     tb_table_slot *const old_slots = table->slots;
     const size_t old_slot_count = table->slot_count;
-    tb_table_slot *const slots = tb_allocator_try_calloc(&table->allocator, slot_count,
-                                                         sizeof(*slots), _Alignof(tb_table_slot));
+    tb_table_slot *const slots = (tb_table_slot *)tb_allocator_try_calloc(
+        &table->allocator, slot_count, sizeof(*slots), TB_ALIGN_OF(tb_table_slot));
 
     if (slots == NULL)
     {
@@ -164,7 +164,7 @@ static bool tb_table_set_slot_count(tb_table *table, size_t slot_count)
         }
     }
     tb_allocator_free_array(&table->allocator, old_slots, old_slot_count, sizeof(*old_slots),
-                            _Alignof(tb_table_slot));
+                            TB_ALIGN_OF(tb_table_slot));
     return true;
 }
 
@@ -226,7 +226,7 @@ static void tb_table_reserve_inside(tb_table *table, size_t capacity)
     TB_ASSERT(table != NULL);
     if (!tb_table_try_reserve_inside(table, capacity))
     {
-        tb_memory_fail(capacity, sizeof(tb_table_slot), _Alignof(tb_table_slot));
+        tb_memory_fail(capacity, sizeof(tb_table_slot), TB_ALIGN_OF(tb_table_slot));
     }
 }
 
@@ -247,7 +247,7 @@ static void tb_table_shrink_to_fit_inside(tb_table *table)
     if (table->length == 0)
     {
         tb_allocator_free_array(&table->allocator, table->slots, table->slot_count,
-                                sizeof(*table->slots), _Alignof(tb_table_slot));
+                                sizeof(*table->slots), TB_ALIGN_OF(tb_table_slot));
         table->slots = NULL;
         table->slot_count = 0;
         return;
@@ -292,7 +292,7 @@ tb_table *tb_table_create(const tb_allocator *allocator, size_t capacity_hint,
         /* Nothing is left behind where the failure handler does not end the
          * process, as in a test. */
         tb_table_destroy(table);
-        tb_memory_fail(capacity_hint, sizeof(tb_table_slot), _Alignof(tb_table_slot));
+        tb_memory_fail(capacity_hint, sizeof(tb_table_slot), TB_ALIGN_OF(tb_table_slot));
     }
     return table;
 }
@@ -338,20 +338,20 @@ void tb_table_destroy(tb_table *table)
     TB_EXCLUSIVE_ENTER(&table->exclusive, "a hash table");
     allocator = table->allocator;
     tb_allocator_free_array(&allocator, table->slots, table->slot_count, sizeof(*table->slots),
-                            _Alignof(tb_table_slot));
+                            TB_ALIGN_OF(tb_table_slot));
     TB_ALLOCATOR_DELETE(&allocator, tb_table, table);
 }
 
 uint64_t tb_table_string_hash(const void *key)
 {
-    return tb_hash_string(key);
+    return tb_hash_string((const char *)key);
 }
 
 bool tb_table_string_equal(const void *left, const void *right)
 {
     TB_ASSERT(left != NULL);
     TB_ASSERT(right != NULL);
-    return tb_str_equal(left, right);
+    return tb_str_equal((const char *)left, (const char *)right);
 }
 
 /* ---------------------------------------------------------------------------

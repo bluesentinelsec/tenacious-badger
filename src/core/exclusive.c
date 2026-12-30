@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 /* Its address names the calling thread: no two running threads share it. */
-static _Thread_local char tb_exclusive_token = 0;
+static TB_THREAD_LOCAL char tb_exclusive_token = 0;
 
 static size_t tb_exclusive_me(void)
 {

@@ -20,7 +20,7 @@ tb_environment_result tb_environment_get_string(const tb_allocator *allocator, c
     while (result == TB_ENVIRONMENT_BUFFER_TOO_SMALL)
     {
         const size_t capacity = length + 1;
-        char *const read = tb_malloc(capacity);
+        char *const read = (char *)tb_malloc(capacity);
         result = tb_environment_get(name, read, capacity, &length);
         if (result == TB_ENVIRONMENT_OK)
         {

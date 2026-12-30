@@ -453,7 +453,7 @@ static void check_namespace(tb_shader_checker *checker, tb_shader_node *node)
     const tb_shader_name qualified = checker->path.length == 0
                                          ? node->name
                                          : tb_shader_check_join(checker, checker->path, node->name);
-    tb_shader_symbol *existing = tb_table_get(checker->globals, &qualified);
+    tb_shader_symbol *existing = (tb_shader_symbol *)tb_table_get(checker->globals, &qualified);
     if (existing == NULL)
     {
         existing =
@@ -648,14 +648,14 @@ static tb_shader_symbol *declare_function(tb_shader_checker *checker, tb_shader_
     tb_shader_symbol *first = NULL;
     if (owner != NULL)
     {
-        first = tb_table_get(owner->structure->members, &node->name);
+        first = (tb_shader_symbol *)tb_table_get(owner->structure->members, &node->name);
     }
     else if (checker->scope_depth == 0)
     {
         const tb_shader_name qualified =
             checker->path.length == 0 ? node->name
                                       : tb_shader_check_join(checker, checker->path, node->name);
-        first = tb_table_get(checker->globals, &qualified);
+        first = (tb_shader_symbol *)tb_table_get(checker->globals, &qualified);
     }
     if (first != NULL && first->kind == TB_SHADER_SYMBOL_FUNCTION)
     {
@@ -711,7 +711,8 @@ static void check_method_definition(tb_shader_checker *checker, tb_shader_node *
         return;
     }
     check_signature(checker, node);
-    tb_shader_symbol *const first = tb_table_get(owner->type->structure->members, &method);
+    tb_shader_symbol *const first =
+        (tb_shader_symbol *)tb_table_get(owner->type->structure->members, &method);
     tb_shader_symbol *found = NULL;
     for (tb_shader_symbol *overload = first; overload != NULL; overload = overload->next_overload)
     {
@@ -896,7 +897,7 @@ static void check_members(tb_shader_checker *checker, tb_shader_node *node, tb_s
             check_declaration(checker, member);
         }
     }
-    type->structure->fields = tb_array_data(fields);
+    type->structure->fields = (tb_shader_symbol **)tb_array_data(fields);
     type->structure->field_count = tb_array_length(fields);
     type->structure->is_complete = true;
     const tb_shader_type *const outer_owner = checker->method_owner;

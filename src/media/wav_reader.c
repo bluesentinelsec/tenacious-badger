@@ -697,7 +697,7 @@ static tb_wav_result open_reader(tb_stream *stream, const tb_allocator *allocato
         tb_sound_format_size(made->info.spec.format) * made->info.spec.channels;
     if (made->encoding == WAV_IMA_ADPCM)
     {
-        made->block = tb_allocator_alloc(&resolved, made->block_align, 1);
+        made->block = (unsigned char *)tb_allocator_alloc(&resolved, made->block_align, 1);
         made->decoded = TB_ALLOCATOR_NEW_ARRAY(&resolved, int16_t,
                                                made->frames_per_block * made->info.spec.channels);
     }
@@ -899,11 +899,11 @@ tb_wav_result tb_wav_reader_read(tb_wav_reader *reader, void *samples, size_t le
     {
         if (reader->encoding == WAV_IMA_ADPCM)
         {
-            result = read_ima(reader, samples, count, error);
+            result = read_ima(reader, (unsigned char *)samples, count, error);
         }
         else
         {
-            result = read_raw(reader, samples, count, error);
+            result = read_raw(reader, (unsigned char *)samples, count, error);
         }
     }
     *frames = reader->position - start;

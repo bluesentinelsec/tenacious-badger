@@ -33,7 +33,7 @@ struct tb_data_diagnostics
 
 tb_data_diagnostics *tb_data_diagnostics_create(void)
 {
-    return tb_calloc(1, sizeof(tb_data_diagnostics));
+    return (tb_data_diagnostics *)tb_calloc(1, sizeof(tb_data_diagnostics));
 }
 
 void tb_data_diagnostics_clear(tb_data_diagnostics *diagnostics)
@@ -125,7 +125,7 @@ void tb_data_report_plain(tb_data_diagnostics *diagnostics, tb_data_severity sev
                           const char *file_name, size_t line, size_t column, const char *path,
                           const char *reason, const char *detail)
 {
-    tb_data_entry entry = {0};
+    tb_data_entry entry = TB_ZERO;
 
     if (diagnostics == NULL)
     {
@@ -157,8 +157,8 @@ void tb_data_report_plain(tb_data_diagnostics *diagnostics, tb_data_severity sev
     if (diagnostics->count == diagnostics->capacity)
     {
         const size_t capacity = diagnostics->capacity == 0 ? 16 : diagnostics->capacity * 2;
-        diagnostics->entries =
-            tb_realloc_array(diagnostics->entries, capacity, sizeof(tb_data_entry));
+        diagnostics->entries = (tb_data_entry *)tb_realloc_array(diagnostics->entries, capacity,
+                                                                 sizeof(tb_data_entry));
         diagnostics->capacity = capacity;
     }
     entry = (tb_data_entry){.severity = severity,

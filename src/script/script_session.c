@@ -85,7 +85,7 @@ typedef struct tb_script_session_open_job
 
 static mrb_value tb_script_session_open(mrb_state *mrb, void *userdata)
 {
-    tb_script_session_open_job *job = userdata;
+    tb_script_session_open_job *job = (tb_script_session_open_job *)userdata;
     tb_script_session *session = job->session;
     session->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, session->context, session->name);
@@ -109,7 +109,7 @@ tb_script_result tb_script_session_create(tb_script *script, const char *name,
         return tb_script_fail(script, TB_SCRIPT_IN_USE, "",
                               "the state has a session already: destroy it first", "", 0, "");
     }
-    tb_script_session *made = tb_calloc(1, sizeof(*made));
+    tb_script_session *made = (tb_script_session *)tb_calloc(1, sizeof(*made));
     made->script = script;
     made->name = tb_str_dup(NULL, name == NULL ? TB_SCRIPT_SESSION_NAME : name);
     mrb_state *mrb = script->mrb;
@@ -181,7 +181,7 @@ static void tb_script_session_collect(struct mrb_parser_state *parser,
                                       const struct mrb_parser_token *token, void *data)
 {
     (void)parser;
-    tb_array_push(data, token);
+    tb_array_push((tb_array *)data, token);
 }
 
 /* Whether a source ends in a backslash, which joins its line to the next. */
@@ -225,14 +225,14 @@ static tb_script_entry_status tb_script_session_status(const struct mrb_parser_s
 
 static mrb_value tb_script_session_read(mrb_state *mrb, void *userdata)
 {
-    tb_script_session_read_job *job = userdata;
+    tb_script_session_read_job *job = (tb_script_session_read_job *)userdata;
     const mrb_ccontext *own = job->session->context;
     job->context = mrb_ccontext_new(mrb);
     job->context->capture_errors = TRUE;
     job->context->no_exec = TRUE;
     if (own->slen > 0)
     {
-        job->context->syms = mrb_calloc(mrb, (size_t)own->slen, sizeof(mrb_sym));
+        job->context->syms = (mrb_sym *)mrb_calloc(mrb, (size_t)own->slen, sizeof(mrb_sym));
         memcpy(job->context->syms, own->syms, (size_t)own->slen * sizeof(mrb_sym));
         job->context->slen = own->slen;
     }
@@ -370,8 +370,8 @@ static tb_script_token_kind tb_script_token_kind_of(const struct mrb_parser_toke
 static int tb_script_token_compare(const void *left, const void *right, void *context)
 {
     (void)context;
-    const struct mrb_parser_token *a = left;
-    const struct mrb_parser_token *b = right;
+    const struct mrb_parser_token *a = (const struct mrb_parser_token *)left;
+    const struct mrb_parser_token *b = (const struct mrb_parser_token *)right;
     if (a->begin != b->begin)
     {
         return a->begin < b->begin ? -1 : 1;
@@ -461,7 +461,7 @@ static void tb_script_session_syntax(tb_script_session_eval_job *job, int32_t li
  * collector sees it. Protected by the caller, as tb_script_run_job() is. */
 static mrb_value tb_script_session_run(mrb_state *mrb, void *userdata)
 {
-    tb_script_session_eval_job *job = userdata;
+    tb_script_session_eval_job *job = (tb_script_session_eval_job *)userdata;
     tb_script_session *session = job->session;
     mrb_ccontext *context = session->context;
     /* The slots of the locals assigned before, and not of those this entry
@@ -512,7 +512,7 @@ static mrb_value tb_script_session_run(mrb_state *mrb, void *userdata)
 
 static mrb_value tb_script_session_inspect(mrb_state *mrb, void *userdata)
 {
-    const mrb_value *value = userdata;
+    const mrb_value *value = (const mrb_value *)userdata;
     return mrb_inspect(mrb, *value);
 }
 
@@ -533,7 +533,7 @@ static void tb_script_session_keep(tb_script_session *session, tb_script_value *
     tb_free(session->inspect);
     tb_str_free(NULL, session->class_name);
     session->inspect_length = (size_t)RSTRING_LEN(text);
-    session->inspect = tb_malloc(session->inspect_length + 1);
+    session->inspect = (char *)tb_malloc(session->inspect_length + 1);
     memcpy(session->inspect, RSTRING_PTR(text), session->inspect_length);
     session->inspect[session->inspect_length] = '\0';
     session->class_name = tb_str_dup(NULL, mrb_obj_classname(mrb, last));
@@ -715,7 +715,7 @@ typedef struct tb_script_method_walk
 
 static int tb_script_collect_method(mrb_state *mrb, mrb_sym symbol, mrb_method_t method, void *data)
 {
-    tb_script_method_walk *walk = data;
+    tb_script_method_walk *walk = (tb_script_method_walk *)data;
     tb_script_method_entry entry = {0};
     entry.symbol = symbol;
     entry.order = tb_array_length(walk->entries);
@@ -737,8 +737,8 @@ static int tb_script_collect_method(mrb_state *mrb, mrb_sym symbol, mrb_method_t
 static int tb_script_method_compare(const void *left, const void *right, void *context)
 {
     (void)context;
-    const tb_script_method_entry *a = left;
-    const tb_script_method_entry *b = right;
+    const tb_script_method_entry *a = (const tb_script_method_entry *)left;
+    const tb_script_method_entry *b = (const tb_script_method_entry *)right;
     if (a->symbol != b->symbol)
     {
         return a->symbol < b->symbol ? -1 : 1;
@@ -790,7 +790,7 @@ typedef struct tb_script_variable_walk
 static int tb_script_collect_variable(mrb_state *mrb, mrb_sym symbol, mrb_value value, void *data)
 {
     (void)value;
-    const tb_script_variable_walk *walk = data;
+    const tb_script_variable_walk *walk = (const tb_script_variable_walk *)data;
     mrb_int length = 0;
     const char *name = mrb_sym_name_len(mrb, symbol, &length);
     if (name == NULL || length == 0)
@@ -1072,7 +1072,7 @@ static bool tb_script_session_receiver(tb_script_session *session, const char *t
 
 static mrb_value tb_script_session_give_members(mrb_state *mrb, void *userdata)
 {
-    tb_script_members_job *job = userdata;
+    tb_script_members_job *job = (tb_script_members_job *)userdata;
     mrb_value value = mrb_nil_value();
     struct RClass *klass = NULL;
     if (!tb_script_session_receiver(job->session, job->receiver, job->length, &value, &klass))
@@ -1143,7 +1143,7 @@ typedef struct tb_script_files_walk
 static void tb_script_give_file(void *context, const char *name, size_t length,
                                 const tb_vfs_info *info)
 {
-    const tb_script_files_walk *walk = context;
+    const tb_script_files_walk *walk = (const tb_script_files_walk *)context;
     const char suffix[] = ".rb";
     const size_t suffix_length = sizeof(suffix) - 1;
     if (info->kind == TB_VFS_DIRECTORY)

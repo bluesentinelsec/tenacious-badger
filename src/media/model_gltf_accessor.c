@@ -144,8 +144,10 @@ tb_model_result tb_gltf_read_buffers(tb_gltf *gltf)
     const tb_json_value *const buffers = tb_gltf_array(gltf->root, "buffers", &gltf->buffer_count);
     const tb_json_value *const views = tb_gltf_array(gltf->root, "bufferViews", &gltf->view_count);
 
-    gltf->buffers = tb_model_alloc(gltf->scratch, gltf->buffer_count, sizeof(*gltf->buffers));
-    gltf->views = tb_model_alloc(gltf->scratch, gltf->view_count, sizeof(*gltf->views));
+    gltf->buffers =
+        (tb_gltf_span *)tb_model_alloc(gltf->scratch, gltf->buffer_count, sizeof(*gltf->buffers));
+    gltf->views =
+        (tb_gltf_span *)tb_model_alloc(gltf->scratch, gltf->view_count, sizeof(*gltf->views));
     if (gltf->buffers == NULL || gltf->views == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -374,7 +376,7 @@ tb_model_result tb_gltf_read_floats(tb_gltf *gltf, tb_model *owner, uint32_t ind
     {
         return result;
     }
-    float *const read = tb_model_alloc(owner, accessor.count * components, sizeof(*read));
+    float *const read = (float *)tb_model_alloc(owner, accessor.count * components, sizeof(*read));
     if (read == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -413,7 +415,8 @@ tb_model_result tb_gltf_read_integers(tb_gltf *gltf, tb_model *owner, uint32_t i
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, "accessors", index,
                             "indices that are not unsigned integers");
     }
-    uint32_t *const read = tb_model_alloc(owner, accessor.count * components, sizeof(*read));
+    uint32_t *const read =
+        (uint32_t *)tb_model_alloc(owner, accessor.count * components, sizeof(*read));
     if (read == NULL)
     {
         return tb_gltf_no_memory(gltf);

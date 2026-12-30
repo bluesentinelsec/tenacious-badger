@@ -381,7 +381,7 @@ static bool tb_menus_item_available(tb_game_menus *menus, tb_game_menus_item ite
 
 static void tb_menus_on_custom(const tb_gui_event *event, void *user)
 {
-    const tb_menus_target *const target = user;
+    const tb_menus_target *const target = (const tb_menus_target *)user;
     tb_game_menus *const menus = target->menus;
     const tb_game_menus_custom_item *const item = &menus->desc.items[target->index];
 
@@ -412,7 +412,7 @@ static tb_widget tb_menus_custom_button(tb_game_menus *menus, tb_widget items, s
 
     if (!tb_widget_alive(button))
     {
-        button = tb_button(items, &(tb_button_desc){.text = item->title});
+        button = tb_button(items, TB_TEMPORARY(tb_button_desc, .text = item->title));
         tb_widget_set_name(button, item->name);
     }
     /* Bound once, however often the items are arranged. */
@@ -437,7 +437,7 @@ static void tb_menus_arrange_items(tb_game_menus *menus, tb_game_menus_screen sc
     {
         return;
     }
-    tb_menus_row *const rows = tb_calloc(capacity, sizeof(*rows));
+    tb_menus_row *const rows = (tb_menus_row *)tb_calloc(capacity, sizeof(*rows));
     for (size_t item = 0; item < TB_GAME_MENUS_ITEM_COUNT; item++)
     {
         const tb_menus_item_info *const info = &tb_menus_items[item];
@@ -676,7 +676,7 @@ static void tb_menus_lower_ui(tb_game_menus *menus, bool at_once)
 
 static void tb_menus_on_menu(void *user, const tb_input_action_event *event)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     (void)event;
     menus->menu_pressed = true;
@@ -695,14 +695,16 @@ static bool tb_menus_bind_input(tb_game_menus *menus)
     }
     const tb_input_action menu = tb_input_find_action(input, TB_MENUS_ACTION_MENU);
     menus->menu_binding_count = tb_input_player_count(input);
-    menus->menu_bindings = tb_calloc(menus->menu_binding_count, sizeof(*menus->menu_bindings));
+    menus->menu_bindings =
+        (tb_input_binding *)tb_calloc(menus->menu_binding_count, sizeof(*menus->menu_bindings));
     for (size_t index = 0; index < menus->menu_binding_count && menu.id != 0; index++)
     {
         menus->menu_bindings[index] =
             tb_input_bind(tb_input_player_at(input, index), menu, TB_INPUT_EVENT_TRIGGERED,
                           tb_menus_on_menu, menus);
     }
-    tb_gui_use_input(menus->gui, &(tb_gui_input_desc){.player = tb_input_player_at(input, 0)});
+    tb_gui_use_input(menus->gui,
+                     TB_TEMPORARY(tb_gui_input_desc, .player = tb_input_player_at(input, 0)));
     return true;
 }
 
@@ -846,7 +848,7 @@ static void tb_menus_perform(tb_game_menus *menus)
 
 static void tb_menus_on_covered(void *user)
 {
-    tb_menus_perform(user);
+    tb_menus_perform((tb_game_menus *)user);
 }
 
 /* Whether an action goes through the fade: every one but the pause menu's
@@ -886,12 +888,11 @@ tb_game_menus_result tb_menus_request(tb_game_menus *menus, tb_menus_action acti
         tb_menus_perform(menus);
         return TB_GAME_MENUS_OK;
     }
-    tb_fade_transition_start(menus->desc.fade,
-                             &(tb_fade_transition_desc){.out_seconds = menus->desc.fade_seconds,
-                                                        .in_seconds = menus->desc.fade_seconds,
-                                                        .color = menus->desc.fade_color,
-                                                        .swap = tb_menus_on_covered,
-                                                        .user = menus});
+    tb_fade_transition_start(
+        menus->desc.fade,
+        TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = menus->desc.fade_seconds,
+                     .in_seconds = menus->desc.fade_seconds, .color = menus->desc.fade_color,
+                     .swap = tb_menus_on_covered, .user = menus));
     return TB_GAME_MENUS_OK;
 }
 
@@ -984,7 +985,7 @@ static void tb_menus_quit_now(tb_game_menus *menus)
 
 static void tb_menus_on_quit_answer(tb_message_result result, void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     tb_menus_answered(menus);
     if (result == TB_MESSAGE_RESULT_YES)
@@ -995,7 +996,7 @@ static void tb_menus_on_quit_answer(tb_message_result result, void *user)
 
 static void tb_menus_on_title_answer(tb_message_result result, void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     tb_menus_answered(menus);
     if (result == TB_MESSAGE_RESULT_YES)
@@ -1099,7 +1100,7 @@ static void tb_menus_back(tb_game_menus *menus)
 
 static void tb_menus_on_back_event(const tb_gui_event *event, void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     tb_gui_accept_event(event);
     /* Escape is `ui_menu` and Back at once: having opened the pause menu,
@@ -1113,7 +1114,7 @@ static void tb_menus_on_back_event(const tb_gui_event *event, void *user)
 
 static void tb_menus_on_options_closed(void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     /* The question about changes not applied was answered, or none was
      * asked. */
@@ -1126,14 +1127,14 @@ static void tb_menus_on_options_closed(void *user)
 
 static void tb_menus_on_options_trace(void *user, const char *what)
 {
-    tb_menus_trace(user, "%s", what);
+    tb_menus_trace((const tb_game_menus *)user, "%s", what);
 }
 
 /* A binding changed: the game is told as it asked to be, with its own
  * `user`. */
 static void tb_menus_on_options_rebound(void *user)
 {
-    const tb_game_menus *const menus = user;
+    const tb_game_menus *const menus = (const tb_game_menus *)user;
 
     if (menus->desc.options.rebound != NULL)
     {
@@ -1191,7 +1192,7 @@ static tb_game_menus_item tb_menus_command_item(const tb_game_menus *menus,
 
 static void tb_menus_on_command(const tb_gui_event *event, void *user)
 {
-    const tb_menus_target *const target = user;
+    const tb_menus_target *const target = (const tb_menus_target *)user;
     tb_game_menus *const menus = target->menus;
     const tb_menus_command command = (tb_menus_command)target->index;
 
@@ -1236,7 +1237,7 @@ static void tb_menus_prepare(tb_game_menus *menus, tb_game_menus_screen screen, 
      * parent's first cell. */
     if (!tb_grid_info(widget, &placed))
     {
-        (void)tb_grid(widget, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
+        (void)tb_grid(widget, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));
     }
     if (menus->desc.theme != NULL)
     {
@@ -1294,14 +1295,14 @@ static void tb_menus_watch(tb_game_menus *menus, tb_game_menus_screen screen)
     {
         return;
     }
-    (void)tb_gui_watch(
-        menus->screens[screen], menus->desc.files, path,
-        &(tb_gui_watch_options){.callback = tb_menus_on_reload, .user = &menus->watches[screen]});
+    (void)tb_gui_watch(menus->screens[screen], menus->desc.files, path,
+                       TB_TEMPORARY(tb_gui_watch_options, .callback = tb_menus_on_reload,
+                                    .user = &menus->watches[screen]));
 }
 
 static void tb_menus_on_reload(tb_widget widget, const tb_gui_file_error *error, void *user)
 {
-    const tb_menus_target *const target = user;
+    const tb_menus_target *const target = (const tb_menus_target *)user;
 
     if (error != NULL)
     {
@@ -1743,7 +1744,7 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
         tb_menus_note(told, wrong);
         return TB_GAME_MENUS_INVALID;
     }
-    tb_game_menus *const made = tb_calloc(1, sizeof(*made));
+    tb_game_menus *const made = (tb_game_menus *)tb_calloc(1, sizeof(*made));
     made->desc = *desc;
     made->gui = desc->gui;
     made->parent = tb_widget_alive(desc->parent) ? desc->parent : tb_gui_root(desc->gui);
@@ -1760,7 +1761,8 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
     made->quit_context = quit_context;
     made->awaited = TB_INPUT_NO_PLAYER;
     made->pause_allowed = true;
-    made->customs = tb_calloc(desc->item_count > 0 ? desc->item_count : 1, sizeof(*made->customs));
+    made->customs = (tb_menus_target *)tb_calloc(desc->item_count > 0 ? desc->item_count : 1,
+                                                 sizeof(*made->customs));
     for (size_t index = 0; index < desc->item_count; index++)
     {
         made->customs[index] = (tb_menus_target){.menus = made, .index = index};
@@ -1774,8 +1776,9 @@ tb_game_menus_result tb_menus_create(const tb_game_menus_desc *desc, tb_menus_qu
     }
     if (!tb_widget_alive(desc->parent))
     {
-        (void)tb_grid_column_configure(made->parent, 0, &(tb_grid_track){.weight = 1.0f});
-        (void)tb_grid_row_configure(made->parent, 0, &(tb_grid_track){.weight = 1.0f});
+        (void)tb_grid_column_configure(made->parent, 0,
+                                       TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+        (void)tb_grid_row_configure(made->parent, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     }
     if (desc->settings != NULL)
     {

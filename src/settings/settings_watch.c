@@ -61,7 +61,7 @@ static tb_path_view tb_settings_watch_path(const tb_settings_watch *watch)
 static tb_settings_stamp tb_settings_watch_look(const tb_settings_watch *watch)
 {
     tb_settings_stamp stamp = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (tb_fs_query(tb_settings_watch_path(watch), &info) == TB_FS_OK)
     {
@@ -120,15 +120,15 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
     {
         return result;
     }
-    *watch = tb_calloc(1, sizeof(**watch));
+    *watch = (tb_settings_watch *)tb_calloc(1, sizeof(**watch));
     (*watch)->settings = settings;
     (*watch)->layer = layer;
     (*watch)->watcher = watcher;
-    (*watch)->path = tb_malloc(path.length + 1);
+    (*watch)->path = (char *)tb_malloc(path.length + 1);
     memcpy((*watch)->path, path.data, path.length);
     (*watch)->path[path.length] = '\0';
     (*watch)->path_length = path.length;
-    (*watch)->name = tb_malloc(parts.name.length + 1);
+    (*watch)->name = (char *)tb_malloc(parts.name.length + 1);
     memcpy((*watch)->name, parts.name.data, parts.name.length);
     (*watch)->name[parts.name.length] = '\0';
     (*watch)->unknown_is_fault = chosen.unknown_is_fault;
@@ -143,7 +143,7 @@ tb_watch_result tb_settings_watch_file(tb_settings *settings, tb_setting_layer l
  * of them. */
 static void tb_settings_watch_take_settled(tb_settings_watch *watch)
 {
-    tb_watcher_change change = {0};
+    tb_watcher_change change = TB_ZERO;
     tb_watch_result result = TB_WATCH_OK;
 
     for (;;)

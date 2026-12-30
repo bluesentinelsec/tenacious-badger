@@ -25,15 +25,15 @@ int tb_host_command_test(const tb_command_call *call)
     const tb_cli_option options[] = {
         {.long_name = "run",
          .name = "TEXT",
-         .text = &run,
          .help = "Run only the tests whose names hold this text, as greeting, GreetingTest or "
-                 "test_greets."},
+                 "test_greets.",
+         .text = &run},
         {.long_name = "json",
-         .flag = &json,
-         .help = "Report as one JSON document, for a program to read; for a tool in Ruby."},
+         .help = "Report as one JSON document, for a program to read; for a tool in Ruby.",
+         .flag = &json},
         {.long_name = "release",
-         .flag = &release,
-         .help = "Build a project in C optimized, as it ships, in place of one to debug."},
+         .help = "Build a project in C optimized, as it ships, in place of one to debug.",
+         .flag = &release},
     };
     const tb_cli_command command = {
         .name = call->name,

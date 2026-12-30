@@ -26,7 +26,7 @@
 #include "badger/thread.h"
 #include "badger/utf8.h"
 
-#define COBJMACROS
+#include "com.h"
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 
@@ -259,8 +259,8 @@ static IMMDeviceEnumerator *tb_wasapi_enumerator(const tb_wasapi *wasapi)
 {
     IMMDeviceEnumerator *enumerator = NULL;
     const HRESULT result =
-        wasapi->co_create_instance(&tb_wasapi_clsid_enumerator, NULL, CLSCTX_ALL,
-                                   &tb_wasapi_iid_enumerator, (void **)&enumerator);
+        wasapi->co_create_instance(TB_COM_ID(tb_wasapi_clsid_enumerator), NULL, CLSCTX_ALL,
+                                   TB_COM_ID(tb_wasapi_iid_enumerator), (void **)&enumerator);
 
     return SUCCEEDED(result) ? enumerator : NULL;
 }
@@ -277,7 +277,7 @@ static void tb_wasapi_endpoint_name(const tb_wasapi *wasapi, IMMDevice *endpoint
     {
         return;
     }
-    if (SUCCEEDED(IPropertyStore_GetValue(store, &tb_wasapi_key_friendly_name, &value)))
+    if (SUCCEEDED(IPropertyStore_GetValue(store, TB_COM_ID(tb_wasapi_key_friendly_name), &value)))
     {
         if (value.vt == VT_LPWSTR)
         {
@@ -294,7 +294,7 @@ static void tb_wasapi_endpoint_name(const tb_wasapi *wasapi, IMMDevice *endpoint
 
 static void tb_wasapi_close(void *native)
 {
-    tb_wasapi *const wasapi = native;
+    tb_wasapi *const wasapi = (tb_wasapi *)native;
 
     tb_library_close(wasapi->avrt);
     tb_library_close(wasapi->ole32);
@@ -325,8 +325,8 @@ static void tb_wasapi_describe(const tb_wasapi *wasapi, IMMDevice *endpoint,
         wasapi->co_task_mem_free(id);
     }
     tb_wasapi_endpoint_name(wasapi, endpoint, info->name, sizeof(info->name));
-    if (SUCCEEDED(IMMDevice_Activate(endpoint, &tb_wasapi_iid_audio_client, CLSCTX_ALL, NULL,
-                                     (void **)&client)))
+    if (SUCCEEDED(IMMDevice_Activate(endpoint, TB_COM_ID(tb_wasapi_iid_audio_client), CLSCTX_ALL,
+                                     NULL, (void **)&client)))
     {
         if (SUCCEEDED(IAudioClient_GetMixFormat(client, &mix)))
         {
@@ -340,7 +340,7 @@ static void tb_wasapi_describe(const tb_wasapi *wasapi, IMMDevice *endpoint,
 
 static size_t tb_wasapi_list(void *native, tb_audio_device_info *devices, size_t capacity)
 {
-    const tb_wasapi *const wasapi = native;
+    const tb_wasapi *const wasapi = (const tb_wasapi *)native;
     const bool entered = tb_wasapi_com_enter(wasapi);
     IMMDeviceEnumerator *const enumerator = tb_wasapi_enumerator(wasapi);
     IMMDeviceCollection *collection = NULL;
@@ -410,8 +410,8 @@ static void tb_wasapi_wake_to_reroute(tb_wasapi_stream *stream)
 static HRESULT STDMETHODCALLTYPE tb_wasapi_query_interface(IMMNotificationClient *client,
                                                            REFIID iid, void **object)
 {
-    if (IsEqualIID(iid, &tb_wasapi_iid_unknown) ||
-        IsEqualIID(iid, &tb_wasapi_iid_notification_client))
+    if (IsEqualIID(iid, TB_COM_ID(tb_wasapi_iid_unknown)) ||
+        IsEqualIID(iid, TB_COM_ID(tb_wasapi_iid_notification_client)))
     {
         *object = client;
         return S_OK;
@@ -608,6 +608,10 @@ static tb_audio_device_result tb_wasapi_find_endpoint(tb_wasapi_stream *stream,
 static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
                                                      tb_audio_device_error *error)
 {
+    WAVEFORMATEXTENSIBLE format = TB_ZERO;
+    REFERENCE_TIME requested = TB_ZERO;
+    uint32_t rate = 0;
+    tb_audio_device_latency latency = TB_ZERO;
     const tb_wasapi *const wasapi = stream->wasapi;
     const DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
                         AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -616,8 +620,8 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
     REFERENCE_TIME minimum_period = 0;
     REFERENCE_TIME stream_latency = 0;
     LPWSTR id = NULL;
-    HRESULT result = IMMDevice_Activate(stream->endpoint, &tb_wasapi_iid_audio_client, CLSCTX_ALL,
-                                        NULL, (void **)&stream->client);
+    HRESULT result = IMMDevice_Activate(stream->endpoint, TB_COM_ID(tb_wasapi_iid_audio_client),
+                                        CLSCTX_ALL, NULL, (void **)&stream->client);
 
     if (FAILED(result))
     {
@@ -640,12 +644,10 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
                                       : TB_AUDIO_DEVICE_MAX_CHANNELS;
     }
     wasapi->co_task_mem_free(mix);
-    const WAVEFORMATEXTENSIBLE format =
-        tb_wasapi_wave_format(stream->format.sample_rate, stream->format.channels);
-    const REFERENCE_TIME requested =
-        stream->period_frames == 0
-            ? 0
-            : tb_wasapi_duration(stream->period_frames, stream->format.sample_rate);
+    format = tb_wasapi_wave_format(stream->format.sample_rate, stream->format.channels);
+    requested = stream->period_frames == 0
+                    ? 0
+                    : tb_wasapi_duration(stream->period_frames, stream->format.sample_rate);
     result = IAudioClient_Initialize(stream->client, AUDCLNT_SHAREMODE_SHARED, flags, requested, 0,
                                      &format.Format, NULL);
     if (FAILED(result))
@@ -662,7 +664,7 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
     {
         goto failed;
     }
-    result = IAudioClient_GetService(stream->client, &tb_wasapi_iid_render_client,
+    result = IAudioClient_GetService(stream->client, TB_COM_ID(tb_wasapi_iid_render_client),
                                      (void **)&stream->render);
     if (FAILED(result))
     {
@@ -671,8 +673,8 @@ static tb_audio_device_result tb_wasapi_start_client(tb_wasapi_stream *stream,
     }
     (void)IAudioClient_GetDevicePeriod(stream->client, &default_period, &minimum_period);
     (void)IAudioClient_GetStreamLatency(stream->client, &stream_latency);
-    const uint32_t rate = stream->format.sample_rate;
-    const tb_audio_device_latency latency =
+    rate = stream->format.sample_rate;
+    latency =
         tb_audio_device_latency_of(tb_wasapi_frames(default_period, rate), stream->buffer_frames,
                                    rate, (double)stream_latency / TB_WASAPI_UNITS_PER_SECOND);
     tb_audio_device_set_latency(stream->device, &latency);
@@ -772,7 +774,7 @@ static void tb_wasapi_serve(tb_wasapi_stream *stream)
 
 static void tb_wasapi_stream_main(void *argument)
 {
-    tb_wasapi_stream *const stream = argument;
+    tb_wasapi_stream *const stream = (tb_wasapi_stream *)argument;
     const tb_wasapi *const wasapi = stream->wasapi;
     const bool entered = tb_wasapi_com_enter(wasapi);
     HANDLE task = NULL;
@@ -848,7 +850,7 @@ static wchar_t *tb_wasapi_copy_id(const char *id)
     {
         return NULL;
     }
-    copy = tb_calloc(units + 1, sizeof(*copy));
+    copy = (wchar_t *)tb_calloc(units + 1, sizeof(*copy));
     (void)tb_utf8_to_utf16(id, length, (uint16_t *)copy, units, &units);
     return copy;
 }
@@ -857,10 +859,10 @@ static tb_audio_device_result tb_wasapi_open(void *native, tb_audio_device_reque
                                              tb_audio_device *device, void **opened,
                                              tb_audio_device_error *error)
 {
-    tb_wasapi_stream *const stream = tb_calloc(1, sizeof(*stream));
+    tb_wasapi_stream *const stream = (tb_wasapi_stream *)tb_calloc(1, sizeof(*stream));
     const tb_thread_options options = {.name = "audio device", .priority = TB_THREAD_PRIORITY_HIGH};
 
-    stream->wasapi = native;
+    stream->wasapi = (tb_wasapi *)native;
     stream->device = device;
     stream->format = request->format;
     stream->period_frames = request->period_frames;
@@ -901,7 +903,7 @@ static tb_audio_device_result tb_wasapi_open(void *native, tb_audio_device_reque
 
 static void tb_wasapi_close_stream(void *native, void *opened)
 {
-    tb_wasapi_stream *const stream = opened;
+    tb_wasapi_stream *const stream = (tb_wasapi_stream *)opened;
 
     (void)native;
     tb_platform_atomic_u32_store(&stream->quit, 1u);
@@ -917,7 +919,7 @@ static const tb_audio_system_ops tb_wasapi_ops = {tb_wasapi_close, tb_wasapi_inf
 tb_audio_device_result tb_native_audio_open(const tb_audio_system_ops **ops, void **native,
                                             tb_audio_device_error *error)
 {
-    tb_wasapi *const wasapi = tb_calloc(1, sizeof(*wasapi));
+    tb_wasapi *const wasapi = (tb_wasapi *)tb_calloc(1, sizeof(*wasapi));
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     const tb_library_binding ole32[] = {
         {"CoInitializeEx", (tb_library_function *)&wasapi->co_initialize_ex, true},

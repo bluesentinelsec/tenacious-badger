@@ -105,9 +105,11 @@ static tb_shader_stage tb_host_kit_stage(tb_rhi_stage stage)
 bool tb_host_kit_shader(tb_host_kit *box, const char *path, const char *source, const char *entry,
                         tb_rhi_stage stage, tb_rhi_shader *shader)
 {
+    const void *code = NULL;
+    size_t size = 0;
     const tb_shader_file file = {path, source, tb_str_length(source)};
     tb_shader_compile_request request = {0};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     bool made = false;
@@ -137,8 +139,8 @@ bool tb_host_kit_shader(tb_host_kit *box, const char *path, const char *source, 
         goto done;
     }
     /* The null backend runs nothing, so the checked source stands in. */
-    const void *const code = compiled.code != NULL ? compiled.code : (const void *)source;
-    const size_t size = compiled.code != NULL ? compiled.code_size : file.length;
+    code = compiled.code != NULL ? compiled.code : (const void *)source;
+    size = compiled.code != NULL ? compiled.code_size : file.length;
     if (tb_rhi_shader_create_compiled(box->device, &request, code, size, shader, &error) !=
         TB_RHI_OK)
     {
@@ -457,7 +459,7 @@ static bool tb_host_kit_make_scene(tb_host_kit_run *run)
 
 bool tb_host_kit_create(tb_host_context *context, const tb_host_kit_scene *scene, void **state)
 {
-    tb_host_kit_run *const run = tb_calloc(1, sizeof(*run));
+    tb_host_kit_run *const run = (tb_host_kit_run *)tb_calloc(1, sizeof(*run));
     tb_host_kit *const box = &run->box;
     const tb_host_launch *const launch = tb_host_context_launch(context);
 
@@ -501,7 +503,7 @@ bool tb_host_kit_create(tb_host_context *context, const tb_host_kit_scene *scene
 
 void tb_host_kit_enter(tb_host_context *context, void *state)
 {
-    const tb_host_kit_run *const run = state;
+    const tb_host_kit_run *const run = (const tb_host_kit_run *)state;
 
     tb_host_context_set_clear(context, run->scene->clear);
     tb_host_context_set_whole_window(context, run->scene->whole_window);
@@ -510,7 +512,7 @@ void tb_host_kit_enter(tb_host_context *context, void *state)
 
 void tb_host_kit_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    tb_host_kit_run *const run = state;
+    tb_host_kit_run *const run = (tb_host_kit_run *)state;
     tb_host_kit *const box = &run->box;
 
     if (run->drew && run->inspector != NULL)
@@ -530,7 +532,7 @@ void tb_host_kit_update(tb_host_context *context, void *state, const tb_host_tim
 
 void tb_host_kit_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    tb_host_kit_run *const run = state;
+    tb_host_kit_run *const run = (tb_host_kit_run *)state;
     double between = time->alpha * time->tick_seconds;
 
     (void)context;
@@ -583,7 +585,7 @@ static bool tb_host_kit_function_key(const tb_host_kit_run *run, const tb_window
 
 bool tb_host_kit_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
-    tb_host_kit_run *const run = state;
+    tb_host_kit_run *const run = (tb_host_kit_run *)state;
 
     (void)context;
     if (tb_host_kit_function_key(run, event) && tb_host_kit_scene_event(run, event))
@@ -609,12 +611,12 @@ bool tb_host_kit_event(tb_host_context *context, void *state, const tb_window_ev
 void tb_host_kit_pause(tb_host_context *context, void *state)
 {
     (void)context;
-    tb_host_kit_release(state);
+    tb_host_kit_release((tb_host_kit_run *)state);
 }
 
 void tb_host_kit_settings_changed(tb_host_context *context, void *state, uint32_t changes)
 {
-    tb_host_kit_run *const run = state;
+    tb_host_kit_run *const run = (tb_host_kit_run *)state;
 
     if ((changes & TB_HOST_CHANGE_RENDERER) == 0)
     {
@@ -636,7 +638,7 @@ void tb_host_kit_settings_changed(tb_host_context *context, void *state, uint32_
 
 void tb_host_kit_destroy(tb_host_context *context, void *state)
 {
-    tb_host_kit_run *const run = state;
+    tb_host_kit_run *const run = (tb_host_kit_run *)state;
 
     (void)context;
     if (run == NULL)

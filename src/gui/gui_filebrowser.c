@@ -99,7 +99,7 @@ static tb_gui_browser *tb_gui_browser_of(tb_widget widget)
     {
         return NULL;
     }
-    return tb_widget_data(widget);
+    return (tb_gui_browser *)tb_widget_data(widget);
 }
 
 static tb_text tb_gui_browser_name(const tb_gui_browser *browser, size_t index)
@@ -251,8 +251,8 @@ static const char *tb_gui_browser_join(tb_gui_browser *browser, tb_text name)
     }
     if (required > browser->scratch_capacity)
     {
-        browser->scratch =
-            tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->scratch, required * 2);
+        browser->scratch = (char *)tb_blocks_realloc(tb_gui_browser_blocks(browser),
+                                                     browser->scratch, required * 2);
         browser->scratch_capacity = required * 2;
     }
     if (tb_path_join(style, directory, last, browser->scratch, browser->scratch_capacity,
@@ -316,7 +316,7 @@ static char *tb_gui_browser_absolute(const tb_blocks *blocks, const char *path)
 
     if (length > 0)
     {
-        current = tb_blocks_alloc(blocks, length + 1);
+        current = (char *)tb_blocks_alloc(blocks, length + 1);
         if (tb_process_current_directory(current, length + 1) != length)
         {
             tb_blocks_free(blocks, current);
@@ -398,7 +398,7 @@ static tb_text tb_gui_browser_date_text(int64_t seconds, char *buffer, size_t ca
 
 static size_t tb_gui_browser_row_count(void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     return browser->count;
 }
@@ -406,7 +406,7 @@ static size_t tb_gui_browser_row_count(void *user)
 static tb_text tb_gui_browser_cell(void *user, size_t row, size_t column, char *buffer,
                                    size_t capacity)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
     const tb_gui_file_item *const item = &browser->items[row];
 
     if (column == TB_GUI_BROWSER_NAME_COLUMN)
@@ -424,7 +424,7 @@ static tb_text tb_gui_browser_cell(void *user, size_t row, size_t column, char *
 /* Directories before files, then by the column, then by the name. */
 static int tb_gui_browser_compare(void *user, size_t left, size_t right, size_t column)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
     const tb_gui_file_item *const a = &browser->items[left];
     const tb_gui_file_item *const b = &browser->items[right];
 
@@ -448,7 +448,7 @@ static int tb_gui_browser_compare(void *user, size_t left, size_t right, size_t 
  * that it can be entered. */
 static bool tb_gui_browser_accepts(void *user, size_t row)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     if (browser->items[row].directory)
     {
@@ -516,7 +516,7 @@ static size_t tb_gui_browser_keep_name(tb_gui_browser *browser, tb_text name)
             capacity *= 2;
         }
         browser->names =
-            tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->names, capacity);
+            (char *)tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->names, capacity);
         browser->names_capacity = capacity;
     }
     memcpy(browser->names + at, name.bytes, name.length);
@@ -529,7 +529,7 @@ static size_t tb_gui_browser_keep_name(tb_gui_browser *browser, tb_text name)
 static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_text text,
                                     const char **reason)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
     char *from = NULL;
     bool renamed = false;
 
@@ -554,7 +554,7 @@ static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_te
     }
     from = tb_blocks_copy_string(tb_gui_browser_blocks(browser), old_path);
     const char *const new_path = tb_gui_browser_join(browser, text);
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_fs_result result = TB_FS_INVALID;
     if (new_path != NULL)
     {
@@ -580,7 +580,7 @@ static bool tb_gui_browser_set_text(void *user, size_t row, size_t column, tb_te
 
 static size_t tb_gui_browser_icon_count(void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     return tb_table_view_row_count(browser->table);
 }
@@ -593,7 +593,7 @@ static size_t tb_gui_browser_icon_row(const tb_gui_browser *browser, size_t inde
 
 static tb_text tb_gui_browser_icon_label(void *user, size_t index, char *buffer, size_t capacity)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
     const size_t row = tb_gui_browser_icon_row(browser, index);
 
     (void)buffer;
@@ -603,7 +603,7 @@ static tb_text tb_gui_browser_icon_label(void *user, size_t index, char *buffer,
 
 static const tb_image *tb_gui_browser_icon_image(void *user, size_t index)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
     const size_t row = tb_gui_browser_icon_row(browser, index);
 
     if (row >= browser->count)
@@ -616,7 +616,7 @@ static const tb_image *tb_gui_browser_icon_image(void *user, size_t index)
 /* An entry dragged out carries its path, as text, under the type "file". */
 static bool tb_gui_browser_icon_drag(void *user, size_t index, tb_gui_drag_desc *desc)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
     const size_t row = tb_gui_browser_icon_row(browser, index);
 
     if (row >= browser->count)
@@ -662,7 +662,7 @@ static void tb_gui_browser_forget_entries(tb_gui_browser *browser)
 static void tb_gui_browser_add(tb_gui_browser *browser, tb_text name)
 {
     const char *const path = tb_gui_browser_join(browser, name);
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (path == NULL || tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) != TB_FS_OK)
     {
@@ -672,8 +672,9 @@ static void tb_gui_browser_add(tb_gui_browser *browser, tb_text name)
     if (browser->count == browser->capacity)
     {
         browser->capacity = browser->capacity > 0 ? browser->capacity * 2 : 256;
-        browser->items = tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->items,
-                                           browser->capacity * sizeof(*browser->items));
+        browser->items =
+            (tb_gui_file_item *)tb_blocks_realloc(tb_gui_browser_blocks(browser), browser->items,
+                                                  browser->capacity * sizeof(*browser->items));
     }
     browser->items[browser->count] =
         (tb_gui_file_item){.name = tb_gui_browser_keep_name(browser, name),
@@ -703,7 +704,7 @@ static bool tb_gui_browser_read_one(tb_gui_browser *browser)
     }
     if (result == TB_FS_BUFFER_TOO_SMALL && required > sizeof(name))
     {
-        char *const longer = tb_blocks_alloc(tb_gui_browser_blocks(browser), required);
+        char *const longer = (char *)tb_blocks_alloc(tb_gui_browser_blocks(browser), required);
         size_t again = 0;
         const bool read =
             tb_directory_next(&browser->reading, longer, required, &again) == TB_FS_OK;
@@ -723,7 +724,7 @@ static void tb_gui_browser_choose_wanted(tb_gui_browser *browser);
  * share of time is spent, then itself again, until the end. */
 static void tb_gui_browser_read(tb_gui *gui, double seconds, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
     const uint64_t until = tb_platform_clock_nanoseconds() + TB_GUI_BROWSER_READ_NANOSECONDS;
 
     (void)seconds;
@@ -916,7 +917,7 @@ static void tb_gui_browser_activate(tb_gui_browser *browser, size_t row)
 
 static void tb_gui_browser_on_up(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     (void)event;
     (void)tb_file_browser_up(browser->self);
@@ -926,7 +927,7 @@ static void tb_gui_browser_on_up(const tb_gui_event *event, void *user)
  * opened puts the field back. */
 static void tb_gui_browser_on_path_key(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     if (event->key != TB_KEY_ENTER)
     {
@@ -934,7 +935,7 @@ static void tb_gui_browser_on_path_key(const tb_gui_event *event, void *user)
     }
     tb_gui_accept_event(event);
     const tb_text typed = tb_widget_text(browser->path);
-    char *const path = tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
+    char *const path = (char *)tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
     memcpy(path, typed.bytes, typed.length);
     path[typed.length] = '\0';
     if (!tb_gui_browser_open(browser, path) && browser->directory != NULL)
@@ -946,10 +947,10 @@ static void tb_gui_browser_on_path_key(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_search(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
     const tb_text typed = tb_widget_text(event->widget);
     const size_t column = TB_GUI_BROWSER_NAME_COLUMN;
-    char *const text = tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
+    char *const text = (char *)tb_blocks_alloc(tb_gui_browser_blocks(browser), typed.length + 1);
 
     memcpy(text, typed.bytes, typed.length);
     text[typed.length] = '\0';
@@ -961,7 +962,7 @@ static void tb_gui_browser_on_search(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_switch(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     tb_gui_browser_show_view(browser, tb_segmented_current(event->widget) == 1 ? TB_FILE_VIEW_ICONS
                                                                                : TB_FILE_VIEW_LIST);
@@ -969,7 +970,7 @@ static void tb_gui_browser_on_switch(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_select(const tb_gui_event *event, void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     (void)event;
     tb_gui_browser_call(browser, browser->command);
@@ -977,7 +978,7 @@ static void tb_gui_browser_on_select(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_activate(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     (void)event;
     tb_gui_browser_activate(browser, tb_gui_browser_active(browser));
@@ -986,7 +987,7 @@ static void tb_gui_browser_on_activate(const tb_gui_event *event, void *user)
 /* The table was sorted: the icon grid follows its order. */
 static void tb_gui_browser_on_sort(const tb_gui_event *event, void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     (void)event;
     (void)tb_iconview_refresh(browser->icons);
@@ -995,7 +996,7 @@ static void tb_gui_browser_on_sort(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_menu_open(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     (void)event;
     tb_gui_browser_activate(browser, tb_gui_browser_active(browser));
@@ -1003,7 +1004,7 @@ static void tb_gui_browser_on_menu_open(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_menu_rename(const tb_gui_event *event, void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     (void)event;
     (void)tb_file_browser_rename(browser->self, tb_gui_browser_active(browser));
@@ -1011,7 +1012,7 @@ static void tb_gui_browser_on_menu_rename(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_menu_folder(const tb_gui_event *event, void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     (void)event;
     (void)tb_file_browser_make_directory(browser->self, NULL);
@@ -1019,7 +1020,7 @@ static void tb_gui_browser_on_menu_folder(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_on_menu_refresh(const tb_gui_event *event, void *user)
 {
-    const tb_gui_browser *const browser = user;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)user;
 
     (void)event;
     (void)tb_file_browser_refresh(browser->self);
@@ -1028,7 +1029,7 @@ static void tb_gui_browser_on_menu_refresh(const tb_gui_event *event, void *user
 /* The right button let go over a view: its menu, at the mouse. */
 static void tb_gui_browser_on_click(const tb_gui_event *event, void *user)
 {
-    tb_gui_browser *const browser = user;
+    tb_gui_browser *const browser = (tb_gui_browser *)user;
 
     if (event->button != TB_MOUSE_BUTTON_RIGHT)
     {
@@ -1038,24 +1039,19 @@ static void tb_gui_browser_on_click(const tb_gui_event *event, void *user)
     {
         browser->menu = tb_menu(browser->self);
         (void)tb_menu_add(browser->menu,
-                          &(tb_menu_item_desc){.label = "&Open",
-                                               .command = tb_gui_browser_on_menu_open,
-                                               .user = browser});
+                          TB_TEMPORARY(tb_menu_item_desc, .label = "&Open",
+                                       .command = tb_gui_browser_on_menu_open, .user = browser));
         (void)tb_menu_add(browser->menu,
-                          &(tb_menu_item_desc){.label = "&Rename",
-                                               .accelerator = "F2",
-                                               .command = tb_gui_browser_on_menu_rename,
-                                               .user = browser});
-        (void)tb_menu_add(browser->menu, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
+                          TB_TEMPORARY(tb_menu_item_desc, .label = "&Rename", .accelerator = "F2",
+                                       .command = tb_gui_browser_on_menu_rename, .user = browser));
         (void)tb_menu_add(browser->menu,
-                          &(tb_menu_item_desc){.label = "&New Folder",
-                                               .command = tb_gui_browser_on_menu_folder,
-                                               .user = browser});
+                          TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_SEPARATOR));
         (void)tb_menu_add(browser->menu,
-                          &(tb_menu_item_desc){.label = "Re&fresh",
-                                               .accelerator = "F5",
-                                               .command = tb_gui_browser_on_menu_refresh,
-                                               .user = browser});
+                          TB_TEMPORARY(tb_menu_item_desc, .label = "&New Folder",
+                                       .command = tb_gui_browser_on_menu_folder, .user = browser));
+        (void)tb_menu_add(browser->menu,
+                          TB_TEMPORARY(tb_menu_item_desc, .label = "Re&fresh", .accelerator = "F5",
+                                       .command = tb_gui_browser_on_menu_refresh, .user = browser));
     }
     (void)tb_menu_popup(browser->menu, event->position);
 }
@@ -1066,7 +1062,7 @@ static void tb_gui_browser_on_click(const tb_gui_event *event, void *user)
 
 static void tb_gui_browser_destroy(tb_widget widget, void *data)
 {
-    tb_gui_browser *const browser = data;
+    tb_gui_browser *const browser = (tb_gui_browser *)data;
 
     (void)widget;
     (void)tb_gui_timer_cancel(browser->after);
@@ -1084,7 +1080,7 @@ static void tb_gui_browser_destroy(tb_widget widget, void *data)
  * renames in the icon grid, which edits nothing itself. */
 static bool tb_gui_browser_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    const tb_gui_browser *const browser = data;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)data;
 
     if (event->kind != TB_GUI_EVENT_KEY || !tb_widget_alive(browser->table))
     {
@@ -1110,7 +1106,7 @@ static bool tb_gui_browser_event(tb_widget widget, void *data, const tb_gui_even
 /* What a layout file cannot hold yet: the directory it shows. */
 static const char *tb_gui_browser_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_browser *const browser = data;
+    const tb_gui_browser *const browser = (const tb_gui_browser *)data;
 
     (void)widget;
     return browser->directory != NULL ? "a file browser's directory" : NULL;
@@ -1142,25 +1138,25 @@ void tb_gui_register_file_browser(tb_gui *gui)
 /* The bar over the views: up, the path, the filter, and the switch. */
 static void tb_gui_browser_make_bar(tb_gui_browser *browser, tb_widget bar)
 {
-    browser->up = tb_button(
-        bar, &(tb_button_desc){.text = "Up", .command = tb_gui_browser_on_up, .user = browser});
-    (void)tb_grid(browser->up, &(tb_grid_options){.padx = {0.0f, TB_GUI_BROWSER_GAP}});
-    browser->path = tb_entry(bar, &(tb_entry_desc){.placeholder = "A directory"});
+    browser->up = tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Up",
+                                              .command = tb_gui_browser_on_up, .user = browser));
+    (void)tb_grid(browser->up, TB_TEMPORARY(tb_grid_options, .padx = {0.0f, TB_GUI_BROWSER_GAP}));
+    browser->path = tb_entry(bar, TB_TEMPORARY(tb_entry_desc, .placeholder = "A directory"));
     tb_widget_set_name(browser->path, "path");
     (void)tb_bind(browser->path, TB_GUI_EVENT_KEY, tb_gui_browser_on_path_key, browser);
-    (void)tb_grid(browser->path, &(tb_grid_options){.column = 1,
-                                                    .sticky = TB_STICKY_EW,
-                                                    .padx = {0.0f, TB_GUI_BROWSER_GAP}});
-    browser->search = tb_entry(bar, &(tb_entry_desc){.placeholder = "Filter", .width = 14});
+    (void)tb_grid(browser->path, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW,
+                                              .padx = {0.0f, TB_GUI_BROWSER_GAP}));
+    browser->search =
+        tb_entry(bar, TB_TEMPORARY(tb_entry_desc, .placeholder = "Filter", .width = 14));
     tb_widget_set_name(browser->search, "filter");
     (void)tb_bind(browser->search, TB_GUI_EVENT_CHANGED, tb_gui_browser_on_search, browser);
     (void)tb_grid(browser->search,
-                  &(tb_grid_options){.column = 2, .padx = {0.0f, TB_GUI_BROWSER_GAP}});
-    browser->switcher = tb_segmented(bar, &(tb_segmented_desc){.values = "List\nIcons",
-                                                               .command = tb_gui_browser_on_switch,
-                                                               .user = browser});
-    (void)tb_grid(browser->switcher, &(tb_grid_options){.column = 3});
-    (void)tb_grid_column_configure(bar, 1, &(tb_grid_track){.weight = 1.0f});
+                  TB_TEMPORARY(tb_grid_options, .column = 2, .padx = {0.0f, TB_GUI_BROWSER_GAP}));
+    browser->switcher =
+        tb_segmented(bar, TB_TEMPORARY(tb_segmented_desc, .values = "List\nIcons",
+                                       .command = tb_gui_browser_on_switch, .user = browser));
+    (void)tb_grid(browser->switcher, TB_TEMPORARY(tb_grid_options, .column = 3));
+    (void)tb_grid_column_configure(bar, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 }
 
 tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
@@ -1186,58 +1182,56 @@ tb_widget tb_file_browser(tb_widget parent, const tb_file_browser_desc *desc)
                             : NULL;
 
     const tb_widget bar = tb_frame(widget, NULL);
-    (void)tb_grid(bar,
-                  &(tb_grid_options){.sticky = TB_STICKY_EW, .pady = {0.0f, TB_GUI_BROWSER_GAP}});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW,
+                                    .pady = {0.0f, TB_GUI_BROWSER_GAP}));
     tb_gui_browser_make_bar(browser, bar);
     tb_widget_set_visible(bar, !chosen.no_bar);
 
     browser->table = tb_table_view(
-        widget,
-        &(tb_table_view_desc){.source = {.user = browser,
-                                         .row_count = tb_gui_browser_row_count,
-                                         .cell_text = tb_gui_browser_cell,
-                                         .compare = tb_gui_browser_compare,
-                                         .set_text = tb_gui_browser_set_text},
-                              .selectmode = chosen.selectmode,
-                              .height = chosen.height,
-                              .width = TB_GUI_BROWSER_NAME_WIDTH + TB_GUI_BROWSER_SIZE_WIDTH +
-                                       TB_GUI_BROWSER_DATE_WIDTH + TB_GUI_BROWSER_BAR_ROOM,
-                              .command = tb_gui_browser_on_select,
-                              .activate_command = tb_gui_browser_on_activate,
-                              .sort_command = tb_gui_browser_on_sort,
-                              .user = browser});
+        widget, TB_TEMPORARY(tb_table_view_desc,
+                             .source = {.user = browser,
+                                        .row_count = tb_gui_browser_row_count,
+                                        .cell_text = tb_gui_browser_cell,
+                                        .compare = tb_gui_browser_compare,
+                                        .set_text = tb_gui_browser_set_text},
+                             .selectmode = chosen.selectmode, .height = chosen.height,
+                             .width = TB_GUI_BROWSER_NAME_WIDTH + TB_GUI_BROWSER_SIZE_WIDTH +
+                                      TB_GUI_BROWSER_DATE_WIDTH + TB_GUI_BROWSER_BAR_ROOM,
+                             .command = tb_gui_browser_on_select,
+                             .activate_command = tb_gui_browser_on_activate,
+                             .sort_command = tb_gui_browser_on_sort, .user = browser));
     tb_widget_set_name(browser->table, "list");
-    (void)tb_table_view_add_column(browser->table,
-                                   &(tb_table_view_column_desc){.heading = "Name",
-                                                                .width = TB_GUI_BROWSER_NAME_WIDTH,
-                                                                .editable = true});
-    (void)tb_table_view_add_column(browser->table,
-                                   &(tb_table_view_column_desc){.heading = "Size",
-                                                                .width = TB_GUI_BROWSER_SIZE_WIDTH,
-                                                                .align = TB_FONT_ALIGN_RIGHT});
     (void)tb_table_view_add_column(
-        browser->table, &(tb_table_view_column_desc){.heading = "Modified (UTC)",
-                                                     .width = TB_GUI_BROWSER_DATE_WIDTH});
+        browser->table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Name",
+                                     .width = TB_GUI_BROWSER_NAME_WIDTH, .editable = true));
+    (void)tb_table_view_add_column(browser->table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Size",
+                                                .width = TB_GUI_BROWSER_SIZE_WIDTH,
+                                                .align = TB_FONT_ALIGN_RIGHT));
+    (void)tb_table_view_add_column(
+        browser->table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Modified (UTC)",
+                                     .width = TB_GUI_BROWSER_DATE_WIDTH));
     (void)tb_table_view_set_filter(browser->table, tb_gui_browser_accepts, browser);
     (void)tb_table_view_sort(browser->table, TB_GUI_BROWSER_NAME_COLUMN, false);
-    (void)tb_grid(browser->table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(browser->table,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
     (void)tb_bind(browser->table, TB_GUI_EVENT_CLICK, tb_gui_browser_on_click, browser);
 
-    browser->icons =
-        tb_iconview(widget, &(tb_iconview_desc){.source = {.user = browser,
-                                                           .count = tb_gui_browser_icon_count,
-                                                           .label = tb_gui_browser_icon_label,
-                                                           .image = tb_gui_browser_icon_image,
-                                                           .drag = tb_gui_browser_icon_drag},
-                                                .selectmode = chosen.selectmode,
-                                                .command = tb_gui_browser_on_select,
-                                                .activate_command = tb_gui_browser_on_activate,
-                                                .user = browser});
+    browser->icons = tb_iconview(
+        widget, TB_TEMPORARY(tb_iconview_desc,
+                             .source = {.user = browser,
+                                        .count = tb_gui_browser_icon_count,
+                                        .label = tb_gui_browser_icon_label,
+                                        .image = tb_gui_browser_icon_image,
+                                        .drag = tb_gui_browser_icon_drag},
+                             .selectmode = chosen.selectmode, .command = tb_gui_browser_on_select,
+                             .activate_command = tb_gui_browser_on_activate, .user = browser));
     tb_widget_set_name(browser->icons, "icons");
-    (void)tb_grid(browser->icons, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(browser->icons,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
     (void)tb_bind(browser->icons, TB_GUI_EVENT_CLICK, tb_gui_browser_on_click, browser);
-    (void)tb_grid_row_configure(widget, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(widget, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     tb_gui_browser_show_view(browser, chosen.view);
     (void)tb_gui_browser_open(browser, chosen.directory);
     return widget;
@@ -1281,7 +1275,7 @@ bool tb_file_browser_up(tb_widget widget)
     char *left = NULL;
     if (tb_path_parse(tb_fs_native_style(), here, &parts) == TB_PATH_OK && parts.name.length > 0)
     {
-        left = tb_blocks_alloc(tb_gui_browser_blocks(browser), parts.name.length + 1);
+        left = (char *)tb_blocks_alloc(tb_gui_browser_blocks(browser), parts.name.length + 1);
         memcpy(left, parts.name.data, parts.name.length);
         left[parts.name.length] = '\0';
     }

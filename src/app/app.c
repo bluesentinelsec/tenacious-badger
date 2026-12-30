@@ -258,9 +258,9 @@ void tb_app_post(tb_app *app, tb_app_post_function *function, void *user)
     {
         const size_t capacity =
             app->posted_capacity > 0 ? app->posted_capacity * 2 : TB_APP_POSTED_CAPACITY;
-        app->posted = tb_allocator_realloc(
+        app->posted = (tb_app_posted *)tb_allocator_realloc(
             &app->allocator, app->posted, app->posted_capacity * sizeof(*app->posted),
-            capacity * sizeof(*app->posted), _Alignof(tb_app_posted));
+            capacity * sizeof(*app->posted), TB_ALIGN_OF(tb_app_posted));
         app->posted_capacity = capacity;
     }
     app->posted[app->posted_count] = (tb_app_posted){.function = function, .user = user};
@@ -297,7 +297,8 @@ void tb_app_run_posted(tb_app *app)
     {
         posted[index].function(app, posted[index].user);
     }
-    tb_allocator_free(&app->allocator, posted, capacity * sizeof(*posted), _Alignof(tb_app_posted));
+    tb_allocator_free(&app->allocator, posted, capacity * sizeof(*posted),
+                      TB_ALIGN_OF(tb_app_posted));
 }
 
 /* Whether anything is posted and not yet run. */
@@ -320,7 +321,7 @@ static bool tb_app_has_posted(tb_app *app)
 static void tb_app_on_shutdown(tb_shutdown_reason reason, void *context)
 {
     (void)reason;
-    tb_app_wake(context);
+    tb_app_wake((tb_app *)context);
 }
 
 /* Ask to be told of requests to stop, in place of being ended by them. A
@@ -495,9 +496,9 @@ tb_app_attached tb_app_attach(tb_app *app, const tb_app_attachment *attachment)
     if (app->rider_count == app->rider_capacity)
     {
         const size_t capacity = app->rider_capacity > 0 ? app->rider_capacity * 2 : 4;
-        app->riders = tb_allocator_realloc(&app->allocator, app->riders,
-                                           app->rider_capacity * sizeof(*app->riders),
-                                           capacity * sizeof(*app->riders), _Alignof(tb_app_rider));
+        app->riders = (tb_app_rider *)tb_allocator_realloc(
+            &app->allocator, app->riders, app->rider_capacity * sizeof(*app->riders),
+            capacity * sizeof(*app->riders), TB_ALIGN_OF(tb_app_rider));
         app->rider_capacity = capacity;
     }
     app->rider_serial++;
@@ -704,7 +705,7 @@ static void tb_app_release(tb_app *app)
     tb_app_finish_work(app);
     tb_app_release_shutdown(app);
     tb_allocator_free(&allocator, app->riders, app->rider_capacity * sizeof(*app->riders),
-                      _Alignof(tb_app_rider));
+                      TB_ALIGN_OF(tb_app_rider));
     TB_ALLOCATOR_DELETE(&allocator, tb_app, app);
 }
 
@@ -738,7 +739,7 @@ tb_app_result tb_app_open(const tb_app_desc *desc, tb_app **app, tb_app_report *
     }
     if (report != NULL)
     {
-        *report = (tb_app_report){0};
+        *report = (tb_app_report)TB_ZERO;
     }
     *app = made;
     return TB_APP_OK;
@@ -781,7 +782,7 @@ int tb_app_close(tb_app *app, tb_app_report *report)
 
     if (report != NULL)
     {
-        *report = (tb_app_report){0};
+        *report = (tb_app_report)TB_ZERO;
     }
     if (app == NULL)
     {
@@ -809,7 +810,7 @@ static bool tb_app_asks_version(const tb_app_desc *desc)
 int tb_app_run(const tb_app_desc *desc, tb_app_report *report)
 {
     tb_app *app = NULL;
-    tb_app_report opened = {0};
+    tb_app_report opened = TB_ZERO;
 
     TB_ASSERT(desc != NULL);
     if (tb_app_asks_version(desc))

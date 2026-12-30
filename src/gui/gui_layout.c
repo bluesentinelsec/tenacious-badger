@@ -74,12 +74,12 @@ static void tb_gui_axis_reset(const tb_blocks *blocks, tb_gui_axis *axis, size_t
     if (count > axis->capacity || axis->edges == NULL)
     {
         axis->capacity = count > 0 ? count : 1u;
-        axis->sizes =
-            tb_blocks_realloc_array(blocks, axis->sizes, axis->capacity, sizeof(*axis->sizes));
-        axis->occupied = tb_blocks_realloc_array(blocks, axis->occupied, axis->capacity,
-                                                 sizeof(*axis->occupied));
-        axis->edges =
-            tb_blocks_realloc_array(blocks, axis->edges, axis->capacity + 1, sizeof(*axis->edges));
+        axis->sizes = (float *)tb_blocks_realloc_array(blocks, axis->sizes, axis->capacity,
+                                                       sizeof(*axis->sizes));
+        axis->occupied = (bool *)tb_blocks_realloc_array(blocks, axis->occupied, axis->capacity,
+                                                         sizeof(*axis->occupied));
+        axis->edges = (float *)tb_blocks_realloc_array(blocks, axis->edges, axis->capacity + 1,
+                                                       sizeof(*axis->edges));
     }
     axis->count = count;
     for (size_t index = 0; index < count; index++)
@@ -457,8 +457,8 @@ static void tb_gui_note_resize(tb_gui *gui, uint32_t index)
     if (gui->resized_count == gui->resized_capacity)
     {
         gui->resized_capacity = gui->resized_capacity == 0 ? 16u : gui->resized_capacity * 2;
-        gui->resized = tb_blocks_realloc_array(&gui->blocks, gui->resized, gui->resized_capacity,
-                                               sizeof(*gui->resized));
+        gui->resized = (uint32_t *)tb_blocks_realloc_array(
+            &gui->blocks, gui->resized, gui->resized_capacity, sizeof(*gui->resized));
     }
     gui->resized[gui->resized_count] = index;
     gui->resized_count++;
@@ -760,8 +760,8 @@ static bool tb_gui_configure(tb_widget container, int axis_index, size_t index,
     tb_gui_axis *const axis = &node->axes[axis_index];
     if (index >= axis->config_count)
     {
-        axis->configs = tb_blocks_realloc_array(&container.gui->blocks, axis->configs, index + 1,
-                                                sizeof(*axis->configs));
+        axis->configs = (tb_gui_track_config *)tb_blocks_realloc_array(
+            &container.gui->blocks, axis->configs, index + 1, sizeof(*axis->configs));
         for (size_t added = axis->config_count; added <= index; added++)
         {
             axis->configs[added] = (tb_gui_track_config){0};

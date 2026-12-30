@@ -36,7 +36,7 @@ typedef struct reader
 /* Report an error at a line and a column of the manifest. */
 static void report(reader *state, size_t line, size_t column, const char *message)
 {
-    tb_shader_diagnostic diagnostic = {0};
+    tb_shader_diagnostic diagnostic = TB_ZERO;
     diagnostic.severity = TB_SHADER_ERROR;
     diagnostic.path = state->name;
     diagnostic.line = line;
@@ -81,7 +81,7 @@ static bool is_identifier(const char *text, size_t length)
 
 static const char *copy_text(reader *state, const char *text, size_t length)
 {
-    char *const copy = tb_arena_alloc(state->arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(state->arena, length + 1, 1);
     memcpy(copy, text, length);
     copy[length] = '\0';
     return copy;
@@ -108,7 +108,7 @@ static bool split(reader *state, const char *line, size_t length, size_t number,
         }
         if (*count == MOST_FIELDS)
         {
-            report_too_many(state, number, &(field){.column = start + 1});
+            report_too_many(state, number, TB_TEMPORARY(field, .column = start + 1));
             return false;
         }
         fields[*count].text = line + start;
@@ -143,7 +143,7 @@ static void report_field(reader *state, size_t number, const field *text, const 
 /* Read a define, `NAME` or `NAME=VALUE`; false after an error. */
 static bool read_define(reader *state, const field *text, size_t number, tb_shader_define *define)
 {
-    const char *const equals = memchr(text->text, '=', text->length);
+    const char *const equals = (const char *)memchr(text->text, '=', text->length);
     const size_t name_length = equals == NULL ? text->length : (size_t)(equals - text->text);
     if (!is_identifier(text->text, name_length))
     {
@@ -169,7 +169,7 @@ static bool read_backends(reader *state, const field *text, size_t number,
         count += text->text[index] == ',' ? 1u : 0u;
     }
     const char **const names =
-        tb_arena_calloc(state->arena, count, sizeof(char *), _Alignof(char *));
+        (const char **)tb_arena_calloc(state->arena, count, sizeof(char *), TB_ALIGN_OF(char *));
     size_t start = 1;
     for (size_t index = 0; index < count; index++)
     {
@@ -235,9 +235,9 @@ static void read_entry(reader *state, const field *fields, size_t count, size_t 
         return;
     }
     entry.define_count = count - first_define;
-    tb_shader_define *const defines =
-        tb_arena_calloc(state->arena, entry.define_count == 0 ? 1 : entry.define_count,
-                        sizeof(tb_shader_define), _Alignof(tb_shader_define));
+    tb_shader_define *const defines = (tb_shader_define *)tb_arena_calloc(
+        state->arena, entry.define_count == 0 ? 1 : entry.define_count, sizeof(tb_shader_define),
+        TB_ALIGN_OF(tb_shader_define));
     for (size_t index = 0; index < entry.define_count; index++)
     {
         if (!read_define(state, &fields[first_define + index], number, &defines[index]))
@@ -265,7 +265,7 @@ tb_shader_result tb_shader_manifest_read(const char *text, size_t length, const 
     while (start < length && state.error_count < TB_SHADER_MAX_ERRORS)
     {
         const char *const line = text + start;
-        const char *const newline = memchr(line, '\n', length - start);
+        const char *const newline = (const char *)memchr(line, '\n', length - start);
         const size_t line_length = newline == NULL ? length - start : (size_t)(newline - line);
         field fields[MOST_FIELDS] = {{0}};
         size_t count = 0;
@@ -280,9 +280,9 @@ tb_shader_result tb_shader_manifest_read(const char *text, size_t length, const 
         }
         start += line_length + 1;
     }
-    manifest->entries = tb_array_data(state.entries);
+    manifest->entries = (const tb_shader_manifest_entry *)tb_array_data(state.entries);
     manifest->entry_count = tb_array_length(state.entries);
-    manifest->diagnostics = tb_array_data(state.diagnostics);
+    manifest->diagnostics = (const tb_shader_diagnostic *)tb_array_data(state.diagnostics);
     manifest->diagnostic_count = tb_array_length(state.diagnostics);
     return state.error_count == 0 ? TB_SHADER_OK : TB_SHADER_FAILED;
 }

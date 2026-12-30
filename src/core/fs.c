@@ -19,7 +19,7 @@ tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator, s
 {
     tb_file file = {0};
     tb_fs_buffer buffer = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     uint64_t size = {0};
     TB_ASSERT(output != NULL && output->data == NULL && output->length == 0 &&
               output->capacity == 0);
@@ -44,7 +44,7 @@ tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator, s
         goto cleanup;
     }
     buffer.capacity = (size_t)size + 1;
-    buffer.data = tb_allocator_try_alloc(&buffer.allocator, buffer.capacity, 1);
+    buffer.data = (unsigned char *)tb_allocator_try_alloc(&buffer.allocator, buffer.capacity, 1);
     if (buffer.data == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -69,8 +69,8 @@ tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator, s
                 break;
             }
             grown = buffer.capacity > (maximum + 1) / 2 ? maximum + 1 : buffer.capacity * 2;
-            resized =
-                tb_allocator_try_realloc(&buffer.allocator, buffer.data, buffer.capacity, grown, 1);
+            resized = (unsigned char *)tb_allocator_try_realloc(&buffer.allocator, buffer.data,
+                                                                buffer.capacity, grown, 1);
             if (resized == NULL)
             {
                 result = TB_FS_NO_MEMORY;
@@ -93,7 +93,7 @@ tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *allocator, s
         }
     }
 cleanup: {
-    tb_fs_result closed = {0};
+    tb_fs_result closed = TB_ZERO;
     closed = tb_file_close(&file);
     if (result == TB_FS_OK)
     {
@@ -124,7 +124,7 @@ tb_fs_result tb_fs_read_changed_file(tb_path_view path, const tb_allocator *allo
     uint64_t total = TB_FS_RETRY_TOTAL_DEFAULT;
     uint64_t interval = TB_FS_RETRY_INTERVAL_DEFAULT;
     uint64_t start = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     if (options != NULL && options->total_nanoseconds != 0)
     {
         total = options->total_nanoseconds;
@@ -152,7 +152,7 @@ static tb_fs_result tb_fs_write_all(tb_file *file, const void *bytes, size_t len
     while (written < length)
     {
         size_t count = {0};
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         result = operations->write_bytes(file, (const unsigned char *)bytes + written,
                                          length - written, &count);
         if (result != TB_FS_OK)
@@ -174,8 +174,8 @@ static tb_fs_result tb_fs_write_whole(tb_path_view path, const void *bytes, size
                                       tb_fs_durability durability)
 {
     tb_file file = {0};
-    tb_fs_result result = {0};
-    tb_fs_result closed = {0};
+    tb_fs_result result = TB_ZERO;
+    tb_fs_result closed = TB_ZERO;
     TB_ASSERT(bytes != NULL || length == 0);
     result = tb_file_open(path, TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, &file);
     if (result != TB_FS_OK)
@@ -200,7 +200,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
                                            const tb_fs_write_operations *operations)
 {
     tb_file file = {0};
-    tb_path_style style = {0};
+    tb_path_style style = TB_ZERO;
     tb_path_parts parts = {0};
     char *parent = NULL;
     char *temporary = NULL;
@@ -209,7 +209,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
     size_t parent_length = {0};
     bool append_dot = {0};
     bool created = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(bytes != NULL || length == 0);
     style = tb_fs_native_style();
     if (tb_path_parse(style, path, &parts) != TB_PATH_OK || parts.name.length == 0 ||
@@ -227,7 +227,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
     {
         return TB_FS_TOO_LARGE;
     }
-    parent = tb_allocator_try_alloc(NULL, parent_size, 1);
+    parent = (char *)tb_allocator_try_alloc(NULL, parent_size, 1);
     if (parent == NULL)
     {
         return TB_FS_NO_MEMORY;
@@ -247,7 +247,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
         result = TB_FS_TOO_LARGE;
         goto cleanup;
     }
-    temporary = tb_allocator_try_alloc(NULL, capacity, 1);
+    temporary = (char *)tb_allocator_try_alloc(NULL, capacity, 1);
     if (temporary == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -262,7 +262,7 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
     created = true;
     result = tb_fs_write_all(&file, bytes, length, durability, operations);
     {
-        tb_fs_result closed = {0};
+        tb_fs_result closed = TB_ZERO;
         closed = operations->close_file(&file);
         if (result == TB_FS_OK)
         {
@@ -301,10 +301,10 @@ tb_fs_result tb_fs_replace_file_cached(tb_path_view path, const void *bytes, siz
 tb_fs_result tb_fs_make_directories(tb_path_view path)
 {
     char *normalized = NULL;
-    tb_path_style style = {0};
+    tb_path_style style = TB_ZERO;
     tb_path_parts parts = {0};
-    tb_path_result path_result = {0};
-    tb_fs_result result = {0};
+    tb_path_result path_result = TB_ZERO;
+    tb_fs_result result = TB_ZERO;
     size_t length = {0};
     style = tb_fs_native_style();
     if (path.length == 0)
@@ -325,7 +325,7 @@ tb_fs_result tb_fs_make_directories(tb_path_view path)
     }
     for (size_t end = {0}; end <= length; end++)
     {
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         if (end == 0 || end < parts.root.length || (end != length && normalized[end] != '/'))
         {
             continue;

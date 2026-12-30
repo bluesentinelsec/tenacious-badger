@@ -276,7 +276,7 @@ static wchar_t *tb_hid_list(const tb_hid_gamepads *hid, const GUID *interface_cl
         {
             return NULL;
         }
-        buffer = tb_calloc(size, sizeof(*buffer));
+        buffer = (wchar_t *)tb_calloc(size, sizeof(*buffer));
         result = hid->calls.list(&listed, NULL, buffer, size, CM_GET_DEVICE_INTERFACE_LIST_PRESENT);
         if (result == CR_SUCCESS)
         {
@@ -353,7 +353,7 @@ static bool tb_hid_open_usb(tb_hid_gamepads *hid, tb_hid_pad *pad, const wchar_t
     }
     for (UCHAR index = 0; index < descriptor.bNumEndpoints; index++)
     {
-        WINUSB_PIPE_INFORMATION pipe = {0};
+        WINUSB_PIPE_INFORMATION pipe = TB_ZERO;
         if (!hid->calls.usb_query_pipe(usb, 0, index, &pipe) || pipe.PipeType != UsbdPipeTypeBulk)
         {
             continue;
@@ -440,7 +440,7 @@ static void tb_hid_close_channel(tb_hid_gamepads *hid, tb_hid_pad *pad)
 static size_t tb_hid_command(void *context, const uint8_t *command, size_t length, uint8_t *reply,
                              size_t capacity)
 {
-    tb_hid_pad *const pad = context;
+    tb_hid_pad *const pad = (tb_hid_pad *)context;
     const tb_hid_calls *const calls = &pad->owner->calls;
     uint8_t message[TB_HID_REPORT_CAPACITY] = {0};
     ULONG written = 0;
@@ -468,7 +468,7 @@ static size_t tb_hid_command(void *context, const uint8_t *command, size_t lengt
  * a little. */
 static bool tb_hid_output(void *context, const uint8_t *report, size_t length)
 {
-    tb_hid_pad *const pad = context;
+    tb_hid_pad *const pad = (tb_hid_pad *)context;
     const tb_hid_calls *const calls = &pad->owner->calls;
     OVERLAPPED overlapped = {.hEvent = pad->write_event};
     DWORD written = 0;
@@ -502,7 +502,7 @@ static bool tb_hid_output(void *context, const uint8_t *report, size_t length)
  * descriptor gives the longest. */
 static size_t tb_hid_feature(void *context, uint8_t id, uint8_t *report, size_t capacity)
 {
-    tb_hid_pad *const pad = context;
+    tb_hid_pad *const pad = (tb_hid_pad *)context;
     const tb_hid_calls *const calls = &pad->owner->calls;
     uint8_t *buffer = NULL;
     size_t length = 0;
@@ -511,7 +511,7 @@ static size_t tb_hid_feature(void *context, uint8_t id, uint8_t *report, size_t 
     {
         return 0;
     }
-    buffer = tb_calloc(pad->feature_length, 1);
+    buffer = (uint8_t *)tb_calloc(pad->feature_length, 1);
     buffer[0] = id;
     if (calls->get_feature(pad->file, buffer, (ULONG)pad->feature_length))
     {
@@ -582,7 +582,7 @@ static void tb_hid_remember(tb_hid_gamepads *hid, const wchar_t *path, uint64_t 
         tb_hid_duplicate *const duplicate = &hid->duplicates[index];
         if (duplicate->path == NULL)
         {
-            duplicate->path = tb_calloc(length, sizeof(wchar_t));
+            duplicate->path = (wchar_t *)tb_calloc(length, sizeof(wchar_t));
             memcpy(duplicate->path, path, length * sizeof(wchar_t));
             duplicate->identity = identity;
             duplicate->listed = true;
@@ -735,7 +735,7 @@ static void tb_hid_open_pad(tb_hid_gamepads *hid, const wchar_t *path, const tb_
     }
     *pad = (tb_hid_pad){.open = true,
                         .owner = hid,
-                        .path = tb_calloc(length, sizeof(wchar_t)),
+                        .path = (wchar_t *)tb_calloc(length, sizeof(wchar_t)),
                         .bluetooth = tb_hid_is_bluetooth(path),
                         .file = file,
                         .writable = writable && caps.OutputReportByteLength > 0,
@@ -744,8 +744,8 @@ static void tb_hid_open_pad(tb_hid_gamepads *hid, const wchar_t *path, const tb_
                         .input_length = caps.InputReportByteLength,
                         .output_length = caps.OutputReportByteLength,
                         .feature_length = caps.FeatureReportByteLength,
-                        .buffer = tb_calloc(caps.InputReportByteLength, 1),
-                        .output = tb_calloc(caps.OutputReportByteLength + 1u, 1),
+                        .buffer = (uint8_t *)tb_calloc(caps.InputReportByteLength, 1),
+                        .output = (uint8_t *)tb_calloc(caps.OutputReportByteLength + 1u, 1),
                         .driver = driver};
     memcpy(pad->path, path, length * sizeof(wchar_t));
     pad->pad.info.vendor = attributes.VendorID;
@@ -865,7 +865,7 @@ static void tb_hid_read_pad(tb_hid_gamepads *hid, tb_hid_pad *pad)
 
 static void tb_hid_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    tb_hid_gamepads *const hid = native;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)native;
 
     tb_mutex_lock(&hid->lock);
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
@@ -936,7 +936,7 @@ static uint64_t tb_hid_refresh_locked(tb_hid_gamepads *hid, uint64_t now)
 
 void tb_hid_gamepads_refresh(void *native, uint64_t now)
 {
-    tb_hid_gamepads *const hid = native;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)native;
 
     tb_mutex_lock(&hid->lock);
     (void)tb_hid_refresh_locked(hid, now);
@@ -947,7 +947,7 @@ void tb_hid_gamepads_refresh(void *native, uint64_t now)
  * next, or until a rumble starts. */
 static void tb_hid_rumble_main(void *argument)
 {
-    tb_hid_gamepads *const hid = argument;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)argument;
 
     tb_mutex_lock(&hid->lock);
     while (!hid->quit)
@@ -969,7 +969,7 @@ static void tb_hid_rumble_main(void *argument)
 static void tb_hid_rumble(void *native, size_t slot, float low_frequency, float high_frequency,
                           double seconds)
 {
-    tb_hid_gamepads *const hid = native;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)native;
     tb_hid_pad *pad = NULL;
     uint64_t now = 0;
 
@@ -990,7 +990,7 @@ static void tb_hid_rumble(void *native, size_t slot, float low_frequency, float 
         if (!hid->thread_running)
         {
             tb_thread_create_with_options(&hid->thread,
-                                          &(tb_thread_options){.name = "gamepad rumble"},
+                                          TB_TEMPORARY(tb_thread_options, .name = "gamepad rumble"),
                                           tb_hid_rumble_main, hid);
             hid->thread_running = true;
         }
@@ -1002,7 +1002,7 @@ static void tb_hid_rumble(void *native, size_t slot, float low_frequency, float 
 /* Show on a pad which player it is, where its driver can. */
 static void tb_hid_player(void *native, size_t slot, size_t player)
 {
-    tb_hid_gamepads *const hid = native;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)native;
     tb_hid_pad *pad = NULL;
 
     TB_ASSERT(slot < TB_GAMEPAD_SLOT_COUNT);
@@ -1027,7 +1027,7 @@ static void tb_hid_player(void *native, size_t slot, size_t player)
 
 static void tb_hid_close(void *native)
 {
-    tb_hid_gamepads *const hid = native;
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)native;
 
     if (hid->thread_running)
     {
@@ -1062,7 +1062,7 @@ const tb_gamepad_ops tb_hid_gamepad_ops = {
 void *tb_hid_gamepads_make(const tb_hid_calls *calls, const char *ignored, tb_gamepad_clock *clock,
                            bool rumble_thread)
 {
-    tb_hid_gamepads *const hid = tb_calloc(1, sizeof(*hid));
+    tb_hid_gamepads *const hid = (tb_hid_gamepads *)tb_calloc(1, sizeof(*hid));
 
     TB_ASSERT(calls != NULL && clock != NULL);
     hid->calls = *calls;
@@ -1179,8 +1179,8 @@ tb_gamepad_result tb_hid_gamepads_open(void **native, tb_gamepad_error *error)
         .overlapped_result = GetOverlappedResultEx,
         .cancel_io = CancelIoEx,
     };
-    made = tb_hid_gamepads_make(&calls, getenv(TB_HID_IGNORE_VARIABLE),
-                                tb_platform_clock_nanoseconds, true);
+    made = (tb_hid_gamepads *)tb_hid_gamepads_make(&calls, getenv(TB_HID_IGNORE_VARIABLE),
+                                                   tb_platform_clock_nanoseconds, true);
     made->cfgmgr = cfgmgr;
     made->hid = hid_library;
     made->winusb = winusb;

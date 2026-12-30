@@ -66,7 +66,7 @@ static tb_regex_result tb_regex_emit(tb_regex_compiler *compiler, const tb_regex
                              compiler->limit);
     }
     tb_regex_instruction *const instruction =
-        tb_regex_vector_push(compiler->allocator, &compiler->program);
+        (tb_regex_instruction *)tb_regex_vector_push(compiler->allocator, &compiler->program);
     instruction->op = (uint32_t)op;
     instruction->x = x;
     instruction->y = y;
@@ -82,7 +82,7 @@ static tb_regex_result tb_regex_emit(tb_regex_compiler *compiler, const tb_regex
 static uint32_t tb_regex_look_of(tb_regex_compiler *compiler, uint32_t node_index,
                                  const tb_regex_node *node)
 {
-    const uint32_t *const nodes = compiler->look_nodes.data;
+    const uint32_t *const nodes = (const uint32_t *)compiler->look_nodes.data;
 
     for (size_t index = 0; index < compiler->look_nodes.length; index++)
     {
@@ -91,7 +91,8 @@ static uint32_t tb_regex_look_of(tb_regex_compiler *compiler, uint32_t node_inde
             return (uint32_t)index;
         }
     }
-    tb_regex_look *const look = tb_regex_vector_push(compiler->allocator, &compiler->looks);
+    tb_regex_look *const look =
+        (tb_regex_look *)tb_regex_vector_push(compiler->allocator, &compiler->looks);
     look->negative = node->value != 0;
     *(uint32_t *)tb_regex_vector_push(compiler->allocator, &compiler->look_nodes) = node_index;
     return (uint32_t)(compiler->look_nodes.length - 1);
@@ -403,11 +404,11 @@ static void tb_regex_mark_lead_bytes(bool first_bytes[256], uint32_t first, uint
  * can begin anywhere, and has none. */
 static void tb_regex_find_first_bytes(const tb_allocator *allocator, tb_regex *regex)
 {
-    uint32_t *stack = tb_allocator_alloc(
+    uint32_t *stack = (uint32_t *)tb_allocator_alloc(
         allocator, regex->program_length * sizeof(uint32_t) * 2 + sizeof(uint32_t),
-        _Alignof(uint32_t));
-    bool *visited =
-        tb_allocator_calloc(allocator, regex->program_length, sizeof(bool), _Alignof(bool));
+        TB_ALIGN_OF(uint32_t));
+    bool *visited = (bool *)tb_allocator_calloc(allocator, regex->program_length, sizeof(bool),
+                                                TB_ALIGN_OF(bool));
     size_t depth = 0;
     bool known = true;
 
@@ -474,10 +475,10 @@ static void tb_regex_find_first_bytes(const tb_allocator *allocator, tb_regex *r
             regex->first_byte_count++;
         }
     }
-    tb_allocator_free(allocator, visited, regex->program_length * sizeof(bool), _Alignof(bool));
+    tb_allocator_free(allocator, visited, regex->program_length * sizeof(bool), TB_ALIGN_OF(bool));
     tb_allocator_free(allocator, stack,
                       regex->program_length * sizeof(uint32_t) * 2 + sizeof(uint32_t),
-                      _Alignof(uint32_t));
+                      TB_ALIGN_OF(uint32_t));
 }
 
 /* ---------------------------------------------------------------------------
@@ -501,15 +502,16 @@ static void *tb_regex_exact_copy(const tb_allocator *allocator, const tb_regex_v
 
 static void tb_regex_make_classes(const tb_regex_parsed *parsed, tb_regex *regex)
 {
-    const tb_regex_class_ranges *const classes = parsed->classes.data;
+    const tb_regex_class_ranges *const classes =
+        (const tb_regex_class_ranges *)parsed->classes.data;
 
     regex->class_count = parsed->classes.length;
     if (regex->class_count == 0)
     {
         return;
     }
-    regex->classes = tb_allocator_calloc(&regex->allocator, regex->class_count,
-                                         sizeof(tb_regex_class), _Alignof(tb_regex_class));
+    regex->classes = (tb_regex_class *)tb_allocator_calloc(
+        &regex->allocator, regex->class_count, sizeof(tb_regex_class), TB_ALIGN_OF(tb_regex_class));
     for (size_t index = 0; index < regex->class_count; index++)
     {
         tb_regex_class *const class_entry = &regex->classes[index];
@@ -532,6 +534,7 @@ static void tb_regex_make_classes(const tb_regex_parsed *parsed, tb_regex *regex
 tb_regex_result tb_regex_compile_program(const tb_regex_parsed *parsed, size_t limit,
                                          tb_regex *regex, tb_regex_error *error)
 {
+    const tb_regex_node *first = NULL;
     tb_regex_compiler compiler = {0};
     tb_regex_vector prefix = {0};
     bool literal = false;
@@ -584,21 +587,22 @@ tb_regex_result tb_regex_compile_program(const tb_regex_parsed *parsed, size_t l
     }
 
     regex->program_length = compiler.program.length;
-    regex->program = tb_regex_exact_copy(&regex->allocator, &compiler.program);
+    regex->program =
+        (tb_regex_instruction *)tb_regex_exact_copy(&regex->allocator, &compiler.program);
     regex->range_count = parsed->ranges.length;
-    regex->ranges = tb_regex_exact_copy(&regex->allocator, &parsed->ranges);
+    regex->ranges = (tb_unicode_range *)tb_regex_exact_copy(&regex->allocator, &parsed->ranges);
     tb_regex_make_classes(parsed, regex);
     regex->look_count = compiler.looks.length;
-    regex->looks = tb_regex_exact_copy(&regex->allocator, &compiler.looks);
+    regex->looks = (tb_regex_look *)tb_regex_exact_copy(&regex->allocator, &compiler.looks);
     regex->word_class = parsed->word_class;
 
-    const tb_regex_node *const first = tb_regex_first_node(parsed, parsed->root);
+    first = tb_regex_first_node(parsed, parsed->root);
     regex->anchored =
         first->kind == TB_REGEX_NODE_ASSERT && first->value == (uint32_t)TB_REGEX_ASSERT_TEXT_START;
     tb_regex_literal_prefix(&compiler, &prefix, &literal);
     regex->literal = literal && parsed->group_count == 1;
     regex->prefix_length = prefix.length;
-    regex->prefix = tb_regex_exact_copy(&regex->allocator, &prefix);
+    regex->prefix = (char *)tb_regex_exact_copy(&regex->allocator, &prefix);
     tb_regex_find_first_bytes(&regex->allocator, regex);
 
 cleanup:

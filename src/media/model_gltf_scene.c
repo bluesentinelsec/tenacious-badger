@@ -210,7 +210,8 @@ static tb_model_result tb_gltf_fill_nodes(tb_gltf *gltf, const tb_json_value *fi
  * node of scale 0 has none, and a skin has its own. */
 static tb_model_result tb_gltf_make_skeleton(tb_gltf *gltf, const tb_skeleton_joint *joints)
 {
-    tb_mat4 *const inverse = tb_model_alloc(gltf->scratch, gltf->node_count, sizeof(*inverse));
+    tb_mat4 *const inverse =
+        (tb_mat4 *)tb_model_alloc(gltf->scratch, gltf->node_count, sizeof(*inverse));
 
     if (inverse == NULL)
     {
@@ -220,8 +221,9 @@ static tb_model_result tb_gltf_make_skeleton(tb_gltf *gltf, const tb_skeleton_jo
     {
         inverse[node] = tb_mat4_identity();
     }
-    gltf->model->skeleton = tb_skeleton_create(&(tb_skeleton_desc){
-        .joints = joints, .joint_count = gltf->node_count, .inverse_bind = inverse});
+    gltf->model->skeleton =
+        tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, .joints = joints,
+                                        .joint_count = gltf->node_count, .inverse_bind = inverse));
     if (gltf->model->skeleton == NULL)
     {
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, NULL, 0, "nodes that make no hierarchy");
@@ -243,11 +245,13 @@ tb_model_result tb_gltf_read_nodes(tb_gltf *gltf)
     {
         return tb_gltf_fail(gltf, TB_MODEL_TOO_LARGE, NULL, 0, "more nodes than a skeleton has");
     }
-    uint32_t *const parents = tb_model_alloc(gltf->scratch, count, sizeof(*parents));
-    uint32_t *const order = tb_model_alloc(gltf->scratch, count, sizeof(*order));
-    tb_skeleton_joint *const joints = tb_model_alloc(gltf->scratch, count, sizeof(*joints));
-    tb_model_node *const nodes = tb_model_alloc(gltf->model, count, sizeof(*nodes));
-    gltf->node_index = tb_model_alloc(gltf->scratch, count, sizeof(*gltf->node_index));
+    uint32_t *const parents = (uint32_t *)tb_model_alloc(gltf->scratch, count, sizeof(*parents));
+    uint32_t *const order = (uint32_t *)tb_model_alloc(gltf->scratch, count, sizeof(*order));
+    tb_skeleton_joint *const joints =
+        (tb_skeleton_joint *)tb_model_alloc(gltf->scratch, count, sizeof(*joints));
+    tb_model_node *const nodes =
+        (tb_model_node *)tb_model_alloc(gltf->model, count, sizeof(*nodes));
+    gltf->node_index = (uint32_t *)tb_model_alloc(gltf->scratch, count, sizeof(*gltf->node_index));
     if (parents == NULL || order == NULL || joints == NULL || nodes == NULL ||
         gltf->node_index == NULL)
     {
@@ -292,7 +296,7 @@ static tb_model_result tb_gltf_read_skin(tb_gltf *gltf, const tb_json_value *ski
     {
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, "skins", index, "a broken member");
     }
-    uint32_t *const nodes = tb_model_alloc(gltf->model, count, sizeof(*nodes));
+    uint32_t *const nodes = (uint32_t *)tb_model_alloc(gltf->model, count, sizeof(*nodes));
     made->name = tb_gltf_name(gltf, skin);
     if (nodes == NULL || made->name == NULL)
     {
@@ -325,7 +329,8 @@ static tb_model_result tb_gltf_read_skin(tb_gltf *gltf, const tb_json_value *ski
     }
     else
     {
-        tb_mat4 *const identities = tb_model_alloc(gltf->model, count, sizeof(*identities));
+        tb_mat4 *const identities =
+            (tb_mat4 *)tb_model_alloc(gltf->model, count, sizeof(*identities));
         if (identities == NULL)
         {
             return tb_gltf_no_memory(gltf);
@@ -368,7 +373,7 @@ tb_model_result tb_gltf_read_skins(tb_gltf *gltf)
     size_t count = 0;
     tb_model_contents *const contents = &gltf->model->contents;
     const tb_json_value *const skins = tb_gltf_array(gltf->root, "skins", &count);
-    tb_model_skin *const made = tb_model_alloc(gltf->model, count, sizeof(*made));
+    tb_model_skin *const made = (tb_model_skin *)tb_model_alloc(gltf->model, count, sizeof(*made));
 
     if (made == NULL)
     {
@@ -443,7 +448,8 @@ static void tb_gltf_measure_primitive(tb_model_contents *contents, const tb_mat4
 tb_model_result tb_gltf_measure(tb_gltf *gltf)
 {
     tb_model_contents *const contents = &gltf->model->contents;
-    tb_mat4 *const model = tb_model_alloc(gltf->scratch, contents->node_count, sizeof(*model));
+    tb_mat4 *const model =
+        (tb_mat4 *)tb_model_alloc(gltf->scratch, contents->node_count, sizeof(*model));
     bool any = false;
 
     if (model == NULL)
@@ -551,7 +557,8 @@ static tb_model_result tb_gltf_read_animation(tb_gltf *gltf, const tb_json_value
     size_t kept = 0;
     const char *const name = tb_gltf_name(gltf, animation);
     const tb_json_value *const channels = tb_gltf_array(animation, "channels", &count);
-    tb_anim_channel *const made = tb_model_alloc(gltf->scratch, count, sizeof(*made));
+    tb_anim_channel *const made =
+        (tb_anim_channel *)tb_model_alloc(gltf->scratch, count, sizeof(*made));
 
     if (made == NULL || name == NULL)
     {
@@ -572,7 +579,7 @@ static tb_model_result tb_gltf_read_animation(tb_gltf *gltf, const tb_json_value
         }
     }
     gltf->model->clips[index] = tb_anim_clip_create(
-        &(tb_anim_clip_desc){.channels = made, .channel_count = kept, .name = name});
+        TB_TEMPORARY(tb_anim_clip_desc, .channels = made, .channel_count = kept, .name = name));
     if (gltf->model->clips[index] == NULL)
     {
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, "animations", index,
@@ -586,7 +593,8 @@ tb_model_result tb_gltf_read_animations(tb_gltf *gltf)
     size_t count = 0;
     const tb_json_value *const animations = tb_gltf_array(gltf->root, "animations", &count);
 
-    gltf->model->clips = tb_model_alloc(gltf->model, count, sizeof(*gltf->model->clips));
+    gltf->model->clips =
+        (tb_anim_clip **)tb_model_alloc(gltf->model, count, sizeof(*gltf->model->clips));
     if (gltf->model->clips == NULL)
     {
         return tb_gltf_no_memory(gltf);

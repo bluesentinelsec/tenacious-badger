@@ -256,9 +256,10 @@ static tb_scene_result tb_scene_place_all(tb_scene_loader *loader, tb_data_node 
     size_t capacity = 64;
     tb_scene_result result = TB_SCENE_OK;
 
-    stack = tb_blocks_alloc(tb_data_registry_blocks(loader->registry), capacity * sizeof(*stack));
-    placing =
-        tb_blocks_alloc(tb_data_registry_blocks(loader->registry), capacity * sizeof(*placing));
+    stack = (tb_data_node **)tb_blocks_alloc(tb_data_registry_blocks(loader->registry),
+                                             capacity * sizeof(*stack));
+    placing = (tb_data_node **)tb_blocks_alloc(tb_data_registry_blocks(loader->registry),
+                                               capacity * sizeof(*placing));
     stack[count] = actors;
     count++;
     while (count > 0)
@@ -273,10 +274,10 @@ static tb_scene_result tb_scene_place_all(tb_scene_loader *loader, tb_data_node 
             if (count + places + 2 > capacity)
             {
                 capacity *= 2;
-                stack = tb_blocks_realloc_array(tb_data_registry_blocks(loader->registry), stack,
-                                                capacity, sizeof(*stack));
-                placing = tb_blocks_realloc_array(tb_data_registry_blocks(loader->registry),
-                                                  placing, capacity, sizeof(*placing));
+                stack = (tb_data_node **)tb_blocks_realloc_array(
+                    tb_data_registry_blocks(loader->registry), stack, capacity, sizeof(*stack));
+                placing = (tb_data_node **)tb_blocks_realloc_array(
+                    tb_data_registry_blocks(loader->registry), placing, capacity, sizeof(*placing));
             }
             if (instance != NULL && tb_data_string(instance, NULL)[0] != '\0')
             {
@@ -400,8 +401,8 @@ typedef struct tb_scene_sibling
 
 static int tb_scene_compare_siblings(const void *left, const void *right, void *context)
 {
-    const tb_scene_sibling *const a = left;
-    const tb_scene_sibling *const b = right;
+    const tb_scene_sibling *const a = (const tb_scene_sibling *)left;
+    const tb_scene_sibling *const b = (const tb_scene_sibling *)right;
     (void)context;
     if (a->order != b->order)
     {
@@ -416,8 +417,8 @@ static uint32_t tb_scene_new_actor(tb_scene *scene, tb_data_node *node, const ch
     if (scene->count == scene->capacity)
     {
         scene->capacity *= 2;
-        scene->actors = tb_blocks_realloc_array(&scene->blocks, scene->actors, scene->capacity,
-                                                sizeof(tb_scene_actor));
+        scene->actors = (tb_scene_actor *)tb_blocks_realloc_array(
+            &scene->blocks, scene->actors, scene->capacity, sizeof(tb_scene_actor));
     }
     scene->actors[scene->count] =
         (tb_scene_actor){.node = node, .parent = parent, .generation = 1, .alive = true, .id = id};
@@ -439,7 +440,7 @@ static uint32_t tb_scene_add_children(tb_scene *scene, tb_data_node *map, uint32
     {
         return 0;
     }
-    siblings = tb_blocks_alloc(&scene->blocks, count * sizeof(*siblings));
+    siblings = (tb_scene_sibling *)tb_blocks_alloc(&scene->blocks, count * sizeof(*siblings));
     for (size_t index = 0; index < count; index++)
     {
         tb_data_node *const actor = tb_data_at(map, index);
@@ -474,7 +475,8 @@ static void tb_scene_build(tb_scene *scene)
     tb_data_node *const actors = tb_data_get(tb_data_root(scene->document), "actors");
 
     scene->capacity = 64;
-    scene->actors = tb_blocks_calloc(&scene->blocks, scene->capacity, sizeof(tb_scene_actor));
+    scene->actors =
+        (tb_scene_actor *)tb_blocks_calloc(&scene->blocks, scene->capacity, sizeof(tb_scene_actor));
     scene->count = 1;
     if (actors == NULL)
     {
@@ -514,7 +516,7 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
     /* What was merged in is described again, and filled in, by its types;
      * an error only the merged scene has, such as an override of the wrong
      * kind, is found here. */
-    if (tb_data_check_document(document, &(tb_data_load_options){.stage = loader.stage},
+    if (tb_data_check_document(document, TB_TEMPORARY(tb_data_load_options, .stage = loader.stage),
                                diagnostics) != TB_DATA_OK)
     {
         tb_data_document_destroy(document);
@@ -523,7 +525,7 @@ tb_scene_result tb_scene_load(const tb_data_registry *registry, struct tb_vfs *v
     /* A scene is made with a registry, and takes its memory where the
      * registry takes its own. */
     const tb_blocks *const blocks = tb_data_registry_blocks(registry);
-    *scene = tb_blocks_calloc(blocks, 1, sizeof(tb_scene));
+    *scene = (tb_scene *)tb_blocks_calloc(blocks, 1, sizeof(tb_scene));
     (*scene)->blocks = *blocks;
     (*scene)->document = document;
     (*scene)->path = tb_blocks_copy_string(blocks, path);
@@ -885,7 +887,8 @@ tb_scene_result tb_scene_spawn(tb_scene *scene, tb_actor parent, const char *id,
     }
     /* What was placed is described, and filled in, by its types; an error
      * only the placed scene has takes it away again. */
-    if (tb_data_check_document(scene->document, &(tb_data_load_options){.stage = scene->stage},
+    if (tb_data_check_document(scene->document,
+                               TB_TEMPORARY(tb_data_load_options, .stage = scene->stage),
                                diagnostics) != TB_DATA_OK)
     {
         (void)tb_data_remove(map, id);

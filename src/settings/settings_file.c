@@ -124,7 +124,7 @@ static void tb_settings_read_line(tb_settings_loader *loader, size_t number, con
         tb_settings_problem_at(loader, number, TB_SETTING_INVALID, message);
         return;
     }
-    line.name = tb_malloc(name_length + 1);
+    line.name = (char *)tb_malloc(name_length + 1);
     memcpy(line.name, name, name_length);
     line.name[name_length] = '\0';
     (void)tb_array_push(loader->lines, &line);
@@ -238,7 +238,7 @@ static void tb_settings_resolve_lines(tb_settings *settings, tb_settings_loader 
     for (size_t index = 0; index < tb_array_length(loader->lines); index++)
     {
         tb_settings_line *const line = TB_ARRAY_AT(loader->lines, tb_settings_line, index);
-        tb_setting *const setting = tb_table_get(settings->by_name, line->name);
+        tb_setting *const setting = (tb_setting *)tb_table_get(settings->by_name, line->name);
         tb_setting_value value = {0};
         tb_setting_result result = TB_SETTING_OK;
         char message[TB_SETTINGS_MESSAGE_CAPACITY] = {0};
@@ -314,8 +314,8 @@ static void tb_settings_apply_pending(tb_settings *settings, tb_settings_loader 
  * are found before the others, while the text is read. */
 static int tb_settings_compare_problems(const void *left, const void *right, void *context)
 {
-    const tb_settings_problem *const first = left;
-    const tb_settings_problem *const second = right;
+    const tb_settings_problem *const first = (const tb_settings_problem *)left;
+    const tb_settings_problem *const second = (const tb_settings_problem *)right;
 
     (void)context;
     if (first->line != second->line)
@@ -359,7 +359,7 @@ static void tb_settings_release_loader(tb_settings_loader *loader)
 size_t tb_settings_load_text(tb_settings *settings, tb_setting_layer layer, const char *text,
                              size_t length, tb_settings_report_function *report, void *context)
 {
-    tb_settings_loader loader = {0};
+    tb_settings_loader loader = TB_ZERO;
     size_t problems = 0;
 
     TB_ASSERT(settings != NULL);
@@ -463,8 +463,8 @@ tb_settings_reload_result tb_settings_reload_read(tb_settings *settings, tb_sett
                                                   tb_settings_reload_function *report,
                                                   void *context)
 {
-    tb_settings_reload reload = {.layer = layer, .file = file};
-    tb_settings_loader loader = {0};
+    tb_settings_reload reload = {.file = file, .layer = layer};
+    tb_settings_loader loader = TB_ZERO;
 
     TB_ASSERT(settings != NULL);
     TB_ASSERT_MSG(layer > TB_SETTING_LAYER_BUILT_IN && layer < TB_SETTING_LAYER_COUNT,
@@ -504,9 +504,9 @@ tb_settings_reload_result tb_settings_reload_read(tb_settings *settings, tb_sett
     tb_mutex_unlock(settings->mutex);
 
     tb_settings_sort_problems(&loader);
-    reload.problems = tb_array_data(loader.problems);
+    reload.problems = (const tb_settings_problem *)tb_array_data(loader.problems);
     reload.problem_count = tb_array_length(loader.problems);
-    reload.changed = tb_array_data(loader.changed);
+    reload.changed = (tb_setting *const *)tb_array_data(loader.changed);
     reload.changed_count = tb_array_length(loader.changed);
     if (report != NULL)
     {
@@ -646,7 +646,7 @@ char *tb_settings_write_text(const tb_settings *settings, const tb_allocator *al
     tb_mutex_unlock(settings->mutex);
 
     *length = tb_array_length(text);
-    result = tb_allocator_alloc(allocator, *length + 1, 1);
+    result = (char *)tb_allocator_alloc(allocator, *length + 1, 1);
     memcpy(result, tb_array_data(text), *length);
     result[*length] = '\0';
     tb_array_destroy(text);
@@ -733,7 +733,7 @@ tb_fs_result tb_settings_player_file_path(const char *application, const tb_allo
     {
         return result;
     }
-    base = tb_malloc(required);
+    base = (char *)tb_malloc(required);
     result = tb_fs_get_location(TB_FS_USER_CONFIG, base, required, &required);
     if (result != TB_FS_OK)
     {
@@ -764,7 +764,7 @@ tb_fs_result tb_settings_set_aside_file(tb_path_view path)
     tb_fs_result result = TB_FS_OK;
 
     TB_ASSERT(path.data != NULL || path.length == 0);
-    aside = tb_malloc(path.length + suffix + 1);
+    aside = (char *)tb_malloc(path.length + suffix + 1);
     if (path.length > 0)
     {
         memcpy(aside, path.data, path.length);

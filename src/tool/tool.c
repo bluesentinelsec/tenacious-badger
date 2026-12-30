@@ -44,7 +44,7 @@ bool tb_tool_colors(const tb_script_console *console, tb_color_when when, tb_pro
  * is the session. */
 static void tb_tool_error_sink(void *context, const char *bytes, size_t length)
 {
-    const tb_tool_session *const session = context;
+    const tb_tool_session *const session = (const tb_tool_session *)context;
     const tb_script_console *const console = session->script_console;
     (void)console->write_stream(console->context, TB_SCRIPT_ERROR, bytes, length);
 }
@@ -53,7 +53,7 @@ static void tb_tool_error_sink(void *context, const char *bytes, size_t length)
 static bool tb_tool_colored_write(void *context, tb_script_stream stream, const char *bytes,
                                   size_t length)
 {
-    const tb_tool_session *const session = context;
+    const tb_tool_session *const session = (const tb_tool_session *)context;
     const tb_script_console *const console = session->script_console;
     if (stream != TB_SCRIPT_ERROR || !session->color_error)
     {
@@ -65,14 +65,14 @@ static bool tb_tool_colored_write(void *context, tb_script_stream stream, const 
 
 static bool tb_tool_colored_read(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    const tb_tool_session *const session = context;
+    const tb_tool_session *const session = (const tb_tool_session *)context;
     const tb_script_console *const console = session->script_console;
     return console->read_input(console->context, bytes, capacity, length);
 }
 
 static bool tb_tool_colored_flush(void *context)
 {
-    const tb_tool_session *const session = context;
+    const tb_tool_session *const session = (const tb_tool_session *)context;
     const tb_script_console *const console = session->script_console;
     return console->flush(console->context);
 }
@@ -89,7 +89,7 @@ void tb_tool_begin(tb_tool_session *session, const tb_script_console *given, tb_
 
 void tb_tool_say(const tb_script_console *console, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     va_start(arguments, format);
     char *text = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);
@@ -102,7 +102,7 @@ static void tb_tool_say_manifest(const tb_tool_session *session)
 {
     for (size_t index = 0; index < tb_data_diagnostics_count(session->diagnostics); index++)
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         tb_data_diagnostics_at(session->diagnostics, index, &diagnostic);
         if (diagnostic.severity == TB_DATA_ERROR)
         {
@@ -157,8 +157,8 @@ static bool tb_tool_check_type(const tb_tool_session *session)
 static bool tb_tool_grant(tb_tool_session *session)
 {
     session->feature_count = tb_project_feature_count(session->project);
-    session->features =
-        tb_calloc(session->feature_count == 0 ? 1 : session->feature_count, sizeof(char *));
+    session->features = (const char **)tb_calloc(
+        session->feature_count == 0 ? 1 : session->feature_count, sizeof(char *));
     for (size_t index = 0; index < session->feature_count; index++)
     {
         session->features[index] = tb_project_feature(session->project, index);
@@ -399,6 +399,8 @@ static bool tb_tool_grant_package(const tb_script_console *console,
 
 int tb_tool_run_package(const tb_tool_package_options *options)
 {
+    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+    tb_script_result made = TB_ZERO;
     TB_ASSERT(options != NULL && options->name != NULL);
     TB_ASSERT((options->bytes != NULL) != (options->path != NULL));
     TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
@@ -413,7 +415,6 @@ int tb_tool_run_package(const tb_tool_package_options *options)
     {
         goto done;
     }
-    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = vfs;
     config.features = options->features;
     config.feature_count = options->feature_count;
@@ -421,7 +422,7 @@ int tb_tool_run_package(const tb_tool_package_options *options)
     config.arguments = options->arguments;
     config.argument_count = options->argument_count;
     config.bytecode = true;
-    tb_script_result made = tb_script_create(&config, &script);
+    made = tb_script_create(&config, &script);
     if (made != TB_SCRIPT_OK)
     {
         tb_tool_say(console, "%s: error: the Ruby runtime could not start: %s [engine]\n",
@@ -438,6 +439,8 @@ done:
 
 int tb_tool_run(const tb_tool_options *options)
 {
+    tb_script_config config = TB_SCRIPT_CONFIG_INIT;
+    tb_script_result made = TB_ZERO;
     TB_ASSERT(options != NULL && options->directory != NULL);
     TB_ASSERT(options->arguments != NULL || options->argument_count == 0);
     tb_tool_session session = {0};
@@ -450,10 +453,10 @@ int tb_tool_run(const tb_tool_options *options)
     {
         goto done;
     }
-    tb_script_config config = tb_tool_script_config(&session);
+    config = tb_tool_script_config(&session);
     config.arguments = options->arguments;
     config.argument_count = options->argument_count;
-    tb_script_result made = tb_script_create(&config, &script);
+    made = tb_script_create(&config, &script);
     if (made != TB_SCRIPT_OK)
     {
         tb_tool_say(console, "%s: error: the Ruby runtime could not start: %s [engine]\n",

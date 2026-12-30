@@ -59,7 +59,7 @@ static const char *tb_doc_keep_bytes(tb_doc_index *index, const char *text, size
     {
         return "";
     }
-    char *kept = tb_arena_alloc(index->arena, length + 1, 1);
+    char *kept = (char *)tb_arena_alloc(index->arena, length + 1, 1);
     memcpy(kept, text, length);
     kept[length] = '\0';
     return kept;
@@ -279,7 +279,7 @@ tb_doc_entry *tb_doc_index_namespace(tb_doc_index *index, const char *path, cons
         parent = tb_doc_index_namespace(index, parent_path, file, line, internal);
         name = path + split + 2;
     }
-    tb_doc_declaration declaration = {0};
+    tb_doc_declaration declaration = TB_ZERO;
     declaration.kind = TB_DOC_MODULE;
     declaration.name = name;
     declaration.parent = parent;
@@ -549,7 +549,7 @@ static tb_doc_result tb_doc_walk(const char *directory, const char *relative, si
         }
         char *child_relative = relative[0] == '\0' ? tb_str_dup(NULL, name)
                                                    : tb_fmt_string(NULL, "%s/%s", relative, name);
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         if (tb_fs_query((tb_path_view){child, tb_str_length(child)}, &info) == TB_FS_OK)
         {
             if (info.kind == TB_FS_DIRECTORY)
@@ -582,8 +582,8 @@ static tb_doc_result tb_doc_walk(const char *directory, const char *relative, si
 static int tb_doc_compare_paths(const void *left, const void *right, void *context)
 {
     (void)context;
-    const char *const *first = left;
-    const char *const *second = right;
+    const char *const *first = (const char *const *)left;
+    const char *const *second = (const char *const *)right;
     return tb_str_compare(*first, *second);
 }
 
@@ -601,6 +601,8 @@ static const char *tb_doc_manifest_text(const tb_json_value *root, const char *k
 /* Reads project.json, when there is one, into the index's project. */
 static tb_doc_result tb_doc_read_manifest(tb_doc_index *index, const char *directory)
 {
+    const char *binary = NULL;
+    tb_doc_project project = TB_ZERO;
     tb_doc_result result = TB_DOC_OK;
     tb_fs_buffer buffer = {0};
     tb_arena *arena = NULL;
@@ -633,13 +635,13 @@ static tb_doc_result tb_doc_read_manifest(tb_doc_index *index, const char *direc
         result = TB_DOC_BAD_MANIFEST;
         goto cleanup;
     }
-    const char *binary = tb_doc_manifest_text(root, "binary");
+    binary = tb_doc_manifest_text(root, "binary");
     if (binary[0] != '\0' &&
         tb_name_namespace(binary, namespace_name, sizeof(namespace_name)) != TB_NAME_OK)
     {
         namespace_name[0] = '\0';
     }
-    tb_doc_project project = {0};
+    project = TB_LITERAL(tb_doc_project){0};
     project.name = tb_doc_manifest_text(root, "name");
     project.namespace_name = namespace_name;
     project.module = tb_doc_manifest_text(root, "module");
@@ -691,7 +693,7 @@ tb_doc_result tb_doc_index_load_project(tb_doc_index *index, const char *directo
 {
     TB_ASSERT(index != NULL);
     TB_ASSERT(directory != NULL);
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_fs_result queried = tb_fs_query((tb_path_view){directory, tb_str_length(directory)}, &info);
     if (queried == TB_FS_NOT_FOUND || (queried == TB_FS_OK && info.kind != TB_FS_DIRECTORY))
     {

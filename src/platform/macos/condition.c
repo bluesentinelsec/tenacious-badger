@@ -15,7 +15,7 @@
 /* The longest wait given to the system in one call, about 31 years. */
 #define TB_MACOS_WAIT_SECONDS_MAX UINT64_C(1000000000)
 
-static _Noreturn void tb_macos_condition_fail(const char *diagnostic)
+static TB_NORETURN void tb_macos_condition_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }

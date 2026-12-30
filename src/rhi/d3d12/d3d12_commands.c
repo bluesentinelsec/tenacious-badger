@@ -50,18 +50,18 @@ static tb_d3d12_list *tb_d3d12_list_make(tb_d3d12_device *device)
         D3D12_DESCRIPTOR_HEAP_TYPE_RTV, TB_RHI_COLOR_TARGETS, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
     const D3D12_DESCRIPTOR_HEAP_DESC depths = {D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1,
                                                D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
-    tb_d3d12_list *list = tb_calloc(1, sizeof(*list));
+    tb_d3d12_list *list = (tb_d3d12_list *)tb_calloc(1, sizeof(*list));
     HRESULT result = S_OK;
 
     list->device = device;
-    result =
-        ID3D12Device_CreateCommandAllocator(device->device, D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                            &IID_ID3D12CommandAllocator, (void **)&list->allocator);
+    result = ID3D12Device_CreateCommandAllocator(device->device, D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                 TB_COM_ID(IID_ID3D12CommandAllocator),
+                                                 (void **)&list->allocator);
     if (SUCCEEDED(result))
     {
         result = ID3D12Device_CreateCommandList(
             device->device, 0, D3D12_COMMAND_LIST_TYPE_DIRECT, list->allocator, NULL,
-            &IID_ID3D12GraphicsCommandList, (void **)&list->list);
+            TB_COM_ID(IID_ID3D12GraphicsCommandList), (void **)&list->list);
     }
     if (SUCCEEDED(result))
     {
@@ -70,17 +70,17 @@ static tb_d3d12_list *tb_d3d12_list_make(tb_d3d12_device *device)
     if (SUCCEEDED(result))
     {
         result = ID3D12Device_CreateDescriptorHeap(
-            device->device, &targets, &IID_ID3D12DescriptorHeap, (void **)&list->targets);
+            device->device, &targets, TB_COM_ID(IID_ID3D12DescriptorHeap), (void **)&list->targets);
     }
     if (SUCCEEDED(result))
     {
         result = ID3D12Device_CreateDescriptorHeap(
-            device->device, &depths, &IID_ID3D12DescriptorHeap, (void **)&list->depths);
+            device->device, &depths, TB_COM_ID(IID_ID3D12DescriptorHeap), (void **)&list->depths);
     }
     if (SUCCEEDED(result) && device->rays != NULL)
     {
         result = ID3D12GraphicsCommandList_QueryInterface(
-            list->list, &IID_ID3D12GraphicsCommandList4, (void **)&list->rays);
+            list->list, TB_COM_ID(IID_ID3D12GraphicsCommandList4), (void **)&list->rays);
     }
     if (FAILED(result))
     {
@@ -125,7 +125,8 @@ static void tb_d3d12_list_give(tb_d3d12_device *device, tb_d3d12_list *list)
     if (device->idle_count == device->idle_capacity)
     {
         device->idle_capacity = device->idle_capacity == 0 ? 8 : device->idle_capacity * 2;
-        device->idle = tb_realloc_array(device->idle, device->idle_capacity, sizeof(*device->idle));
+        device->idle = (tb_d3d12_list **)tb_realloc_array(device->idle, device->idle_capacity,
+                                                          sizeof(*device->idle));
     }
     device->idle[device->idle_count] = list;
     device->idle_count++;
@@ -169,7 +170,7 @@ void tb_d3d12_list_bind(tb_d3d12_list *list)
 
 void *tb_d3d12_list_begin(void *state)
 {
-    tb_d3d12_list *const list = tb_d3d12_list_take(state);
+    tb_d3d12_list *const list = tb_d3d12_list_take((tb_d3d12_device *)state);
 
     (void)ID3D12CommandAllocator_Reset(list->allocator);
     (void)ID3D12GraphicsCommandList_Reset(list->list, list->allocator, NULL);
@@ -180,8 +181,8 @@ void *tb_d3d12_list_begin(void *state)
 
 void tb_d3d12_list_discard(void *state, void *list)
 {
-    tb_d3d12_device *const device = state;
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     (void)ID3D12GraphicsCommandList_Close(d3d12_list->list);
     tb_d3d12_list_give(device, d3d12_list);
@@ -216,14 +217,14 @@ tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uin
     {
         BATCH = 32
     };
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
     ID3D12CommandList *batch[BATCH] = {0};
     size_t batched = 0;
     HRESULT result = S_OK;
 
     for (size_t index = 0; index < count; index++)
     {
-        tb_d3d12_list *const list = lists[index];
+        tb_d3d12_list *const list = (tb_d3d12_list *)lists[index];
         HRESULT closed = S_OK;
         tb_d3d12_resolve_timestamps(list);
         closed = ID3D12GraphicsCommandList_Close(list->list);
@@ -242,7 +243,7 @@ tb_rhi_result tb_d3d12_submit(void *state, void *const *lists, size_t count, uin
     }
     for (size_t index = 0; index < count; index++)
     {
-        tb_d3d12_list *const list = lists[index];
+        tb_d3d12_list *const list = (tb_d3d12_list *)lists[index];
         list->submission = submission;
         tb_d3d12_list_give(device, list);
     }
@@ -290,8 +291,8 @@ void tb_d3d12_cmd_barriers(void *list, const tb_rhi_barrier_ref *barriers, size_
     {
         BATCH = 16
     };
-    tb_d3d12_list *const d3d12_list = list;
-    D3D12_RESOURCE_BARRIER batch[BATCH] = {0};
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    D3D12_RESOURCE_BARRIER batch[BATCH] = TB_ZERO;
     UINT batched = 0;
 
     TB_ASSERT(count <= BATCH);
@@ -301,7 +302,7 @@ void tb_d3d12_cmd_barriers(void *list, const tb_rhi_barrier_ref *barriers, size_
         ID3D12Resource *resource = NULL;
         if (barrier->buffer != NULL)
         {
-            const tb_d3d12_buffer *const buffer = barrier->buffer;
+            const tb_d3d12_buffer *const buffer = (const tb_d3d12_buffer *)barrier->buffer;
             /* Upload and readback memory never change state in D3D12. */
             resource = buffer->memory == TB_RHI_MEMORY_GPU ? buffer->resource : NULL;
         }
@@ -313,7 +314,7 @@ void tb_d3d12_cmd_barriers(void *list, const tb_rhi_barrier_ref *barriers, size_
         {
             continue;
         }
-        batch[batched] = (D3D12_RESOURCE_BARRIER){0};
+        batch[batched] = (D3D12_RESOURCE_BARRIER)TB_ZERO;
         if (barrier->before == barrier->after)
         {
             if (barrier->after != TB_RHI_STATE_STORAGE)
@@ -347,8 +348,8 @@ static void tb_d3d12_target_view(tb_d3d12_list *list, const tb_rhi_texture_ref *
                                  const tb_rhi_color_target *target,
                                  D3D12_CPU_DESCRIPTOR_HANDLE where)
 {
-    const tb_d3d12_texture *const d3d12_texture = texture->object;
-    D3D12_RENDER_TARGET_VIEW_DESC view = {0};
+    const tb_d3d12_texture *const d3d12_texture = (const tb_d3d12_texture *)texture->object;
+    D3D12_RENDER_TARGET_VIEW_DESC view = TB_ZERO;
 
     view.Format = d3d12_texture->target_format;
     if (texture->desc->samples > 1)
@@ -373,7 +374,7 @@ static void tb_d3d12_target_view(tb_d3d12_list *list, const tb_rhi_texture_ref *
 
 void tb_d3d12_cmd_begin_pass(void *list, const tb_rhi_pass_ref *pass)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
     tb_d3d12_device *const device = d3d12_list->device;
     D3D12_CPU_DESCRIPTOR_HANDLE targets[TB_RHI_COLOR_TARGETS] = {0};
     D3D12_CPU_DESCRIPTOR_HANDLE start = {0};
@@ -396,8 +397,9 @@ void tb_d3d12_cmd_begin_pass(void *list, const tb_rhi_pass_ref *pass)
     }
     if (pass->depth_texture.object != NULL)
     {
-        const tb_d3d12_texture *const texture = pass->depth_texture.object;
-        D3D12_DEPTH_STENCIL_VIEW_DESC view = {0};
+        const tb_d3d12_texture *const texture =
+            (const tb_d3d12_texture *)pass->depth_texture.object;
+        D3D12_DEPTH_STENCIL_VIEW_DESC view = TB_ZERO;
         view.Format = texture->target_format;
         view.ViewDimension = pass->depth_texture.desc->samples > 1 ? D3D12_DSV_DIMENSION_TEXTURE2DMS
                                                                    : D3D12_DSV_DIMENSION_TEXTURE2D;
@@ -426,7 +428,7 @@ void tb_d3d12_cmd_end_pass(void *list)
 void tb_d3d12_cmd_viewport(void *list, float x, float y, float width, float height,
                            float near_depth, float far_depth)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
     const D3D12_VIEWPORT viewport = {x, y, width, height, near_depth, far_depth};
 
     ID3D12GraphicsCommandList_RSSetViewports(d3d12_list->list, 1, &viewport);
@@ -434,7 +436,7 @@ void tb_d3d12_cmd_viewport(void *list, float x, float y, float width, float heig
 
 void tb_d3d12_cmd_scissor(void *list, tb_rhi_rect rect)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
     const D3D12_RECT scissor = {rect.x, rect.y, (LONG)(rect.x + (LONG)rect.width),
                                 (LONG)(rect.y + (LONG)rect.height)};
 
@@ -447,8 +449,8 @@ void tb_d3d12_cmd_scissor(void *list, tb_rhi_rect rect)
 
 void tb_d3d12_cmd_pipeline(void *list, void *pipeline, bool compute)
 {
-    tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_pipeline *const d3d12_pipeline = pipeline;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    const tb_d3d12_pipeline *const d3d12_pipeline = (const tb_d3d12_pipeline *)pipeline;
 
     ID3D12GraphicsCommandList_SetPipelineState(d3d12_list->list, d3d12_pipeline->state);
     if (!compute)
@@ -462,7 +464,7 @@ void tb_d3d12_cmd_pipeline(void *list, void *pipeline, bool compute)
  * root signature is the same. */
 void tb_d3d12_cmd_push_constants(void *list, const void *data, size_t size)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_SetGraphicsRoot32BitConstants(
         d3d12_list->list, TB_D3D12_ROOT_CONSTANTS, (UINT)(size / 4), data, 0);
@@ -472,8 +474,8 @@ void tb_d3d12_cmd_push_constants(void *list, const void *data, size_t size)
 
 void tb_d3d12_cmd_constant_buffer(void *list, uint32_t slot, void *buffer, uint64_t offset)
 {
-    tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_buffer *const d3d12_buffer = buffer;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    const tb_d3d12_buffer *const d3d12_buffer = (const tb_d3d12_buffer *)buffer;
     const D3D12_GPU_VIRTUAL_ADDRESS address =
         ID3D12Resource_GetGPUVirtualAddress(d3d12_buffer->resource) + offset;
 
@@ -486,8 +488,8 @@ void tb_d3d12_cmd_constant_buffer(void *list, uint32_t slot, void *buffer, uint6
 void tb_d3d12_cmd_vertex_buffer(void *list, uint32_t slot, void *buffer, uint64_t offset,
                                 uint64_t size, uint32_t stride)
 {
-    tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_buffer *const d3d12_buffer = buffer;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    const tb_d3d12_buffer *const d3d12_buffer = (const tb_d3d12_buffer *)buffer;
     const D3D12_VERTEX_BUFFER_VIEW view = {
         ID3D12Resource_GetGPUVirtualAddress(d3d12_buffer->resource) + offset, (UINT)size, stride};
 
@@ -497,8 +499,8 @@ void tb_d3d12_cmd_vertex_buffer(void *list, uint32_t slot, void *buffer, uint64_
 void tb_d3d12_cmd_index_buffer(void *list, void *buffer, uint64_t offset, uint64_t size,
                                tb_rhi_format format)
 {
-    tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_buffer *const d3d12_buffer = buffer;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    const tb_d3d12_buffer *const d3d12_buffer = (const tb_d3d12_buffer *)buffer;
     const D3D12_INDEX_BUFFER_VIEW view = {
         ID3D12Resource_GetGPUVirtualAddress(d3d12_buffer->resource) + offset, (UINT)size,
         tb_dxgi_format(format)};
@@ -509,7 +511,7 @@ void tb_d3d12_cmd_index_buffer(void *list, void *buffer, uint64_t offset, uint64
 void tb_d3d12_cmd_draw(void *list, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
                        uint32_t first_instance)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_DrawInstanced(d3d12_list->list, vertices, instances, first_vertex,
                                             first_instance);
@@ -518,7 +520,7 @@ void tb_d3d12_cmd_draw(void *list, uint32_t vertices, uint32_t instances, uint32
 void tb_d3d12_cmd_draw_indexed(void *list, uint32_t indices, uint32_t instances,
                                uint32_t first_index, int32_t vertex_offset, uint32_t first_instance)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_DrawIndexedInstanced(d3d12_list->list, indices, instances,
                                                    first_index, vertex_offset, first_instance);
@@ -526,7 +528,7 @@ void tb_d3d12_cmd_draw_indexed(void *list, uint32_t indices, uint32_t instances,
 
 void tb_d3d12_cmd_dispatch(void *list, uint32_t x, uint32_t y, uint32_t z)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_Dispatch(d3d12_list->list, x, y, z);
 }
@@ -538,7 +540,7 @@ void tb_d3d12_cmd_dispatch(void *list, uint32_t x, uint32_t y, uint32_t z)
 void tb_d3d12_cmd_copy_buffer(void *list, void *dest, uint64_t dest_offset, void *source,
                               uint64_t source_offset, uint64_t size)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_CopyBufferRegion(
         d3d12_list->list, ((const tb_d3d12_buffer *)dest)->resource, dest_offset,
@@ -550,7 +552,7 @@ static void tb_d3d12_copy_locations(const tb_rhi_texture_copy_ref *copy,
                                     D3D12_TEXTURE_COPY_LOCATION *buffer,
                                     D3D12_TEXTURE_COPY_LOCATION *texture)
 {
-    const tb_d3d12_texture *const d3d12_texture = copy->texture.object;
+    const tb_d3d12_texture *const d3d12_texture = (const tb_d3d12_texture *)copy->texture.object;
     const uint32_t side = tb_rhi_format_block_side(copy->texture.desc->format);
 
     buffer->pResource = ((const tb_d3d12_buffer *)copy->buffer)->resource;
@@ -569,7 +571,7 @@ static void tb_d3d12_copy_locations(const tb_rhi_texture_copy_ref *copy,
 
 void tb_d3d12_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_ref *copy)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
     D3D12_TEXTURE_COPY_LOCATION buffer = {0};
     D3D12_TEXTURE_COPY_LOCATION texture = {0};
 
@@ -580,7 +582,7 @@ void tb_d3d12_cmd_copy_buffer_to_texture(void *list, const tb_rhi_texture_copy_r
 
 void tb_d3d12_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_ref *copy)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
     D3D12_TEXTURE_COPY_LOCATION buffer = {0};
     D3D12_TEXTURE_COPY_LOCATION texture = {0};
     const D3D12_BOX box = {(UINT)copy->region.x,
@@ -596,12 +598,13 @@ void tb_d3d12_cmd_copy_texture_to_buffer(void *list, const tb_rhi_texture_copy_r
 
 void tb_d3d12_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
 {
-    tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_buffer *const buffer = dest;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
+    const tb_d3d12_buffer *const buffer = (const tb_d3d12_buffer *)dest;
     const D3D12_QUERY_HEAP_DESC desc = {D3D12_QUERY_HEAP_TYPE_TIMESTAMP, TB_RHI_LIST_TIMESTAMPS, 0};
 
     if (d3d12_list->timestamps == NULL &&
-        FAILED(ID3D12Device_CreateQueryHeap(d3d12_list->device->device, &desc, &IID_ID3D12QueryHeap,
+        FAILED(ID3D12Device_CreateQueryHeap(d3d12_list->device->device, &desc,
+                                            TB_COM_ID(IID_ID3D12QueryHeap),
                                             (void **)&d3d12_list->timestamps)))
     {
         tb_fatal("d3d12: no query heap can be made; the device is out of memory or lost");
@@ -615,7 +618,7 @@ void tb_d3d12_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
 
 void tb_d3d12_cmd_begin_marker(void *list, const char *name)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_BeginEvent(d3d12_list->list, TB_D3D12_PIX_ANSI, name,
                                          (UINT)(tb_str_length(name) + 1));
@@ -623,7 +626,7 @@ void tb_d3d12_cmd_begin_marker(void *list, const char *name)
 
 void tb_d3d12_cmd_end_marker(void *list)
 {
-    tb_d3d12_list *const d3d12_list = list;
+    tb_d3d12_list *const d3d12_list = (tb_d3d12_list *)list;
 
     ID3D12GraphicsCommandList_EndEvent(d3d12_list->list);
 }

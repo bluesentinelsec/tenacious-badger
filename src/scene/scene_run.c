@@ -160,9 +160,9 @@ static void tb_scene_attach_actor(tb_scene *scene, uint32_t index)
             {
                 scene->attachment_capacity =
                     scene->attachment_capacity == 0 ? 16 : scene->attachment_capacity * 2;
-                scene->attachments = tb_blocks_realloc_array(&scene->blocks, scene->attachments,
-                                                             scene->attachment_capacity,
-                                                             sizeof(tb_scene_attachment));
+                scene->attachments = (tb_scene_attachment *)tb_blocks_realloc_array(
+                    &scene->blocks, scene->attachments, scene->attachment_capacity,
+                    sizeof(tb_scene_attachment));
             }
             scene->attachments[scene->attachment_count] =
                 (tb_scene_attachment){actor, key, which, state, false, true};
@@ -265,7 +265,8 @@ static void tb_scene_queue(tb_scene *scene, tb_actor **queue, size_t *count, siz
     if (*count == *capacity)
     {
         *capacity = *capacity == 0 ? 8 : *capacity * 2;
-        *queue = tb_blocks_realloc_array(&scene->blocks, *queue, *capacity, sizeof(tb_actor));
+        *queue = (tb_actor *)tb_blocks_realloc_array(&scene->blocks, *queue, *capacity,
+                                                     sizeof(tb_actor));
     }
     (*queue)[*count] = actor;
     *count += 1;
@@ -517,7 +518,7 @@ void tb_actor_set_enabled(tb_scene *scene, tb_actor actor, bool enabled)
     }
     /* Which attachments' actors change, under the one set. */
     const size_t count = scene->attachment_count;
-    bool *const changed = tb_blocks_calloc(&scene->blocks, count, sizeof(bool));
+    bool *const changed = (bool *)tb_blocks_calloc(&scene->blocks, count, sizeof(bool));
     for (size_t index = 0; index < count; index++)
     {
         const tb_scene_attachment *const attachment = &scene->attachments[index];

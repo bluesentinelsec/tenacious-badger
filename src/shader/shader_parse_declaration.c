@@ -1087,7 +1087,7 @@ static void parse_declaration_in(tb_shader_parser *parser, tb_shader_node_list *
     }
     else
     {
-        tb_shader_node pattern = {0};
+        tb_shader_node pattern = TB_ZERO;
         pattern.location = token->location;
         pattern.attributes = attributes;
         pattern.modifiers = parse_modifiers(parser);

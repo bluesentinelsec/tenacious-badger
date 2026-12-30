@@ -74,7 +74,7 @@ struct tb_font_atlas
 
 static uint64_t tb_font_atlas_hash(const void *key)
 {
-    const tb_font_atlas_key *atlas_key = key;
+    const tb_font_atlas_key *atlas_key = (const tb_font_atlas_key *)key;
     uint32_t size_bits = 0;
     memcpy(&size_bits, &atlas_key->pixels_per_em, sizeof(size_bits));
     const uint64_t packed = ((uint64_t)size_bits << 32) | ((uint64_t)atlas_key->glyph << 16) |
@@ -84,8 +84,8 @@ static uint64_t tb_font_atlas_hash(const void *key)
 
 static bool tb_font_atlas_equal(const void *left, const void *right)
 {
-    const tb_font_atlas_key *a = left;
-    const tb_font_atlas_key *b = right;
+    const tb_font_atlas_key *a = (const tb_font_atlas_key *)left;
+    const tb_font_atlas_key *b = (const tb_font_atlas_key *)right;
     return a->font == b->font && a->pixels_per_em == b->pixels_per_em && a->glyph == b->glyph &&
            a->bin == b->bin && a->mode == b->mode;
 }
@@ -261,8 +261,8 @@ tb_font_atlas *tb_font_atlas_create(const tb_font_atlas_options *options,
     const tb_font_atlas_options none = {0};
     const tb_font_atlas_options *chosen = options != NULL ? options : &none;
     const tb_allocator resolved = tb_allocator_resolve(allocator);
-    tb_font_atlas *atlas =
-        tb_allocator_calloc(&resolved, 1, sizeof(tb_font_atlas), _Alignof(tb_font_atlas));
+    tb_font_atlas *atlas = (tb_font_atlas *)tb_allocator_calloc(&resolved, 1, sizeof(tb_font_atlas),
+                                                                TB_ALIGN_OF(tb_font_atlas));
     atlas->allocator = resolved;
     atlas->width = tb_font_atlas_option(chosen->width, TB_FONT_ATLAS_DEFAULT_SIDE);
     atlas->height = tb_font_atlas_option(chosen->height, TB_FONT_ATLAS_DEFAULT_SIDE);
@@ -272,9 +272,11 @@ tb_font_atlas *tb_font_atlas_create(const tb_font_atlas_options *options,
     TB_ASSERT(atlas->height >= TB_FONT_ATLAS_MIN_SIDE && atlas->height <= TB_FONT_RASTER_MAX_SIDE);
     TB_ASSERT(atlas->padding <= TB_FONT_ATLAS_MAX_PADDING);
     TB_ASSERT(atlas->bins <= TB_FONT_ATLAS_MAX_SUBPIXEL_BINS);
-    atlas->pixels = tb_allocator_calloc(&resolved, (size_t)atlas->width * atlas->height, 1, 1);
-    atlas->runs = tb_allocator_calloc(&resolved, (size_t)atlas->width + 1,
-                                      sizeof(tb_font_skyline_run), _Alignof(tb_font_skyline_run));
+    atlas->pixels =
+        (uint8_t *)tb_allocator_calloc(&resolved, (size_t)atlas->width * atlas->height, 1, 1);
+    atlas->runs = (tb_font_skyline_run *)tb_allocator_calloc(&resolved, (size_t)atlas->width + 1,
+                                                             sizeof(tb_font_skyline_run),
+                                                             TB_ALIGN_OF(tb_font_skyline_run));
     atlas->glyphs = tb_table_create(&resolved, 0, tb_font_atlas_hash, tb_font_atlas_equal);
     atlas->entries = tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE);
     atlas->scratch = tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE);
@@ -295,9 +297,10 @@ void tb_font_atlas_destroy(tb_font_atlas *atlas)
     tb_arena_destroy(atlas->entries);
     tb_table_destroy(atlas->glyphs);
     tb_allocator_free_array(&allocator, atlas->runs, (size_t)atlas->width + 1,
-                            sizeof(tb_font_skyline_run), _Alignof(tb_font_skyline_run));
+                            sizeof(tb_font_skyline_run), TB_ALIGN_OF(tb_font_skyline_run));
     tb_allocator_free_array(&allocator, atlas->pixels, (size_t)atlas->width * atlas->height, 1, 1);
-    tb_allocator_free_array(&allocator, atlas, 1, sizeof(tb_font_atlas), _Alignof(tb_font_atlas));
+    tb_allocator_free_array(&allocator, atlas, 1, sizeof(tb_font_atlas),
+                            TB_ALIGN_OF(tb_font_atlas));
 }
 
 void tb_font_atlas_reset(tb_font_atlas *atlas)
@@ -398,6 +401,7 @@ static tb_font_result tb_font_atlas_add(tb_font_atlas *atlas, const tb_font_atla
                                         const tb_font_raster_options *options,
                                         tb_font_atlas_glyph *placed, tb_font_error *error)
 {
+    tb_font_atlas_entry *entry = NULL;
     tb_font_raster_options drawn = *options;
     drawn.pixels_per_em = key->pixels_per_em;
     drawn.subpixel_x = (float)key->bin / (float)atlas->bins;
@@ -415,7 +419,7 @@ static tb_font_result tb_font_atlas_add(tb_font_atlas *atlas, const tb_font_atla
     {
         goto done;
     }
-    tb_font_atlas_entry *entry = TB_ARENA_NEW(atlas->entries, tb_font_atlas_entry);
+    entry = TB_ARENA_NEW(atlas->entries, tb_font_atlas_entry);
     entry->key = *key;
     entry->placed.rect = rect;
     entry->placed.left = image.left;
@@ -457,7 +461,8 @@ tb_font_result tb_font_atlas_get_glyph(tb_font_atlas *atlas, const tb_font *font
     key.bin = (uint16_t)bin;
     key.mode = options->mode;
     tb_font_result result = TB_FONT_OK;
-    const tb_font_atlas_entry *found = tb_table_get(atlas->glyphs, &key);
+    const tb_font_atlas_entry *found =
+        (const tb_font_atlas_entry *)tb_table_get(atlas->glyphs, &key);
     if (found != NULL)
     {
         *placed = found->placed;

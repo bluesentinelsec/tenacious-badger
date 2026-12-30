@@ -62,7 +62,8 @@ static void tb_dependencies_read_dependency(tb_arena *arena, const tb_data_node 
     dependency->scope = scope;
     if (library_count > 0)
     {
-        names = tb_arena_calloc(arena, library_count, sizeof(*names), _Alignof(const char *));
+        names = (const char **)tb_arena_calloc(arena, library_count, sizeof(*names),
+                                               TB_ALIGN_OF(const char *));
         for (size_t index = 0; index < library_count; index++)
         {
             const tb_data_node *const name = tb_data_at(libraries, index);
@@ -90,7 +91,8 @@ static void tb_dependencies_read_dependencies(tb_arena *arena, tb_data_node *roo
     {
         return;
     }
-    dependencies = tb_arena_calloc(arena, total, sizeof(*dependencies), _Alignof(tb_dependency));
+    dependencies = (tb_dependency *)tb_arena_calloc(arena, total, sizeof(*dependencies),
+                                                    TB_ALIGN_OF(tb_dependency));
     for (size_t list = 0; list < TB_DEPENDENCIES_COUNT_OF(tb_dependencies_lists); list++)
     {
         const tb_data_node *const items = tb_data_find(root, tb_dependencies_lists[list].key);
@@ -116,7 +118,8 @@ static void tb_dependencies_read_libraries(tb_arena *arena, const tb_data_node *
     {
         return;
     }
-    libraries = tb_arena_calloc(arena, count, sizeof(*libraries), _Alignof(tb_dependency_library));
+    libraries = (tb_dependency_library *)tb_arena_calloc(arena, count, sizeof(*libraries),
+                                                         TB_ALIGN_OF(tb_dependency_library));
     for (size_t index = 0; index < count; index++)
     {
         const tb_data_node *const item = tb_data_at(list, index);
@@ -142,8 +145,8 @@ static void tb_dependencies_read_retractions(tb_arena *arena, const tb_data_node
     {
         return;
     }
-    retractions =
-        tb_arena_calloc(arena, count, sizeof(*retractions), _Alignof(tb_dependency_retraction));
+    retractions = (tb_dependency_retraction *)tb_arena_calloc(
+        arena, count, sizeof(*retractions), TB_ALIGN_OF(tb_dependency_retraction));
     for (size_t index = 0; index < count; index++)
     {
         const tb_data_node *const item = tb_data_at(list, index);
@@ -165,8 +168,8 @@ static void tb_dependencies_read_replacements(tb_arena *arena, const tb_data_nod
     {
         return;
     }
-    replacements =
-        tb_arena_calloc(arena, count, sizeof(*replacements), _Alignof(tb_dependency_replacement));
+    replacements = (tb_dependency_replacement *)tb_arena_calloc(
+        arena, count, sizeof(*replacements), TB_ALIGN_OF(tb_dependency_replacement));
     for (size_t index = 0; index < count; index++)
     {
         const tb_data_node *const item = tb_data_at(list, index);
@@ -188,7 +191,8 @@ static void tb_dependencies_read_members(tb_arena *arena, const tb_data_node *ro
     {
         return;
     }
-    members = tb_arena_calloc(arena, count, sizeof(*members), _Alignof(tb_dependency_member));
+    members = (tb_dependency_member *)tb_arena_calloc(arena, count, sizeof(*members),
+                                                      TB_ALIGN_OF(tb_dependency_member));
     for (size_t index = 0; index < count; index++)
     {
         const tb_data_node *const item = tb_data_at(list, index);
@@ -248,7 +252,7 @@ tb_dependencies_result tb_dependencies_manifest_read(const tb_data_registry *reg
 void tb_dependencies_manifest_release(tb_dependency_manifest *manifest)
 {
     TB_ASSERT(manifest != NULL);
-    tb_arena_destroy(manifest->storage);
+    tb_arena_destroy((tb_arena *)manifest->storage);
     *manifest = (tb_dependency_manifest)TB_DEPENDENCY_MANIFEST_INIT;
 }
 

@@ -108,7 +108,7 @@ tb_text tb_ui_editor_selection(const tb_ui_editor *editor)
 
 void tb_ui_editor_refresh(tb_ui_editor *editor)
 {
-    const char *const end = memchr(editor->buffer, '\0', editor->capacity);
+    const char *const end = (const char *)memchr(editor->buffer, '\0', editor->capacity);
 
     TB_ASSERT_MSG(editor->capacity > 0, "a text being edited without room for its terminator");
     editor->length = end != NULL ? (size_t)(end - editor->buffer) : editor->capacity - 1;

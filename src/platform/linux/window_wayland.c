@@ -54,7 +54,7 @@ char *tb_wl_read_keymap(int fd, uint32_t size)
     {
         return NULL;
     }
-    char *const text = tb_malloc(size);
+    char *const text = (char *)tb_malloc(size);
     size_t done = 0;
     while (done < size)
     {
@@ -619,12 +619,12 @@ typedef struct tb_wl_window
 
 static tb_wl_system *tb_wl_of(const tb_window_system *system)
 {
-    return system->native;
+    return (tb_wl_system *)system->native;
 }
 
 static tb_wl_window *tb_wl_window_of(const tb_window *window)
 {
-    return window->native;
+    return (tb_wl_window *)window->native;
 }
 
 tb_wl_clipboard *tb_wl_clipboard_of(const tb_window_system *system)
@@ -639,7 +639,7 @@ tb_wl_clipboard *tb_wl_clipboard_of(const tb_window_system *system)
 static void tb_wl_publish_displays(tb_wl_system *native)
 {
     const size_t count = tb_array_length(native->outputs);
-    tb_display *const displays = tb_calloc(count > 0 ? count : 1, sizeof(tb_display));
+    tb_display *const displays = (tb_display *)tb_calloc(count > 0 ? count : 1, sizeof(tb_display));
 
     for (size_t index = 0; index < count; index++)
     {
@@ -671,7 +671,7 @@ static void tb_wl_output_geometry(void *data, tb_wl_proxy *proxy, int32_t x, int
                                   int32_t width_mm, int32_t height_mm, int32_t subpixel,
                                   const char *make, const char *model, int32_t transform)
 {
-    tb_wl_output *const output = data;
+    tb_wl_output *const output = (tb_wl_output *)data;
 
     (void)proxy;
     (void)subpixel;
@@ -687,7 +687,7 @@ static void tb_wl_output_geometry(void *data, tb_wl_proxy *proxy, int32_t x, int
 static void tb_wl_output_mode(void *data, tb_wl_proxy *proxy, uint32_t flags, int32_t width,
                               int32_t height, int32_t refresh)
 {
-    tb_wl_output *const output = data;
+    tb_wl_output *const output = (tb_wl_output *)data;
 
     (void)proxy;
     if ((flags & TB_WL_OUTPUT_MODE_CURRENT) == 0)
@@ -703,7 +703,7 @@ static void tb_wl_output_mode(void *data, tb_wl_proxy *proxy, uint32_t flags, in
  * it will. */
 static void tb_wl_output_done(void *data, tb_wl_proxy *proxy)
 {
-    tb_wl_output *const output = data;
+    tb_wl_output *const output = (tb_wl_output *)data;
 
     (void)proxy;
     output->owner->displays_changed = true;
@@ -711,7 +711,7 @@ static void tb_wl_output_done(void *data, tb_wl_proxy *proxy)
 
 static void tb_wl_output_scale(void *data, tb_wl_proxy *proxy, int32_t factor)
 {
-    tb_wl_output *const output = data;
+    tb_wl_output *const output = (tb_wl_output *)data;
 
     (void)proxy;
     output->scale = factor;
@@ -719,7 +719,7 @@ static void tb_wl_output_scale(void *data, tb_wl_proxy *proxy, int32_t factor)
 
 static void tb_wl_output_name(void *data, tb_wl_proxy *proxy, const char *name)
 {
-    tb_wl_output *const output = data;
+    tb_wl_output *const output = (tb_wl_output *)data;
 
     (void)proxy;
     (void)tb_fmt_buffer(output->display.name, sizeof(output->display.name), "%s",
@@ -764,7 +764,7 @@ static tb_wl_proxy *tb_wl_bind(tb_wl_system *native, uint32_t name,
 
 static void tb_wl_add_output(tb_wl_system *native, uint32_t name, uint32_t version)
 {
-    tb_wl_output *const output = tb_calloc(1, sizeof(tb_wl_output));
+    tb_wl_output *const output = (tb_wl_output *)tb_calloc(1, sizeof(tb_wl_output));
 
     output->owner = native;
     output->name = name;
@@ -825,7 +825,7 @@ static void tb_wl_bind_mouse_global(tb_wl_system *native, uint32_t name, const c
 static void tb_wl_global(void *data, tb_wl_proxy *registry, uint32_t name, const char *interface,
                          uint32_t version)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     if (tb_str_equal(interface, "wl_compositor"))
     {
@@ -872,7 +872,7 @@ static void tb_wl_global(void *data, tb_wl_proxy *registry, uint32_t name, const
 
 static void tb_wl_global_remove(void *data, tb_wl_proxy *registry, uint32_t name)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)registry;
     for (size_t index = 0; index < tb_array_length(native->outputs); index++)
@@ -896,7 +896,7 @@ static struct
 
 static void tb_wl_ping(void *data, tb_wl_proxy *wm_base, uint32_t serial)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)native->wl.marshal_flags(wm_base, TB_XDG_WM_BASE_PONG, NULL,
                                    native->wl.get_version(wm_base), 0, serial);
@@ -950,7 +950,7 @@ static void tb_wl_forget_keymap(tb_wl_system *native)
 static void tb_wl_keymap(void *data, tb_wl_proxy *keyboard, uint32_t format, int32_t fd,
                          uint32_t size)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     char *text = NULL;
 
     (void)keyboard;
@@ -984,7 +984,7 @@ static void tb_wl_keymap(void *data, tb_wl_proxy *keyboard, uint32_t format, int
 static void tb_wl_keyboard_enter(void *data, tb_wl_proxy *keyboard, uint32_t serial,
                                  tb_wl_proxy *surface, tb_wl_array *keys)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)keyboard;
     (void)keys;
@@ -1000,7 +1000,7 @@ static void tb_wl_keyboard_enter(void *data, tb_wl_proxy *keyboard, uint32_t ser
 static void tb_wl_keyboard_leave(void *data, tb_wl_proxy *keyboard, uint32_t serial,
                                  tb_wl_proxy *surface)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     tb_window *const window = tb_wl_window_of_surface(native, surface);
 
     (void)keyboard;
@@ -1062,7 +1062,7 @@ static void tb_wl_key_text(tb_wl_system *native, tb_window *window, uint32_t key
 static void tb_wl_key(void *data, tb_wl_proxy *keyboard, uint32_t serial, uint32_t time,
                       uint32_t key, uint32_t state)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     const bool down = state == TB_WL_KEY_PRESSED;
 
     (void)keyboard;
@@ -1086,7 +1086,7 @@ static void tb_wl_key(void *data, tb_wl_proxy *keyboard, uint32_t serial, uint32
 static void tb_wl_modifiers(void *data, tb_wl_proxy *keyboard, uint32_t serial, uint32_t depressed,
                             uint32_t latched, uint32_t locked, uint32_t group)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     static const struct
     {
         const char *name;
@@ -1116,7 +1116,7 @@ static void tb_wl_modifiers(void *data, tb_wl_proxy *keyboard, uint32_t serial, 
 
 static void tb_wl_repeat_info(void *data, tb_wl_proxy *keyboard, int32_t rate, int32_t delay)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     (void)keyboard;
     tb_wl_repeat_configure(&native->repeat, rate, delay, tb_platform_clock_nanoseconds());
 }
@@ -1258,7 +1258,7 @@ static void tb_wl_apply_cursor(tb_wl_system *native, const tb_window *window)
 static void tb_wl_pointer_enter(void *data, tb_wl_proxy *pointer, uint32_t serial,
                                 tb_wl_proxy *surface, tb_wl_fixed x, tb_wl_fixed y)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)pointer;
     native->pointer_focus = tb_wl_window_of_surface(native, surface);
@@ -1276,7 +1276,7 @@ static void tb_wl_pointer_enter(void *data, tb_wl_proxy *pointer, uint32_t seria
 static void tb_wl_pointer_leave(void *data, tb_wl_proxy *pointer, uint32_t serial,
                                 tb_wl_proxy *surface)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     tb_window *const window = tb_wl_window_of_surface(native, surface);
 
     (void)pointer;
@@ -1291,7 +1291,7 @@ static void tb_wl_pointer_leave(void *data, tb_wl_proxy *pointer, uint32_t seria
 static void tb_wl_pointer_motion(void *data, tb_wl_proxy *pointer, uint32_t time, tb_wl_fixed x,
                                  tb_wl_fixed y)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)pointer;
     (void)time;
@@ -1307,7 +1307,7 @@ static void tb_wl_pointer_motion(void *data, tb_wl_proxy *pointer, uint32_t time
 static void tb_wl_pointer_button(void *data, tb_wl_proxy *pointer, uint32_t serial, uint32_t time,
                                  uint32_t button, uint32_t state)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     const tb_mouse_button which = tb_linux_button(button);
 
     (void)pointer;
@@ -1325,7 +1325,7 @@ static void tb_wl_pointer_button(void *data, tb_wl_proxy *pointer, uint32_t seri
  * positive down, the engine's up. */
 static void tb_wl_pointer_frame(void *data, tb_wl_proxy *pointer)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)pointer;
     if (native->pointer_focus != NULL && (native->wheel_x != 0.0 || native->wheel_y != 0.0))
@@ -1354,7 +1354,7 @@ static void tb_wl_add_turn(tb_wl_system *native, uint32_t axis, double notches)
 static void tb_wl_pointer_axis(void *data, tb_wl_proxy *pointer, uint32_t time, uint32_t axis,
                                tb_wl_fixed value)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)time;
     if (!native->wheel_in_120ths)
@@ -1387,7 +1387,7 @@ static void tb_wl_pointer_axis_stop(void *data, tb_wl_proxy *pointer, uint32_t t
 static void tb_wl_pointer_axis_discrete(void *data, tb_wl_proxy *pointer, uint32_t axis,
                                         int32_t discrete)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)pointer;
     if (!native->wheel_in_120ths)
@@ -1404,7 +1404,7 @@ static void tb_wl_pointer_axis_discrete(void *data, tb_wl_proxy *pointer, uint32
 static void tb_wl_pointer_axis_value120(void *data, tb_wl_proxy *pointer, uint32_t axis,
                                         int32_t value120)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)pointer;
     if (!native->wheel_in_120ths)
@@ -1440,7 +1440,7 @@ static void tb_wl_relative_motion(void *data, tb_wl_proxy *relative, uint32_t ti
                                   uint32_t time_low, tb_wl_fixed delta_x, tb_wl_fixed delta_y,
                                   tb_wl_fixed raw_x, tb_wl_fixed raw_y)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
 
     (void)relative;
     (void)time_high;
@@ -1547,7 +1547,7 @@ static void tb_wl_release_pointer(tb_wl_system *native)
 
 static void tb_wl_seat_capabilities(void *data, tb_wl_proxy *seat, uint32_t capabilities)
 {
-    tb_wl_system *const native = data;
+    tb_wl_system *const native = (tb_wl_system *)data;
     const bool has_keyboard = (capabilities & TB_WL_SEAT_KEYBOARD) != 0;
     const bool has_pointer = (capabilities & TB_WL_SEAT_POINTER) != 0;
 
@@ -1661,7 +1661,7 @@ static void tb_wl_forget_buffer(tb_wl_window *record, tb_wl_proxy *buffer)
 /* The compositor is done with a buffer: it has the picture, or a newer one. */
 static void tb_wl_buffer_release(void *data, tb_wl_proxy *buffer)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_system *const native = tb_wl_of(window->system);
 
     tb_wl_forget_buffer(tb_wl_window_of(window), buffer);
@@ -1708,7 +1708,7 @@ static tb_wl_proxy *tb_wl_shared_buffer(tb_wl_system *native, uint32_t width, ui
             return NULL;
             /* coverage-on */
         }
-        *texels = mapped;
+        *texels = (uint8_t *)mapped;
     }
     pool =
         native->wl.marshal_flags(native->shm, TB_WL_SHM_CREATE_POOL, native->core.shm_pool,
@@ -1800,7 +1800,7 @@ static void tb_wl_present(tb_window *window)
 /* The compositor is done with an image, which may be drawn in again. */
 static void tb_wl_picture_release(void *data, tb_wl_proxy *buffer)
 {
-    tb_wl_picture *const picture = data;
+    tb_wl_picture *const picture = (tb_wl_picture *)data;
 
     (void)buffer;
     picture->busy = false;
@@ -1894,7 +1894,7 @@ void tb_wl_rendering(tb_window *window, bool active)
 
 static void tb_wl_surface_enter(void *data, tb_wl_proxy *surface, tb_wl_proxy *output_proxy)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_system *const native = tb_wl_of(window->system);
     tb_wl_window *const record = tb_wl_window_of(window);
 
@@ -1916,7 +1916,7 @@ static void tb_wl_surface_enter(void *data, tb_wl_proxy *surface, tb_wl_proxy *o
 
 static void tb_wl_surface_leave(void *data, tb_wl_proxy *surface, tb_wl_proxy *output_proxy)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_window *const record = tb_wl_window_of(window);
 
     (void)surface;
@@ -1936,7 +1936,7 @@ static void tb_wl_surface_leave(void *data, tb_wl_proxy *surface, tb_wl_proxy *o
 
 static void tb_wl_surface_preferred_scale(void *data, tb_wl_proxy *surface, int32_t scale)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_window *const record = tb_wl_window_of(window);
 
     (void)surface;
@@ -2006,7 +2006,7 @@ static void tb_wl_choose_size(tb_window *window)
 
 static void tb_wl_xdg_surface_configure(void *data, tb_wl_proxy *xdg_surface, uint32_t serial)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_system *const native = tb_wl_of(window->system);
     tb_wl_window *const record = tb_wl_window_of(window);
 
@@ -2034,11 +2034,11 @@ static struct
 static void tb_wl_toplevel_configure(void *data, tb_wl_proxy *toplevel, int32_t width,
                                      int32_t height, tb_wl_array *states)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     tb_wl_window *const record = tb_wl_window_of(window);
 
     (void)toplevel;
-    const uint32_t *const values = states->data;
+    const uint32_t *const values = (const uint32_t *)states->data;
     record->pending_policy = TB_WL_FLOATING;
     for (size_t index = 0; index < states->size / sizeof(*values); index++)
     {
@@ -2058,7 +2058,7 @@ static void tb_wl_toplevel_configure(void *data, tb_wl_proxy *toplevel, int32_t 
 
 static void tb_wl_toplevel_close(void *data, tb_wl_proxy *toplevel)
 {
-    tb_window *const window = data;
+    tb_window *const window = (tb_window *)data;
     const tb_window_event event = {
         .type = TB_WINDOW_EVENT_CLOSE_REQUESTED, .window = window, .state = window->state};
 
@@ -2164,7 +2164,7 @@ static void tb_wl_request_decoration(tb_window *window)
 static tb_window_result tb_wl_create(tb_window *window, tb_window_error *error)
 {
     tb_wl_system *const native = tb_wl_of(window->system);
-    tb_wl_window *const record = tb_calloc(1, sizeof(tb_wl_window));
+    tb_wl_window *const record = (tb_wl_window *)tb_calloc(1, sizeof(tb_wl_window));
     const uint64_t attempts = 8;
 
     window->native = record;
@@ -2468,10 +2468,10 @@ static bool tb_wl_key_label(tb_window_system *system, tb_key key, char *label, s
 }
 
 static const tb_window_ops tb_wl_ops = {
+    .key_label = tb_wl_key_label,
     .close = tb_wl_close,
     .pump = tb_wl_pump,
     .wake = tb_wl_wake,
-    .key_label = tb_wl_key_label,
     .create = tb_wl_create,
     .destroy = tb_wl_destroy,
     .configure = tb_wl_configure,
@@ -2542,7 +2542,7 @@ static tb_window_result tb_wl_load(tb_wl_system *native, tb_window_error *error)
             return tb_window_fail(error, TB_WINDOW_UNAVAILABLE, "%s", library_error.message);
             /* coverage-on */
         }
-        core[index] = data;
+        core[index] = (const tb_wl_interface *)data;
     }
     memcpy(&native->wl, found, sizeof(native->wl));
     memcpy(&native->core, core, sizeof(native->core));
@@ -2669,7 +2669,7 @@ static const char *tb_wl_missing(const tb_wl_system *native)
 
 tb_window_result tb_wayland_open(tb_window_system *system, tb_window_error *error)
 {
-    tb_wl_system *const native = tb_calloc(1, sizeof(tb_wl_system));
+    tb_wl_system *const native = (tb_wl_system *)tb_calloc(1, sizeof(tb_wl_system));
     tb_window_result result = TB_WINDOW_OK;
     const char *missing = NULL;
 

@@ -48,7 +48,7 @@ struct tb_render_model
 /* The largest texture a renderer's device makes, on a side. */
 static uint32_t tb_render_model_most_side(tb_renderer *renderer)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(tb_renderer_device(renderer), &info);
     return info.max_texture_size;
@@ -125,15 +125,12 @@ static const tb_texture *tb_render_model_texture(tb_renderer *renderer, tb_rende
     tb_bitmap *const packed = tb_bitmap_convert(source->bitmap, TB_BITMAP_RGBA8, NULL);
     tb_bitmap_info info = {0};
     tb_bitmap_info_of(packed, &info);
-    *slot =
-        tb_texture_create(renderer,
-                          &(tb_texture_desc){.width = info.width,
-                                             .height = info.height,
-                                             .content = content,
-                                             .name = source->name,
-                                             .compressed = !options->plain_textures,
-                                             .jobs = options->jobs},
-                          tb_bitmap_const_pixels(packed), (size_t)info.width * info.height * 4u);
+    *slot = tb_texture_create(
+        renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = info.width, .height = info.height,
+                     .content = content, .name = source->name,
+                     .compressed = !options->plain_textures, .jobs = options->jobs),
+        tb_bitmap_const_pixels(packed), (size_t)info.width * info.height * 4u);
     tb_bitmap_destroy(packed);
     return *slot;
 }
@@ -200,7 +197,8 @@ static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_prim
 {
     tb_mesh_levels levels = TB_MESH_LEVELS_INIT;
     tb_mesh *mesh = NULL;
-    tb_mesh_vertex *const vertices = tb_calloc(source->vertex_count, sizeof(*vertices));
+    tb_mesh_vertex *const vertices =
+        (tb_mesh_vertex *)tb_calloc(source->vertex_count, sizeof(*vertices));
 
     for (size_t index = 0; index < source->vertex_count; index++)
     {
@@ -228,7 +226,8 @@ static tb_mesh *tb_render_model_rigid(tb_renderer *renderer, const tb_model_prim
 static tb_skinned_mesh *tb_render_model_skinned(tb_renderer *renderer,
                                                 const tb_model_primitive *source)
 {
-    tb_skinned_vertex *const vertices = tb_calloc(source->vertex_count, sizeof(*vertices));
+    tb_skinned_vertex *const vertices =
+        (tb_skinned_vertex *)tb_calloc(source->vertex_count, sizeof(*vertices));
 
     for (size_t index = 0; index < source->vertex_count; index++)
     {
@@ -256,13 +255,14 @@ static void tb_render_model_make_parts(tb_renderer *renderer, tb_render_model *m
 {
     const tb_model_contents *const contents = model->contents;
 
-    model->first_parts = tb_calloc(contents->mesh_count + 1u, sizeof(*model->first_parts));
+    model->first_parts =
+        (size_t *)tb_calloc(contents->mesh_count + 1u, sizeof(*model->first_parts));
     for (size_t mesh = 0; mesh < contents->mesh_count; mesh++)
     {
         model->first_parts[mesh] = model->part_count;
         model->part_count += contents->meshes[mesh].primitive_count;
     }
-    model->parts = tb_calloc(model->part_count + 1u, sizeof(*model->parts));
+    model->parts = (tb_render_model_part *)tb_calloc(model->part_count + 1u, sizeof(*model->parts));
     for (size_t index = 0; index < contents->node_count; index++)
     {
         const tb_model_node *const node = &contents->nodes[index];
@@ -298,9 +298,9 @@ static void tb_render_model_make_scratch(tb_render_model *model)
     {
         most = contents->skins[skin].joint_count > most ? contents->skins[skin].joint_count : most;
     }
-    model->local = tb_calloc(contents->node_count, sizeof(*model->local));
-    model->pose = tb_calloc(contents->node_count, sizeof(*model->pose));
-    model->joints = tb_calloc(most, sizeof(*model->joints));
+    model->local = (tb_anim_transform *)tb_calloc(contents->node_count, sizeof(*model->local));
+    model->pose = (tb_mat4 *)tb_calloc(contents->node_count, sizeof(*model->pose));
+    model->joints = (tb_mat4 *)tb_calloc(most, sizeof(*model->joints));
 }
 
 tb_model_result tb_render_model_create(tb_renderer *renderer, const tb_model *source,
@@ -317,12 +317,12 @@ tb_model_result tb_render_model_create(tb_renderer *renderer, const tb_model *so
     {
         return checked;
     }
-    tb_render_model *const made = tb_calloc(1, sizeof(*made));
+    tb_render_model *const made = (tb_render_model *)tb_calloc(1, sizeof(*made));
     made->source = source;
     made->contents = contents;
-    made->textures =
-        tb_calloc(contents->image_count * TB_RENDER_MODEL_READINGS + 1u, sizeof(tb_texture *));
-    made->materials = tb_calloc(contents->material_count, sizeof(tb_material *));
+    made->textures = (tb_texture **)tb_calloc(contents->image_count * TB_RENDER_MODEL_READINGS + 1u,
+                                              sizeof(tb_texture *));
+    made->materials = (tb_material **)tb_calloc(contents->material_count, sizeof(tb_material *));
     for (size_t index = 0; index < contents->material_count; index++)
     {
         made->materials[index] = tb_render_model_material(
@@ -339,7 +339,7 @@ tb_model_result tb_render_model_load(tb_renderer *renderer, struct tb_vfs *vfs, 
                                      tb_render_model **model, tb_model_error *error)
 {
     tb_model *read = NULL;
-    tb_model_error why = {0};
+    tb_model_error why = TB_ZERO;
 
     TB_ASSERT(renderer != NULL && path != NULL && model != NULL);
     *model = NULL;
@@ -479,11 +479,10 @@ void tb_renderer_draw_model(tb_renderer *renderer, const tb_render_model_draw *d
             const tb_material *const material = model->materials[made->material];
             if (tb_render_model_is_skinned(node, &mesh->primitives[part]))
             {
-                tb_renderer_draw_skinned(renderer, &(tb_skinned_draw){.mesh = made->skinned,
-                                                                      .transform = draw->transform,
-                                                                      .joints = model->joints,
-                                                                      .joint_count = joint_count,
-                                                                      .material = material});
+                tb_renderer_draw_skinned(
+                    renderer, TB_TEMPORARY(tb_skinned_draw, .mesh = made->skinned,
+                                           .transform = draw->transform, .joints = model->joints,
+                                           .joint_count = joint_count, .material = material));
                 continue;
             }
             tb_renderer_draw_mesh_material(renderer, made->rigid,

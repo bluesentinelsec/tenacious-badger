@@ -281,6 +281,14 @@ struct mrb_parser_token
 typedef void mrb_parser_token_hook(struct mrb_parser_state *p, const struct mrb_parser_token *token,
                                    void *data);
 
+/* Where the lexer is in a variable that a string interpolates without braces. */
+enum mrb_string_variable
+{
+    MRB_STRING_VARIABLE_NONE,   /* in none */
+    MRB_STRING_VARIABLE_OPENED, /* the # was read: the variable comes next */
+    MRB_STRING_VARIABLE_READ,   /* the variable was read: the } comes next */
+};
+
 /* parser structure */
 struct mrb_parser_state
 {
@@ -343,12 +351,7 @@ struct mrb_parser_state
 
     /* Where the lexer is in a variable a string interpolates without
      * braces, "#@name", which it reads as "#{@name}". */
-    enum mrb_string_variable
-    {
-        MRB_STRING_VARIABLE_NONE,   /* in none */
-        MRB_STRING_VARIABLE_OPENED, /* the # was read: the variable comes next */
-        MRB_STRING_VARIABLE_READ,   /* the variable was read: the } comes next */
-    } string_variable;
+    enum mrb_string_variable string_variable;
 
     /* Set by a tool that compares two programs, such as the Ruby formatter,
      * and never for a program that runs: mrb_generate_code() then compiles

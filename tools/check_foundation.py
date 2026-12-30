@@ -134,7 +134,7 @@ THREADS = rule('badger/thread.h', 'docs/platforms.md', {
         'WakeAllConditionVariable',
     'the threads, mutexes, and condition variables of badger/thread.h':
         '<threads.h> <pthread.h> pthread_*',
-    'the C keyword _Thread_local, or tb_thread_local for a place made at run time':
+    'TB_THREAD_LOCAL, or tb_thread_local for a place made at run time':
         'thread_local __thread tss_* TlsAlloc TlsGetValue TlsSetValue TlsFree '
         'FlsAlloc FlsGetValue FlsSetValue FlsFree',
     'tb_semaphore and its functions':
@@ -321,6 +321,9 @@ AUTHORIZED = {
     'include/badger/assert.h': (
         {'_Static_assert', 'static_assert'},
         'defines TB_STATIC_ASSERT'),
+    'include/badger/language.h': (
+        {'thread_local'},
+        'defines TB_THREAD_LOCAL, which is this keyword in C++'),
     'src/platform/': (
         set(TIMING) | set(ATOMICS) | set(THREADS) | set(PROCESSORS) | set(SYSTEM) | set(RANDOMNESS)
         | set(FILES) | set(LIBRARIES) | {'abort', 'fputs'},

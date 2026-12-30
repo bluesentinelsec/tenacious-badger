@@ -43,7 +43,7 @@ static tb_rhi_result tb_renderer_shader_from(const tb_renderer_shader_origin *so
     const tb_shader_loader engine = tb_shader_engine_loader();
     tb_shader_file file = {path, source, 0};
     tb_shader_compile_request request = {0};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_shader_key key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_COMPILE;
     tb_arena *const arena = tb_arena_create(0);
@@ -78,7 +78,7 @@ static tb_rhi_result tb_renderer_shader_from(const tb_renderer_shader_origin *so
     {
         /* The null backend keeps source bytes as its placeholder. */
         compiled.code = source != NULL ? source : path;
-        compiled.code_size = tb_str_length(compiled.code);
+        compiled.code_size = tb_str_length((const char *)compiled.code);
     }
     result = tb_rhi_shader_create_compiled(sources->device, &request, compiled.code,
                                            compiled.code_size, shader, error);
@@ -107,7 +107,7 @@ tb_rhi_result tb_renderer_library_shader(tb_rhi_device *device, const tb_shader_
                                          const char *path, const char *entry, tb_rhi_stage stage,
                                          tb_rhi_shader *shader, tb_rhi_error *error)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_device_info_of(device, &info);
     const tb_renderer_shader_origin sources = {
         .device = device,

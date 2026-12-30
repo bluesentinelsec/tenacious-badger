@@ -79,7 +79,7 @@ static void tb_input_quick_map(tb_input *input, tb_input_context context, tb_inp
     for (size_t index = 0; index < key_count; index++)
     {
         const bool analog = tb_input_key_type(keys[index]) != TB_INPUT_VALUE_BOOL;
-        tb_input_modifier modifiers[2] = {0};
+        tb_input_modifier modifiers[2] = TB_ZERO;
         size_t modifier_count = 0;
 
         TB_ASSERT_MSG(allow_analog || !analog, "a key that is down or up, for a bool action");

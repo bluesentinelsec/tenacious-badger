@@ -9,7 +9,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-static _Noreturn void tb_build_host_not_implemented(const char *function)
+static TB_NORETURN void tb_build_host_not_implemented(const char *function)
 {
     static const char before[] = "badger: build host: ";
     static const char after[] = ": not implemented on this platform; add "

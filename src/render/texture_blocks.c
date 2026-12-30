@@ -31,7 +31,7 @@ static size_t tb_blocks_row(uint32_t width)
 
 static void tb_level_compress(void *argument, size_t first, size_t count)
 {
-    const tb_level_work *const work = argument;
+    const tb_level_work *const work = (const tb_level_work *)argument;
     const size_t row = (size_t)work->width * 4u;
     const uint32_t top = (uint32_t)first * TB_BLOCK_SIDE;
     const uint32_t left = work->height - top;
@@ -45,12 +45,11 @@ static void tb_level_compress(void *argument, size_t first, size_t count)
 
 static void tb_level_shrink(void *argument, size_t first, size_t count)
 {
-    const tb_level_work *const work = argument;
+    const tb_level_work *const work = (const tb_level_work *)argument;
 
-    tb_texture_shrink_rows(&(tb_texture_level){.pixels = work->from,
-                                               .pitch = (size_t)work->width * 4u,
-                                               .width = work->width,
-                                               .height = work->height},
+    tb_texture_shrink_rows(TB_TEMPORARY(tb_texture_level, .pixels = work->from,
+                                        .pitch = (size_t)work->width * 4u, .width = work->width,
+                                        .height = work->height),
                            work->content, work->to, (size_t)tb_rhi_mip_size(work->width, 1) * 4u,
                            (uint32_t)first, (uint32_t)count);
 }
@@ -100,7 +99,7 @@ uint8_t *tb_texture_blocks_make(const tb_texture_desc *desc, uint32_t mips, uint
         size += tb_block_compressed_size(tb_rhi_mip_size(desc->width, mip),
                                          tb_rhi_mip_size(desc->height, mip));
     }
-    uint8_t *const blocks = tb_calloc(layers, size);
+    uint8_t *const blocks = (uint8_t *)tb_calloc(layers, size);
     uint8_t *to = blocks;
     for (uint32_t layer = 0; layer < layers; layer++)
     {
@@ -120,7 +119,7 @@ uint8_t *tb_texture_blocks_make(const tb_texture_desc *desc, uint32_t mips, uint
             {
                 const uint32_t height = tb_rhi_mip_size(work.height, 1);
                 uint8_t *const next =
-                    tb_malloc((size_t)tb_rhi_mip_size(work.width, 1) * height * 4u);
+                    (uint8_t *)tb_malloc((size_t)tb_rhi_mip_size(work.width, 1) * height * 4u);
                 work.to = next;
                 tb_level_for(desc->jobs, height, TB_TEXEL_ROWS_A_JOB, tb_level_shrink, &work);
                 tb_free(made);
@@ -162,7 +161,7 @@ static tb_level_rows tb_level_rows_of(const tb_rhi_texture_desc *desc, uint32_t 
 static uint8_t *tb_level_texels(const uint8_t *blocks, tb_texture_content content, uint32_t width,
                                 uint32_t height)
 {
-    uint8_t *const texels = tb_malloc((size_t)width * height * 4u);
+    uint8_t *const texels = (uint8_t *)tb_malloc((size_t)width * height * 4u);
     const bool read = tb_block_decompress(
         content == TB_TEXTURE_NORMAL ? TB_BLOCK_BC5 : TB_BLOCK_BC7, blocks,
         tb_block_compressed_size(width, height), width, height, texels, (size_t)width * 4u);
@@ -176,7 +175,7 @@ tb_rhi_result tb_texture_blocks_upload(tb_rhi_device *device, tb_rhi_texture tex
                                        tb_texture_content content, const uint8_t *blocks,
                                        tb_rhi_error *error)
 {
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
     uint64_t submission = 0;
@@ -191,19 +190,19 @@ tb_rhi_result tb_texture_blocks_upload(tb_rhi_device *device, tb_rhi_texture tex
         size += tb_copy_aligned(level.pitch * level.rows, TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT);
     }
     size *= desc.layers;
-    result = tb_rhi_buffer_create(device,
-                                  &(tb_rhi_buffer_desc){.size = size,
-                                                        .memory = TB_RHI_MEMORY_UPLOAD,
-                                                        .name = "texture blocks"},
-                                  &staging, error);
+    result =
+        tb_rhi_buffer_create(device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
+                                          .memory = TB_RHI_MEMORY_UPLOAD, .name = "texture blocks"),
+                             &staging, error);
     if (result != TB_RHI_OK)
     {
         return result;
     }
     list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
     for (uint32_t image = 0; image < desc.layers * desc.mips; image++)
     {
         const uint32_t mip = image % desc.mips;
@@ -222,19 +221,16 @@ tb_rhi_result tb_texture_blocks_upload(tb_rhi_device *device, tb_rhi_texture tex
         }
         tb_free(texels);
         blocks += tb_block_compressed_size(width, height);
-        tb_rhi_cmd_copy_buffer_to_texture(list,
-                                          &(tb_rhi_texture_copy){.buffer = staging,
-                                                                 .offset = offset,
-                                                                 .row_pitch = (uint32_t)level.pitch,
-                                                                 .texture = texture,
-                                                                 .layer = image / desc.mips,
-                                                                 .mip = mip});
+        tb_rhi_cmd_copy_buffer_to_texture(
+            list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging, .offset = offset,
+                               .row_pitch = (uint32_t)level.pitch, .texture = texture, .mip = mip,
+                               .layer = image / desc.mips));
         offset = tb_copy_aligned(offset + level.rows * level.pitch,
                                  TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT);
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     result = tb_rhi_submit(device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */
     tb_rhi_buffer_destroy(device, staging);

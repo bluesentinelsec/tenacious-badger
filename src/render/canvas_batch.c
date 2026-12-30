@@ -208,8 +208,10 @@ bool tb_canvas_batch_add(tb_canvas_batch *batch, const tb_canvas_shape *shape)
     if (batch->count == batch->capacity)
     {
         batch->capacity = batch->capacity == 0 ? TB_CANVAS_FIRST_CAPACITY : batch->capacity * 2;
-        batch->quads = tb_realloc_array(batch->quads, batch->capacity, sizeof(*batch->quads));
-        batch->keys = tb_realloc_array(batch->keys, batch->capacity, sizeof(*batch->keys));
+        batch->quads = (tb_canvas_quad *)tb_realloc_array(batch->quads, batch->capacity,
+                                                          sizeof(*batch->quads));
+        batch->keys =
+            (uint64_t *)tb_realloc_array(batch->keys, batch->capacity, sizeof(*batch->keys));
     }
     if (batch->view.target == TB_CANVAS_TARGET_VIEWPORT)
     {
@@ -257,7 +259,7 @@ const tb_canvas_quad *tb_canvas_batch_sort(tb_canvas_batch *batch,
     {
         batch->sorted_capacity = batch->capacity;
         tb_free(batch->sorted);
-        batch->sorted = tb_calloc(batch->sorted_capacity, sizeof(*batch->sorted));
+        batch->sorted = (tb_canvas_quad *)tb_calloc(batch->sorted_capacity, sizeof(*batch->sorted));
     }
     for (size_t order = 0; order < TB_CANVAS_TARGET_COUNT; order++)
     {

@@ -46,7 +46,7 @@ static tb_model_result tb_gltf_read_image(tb_gltf *gltf, const tb_json_value *im
     const uint8_t *bytes = NULL;
     size_t length = 0;
     uint32_t view = TB_MODEL_NONE;
-    tb_bitmap_error why = {0};
+    tb_bitmap_error why = TB_ZERO;
 
     made->name = tb_gltf_name(gltf, image);
     if (made->name == NULL)
@@ -89,8 +89,10 @@ tb_model_result tb_gltf_read_images(tb_gltf *gltf)
     {
         return TB_MODEL_OK;
     }
-    tb_model_image *const made = tb_model_alloc(gltf->model, count, sizeof(*made));
-    gltf->model->bitmaps = tb_model_alloc(gltf->model, count, sizeof(*gltf->model->bitmaps));
+    tb_model_image *const made =
+        (tb_model_image *)tb_model_alloc(gltf->model, count, sizeof(*made));
+    gltf->model->bitmaps =
+        (tb_bitmap **)tb_model_alloc(gltf->model, count, sizeof(*gltf->model->bitmaps));
     if (made == NULL || gltf->model->bitmaps == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -201,9 +203,9 @@ static tb_model_material tb_gltf_default_material(void)
                                         .normal_scale = 1.0f,
                                         .occlusion_strength = 1.0f,
                                         .alpha_cutoff = 0.5f,
+                                        .uv_scale = {1.0f, 1.0f},
                                         .index_of_refraction = 1.5f,
-                                        .attenuation_color = {1.0f, 1.0f, 1.0f},
-                                        .uv_scale = {1.0f, 1.0f}};
+                                        .attenuation_color = {1.0f, 1.0f, 1.0f}};
     return material;
 }
 
@@ -307,7 +309,8 @@ tb_model_result tb_gltf_read_materials(tb_gltf *gltf)
 {
     size_t count = 0;
     const tb_json_value *const materials = tb_gltf_array(gltf->root, "materials", &count);
-    tb_model_material *const made = tb_model_alloc(gltf->model, count + 1u, sizeof(*made));
+    tb_model_material *const made =
+        (tb_model_material *)tb_model_alloc(gltf->model, count + 1u, sizeof(*made));
 
     if (made == NULL)
     {

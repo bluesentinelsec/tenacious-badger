@@ -47,7 +47,7 @@
 static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *userdata)
 {
     (void)mrb;
-    const tb_allocator *allocator = userdata;
+    const tb_allocator *allocator = (const tb_allocator *)userdata;
     unsigned char *block = memory == NULL ? NULL : (unsigned char *)memory - TB_SCRIPT_BLOCK_HEADER;
     size_t old_size = 0;
     if (block != NULL)
@@ -67,9 +67,9 @@ static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *u
     {
         return NULL;
     }
-    unsigned char *resized =
-        tb_allocator_try_realloc(allocator, block, old_size + TB_SCRIPT_BLOCK_HEADER,
-                                 size + TB_SCRIPT_BLOCK_HEADER, TB_SCRIPT_BLOCK_ALIGNMENT);
+    unsigned char *resized = (unsigned char *)tb_allocator_try_realloc(
+        allocator, block, old_size + TB_SCRIPT_BLOCK_HEADER, size + TB_SCRIPT_BLOCK_HEADER,
+        TB_SCRIPT_BLOCK_ALIGNMENT);
     if (resized == NULL)
     {
         return NULL;
@@ -80,7 +80,7 @@ static void *tb_script_allocf(mrb_state *mrb, void *memory, size_t size, void *u
 
 char *tb_script_copy(const char *text, size_t length)
 {
-    char *copy = tb_allocator_alloc(NULL, length + 1, 1);
+    char *copy = (char *)tb_allocator_alloc(NULL, length + 1, 1);
     memcpy(copy, text, length);
     copy[length] = '\0';
     return copy;
@@ -100,8 +100,9 @@ void tb_script_names_push(tb_script_names *names, char *name)
     if (names->count == names->capacity)
     {
         size_t capacity = names->capacity == 0 ? 8 : names->capacity * 2;
-        names->names = tb_allocator_realloc(NULL, names->names, names->capacity * sizeof(char *),
-                                            capacity * sizeof(char *), _Alignof(char *));
+        names->names =
+            (char **)tb_allocator_realloc(NULL, names->names, names->capacity * sizeof(char *),
+                                          capacity * sizeof(char *), TB_ALIGN_OF(char *));
         names->capacity = capacity;
     }
     names->names[names->count] = name;
@@ -126,7 +127,7 @@ void tb_script_names_release(tb_script_names *names)
     {
         tb_script_release_text(&names->names[index]);
     }
-    tb_allocator_free(NULL, names->names, names->capacity * sizeof(char *), _Alignof(char *));
+    tb_allocator_free(NULL, names->names, names->capacity * sizeof(char *), TB_ALIGN_OF(char *));
     *names = (tb_script_names){0};
 }
 
@@ -200,7 +201,7 @@ typedef struct tb_script_exception_text
 
 static mrb_value tb_script_describe_exception(mrb_state *mrb, void *userdata)
 {
-    tb_script_exception_text *text = userdata;
+    tb_script_exception_text *text = (tb_script_exception_text *)userdata;
     text->message =
         mrb_obj_as_string(mrb, mrb_funcall_id(mrb, text->exception, MRB_SYM(message), 0));
     text->backtrace = mrb_exc_backtrace(mrb, text->exception);
@@ -290,7 +291,7 @@ static tb_vfs_result tb_script_read(tb_script *script, const char *name, char **
                                     size_t *length)
 {
     tb_stream stream = {0};
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_vfs_result result = tb_vfs_query(script->vfs, name, tb_str_length(name), &info);
     if (result == TB_VFS_OK && info.kind != TB_VFS_FILE)
     {
@@ -310,7 +311,7 @@ static tb_vfs_result tb_script_read(tb_script *script, const char *name, char **
         return result;
     }
     *length = (size_t)info.size;
-    *source = tb_malloc(*length + 1);
+    *source = (char *)tb_malloc(*length + 1);
     if (tb_stream_read_exact(&stream, *source, *length) != TB_STREAM_OK)
     {
         tb_free(*source);
@@ -330,7 +331,7 @@ static char *tb_script_join(const char *directory, const char *name)
 {
     char *joined = tb_fmt_string(NULL, "%s%s%s", directory, directory[0] == '\0' ? "" : "/", name);
     size_t length = tb_str_length(joined);
-    char *normal = tb_malloc(length + 1);
+    char *normal = (char *)tb_malloc(length + 1);
     size_t written = 0;
     size_t start = 0;
     bool valid = true;
@@ -577,7 +578,7 @@ static char *tb_script_bytecode_name(const char *name)
 
 static bool tb_script_vfs_has_file(tb_script *script, const char *name)
 {
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     return tb_vfs_query(script->vfs, name, tb_str_length(name), &info) == TB_VFS_OK &&
            info.kind == TB_VFS_FILE;
 }
@@ -721,7 +722,7 @@ typedef struct tb_script_job
  * raises on to the caller's: the caller protects it. */
 static mrb_value tb_script_run_job(mrb_state *mrb, void *userdata)
 {
-    tb_script_job *job = userdata;
+    tb_script_job *job = (tb_script_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, job->name);
     job->context->capture_errors = TRUE;
@@ -799,7 +800,7 @@ typedef struct tb_script_bytecode_job
  * tb_script_run_job() is. */
 static mrb_value tb_script_run_bytecode_job(mrb_state *mrb, void *userdata)
 {
-    tb_script_bytecode_job *job = userdata;
+    tb_script_bytecode_job *job = (tb_script_bytecode_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, job->name);
     job->context->no_exec = TRUE;
@@ -880,7 +881,7 @@ static void tb_script_syntax_set(tb_script_syntax *syntax, int32_t line, int32_t
 /* Parses the job's source and writes its bytecode, without running it. */
 static mrb_value tb_script_compile_job_run(mrb_state *mrb, void *userdata)
 {
-    tb_script_compile_job *job = userdata;
+    tb_script_compile_job *job = (tb_script_compile_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, job->name);
     job->context->capture_errors = TRUE;
@@ -964,7 +965,7 @@ tb_script_result tb_script_compile(const char *name, const char *source, size_t 
     }
     else
     {
-        *bytecode = tb_malloc(job.dumped_size == 0 ? 1 : job.dumped_size);
+        *bytecode = (uint8_t *)tb_malloc(job.dumped_size == 0 ? 1 : job.dumped_size);
         memcpy(*bytecode, job.dumped, job.dumped_size);
         *size = job.dumped_size;
     }
@@ -1005,7 +1006,7 @@ static bool tb_script_require_name(tb_script *script, char *name, bool from_ruby
         return false;
     }
     const char *limit = NULL;
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     if (script->requiring.count >= TB_SCRIPT_MOST_DEPTH)
     {
         limit = "requires nested deeper than a state allows";
@@ -1111,7 +1112,7 @@ static const char *tb_script_caller_file(mrb_state *mrb)
  * raises what the require raised, or what it recorded. */
 static mrb_value tb_script_require_from(mrb_state *mrb, const char *directory)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     const char *requested = NULL;
     mrb_get_args(mrb, "z", &requested);
     tb_script_result outcome = TB_SCRIPT_OK;
@@ -1154,7 +1155,7 @@ static mrb_value tb_script_m_require(mrb_state *mrb, mrb_value self)
 static mrb_value tb_script_m_require_relative(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     const char *caller = tb_script_caller_file(mrb);
     if (caller == NULL || tb_script_root_of(script, caller) == SIZE_MAX)
     {
@@ -1208,7 +1209,7 @@ static mrb_value tb_script_join_arguments(mrb_state *mrb, bool inspect, const ch
 static mrb_value tb_script_m_print(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, ""));
+    tb_script_log((tb_script *)mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, ""));
     return mrb_nil_value();
 }
 
@@ -1216,7 +1217,7 @@ static mrb_value tb_script_m_print(mrb_state *mrb, mrb_value self)
 static mrb_value tb_script_m_puts(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, "\n"));
+    tb_script_log((tb_script *)mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, false, "\n"));
     return mrb_nil_value();
 }
 
@@ -1224,7 +1225,7 @@ static mrb_value tb_script_m_puts(mrb_state *mrb, mrb_value self)
 static mrb_value tb_script_m_p(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script_log(mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, true, "\n"));
+    tb_script_log((tb_script *)mrb->ud, TB_LOG_INFO, tb_script_join_arguments(mrb, true, "\n"));
     const mrb_value *values = NULL;
     mrb_int count = 0;
     mrb_get_args(mrb, "*", &values, &count);
@@ -1306,8 +1307,8 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         }
     }
     made->argument_count = config->argument_count;
-    made->arguments =
-        tb_calloc(config->argument_count == 0 ? 1 : config->argument_count, sizeof(char *));
+    made->arguments = (char **)tb_calloc(config->argument_count == 0 ? 1 : config->argument_count,
+                                         sizeof(char *));
     for (size_t index = 0; index < config->argument_count; index++)
     {
         const char *argument = config->arguments[index] == NULL ? "" : config->arguments[index];
@@ -1320,7 +1321,7 @@ tb_script_result tb_script_create(const tb_script_config *config, tb_script **sc
         return TB_SCRIPT_INVALID;
     }
     made->root_count = config->root_count == 0 ? 1 : config->root_count;
-    made->roots = tb_calloc(made->root_count, sizeof(char *));
+    made->roots = (char **)tb_calloc(made->root_count, sizeof(char *));
     for (size_t index = 0; index < made->root_count; index++)
     {
         const char *root = config->root_count == 0 ? "" : config->roots[index];
@@ -1480,7 +1481,7 @@ typedef struct tb_script_call
 
 static mrb_value tb_script_call_body(mrb_state *mrb, void *userdata)
 {
-    const tb_script_call *call = userdata;
+    const tb_script_call *call = (const tb_script_call *)userdata;
     mrb_value strings = mrb_ary_new_capa(mrb, (mrb_int)call->count);
     for (size_t index = 0; index < call->count; index++)
     {

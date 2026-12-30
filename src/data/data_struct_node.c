@@ -15,48 +15,48 @@
 
 static tb_data_shape tb_data_node_source_shape(const void *value)
 {
-    return tb_data_node_shape(value);
+    return tb_data_node_shape((const tb_data_node *)value);
 }
 
 static bool tb_data_node_source_bool(const void *value)
 {
-    return tb_data_bool(value);
+    return tb_data_bool((const tb_data_node *)value);
 }
 
 static bool tb_data_node_source_int(const void *value, int64_t *out)
 {
-    const double number = tb_data_float(value);
+    const double number = tb_data_float((const tb_data_node *)value);
 
-    *out = tb_data_int(value);
+    *out = tb_data_int((const tb_data_node *)value);
     /* A node holds a number: it is whole when nothing follows its point. */
     return number == floor(number);
 }
 
 static bool tb_data_node_source_number(const void *value, double *out)
 {
-    *out = tb_data_float(value);
+    *out = tb_data_float((const tb_data_node *)value);
     return true;
 }
 
 static const char *tb_data_node_source_text(const void *value, size_t *length)
 {
-    return tb_data_string(value, length);
+    return tb_data_string((const tb_data_node *)value, length);
 }
 
 static size_t tb_data_node_source_count(const void *value)
 {
-    return tb_data_count(value);
+    return tb_data_count((const tb_data_node *)value);
 }
 
 static const void *tb_data_node_source_element(const void *array, size_t index)
 {
-    return tb_data_at(array, index);
+    return tb_data_at((const tb_data_node *)array, index);
 }
 
 static const void *tb_data_node_source_member(const void *object, size_t index, const char **key)
 {
-    *key = tb_data_key_at(object, index);
-    return tb_data_at(object, index);
+    *key = tb_data_key_at((const tb_data_node *)object, index);
+    return tb_data_at((const tb_data_node *)object, index);
 }
 
 static const tb_data_struct_source tb_data_node_source = {.shape = tb_data_node_source_shape,
@@ -74,20 +74,20 @@ static const tb_data_struct_source tb_data_node_source = {.shape = tb_data_node_
 
 static void *tb_data_node_sink_member(void *object, const char *key)
 {
-    return tb_data_put(object, key);
+    return tb_data_put((tb_data_node *)object, key);
 }
 
 static void *tb_data_node_sink_element(void *array)
 {
-    return tb_data_append(array);
+    return tb_data_append((tb_data_node *)array);
 }
 
 /* An object keeps the members it has: the table's are put among them. */
 static void tb_data_node_sink_begin_object(void *place)
 {
-    if (tb_data_node_shape(place) != TB_DATA_OBJECT)
+    if (tb_data_node_shape((const tb_data_node *)place) != TB_DATA_OBJECT)
     {
-        tb_data_set_object(place);
+        tb_data_set_object((tb_data_node *)place);
     }
 }
 
@@ -98,27 +98,27 @@ static void tb_data_node_sink_end(void *place)
 
 static void tb_data_node_sink_begin_array(void *place)
 {
-    tb_data_set_array(place);
+    tb_data_set_array((tb_data_node *)place);
 }
 
 static void tb_data_node_sink_bool(void *place, bool value)
 {
-    tb_data_set_bool(place, value);
+    tb_data_set_bool((tb_data_node *)place, value);
 }
 
 static void tb_data_node_sink_int(void *place, int64_t value)
 {
-    tb_data_set_int(place, value);
+    tb_data_set_int((tb_data_node *)place, value);
 }
 
 static void tb_data_node_sink_number(void *place, double value)
 {
-    tb_data_set_float(place, value);
+    tb_data_set_float((tb_data_node *)place, value);
 }
 
 static void tb_data_node_sink_text(void *place, const char *text, size_t length)
 {
-    tb_data_set_string(place, text, length);
+    tb_data_set_string((tb_data_node *)place, text, length);
 }
 
 static const tb_data_struct_sink tb_data_node_sink = {.member = tb_data_node_sink_member,

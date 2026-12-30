@@ -27,7 +27,8 @@
 tb_hdr *tb_hdr_try_create(uint32_t width, uint32_t height, const tb_allocator *allocator)
 {
     const tb_allocator used = tb_allocator_resolve(allocator);
-    tb_hdr *const image = tb_allocator_try_calloc(&used, 1, sizeof(*image), alignof(tb_hdr));
+    tb_hdr *const image =
+        (tb_hdr *)tb_allocator_try_calloc(&used, 1, sizeof(*image), alignof(tb_hdr));
 
     if (image == NULL)
     {
@@ -38,8 +39,8 @@ tb_hdr *tb_hdr_try_create(uint32_t width, uint32_t height, const tb_allocator *a
     image->height = height;
     if ((size_t)width <= SIZE_MAX / height / sizeof(*image->pixels))
     {
-        image->pixels = tb_allocator_try_calloc(&image->allocator, (size_t)width * height,
-                                                sizeof(*image->pixels), alignof(tb_vec3));
+        image->pixels = (tb_vec3 *)tb_allocator_try_calloc(
+            &image->allocator, (size_t)width * height, sizeof(*image->pixels), alignof(tb_vec3));
     }
     if (image->pixels == NULL)
     {

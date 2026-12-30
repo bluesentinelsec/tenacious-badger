@@ -372,7 +372,7 @@ static const tb_switch2_step tb_switch2_setup[] = {
 
 static void tb_switch2_start(void *state, const tb_hid_link *link)
 {
-    tb_switch2 *const pad = state;
+    tb_switch2 *const pad = (tb_switch2 *)state;
 
     TB_ASSERT(pad != NULL && link != NULL);
     tb_switch2_default_calibration(pad);
@@ -417,7 +417,7 @@ static void tb_switch2_read_stick_values(const tb_switch2_stick *stick, const ui
 static bool tb_switch2_read(void *state, const uint8_t *report, size_t length,
                             tb_gamepad_state *pad)
 {
-    const tb_switch2 *const driver = state;
+    const tb_switch2 *const driver = (const tb_switch2 *)state;
     const tb_switch2_format *format = NULL;
 
     TB_ASSERT(driver != NULL && pad != NULL);
@@ -491,7 +491,7 @@ static void tb_switch2_sample(uint8_t sequence, uint32_t low, uint32_t high, uin
 static size_t tb_switch2_rumble(void *state, float low_frequency, float high_frequency,
                                 uint8_t *report, size_t capacity)
 {
-    tb_switch2 *const pad = state;
+    tb_switch2 *const pad = (tb_switch2 *)state;
     const uint32_t low = tb_switch2_amplitude(low_frequency);
     const uint32_t high = tb_switch2_amplitude(high_frequency);
 

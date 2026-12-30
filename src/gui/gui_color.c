@@ -252,7 +252,7 @@ static bool tb_gui_color_set_color(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_color_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_color_state *const held = data;
+    const tb_gui_color_state *const held = (const tb_gui_color_state *)data;
 
     (void)widget;
     *value = tb_gui_variable(held->variable);
@@ -261,7 +261,7 @@ static bool tb_gui_color_get_variable(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_color_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_color_state *const held = data;
+    tb_gui_color_state *const held = (tb_gui_color_state *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable) ||
         (tb_var_alive(value->variable) && tb_var_type(value->variable) != TB_GUI_TYPE_TEXT))
@@ -278,7 +278,7 @@ static bool tb_gui_color_set_variable(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_color_get_alpha(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_color_state *const held = data;
+    const tb_gui_color_state *const held = (const tb_gui_color_state *)data;
 
     (void)widget;
     *value = tb_gui_bool(held->alpha);
@@ -289,7 +289,7 @@ static bool tb_gui_color_get_alpha(tb_widget widget, const void *data, tb_gui_va
  * asks: opaque, and six digits, without. */
 static bool tb_gui_color_set_alpha(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_color_state *const held = data;
+    tb_gui_color_state *const held = (tb_gui_color_state *)data;
 
     (void)widget;
     held->alpha = value->boolean;
@@ -321,7 +321,7 @@ static const tb_gui_property tb_gui_color_properties[] = {
 
 static void tb_gui_color_init(tb_widget widget, void *data)
 {
-    tb_gui_color_state *const held = data;
+    tb_gui_color_state *const held = (tb_gui_color_state *)data;
 
     (void)widget;
     held->color = (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
@@ -395,7 +395,7 @@ static tb_gui_picker_parts tb_gui_picker_parts_of(tb_widget widget,
 
 static tb_vec2 tb_gui_colorpicker_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_colorpicker *const picker = data;
+    const tb_gui_colorpicker *const picker = (const tb_gui_colorpicker *)data;
     const float bars = picker->held.alpha ? 2.0f : 1.0f;
 
     (void)widget;
@@ -446,7 +446,7 @@ static void tb_gui_colorpicker_changed(tb_widget widget, tb_gui_colorpicker *pic
 
 static void tb_gui_colorpicker_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_colorpicker *const picker = data;
+    const tb_gui_colorpicker *const picker = (const tb_gui_colorpicker *)data;
     const tb_gui_color_state *const held = &picker->held;
     const tb_style *const style = tb_style_of(widget);
     const tb_gui_picker_parts parts = tb_gui_picker_parts_of(widget, picker);
@@ -581,7 +581,7 @@ static tb_gui_picker_part tb_gui_colorpicker_part_at(tb_widget widget,
 
 static bool tb_gui_colorpicker_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_colorpicker *const picker = data;
+    tb_gui_colorpicker *const picker = (tb_gui_colorpicker *)data;
 
     switch (event->kind)
     {
@@ -649,11 +649,11 @@ static void tb_gui_colorpicker_typed(const tb_gui_event *event, void *user)
 
 static const tb_widget_class tb_gui_colorpicker_kind = {
     .name = "colorpicker",
-    .role = TB_GUI_ROLE_COLOR_WELL,
     .data_size = sizeof(tb_gui_colorpicker),
     .properties = tb_gui_color_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_color_properties),
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_COLOR_WELL,
     .init = tb_gui_color_init,
     .measure = tb_gui_colorpicker_measure,
     .insets = tb_gui_colorpicker_insets,
@@ -663,7 +663,9 @@ static const tb_widget_class tb_gui_colorpicker_kind = {
 
 static tb_gui_colorpicker *tb_gui_colorpicker_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_colorpicker_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_colorpicker *)(tb_widget_class_of(widget) == &tb_gui_colorpicker_kind
+                                      ? tb_widget_data(widget)
+                                      : NULL);
 }
 
 const tb_widget_class *tb_colorpicker_class(void)
@@ -702,8 +704,8 @@ tb_widget tb_colorpicker(tb_widget parent, const tb_color_desc *desc)
     {
         return TB_WIDGET_NONE;
     }
-    picker->field = tb_entry(widget, &(tb_entry_desc){.width = 10, .max_length = 9});
-    (void)tb_grid(picker->field, &(tb_grid_options){.sticky = TB_STICKY_W});
+    picker->field = tb_entry(widget, TB_TEMPORARY(tb_entry_desc, .width = 10, .max_length = 9));
+    (void)tb_grid(picker->field, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
     (void)tb_bind(picker->field, TB_GUI_EVENT_CHANGED, tb_gui_colorpicker_typed, NULL);
     tb_gui_color_apply(widget, desc);
     tb_gui_colorpicker_show_text(picker);
@@ -740,7 +742,7 @@ static tb_vec2 tb_gui_colorbutton_measure(tb_widget widget, const void *data)
 
 static void tb_gui_colorbutton_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_colorbutton *const button = data;
+    const tb_gui_colorbutton *const button = (const tb_gui_colorbutton *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float edge = style->border_width + 2.0f;
@@ -773,18 +775,19 @@ static void tb_gui_colorbutton_open(tb_widget widget, tb_gui_colorbutton *button
     if (!tb_widget_alive(button->picker))
     {
         const tb_widget picker =
-            tb_colorpicker(widget, &(tb_color_desc){.alpha = button->held.alpha,
-                                                    .command = tb_gui_colorbutton_picked});
+            tb_colorpicker(widget, TB_TEMPORARY(tb_color_desc, .alpha = button->held.alpha,
+                                                .command = tb_gui_colorbutton_picked));
         button->picker = picker;
     }
     (void)tb_color_widget_set(button->picker, button->held.color);
-    (void)tb_widget_popup(button->picker, &(tb_gui_popup_options){.anchor = tb_widget_rect(widget),
-                                                                  .placement = TB_GUI_POPUP_BELOW});
+    (void)tb_widget_popup(button->picker,
+                          TB_TEMPORARY(tb_gui_popup_options, .anchor = tb_widget_rect(widget),
+                                       .placement = TB_GUI_POPUP_BELOW));
 }
 
 static bool tb_gui_colorbutton_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_colorbutton *const button = data;
+    tb_gui_colorbutton *const button = (tb_gui_colorbutton *)data;
 
     if (!tb_widget_equal(event->target, widget))
     {
@@ -836,12 +839,12 @@ static bool tb_gui_colorbutton_event(tb_widget widget, void *data, const tb_gui_
 
 static const tb_widget_class tb_gui_colorbutton_kind = {
     .name = "colorbutton",
-    .role = TB_GUI_ROLE_COLOR_WELL,
     .data_size = sizeof(tb_gui_colorbutton),
     .properties = tb_gui_color_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_color_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_COLOR_WELL,
     .init = tb_gui_color_init,
     .measure = tb_gui_colorbutton_measure,
     .draw = tb_gui_colorbutton_draw,
@@ -850,7 +853,9 @@ static const tb_widget_class tb_gui_colorbutton_kind = {
 
 static tb_gui_colorbutton *tb_gui_colorbutton_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_colorbutton_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_colorbutton *)(tb_widget_class_of(widget) == &tb_gui_colorbutton_kind
+                                      ? tb_widget_data(widget)
+                                      : NULL);
 }
 
 const tb_widget_class *tb_colorbutton_class(void)
@@ -880,7 +885,7 @@ static tb_gui_color_state *tb_gui_color_in(tb_widget widget)
 
     if (kind == &tb_gui_colorpicker_kind || kind == &tb_gui_colorbutton_kind)
     {
-        return tb_widget_data(widget);
+        return (tb_gui_color_state *)tb_widget_data(widget);
     }
     return NULL;
 }

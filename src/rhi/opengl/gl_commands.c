@@ -18,7 +18,7 @@ void *tb_gl_list_begin(void *state)
 void tb_gl_list_discard(void *state, void *object)
 {
     (void)state;
-    gl_list *const l = object;
+    gl_list *const l = (gl_list *)object;
     tb_array_destroy(l->commands);
     tb_array_destroy(l->pushes);
     tb_free(l);
@@ -29,30 +29,33 @@ static void record(gl_list *l, const gl_command *cmd)
 }
 void tb_gl_cmd_begin_pass(void *l, const tb_rhi_pass_ref *pass)
 {
-    record(l, &(gl_command){.operation = GL_BEGIN_PASS, .data.pass = *pass});
+    record((gl_list *)l,
+           TB_TEMPORARY(gl_command, .operation = GL_BEGIN_PASS, .data = {.pass = *pass}));
 }
 void tb_gl_cmd_end_pass(void *l)
 {
-    record(l, &(gl_command){.operation = GL_END_PASS});
+    record((gl_list *)l, TB_TEMPORARY(gl_command, .operation = GL_END_PASS));
 }
 void tb_gl_cmd_viewport(void *l, float x, float y, float width, float height, float near_depth,
                         float far_depth)
 {
-    record(l, &(gl_command){.operation = GL_VIEWPORT_OP,
-                            .data.viewport = {x, y, width, height, near_depth, far_depth}});
+    record((gl_list *)l,
+           TB_TEMPORARY(gl_command, .operation = GL_VIEWPORT_OP,
+                        .data = {.viewport = {x, y, width, height, near_depth, far_depth}}));
 }
 void tb_gl_cmd_scissor(void *l, tb_rhi_rect rect)
 {
-    record(l, &(gl_command){.operation = GL_SCISSOR_OP, .data.scissor = rect});
+    record((gl_list *)l,
+           TB_TEMPORARY(gl_command, .operation = GL_SCISSOR_OP, .data = {.scissor = rect}));
 }
 void tb_gl_cmd_pipeline(void *l, void *p, bool compute)
 {
     TB_ASSERT(!compute);
-    ((gl_list *)l)->state.pipeline = p;
+    ((gl_list *)l)->state.pipeline = (gl_pipeline *)p;
 }
 void tb_gl_cmd_push_constants(void *l, const void *data, size_t size)
 {
-    gl_list *const list = l;
+    gl_list *const list = (gl_list *)l;
     if (memcmp(list->push.bytes, data, size) != 0)
     {
         memcpy(list->push.bytes, data, size);
@@ -61,20 +64,20 @@ void tb_gl_cmd_push_constants(void *l, const void *data, size_t size)
 }
 void tb_gl_cmd_constant_buffer(void *l, uint32_t slot, void *buffer, uint64_t offset)
 {
-    ((gl_list *)l)->state.constants[slot] = (gl_range){buffer, offset};
+    ((gl_list *)l)->state.constants[slot] = (gl_range){(gl_buffer *)buffer, offset};
 }
 void tb_gl_cmd_vertex_buffer(void *l, uint32_t slot, void *buffer, uint64_t offset, uint64_t size,
                              uint32_t stride)
 {
     (void)size;
     (void)stride;
-    ((gl_list *)l)->state.vertices[slot] = (gl_range){buffer, offset};
+    ((gl_list *)l)->state.vertices[slot] = (gl_range){(gl_buffer *)buffer, offset};
 }
 void tb_gl_cmd_index_buffer(void *l, void *buffer, uint64_t offset, uint64_t size,
                             tb_rhi_format format)
 {
     (void)size;
-    ((gl_list *)l)->state.indices = (gl_range){buffer, offset};
+    ((gl_list *)l)->state.indices = (gl_range){(gl_buffer *)buffer, offset};
     ((gl_list *)l)->state.index_format = format;
 }
 /* The bindings of a draw recorded now. */
@@ -91,38 +94,42 @@ static gl_draw_state bindings(gl_list *l)
 void tb_gl_cmd_draw(void *l, uint32_t count, uint32_t instances, uint32_t first,
                     uint32_t first_instance)
 {
-    record(l, &(gl_command){.operation = GL_DRAW_OP,
-                            .data.draw = {.state = bindings(l),
-                                          .count = count,
-                                          .instances = instances,
-                                          .first = first,
-                                          .first_instance = first_instance}});
+    record((gl_list *)l, TB_TEMPORARY(gl_command, .operation = GL_DRAW_OP,
+                                      .data = {.draw = {.state = bindings((gl_list *)l),
+                                                        .count = count,
+                                                        .instances = instances,
+                                                        .first = first,
+                                                        .first_instance = first_instance}}));
 }
 void tb_gl_cmd_draw_indexed(void *l, uint32_t count, uint32_t instances, uint32_t first,
                             int32_t base, uint32_t first_instance)
 {
-    record(l, &(gl_command){.operation = GL_DRAW_OP,
-                            .data.draw = {.state = bindings(l),
-                                          .count = count,
-                                          .instances = instances,
-                                          .first = first,
-                                          .base = base,
-                                          .first_instance = first_instance,
-                                          .indexed = true}});
+    record((gl_list *)l, TB_TEMPORARY(gl_command, .operation = GL_DRAW_OP,
+                                      .data = {.draw = {.state = bindings((gl_list *)l),
+                                                        .count = count,
+                                                        .instances = instances,
+                                                        .first = first,
+                                                        .first_instance = first_instance,
+                                                        .base = base,
+                                                        .indexed = true}}));
 }
 void tb_gl_cmd_copy_buffer(void *l, void *dest, uint64_t dest_offset, void *source,
                            uint64_t source_offset, uint64_t size)
 {
-    record(l, &(gl_command){.operation = GL_COPY_BUFFER_OP,
-                            .data.copy = {{dest, dest_offset}, {source, source_offset}, size}});
+    record((gl_list *)l, TB_TEMPORARY(gl_command, .operation = GL_COPY_BUFFER_OP,
+                                      .data = {.copy = {{(gl_buffer *)dest, dest_offset},
+                                                        {(gl_buffer *)source, source_offset},
+                                                        size}}));
 }
 void tb_gl_cmd_copy_buffer_to_texture(void *l, const tb_rhi_texture_copy_ref *copy)
 {
-    record(l, &(gl_command){.operation = GL_UPLOAD_OP, .data.image = *copy});
+    record((gl_list *)l,
+           TB_TEMPORARY(gl_command, .operation = GL_UPLOAD_OP, .data = {.image = *copy}));
 }
 void tb_gl_cmd_copy_texture_to_buffer(void *l, const tb_rhi_texture_copy_ref *copy)
 {
-    record(l, &(gl_command){.operation = GL_READ_OP, .data.image = *copy});
+    record((gl_list *)l,
+           TB_TEMPORARY(gl_command, .operation = GL_READ_OP, .data = {.image = *copy}));
 }
 void tb_gl_cmd_barriers(void *l, const tb_rhi_barrier_ref *barriers, size_t count)
 {
@@ -151,5 +158,6 @@ void tb_gl_cmd_dispatch(void *l, uint32_t x, uint32_t y, uint32_t z)
 
 void tb_gl_cmd_timestamp(void *l, void *dest, uint64_t dest_offset)
 {
-    record(l, &(gl_command){.operation = GL_STAMP_OP, .data.stamp = {dest, dest_offset}});
+    record((gl_list *)l, TB_TEMPORARY(gl_command, .operation = GL_STAMP_OP,
+                                      .data = {.stamp = {(gl_buffer *)dest, dest_offset}}));
 }

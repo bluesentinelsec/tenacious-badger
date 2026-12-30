@@ -279,10 +279,11 @@ void tb_font_layout_text(const tb_font *font, tb_text text, float pixels_per_em,
     layout->mode = setup.whole_pixels ? TB_FONT_RASTER_ALIASED : TB_FONT_RASTER_SMOOTH;
     layout->line_height = tb_font_line_height(&setup, options, &layout->ascent);
     /* No more glyphs than bytes, and no more lines than bytes and one. */
-    layout->glyphs = tb_arena_calloc(arena, text.length > 0 ? text.length : 1,
-                                     sizeof(*layout->glyphs), _Alignof(tb_font_layout_glyph));
-    layout->lines = tb_arena_calloc(arena, text.length + 1, sizeof(*layout->lines),
-                                    _Alignof(tb_font_layout_line));
+    layout->glyphs = (tb_font_layout_glyph *)tb_arena_calloc(
+        arena, text.length > 0 ? text.length : 1, sizeof(*layout->glyphs),
+        TB_ALIGN_OF(tb_font_layout_glyph));
+    layout->lines = (tb_font_layout_line *)tb_arena_calloc(
+        arena, text.length + 1, sizeof(*layout->lines), TB_ALIGN_OF(tb_font_layout_line));
     do
     {
         tb_font_layout_line *const line = &layout->lines[layout->line_count];

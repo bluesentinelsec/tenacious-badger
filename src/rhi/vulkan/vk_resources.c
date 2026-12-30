@@ -57,7 +57,7 @@ static VkFlags tb_vk_buffer_usage(const vk_device *device, uint32_t usage)
 tb_rhi_result tb_vk_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                   tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     vk_buffer *const buffer = TB_NEW(vk_buffer);
     VkBufferCreateInfo info = {0};
     info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -114,8 +114,8 @@ tb_rhi_result tb_vk_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
 
 void tb_vk_buffer_destroy(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_buffer *const buffer = object;
+    vk_device *const device = (vk_device *)state;
+    vk_buffer *const buffer = (vk_buffer *)object;
     device->api.vkDestroyBuffer(device->device, buffer->buffer, NULL);
     tb_vk_memory_free(device, &buffer->memory);
     tb_free(buffer);
@@ -124,7 +124,7 @@ void tb_vk_buffer_destroy(void *state, void *object)
 void tb_vk_buffer_write(void *state, void *object, uint64_t offset, const void *data, size_t size)
 {
     (void)state;
-    const vk_buffer *const buffer = object;
+    const vk_buffer *const buffer = (const vk_buffer *)object;
     TB_ASSERT(buffer->memory.mapped != NULL);
     memcpy(buffer->memory.mapped + offset, data, size);
 }
@@ -132,7 +132,7 @@ void tb_vk_buffer_write(void *state, void *object, uint64_t offset, const void *
 void tb_vk_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
     (void)state;
-    const vk_buffer *const buffer = object;
+    const vk_buffer *const buffer = (const vk_buffer *)object;
     TB_ASSERT(buffer->memory.mapped != NULL);
     memcpy(data, buffer->memory.mapped + offset, size);
 }
@@ -277,7 +277,7 @@ static VkFlags tb_vk_image_usage(uint32_t usage)
 tb_rhi_result tb_vk_texture_create(void *state, const tb_rhi_texture_desc *desc,
                                    tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     if (desc->kind == TB_RHI_TEXTURE_CUBE && desc->layers != 6)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Vulkan cube textures have six faces");
@@ -335,7 +335,8 @@ tb_rhi_result tb_vk_texture_create(void *state, const tb_rhi_texture_desc *desc,
         return made;
     }
     /* coverage-on */
-    texture->targets = tb_calloc((size_t)desc->mips * desc->layers, sizeof(VkImageView));
+    texture->targets =
+        (VkImageView *)tb_calloc((size_t)desc->mips * desc->layers, sizeof(VkImageView));
     tb_vk_name(device, VK_OBJECT_TYPE_IMAGE, texture->image, desc->name);
     tb_vk_setup_image(device, texture->image, texture->aspect);
     *object = texture;
@@ -344,7 +345,7 @@ tb_rhi_result tb_vk_texture_create(void *state, const tb_rhi_texture_desc *desc,
 
 void tb_vk_texture_destroy(void *state, void *object)
 {
-    tb_vk_texture_free(state, object);
+    tb_vk_texture_free((vk_device *)state, (vk_texture *)object);
 }
 
 VkImageView tb_vk_target_view(vk_device *device, vk_texture *texture, uint32_t mip, uint32_t layer)
@@ -382,7 +383,7 @@ static uint32_t tb_vk_address(tb_rhi_address address)
 tb_rhi_result tb_vk_sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                    tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     VkSamplerCreateInfo info = {0};
     info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     info.magFilter =
@@ -430,8 +431,8 @@ tb_rhi_result tb_vk_sampler_create(void *state, const tb_rhi_sampler_desc *desc,
 
 void tb_vk_sampler_destroy(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_sampler *const sampler = object;
+    vk_device *const device = (vk_device *)state;
+    vk_sampler *const sampler = (vk_sampler *)object;
     device->api.vkDestroySampler(device->device, sampler->sampler, NULL);
     tb_free(sampler);
 }
@@ -444,14 +445,14 @@ tb_rhi_result tb_vk_shader_create(void *state, const tb_rhi_shader_desc *desc, v
                                   tb_rhi_error *error)
 {
     (void)state;
-    const uint32_t *const words = desc->code;
+    const uint32_t *const words = (const uint32_t *)desc->code;
     if (desc->size < TB_SPIRV_HEADER_WORDS * 4u || desc->size % 4u != 0 ||
         ((uintptr_t)desc->code) % 4u != 0 || words[0] != TB_SPIRV_MAGIC)
     {
         return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "Vulkan takes SPIR-V shaders only");
     }
     vk_shader *const shader = TB_NEW(vk_shader);
-    shader->code = tb_calloc(desc->size / 4u, sizeof(uint32_t));
+    shader->code = (uint32_t *)tb_calloc(desc->size / 4u, sizeof(uint32_t));
     memcpy(shader->code, desc->code, desc->size);
     shader->size = desc->size;
     shader->stage = desc->stage;
@@ -462,7 +463,7 @@ tb_rhi_result tb_vk_shader_create(void *state, const tb_rhi_shader_desc *desc, v
 void tb_vk_shader_destroy(void *state, void *object)
 {
     (void)state;
-    vk_shader *const shader = object;
+    vk_shader *const shader = (vk_shader *)object;
     tb_free(shader->code);
     tb_free(shader);
 }
@@ -727,10 +728,10 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
                                              const tb_rhi_graphics_pipeline_ref *pipeline,
                                              void **object, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     const tb_rhi_graphics_pipeline_desc *const desc = pipeline->desc;
-    const vk_shader *const vertex = pipeline->vertex;
-    const vk_shader *const pixel = pipeline->pixel;
+    const vk_shader *const vertex = (const vk_shader *)pipeline->vertex;
+    const vk_shader *const pixel = (const vk_shader *)pipeline->pixel;
     vk_variables vertex_variables = {0};
     tb_vk_read_variables(vertex->code, vertex->size / 4u, &vertex_variables);
     VkVertexInputAttributeDescription attributes[TB_RHI_VERTEX_ATTRIBUTES] = {0};
@@ -740,7 +741,7 @@ tb_rhi_result tb_vk_graphics_pipeline_create(void *state,
     uint32_t *pixel_code = NULL;
     if (made == TB_RHI_OK && pixel != NULL)
     {
-        pixel_code = tb_calloc(pixel->size / 4u, sizeof(uint32_t));
+        pixel_code = (uint32_t *)tb_calloc(pixel->size / 4u, sizeof(uint32_t));
         memcpy(pixel_code, pixel->code, pixel->size);
         made = tb_vk_link(&vertex_variables, vertex->code, pixel_code, pixel->size / 4u, error);
     }
@@ -893,8 +894,8 @@ tb_rhi_result tb_vk_compute_pipeline_create(void *state, const tb_rhi_compute_pi
                                             void **object, tb_rhi_error *error)
 {
     (void)shader_desc;
-    vk_device *const device = state;
-    const vk_shader *const compute = shader;
+    vk_device *const device = (vk_device *)state;
+    const vk_shader *const compute = (const vk_shader *)shader;
     VkShaderModule module = VK_NULL_HANDLE;
     VkResult result = tb_vk_module(device, compute->code, compute->size, &module);
     /* coverage-off: only a driver that refuses a call it takes on every device tested reaches this
@@ -932,8 +933,8 @@ tb_rhi_result tb_vk_compute_pipeline_create(void *state, const tb_rhi_compute_pi
 
 void tb_vk_pipeline_destroy(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_pipeline *const pipeline = object;
+    vk_device *const device = (vk_device *)state;
+    vk_pipeline *const pipeline = (vk_pipeline *)object;
     device->api.vkDestroyPipeline(device->device, pipeline->pipeline, NULL);
     tb_free(pipeline);
 }

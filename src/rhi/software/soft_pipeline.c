@@ -37,7 +37,7 @@ void tb_soft_add_shaders(soft_device *device, const tb_soft_shader *const *shade
 tb_rhi_result tb_soft_shader_create(void *state, const tb_rhi_shader_desc *desc, void **object,
                                     tb_rhi_error *error)
 {
-    const soft_device *const device = state;
+    const soft_device *const device = (const soft_device *)state;
 
     if (desc->stage == TB_RHI_STAGE_COMPUTE)
     {
@@ -291,6 +291,7 @@ static tb_rhi_result check(const tb_rhi_graphics_pipeline_desc *desc, const tb_s
 tb_rhi_result tb_soft_pipeline_create(void *state, const tb_rhi_graphics_pipeline_ref *ref,
                                       void **object, tb_rhi_error *error)
 {
+    const char *missing = NULL;
     const tb_soft_shader *const vertex = ((const soft_shader *)ref->vertex)->built;
     const tb_soft_shader *const pixel =
         ref->pixel == NULL ? NULL : ((const soft_shader *)ref->pixel)->built;
@@ -319,7 +320,7 @@ tb_rhi_result tb_soft_pipeline_create(void *state, const tb_rhi_graphics_pipelin
                              "the vertex shader of pipeline %s gives no SV_Position", name);
         goto failed;
     }
-    const char *const missing = link_attributes(made);
+    missing = link_attributes(made);
     if (missing != NULL)
     {
         result = tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR,

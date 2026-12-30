@@ -169,7 +169,7 @@ bool tb_gui_map_key(tb_gui *gui, tb_key key, uint32_t modifiers, tb_gui_nav acti
     if (navigation->key_count == navigation->key_capacity)
     {
         navigation->key_capacity = tb_gui_grow(navigation->key_capacity, TB_GUI_FIRST_KEYS);
-        navigation->keys = tb_blocks_realloc_array(
+        navigation->keys = (tb_gui_key_binding *)tb_blocks_realloc_array(
             &gui->blocks, navigation->keys, navigation->key_capacity, sizeof(*navigation->keys));
     }
     navigation->keys[navigation->key_count] =
@@ -277,9 +277,9 @@ void tb_gui_feed_navigation(tb_gui *gui, tb_gui_nav action)
     if (navigation->action_count == navigation->action_capacity)
     {
         navigation->action_capacity = tb_gui_grow(navigation->action_capacity, TB_GUI_FIRST_KEYS);
-        navigation->actions =
-            tb_blocks_realloc_array(&gui->blocks, navigation->actions, navigation->action_capacity,
-                                    sizeof(*navigation->actions));
+        navigation->actions = (tb_gui_fed_action *)tb_blocks_realloc_array(
+            &gui->blocks, navigation->actions, navigation->action_capacity,
+            sizeof(*navigation->actions));
     }
     navigation->actions[navigation->action_count] =
         (tb_gui_fed_action){.action = action, .position = gui->queue_count};
@@ -368,9 +368,9 @@ static tb_gui_nav_record *tb_gui_record_made(tb_widget widget)
     {
         navigation->record_capacity =
             tb_gui_grow(navigation->record_capacity, TB_GUI_FIRST_RECORDS);
-        navigation->records =
-            tb_blocks_realloc_array(&widget.gui->blocks, navigation->records,
-                                    navigation->record_capacity, sizeof(*navigation->records));
+        navigation->records = (tb_gui_nav_record *)tb_blocks_realloc_array(
+            &widget.gui->blocks, navigation->records, navigation->record_capacity,
+            sizeof(*navigation->records));
     }
     tb_gui_nav_record *const made = &navigation->records[navigation->record_count];
     *made = (tb_gui_nav_record){.widget = widget};
@@ -741,9 +741,9 @@ void tb_gui_remember_focus(tb_gui *gui, tb_widget holder)
     {
         navigation->memory_capacity =
             tb_gui_grow(navigation->memory_capacity, TB_GUI_FIRST_RECORDS);
-        navigation->memories =
-            tb_blocks_realloc_array(&gui->blocks, navigation->memories, navigation->memory_capacity,
-                                    sizeof(*navigation->memories));
+        navigation->memories = (tb_gui_focus_memory *)tb_blocks_realloc_array(
+            &gui->blocks, navigation->memories, navigation->memory_capacity,
+            sizeof(*navigation->memories));
     }
     navigation->memories[navigation->memory_count] =
         (tb_gui_focus_memory){.holder = holder.index, .focus = gui->focus};

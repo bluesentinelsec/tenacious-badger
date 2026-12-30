@@ -97,8 +97,8 @@ void tb_d3d11_stamp(tb_d3d11_device *device, tb_d3d11_buffer *buffer, uint64_t o
     if (device->stamp_count == device->stamp_capacity)
     {
         device->stamp_capacity = device->stamp_capacity == 0 ? 64 : device->stamp_capacity * 2;
-        device->stamps =
-            tb_realloc_array(device->stamps, device->stamp_capacity, sizeof(*device->stamps));
+        device->stamps = (tb_d3d11_timestamp *)tb_realloc_array(
+            device->stamps, device->stamp_capacity, sizeof(*device->stamps));
     }
     device->stamps[device->stamp_count] = stamp;
     device->stamp_count++;
@@ -130,8 +130,8 @@ static void tb_d3d11_stamp_done(tb_d3d11_device *device, const tb_d3d11_timestam
     {
         device->idle_query_capacity =
             device->idle_query_capacity == 0 ? 64 : device->idle_query_capacity * 2;
-        device->idle_queries = tb_realloc_array(device->idle_queries, device->idle_query_capacity,
-                                                sizeof(*device->idle_queries));
+        device->idle_queries = (ID3D11Query **)tb_realloc_array(
+            device->idle_queries, device->idle_query_capacity, sizeof(*device->idle_queries));
     }
     device->idle_queries[device->idle_query_count] = stamp->query;
     device->idle_query_count++;

@@ -25,7 +25,7 @@ bool tb_vk_platform_driver(char *path, size_t capacity)
     {
         return false;
     }
-    wchar_t *const wide = tb_calloc(length, sizeof(*wide));
+    wchar_t *const wide = (wchar_t *)tb_calloc(length, sizeof(*wide));
     const DWORD read = GetEnvironmentVariableW(variable, wide, length);
     size_t bytes = 0;
     bool found = false;
@@ -53,7 +53,7 @@ size_t tb_vk_platform_surface_extensions(const char **names, size_t capacity)
 tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *window,
                                      VkSurfaceKHR *surface, tb_rhi_error *error)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     *surface = VK_NULL_HANDLE;
     /* coverage-off: every Windows driver tested makes Win32 surfaces */
@@ -89,7 +89,7 @@ typedef struct vk_dxgi
 
 bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_display *display)
 {
-    vk_dxgi *dxgi = device->platform_display;
+    vk_dxgi *dxgi = (vk_dxgi *)device->platform_display;
 
     if (dxgi == NULL)
     {
@@ -113,7 +113,7 @@ bool tb_vk_platform_display(vk_device *device, struct tb_window *window, tb_rhi_
 
 void tb_vk_platform_forget_display(vk_device *device)
 {
-    vk_dxgi *const dxgi = device->platform_display;
+    vk_dxgi *const dxgi = (vk_dxgi *)device->platform_display;
 
     if (dxgi == NULL)
     {

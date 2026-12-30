@@ -237,8 +237,8 @@ static tb_package_result tb_package_read_index(tb_package *package, uint64_t siz
                                               package->count == 0 ? 1 : package->count);
     /* Every name and its NUL fit in the index's own size. */
     package->names_capacity = (size_t)index_size + 1;
-    package->names = tb_allocator_alloc(&package->allocator, package->names_capacity, 1);
-    index = tb_allocator_alloc(&package->allocator, (size_t)index_size + 1, 1);
+    package->names = (char *)tb_allocator_alloc(&package->allocator, package->names_capacity, 1);
+    index = (unsigned char *)tb_allocator_alloc(&package->allocator, (size_t)index_size + 1, 1);
     result = tb_package_read_at(package, index_offset, index, (size_t)index_size);
     if (result == TB_PACKAGE_OK && package->obfuscated)
     {

@@ -63,7 +63,7 @@ static float tb_gui_expander_heading(tb_widget widget)
 
 static tb_vec2 tb_gui_expander_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_expander *const expander = data;
+    const tb_gui_expander *const expander = (const tb_gui_expander *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const tb_gui_text_block block = {.text = tb_gui_string_text(&expander->text)};
     const float line = tb_gui_values_measures(widget).line_height;
@@ -83,7 +83,7 @@ static tb_gui_edges tb_gui_expander_insets(tb_widget widget, const void *data)
 
 static void tb_gui_expander_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_expander *const expander = data;
+    const tb_gui_expander *const expander = (const tb_gui_expander *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float height = tb_gui_expander_heading(widget);
@@ -179,7 +179,7 @@ static bool tb_gui_expander_key(tb_widget widget, tb_gui_expander *expander,
 
 static bool tb_gui_expander_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_expander *const expander = data;
+    tb_gui_expander *const expander = (tb_gui_expander *)data;
 
     switch (event->kind)
     {
@@ -227,7 +227,7 @@ static bool tb_gui_expander_event(tb_widget widget, void *data, const tb_gui_eve
 
 static bool tb_gui_expander_get_open(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_expander *const expander = data;
+    const tb_gui_expander *const expander = (const tb_gui_expander *)data;
 
     (void)widget;
     *value = tb_gui_bool(expander->open);
@@ -236,13 +236,13 @@ static bool tb_gui_expander_get_open(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_expander_set_open_value(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    (void)tb_gui_expander_fold(widget, data, value->boolean);
+    (void)tb_gui_expander_fold(widget, (tb_gui_expander *)data, value->boolean);
     return true;
 }
 
 static void tb_gui_expander_init(tb_widget widget, void *data)
 {
-    tb_gui_expander *const expander = data;
+    tb_gui_expander *const expander = (tb_gui_expander *)data;
 
     (void)widget;
     expander->open = true;
@@ -263,12 +263,12 @@ static const tb_gui_property tb_gui_expander_properties[] = {
 
 static const tb_widget_class tb_gui_expander_kind = {
     .name = "expander",
-    .role = TB_GUI_ROLE_DISCLOSURE,
     .data_size = sizeof(tb_gui_expander),
     .properties = tb_gui_expander_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_expander_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_DISCLOSURE,
     .init = tb_gui_expander_init,
     .measure = tb_gui_expander_measure,
     .insets = tb_gui_expander_insets,
@@ -278,7 +278,9 @@ static const tb_widget_class tb_gui_expander_kind = {
 
 static tb_gui_expander *tb_gui_expander_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_expander_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_expander *)(tb_widget_class_of(widget) == &tb_gui_expander_kind
+                                   ? tb_widget_data(widget)
+                                   : NULL);
 }
 
 const tb_widget_class *tb_expander_class(void)
@@ -296,10 +298,10 @@ tb_widget tb_expander_content(tb_widget widget)
     }
     if (!tb_widget_alive(expander->content))
     {
-        const tb_widget content = tb_frame(widget, &(tb_frame_desc){0});
+        const tb_widget content = tb_frame(widget, TB_TEMPORARY(tb_frame_desc, 0));
         expander->content = content;
-        (void)tb_grid(content, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
-        (void)tb_grid_column_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
+        (void)tb_grid(content, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));
+        (void)tb_grid_column_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
         tb_widget_set_visible(content, expander->open);
     }
     return expander->content;
@@ -375,15 +377,17 @@ static const tb_gui_property tb_gui_vector_properties[] = {
 };
 
 static const tb_widget_class tb_gui_vector_kind = {.name = "vector",
-                                                   .role = TB_GUI_ROLE_GROUP,
                                                    .data_size = sizeof(tb_gui_vector),
                                                    .properties = tb_gui_vector_properties,
                                                    .property_count = 1,
-                                                   .mouse_filter = TB_GUI_MOUSE_PASS};
+                                                   .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                   .role = TB_GUI_ROLE_GROUP};
 
 static tb_gui_vector *tb_gui_vector_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_vector_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_vector *)(tb_widget_class_of(widget) == &tb_gui_vector_kind
+                                 ? tb_widget_data(widget)
+                                 : NULL);
 }
 
 const tb_widget_class *tb_vector_class(void)
@@ -414,23 +418,23 @@ tb_widget tb_vector(tb_widget parent, const tb_vector_desc *desc)
         /* Its name first, so that the fields follow one another for Tab. */
         if (name != NULL && name[0] != '\0')
         {
-            (void)tb_grid(
-                tb_label(widget, &(tb_label_desc){.text = name}),
-                &(tb_grid_options){.column = index * 2, .padx = {index > 0 ? 6.0f : 0.0f, 3.0f}});
+            (void)tb_grid(tb_label(widget, TB_TEMPORARY(tb_label_desc, .text = name)),
+                          TB_TEMPORARY(tb_grid_options, .column = index * 2,
+                                       .padx = {index > 0 ? 6.0f : 0.0f, 3.0f}));
         }
         const tb_widget field = tb_spinbox(
             widget,
-            &(tb_spinbox_desc){.from = bounded ? chosen.from : -FLT_MAX,
-                               .to = bounded ? chosen.to : FLT_MAX,
-                               .increment = chosen.increment > 0.0f ? chosen.increment : 0.1f,
-                               .value = chosen.values != NULL ? chosen.values[index] : 0.0f,
-                               .format = chosen.format,
-                               .width = chosen.width > 0 ? chosen.width : 6,
-                               .command = tb_gui_vector_changed});
+            TB_TEMPORARY(tb_spinbox_desc, .from = bounded ? chosen.from : -FLT_MAX,
+                         .to = bounded ? chosen.to : FLT_MAX,
+                         .increment = chosen.increment > 0.0f ? chosen.increment : 0.1f,
+                         .value = chosen.values != NULL ? chosen.values[index] : 0.0f,
+                         .format = chosen.format, .width = chosen.width > 0 ? chosen.width : 6,
+                         .command = tb_gui_vector_changed));
 
-        (void)tb_grid(field, &(tb_grid_options){.column = index * 2 + 1, .sticky = TB_STICKY_EW});
+        (void)tb_grid(
+            field, TB_TEMPORARY(tb_grid_options, .column = index * 2 + 1, .sticky = TB_STICKY_EW));
         (void)tb_grid_column_configure(widget, (size_t)(index * 2 + 1),
-                                       &(tb_grid_track){.weight = 1.0f});
+                                       TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
         vector->fields[index] = field;
         vector->count = index + 1;
     }
@@ -448,7 +452,7 @@ int32_t tb_vector_get(tb_widget widget, float *values)
     }
     for (int32_t index = 0; index < vector->count; index++)
     {
-        tb_gui_value value = {0};
+        tb_gui_value value = TB_ZERO;
         values[index] = tb_widget_get(vector->fields[index], "value", &value) ? value.number : 0.0f;
     }
     return vector->count;
@@ -676,7 +680,7 @@ static void tb_gui_row_show(const tb_gui_inspector_row *row, const tb_data_value
 static tb_data_value tb_gui_row_read(const tb_gui_inspector_row *row)
 {
     tb_data_value value = {.kind = row->field->kind};
-    tb_gui_value held = {0};
+    tb_gui_value held = TB_ZERO;
 
     switch (tb_gui_edit_of(row->field))
     {
@@ -729,7 +733,7 @@ typedef struct tb_gui_inspector_edit
 
 static void tb_gui_edit_back(const void *data, void *user)
 {
-    const tb_gui_inspector_edit *const edit = data;
+    const tb_gui_inspector_edit *const edit = (const tb_gui_inspector_edit *)data;
 
     (void)user;
     (void)edit->set(edit->object, edit->field, &edit->before);
@@ -737,7 +741,7 @@ static void tb_gui_edit_back(const void *data, void *user)
 
 static void tb_gui_edit_again(const void *data, void *user)
 {
-    const tb_gui_inspector_edit *const edit = data;
+    const tb_gui_inspector_edit *const edit = (const tb_gui_inspector_edit *)data;
 
     (void)user;
     (void)edit->set(edit->object, edit->field, &edit->after);
@@ -745,8 +749,8 @@ static void tb_gui_edit_again(const void *data, void *user)
 
 static void tb_gui_edit_merge(void *into, const void *from, void *user)
 {
-    tb_gui_inspector_edit *const earlier = into;
-    const tb_gui_inspector_edit *const later = from;
+    tb_gui_inspector_edit *const earlier = (tb_gui_inspector_edit *)into;
+    const tb_gui_inspector_edit *const later = (const tb_gui_inspector_edit *)from;
 
     (void)user;
     earlier->after = later->after;
@@ -814,14 +818,12 @@ static void tb_gui_row_edited(tb_widget widget, tb_gui_inspector *inspector, siz
                                             .after = after};
         tb_history_push(
             inspector->history,
-            &(tb_history_action){.name = row->field->label != NULL ? row->field->label
-                                                                   : row->field->name,
-                                 .data = &edit,
-                                 .size = sizeof(edit),
-                                 .undo = tb_gui_edit_back,
-                                 .redo = tb_gui_edit_again,
-                                 .merge = (uintptr_t)row->field ^ (uintptr_t)source.object,
-                                 .merge_into = tb_gui_edit_merge});
+            TB_TEMPORARY(tb_history_action,
+                         .name = row->field->label != NULL ? row->field->label : row->field->name,
+                         .data = &edit, .size = sizeof(edit), .undo = tb_gui_edit_back,
+                         .redo = tb_gui_edit_again,
+                         .merge = (uintptr_t)row->field ^ (uintptr_t)source.object,
+                         .merge_into = tb_gui_edit_merge));
     }
     inspector->filling = true;
     tb_gui_row_show(row, &after);
@@ -868,43 +870,42 @@ static tb_widget tb_gui_inspector_editor_for(tb_widget parent, const tb_data_mem
     switch (edit)
     {
     case TB_GUI_EDIT_BOOL:
-        editor = tb_checkbutton(
-            parent, &(tb_checkbutton_desc){.text = "", .command = tb_gui_inspector_editor_changed});
+        editor = tb_checkbutton(parent, TB_TEMPORARY(tb_checkbutton_desc, .text = "",
+                                                     .command = tb_gui_inspector_editor_changed));
         break;
     case TB_GUI_EDIT_INT:
     case TB_GUI_EDIT_FLOAT:
-        editor = tb_spinbox(parent,
-                            &(tb_spinbox_desc){.from = bounded ? (float)field->minimum : -FLT_MAX,
-                                               .to = bounded ? (float)field->maximum : FLT_MAX,
-                                               .increment = (float)step,
-                                               .width = 10,
-                                               .command = tb_gui_inspector_editor_changed});
+        editor = tb_spinbox(parent, TB_TEMPORARY(tb_spinbox_desc,
+                                                 .from = bounded ? (float)field->minimum : -FLT_MAX,
+                                                 .to = bounded ? (float)field->maximum : FLT_MAX,
+                                                 .increment = (float)step, .width = 10,
+                                                 .command = tb_gui_inspector_editor_changed));
         break;
     case TB_GUI_EDIT_TEXT:
-        editor = tb_entry(parent, &(tb_entry_desc){.width = 16});
+        editor = tb_entry(parent, TB_TEMPORARY(tb_entry_desc, .width = 16));
         (void)tb_bind(editor, TB_GUI_EVENT_CHANGED, tb_gui_inspector_editor_changed, NULL);
         break;
     case TB_GUI_EDIT_ENUM:
-        editor =
-            tb_combobox(parent, &(tb_combobox_desc){.values = field->choices,
-                                                    .value_count = field->choice_count,
-                                                    .width = 14,
-                                                    .command = tb_gui_inspector_editor_changed});
+        editor = tb_combobox(parent, TB_TEMPORARY(tb_combobox_desc, .values = field->choices,
+                                                  .value_count = field->choice_count, .width = 14,
+                                                  .command = tb_gui_inspector_editor_changed));
         break;
     case TB_GUI_EDIT_VECTOR:
-        editor = tb_vector(parent, &(tb_vector_desc){.count = tb_gui_vector_size(field->kind),
-                                                     .from = bounded ? (float)field->minimum : 0.0f,
-                                                     .to = bounded ? (float)field->maximum : 0.0f,
-                                                     .increment = (float)step,
-                                                     .command = tb_gui_inspector_editor_changed});
+        editor =
+            tb_vector(parent, TB_TEMPORARY(tb_vector_desc, .count = tb_gui_vector_size(field->kind),
+                                           .from = bounded ? (float)field->minimum : 0.0f,
+                                           .to = bounded ? (float)field->maximum : 0.0f,
+                                           .increment = (float)step,
+                                           .command = tb_gui_inspector_editor_changed));
         break;
     case TB_GUI_EDIT_COLOR:
-        editor = tb_colorbutton(
-            parent, &(tb_color_desc){.alpha = true, .command = tb_gui_inspector_editor_changed});
+        editor = tb_colorbutton(parent, TB_TEMPORARY(tb_color_desc, .alpha = true,
+                                                     .command = tb_gui_inspector_editor_changed));
         break;
     case TB_GUI_EDIT_NONE:
         /* An array or a structure: named, and edited elsewhere. */
-        editor = tb_label(parent, &(tb_label_desc){.text = tb_data_kind_name(field->kind)});
+        editor =
+            tb_label(parent, TB_TEMPORARY(tb_label_desc, .text = tb_data_kind_name(field->kind)));
         break;
     }
     return editor;
@@ -931,8 +932,9 @@ static void tb_gui_inspector_empty(tb_widget widget, tb_gui_inspector *inspector
  * inspector asks at least, and the editors', which takes the rest. */
 static void tb_gui_inspector_columns(tb_widget container, float label_width)
 {
-    (void)tb_grid_column_configure(container, 0, &(tb_grid_track){.minsize = label_width});
-    (void)tb_grid_column_configure(container, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(container, 0,
+                                   TB_TEMPORARY(tb_grid_track, .minsize = label_width));
+    (void)tb_grid_column_configure(container, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 }
 
 static bool tb_gui_same_group(const char *a, const char *b)
@@ -951,9 +953,11 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
     int32_t top_row = 0;
     int32_t row_in = 0;
 
-    inspector->rows = source.count > 0 ? tb_blocks_calloc(inspector->blocks, source.count,
-                                                          sizeof(*inspector->rows))
-                                       : NULL;
+    inspector->rows =
+        (tb_gui_inspector_row *)(source.count > 0
+                                     ? tb_blocks_calloc(inspector->blocks, source.count,
+                                                        sizeof(*inspector->rows))
+                                     : NULL);
     inspector->row_count = source.count;
     tb_gui_inspector_columns(widget, label_width);
     for (size_t index = 0; index < source.count; index++)
@@ -968,9 +972,9 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
             if (field->group != NULL)
             {
                 const tb_widget group =
-                    tb_expander(widget, &(tb_expander_desc){.text = field->group});
-                (void)tb_grid(group, &(tb_grid_options){
-                                         .row = top_row, .column_span = 2, .sticky = TB_STICKY_EW});
+                    tb_expander(widget, TB_TEMPORARY(tb_expander_desc, .text = field->group));
+                (void)tb_grid(group, TB_TEMPORARY(tb_grid_options, .row = top_row, .column_span = 2,
+                                                  .sticky = TB_STICKY_EW));
                 top_row++;
                 container = tb_expander_content(group);
                 tb_gui_inspector_columns(container, label_width);
@@ -978,18 +982,16 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
             }
         }
         const tb_widget label = tb_label(
-            container, &(tb_label_desc){.text = field->label != NULL ? field->label : field->name});
+            container,
+            TB_TEMPORARY(tb_label_desc, .text = field->label != NULL ? field->label : field->name));
         const tb_widget editor = tb_gui_inspector_editor_for(container, field);
-        (void)tb_grid(label, &(tb_grid_options){.row = row_in,
-                                                .sticky = TB_STICKY_W,
-                                                .padx = {0.0f, 8.0f},
-                                                .pady = {2.0f, 2.0f}});
-        (void)tb_grid(
-            editor, &(tb_grid_options){
-                        .row = row_in, .column = 1, .sticky = TB_STICKY_EW, .pady = {2.0f, 2.0f}});
+        (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .row = row_in, .sticky = TB_STICKY_W,
+                                          .padx = {0.0f, 8.0f}, .pady = {2.0f, 2.0f}));
+        (void)tb_grid(editor, TB_TEMPORARY(tb_grid_options, .row = row_in, .column = 1,
+                                           .sticky = TB_STICKY_EW, .pady = {2.0f, 2.0f}));
         if (field->doc != NULL && field->doc[0] != '\0')
         {
-            (void)tb_tooltip(label, &(tb_tooltip_desc){.text = field->doc});
+            (void)tb_tooltip(label, TB_TEMPORARY(tb_tooltip_desc, .text = field->doc));
         }
         row_in++;
         if (container.index == widget.index)
@@ -999,9 +1001,9 @@ static void tb_gui_inspector_build(tb_widget widget, tb_gui_inspector *inspector
         inspector->rows[index] =
             (tb_gui_inspector_row){.field = field,
                                    .editor = editor,
-                                   .readable = true,
                                    /* No value is of this kind: the first reading shows. */
-                                   .shown = {.kind = TB_GUI_NO_KIND}};
+                                   .shown = {.kind = TB_GUI_NO_KIND},
+                                   .readable = true};
         if (field->read_only || source.set == NULL)
         {
             tb_widget_set_enabled(editor, false);
@@ -1101,7 +1103,7 @@ tb_widget tb_inspector_editor(tb_widget widget, size_t row)
 
 static void tb_gui_inspector_init(tb_widget widget, void *data)
 {
-    tb_gui_inspector *const inspector = data;
+    tb_gui_inspector *const inspector = (tb_gui_inspector *)data;
 
     inspector->blocks = &widget.gui->blocks;
     inspector->last_edited = SIZE_MAX;
@@ -1109,7 +1111,7 @@ static void tb_gui_inspector_init(tb_widget widget, void *data)
 
 static void tb_gui_inspector_destroy(tb_widget widget, void *data)
 {
-    tb_gui_inspector *const inspector = data;
+    tb_gui_inspector *const inspector = (tb_gui_inspector *)data;
 
     (void)widget;
     tb_blocks_free(inspector->blocks, inspector->rows);
@@ -1125,17 +1127,19 @@ static const tb_gui_property tb_gui_inspector_properties[] = {
 
 static const tb_widget_class tb_gui_inspector_kind = {
     .name = "inspector",
-    .role = TB_GUI_ROLE_GROUP,
     .data_size = sizeof(tb_gui_inspector),
     .properties = tb_gui_inspector_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_inspector_properties),
     .mouse_filter = TB_GUI_MOUSE_PASS,
+    .role = TB_GUI_ROLE_GROUP,
     .init = tb_gui_inspector_init,
     .destroy = tb_gui_inspector_destroy};
 
 static tb_gui_inspector *tb_gui_inspector_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_inspector_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_inspector *)(tb_widget_class_of(widget) == &tb_gui_inspector_kind
+                                    ? tb_widget_data(widget)
+                                    : NULL);
 }
 
 const tb_widget_class *tb_inspector_class(void)
@@ -1195,7 +1199,7 @@ static tb_data_kind tb_gui_property_field(const tb_gui_property *property)
 static bool tb_gui_widget_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
     const tb_widget widget = *(const tb_widget *)object;
-    tb_gui_value held = {0};
+    tb_gui_value held = TB_ZERO;
 
     *value = (tb_data_value){.kind = field->kind};
     if (!tb_widget_get(widget, field->name, &held))
@@ -1243,7 +1247,7 @@ static bool tb_gui_widget_get(void *object, const tb_data_member *field, tb_data
 static bool tb_gui_widget_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
     const tb_widget widget = *(const tb_widget *)object;
-    tb_gui_value held = {0};
+    tb_gui_value held = TB_ZERO;
 
     switch (tb_gui_edit_of(field))
     {
@@ -1286,8 +1290,8 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
         return false;
     }
     (void)tb_gui_common_properties(&common);
-    tb_data_member *const fields =
-        tb_blocks_calloc(inspector->blocks, count > 0 ? count : 1, sizeof(*fields));
+    tb_data_member *const fields = (tb_data_member *)tb_blocks_calloc(
+        inspector->blocks, count > 0 ? count : 1, sizeof(*fields));
     for (size_t index = 0; index < count; index++)
     {
         const tb_gui_property *const property = tb_widget_property_at(shown, index);
@@ -1300,9 +1304,9 @@ bool tb_inspector_show_widget(tb_widget widget, tb_widget shown)
             (tb_data_member){.name = property->name,
                              .kind = type,
                              .group = index < common ? "Widget" : tb_widget_class_of(shown)->name,
+                             .step = type == TB_DATA_KIND_FLOAT ? 1.0 : 0.0,
                              .choices = property->names,
-                             .choice_count = property->name_count,
-                             .step = type == TB_DATA_KIND_FLOAT ? 1.0 : 0.0};
+                             .choice_count = property->name_count};
         kept++;
     }
     /* The rows shown point to the fields shown before: they go first. */

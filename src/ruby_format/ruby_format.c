@@ -122,7 +122,7 @@ static void tb_rf_collect_token(struct mrb_parser_state *parser,
                                 const struct mrb_parser_token *reported, void *data)
 {
     (void)parser;
-    tb_rf_source *source = data;
+    tb_rf_source *source = (tb_rf_source *)data;
     tb_rf_token token = {0};
     token.kind = reported->kind;
     token.begin = reported->begin;
@@ -161,7 +161,7 @@ static void tb_rf_sort_tokens(tb_array *tokens)
 
 static mrb_value tb_rf_run_compile_job(mrb_state *mrb, void *userdata)
 {
-    tb_rf_compile_job *job = userdata;
+    tb_rf_compile_job *job = (tb_rf_compile_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, job->name);
     job->context->capture_errors = TRUE;
@@ -348,7 +348,7 @@ static tb_ruby_format_output *tb_rf_output_create(const char *file)
 static void tb_rf_output_set_text(tb_ruby_format_output *output, const char *text, size_t length)
 {
     tb_free(output->text);
-    output->text = tb_malloc(length + 1);
+    output->text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(output->text, text, length);
@@ -374,8 +374,8 @@ static void tb_rf_output_add(tb_ruby_format_output *output, uint32_t line, uint3
 static int tb_rf_compare_diagnostics(const void *left, const void *right, void *context)
 {
     (void)context;
-    const tb_ruby_format_diagnostic *first = left;
-    const tb_ruby_format_diagnostic *second = right;
+    const tb_ruby_format_diagnostic *first = (const tb_ruby_format_diagnostic *)left;
+    const tb_ruby_format_diagnostic *second = (const tb_ruby_format_diagnostic *)right;
     if (first->line != second->line)
     {
         return first->line < second->line ? -1 : 1;
@@ -671,6 +671,7 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
                                                    const tb_array *normalized,
                                                    tb_ruby_format_output *output)
 {
+    const tb_rf_source *next = NULL;
     tb_ruby_format_result result = TB_RUBY_FORMAT_OK;
     tb_rf_source input = {0};
     tb_rf_source formatted = {0};
@@ -705,7 +706,7 @@ static tb_ruby_format_result tb_rf_format_in_state(mrb_state *mrb, const char *n
     /* Rewriting and layout alternate until the text settles: a layout can
      * uncover a rewrite, as a def's () when it puts the body on a line of
      * its own. */
-    const tb_rf_source *next = &input;
+    next = &input;
     for (size_t pass = 0; pass < TB_RF_MAX_PASSES; pass++)
     {
         if (rewrote)

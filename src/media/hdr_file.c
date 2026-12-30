@@ -52,7 +52,7 @@ static tb_bitmap_result hdr_fail(const hdr_reader *reader, tb_bitmap_result resu
 static bool hdr_line(hdr_reader *reader, const char **line, size_t *length)
 {
     const uint8_t *const start = reader->bytes + reader->at;
-    const uint8_t *const end = memchr(start, '\n', reader->length - reader->at);
+    const uint8_t *const end = (const uint8_t *)memchr(start, '\n', reader->length - reader->at);
 
     if (end == NULL)
     {
@@ -324,7 +324,7 @@ static tb_bitmap_result hdr_read_image(hdr_reader *reader, const hdr_layout *lay
         return tb_bitmap_fail(reader->error, TB_BITMAP_NO_MEMORY, TB_BITMAP_NO_OFFSET,
                               "no memory for the pixels");
     }
-    scanline = tb_calloc(layout->width, 4);
+    scanline = (uint8_t *)tb_calloc(layout->width, 4);
     for (uint32_t index = 0; index < layout->height; index++)
     {
         result = hdr_read_scanline(reader, layout->width, scanline);
@@ -385,7 +385,7 @@ tb_bitmap_result tb_hdr_decode(const void *bytes, size_t length,
                                const tb_allocator *allocator, tb_hdr **image,
                                tb_bitmap_error *error)
 {
-    tb_bitmap_error found = {.reason = "", .offset = TB_BITMAP_NO_OFFSET};
+    tb_bitmap_error found = {.offset = TB_BITMAP_NO_OFFSET, .reason = ""};
     tb_bitmap_limits limits = {0};
     tb_bitmap_result result = TB_BITMAP_OK;
 
@@ -398,7 +398,8 @@ tb_bitmap_result tb_hdr_decode(const void *bytes, size_t length,
     }
     else
     {
-        result = hdr_decode_limited(bytes, length, &limits, allocator, image, &found);
+        result =
+            hdr_decode_limited((const uint8_t *)bytes, length, &limits, allocator, image, &found);
     }
     tb_bitmap_describe(&found, limits.name);
     if (error != NULL)
@@ -412,7 +413,7 @@ tb_bitmap_result tb_hdr_load(struct tb_vfs *vfs, const char *path,
                              const tb_bitmap_decode_options *options, const tb_allocator *allocator,
                              tb_hdr **image, tb_bitmap_error *error)
 {
-    tb_bitmap_error found = {.reason = "", .offset = TB_BITMAP_NO_OFFSET};
+    tb_bitmap_error found = {.offset = TB_BITMAP_NO_OFFSET, .reason = ""};
     tb_bitmap_limits limits = {0};
     tb_stream stream = {0};
     uint8_t *bytes = NULL;

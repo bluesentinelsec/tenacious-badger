@@ -163,7 +163,7 @@ static tb_gui_scale_parts tb_gui_scale_parts_of(tb_widget widget, const tb_gui_s
 
 static tb_vec2 tb_gui_scale_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_scale *const scale = data;
+    const tb_gui_scale *const scale = (const tb_gui_scale *)data;
     const tb_gui_scale_parts parts = tb_gui_scale_parts_of(widget, scale, (tb_canvas_rect){0});
     const float line = tb_gui_values_measures(widget).line_height;
 
@@ -184,7 +184,7 @@ static float tb_gui_scale_position(const tb_gui_scale *scale, const tb_gui_scale
 
 static void tb_gui_scale_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_scale *const scale = data;
+    const tb_gui_scale *const scale = (const tb_gui_scale *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_gui_scale_parts parts = tb_gui_scale_parts_of(widget, scale, rect);
@@ -325,7 +325,7 @@ static bool tb_gui_scale_key(tb_widget widget, tb_gui_scale *scale, const tb_gui
 
 static bool tb_gui_scale_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
 
     switch (event->kind)
     {
@@ -377,13 +377,13 @@ static bool tb_gui_scale_event(tb_widget widget, void *data, const tb_gui_event 
 static bool tb_gui_scale_get_value(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    *value = tb_gui_float((float)tb_gui_scale_value(data));
+    *value = tb_gui_float((float)tb_gui_scale_value((const tb_gui_scale *)data));
     return true;
 }
 
 static bool tb_gui_scale_set_value(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
     const double rounded = tb_gui_scale_round(scale, (double)value->number);
 
     (void)widget;
@@ -397,7 +397,7 @@ static bool tb_gui_scale_set_value(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_scale_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scale *const scale = data;
+    const tb_gui_scale *const scale = (const tb_gui_scale *)data;
 
     (void)widget;
     *value = tb_gui_variable(scale->variable);
@@ -406,7 +406,7 @@ static bool tb_gui_scale_get_variable(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_scale_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -460,7 +460,7 @@ static bool tb_gui_scale_get_length(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_scale_get_format(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_scale *const scale = data;
+    const tb_gui_scale *const scale = (const tb_gui_scale *)data;
 
     (void)widget;
     *value = tb_gui_text(tb_gui_string_text(&scale->format));
@@ -469,7 +469,7 @@ static bool tb_gui_scale_get_format(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_scale_set_format(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
 
     (void)widget;
     if (!tb_gui_format_valid(value->text) || value->text.length >= TB_GUI_NUMBER_CAPACITY)
@@ -482,7 +482,7 @@ static bool tb_gui_scale_set_format(tb_widget widget, void *data, const tb_gui_v
 
 static void tb_gui_scale_destroy(tb_widget widget, void *data)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
 
     (void)widget;
     tb_gui_string_free(scale->blocks, &scale->format);
@@ -490,7 +490,7 @@ static void tb_gui_scale_destroy(tb_widget widget, void *data)
 
 static void tb_gui_scale_init(tb_widget widget, void *data)
 {
-    tb_gui_scale *const scale = data;
+    tb_gui_scale *const scale = (tb_gui_scale *)data;
 
     scale->blocks = &widget.gui->blocks;
     scale->to = TB_GUI_RANGE_DEFAULT_TO;
@@ -548,12 +548,12 @@ static const tb_gui_property tb_gui_scale_properties[] = {
 
 static const tb_widget_class tb_gui_scale_kind = {
     .name = "scale",
-    .role = TB_GUI_ROLE_SLIDER,
     .data_size = sizeof(tb_gui_scale),
     .properties = tb_gui_scale_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_scale_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_NOT_TYPED,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_SLIDER,
     .init = tb_gui_scale_init,
     .destroy = tb_gui_scale_destroy,
     .measure = tb_gui_scale_measure,
@@ -642,7 +642,7 @@ static const tb_widget_style_desc tb_gui_progress_style = {.name = "Progressbar"
 
 static tb_vec2 tb_gui_progress_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_progress *const bar = data;
+    const tb_gui_progress *const bar = (const tb_gui_progress *)data;
     const float thickness = tb_gui_values_measures(widget).line_height * TB_GUI_PROGRESS_LINES;
 
     if (bar->orient == TB_GUI_ORIENT_HORIZONTAL)
@@ -663,7 +663,7 @@ static float tb_gui_progress_block(double seconds)
 
 static void tb_gui_progress_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_progress *const bar = data;
+    const tb_gui_progress *const bar = (const tb_gui_progress *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_style_image *const fill_image = tb_style_image_of(style, TB_GUI_PROGRESS_FILL_IMAGE);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
@@ -712,13 +712,13 @@ static void tb_gui_progress_draw(tb_widget widget, const void *data, tb_gui_pain
 static bool tb_gui_progress_get_value(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    *value = tb_gui_float((float)tb_gui_progress_value(data));
+    *value = tb_gui_float((float)tb_gui_progress_value((const tb_gui_progress *)data));
     return true;
 }
 
 static bool tb_gui_progress_set_value(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_progress *const bar = data;
+    tb_gui_progress *const bar = (tb_gui_progress *)data;
 
     (void)widget;
     if (tb_var_alive(bar->variable) && !tb_var_set_float(bar->variable, (double)value->number))
@@ -731,7 +731,7 @@ static bool tb_gui_progress_set_value(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_progress_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_progress *const bar = data;
+    const tb_gui_progress *const bar = (const tb_gui_progress *)data;
 
     (void)widget;
     *value = tb_gui_variable(bar->variable);
@@ -740,7 +740,7 @@ static bool tb_gui_progress_get_variable(tb_widget widget, const void *data, tb_
 
 static bool tb_gui_progress_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_progress *const bar = data;
+    tb_gui_progress *const bar = (tb_gui_progress *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -752,7 +752,7 @@ static bool tb_gui_progress_set_variable(tb_widget widget, void *data, const tb_
 
 static bool tb_gui_progress_get_maximum(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_progress *const bar = data;
+    const tb_gui_progress *const bar = (const tb_gui_progress *)data;
 
     (void)widget;
     *value = tb_gui_float(bar->maximum);
@@ -761,7 +761,7 @@ static bool tb_gui_progress_get_maximum(tb_widget widget, const void *data, tb_g
 
 static bool tb_gui_progress_set_maximum(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_progress *const bar = data;
+    tb_gui_progress *const bar = (tb_gui_progress *)data;
 
     (void)widget;
     if (!(value->number > 0.0f))
@@ -780,7 +780,7 @@ static bool tb_gui_progress_set_length(tb_widget widget, void *data, const tb_gu
 
 static bool tb_gui_progress_get_length(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_progress *const bar = data;
+    const tb_gui_progress *const bar = (const tb_gui_progress *)data;
 
     (void)widget;
     *value = tb_gui_float(bar->length);
@@ -789,7 +789,7 @@ static bool tb_gui_progress_get_length(tb_widget widget, const void *data, tb_gu
 
 static void tb_gui_progress_init(tb_widget widget, void *data)
 {
-    tb_gui_progress *const bar = data;
+    tb_gui_progress *const bar = (tb_gui_progress *)data;
 
     (void)widget;
     bar->maximum = TB_GUI_RANGE_DEFAULT_TO;
@@ -829,11 +829,11 @@ static const tb_gui_property tb_gui_progress_properties[] = {
 
 static const tb_widget_class tb_gui_progress_kind = {
     .name = "progressbar",
-    .role = TB_GUI_ROLE_PROGRESS,
     .data_size = sizeof(tb_gui_progress),
     .properties = tb_gui_progress_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_progress_properties),
     .mouse_filter = TB_GUI_MOUSE_PASS,
+    .role = TB_GUI_ROLE_PROGRESS,
     .init = tb_gui_progress_init,
     .measure = tb_gui_progress_measure,
     .draw = tb_gui_progress_draw,

@@ -34,7 +34,7 @@ unsigned long tb_metal_pixel_format(tb_rhi_format format)
 tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     /* MTLResourceStorageModePrivate for GPU-only, Shared for staging. */
     const unsigned long options = desc->memory == TB_RHI_MEMORY_GPU ? 32ul : 0ul;
     *object = TB_METAL_METHOD(d, void *, unsigned long, unsigned long)(
@@ -50,20 +50,21 @@ tb_rhi_result tb_metal_buffer_create(void *state, const tb_rhi_buffer_desc *desc
 }
 void tb_metal_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
-    const uint8_t *const bytes = tb_metal_get(state, object, "contents");
+    const uint8_t *const bytes =
+        (const uint8_t *)tb_metal_get((tb_metal_device *)state, object, "contents");
     memcpy(data, bytes + offset, size);
 }
 void tb_metal_buffer_write(void *state, void *object, uint64_t offset, const void *data,
                            size_t size)
 {
-    uint8_t *const bytes = tb_metal_get(state, object, "contents");
+    uint8_t *const bytes = (uint8_t *)tb_metal_get((tb_metal_device *)state, object, "contents");
     memcpy(bytes + offset, data, size);
 }
 
 tb_rhi_result tb_metal_texture_create(void *state, const tb_rhi_texture_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     const unsigned long format = tb_metal_pixel_format(desc->format);
     if (format == 0 || desc->samples > 1 ||
         (desc->kind == TB_RHI_TEXTURE_CUBE && desc->layers != 6))
@@ -133,14 +134,14 @@ tb_rhi_result tb_metal_texture_create(void *state, const tb_rhi_texture_desc *de
 static const char *error_message(tb_metal_device *d, void *error)
 {
     const char *const message =
-        tb_metal_get(d, tb_metal_get(d, error, "localizedDescription"), "UTF8String");
+        (const char *)tb_metal_get(d, tb_metal_get(d, error, "localizedDescription"), "UTF8String");
     return message != NULL ? message : "no diagnostic";
 }
 
 tb_rhi_result tb_metal_shader_create(void *state, const tb_rhi_shader_desc *desc, void **object,
                                      tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     void *const pool = d->pool_push();
     void *native_error = NULL;
     void *const string = d->get_class("NSString");
@@ -193,7 +194,7 @@ tb_rhi_result tb_metal_shader_create(void *state, const tb_rhi_shader_desc *desc
 tb_rhi_result tb_metal_sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     if (desc->mip_bias != 0)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
@@ -229,7 +230,7 @@ tb_rhi_result tb_metal_sampler_create(void *state, const tb_rhi_sampler_desc *de
     }
     /* Metal can intern equivalent samplers. Each RHI handle owns its own
      * table entry even when the native sampler objects compare equal. */
-    uint32_t *const owner = tb_calloc(1, sizeof(*owner));
+    uint32_t *const owner = (uint32_t *)tb_calloc(1, sizeof(*owner));
     *owner = indices.read;
     tb_metal_heap_add(d, owner, *object, TB_MSL_SAMPLERS, *owner, 0);
     *object = owner;

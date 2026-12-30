@@ -91,8 +91,8 @@ void tb_ui_paint_push(tb_ui_paint *paint, const tb_ui_command *command)
     if (paint->count == paint->capacity)
     {
         paint->capacity = paint->capacity == 0 ? TB_UI_PAINT_FIRST_CAPACITY : paint->capacity * 2;
-        paint->commands = tb_blocks_realloc_array(paint->blocks, paint->commands, paint->capacity,
-                                                  sizeof(*paint->commands));
+        paint->commands = (tb_ui_command *)tb_blocks_realloc_array(
+            paint->blocks, paint->commands, paint->capacity, sizeof(*paint->commands));
     }
     paint->commands[paint->count] = *command;
     paint->count++;
@@ -169,9 +169,9 @@ void tb_ui_paint_line(tb_ui_paint *paint, int32_t layer, tb_canvas_rect clip, tb
     tb_ui_command command = {.type = TB_UI_COMMAND_LINE,
                              .clip = clip,
                              .rect = bounds,
+                             .thickness = thickness,
                              .from = from,
                              .to = to,
-                             .thickness = thickness,
                              .color = color,
                              .id = id};
 
@@ -285,7 +285,7 @@ void tb_ui_paint_text_sized(tb_ui_paint *paint, int32_t layer, tb_canvas_rect cl
     {
         return;
     }
-    copy = tb_arena_alloc(paint->arena, text.length, 1);
+    copy = (char *)tb_arena_alloc(paint->arena, text.length, 1);
     memcpy(copy, text.bytes, text.length);
     command.text = tb_text_make(copy, text.length);
     tb_ui_paint_push(paint, &command);
@@ -342,12 +342,12 @@ static void tb_ui_paint_command(tb_renderer *renderer, const tb_ui_command *comm
         break;
     }
     case TB_UI_COMMAND_IMAGE:
-        tb_canvas_draw_sprite(
-            renderer, &(tb_canvas_sprite){.image = command->image,
-                                          .source = command->source,
-                                          .position = {command->rect.x, command->rect.y},
-                                          .size = {command->rect.width, command->rect.height},
-                                          .tint = command->color});
+        tb_canvas_draw_sprite(renderer,
+                              TB_TEMPORARY(tb_canvas_sprite, .image = command->image,
+                                           .source = command->source,
+                                           .position = {command->rect.x, command->rect.y},
+                                           .size = {command->rect.width, command->rect.height},
+                                           .tint = command->color));
         break;
     }
 }

@@ -43,7 +43,7 @@ size_t tb_vk_platform_surface_extensions(const char **names, size_t capacity)
 tb_rhi_result tb_vk_platform_surface(const vk_device *device, struct tb_window *window,
                                      VkSurfaceKHR *surface, tb_rhi_error *error)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     *surface = VK_NULL_HANDLE;
     VkResult result = VK_ERROR_EXTENSION_NOT_PRESENT;

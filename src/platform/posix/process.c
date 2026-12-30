@@ -131,7 +131,7 @@ bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length
 {
     TB_ASSERT(bytes != NULL || length == 0);
     int descriptor = stream == TB_PROCESS_ERROR ? STDERR_FILENO : STDOUT_FILENO;
-    const char *next = bytes;
+    const char *next = (const char *)bytes;
     size_t left = length;
     while (left > 0)
     {

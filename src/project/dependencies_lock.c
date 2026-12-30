@@ -36,7 +36,7 @@ struct tb_dependency_lock
 
 tb_dependency_lock *tb_dependencies_lock_create(void)
 {
-    return tb_calloc(1, sizeof(tb_dependency_lock));
+    return (tb_dependency_lock *)tb_calloc(1, sizeof(tb_dependency_lock));
 }
 
 static void tb_lock_entry_release(tb_lock_entry *entry)
@@ -139,8 +139,10 @@ void tb_dependencies_lock_put(tb_dependency_lock *lock, const tb_dependency_lock
             tb_fatal("dependencies: a lock of more packages than memory holds");
             /* coverage-on */
         }
-        lock->entries = tb_realloc_array(lock->entries, capacity, sizeof(tb_lock_entry));
-        lock->views = tb_realloc_array(lock->views, capacity, sizeof(tb_dependency_locked));
+        lock->entries =
+            (tb_lock_entry *)tb_realloc_array(lock->entries, capacity, sizeof(tb_lock_entry));
+        lock->views = (tb_dependency_locked *)tb_realloc_array(lock->views, capacity,
+                                                               sizeof(tb_dependency_locked));
         lock->capacity = capacity;
     }
     memmove(&lock->entries[position + 1u], &lock->entries[position],
@@ -302,7 +304,7 @@ tb_dependencies_result tb_dependencies_lock_read(const char *text, size_t length
     const tb_json_value *root = NULL;
     const tb_json_value *packages = NULL;
     const tb_json_value *version = NULL;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     tb_dependency_lock *read = NULL;
     const char *format = NULL;
     const char *fault = NULL;

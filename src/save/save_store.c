@@ -139,7 +139,7 @@ static char *tb_save_path(const tb_save_store *store, const char *name)
     const size_t directory_length = tb_str_length(store->directory);
     const size_t name_length = tb_str_length(name);
     const size_t capacity = directory_length + name_length + 2;
-    char *const path = tb_malloc(capacity);
+    char *const path = (char *)tb_malloc(capacity);
     size_t required = 0;
 
     if (tb_path_join(tb_fs_native_style(), (tb_path_view){store->directory, directory_length},
@@ -154,7 +154,7 @@ static char *tb_save_path(const tb_save_store *store, const char *name)
 static tb_fs_result tb_save_directory_load(void *context, const char *name, size_t maximum,
                                            void **bytes, size_t *length)
 {
-    const tb_save_store *const store = context;
+    const tb_save_store *const store = (const tb_save_store *)context;
     char *const path = tb_save_path(store, name);
     tb_fs_buffer buffer = {0};
 
@@ -183,7 +183,7 @@ static tb_fs_result tb_save_directory_load(void *context, const char *name, size
 static tb_fs_result tb_save_directory_store(void *context, const char *name, const void *bytes,
                                             size_t length)
 {
-    const tb_save_store *const store = context;
+    const tb_save_store *const store = (const tb_save_store *)context;
     char *const path = tb_save_path(store, name);
 
     if (path == NULL)
@@ -198,7 +198,7 @@ static tb_fs_result tb_save_directory_store(void *context, const char *name, con
 
 static tb_fs_result tb_save_directory_erase(void *context, const char *name)
 {
-    const tb_save_store *const store = context;
+    const tb_save_store *const store = (const tb_save_store *)context;
     char *const path = tb_save_path(store, name);
 
     if (path == NULL)
@@ -213,7 +213,7 @@ static tb_fs_result tb_save_directory_erase(void *context, const char *name)
 static tb_fs_result tb_save_directory_list(void *context, tb_save_storage_visit_function *visit,
                                            void *visit_context)
 {
-    const tb_save_store *const store = context;
+    const tb_save_store *const store = (const tb_save_store *)context;
     tb_directory directory = {0};
     char name[512] = {0};
     tb_fs_result result = tb_directory_open(
@@ -245,7 +245,7 @@ static tb_fs_result tb_save_directory_list(void *context, tb_save_storage_visit_
          * one too long stays the iterator's until it is measured. */
         if (result == TB_FS_BUFFER_TOO_SMALL)
         {
-            char *const long_name = tb_malloc(required);
+            char *const long_name = (char *)tb_malloc(required);
             (void)tb_directory_next(&directory, long_name, required, &required);
             tb_free(long_name);
         }
@@ -340,7 +340,7 @@ tb_save_result tb_save_store_open(const tb_save_store_options *options, tb_save_
             return made == TB_FS_INVALID ? TB_SAVE_INVALID : tb_save_from_fs(made);
         }
     }
-    tb_save_store *const opened = tb_calloc(1, sizeof(*opened));
+    tb_save_store *const opened = (tb_save_store *)tb_calloc(1, sizeof(*opened));
     opened->directory = directory;
     opened->version = options->version;
     opened->maximum_bytes =
@@ -495,7 +495,8 @@ static tb_save_result tb_save_load_file(tb_save_store *store, const char *slot,
     tb_save_info info = {0};
     size_t description = 0;
     const tb_save_result parsed =
-        bytes != NULL ? tb_save_parse(bytes, length, &info, &description) : TB_SAVE_DAMAGED;
+        bytes != NULL ? tb_save_parse((const unsigned char *)bytes, length, &info, &description)
+                      : TB_SAVE_DAMAGED;
     if (parsed != TB_SAVE_OK)
     {
         tb_free(bytes);
@@ -616,7 +617,7 @@ typedef struct tb_save_names
 /* Note a file's slot, once, when the file is a slot's save or its backup. */
 static void tb_save_note_name(void *context, const char *name)
 {
-    tb_save_names *const names = context;
+    tb_save_names *const names = (tb_save_names *)context;
     char slot[TB_SAVE_SLOT_CAPACITY] = {0};
     size_t length = tb_str_length(name);
 
@@ -651,7 +652,8 @@ static void tb_save_note_name(void *context, const char *name)
     if (names->count == names->capacity)
     {
         names->capacity = names->capacity != 0 ? names->capacity * 2 : 16;
-        names->slots = tb_realloc_array(names->slots, names->capacity, sizeof(*names->slots));
+        names->slots = (char (*)[TB_SAVE_SLOT_CAPACITY])tb_realloc_array(
+            names->slots, names->capacity, sizeof(*names->slots));
     }
     memcpy(names->slots[names->count], slot, sizeof(slot));
     names->count++;
@@ -680,7 +682,7 @@ static size_t tb_save_collect(tb_save_store *store, tb_save_info **collected)
         tb_free(names.slots);
         return 0;
     }
-    tb_save_info *const infos = tb_calloc(names.count, sizeof(*infos));
+    tb_save_info *const infos = (tb_save_info *)tb_calloc(names.count, sizeof(*infos));
     for (size_t index = 0; index < names.count; index++)
     {
         tb_save_info info = {0};
@@ -795,7 +797,7 @@ tb_save_result tb_save_write(tb_save_store *store, const char *slot, const tb_sa
     const int64_t written = record->written_seconds != 0
                                 ? record->written_seconds
                                 : tb_platform_utc_nanoseconds() / TB_SAVE_NANOSECONDS_A_SECOND;
-    unsigned char *const bytes = tb_calloc(length, 1);
+    unsigned char *const bytes = (unsigned char *)tb_calloc(length, 1);
     unsigned char *at = bytes + TB_SAVE_HEADER_BYTES;
 
     memcpy(bytes, tb_save_magic, sizeof(tb_save_magic));

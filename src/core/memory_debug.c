@@ -96,8 +96,8 @@ typedef struct tb_memory_debug_state
 static tb_memory_debug_state tb_memory_debug = {0};
 
 /* The label of the calling thread. */
-static _Thread_local const char *tb_memory_debug_label = NULL;
-static _Thread_local tb_memory_debug_site tb_memory_debug_location = {0};
+static TB_THREAD_LOCAL const char *tb_memory_debug_label = NULL;
+static TB_THREAD_LOCAL tb_memory_debug_site tb_memory_debug_location = {0};
 
 /* ---------------------------------------------------------------------------
  * Faults.
@@ -115,7 +115,7 @@ static const char *tb_memory_debug_label_text(const char *label)
 /* The default report of a finding: a fatal condition like any other, so that
  * it is written with the call stack and goes to the handler of
  * badger/fatal.h. */
-static _Noreturn void tb_memory_debug_report_as_fatal(const tb_memory_debug_finding *finding)
+static TB_NORETURN void tb_memory_debug_report_as_fatal(const tb_memory_debug_finding *finding)
 {
     const tb_memory_debug_block *const block = &finding->block;
     const unsigned long long number = block->number;
@@ -163,7 +163,7 @@ static _Noreturn void tb_memory_debug_report_as_fatal(const tb_memory_debug_find
 }
 
 /* Reports a finding and ends the process. The caller does not hold the lock. */
-static _Noreturn void tb_memory_debug_fail(const tb_memory_debug_finding *finding)
+static TB_NORETURN void tb_memory_debug_fail(const tb_memory_debug_finding *finding)
 {
     if (tb_memory_debug.handler != NULL)
     {
@@ -303,7 +303,8 @@ static bool tb_memory_debug_make_room(void)
     }
     if (tb_size_multiply(count, sizeof(*buckets), &bytes))
     {
-        buckets = tb_memory_debug_underlying()->calloc_function(count, sizeof(*buckets));
+        buckets = (tb_memory_debug_record **)tb_memory_debug_underlying()->calloc_function(
+            count, sizeof(*buckets));
     }
     if (buckets == NULL)
     {
@@ -356,11 +357,11 @@ static tb_memory_debug_record *tb_memory_debug_allocate(size_t size, bool is_zer
     }
     if (is_zeroed)
     {
-        record = underlying->calloc_function(1, total);
+        record = (tb_memory_debug_record *)underlying->calloc_function(1, total);
     }
     else
     {
-        record = underlying->malloc_function(total);
+        record = (tb_memory_debug_record *)underlying->malloc_function(total);
     }
     if (record == NULL)
     {
@@ -470,7 +471,7 @@ static void *tb_memory_debug_resize(tb_memory_debug_record *record, size_t size)
     /* Out of the table first: its place there is its address, which the
      * underlying functions may be about to change. */
     tb_memory_debug_bucket_remove(record);
-    moved = tb_memory_debug_underlying()->realloc_function(record, total);
+    moved = (tb_memory_debug_record *)tb_memory_debug_underlying()->realloc_function(record, total);
     if (moved == NULL)
     {
         tb_memory_debug_bucket_add(record);
@@ -644,7 +645,7 @@ static void *tb_memory_debug_calloc(size_t count, size_t size)
 
 static void *tb_memory_debug_realloc(void *memory, size_t size)
 {
-    tb_memory_debug_finding finding = {0};
+    tb_memory_debug_finding finding = TB_ZERO;
     tb_memory_debug_record *record = NULL;
     bool is_sound = false;
     void *resized = NULL;
@@ -666,7 +667,7 @@ static void *tb_memory_debug_realloc(void *memory, size_t size)
 
 static void tb_memory_debug_free(void *memory)
 {
-    tb_memory_debug_finding finding = {0};
+    tb_memory_debug_finding finding = TB_ZERO;
     tb_memory_debug_record *record = NULL;
     bool is_sound = false;
 
@@ -793,7 +794,7 @@ void tb_memory_debug_get_statistics(tb_memory_debug_statistics *statistics)
 
 void tb_memory_debug_check(void)
 {
-    tb_memory_debug_finding finding = {0};
+    tb_memory_debug_finding finding = TB_ZERO;
     bool is_damaged = false;
 
     tb_mutex_lock(&tb_memory_debug.lock);

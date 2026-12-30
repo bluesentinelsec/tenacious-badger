@@ -48,14 +48,14 @@ static tb_stream_result tb_stream_from_fs(tb_fs_result result)
 static tb_stream_result tb_stream_file_read_at(void *state, uint64_t offset, void *bytes,
                                                size_t capacity, size_t *transferred)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     return tb_stream_from_fs(tb_file_read_at(&stream->file, offset, bytes, capacity, transferred));
 }
 
 static tb_stream_result tb_stream_file_read(void *state, void *bytes, size_t capacity,
                                             size_t *transferred)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     const tb_stream_result result =
         tb_stream_file_read_at(state, stream->position, bytes, capacity, transferred);
     stream->position += *transferred;
@@ -65,7 +65,7 @@ static tb_stream_result tb_stream_file_read(void *state, void *bytes, size_t cap
 static tb_stream_result tb_stream_file_write(void *state, const void *bytes, size_t length,
                                              size_t *transferred)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     const tb_fs_result result =
         tb_file_write_at(&stream->file, stream->position, bytes, length, transferred);
     stream->position += *transferred;
@@ -74,16 +74,16 @@ static tb_stream_result tb_stream_file_write(void *state, const void *bytes, siz
 
 static tb_stream_result tb_stream_file_size(void *state, uint64_t *size)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     return tb_stream_from_fs(tb_file_size(&stream->file, size));
 }
 
 static tb_stream_result tb_stream_file_seek(void *state, int64_t offset, tb_stream_origin origin,
                                             uint64_t *position)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     uint64_t size = {0};
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     /* Only a seek from the end needs the size, which costs a system call. */
     if (origin == TB_STREAM_FROM_END)
     {
@@ -100,13 +100,13 @@ static tb_stream_result tb_stream_file_seek(void *state, int64_t offset, tb_stre
 
 static tb_stream_result tb_stream_file_flush(void *state)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     return tb_stream_from_fs(tb_file_flush(&stream->file));
 }
 
 static tb_stream_result tb_stream_file_close(void *state)
 {
-    tb_stream_file *const stream = state;
+    tb_stream_file *const stream = (tb_stream_file *)state;
     const tb_allocator allocator = stream->allocator;
     const tb_fs_result result = tb_file_close(&stream->file);
     TB_ALLOCATOR_DELETE(&allocator, tb_stream_file, stream);
@@ -161,7 +161,7 @@ tb_fs_result tb_stream_open_file(tb_path_view path, unsigned flags, const tb_all
     tb_allocator resolved = {0};
     tb_stream_file *state = NULL;
     tb_file file = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(stream != NULL);
     TB_ASSERT_MSG(stream->functions == NULL, "the output stream is already open");
     result = tb_file_open(path, flags, &file);

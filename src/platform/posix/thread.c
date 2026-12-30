@@ -35,15 +35,15 @@
 
 TB_STATIC_ASSERT(sizeof(pthread_mutex_t) <= TB_POSIX_NATIVE_BYTES(TB_MUTEX_STORAGE_WORDS, 2),
                  "a tb_mutex has room for a pthread_mutex_t, its state, and its holder");
-TB_STATIC_ASSERT(_Alignof(pthread_mutex_t) <= _Alignof(uintptr_t),
+TB_STATIC_ASSERT(TB_ALIGN_OF(pthread_mutex_t) <= TB_ALIGN_OF(uintptr_t),
                  "a tb_mutex is aligned for a pthread_mutex_t");
 TB_STATIC_ASSERT(sizeof(pthread_cond_t) <= TB_POSIX_NATIVE_BYTES(TB_CONDITION_STORAGE_WORDS, 1),
                  "a tb_condition has room for a pthread_cond_t and its state");
-TB_STATIC_ASSERT(_Alignof(pthread_cond_t) <= _Alignof(uintptr_t),
+TB_STATIC_ASSERT(TB_ALIGN_OF(pthread_cond_t) <= TB_ALIGN_OF(uintptr_t),
                  "a tb_condition is aligned for a pthread_cond_t");
 TB_STATIC_ASSERT(sizeof(pthread_t) <= sizeof(uintptr_t), "a pthread_t fits in tb_thread");
 
-static _Noreturn void tb_posix_thread_fail(const char *diagnostic)
+static TB_NORETURN void tb_posix_thread_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }
@@ -226,7 +226,7 @@ static size_t tb_posix_stack_size(size_t requested)
 
 static void *tb_posix_thread_entry(void *parameter)
 {
-    const tb_thread *const thread = parameter;
+    const tb_thread *const thread = (const tb_thread *)parameter;
 
     if (thread->name[0] != '\0')
     {

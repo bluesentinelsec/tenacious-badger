@@ -146,11 +146,12 @@ tb_rhi_result tb_rhi_device_stage_resources_for_window(struct tb_window *window,
         return result;
     }
     tb_rhi_device *const device = work.destination;
-    work.resource_indices = tb_calloc(device->resources.capacity, sizeof(bool));
-    work.sampler_indices = tb_calloc(device->samplers.capacity, sizeof(bool));
+    work.resource_indices = (bool *)tb_calloc(device->resources.capacity, sizeof(bool));
+    work.sampler_indices = (bool *)tb_calloc(device->samplers.capacity, sizeof(bool));
     /* Preserve generations even for omitted slots. Reusing a hole on the
      * destination must never revive a handle from the snapshot. */
-    for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind <= TB_RHI_KIND_SAMPLER; kind++)
+    for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind <= TB_RHI_KIND_SAMPLER;
+         kind = (tb_rhi_kind)(kind + 1))
     {
         tb_rhi_table *const table = &device->tables[kind];
         for (uint32_t i = 0; i < source->tables[kind].used; i++)
@@ -177,7 +178,8 @@ tb_rhi_result tb_rhi_device_stage_resources_for_window(struct tb_window *window,
     }
     if (result == TB_RHI_OK)
     {
-        for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind <= TB_RHI_KIND_SAMPLER; kind++)
+        for (tb_rhi_kind kind = TB_RHI_KIND_BUFFER; kind <= TB_RHI_KIND_SAMPLER;
+             kind = (tb_rhi_kind)(kind + 1))
         {
             tb_rhi_table *const table = &device->tables[kind];
             for (uint32_t i = 0; i < table->used; i++)

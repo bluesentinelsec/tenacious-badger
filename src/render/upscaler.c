@@ -312,7 +312,7 @@ float tb_renderer_mip_bias(const tb_renderer *renderer)
  * camera's elsewhere. */
 static void tb_upscaler_motion_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_temporal_recording *const recording = pass->context;
+    const tb_temporal_recording *const recording = (const tb_temporal_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_upscaler_motion_indices indices = {
         .depth = tb_rhi_texture_index(renderer->device,
@@ -338,7 +338,7 @@ static uint32_t tb_upscaler_index(const tb_render_graph_pass_context *pass,
 
 static void tb_upscaler_guides_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_temporal_recording *const recording = pass->context;
+    const tb_temporal_recording *const recording = (const tb_temporal_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const tb_upscaler_guide_indices indices = {
         .base_color = tb_upscaler_index(pass, renderer, recording->base_color),
@@ -368,7 +368,7 @@ static tb_rhi_texture tb_upscaler_guide(const tb_render_graph_pass_context *pass
 
 static void tb_upscaler_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_temporal_recording *const recording = pass->context;
+    const tb_temporal_recording *const recording = (const tb_temporal_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_camera *const camera = &renderer->camera;
     tb_upscaler_error why = {0};
@@ -430,9 +430,8 @@ static void tb_upscaler_record_guides(tb_renderer *renderer, tb_temporal_recordi
     {
         recording->guides[guide] = tb_render_graph_create_texture(
             renderer->graph,
-            &(tb_rhi_texture_desc){.format = tb_upscaler_guide_formats[guide],
-                                   .width = renderer->render_width,
-                                   .height = renderer->render_height},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = tb_upscaler_guide_formats[guide],
+                         .width = renderer->render_width, .height = renderer->render_height),
             names[guide]);
         pass.colors[guide] =
             (tb_render_graph_color){.texture = recording->guides[guide], .load = TB_RHI_LOAD_ANY};
@@ -448,12 +447,11 @@ void tb_renderer_full_motion_record(tb_renderer *renderer, tb_temporal_recording
                                  .context = recording};
 
     recording->renderer = renderer;
-    recording->full_motion =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_UPSCALER_MOTION_FORMAT,
-                                                              .width = renderer->render_width,
-                                                              .height = renderer->render_height},
-                                       "motion of every pixel");
+    recording->full_motion = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_UPSCALER_MOTION_FORMAT,
+                     .width = renderer->render_width, .height = renderer->render_height),
+        "motion of every pixel");
     pass.accesses[0] =
         (tb_render_graph_access){.texture = recording->depth, .state = TB_RHI_STATE_SHADER_READ};
     pass.accesses[1] =
@@ -472,10 +470,9 @@ void tb_renderer_upscaler_record(tb_renderer *renderer, tb_temporal_recording *r
     tb_renderer_full_motion_record(renderer, recording);
     recording->output = tb_render_graph_create_texture(
         renderer->graph,
-        &(tb_rhi_texture_desc){.format = TB_UPSCALER_OUTPUT_FORMAT,
-                               .width = renderer->scene_rect.width,
-                               .height = renderer->scene_rect.height,
-                               .usage = TB_RHI_TEXTURE_RENDER_TARGET},
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_UPSCALER_OUTPUT_FORMAT,
+                     .width = renderer->scene_rect.width, .height = renderer->scene_rect.height,
+                     .usage = TB_RHI_TEXTURE_RENDER_TARGET),
         "upscaled scene");
     if (renderer->reconstructing && recording->lighting != UINT64_MAX)
     {

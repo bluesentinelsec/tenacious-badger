@@ -1860,6 +1860,10 @@ The public headers are C++ as well as C17 ([from C++](consuming.md#from-c)): a p
 includes them as they are, and so does a test. `badger/language.h` spells what the two languages
 write differently.
 
+The engine's sources are C++ too, to GCC, Clang and clang-cl, and CI holds them to it with a
+target, `tb_cpp`. The engine stays C17 and is built as C
+([C that is also C++](conventions.md#c-that-is-also-c)).
+
 `badger/gui.h` could not be included beside `badger/table.h` or `badger/progress.h`, which
 defined the same names. The GUI's have changed. What breaks, and what to write instead:
 

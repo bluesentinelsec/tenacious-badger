@@ -89,7 +89,7 @@ static tb_image_result tb_image_result_of_bitmap(tb_bitmap_result result)
 /* The largest texture a renderer's device makes, on a side. */
 static uint32_t tb_image_most_side(tb_renderer *renderer)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(tb_renderer_device(renderer), &info);
     return info.max_texture_size;
@@ -168,7 +168,7 @@ static tb_image_result tb_image_read_bitmap(tb_renderer *renderer, struct tb_vfs
     const uint32_t most = tb_image_most_side(renderer);
     const tb_allocator *const allocator = options != NULL ? options->allocator : NULL;
     tb_bitmap_decode_options decode = {.max_side = most, .name = path};
-    tb_bitmap_error why = {0};
+    tb_bitmap_error why = TB_ZERO;
     tb_stream stream = {0};
     const char *reason = "";
     char message[TB_IMAGE_ERROR_CAPACITY] = {0};
@@ -227,7 +227,7 @@ static tb_image_result tb_image_read_sheet_file(tb_sprite_sheet *sheet, const ch
     const char *reason = "";
     uint64_t size = 0;
     char message[TB_IMAGE_ERROR_CAPACITY] = {0};
-    tb_sprite_error why = {0};
+    tb_sprite_error why = TB_ZERO;
     tb_image_result result = TB_IMAGE_OK;
     char *text = NULL;
 
@@ -248,7 +248,7 @@ static tb_image_result tb_image_read_sheet_file(tb_sprite_sheet *sheet, const ch
         result = tb_image_fail(error, TB_IMAGE_TOO_LARGE, path, NULL);
         goto done;
     }
-    text = tb_allocator_alloc(allocator, (size_t)size, alignof(char));
+    text = (char *)tb_allocator_alloc(allocator, (size_t)size, alignof(char));
     if (tb_stream_read_exact(&stream, text, (size_t)size) != TB_STREAM_OK)
     {
         result = tb_image_fail(error, TB_IMAGE_INPUT_FAILED, path, NULL);
@@ -271,7 +271,7 @@ static tb_image_result tb_image_read_sheet(tb_sprite_sheet *sheet, struct tb_vfs
                                            const char *path, const tb_allocator *allocator,
                                            tb_image_error *error)
 {
-    tb_sprite_error why = {0};
+    tb_sprite_error why = TB_ZERO;
 
     if (vfs == NULL)
     {
@@ -338,6 +338,7 @@ tb_image_result tb_image_load_sheet(tb_renderer *renderer, struct tb_vfs *vfs, c
                                     struct tb_sprite_sheet **sheet, tb_image **image,
                                     tb_image_error *error)
 {
+    const char *image_name = NULL;
     const tb_allocator *const allocator = options != NULL ? options->allocator : NULL;
     char image_path[TB_IMAGE_ERROR_CAPACITY] = {0};
     tb_image_result result = TB_IMAGE_OK;
@@ -351,7 +352,7 @@ tb_image_result tb_image_load_sheet(tb_renderer *renderer, struct tb_vfs *vfs, c
     {
         goto failed;
     }
-    const char *const image_name = tb_sprite_sheet_image(made);
+    image_name = tb_sprite_sheet_image(made);
     if (image_name[0] == '\0')
     {
         result = tb_image_fail(error, TB_IMAGE_NO_IMAGE, path, NULL);

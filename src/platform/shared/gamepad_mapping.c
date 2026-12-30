@@ -389,9 +389,9 @@ static bool tb_mapping_parse_source(const char *text, size_t length, tb_gamepad_
  * over. */
 static void tb_mapping_parse_field(const char *field, size_t length, tb_gamepad_mapping *mapping)
 {
-    const char *const colon = memchr(field, ':', length);
+    const char *const colon = (const char *)memchr(field, ':', length);
     const tb_mapping_target *target = NULL;
-    tb_gamepad_binding binding = {0};
+    tb_gamepad_binding binding = TB_ZERO;
     const char *name = field;
     size_t name_length = 0;
     char half = '\0';
@@ -449,7 +449,7 @@ static bool tb_mapping_parse_head(const char *line, size_t length, tb_mapping_he
     {
         return false;
     }
-    guid_end = memchr(line, ',', length);
+    guid_end = (const char *)memchr(line, ',', length);
     if (guid_end == NULL || !tb_mapping_guid_parse(line, (size_t)(guid_end - line), &head->guid))
     {
         return false;
@@ -459,7 +459,7 @@ static bool tb_mapping_parse_head(const char *line, size_t length, tb_mapping_he
     head->crc = tb_guid_get(&head->guid, TB_GUID_CRC);
     tb_guid_set(&head->guid, TB_GUID_CRC, 0);
     head->name = guid_end + 1;
-    name_end = memchr(head->name, ',', (size_t)(end - head->name));
+    name_end = (const char *)memchr(head->name, ',', (size_t)(end - head->name));
     if (name_end == NULL)
     {
         return false;
@@ -526,7 +526,7 @@ bool tb_gamepad_mapping_parse(const char *line, size_t length, tb_gamepad_mappin
     end = head.fields + head.fields_length;
     while (field < end)
     {
-        const char *field_end = memchr(field, ',', (size_t)(end - field));
+        const char *field_end = (const char *)memchr(field, ',', (size_t)(end - field));
         const char *value = NULL;
         size_t value_length = 0;
         size_t field_length = 0;
@@ -744,7 +744,7 @@ struct tb_gamepad_mappings
 
 tb_gamepad_mappings *tb_gamepad_mappings_create(const char *platform)
 {
-    tb_gamepad_mappings *const mappings = tb_calloc(1, sizeof(*mappings));
+    tb_gamepad_mappings *const mappings = (tb_gamepad_mappings *)tb_calloc(1, sizeof(*mappings));
 
     TB_ASSERT(platform != NULL);
     mappings->platform = tb_str_dup(NULL, platform);
@@ -845,7 +845,7 @@ size_t tb_gamepad_mappings_add(tb_gamepad_mappings *mappings, const char *text, 
     }
     if (!borrowed)
     {
-        char *const copy = tb_malloc(length);
+        char *const copy = (char *)tb_malloc(length);
         memcpy(copy, text, length);
         (void)tb_array_push(mappings->texts, &copy);
         kept = copy;
@@ -854,7 +854,7 @@ size_t tb_gamepad_mappings_add(tb_gamepad_mappings *mappings, const char *text, 
     end = kept + length;
     while (line < end)
     {
-        const char *line_end = memchr(line, '\n', (size_t)(end - line));
+        const char *line_end = (const char *)memchr(line, '\n', (size_t)(end - line));
         if (line_end == NULL)
         {
             line_end = end;

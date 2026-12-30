@@ -59,7 +59,8 @@ uint32_t tb_motion_blur_tile(uint32_t height)
 
 static void tb_blur_pixels_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_motion_blur_recording *const recording = pass->context;
+    const tb_motion_blur_recording *const recording =
+        (const tb_motion_blur_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const float width = (float)renderer->render_width;
     const float height = (float)renderer->render_height;
@@ -78,7 +79,8 @@ static void tb_blur_pixels_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_blur_gather_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_motion_blur_recording *const recording = pass->context;
+    const tb_motion_blur_recording *const recording =
+        (const tb_motion_blur_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const float width = (float)renderer->render_width;
     const float height = (float)renderer->render_height;

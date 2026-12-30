@@ -122,7 +122,8 @@ static tb_regex_node *tb_regex_node_at(const tb_regex_parser *parser, uint32_t i
 static uint32_t tb_regex_new_node(tb_regex_parser *parser, tb_regex_node_kind kind, size_t offset,
                                   size_t length)
 {
-    tb_regex_node *const node = tb_regex_vector_push(parser->allocator, &parser->parsed->nodes);
+    tb_regex_node *const node =
+        (tb_regex_node *)tb_regex_vector_push(parser->allocator, &parser->parsed->nodes);
 
     node->kind = kind;
     node->maximum = 1;
@@ -135,7 +136,7 @@ static uint32_t tb_regex_new_node(tb_regex_parser *parser, tb_regex_node_kind ki
 
 static void tb_regex_push_index(tb_regex_parser *parser, uint32_t index)
 {
-    uint32_t *const slot = tb_regex_vector_push(parser->allocator, &parser->stack);
+    uint32_t *const slot = (uint32_t *)tb_regex_vector_push(parser->allocator, &parser->stack);
 
     *slot = index;
 }
@@ -151,7 +152,8 @@ static uint32_t tb_regex_new_parent(tb_regex_parser *parser, tb_regex_node_kind 
 
     for (size_t index = 0; index < count; index++)
     {
-        uint32_t *const child = tb_regex_vector_push(parser->allocator, &parser->parsed->children);
+        uint32_t *const child =
+            (uint32_t *)tb_regex_vector_push(parser->allocator, &parser->parsed->children);
 
         *child = ((const uint32_t *)parser->stack.data)[base + index];
     }
@@ -188,7 +190,8 @@ static tb_regex_result tb_regex_enter(tb_regex_parser *parser, size_t offset)
 
 static void tb_regex_add_range(tb_regex_parser *parser, uint32_t first, uint32_t last)
 {
-    tb_unicode_range *const range = tb_regex_vector_push(parser->allocator, &parser->scratch);
+    tb_unicode_range *const range =
+        (tb_unicode_range *)tb_regex_vector_push(parser->allocator, &parser->scratch);
 
     TB_ASSERT(first <= last);
     range->first = first;
@@ -197,8 +200,8 @@ static void tb_regex_add_range(tb_regex_parser *parser, uint32_t first, uint32_t
 
 static int tb_regex_compare_ranges(const void *left, const void *right, void *context)
 {
-    const tb_unicode_range *const a = left;
-    const tb_unicode_range *const b = right;
+    const tb_unicode_range *const a = (const tb_unicode_range *)left;
+    const tb_unicode_range *const b = (const tb_unicode_range *)right;
 
     (void)context;
     if (a->first != b->first)
@@ -336,14 +339,14 @@ static void tb_regex_add_named_property(tb_regex_parser *parser, const char *nam
 static uint32_t tb_regex_new_class(tb_regex_parser *parser, size_t base)
 {
     tb_regex_class_ranges *const class_ranges =
-        tb_regex_vector_push(parser->allocator, &parser->parsed->classes);
+        (tb_regex_class_ranges *)tb_regex_vector_push(parser->allocator, &parser->parsed->classes);
 
     class_ranges->first_range = (uint32_t)parser->parsed->ranges.length;
     class_ranges->range_count = (uint32_t)(parser->scratch.length - base);
     for (size_t index = base; index < parser->scratch.length; index++)
     {
         tb_unicode_range *const range =
-            tb_regex_vector_push(parser->allocator, &parser->parsed->ranges);
+            (tb_unicode_range *)tb_regex_vector_push(parser->allocator, &parser->parsed->ranges);
 
         *range = *tb_regex_scratch_at(parser, index);
     }
@@ -611,7 +614,7 @@ static tb_regex_result tb_regex_parse_property(tb_regex_parser *parser, size_t s
         parser->position++;
     }
     /* "Script=Greek", "sc=Greek", "gc=L", "General_Category=Letter". */
-    const char *const equals = memchr(name, '=', length);
+    const char *const equals = (const char *)memchr(name, '=', length);
     if (equals != NULL)
     {
         const size_t prefix = (size_t)(equals - name);
@@ -1133,7 +1136,7 @@ static tb_regex_result tb_regex_parse_name(tb_regex_parser *parser, size_t open,
                              close);
     }
     parser->position++;
-    const tb_regex_name_span *const names = parser->parsed->names.data;
+    const tb_regex_name_span *const names = (const tb_regex_name_span *)parser->parsed->names.data;
     for (size_t index = 0; index < parser->parsed->names.length; index++)
     {
         const bool same =

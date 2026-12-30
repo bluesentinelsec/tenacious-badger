@@ -115,7 +115,7 @@ static void close_display(egl_driver *e)
 }
 static void egl_close(void *state)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     if (e->context)
     {
         (void)e->DestroyContext(e->display, e->context);
@@ -131,7 +131,7 @@ static void egl_close(void *state)
 
 static bool egl_enter(void *state, tb_gl_current *saved)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     saved->api = e->QueryAPI();
     if (!e->BindAPI(EGL_OPENGL_API))
     {
@@ -150,7 +150,7 @@ static bool egl_enter(void *state, tb_gl_current *saved)
 }
 static bool egl_leave(void *state, const tb_gl_current *saved)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     const unsigned restored =
         e->MakeCurrent(saved->display ? saved->display : e->display, (void *)saved->draw,
                        (void *)saved->read, saved->context);
@@ -158,7 +158,7 @@ static bool egl_leave(void *state, const tb_gl_current *saved)
 }
 static void egl_detach(void *state)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     if (e->surface)
     {
         (void)e->DestroySurface(e->display, e->surface);
@@ -172,7 +172,7 @@ static void egl_detach(void *state)
 }
 static bool egl_attach(void *state, const tb_window_native *window, const tb_window_state *size)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     unsigned long xid = (unsigned long)window->x11_window;
     void *native = &xid;
     if (window->backend == TB_WINDOW_BACKEND_WAYLAND)
@@ -194,7 +194,7 @@ static bool egl_attach(void *state, const tb_window_native *window, const tb_win
 }
 static void egl_resize(void *state, const tb_window_state *size)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     if (e->wl_window)
     {
         e->wl_resize(e->wl_window, (int)size->pixel_width, (int)size->pixel_height, 0, 0);
@@ -202,12 +202,12 @@ static void egl_resize(void *state, const tb_window_state *size)
 }
 static bool egl_interval(void *state, bool enabled)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     return e->SwapInterval(e->display, enabled ? 1 : 0) != 0;
 }
 static bool egl_swap(void *state)
 {
-    egl_driver *const e = state;
+    egl_driver *const e = (egl_driver *)state;
     return e->SwapBuffers(e->display, e->surface) != 0;
 }
 static const linux_gl_ops egl_ops = {egl_close,  egl_enter,  egl_leave,    egl_attach,
@@ -231,7 +231,7 @@ static void *choose_config(egl_driver *e, const tb_window_native *native)
     {
         return NULL;
     }
-    void **const configs = tb_calloc((size_t)count, sizeof(*configs));
+    void **const configs = (void **)tb_calloc((size_t)count, sizeof(*configs));
     void *chosen = NULL;
     if (e->ChooseConfig(e->display, attributes, configs, count, &count) && count > 0)
     {
@@ -264,6 +264,10 @@ static void *choose_config(egl_driver *e, const tb_window_native *native)
  * Raspberry Pi's V3D, for one, stops at 3.1. */
 static void describe_offered(egl_driver *e, tb_gl_context *ctx)
 {
+    void *context = NULL;
+    void *display = NULL;
+    void *draw = NULL;
+    void *read = NULL;
     const int attributes[] = {EGL_NONE};
     void *const probe = e->CreateContext(e->display, e->config, NULL, attributes);
     const unsigned char *(*const string)(unsigned) =
@@ -272,10 +276,10 @@ static void describe_offered(egl_driver *e, tb_gl_context *ctx)
     {
         goto done;
     }
-    void *const context = e->GetCurrentContext();
-    void *const display = e->GetCurrentDisplay();
-    void *const draw = e->GetCurrentSurface(EGL_DRAW);
-    void *const read = e->GetCurrentSurface(EGL_READ);
+    context = e->GetCurrentContext();
+    display = e->GetCurrentDisplay();
+    draw = e->GetCurrentSurface(EGL_DRAW);
+    read = e->GetCurrentSurface(EGL_READ);
     if (e->MakeCurrent(e->display, NULL, NULL, probe))
     {
         const unsigned char *const version = string(GL_VERSION);
@@ -297,6 +301,9 @@ done:
 
 bool tb_linux_egl_open(tb_gl_context *ctx)
 {
+    const int minor_versions[] = {6, 1};
+    unsigned platform = 0;
+    unsigned previous = 0;
     egl_driver *const e = TB_NEW(egl_driver);
     if (!tb_linux_gl_library("libEGL.so.1", &e->lib))
     {
@@ -308,7 +315,7 @@ bool tb_linux_egl_open(tb_gl_context *ctx)
         goto failed;
     EGL_ENTRIES(LOAD)
 #undef LOAD
-    unsigned platform = EGL_PLATFORM_SURFACELESS_MESA;
+    platform = EGL_PLATFORM_SURFACELESS_MESA;
     if (ctx->native.backend == TB_WINDOW_BACKEND_WAYLAND)
     {
         platform = EGL_PLATFORM_WAYLAND;
@@ -339,12 +346,11 @@ bool tb_linux_egl_open(tb_gl_context *ctx)
     {
         goto failed;
     }
-    const unsigned previous = e->QueryAPI();
+    previous = e->QueryAPI();
     if (!e->BindAPI(EGL_OPENGL_API))
     {
         goto failed;
     }
-    const int minor_versions[] = {6, 1};
     for (size_t i = 0; i < sizeof(minor_versions) / sizeof(minor_versions[0]) && !e->context; i++)
     {
         const int attributes[] = {EGL_CONTEXT_MAJOR_VERSION,

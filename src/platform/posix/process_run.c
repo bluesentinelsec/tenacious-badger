@@ -49,7 +49,7 @@ size_t tb_process_current_directory(char *buffer, size_t capacity)
     TB_ASSERT(buffer != NULL || capacity == 0);
     for (;;)
     {
-        char *const grown = realloc(path, size);
+        char *const grown = (char *)realloc(path, size);
         if (grown == NULL)
         {
             /* coverage-off: allocation fails only when the system is out of memory */
@@ -143,7 +143,7 @@ static char *tb_posix_find_program(const char *name)
         {
             return NULL;
         }
-        char *const copy = malloc(name_length + 1u);
+        char *const copy = (char *)malloc(name_length + 1u);
         if (copy != NULL)
         {
             memcpy(copy, name, name_length + 1u);
@@ -162,7 +162,7 @@ static char *tb_posix_find_program(const char *name)
          * never searched. */
         if (length > 0 && entry[0] == '/')
         {
-            char *const candidate = malloc(length + name_length + 2u);
+            char *const candidate = (char *)malloc(length + name_length + 2u);
             if (candidate == NULL)
             {
                 /* coverage-off: allocation fails only when the system is out of memory */
@@ -246,7 +246,7 @@ static bool tb_posix_read_capture(tb_posix_capture *capture, bool *failed)
         {
             capacity *= 2u;
         }
-        char *const grown = realloc(capture->bytes, capacity);
+        char *const grown = (char *)realloc(capture->bytes, capacity);
         if (grown == NULL)
         {
             /* coverage-off: allocation fails only when the system is out of memory */
@@ -418,7 +418,7 @@ static char **tb_posix_vector(const char *first, const char *const *texts, size_
     {
         return NULL;
     }
-    vector = calloc(count + extra, sizeof(char *));
+    vector = (char **)calloc(count + extra, sizeof(char *));
     if (vector == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */
@@ -452,7 +452,7 @@ static bool tb_posix_take_captures(tb_posix_capture *captures, const tb_process_
         }
         if (capture->bytes == NULL)
         {
-            capture->bytes = malloc(1);
+            capture->bytes = (char *)malloc(1);
             if (capture->bytes == NULL)
             {
                 /* coverage-off: allocation fails only when the system is out of memory */
@@ -531,6 +531,7 @@ static tb_process_status tb_posix_spawn(const tb_process_command *command, const
 
 tb_process_status tb_process_run(const tb_process_command *command, tb_process_outcome *outcome)
 {
+    bool drained = false;
     tb_posix_capture captures[3] = {
         {-1, -1, NULL, 0, 0}, {-1, -1, NULL, 0, 0}, {-1, -1, NULL, 0, 0}};
     const tb_process_outcome empty = TB_PROCESS_OUTCOME_INIT;
@@ -566,7 +567,7 @@ tb_process_status tb_process_run(const tb_process_command *command, tb_process_o
     {
         goto cleanup;
     }
-    const bool drained = tb_posix_drain(captures, deadline, &failed);
+    drained = tb_posix_drain(captures, deadline, &failed);
     if (!drained)
     {
         (void)kill(child, SIGKILL);

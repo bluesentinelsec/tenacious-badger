@@ -234,7 +234,7 @@ static uint32_t tb_ca_output_channels(const tb_core_audio *audio, tb_ca_object o
     {
         return 0;
     }
-    tb_ca_buffer_list *const list = tb_calloc(1, capacity);
+    tb_ca_buffer_list *const list = (tb_ca_buffer_list *)tb_calloc(1, capacity);
     uint32_t size = capacity;
     if (audio->get(object, &address, 0, NULL, &size, list) == 0 && size >= header &&
         size <= capacity && list->count <= (size - header) / sizeof(list->buffers[0]))
@@ -264,7 +264,7 @@ static tb_ca_object *tb_ca_devices(const tb_core_audio *audio, size_t *count)
     {
         return NULL;
     }
-    tb_ca_object *const objects = tb_malloc(capacity);
+    tb_ca_object *const objects = (tb_ca_object *)tb_malloc(capacity);
     uint32_t size = capacity;
     if (audio->get(TB_CA_SYSTEM_OBJECT, &address, 0, NULL, &size, objects) != 0 ||
         size > capacity || size % sizeof(objects[0]) != 0)
@@ -308,7 +308,7 @@ static tb_ca_object tb_ca_find(const tb_core_audio *audio, const char *id)
 
 static void tb_ca_close(void *native)
 {
-    tb_core_audio *const audio = native;
+    tb_core_audio *const audio = (tb_core_audio *)native;
 
     tb_library_close(audio->foundation);
     tb_library_close(audio->toolbox);
@@ -327,7 +327,7 @@ static void tb_ca_info(void *native, tb_audio_system_info *info)
 
 static size_t tb_ca_list(void *native, tb_audio_device_info *devices, size_t capacity)
 {
-    const tb_core_audio *const audio = native;
+    const tb_core_audio *const audio = (const tb_core_audio *)native;
     size_t count = 0;
     tb_ca_object *const objects = tb_ca_devices(audio, &count);
     const tb_ca_object default_output = tb_ca_default_output(audio);
@@ -365,7 +365,7 @@ static size_t tb_ca_list(void *native, tb_audio_device_info *devices, size_t cap
 static tb_ca_status tb_ca_render(void *context, uint32_t *flags, const void *time, uint32_t bus,
                                  uint32_t frames, tb_ca_buffer_list *data)
 {
-    tb_ca_stream *const stream = context;
+    tb_ca_stream *const stream = (tb_ca_stream *)context;
     const uint32_t channels = stream->format.channels;
 
     (void)flags;
@@ -376,8 +376,8 @@ static tb_ca_status tb_ca_render(void *context, uint32_t *flags, const void *tim
         return 0;
     }
     const size_t room = data->buffers[0].size / (channels * sizeof(float));
-    tb_audio_device_render(stream->device, data->buffers[0].data, frames < room ? frames : room,
-                           channels);
+    tb_audio_device_render(stream->device, (float *)data->buffers[0].data,
+                           frames < room ? frames : room, channels);
     return 0;
 }
 
@@ -386,7 +386,7 @@ static tb_ca_status tb_ca_render(void *context, uint32_t *flags, const void *tim
 static tb_ca_status tb_ca_changed(tb_ca_object object, uint32_t count,
                                   const tb_ca_address *addresses, void *context)
 {
-    tb_ca_stream *const stream = context;
+    tb_ca_stream *const stream = (tb_ca_stream *)context;
 
     (void)object;
     (void)count;
@@ -434,6 +434,11 @@ static void tb_ca_dispose(tb_ca_stream *stream)
 static tb_audio_device_result tb_ca_start_unit(tb_ca_stream *stream, tb_ca_object object,
                                                tb_audio_device_error *error)
 {
+    uint32_t period = 0;
+    uint32_t delay = 0;
+    uint32_t stream_period = 0;
+    double rate = 0.0;
+    tb_audio_device_latency latency = TB_ZERO;
     const tb_core_audio *const audio = stream->audio;
     const tb_au_description description = {TB_AU_TYPE_OUTPUT, TB_AU_SUBTYPE_HAL_OUTPUT,
                                            TB_AU_MANUFACTURER_APPLE, 0, 0};
@@ -507,15 +512,14 @@ static tb_audio_device_result tb_ca_start_unit(tb_ca_stream *stream, tb_ca_objec
     }
     stream->playing = object;
     tb_ca_watch(stream, object, true);
-    const uint32_t period = tb_ca_get_u32(audio, object, tb_ca_global(TB_CA_BUFFER_FRAME_SIZE));
-    const uint32_t delay = tb_ca_get_u32(audio, object, tb_ca_output(TB_CA_LATENCY)) +
-                           tb_ca_get_u32(audio, object, tb_ca_output(TB_CA_SAFETY_OFFSET));
-    const double rate = device_rate > 0.0 ? device_rate : (double)stream->format.sample_rate;
+    period = tb_ca_get_u32(audio, object, tb_ca_global(TB_CA_BUFFER_FRAME_SIZE));
+    delay = tb_ca_get_u32(audio, object, tb_ca_output(TB_CA_LATENCY)) +
+            tb_ca_get_u32(audio, object, tb_ca_output(TB_CA_SAFETY_OFFSET));
+    rate = device_rate > 0.0 ? device_rate : (double)stream->format.sample_rate;
     /* The period is the device's frames; the buffer is counted at the stream's rate. */
-    const uint32_t stream_period =
-        (uint32_t)((double)period * (double)stream->format.sample_rate / rate + 0.5);
-    const tb_audio_device_latency latency = tb_audio_device_latency_of(
-        stream_period, stream_period, stream->format.sample_rate, (double)delay / rate);
+    stream_period = (uint32_t)((double)period * (double)stream->format.sample_rate / rate + 0.5);
+    latency = tb_audio_device_latency_of(stream_period, stream_period, stream->format.sample_rate,
+                                         (double)delay / rate);
     tb_audio_device_set_latency(stream->device, &latency);
     return TB_AUDIO_DEVICE_OK;
 
@@ -560,7 +564,7 @@ static void tb_ca_reroute(tb_ca_stream *stream, bool *lost)
 
 static void tb_ca_stream_main(void *argument)
 {
-    tb_ca_stream *const stream = argument;
+    tb_ca_stream *const stream = (tb_ca_stream *)argument;
     bool lost = false;
 
     while (tb_platform_atomic_u32_load(&stream->quit) == 0u)
@@ -582,8 +586,8 @@ static tb_audio_device_result tb_ca_open_stream(void *native, tb_audio_device_re
                                                 tb_audio_device *device, void **opened,
                                                 tb_audio_device_error *error)
 {
-    tb_core_audio *const audio = native;
-    tb_ca_stream *const stream = tb_calloc(1, sizeof(*stream));
+    tb_core_audio *const audio = (tb_core_audio *)native;
+    tb_ca_stream *const stream = (tb_ca_stream *)tb_calloc(1, sizeof(*stream));
     const tb_ca_address default_output = tb_ca_global(TB_CA_DEFAULT_OUTPUT);
     const tb_thread_options options = {.name = "audio device"};
     tb_ca_object object = 0;
@@ -629,8 +633,8 @@ static tb_audio_device_result tb_ca_open_stream(void *native, tb_audio_device_re
 
 static void tb_ca_close_stream(void *native, void *opened)
 {
-    tb_core_audio *const audio = native;
-    tb_ca_stream *const stream = opened;
+    tb_core_audio *const audio = (tb_core_audio *)native;
+    tb_ca_stream *const stream = (tb_ca_stream *)opened;
     const tb_ca_address default_output = tb_ca_global(TB_CA_DEFAULT_OUTPUT);
 
     (void)audio->remove_listener(TB_CA_SYSTEM_OBJECT, &default_output, tb_ca_changed, stream);
@@ -662,7 +666,7 @@ static tb_library_result tb_ca_load(const char *name, tb_library **library,
 tb_audio_device_result tb_native_audio_open(const tb_audio_system_ops **ops, void **native,
                                             tb_audio_device_error *error)
 {
-    tb_core_audio *const audio = tb_calloc(1, sizeof(*audio));
+    tb_core_audio *const audio = (tb_core_audio *)tb_calloc(1, sizeof(*audio));
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     const tb_library_binding core_audio[] = {
         {"AudioObjectGetPropertyDataSize", (tb_library_function *)&audio->get_size, true},

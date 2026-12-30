@@ -68,7 +68,7 @@ static void tb_doc_collect_token(struct mrb_parser_state *parser,
                                  const struct mrb_parser_token *reported, void *data)
 {
     (void)parser;
-    tb_array *tokens = data;
+    tb_array *tokens = (tb_array *)data;
     tb_doc_token token = {0};
     token.kind = reported->kind;
     token.begin = reported->begin;
@@ -104,7 +104,7 @@ static void tb_doc_sort_tokens(tb_array *tokens)
 
 static mrb_value tb_doc_run_parse_job(mrb_state *mrb, void *userdata)
 {
-    tb_doc_parse_job *job = userdata;
+    tb_doc_parse_job *job = (tb_doc_parse_job *)userdata;
     job->context = mrb_ccontext_new(mrb);
     mrb_ccontext_filename(mrb, job->context, job->name);
     job->context->capture_errors = TRUE;
@@ -604,7 +604,7 @@ static tb_doc_frame *tb_doc_top(const tb_doc_walker *walker)
 
 static void tb_doc_push(tb_doc_walker *walker, tb_doc_frame_kind kind, tb_doc_entry *entry)
 {
-    tb_doc_frame frame = {0};
+    tb_doc_frame frame = TB_ZERO;
     frame.kind = kind;
     frame.entry = entry;
     frame.access = TB_DOC_PUBLIC;
@@ -629,7 +629,7 @@ static void tb_doc_pop(tb_doc_walker *walker, size_t position)
     {
         return;
     }
-    tb_doc_frame frame = {0};
+    tb_doc_frame frame = TB_ZERO;
     tb_array_pop(walker->frames, &frame);
     if (frame.closes != NULL)
     {
@@ -732,7 +732,7 @@ static tb_doc_entry *tb_doc_declare_namespace(tb_doc_walker *walker, tb_doc_kind
     {
         text = tb_fmt_string(NULL, "%s %s", kind == TB_DOC_CLASS ? "class" : "module", path);
     }
-    tb_doc_declaration declaration = {0};
+    tb_doc_declaration declaration = TB_ZERO;
     declaration.kind = kind;
     declaration.name = name;
     declaration.parent = parent;
@@ -848,7 +848,7 @@ static void tb_doc_on_def(tb_doc_walker *walker, size_t position, bool declaring
         char *text = tb_fmt_string(NULL, "def %s%s%s%s", class_method ? "self" : "",
                                    class_method ? "." : "", method, parameters);
         char *doc = tb_doc_comment_above(walker, line);
-        tb_doc_declaration declaration = {0};
+        tb_doc_declaration declaration = TB_ZERO;
         declaration.kind = class_method ? TB_DOC_CLASS_METHOD : TB_DOC_INSTANCE_METHOD;
         declaration.name = method;
         declaration.parent = frame.entry;
@@ -893,7 +893,7 @@ static void tb_doc_on_constant(tb_doc_walker *walker, size_t position)
     char *text = tb_fmt_string(NULL, "%s = %s", name, value_text);
     uint32_t line = tb_doc_line_of(walker, tb_doc_token_at(walker, position)->begin);
     char *doc = tb_doc_comment_above(walker, line);
-    tb_doc_declaration declaration = {0};
+    tb_doc_declaration declaration = TB_ZERO;
     declaration.kind = TB_DOC_CONSTANT;
     declaration.name = name;
     declaration.parent = frame->entry;
@@ -1026,7 +1026,7 @@ static void tb_doc_declare_member(tb_doc_walker *walker, size_t position, tb_doc
                                   const char *name, const char *text, const char *type,
                                   const char *doc, uint32_t line)
 {
-    tb_doc_declaration declaration = {0};
+    tb_doc_declaration declaration = TB_ZERO;
     declaration.kind = kind;
     declaration.name = name;
     declaration.parent = tb_doc_top(walker)->entry;
@@ -1343,6 +1343,7 @@ static bool tb_doc_path_is_internal(const char *file)
 
 tb_doc_result tb_doc_extract(tb_doc_index *index, const char *file, const char *text, size_t length)
 {
+    size_t changes = 0;
     tb_doc_result result = TB_DOC_OK;
     tb_doc_walker walker = {0};
     tb_doc_parse_job job = {0};
@@ -1381,7 +1382,7 @@ tb_doc_result tb_doc_extract(tb_doc_index *index, const char *file, const char *
     walker.count = tb_array_length(job.tokens);
     tb_doc_find_comment_lines(&walker);
     tb_doc_walk_tokens(&walker);
-    size_t changes = tb_array_length(walker.changes);
+    changes = tb_array_length(walker.changes);
     for (size_t position = 0; position < changes; position++)
     {
         const tb_doc_access_change *change =

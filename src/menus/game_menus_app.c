@@ -12,7 +12,7 @@
  * tests have not; the cases make the menus of one where there is windowing */
 static void tb_menus_quit_app(void *context)
 {
-    tb_app_quit(context, 0);
+    tb_app_quit((tb_app *)context, 0);
 }
 /* coverage-on */
 

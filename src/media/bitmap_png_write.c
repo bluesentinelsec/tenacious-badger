@@ -286,7 +286,8 @@ static int png_level_of(const tb_bitmap_png_options *options)
 tb_bitmap_result tb_bitmap_write_png(const tb_bitmap *bitmap, const tb_bitmap_png_options *options,
                                      tb_stream *sink, tb_bitmap_error *error)
 {
-    tb_bitmap_error ignored = {0};
+    size_t row = 0;
+    tb_bitmap_error ignored = TB_ZERO;
     png_writer writer = {.bitmap = bitmap, .sink = sink, .error = error != NULL ? error : &ignored};
     uint8_t *rows = NULL;
     size_t rows_size = 0;
@@ -313,9 +314,9 @@ tb_bitmap_result tb_bitmap_write_png(const tb_bitmap *bitmap, const tb_bitmap_pn
     writer.samples = writer.color == PNG_RGBA ? 4u : writer.color == PNG_RGB ? 3u : 1u;
     writer.row_bytes = (size_t)bitmap->width * writer.samples;
     /* Two rows to filter from, five to filter into, and the IDAT buffer. */
-    const size_t row = writer.row_bytes + 1u;
+    row = writer.row_bytes + 1u;
     rows_size = row * (2u + PNG_FILTER_COUNT) + PNG_IDAT_CAPACITY;
-    rows = tb_calloc(rows_size, 1u);
+    rows = (uint8_t *)tb_calloc(rows_size, 1u);
     writer.above = rows;
     writer.current = rows + row;
     for (size_t filter = 0; filter < PNG_FILTER_COUNT; filter++)

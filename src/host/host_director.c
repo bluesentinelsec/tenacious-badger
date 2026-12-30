@@ -47,7 +47,7 @@ static void tb_host_director_fade_to(tb_host_director *director, double darkness
 
 tb_host_director *tb_host_director_create(const tb_host_director_options *options)
 {
-    tb_host_director *const director = tb_calloc(1, sizeof(*director));
+    tb_host_director *const director = (tb_host_director *)tb_calloc(1, sizeof(*director));
     const tb_fade clear = TB_FADE_CLEAR;
 
     director->options = *options;

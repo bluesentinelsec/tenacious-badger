@@ -38,7 +38,7 @@ const char *tb_dependencies_keep(tb_arena *arena, const char *text)
 {
     const char *const source = text != NULL ? text : "";
     const size_t length = tb_str_length(source);
-    char *const copy = tb_arena_alloc(arena, length + 1u, 1);
+    char *const copy = (char *)tb_arena_alloc(arena, length + 1u, 1);
 
     memcpy(copy, source, length + 1u);
     return copy;
@@ -72,7 +72,7 @@ bool tb_dependencies_parent(const char *path, char *buffer, size_t capacity)
 
 bool tb_dependencies_exists(const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     return tb_fs_query(tb_path_from_string(path), &info) == TB_FS_OK;
 }
 
@@ -81,7 +81,7 @@ void tb_dependencies_remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = tb_path_from_string(path);
 
     if (tb_fs_query(view, &info) != TB_FS_OK)

@@ -68,11 +68,11 @@ tb_skinned_mesh *tb_skinned_mesh_create(tb_renderer *renderer, const tb_skinned_
                   "a skinned mesh of from 1 to TB_SKINNED_MESH_MAX_VERTICES vertices");
     TB_ASSERT_MSG(index_count > 0 && index_count % 3 == 0 && index_count <= UINT32_MAX,
                   "a mesh of whole triangles");
-    tb_skinned_mesh *const mesh = tb_calloc(1, sizeof(*mesh));
+    tb_skinned_mesh *const mesh = (tb_skinned_mesh *)tb_calloc(1, sizeof(*mesh));
     mesh->vertex_count = (uint32_t)vertex_count;
-    tb_renderer_mesh_init(renderer, &mesh->mesh, vertices, vertex_count * sizeof(*vertices),
-                          &(tb_mesh_level){.indices = indices, .index_count = index_count}, 1,
-                          true);
+    tb_renderer_mesh_init(
+        renderer, &mesh->mesh, vertices, vertex_count * sizeof(*vertices),
+        TB_TEMPORARY(tb_mesh_level, .indices = indices, .index_count = index_count), 1, true);
     mesh->source_index = tb_rhi_buffer_index(renderer->device, mesh->mesh.vertices);
     return mesh;
 }
@@ -97,8 +97,8 @@ static void tb_renderer_add_skin(tb_renderer *renderer, const tb_renderer_skin *
     if (renderer->skin_count == renderer->skin_capacity)
     {
         renderer->skin_capacity = renderer->skin_capacity == 0 ? 64 : renderer->skin_capacity * 2;
-        renderer->skins =
-            tb_realloc_array(renderer->skins, renderer->skin_capacity, sizeof(*renderer->skins));
+        renderer->skins = (tb_renderer_skin *)tb_realloc_array(
+            renderer->skins, renderer->skin_capacity, sizeof(*renderer->skins));
     }
     renderer->skins[renderer->skin_count] = *skin;
     renderer->skin_count++;
@@ -144,12 +144,12 @@ static uint64_t tb_renderer_skin_on_cpu(tb_renderer *renderer, const tb_skinned_
     {
         size_t capacity = renderer->cpu_skinned_capacity[written] * 2u;
         capacity = capacity > needed ? capacity : needed;
-        renderer->cpu_skinned[written] = tb_realloc_array(renderer->cpu_skinned[written], capacity,
-                                                          sizeof(*renderer->cpu_skinned[written]));
+        renderer->cpu_skinned[written] = (tb_mesh_vertex *)tb_realloc_array(
+            renderer->cpu_skinned[written], capacity, sizeof(*renderer->cpu_skinned[written]));
         renderer->cpu_skinned_capacity[written] = capacity;
     }
-    tb_skin_vertices(mesh->mesh.cpu_vertices, mesh->vertex_count, draw->joints, draw->joint_count,
-                     &renderer->cpu_skinned[written][first]);
+    tb_skin_vertices((const tb_skinned_vertex *)mesh->mesh.cpu_vertices, mesh->vertex_count,
+                     draw->joints, draw->joint_count, &renderer->cpu_skinned[written][first]);
     renderer->cpu_skinned_count[written] = needed;
     return (uint64_t)first * sizeof(tb_mesh_vertex);
 }
@@ -262,7 +262,7 @@ void tb_renderer_draw_skinned(tb_renderer *renderer, const tb_skinned_draw *draw
 
 static void tb_renderer_record_skinning(const tb_render_graph_pass_context *pass)
 {
-    const tb_skinning_recording *const recording = pass->context;
+    const tb_skinning_recording *const recording = (const tb_skinning_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_rhi_buffer vertices = tb_render_graph_rhi_buffer(pass->graph, recording->vertices);
     const uint32_t dest = tb_rhi_buffer_storage_index(renderer->device, vertices);
@@ -301,11 +301,10 @@ static tb_rhi_buffer tb_skinning_make_buffer(tb_renderer *renderer, uint64_t siz
     tb_rhi_buffer_destroy(renderer->device, renderer->skinned_vertices[written]);
     renderer->skinned_vertices[written] = (tb_rhi_buffer){0};
     if (tb_rhi_buffer_create(renderer->device,
-                             &(tb_rhi_buffer_desc){.size = size,
-                                                   .usage = TB_RHI_BUFFER_STORAGE |
-                                                            TB_RHI_BUFFER_VERTEX |
-                                                            TB_RHI_BUFFER_SHADER_READ,
-                                                   .name = "skinned vertices"},
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
+                                          .usage = TB_RHI_BUFFER_STORAGE | TB_RHI_BUFFER_VERTEX |
+                                                   TB_RHI_BUFFER_SHADER_READ,
+                                          .name = "skinned vertices"),
                              &renderer->skinned_vertices[written], &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for skinned vertices: %s", error.message);
@@ -374,7 +373,7 @@ void tb_renderer_skinning_record(tb_renderer *renderer, tb_skinning_recording *r
 /* Say where the renderer skins, and why. */
 static void tb_renderer_skinning_log(const tb_renderer *renderer)
 {
-    tb_skinning_info info = {0};
+    tb_skinning_info info = TB_ZERO;
 
     if (renderer->log == NULL)
     {
@@ -411,7 +410,7 @@ static void tb_renderer_skinning_pipeline(tb_renderer *renderer)
     {
         result = tb_rhi_compute_pipeline_create(
             renderer->device,
-            &(tb_rhi_compute_pipeline_desc){.compute = shader, .name = "skinning"},
+            TB_TEMPORARY(tb_rhi_compute_pipeline_desc, .compute = shader, .name = "skinning"),
             &renderer->skin_pipeline, &error);
     }
     tb_rhi_shader_destroy(renderer->device, shader);

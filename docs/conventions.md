@@ -61,6 +61,30 @@ as when a file is too large to read.
 A function with exactly one way to fail may return `bool`, or a pointer that
 is `NULL`, and need no enumeration: `tb_utf8_validate`, `tb_atom_find`.
 
+## C that is also C++
+
+The engine is C17 and is built as C. Its sources keep to what C++20 takes as well, so that a
+program in C++ may read one in, or build the engine with its own compiler. `tb_cpp` checks it
+([development](development.md#the-sources-as-c)). What C allows and C++ does not is written
+another way, most of it with `badger/language.h`:
+
+| In C alone | In both |
+| --- | --- |
+| `item *made = tb_calloc(...)`, from a `void *` | `item *made = (item *)tb_calloc(...)`, or `TB_NEW(item)` |
+| `&(tb_label_desc){.text = "Name"}`, as an argument | `TB_TEMPORARY(tb_label_desc, .text = "Name")` |
+| `{0}`, where the first member is an enumeration, or for a `va_list` | `TB_ZERO` |
+| Members named in any order; `.data.draw = x` | Members in the order they are declared; `.data = {.draw = x}` |
+| A table that skips an index, or goes back | Every index in order from 0; a `switch` where most have nothing to say |
+| A `goto` past a declaration with a value | The declaration above the first `goto` |
+| `kind++` of an enumeration | `kind = (tb_rhi_kind)(kind + 1)` |
+| `_Alignas`, `_Alignof`, `_Noreturn`, `_Thread_local` | `TB_ALIGN_AS`, `TB_ALIGN_OF`, `TB_NORETURN`, `TB_THREAD_LOCAL` |
+| An `enum` or `struct` defined within a structure and used outside of it | Defined before it |
+
+A value made in place, `(tb_vec2){x, y}`, and a table's entries by index, `[TB_KEY_A] = 1`, are
+written as C writes them. They are extensions that GCC, Clang and clang-cl take in C++; MSVC's
+C++ does not, so on Windows it is clang-cl that reads the sources as C++. A public header uses
+neither, and MSVC's C++ reads it.
+
 ## Headers and prefixes
 
 - **One public header for a module**, named for the module:
@@ -72,6 +96,7 @@ is `NULL`, and need no enumeration: `tb_utf8_validate`, `tb_atom_find`.
   C's name in both languages, and `badger/language.h` spells what differs: `TB_LITERAL(type)`
   for a value made in place, `TB_ALIGN_OF(type)`, `TB_NORETURN`. No member is named as a C++
   keyword is, and a starting value names members in the order they are declared.
+- **A source is C++ too** ([C that is also C++](#c-that-is-also-c)).
 - **A platform interface has a header of its own**, because every function in
   it is implemented once for each operating system and the build checks that
   list: `platform.h`, `thread.h`, `system.h`, `virtual_memory.h`, `file.h`.

@@ -116,7 +116,7 @@ static tb_font *tb_ui_open_spec(const tb_font_catalog *catalog, tb_font_spec spe
 
 bool tb_ui_fonts_open(const tb_font_catalog *catalog, const tb_font_spec *specs, tb_ui_fonts *fonts)
 {
-    tb_font_spec roles[TB_UI_FONT_COUNT] = {0};
+    tb_font_spec roles[TB_UI_FONT_COUNT] = TB_ZERO;
     const tb_font_spec *chosen = specs;
 
     TB_ASSERT(catalog != NULL);
@@ -433,7 +433,7 @@ static void tb_ui_reindex(tb_ui *ui)
     if (wanted != ui->slot_count)
     {
         tb_blocks_free(&ui->blocks, ui->slots);
-        ui->slots = tb_blocks_calloc(&ui->blocks, wanted, sizeof(*ui->slots));
+        ui->slots = (uint32_t *)tb_blocks_calloc(&ui->blocks, wanted, sizeof(*ui->slots));
         ui->slot_count = wanted;
     }
     memset(ui->slots, 0, ui->slot_count * sizeof(*ui->slots));
@@ -464,8 +464,8 @@ size_t tb_ui_state_index(tb_ui *ui, tb_ui_id id, bool *created)
         if (ui->state_count == ui->state_capacity)
         {
             ui->state_capacity = ui->state_capacity == 0 ? 64 : ui->state_capacity * 2;
-            ui->states = tb_blocks_realloc_array(&ui->blocks, ui->states, ui->state_capacity,
-                                                 sizeof(*ui->states));
+            ui->states = (tb_ui_state *)tb_blocks_realloc_array(
+                &ui->blocks, ui->states, ui->state_capacity, sizeof(*ui->states));
         }
         ui->states[index] = (tb_ui_state){.id = id};
         ui->state_count++;
@@ -814,8 +814,8 @@ static void tb_ui_add_focusable(tb_ui *ui, tb_ui_id id, tb_ui_id root)
     if (ui->focusable_count == ui->focusable_capacity)
     {
         ui->focusable_capacity = ui->focusable_capacity == 0 ? 64 : ui->focusable_capacity * 2;
-        ui->focusables = tb_blocks_realloc_array(&ui->blocks, ui->focusables,
-                                                 ui->focusable_capacity, sizeof(*ui->focusables));
+        ui->focusables = (tb_ui_focusable *)tb_blocks_realloc_array(
+            &ui->blocks, ui->focusables, ui->focusable_capacity, sizeof(*ui->focusables));
     }
     ui->focusables[ui->focusable_count] = (tb_ui_focusable){.id = id, .root = root};
     ui->focusable_count++;

@@ -62,7 +62,7 @@ struct tb_host_context
 
 tb_host_context *tb_host_context_create(const tb_host_context_desc *desc)
 {
-    tb_host_context *const context = tb_calloc(1, sizeof(*context));
+    tb_host_context *const context = (tb_host_context *)tb_calloc(1, sizeof(*context));
 
     TB_ASSERT(desc->name != NULL && desc->engine != NULL);
     context->desc = *desc;
@@ -193,8 +193,8 @@ void tb_host_context_release_clip(tb_host_context *context, tb_mixer_clip *clip)
     {
         context->released_capacity =
             context->released_capacity == 0 ? 16 : context->released_capacity * 2;
-        context->released = tb_realloc_array(context->released, context->released_capacity,
-                                             sizeof(*context->released));
+        context->released = (tb_mixer_clip **)tb_realloc_array(
+            context->released, context->released_capacity, sizeof(*context->released));
     }
     context->released[context->released_count] = clip;
     context->released_count++;
@@ -334,9 +334,9 @@ static void tb_host_context_open_audio(tb_host_context *context, const tb_audio_
     (void)tb_setting_text(context->desc.engine->audio.output_device, device_id, sizeof(device_id));
     const tb_audio_device_desc desc = {.device_id = device_id,
                                        .format = *format,
+                                       .stream_name = context->desc.name,
                                        .render = tb_mixer_render,
-                                       .context = context->mixer,
-                                       .stream_name = context->desc.name};
+                                       .context = context->mixer};
     if (tb_audio_system_open(&context->audio, &error) != TB_AUDIO_DEVICE_OK ||
         tb_audio_device_open(context->audio, &desc, &context->device, &error) != TB_AUDIO_DEVICE_OK)
     {
@@ -407,8 +407,9 @@ tb_gui *tb_host_context_create_gui(tb_host_context *context)
     }
     context->gui_count++;
     tb_ui_theme_set_fonts(&palette, &context->gui_fonts);
-    tb_gui *const gui = tb_gui_create(&(tb_gui_options){
-        .theme = &palette, .catalog = catalog, .scale = context->desc.launch.ui_scale});
+    tb_gui *const gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = catalog,
+                                   .scale = context->desc.launch.ui_scale));
     tb_gui_set_settings(gui, context->desc.settings);
     if (context->desc.system != NULL)
     {

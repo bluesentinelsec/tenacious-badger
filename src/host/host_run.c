@@ -23,8 +23,8 @@ int tb_host_command_run(const tb_command_call *call)
     bool release = false;
     const tb_cli_option options[] = {
         {.long_name = "release",
-         .flag = &release,
-         .help = "Build a project in C optimized, as it ships, in place of one to debug."},
+         .help = "Build a project in C optimized, as it ships, in place of one to debug.",
+         .flag = &release},
         tb_command_args_option(&arguments, &argument_count),
     };
     const tb_cli_command command = {

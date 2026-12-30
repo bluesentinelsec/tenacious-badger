@@ -179,7 +179,7 @@ static tb_style_image tb_game_image(tb_theme *theme, tb_renderer *renderer, tb_g
     const uint32_t side = retro ? TB_GAME_RETRO_SIDE : TB_GAME_SIDE;
     const uint32_t inset = retro ? TB_GAME_RETRO_INSET : TB_GAME_INSET;
     const size_t size = (size_t)side * side * TB_GAME_CHANNELS;
-    uint8_t *const pixels = tb_blocks_calloc(&theme->blocks, size, 1);
+    uint8_t *const pixels = (uint8_t *)tb_blocks_calloc(&theme->blocks, size, 1);
     const tb_image_desc desc = {.width = side,
                                 .height = side,
                                 .filter = retro ? TB_IMAGE_NEAREST : TB_IMAGE_LINEAR,

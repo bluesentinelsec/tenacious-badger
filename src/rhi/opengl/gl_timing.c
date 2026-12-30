@@ -27,7 +27,7 @@ void tb_gl_stamp(gl_device *d, gl_buffer *buffer, uint64_t offset, uint64_t subm
     if (d->stamp_count == d->stamp_capacity)
     {
         d->stamp_capacity = d->stamp_capacity == 0 ? 64 : d->stamp_capacity * 2;
-        d->stamps = tb_realloc_array(d->stamps, d->stamp_capacity, sizeof(*d->stamps));
+        d->stamps = (gl_stamp *)tb_realloc_array(d->stamps, d->stamp_capacity, sizeof(*d->stamps));
     }
     d->stamps[d->stamp_count] = stamp;
     d->stamp_count++;
@@ -56,8 +56,8 @@ void tb_gl_resolve_stamps(gl_device *d, const gl_buffer *buffer, bool read)
         if (d->idle_query_count == d->idle_query_capacity)
         {
             d->idle_query_capacity = d->idle_query_capacity == 0 ? 64 : d->idle_query_capacity * 2;
-            d->idle_queries =
-                tb_realloc_array(d->idle_queries, d->idle_query_capacity, sizeof(*d->idle_queries));
+            d->idle_queries = (GLuint *)tb_realloc_array(d->idle_queries, d->idle_query_capacity,
+                                                         sizeof(*d->idle_queries));
         }
         d->idle_queries[d->idle_query_count] = stamp.query;
         d->idle_query_count++;

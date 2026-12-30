@@ -138,14 +138,14 @@ static tb_zip_written *tb_zip_remember(tb_zip_writer *writer, const tb_zip_entry
     {
         const size_t capacity = writer->capacity == 0 ? 64u : writer->capacity * 2;
         TB_ASSERT(writer->capacity <= SIZE_MAX / 2 / sizeof(tb_zip_written));
-        writer->entries = tb_allocator_realloc(
+        writer->entries = (tb_zip_written *)tb_allocator_realloc(
             &writer->allocator, writer->entries, writer->capacity * sizeof(tb_zip_written),
-            capacity * sizeof(tb_zip_written), _Alignof(tb_zip_written));
+            capacity * sizeof(tb_zip_written), TB_ALIGN_OF(tb_zip_written));
         writer->capacity = capacity;
     }
     written = &writer->entries[writer->count];
     *written = (tb_zip_written){0};
-    written->name = tb_allocator_alloc(&writer->allocator, entry->name_length + 1, 1);
+    written->name = (char *)tb_allocator_alloc(&writer->allocator, entry->name_length + 1, 1);
     memcpy(written->name, entry->name, entry->name_length);
     written->name[entry->name_length] = '\0';
     written->name_length = entry->name_length;
@@ -329,7 +329,7 @@ tb_zip_result tb_zip_write_data(tb_zip_writer *writer, const void *bytes, size_t
     written->crc32 = tb_crc32_update(written->crc32, bytes, length);
     if (written->method == TB_ZIP_DEFLATED)
     {
-        result = tb_zip_deflate(writer, written, bytes, length, false);
+        result = tb_zip_deflate(writer, written, (const unsigned char *)bytes, length, false);
     }
     else
     {
@@ -526,6 +526,6 @@ void tb_zip_writer_destroy(tb_zip_writer *writer)
                           writer->entries[index].name_length + 1, 1);
     }
     tb_allocator_free(&allocator, writer->entries, writer->capacity * sizeof(tb_zip_written),
-                      _Alignof(tb_zip_written));
+                      TB_ALIGN_OF(tb_zip_written));
     TB_ALLOCATOR_DELETE(&allocator, tb_zip_writer, writer);
 }

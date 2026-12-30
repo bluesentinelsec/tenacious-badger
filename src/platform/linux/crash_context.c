@@ -8,7 +8,7 @@
 
 void *tb_posix_crash_instruction(const void *context)
 {
-    const ucontext_t *const raised = context;
+    const ucontext_t *const raised = (const ucontext_t *)context;
 
 #if defined(__x86_64__)
     return (void *)(uintptr_t)raised->uc_mcontext.gregs[REG_RIP];

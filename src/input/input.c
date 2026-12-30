@@ -244,8 +244,9 @@ static void tb_input_set_device(tb_input *input, tb_input_device device, size_t 
             return;
         }
     }
-    input->devices = tb_input_grow(&input->blocks, input->devices, &input->device_capacity,
-                                   input->device_count, sizeof(*input->devices));
+    input->devices = (tb_input_device_entry *)tb_input_grow(
+        &input->blocks, input->devices, &input->device_capacity, input->device_count,
+        sizeof(*input->devices));
     input->devices[input->device_count] = (tb_input_device_entry){device, player};
     input->device_count++;
 }
@@ -259,7 +260,7 @@ tb_input *tb_input_create(const tb_input_options *options)
 {
     const tb_input_settings defaults = TB_INPUT_SETTINGS_DEFAULT;
     const tb_blocks blocks = tb_blocks_make(options != NULL ? options->allocator : NULL);
-    tb_input *const input = tb_blocks_calloc(&blocks, 1, sizeof(*input));
+    tb_input *const input = (tb_input *)tb_blocks_calloc(&blocks, 1, sizeof(*input));
     const size_t players = options != NULL && options->player_count > 0 ? options->player_count : 1;
 
     TB_ASSERT_MSG(players <= TB_INPUT_MAX_PLAYERS, "at most TB_INPUT_MAX_PLAYERS players");
@@ -526,21 +527,23 @@ tb_input_action tb_input_create_action(tb_input *input, const tb_input_action_de
     def.accumulation = desc->accumulation;
     tb_input_rules_copy(&input->blocks, &def.rules, desc->modifiers, desc->modifier_count,
                         desc->triggers, desc->trigger_count);
-    input->actions = tb_input_grow(&input->blocks, input->actions, &input->action_capacity,
-                                   input->action_count, sizeof(*input->actions));
+    input->actions = (tb_input_action_def *)tb_input_grow(
+        &input->blocks, input->actions, &input->action_capacity, input->action_count,
+        sizeof(*input->actions));
     input->actions[input->action_count] = def;
     input->action_count++;
     const size_t states = tb_input_rules_state_count(&def.rules);
     for (size_t index = 0; index < input->player_count; index++)
     {
         tb_input_player *const player = &input->players[index];
-        player->actions = tb_blocks_realloc_array(&input->blocks, player->actions,
-                                                  input->action_count, sizeof(*player->actions));
+        player->actions = (tb_input_action_runtime *)tb_blocks_realloc_array(
+            &input->blocks, player->actions, input->action_count, sizeof(*player->actions));
         player->actions[input->action_count - 1] = (tb_input_action_runtime){
             .status = {.last_triggered_at = -1.0},
-            .states = states > 0
-                          ? tb_blocks_calloc(&input->blocks, states, sizeof(tb_input_rule_state))
-                          : NULL};
+            .states =
+                (tb_input_rule_state *)(states > 0 ? tb_blocks_calloc(&input->blocks, states,
+                                                                      sizeof(tb_input_rule_state))
+                                                   : NULL)};
     }
     return (tb_input_action){(uint32_t)input->action_count};
 }
@@ -590,8 +593,9 @@ tb_input_context tb_input_create_context(tb_input *input, const char *name)
     TB_ASSERT(name != NULL);
     TB_ASSERT_MSG(tb_input_name_valid(name), "a context's name: lowercase letters, digits, \"_\"");
     TB_ASSERT_MSG(tb_input_find_context(input, name).id == 0, "a name no context has");
-    input->contexts = tb_input_grow(&input->blocks, input->contexts, &input->context_capacity,
-                                    input->context_count, sizeof(*input->contexts));
+    input->contexts = (tb_input_context_def *)tb_input_grow(
+        &input->blocks, input->contexts, &input->context_capacity, input->context_count,
+        sizeof(*input->contexts));
     input->contexts[input->context_count] =
         (tb_input_context_def){.name = tb_blocks_copy_string(&input->blocks, name)};
     input->context_count++;
@@ -678,8 +682,9 @@ void tb_input_context_map(tb_input *input, tb_input_context context,
     mapping.pass_through = desc->pass_through;
     tb_input_rules_copy(&input->blocks, &mapping.rules, desc->modifiers, desc->modifier_count,
                         desc->triggers, desc->trigger_count);
-    def->mappings = tb_input_grow(&input->blocks, def->mappings, &def->mapping_capacity,
-                                  def->mapping_count, sizeof(*def->mappings));
+    def->mappings =
+        (tb_input_mapping_def *)tb_input_grow(&input->blocks, def->mappings, &def->mapping_capacity,
+                                              def->mapping_count, sizeof(*def->mappings));
     def->mappings[def->mapping_count] = mapping;
     def->mapping_count++;
     tb_input_context_changed(input, context);
@@ -739,9 +744,9 @@ void tb_input_context_set_action_rules(tb_input *input, tb_input_context context
     }
     else
     {
-        def->action_rules =
-            tb_input_grow(&input->blocks, def->action_rules, &def->action_rules_capacity,
-                          def->action_rules_count, sizeof(*def->action_rules));
+        def->action_rules = (tb_input_action_rules_def *)tb_input_grow(
+            &input->blocks, def->action_rules, &def->action_rules_capacity, def->action_rules_count,
+            sizeof(*def->action_rules));
         def->action_rules[def->action_rules_count] =
             (tb_input_action_rules_def){.action = desc->action, .rules = rules};
         def->action_rules_count++;
@@ -777,14 +782,14 @@ static void tb_input_entry_build(const tb_input_player *player, tb_input_entry *
     {
         return;
     }
-    entry->keys =
-        tb_blocks_calloc(&player->input->blocks, def->mapping_count, sizeof(*entry->keys));
-    entry->offsets =
-        tb_blocks_calloc(&player->input->blocks, def->mapping_count, sizeof(*entry->offsets));
-    entry->blocked =
-        tb_blocks_calloc(&player->input->blocks, def->mapping_count, sizeof(*entry->blocked));
-    entry->active =
-        tb_blocks_calloc(&player->input->blocks, def->mapping_count, sizeof(*entry->active));
+    entry->keys = (tb_input_key *)tb_blocks_calloc(&player->input->blocks, def->mapping_count,
+                                                   sizeof(*entry->keys));
+    entry->offsets = (size_t *)tb_blocks_calloc(&player->input->blocks, def->mapping_count,
+                                                sizeof(*entry->offsets));
+    entry->blocked = (bool *)tb_blocks_calloc(&player->input->blocks, def->mapping_count,
+                                              sizeof(*entry->blocked));
+    entry->active = (bool *)tb_blocks_calloc(&player->input->blocks, def->mapping_count,
+                                             sizeof(*entry->active));
     for (size_t index = 0; index < def->mapping_count; index++)
     {
         const tb_input_mapping_def *const mapping = &def->mappings[index];
@@ -795,9 +800,10 @@ static void tb_input_entry_build(const tb_input_player *player, tb_input_entry *
         states += tb_input_rules_state_count(&mapping->rules);
         states += extra != NULL ? tb_input_rules_state_count(extra) : 0;
     }
-    entry->states = states > 0
-                        ? tb_blocks_calloc(&player->input->blocks, states, sizeof(*entry->states))
-                        : NULL;
+    entry->states =
+        (tb_input_rule_state *)(states > 0 ? tb_blocks_calloc(&player->input->blocks, states,
+                                                              sizeof(*entry->states))
+                                           : NULL);
 }
 
 /* Whether `left` sees keys before `right`. */
@@ -848,9 +854,9 @@ void tb_input_add_context(tb_input_player *player, tb_input_context context, int
     size_t index = tb_input_entry_index(player, context);
     if (index == player->entry_count)
     {
-        player->entries =
-            tb_input_grow(&player->input->blocks, player->entries, &player->entry_capacity,
-                          player->entry_count, sizeof(*player->entries));
+        player->entries = (tb_input_entry *)tb_input_grow(
+            &player->input->blocks, player->entries, &player->entry_capacity, player->entry_count,
+            sizeof(*player->entries));
         player->next_order++;
         player->entries[index] = (tb_input_entry){.context = context, .order = player->next_order};
         player->entry_count++;
@@ -979,7 +985,8 @@ static void tb_input_record_event(tb_input *input, size_t player, tb_input_key k
     {
         return;
     }
-    recording->events = tb_input_recording_grow(recording->events, &recording->event_capacity,
+    recording->events =
+        (tb_input_fed *)tb_input_recording_grow(recording->events, &recording->event_capacity,
                                                 recording->event_count, sizeof(*recording->events));
     recording->events[recording->event_count] = (tb_input_fed){player, key, value};
     recording->event_count++;
@@ -1335,7 +1342,8 @@ static void tb_input_evaluate_mapping(const tb_input_player *player, const tb_in
 static uint32_t tb_input_transition(tb_input_trigger_state from, tb_input_trigger_state to)
 {
     static const uint32_t events[3][3] = {
-        [TB_INPUT_STATE_NONE] = {[TB_INPUT_STATE_ONGOING] = TB_INPUT_EVENT_STARTED,
+        [TB_INPUT_STATE_NONE] = {[TB_INPUT_STATE_NONE] = 0,
+                                 [TB_INPUT_STATE_ONGOING] = TB_INPUT_EVENT_STARTED,
                                  [TB_INPUT_STATE_TRIGGERED] =
                                      TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_TRIGGERED},
         [TB_INPUT_STATE_ONGOING] = {[TB_INPUT_STATE_NONE] = TB_INPUT_EVENT_CANCELED,
@@ -1579,7 +1587,7 @@ static void tb_input_listen_look(tb_input_player *player)
 {
     tb_input_listener *const listener = &player->input->listener;
     bool *const held = listener->held[player->index];
-    tb_input_key moved[TB_INPUT_KEY_COUNT] = {0};
+    tb_input_key moved[TB_INPUT_KEY_COUNT] = TB_ZERO;
     size_t moved_count = 0;
 
     listener->travel[player->index][0] += fabsf(player->tick_keys[TB_INPUT_KEY_MOUSE_X].x);
@@ -1705,8 +1713,9 @@ static void tb_input_record_tick(tb_input *input, double seconds)
     {
         return;
     }
-    recording->ticks = tb_input_recording_grow(recording->ticks, &recording->tick_capacity,
-                                               recording->tick_count, sizeof(*recording->ticks));
+    recording->ticks = (tb_input_recorded_tick *)tb_input_recording_grow(
+        recording->ticks, &recording->tick_capacity, recording->tick_count,
+        sizeof(*recording->ticks));
     recording->ticks[recording->tick_count] =
         (tb_input_recorded_tick){.seconds = seconds,
                                  .settings = input->settings,
@@ -1798,9 +1807,9 @@ tb_input_binding tb_input_bind(tb_input_player *player, tb_input_action action, 
     TB_ASSERT_MSG(tb_input_action_valid(player->input, action), "an action of the input");
     TB_ASSERT_MSG(events != 0 && (events & ~(uint32_t)TB_INPUT_EVENT_ALL) == 0, "events to bind");
     TB_ASSERT(callback != NULL);
-    player->bindings =
-        tb_input_grow(&player->input->blocks, player->bindings, &player->binding_capacity,
-                      player->binding_count, sizeof(*player->bindings));
+    player->bindings = (tb_input_bound *)tb_input_grow(
+        &player->input->blocks, player->bindings, &player->binding_capacity, player->binding_count,
+        sizeof(*player->bindings));
     player->next_binding++;
     player->bindings[player->binding_count] = (tb_input_bound){.id = player->next_binding,
                                                                .action = action,
@@ -1833,7 +1842,7 @@ void tb_input_unbind(tb_input_player *player, tb_input_binding binding)
 
 tb_input_recording *tb_input_recording_create(void)
 {
-    return tb_calloc(1, sizeof(tb_input_recording));
+    return (tb_input_recording *)tb_calloc(1, sizeof(tb_input_recording));
 }
 
 void tb_input_recording_destroy(tb_input_recording *recording)
@@ -1904,8 +1913,9 @@ void tb_input_replace_action_rules(tb_input *input, tb_input_action action,
         tb_input_action_runtime *const runtime = &input->players[index].actions[action.id - 1];
         tb_blocks_free(&input->blocks, runtime->states);
         runtime->states =
-            states > 0 ? tb_blocks_calloc(&input->blocks, states, sizeof(tb_input_rule_state))
-                       : NULL;
+            (tb_input_rule_state *)(states > 0 ? tb_blocks_calloc(&input->blocks, states,
+                                                                  sizeof(tb_input_rule_state))
+                                               : NULL);
     }
 }
 
@@ -2093,9 +2103,9 @@ void tb_input_rebind(tb_input_player *player, tb_input_context context, size_t m
     }
     if (!found)
     {
-        player->rebinds =
-            tb_input_grow(&player->input->blocks, player->rebinds, &player->rebind_capacity,
-                          player->rebind_count, sizeof(*player->rebinds));
+        player->rebinds = (tb_input_rebound *)tb_input_grow(
+            &player->input->blocks, player->rebinds, &player->rebind_capacity, player->rebind_count,
+            sizeof(*player->rebinds));
         memmove(&player->rebinds[index + 1], &player->rebinds[index],
                 (player->rebind_count - index) * sizeof(*player->rebinds));
         player->rebind_count++;

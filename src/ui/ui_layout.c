@@ -200,7 +200,7 @@ static void tb_ui_window_chrome(tb_ui *ui, const tb_ui_container *container,
 bool tb_ui_begin_window(tb_ui *ui, const char *title, tb_canvas_rect rect, uint32_t flags)
 {
     const bool titled = (flags & TB_UI_WINDOW_NO_TITLE) == 0;
-    tb_ui_container container = {0};
+    tb_ui_container container = TB_ZERO;
     bool created = false;
 
     TB_ASSERT(ui != NULL);
@@ -300,7 +300,7 @@ void tb_ui_begin_panel(tb_ui *ui, const char *name, float height)
         parent->clip.y + parent->clip.height - parent->cursor - parent->padding.y;
     const float wanted = height > 0.0f ? height : fmaxf(left_over, ui->frame_height);
     const tb_canvas_rect item = tb_ui_next_item(ui, 0.0f, wanted, true);
-    tb_ui_container container = {0};
+    tb_ui_container container = TB_ZERO;
 
     TB_ASSERT(name != NULL);
     container.kind = TB_UI_CONTAINER_PANEL;
@@ -333,7 +333,7 @@ void tb_ui_end_panel(tb_ui *ui)
 
 void tb_ui_begin_popup(tb_ui *ui, tb_ui_id owner, tb_canvas_rect below, float height)
 {
-    tb_ui_container container = {0};
+    tb_ui_container container = TB_ZERO;
     const float padding = ui->theme.frame_padding.y * 0.5f;
     tb_canvas_rect rect = {below.x, below.y + below.height + TB_UI_POPUP_GAP, below.width,
                            height + 2.0f * padding + 2.0f * ui->theme.border};

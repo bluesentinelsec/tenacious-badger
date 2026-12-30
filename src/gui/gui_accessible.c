@@ -117,7 +117,7 @@ static void tb_gui_accessible_copy(char *buffer, tb_text text)
 /* A text property of a widget, or empty when it has none of the name. */
 static tb_text tb_gui_accessible_text(tb_widget widget, const char *name)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     if (!tb_widget_get(widget, name, &value) || value.type != TB_GUI_TYPE_TEXT)
     {
@@ -192,7 +192,7 @@ static tb_text tb_gui_accessible_line(tb_text text, int32_t wanted)
 /* What a widget holds, as text: a field's text, a number, a choice. */
 static void tb_gui_accessible_value(tb_widget widget, tb_gui_role role, char *buffer)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     buffer[0] = '\0';
     if (role == TB_GUI_ROLE_TEXT_FIELD)
@@ -232,7 +232,7 @@ static void tb_gui_accessible_value(tb_widget widget, tb_gui_role role, char *bu
 static uint32_t tb_gui_accessible_states(tb_widget widget)
 {
     const uint32_t state = tb_widget_state(widget);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     uint32_t states = 0;
 
     states |= (state & TB_WIDGET_DISABLED) != 0 ? (uint32_t)TB_ACCESSIBLE_DISABLED : 0u;

@@ -508,7 +508,7 @@ typedef struct tb_x11_window
 
 static tb_x11_system *tb_x11_of(const tb_window_system *system)
 {
-    return system->native;
+    return (tb_x11_system *)system->native;
 }
 
 tb_x11_clipboard *tb_x11_clipboard_of(const tb_window_system *system)
@@ -1028,7 +1028,7 @@ static void tb_x11_read_size(tb_window *window, uint32_t width, uint32_t height)
 static tb_window_result tb_x11_create(tb_window *window, tb_window_error *error)
 {
     tb_x11_system *const native = tb_x11_of(window->system);
-    tb_x11_window *const record = tb_calloc(1, sizeof(tb_x11_window));
+    tb_x11_window *const record = (tb_x11_window *)tb_calloc(1, sizeof(tb_x11_window));
     const unsigned long black = native->x.black_pixel(native->display, native->screen);
     tb_window_placement placement = {0};
     tb_x11_id root = 0;
@@ -1079,7 +1079,7 @@ static tb_window_result tb_x11_create(tb_window *window, tb_window_error *error)
 static void tb_x11_destroy(tb_window *window)
 {
     tb_x11_system *const native = tb_x11_of(window->system);
-    tb_x11_window *const record = window->native;
+    tb_x11_window *const record = (tb_x11_window *)window->native;
 
     if (record->ic != NULL)
     {
@@ -1220,7 +1220,7 @@ static uint32_t tb_x11_modifiers(unsigned int state)
 static void tb_x11_read_text(tb_window *window, tb_x11_key_event *key)
 {
     tb_x11_system *const native = tb_x11_of(window->system);
-    const tb_x11_window *const record = window->native;
+    const tb_x11_window *const record = (const tb_x11_window *)window->native;
     char buffer[64] = {0};
     tb_x11_id keysym = 0;
     int status = 0;
@@ -1479,7 +1479,7 @@ static void tb_x11_on_generic(tb_window_system *system, tb_x11_event *event)
     }
     if (native->grabbed != NULL)
     {
-        const tb_xi_raw_event *const raw = cookie->data;
+        const tb_xi_raw_event *const raw = (const tb_xi_raw_event *)cookie->data;
         tb_x11_raw_motion(raw->mask, raw->mask_length, raw->raw_values, &delta_x, &delta_y);
         if (delta_x != 0.0 || delta_y != 0.0)
         {
@@ -1522,7 +1522,7 @@ void tb_x11_raw_motion(const unsigned char *mask, int mask_length, const double 
 static void tb_x11_on_focus(tb_window *window, bool focused)
 {
     tb_x11_system *const native = tb_x11_of(window->system);
-    tb_x11_window *const record = window->native;
+    tb_x11_window *const record = (tb_x11_window *)window->native;
 
     tb_window_focused(window, focused);
     if (record->ic != NULL)
@@ -1732,10 +1732,10 @@ static bool tb_x11_key_label(tb_window_system *system, tb_key key, char *label, 
 }
 
 static const tb_window_ops tb_x11_ops = {
+    .key_label = tb_x11_key_label,
     .close = tb_x11_close,
     .pump = tb_x11_pump,
     .wake = tb_x11_wake,
-    .key_label = tb_x11_key_label,
     .create = tb_x11_create,
     .destroy = tb_x11_destroy,
     .configure = tb_x11_configure,
@@ -1758,7 +1758,7 @@ static void tb_x11_intern_atoms(tb_x11_system *native)
 
 tb_window_result tb_x11_open(tb_window_system *system, tb_window_error *error)
 {
-    tb_x11_system *const native = tb_calloc(1, sizeof(tb_x11_system));
+    tb_x11_system *const native = (tb_x11_system *)tb_calloc(1, sizeof(tb_x11_system));
     tb_window_result result = TB_WINDOW_OK;
 
     native->waker = (tb_linux_waker){-1, -1};

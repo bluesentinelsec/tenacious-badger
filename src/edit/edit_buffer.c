@@ -102,7 +102,7 @@ static char *tb_edit_copy(const tb_allocator *allocator, const char *bytes, size
     {
         return NULL;
     }
-    char *copy = tb_allocator_alloc(allocator, length, 1);
+    char *copy = (char *)tb_allocator_alloc(allocator, length, 1);
     memcpy(copy, bytes, length);
     return copy;
 }
@@ -149,7 +149,7 @@ static void tb_edit_reserve(tb_edit_buffer *buffer, size_t length)
         tb_memory_fail(1, SIZE_MAX, 1);
     }
     buffer->bytes =
-        tb_allocator_realloc(&buffer->allocator, buffer->bytes, buffer->capacity, grown, 1);
+        (char *)tb_allocator_realloc(&buffer->allocator, buffer->bytes, buffer->capacity, grown, 1);
     buffer->capacity = grown;
 }
 
@@ -407,8 +407,8 @@ static bool tb_edit_join(tb_edit_buffer *buffer, tb_edit_kind kind, size_t at,
     if (kind == TB_EDIT_KIND_TYPED && removed == 0 && last->removed == 0 &&
         at == last->at + last->inserted && tb_edit_typing_continues(last))
     {
-        last->bytes = tb_allocator_realloc(&buffer->allocator, last->bytes, old_size,
-                                           old_size + inserted_length, 1);
+        last->bytes = (char *)tb_allocator_realloc(&buffer->allocator, last->bytes, old_size,
+                                                   old_size + inserted_length, 1);
         memcpy(last->bytes + old_size, inserted, inserted_length);
         last->inserted += inserted_length;
         last->cursor_after = cursor_after;
@@ -417,8 +417,8 @@ static bool tb_edit_join(tb_edit_buffer *buffer, tb_edit_kind kind, size_t at,
     if (kind == TB_EDIT_KIND_DELETED_BACKWARD && inserted_length == 0 && last->inserted == 0 &&
         at + removed == last->at)
     {
-        last->bytes =
-            tb_allocator_realloc(&buffer->allocator, last->bytes, old_size, old_size + removed, 1);
+        last->bytes = (char *)tb_allocator_realloc(&buffer->allocator, last->bytes, old_size,
+                                                   old_size + removed, 1);
         memmove(last->bytes + removed, last->bytes, old_size);
         memcpy(last->bytes, removed_bytes, removed);
         last->removed += removed;
@@ -429,8 +429,8 @@ static bool tb_edit_join(tb_edit_buffer *buffer, tb_edit_kind kind, size_t at,
     if (kind == TB_EDIT_KIND_DELETED_FORWARD && inserted_length == 0 && last->inserted == 0 &&
         at == last->at)
     {
-        last->bytes =
-            tb_allocator_realloc(&buffer->allocator, last->bytes, old_size, old_size + removed, 1);
+        last->bytes = (char *)tb_allocator_realloc(&buffer->allocator, last->bytes, old_size,
+                                                   old_size + removed, 1);
         memcpy(last->bytes + old_size, removed_bytes, removed);
         last->removed += removed;
         last->cursor_after = cursor_after;
@@ -489,7 +489,7 @@ static void tb_edit_apply(tb_edit_buffer *buffer, tb_edit_kind kind, size_t at, 
     record.bytes = NULL;
     if (removed + inserted_length > 0)
     {
-        record.bytes = tb_allocator_alloc(&buffer->allocator, removed + inserted_length, 1);
+        record.bytes = (char *)tb_allocator_alloc(&buffer->allocator, removed + inserted_length, 1);
         if (removed > 0)
         {
             memcpy(record.bytes, removed_bytes, removed);
@@ -877,7 +877,7 @@ static void tb_edit_keep(tb_edit_buffer *buffer, const char *bytes, size_t lengt
     if (joined && tb_array_length(buffer->kills) > 0)
     {
         tb_edit_kill *kill = tb_edit_newest_kill(buffer);
-        char *grown = tb_allocator_alloc(&buffer->allocator, kill->length + length, 1);
+        char *grown = (char *)tb_allocator_alloc(&buffer->allocator, kill->length + length, 1);
         if (before)
         {
             memcpy(grown, bytes, length);

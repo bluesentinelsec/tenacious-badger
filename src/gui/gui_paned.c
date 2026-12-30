@@ -45,7 +45,7 @@ static tb_gui_paned *tb_gui_paned_of(tb_widget widget);
 
 static void tb_gui_paned_init(tb_widget widget, void *data)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
 
     paned->blocks = &widget.gui->blocks;
     paned->dragging = SIZE_MAX;
@@ -53,7 +53,7 @@ static void tb_gui_paned_init(tb_widget widget, void *data)
 
 static void tb_gui_paned_destroy(tb_widget widget, void *data)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
 
     (void)widget;
     tb_blocks_free(paned->blocks, paned->panes);
@@ -197,7 +197,7 @@ static void tb_gui_paned_prune(tb_widget widget, tb_gui_paned *paned)
 static void tb_gui_paned_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
     (void)rect;
-    tb_gui_paned_prune(widget, data);
+    tb_gui_paned_prune(widget, (tb_gui_paned *)data);
 }
 
 /* The sash at a point, or SIZE_MAX. */
@@ -236,7 +236,7 @@ static void tb_gui_paned_move(tb_widget widget, tb_gui_paned *paned, size_t sash
 
 static tb_vec2 tb_gui_paned_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
     const float sash = tb_gui_sash_width(widget);
     float along = 0.0f;
     float across = 0.0f;
@@ -270,7 +270,7 @@ static tb_gui_viewport tb_gui_paned_viewport(tb_widget widget, void *data, tb_ca
 
 static void tb_gui_paned_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
     const tb_style *const style = tb_style_of(widget);
 
     tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), style->radius, style->background);
@@ -284,7 +284,7 @@ static void tb_gui_paned_draw(tb_widget widget, const void *data, tb_gui_paint *
 
 static bool tb_gui_paned_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
     const tb_cursor resize =
         tb_gui_paned_across(paned) ? TB_CURSOR_RESIZE_HORIZONTAL : TB_CURSOR_RESIZE_VERTICAL;
 
@@ -364,7 +364,7 @@ static bool tb_gui_paned_set_size(float *slot, const tb_gui_value *value)
 
 static bool tb_gui_paned_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
 
     (void)widget;
     return tb_gui_paned_set_size(&paned->width, value);
@@ -372,7 +372,7 @@ static bool tb_gui_paned_set_width(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_paned_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
 
     (void)widget;
     *value = tb_gui_float(paned->width);
@@ -381,7 +381,7 @@ static bool tb_gui_paned_get_width(tb_widget widget, const void *data, tb_gui_va
 
 static bool tb_gui_paned_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
 
     (void)widget;
     return tb_gui_paned_set_size(&paned->height, value);
@@ -389,7 +389,7 @@ static bool tb_gui_paned_set_height(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_paned_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
 
     (void)widget;
     *value = tb_gui_float(paned->height);
@@ -399,7 +399,7 @@ static bool tb_gui_paned_get_height(tb_widget widget, const void *data, tb_gui_v
 /* Its panes are placed by its orientation: it is chosen before they are added. */
 static bool tb_gui_paned_set_orient(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_paned *const paned = data;
+    tb_gui_paned *const paned = (tb_gui_paned *)data;
 
     (void)widget;
     if (paned->count > 0)
@@ -412,7 +412,7 @@ static bool tb_gui_paned_set_orient(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_paned_get_orient(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
 
     (void)widget;
     *value = tb_gui_enum(paned->orient);
@@ -442,19 +442,19 @@ static const tb_gui_property tb_gui_paned_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_paned_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_paned *const paned = data;
+    const tb_gui_paned *const paned = (const tb_gui_paned *)data;
 
     (void)widget;
     return paned->count > 0 ? "panes" : NULL;
 }
 
 static const tb_widget_class tb_gui_paned_kind = {.name = "panedwindow",
-                                                  .role = TB_GUI_ROLE_SPLITTER,
                                                   .data_size = sizeof(tb_gui_paned),
                                                   .properties = tb_gui_paned_properties,
                                                   .property_count =
                                                       TB_GUI_COUNT_OF(tb_gui_paned_properties),
                                                   .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                  .role = TB_GUI_ROLE_SPLITTER,
                                                   .init = tb_gui_paned_init,
                                                   .destroy = tb_gui_paned_destroy,
                                                   .measure = tb_gui_paned_measure,
@@ -467,7 +467,9 @@ static const tb_widget_class tb_gui_paned_kind = {.name = "panedwindow",
 
 static tb_gui_paned *tb_gui_paned_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_paned_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_paned *)(tb_widget_class_of(widget) == &tb_gui_paned_kind
+                                ? tb_widget_data(widget)
+                                : NULL);
 }
 
 const tb_widget_class *tb_panedwindow_class(void)
@@ -477,7 +479,7 @@ const tb_widget_class *tb_panedwindow_class(void)
 
 tb_widget tb_panedwindow(tb_widget parent, const tb_panedwindow_desc *desc)
 {
-    const tb_panedwindow_desc chosen = desc != NULL ? *desc : (tb_panedwindow_desc){0};
+    const tb_panedwindow_desc chosen = desc != NULL ? *desc : (tb_panedwindow_desc)TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_paned_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.orient), tb_gui_float(chosen.width),
                                    tb_gui_float(chosen.height)};
@@ -488,8 +490,8 @@ tb_widget tb_panedwindow(tb_widget parent, const tb_panedwindow_desc *desc)
         (void)tb_widget_set(widget, names[index], &values[index]);
     }
     /* Across the axis, the panes fill it. */
-    (void)tb_grid_row_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(widget, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(widget, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return widget;
 }
 
@@ -507,8 +509,8 @@ size_t tb_panedwindow_add(tb_widget panedwindow, tb_widget pane, const tb_pane_o
     if (paned->count == paned->capacity)
     {
         paned->capacity = paned->capacity == 0 ? TB_GUI_PANED_FIRST : paned->capacity * 2;
-        paned->panes = tb_blocks_realloc_array(paned->blocks, paned->panes, paned->capacity,
-                                               sizeof(*paned->panes));
+        paned->panes = (tb_gui_pane *)tb_blocks_realloc_array(
+            paned->blocks, paned->panes, paned->capacity, sizeof(*paned->panes));
     }
     const size_t index = paned->count;
     paned->panes[index] = (tb_gui_pane){.widget = pane, .minsize = chosen.minsize};

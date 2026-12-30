@@ -41,8 +41,8 @@ static VkResult tb_vk_add_pool(vk_device *device, vk_list *list)
     if (list->constant_pools == list->constant_capacity)
     {
         list->constant_capacity = list->constant_capacity == 0 ? 4u : list->constant_capacity * 2u;
-        list->constants =
-            tb_realloc_array(list->constants, list->constant_capacity, sizeof(*list->constants));
+        list->constants = (VkDescriptorPool *)tb_realloc_array(
+            list->constants, list->constant_capacity, sizeof(*list->constants));
     }
     const VkDescriptorPoolSize size = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
                                        TB_VK_SETS_PER_POOL * TB_RHI_CONSTANT_BUFFER_SLOTS};
@@ -146,7 +146,7 @@ void tb_vk_release_lists(vk_device *device)
 
 void *tb_vk_list_begin(void *state)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     vk_list *const list = tb_vk_list_take(device);
     (void)device->api.vkResetCommandPool(device->device, list->pool, 0);
     for (uint32_t i = 0; i < list->constant_pools; i++)
@@ -183,13 +183,14 @@ void *tb_vk_list_begin(void *state)
 
 void tb_vk_list_discard(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_list *const list = object;
+    vk_device *const device = (vk_device *)state;
+    vk_list *const list = (vk_list *)object;
     tb_mutex_lock(&device->lists_lock);
     if (device->idle_count == device->idle_capacity)
     {
         device->idle_capacity = device->idle_capacity == 0 ? 8u : device->idle_capacity * 2u;
-        device->idle = tb_realloc_array(device->idle, device->idle_capacity, sizeof(*device->idle));
+        device->idle = (vk_list **)tb_realloc_array(device->idle, device->idle_capacity,
+                                                    sizeof(*device->idle));
     }
     device->idle[device->idle_count++] = list;
     tb_mutex_unlock(&device->lists_lock);
@@ -278,7 +279,7 @@ static tb_vk_scope tb_vk_scope_with_rays(tb_rhi_state state)
  * of what the states before and after name, one for the whole batch. */
 void tb_vk_cmd_barriers(void *object, const tb_rhi_barrier_ref *barriers, size_t count)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     VkMemoryBarrier2 barrier = {0};
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
     for (size_t i = 0; i < count; i++)
@@ -322,12 +323,12 @@ static uint32_t tb_vk_load(tb_rhi_load load)
 
 void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     vk_device *const device = list->device;
     VkRenderingAttachmentInfo colors[TB_RHI_COLOR_TARGETS] = {0};
     for (uint32_t i = 0; i < pass->color_count; i++)
     {
-        vk_texture *const texture = pass->color_textures[i].object;
+        vk_texture *const texture = (vk_texture *)pass->color_textures[i].object;
         colors[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
         colors[i].imageView =
             tb_vk_target_view(device, texture, pass->colors[i].mip, pass->colors[i].layer);
@@ -338,7 +339,7 @@ void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
                sizeof(colors[i].clearValue.color.float32));
     }
     VkRenderingAttachmentInfo depth = {0};
-    vk_texture *const depth_texture = pass->depth_texture.object;
+    vk_texture *const depth_texture = (vk_texture *)pass->depth_texture.object;
     if (depth_texture != NULL)
     {
         depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
@@ -366,7 +367,7 @@ void tb_vk_cmd_begin_pass(void *object, const tb_rhi_pass_ref *pass)
 
 void tb_vk_cmd_end_pass(void *object)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     list->device->api.vkCmdEndRendering(list->buffer);
 }
 
@@ -376,14 +377,14 @@ void tb_vk_cmd_end_pass(void *object)
 void tb_vk_cmd_viewport(void *object, float x, float y, float width, float height, float near_depth,
                         float far_depth)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     const VkViewport viewport = {x, y + height, width, -height, near_depth, far_depth};
     list->device->api.vkCmdSetViewport(list->buffer, 0, 1, &viewport);
 }
 
 void tb_vk_cmd_scissor(void *object, tb_rhi_rect rect)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     const int32_t x = rect.x < 0 ? 0 : rect.x;
     const int32_t y = rect.y < 0 ? 0 : rect.y;
     const uint32_t cut_x = (uint32_t)(x - rect.x);
@@ -400,8 +401,8 @@ void tb_vk_cmd_scissor(void *object, tb_rhi_rect rect)
 
 void tb_vk_cmd_pipeline(void *object, void *pipeline, bool compute)
 {
-    vk_list *const list = object;
-    const vk_pipeline *const vk = pipeline;
+    vk_list *const list = (vk_list *)object;
+    const vk_pipeline *const vk = (const vk_pipeline *)pipeline;
     list->device->api.vkCmdBindPipeline(
         list->buffer, compute ? VK_PIPELINE_BIND_POINT_COMPUTE : VK_PIPELINE_BIND_POINT_GRAPHICS,
         vk->pipeline);
@@ -409,15 +410,15 @@ void tb_vk_cmd_pipeline(void *object, void *pipeline, bool compute)
 
 void tb_vk_cmd_push_constants(void *object, const void *data, size_t size)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     list->device->api.vkCmdPushConstants(list->buffer, list->device->layout, VK_SHADER_STAGE_ALL, 0,
                                          (uint32_t)size, data);
 }
 
 void tb_vk_cmd_constant_buffer(void *object, uint32_t slot, void *buffer, uint64_t offset)
 {
-    vk_list *const list = object;
-    const vk_buffer *const vk = buffer;
+    vk_list *const list = (vk_list *)object;
+    const vk_buffer *const vk = (const vk_buffer *)buffer;
     const VkDeviceSize most = list->device->properties.limits.maxUniformBufferRange;
     const VkDeviceSize left = vk->size - offset;
     list->constant_buffers[slot] = vk->buffer;
@@ -493,8 +494,8 @@ void tb_vk_cmd_vertex_buffer(void *object, uint32_t slot, void *buffer, uint64_t
 {
     (void)size;
     (void)stride;
-    vk_list *const list = object;
-    const vk_buffer *const vk = buffer;
+    vk_list *const list = (vk_list *)object;
+    const vk_buffer *const vk = (const vk_buffer *)buffer;
     const VkDeviceSize at = offset;
     list->device->api.vkCmdBindVertexBuffers(list->buffer, slot, 1, &vk->buffer, &at);
 }
@@ -503,8 +504,8 @@ void tb_vk_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint64_
                             tb_rhi_format format)
 {
     (void)size;
-    vk_list *const list = object;
-    const vk_buffer *const vk = buffer;
+    vk_list *const list = (vk_list *)object;
+    const vk_buffer *const vk = (const vk_buffer *)buffer;
     list->device->api.vkCmdBindIndexBuffer(list->buffer, vk->buffer, offset,
                                            format == TB_RHI_FORMAT_R16_UINT ? VK_INDEX_TYPE_UINT16
                                                                             : VK_INDEX_TYPE_UINT32);
@@ -513,7 +514,7 @@ void tb_vk_cmd_index_buffer(void *object, void *buffer, uint64_t offset, uint64_
 void tb_vk_cmd_draw(void *object, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
                     uint32_t first_instance)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     tb_vk_bind_constants(list);
     list->device->api.vkCmdDraw(list->buffer, vertices, instances, first_vertex, first_instance);
 }
@@ -521,7 +522,7 @@ void tb_vk_cmd_draw(void *object, uint32_t vertices, uint32_t instances, uint32_
 void tb_vk_cmd_draw_indexed(void *object, uint32_t indices, uint32_t instances,
                             uint32_t first_index, int32_t vertex_offset, uint32_t first_instance)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     tb_vk_bind_constants(list);
     list->device->api.vkCmdDrawIndexed(list->buffer, indices, instances, first_index, vertex_offset,
                                        first_instance);
@@ -529,7 +530,7 @@ void tb_vk_cmd_draw_indexed(void *object, uint32_t indices, uint32_t instances,
 
 void tb_vk_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     tb_vk_bind_constants(list);
     list->device->api.vkCmdDispatch(list->buffer, x, y, z);
 }
@@ -541,7 +542,7 @@ void tb_vk_cmd_dispatch(void *object, uint32_t x, uint32_t y, uint32_t z)
 void tb_vk_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, void *source,
                            uint64_t source_offset, uint64_t size)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     const VkBufferCopy region = {source_offset, dest_offset, size};
     list->device->api.vkCmdCopyBuffer(list->buffer, ((const vk_buffer *)source)->buffer,
                                       ((const vk_buffer *)dest)->buffer, 1, &region);
@@ -550,7 +551,7 @@ void tb_vk_cmd_copy_buffer(void *object, void *dest, uint64_t dest_offset, void 
 /* The region of a copy between a buffer and a texture's image. */
 static VkBufferImageCopy tb_vk_copy_region(const tb_rhi_texture_copy_ref *copy)
 {
-    const vk_texture *const texture = copy->texture.object;
+    const vk_texture *const texture = (const vk_texture *)copy->texture.object;
     const uint32_t texel = tb_rhi_format_size(copy->texture.desc->format);
     VkBufferImageCopy region = {0};
     region.bufferOffset = copy->offset;
@@ -568,7 +569,7 @@ static VkBufferImageCopy tb_vk_copy_region(const tb_rhi_texture_copy_ref *copy)
 
 void tb_vk_cmd_copy_buffer_to_texture(void *object, const tb_rhi_texture_copy_ref *copy)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     const VkBufferImageCopy region = tb_vk_copy_region(copy);
     list->device->api.vkCmdCopyBufferToImage(
         list->buffer, ((const vk_buffer *)copy->buffer)->buffer,
@@ -577,7 +578,7 @@ void tb_vk_cmd_copy_buffer_to_texture(void *object, const tb_rhi_texture_copy_re
 
 void tb_vk_cmd_copy_texture_to_buffer(void *object, const tb_rhi_texture_copy_ref *copy)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     const VkBufferImageCopy region = tb_vk_copy_region(copy);
     list->device->api.vkCmdCopyImageToBuffer(
         list->buffer, ((const vk_texture *)copy->texture.object)->image, VK_IMAGE_LAYOUT_GENERAL,
@@ -586,7 +587,7 @@ void tb_vk_cmd_copy_texture_to_buffer(void *object, const tb_rhi_texture_copy_re
 
 void tb_vk_cmd_timestamp(void *object, void *dest, uint64_t dest_offset)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     list->device->api.vkCmdWriteTimestamp2(list->buffer, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                                            list->timestamps, list->stamp_count);
     list->stamped[list->stamp_count].dest = ((const vk_buffer *)dest)->buffer;
@@ -618,7 +619,7 @@ void tb_vk_resolve_timestamps(const vk_list *list)
 
 void tb_vk_cmd_begin_marker(void *object, const char *name)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     if (list->device->api.vkCmdBeginDebugUtilsLabelEXT == NULL || !list->device->debug_utils)
     {
         return;
@@ -631,7 +632,7 @@ void tb_vk_cmd_begin_marker(void *object, const char *name)
 
 void tb_vk_cmd_end_marker(void *object)
 {
-    vk_list *const list = object;
+    vk_list *const list = (vk_list *)object;
     if (list->device->api.vkCmdEndDebugUtilsLabelEXT == NULL || !list->device->debug_utils)
     {
         return;

@@ -26,7 +26,7 @@ static tb_stream_standard_input tb_stream_standard_input_state;
 static tb_stream_result tb_stream_standard_read(void *state, void *bytes, size_t capacity,
                                                 size_t *transferred)
 {
-    tb_stream_standard_input *input = state;
+    tb_stream_standard_input *input = (tb_stream_standard_input *)state;
     size_t count = {0};
 
     *transferred = 0;

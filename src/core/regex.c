@@ -39,33 +39,34 @@ void tb_regex_destroy(tb_regex *regex)
     if (regex->classes != NULL)
     {
         tb_allocator_free(&allocator, regex->classes, regex->class_count * sizeof(tb_regex_class),
-                          _Alignof(tb_regex_class));
+                          TB_ALIGN_OF(tb_regex_class));
     }
     tb_regex_free_array(&allocator, regex->ranges, regex->range_count, sizeof(tb_unicode_range));
     tb_regex_free_array(&allocator, regex->looks, regex->look_count, sizeof(tb_regex_look));
     tb_regex_free_array(&allocator, regex->prefix, regex->prefix_length, 1);
     tb_allocator_free(&allocator, regex->names, regex->group_count * sizeof(tb_regex_name_span),
-                      _Alignof(tb_regex_name_span));
-    tb_allocator_free(&allocator, regex, sizeof(tb_regex), _Alignof(tb_regex));
+                      TB_ALIGN_OF(tb_regex_name_span));
+    tb_allocator_free(&allocator, regex, sizeof(tb_regex), TB_ALIGN_OF(tb_regex));
 }
 
 /* A new pattern with its own copy of the text and its groups' names. */
 static tb_regex *tb_regex_new(const tb_allocator *allocator, tb_text pattern,
                               const tb_regex_parsed *parsed)
 {
-    tb_regex *const regex = tb_allocator_calloc(allocator, 1, sizeof(tb_regex), _Alignof(tb_regex));
+    tb_regex *const regex =
+        (tb_regex *)tb_allocator_calloc(allocator, 1, sizeof(tb_regex), TB_ALIGN_OF(tb_regex));
 
     regex->allocator = *allocator;
     regex->pattern_length = pattern.length;
-    regex->pattern = tb_allocator_alloc(allocator, pattern.length + 1, 1);
+    regex->pattern = (char *)tb_allocator_alloc(allocator, pattern.length + 1, 1);
     if (pattern.length > 0)
     {
         memcpy(regex->pattern, pattern.bytes, pattern.length);
     }
     regex->pattern[pattern.length] = '\0';
     regex->group_count = parsed->group_count;
-    regex->names = tb_allocator_calloc(allocator, regex->group_count, sizeof(tb_regex_name_span),
-                                       _Alignof(tb_regex_name_span));
+    regex->names = (tb_regex_name_span *)tb_allocator_calloc(
+        allocator, regex->group_count, sizeof(tb_regex_name_span), TB_ALIGN_OF(tb_regex_name_span));
     if (parsed->names.length > 0)
     {
         memcpy(regex->names + 1, parsed->names.data,
@@ -422,8 +423,8 @@ tb_regex_result tb_regex_replace(tb_text_builder *output, tb_regex_matcher *matc
     const size_t group_count = regex->group_count;
     if (group_count > TB_REGEX_LOCAL_GROUPS)
     {
-        groups =
-            tb_allocator_alloc(NULL, group_count * sizeof(tb_regex_span), _Alignof(tb_regex_span));
+        groups = (tb_regex_span *)tb_allocator_alloc(NULL, group_count * sizeof(tb_regex_span),
+                                                     TB_ALIGN_OF(tb_regex_span));
     }
     tb_regex_iterator iterator = tb_regex_iterate(matcher, input);
     while (replaced < limit && tb_regex_next(&iterator, groups, group_count))
@@ -449,7 +450,7 @@ tb_regex_result tb_regex_replace(tb_text_builder *output, tb_regex_matcher *matc
     if (groups != local)
     {
         tb_allocator_free(NULL, groups, group_count * sizeof(tb_regex_span),
-                          _Alignof(tb_regex_span));
+                          TB_ALIGN_OF(tb_regex_span));
     }
     if (count != NULL)
     {

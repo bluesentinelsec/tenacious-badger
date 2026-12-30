@@ -60,13 +60,14 @@ tb_particles *tb_particles_create(const tb_particle_effect *effect, const tb_all
                       tb_particles_is_range(effect->size_least, effect->size_most),
                   "an effect's least speed and size of 0 or more, and not over its most");
     TB_ASSERT_MSG(effect->swirl <= 0.0f || effect->swirl_size > 0.0f, "eddies of a size");
-    particles = tb_allocator_calloc(&from, 1, sizeof(*particles), _Alignof(tb_particles));
+    particles = (tb_particles *)tb_allocator_calloc(&from, 1, sizeof(*particles),
+                                                    TB_ALIGN_OF(tb_particles));
     particles->allocator = from;
     particles->effect = *effect;
-    particles->alive =
-        tb_allocator_calloc(&from, effect->most, sizeof(tb_particle), _Alignof(tb_particle));
-    particles->lives = tb_allocator_calloc(&from, effect->most, sizeof(tb_particle_life),
-                                           _Alignof(tb_particle_life));
+    particles->alive = (tb_particle *)tb_allocator_calloc(&from, effect->most, sizeof(tb_particle),
+                                                          TB_ALIGN_OF(tb_particle));
+    particles->lives = (tb_particle_life *)tb_allocator_calloc(
+        &from, effect->most, sizeof(tb_particle_life), TB_ALIGN_OF(tb_particle_life));
     particles->orientation = tb_quat_identity();
     particles->emitting = true;
     tb_rng_seed(&particles->rng, effect->seed);
@@ -82,15 +83,15 @@ void tb_particles_destroy(tb_particles *particles)
     const tb_allocator from = particles->allocator;
     const size_t most = particles->effect.most;
     tb_allocator_free_array(&from, particles->alive, most, sizeof(tb_particle),
-                            _Alignof(tb_particle));
+                            TB_ALIGN_OF(tb_particle));
     if (particles->drawn != NULL)
     {
         tb_allocator_free_array(&from, particles->drawn, most, sizeof(tb_particle),
-                                _Alignof(tb_particle));
+                                TB_ALIGN_OF(tb_particle));
     }
     tb_allocator_free_array(&from, particles->lives, most, sizeof(tb_particle_life),
-                            _Alignof(tb_particle_life));
-    tb_allocator_free(&from, particles, sizeof(*particles), _Alignof(tb_particles));
+                            TB_ALIGN_OF(tb_particle_life));
+    tb_allocator_free(&from, particles, sizeof(*particles), TB_ALIGN_OF(tb_particles));
 }
 
 void tb_particles_place(tb_particles *particles, tb_vec3 position, tb_quat orientation)
@@ -299,8 +300,9 @@ static size_t tb_particles_thin(tb_particles *particles, float share)
 
     if (particles->drawn == NULL)
     {
-        particles->drawn = tb_allocator_calloc(&particles->allocator, particles->effect.most,
-                                               sizeof(tb_particle), _Alignof(tb_particle));
+        particles->drawn =
+            (tb_particle *)tb_allocator_calloc(&particles->allocator, particles->effect.most,
+                                               sizeof(tb_particle), TB_ALIGN_OF(tb_particle));
     }
     for (size_t index = 0; index < particles->count; index++)
     {

@@ -70,7 +70,7 @@ const char *tb_input_recording_result_name(tb_input_recording_result result)
 
 static void tb_input_fingerprint_bytes(uint64_t *hash, const void *bytes, size_t length)
 {
-    const uint8_t *const from = bytes;
+    const uint8_t *const from = (const uint8_t *)bytes;
 
     for (size_t index = 0; index < length; index++)
     {
@@ -376,7 +376,7 @@ tb_input_recording_result tb_input_recording_save(const tb_input_recording *reco
     {
         return TB_INPUT_RECORDING_TOO_LARGE;
     }
-    uint8_t *const bytes = tb_try_malloc(total);
+    uint8_t *const bytes = (uint8_t *)tb_try_malloc(total);
     if (bytes == NULL)
     {
         return TB_INPUT_RECORDING_NO_MEMORY;
@@ -487,6 +487,7 @@ static bool tb_input_recording_parse(tb_input_recording *recording, const uint8_
 tb_input_recording_result tb_input_recording_load(struct tb_stream *source,
                                                   tb_input_recording **recording)
 {
+    uint32_t computed = 0;
     uint8_t header[TB_INPUT_RECORDING_HEADER_BYTES] = {0};
     const uint8_t *from = header + TB_INPUT_RECORDING_MAGIC_BYTES;
     uint32_t version = 0;
@@ -531,8 +532,8 @@ tb_input_recording_result tb_input_recording_load(struct tb_stream *source,
     {
         return TB_INPUT_RECORDING_TOO_LARGE;
     }
-    body = tb_try_malloc(body_bytes);
-    made = tb_try_calloc(1, sizeof(*made));
+    body = (uint8_t *)tb_try_malloc(body_bytes);
+    made = (tb_input_recording *)tb_try_calloc(1, sizeof(*made));
     if (body == NULL || made == NULL)
     {
         result = TB_INPUT_RECORDING_NO_MEMORY;
@@ -544,8 +545,8 @@ tb_input_recording_result tb_input_recording_load(struct tb_stream *source,
         goto failed;
     }
     (void)tb_input_bytes_get_u32(body + body_bytes - TB_INPUT_RECORDING_CHECKSUM_BYTES, &checksum);
-    const uint32_t computed = tb_crc32_update(tb_crc32(header, sizeof(header)), body,
-                                              body_bytes - TB_INPUT_RECORDING_CHECKSUM_BYTES);
+    computed = tb_crc32_update(tb_crc32(header, sizeof(header)), body,
+                               body_bytes - TB_INPUT_RECORDING_CHECKSUM_BYTES);
     if (computed != checksum)
     {
         result = TB_INPUT_RECORDING_CORRUPT;
@@ -558,8 +559,8 @@ tb_input_recording_result tb_input_recording_load(struct tb_stream *source,
     made->event_count = (size_t)keys;
     made->event_capacity = (size_t)keys;
     /* An array of none is served as one of one, so NULL is only no memory. */
-    made->ticks = tb_try_calloc(made->tick_count, sizeof(*made->ticks));
-    made->events = tb_try_calloc(made->event_count, sizeof(*made->events));
+    made->ticks = (tb_input_recorded_tick *)tb_try_calloc(made->tick_count, sizeof(*made->ticks));
+    made->events = (tb_input_fed *)tb_try_calloc(made->event_count, sizeof(*made->events));
     if (made->ticks == NULL || made->events == NULL)
     {
         result = TB_INPUT_RECORDING_NO_MEMORY;

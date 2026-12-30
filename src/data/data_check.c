@@ -216,7 +216,7 @@ static void tb_data_check_reference(tb_data_check *check, const tb_data_node *no
                                     tb_data_kind kind)
 {
     static const char scene_suffix[] = ".scene.json";
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
 
     if (node->shape != TB_DATA_STRING)
     {
@@ -742,7 +742,7 @@ tb_data_result tb_data_load(const tb_data_registry *registry, const char *text, 
                                           .max_length = TB_DATA_MOST_BYTES};
     tb_arena *arena = NULL;
     const tb_json_value *json = NULL;
-    tb_json_error json_error = {0};
+    tb_json_error json_error = TB_ZERO;
     tb_json_result parsed = TB_JSON_OK;
     tb_data_document *made = NULL;
     tb_data_check check = {0};
@@ -903,7 +903,7 @@ tb_data_result tb_data_load_file(const tb_data_registry *registry, struct tb_vfs
         result = TB_DATA_TOO_LARGE;
         goto cleanup;
     }
-    text = tb_blocks_alloc(&registry->blocks, (size_t)size + 1);
+    text = (char *)tb_blocks_alloc(&registry->blocks, (size_t)size + 1);
     if (tb_stream_read_exact(&stream, text, (size_t)size) != TB_STREAM_OK)
     {
         tb_data_report_plain(diagnostics, TB_DATA_ERROR, chosen.file_name, 0, 0, "",

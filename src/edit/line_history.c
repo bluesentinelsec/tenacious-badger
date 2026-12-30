@@ -96,7 +96,7 @@ void tb_line_history_destroy(tb_line_history *history)
     if (history->slots != NULL)
     {
         tb_allocator_free_array(&history->allocator, history->slots, history->allocated,
-                                sizeof(tb_line_history_slot), _Alignof(tb_line_history_slot));
+                                sizeof(tb_line_history_slot), TB_ALIGN_OF(tb_line_history_slot));
     }
     const tb_allocator allocator = history->allocator;
     TB_ALLOCATOR_DELETE(&allocator, tb_line_history, history);
@@ -125,9 +125,9 @@ static tb_line_history_slot *tb_line_history_next_slot(tb_line_history *history)
         }
         grown = grown < history->capacity ? grown : history->capacity;
         const size_t slot_size = sizeof(tb_line_history_slot);
-        history->slots = tb_allocator_realloc(&history->allocator, history->slots,
-                                              history->allocated * slot_size, grown * slot_size,
-                                              _Alignof(tb_line_history_slot));
+        history->slots = (tb_line_history_slot *)tb_allocator_realloc(
+            &history->allocator, history->slots, history->allocated * slot_size, grown * slot_size,
+            TB_ALIGN_OF(tb_line_history_slot));
         memset(history->slots + history->allocated, 0, (grown - history->allocated) * slot_size);
         history->allocated = grown;
     }
@@ -158,7 +158,7 @@ tb_line_history_result tb_line_history_add(tb_line_history *history, tb_text tex
     slot->bytes = NULL;
     if (text.length > 0)
     {
-        slot->bytes = tb_allocator_alloc(&history->allocator, text.length, 1);
+        slot->bytes = (char *)tb_allocator_alloc(&history->allocator, text.length, 1);
         memcpy(slot->bytes, text.bytes, text.length);
     }
     slot->length = text.length;

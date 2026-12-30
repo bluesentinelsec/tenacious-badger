@@ -100,7 +100,7 @@ static WCHAR *tb_win32_library_path(const char *path)
      * extension needs. */
     length = (size_t)needed - 1;
     capacity = length + 2;
-    wide = malloc(capacity * sizeof(WCHAR));
+    wide = (WCHAR *)malloc(capacity * sizeof(WCHAR));
     /* coverage-off: allocation fails only when the system is out of memory */
     if (wide == NULL)
     {
@@ -158,7 +158,7 @@ static char *tb_win32_library_system_directory(void)
     /* coverage-on */
     wide[length] = L'\\';
     needed = WideCharToMultiByte(CP_UTF8, 0, wide, (int)length + 1, NULL, 0, NULL, NULL);
-    directory = malloc((size_t)needed + 1);
+    directory = (char *)malloc((size_t)needed + 1);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (directory == NULL)
     {
@@ -176,7 +176,7 @@ static char *tb_win32_library_join(const char *directory, const char *name)
 {
     const size_t first = strlen(directory);
     const size_t second = strlen(name);
-    char *path = malloc(first + second + 1);
+    char *path = (char *)malloc(first + second + 1);
 
     /* coverage-off: allocation fails only when the system is out of memory */
     if (path == NULL)

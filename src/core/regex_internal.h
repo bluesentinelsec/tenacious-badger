@@ -33,7 +33,7 @@ typedef union tb_regex_aligned {
     void *pointer;
 } tb_regex_aligned;
 
-#define TB_REGEX_ALIGNMENT _Alignof(tb_regex_aligned)
+#define TB_REGEX_ALIGNMENT TB_ALIGN_OF(tb_regex_aligned)
 
 /* ---------------------------------------------------------------------------
  * A growing array, from the allocator of the compile.
