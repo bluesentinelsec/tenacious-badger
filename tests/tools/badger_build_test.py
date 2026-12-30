@@ -101,6 +101,7 @@ def extract(archive, destination):
 def build_and_run(project, label, build_arguments, expect_bpk, extra=None, command='build'):
     status, out, err = run(project, command, *build_arguments, extra=extra)
     expect(status == 0, f'{label}: badger build: status {status}', out + err)
+    expect('[icon]' not in err, f'{label}: its icon', err)
     expect('Built Weather-Report 0.1.0' in out, f'{label}: what it built', out + err)
     name = f'Weather-Report-0.1.0-{TARGET}'
     dist = project / 'out/dist'
@@ -235,6 +236,12 @@ try:
     checks_before_building(project, root)
     if os.name == 'posix':
         check_unix_toolchain_errors(project, root)
+    # Its own icon is found, by a path from the project's directory.
+    manifest = project / 'project.json'
+    whole = json.loads(manifest.read_text(encoding='utf-8'))
+    shutil.copy(Path(__file__).resolve().parents[2] / 'resources/icons/badger.png',
+                project / 'icon.png')
+    manifest.write_text(json.dumps({**whole, 'icon': '/Game/icon.png'}), encoding='utf-8')
     build_and_run(project, 'embed', [], expect_bpk=False)
     program = build_and_run(project, 'archive, obfuscated with the project key',
                             ['--data', 'archive', '--obfuscate'], expect_bpk=True)

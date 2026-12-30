@@ -55,6 +55,19 @@ A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
   | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
 
+## Its name, version and icon
+
+They are `project.json`'s, and the program carries them with every build, an IDE's too:
+
+| In the manifest | Where it shows |
+| --- | --- |
+| `name`, `project_version`, `publisher`, `copyright` | The program's properties, in Windows' Explorer. `badger_project.h` gives the name and the version to the code |
+| `binary` | The name of the program's file |
+| `icon` | The program's icon on Windows: a square picture, best a PNG of 1024 by 1024 pixels, such as `"/Game/icon.png"`, where `/Game` is the project's directory. Without one the program has badger's |
+| `platforms.macos.minimum_os` | The oldest macOS it runs on, where that is later than the engine's own, macOS 13 |
+
+A `--release` build is stripped of what only a debugger needs.
+
 ## Building, running and testing it
 
 | Command | Does |

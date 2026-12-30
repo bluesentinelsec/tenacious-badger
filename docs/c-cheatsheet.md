@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3267 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3268 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -934,6 +934,12 @@ Bitmaps: pixels in memory that the CPU reads and changes, and the image files th
 - `tb_bitmap_result tb_bitmap_write_png(bitmap, options, sink, error)`: Write a bitmap as a PNG file
 - `tb_bitmap_result tb_bitmap_write_tga(bitmap, compress, sink, error)`: Write a 32-bit TGA with straight alpha in top-left order
 - `const char *tb_bitmap_result_name(tb_bitmap_result result)`: A short name of a result, such as "malformed"
+
+### `badger/icon.h`
+
+A program's icon, in the file its operating system takes one in, made from one picture.
+
+- `tb_bitmap_result tb_icon_write(const tb_bitmap *picture, tb_icon_format format, tb_stream *sink)`: Write a picture as an icon of every size its format holds
 
 ### `badger/hdr.h`
 

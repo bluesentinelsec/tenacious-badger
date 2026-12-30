@@ -195,6 +195,7 @@ set(TB_TEST_CASE_SOURCES
     ${TB_PNG_DATA_SOURCE}
     media/bitmap_test.c
     media/hdr_test.c
+    media/icon_test.c
     media/model_test.c
     ${TB_GLTF_DATA_SOURCE}
     media/png_builder.c

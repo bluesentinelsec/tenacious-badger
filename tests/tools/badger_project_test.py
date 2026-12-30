@@ -102,6 +102,39 @@ expect(status == 1 and out == '' and 'greeting.c' in err and 'building failed' i
        'a compile error', out, err)
 edit(greeting, 'not_a_type greeting_write', 'void greeting_write')
 
+# Its icon, name and version are the manifest's, as Explorer shows them; the
+# icon is a picture of the project's, and one that is missing is said.
+def describe(**fields):
+    path = project / 'project.json'
+    described = json.loads(path.read_text(encoding='utf-8'))
+    path.write_text(json.dumps({**described, **fields}), encoding='utf-8')
+
+
+if os.name == 'nt':
+    describe(name='Count "Words"', project_version='1.2.3-beta.1', copyright='© Ann Lee',
+             icon='/Game/badger icon.png')
+    status, out, err = run(project, 'build')
+    expect(status == 1 and "the manifest's icon is not there" in err, 'no icon', out, err)
+    shutil.copy(prefix / 'lib/cmake/TenaciousBadger/badger_project.png',
+                project / 'badger icon.png')
+    status, out, err = run(project, 'build')
+    expect(status == 0, 'built with its icon', out, err)
+    command = ('[Console]::OutputEncoding = [Text.Encoding]::UTF8; '
+               '$i = (Get-Item -LiteralPath $env:TB_PROGRAM).VersionInfo; '
+               'Add-Type -AssemblyName System.Drawing; '
+               '$n = [Drawing.Icon]::ExtractAssociatedIcon($env:TB_PROGRAM).Width; '
+               '"$($i.ProductName)|$($i.ProductVersion)|$($i.FileMinorPart)|'
+               '$($i.LegalCopyright)|$($i.IsDebug)|$n"')
+    shown = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', command],
+                           env={**environment, 'TB_PROGRAM': out.strip()}, capture_output=True,
+                           timeout=120).stdout.decode('utf-8').strip()
+    expect(shown == 'Count "Words"|1.2.3-beta.1|2|© Ann Lee|True|32', 'its properties', shown)
+if sys.platform == 'darwin':
+    status, out, err = run(project, 'build')
+    shown = subprocess.run(['vtool', '-show-build', out.strip()], capture_output=True, text=True,
+                           timeout=60).stdout
+    expect('minos 13.0' in shown, 'the oldest macOS it runs on', shown)
+
 # Another configuration, and a project that moved, which CMake alone refuses.
 moved = projects / 'moved'
 project.rename(moved)

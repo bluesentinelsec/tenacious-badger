@@ -7,9 +7,10 @@ else()
 endif()
 install(TARGETS ${tb_installed_libraries} EXPORT TenaciousBadgerTargets
     RUNTIME DESTINATION bin LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
-# badger-pack, which badger_target_files() runs in a consumer's build.
+# badger-pack and badger-icon, which badger_target_files() and badger_project() run
+# in a consumer's build.
 if(PROJECT_IS_TOP_LEVEL)
-    install(TARGETS badger-pack EXPORT TenaciousBadgerTargets RUNTIME DESTINATION bin)
+    install(TARGETS badger-pack badger-icon EXPORT TenaciousBadgerTargets RUNTIME DESTINATION bin)
 endif()
 # badger, the command and the studio. Its shared library is the one above:
 # beside the executable on Windows, and in lib/ on macOS and Linux, where the
@@ -56,7 +57,11 @@ install(FILES "${PROJECT_BINARY_DIR}/TenaciousBadgerConfig.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerFiles.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/BadgerProject.cmake"
     "${PROJECT_SOURCE_DIR}/cmake/badger_project.h.in"
+    "${PROJECT_SOURCE_DIR}/cmake/badger_project.rc.in"
     DESTINATION lib/cmake/TenaciousBadger)
+# The icon of a project that names none.
+install(FILES "${PROJECT_SOURCE_DIR}/resources/icons/badger.png"
+    DESTINATION lib/cmake/TenaciousBadger RENAME badger_project.png)
 
 if(MSVC)
     set_target_properties(badger_static PROPERTIES
