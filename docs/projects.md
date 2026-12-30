@@ -72,8 +72,9 @@ A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
 - **What changed is told by its time**, as CMake's generators tell it. The `make` that macOS
   has compares whole seconds, so a file saved in the second it was compiled in is built at
   its next change.
-- **The engine is the one installed with the `badger` that is run.** A `badger` that is not
-  installed, such as one run from its build directory, uses the one that
+- **The engine is the one that came with the `badger` that is run**, compiled already:
+  installed with it, or in the `Engine` directory of a downloaded release. One with no
+  engine, such as a `badger` run from its build directory, uses the one that
   `CMAKE_PREFIX_PATH` leads to.
 
 They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`
@@ -92,7 +93,8 @@ Run all of it again once a file was added or removed: Visual Studio reads its pr
 before CMake writes them anew. `badger build` sees to that itself.
 
 The program is `out/build/bin/Debug/<binary>`, with every generator. CMake finds badger
-where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`.
+where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`, which for a downloaded
+release is given its `Engine` directory.
 
 ## `badger_project()`
 

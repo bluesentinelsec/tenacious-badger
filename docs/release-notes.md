@@ -1822,3 +1822,6 @@ the path of the program it built, `run` builds before it runs, and `test` builds
 `*_test.c`; `--release` asks each for an optimized build. They run CMake on the project's own
 `CMakeLists.txt`, with the compiler they find. In C they are `tb_project_build()`,
 `tb_project_run()` and `tb_project_test()`, in `badger/project_build.h`.
+
+The desktop export carries the compiled engine, in `Engine/`, so a project in C needs a C
+compiler and CMake and nothing else to be built.

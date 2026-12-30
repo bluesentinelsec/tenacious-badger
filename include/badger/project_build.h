@@ -68,8 +68,8 @@ typedef struct tb_project_build_options
  * 3.25 or later. A missing one is a diagnostic that says what to install. An
  * error of the compiler's is shown as the compiler wrote it.
  *
- * The engine is the one installed with the running program, found from where
- * its executable is. A badger that is not installed uses the one that
+ * The engine is the one that came with the running program, installed or in an
+ * export, found from where its executable is. A badger with none uses the one that
  * `CMAKE_PREFIX_PATH`, in the environment, leads CMake to.
  *
  * @param options Required; `options->directory` is required.
