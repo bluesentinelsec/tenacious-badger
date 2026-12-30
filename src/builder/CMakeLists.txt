@@ -21,6 +21,7 @@ set(TB_BUILD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/build_files.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_icon.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_key.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build_native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_package.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_project.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_runtime.c"

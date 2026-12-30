@@ -595,7 +595,8 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
     (void)tb_command_register(registry, &plugins);
     (void)tb_command_register(registry, &selftest);
     const tb_command run = {.name = "run",
-                            .summary = "Run the tool project here, with its program's arguments.",
+                            .summary =
+                                "Run the project here, built first, with its program's arguments.",
                             .run = tb_host_command_run,
                             .version = 1};
 
@@ -611,7 +612,7 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                             .version = 1};
 
     const tb_command test = {.name = "test",
-                             .summary = "Run the tests of the tool project here.",
+                             .summary = "Run the tests of the project here.",
                              .run = tb_host_command_test,
                              .version = 1};
 
@@ -626,16 +627,16 @@ static void tb_host_cli_register(tb_command_registry *registry, tb_host_cli *cli
                                      .version = 1};
 
     const tb_command build = {.name = "build",
-                              .summary = "Ship the tool project here as one native program.",
+                              .summary = "Build the project here, and say where its program is.",
                               .run = tb_host_command_build,
                               .version = 1};
-    /* The same command under the names the author approved for it (#498). */
+    /* What build does for a tool in Ruby, by the names that say so. */
     const tb_command package = {.name = "package",
-                                .summary = "Ship the tool project here: the same as build.",
+                                .summary = "Ship the tool in Ruby here as one native program.",
                                 .run = tb_host_command_build,
                                 .version = 1};
     const tb_command dist = {.name = "dist",
-                             .summary = "Ship the tool project here: the same as build.",
+                             .summary = "Ship the tool in Ruby here as one native program.",
                              .run = tb_host_command_build,
                              .version = 1};
 

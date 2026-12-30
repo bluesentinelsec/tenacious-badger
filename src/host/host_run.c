@@ -1,14 +1,14 @@
-/* `badger run`: the tool project in the current directory run with its
- * program's arguments, as `go run .` and `cargo run` run theirs; the front
- * end of badger/tool.h. The program's arguments are those after `--args`,
- * word for word, as gdb's `--args` gives them, and nowhere else; its exit
+/* `badger run`: the project in the current directory run with its program's
+ * arguments, as `go run .` and `cargo run` run theirs, and in C built first;
+ * the front end of badger/project_build.h and, for Ruby, badger/tool.h. The program's arguments are
+ * those after `--args`, word for word, as gdb's `--args` gives them, and nowhere else; its exit
  * code is badger's, and its standard streams are badger's own. -C, badger's
  * own option, runs a project elsewhere. */
 #include "host_commands.h"
 
 #include "badger/cli.h"
 #include "badger/command.h"
-#include "badger/process.h"
+#include "badger/project_build.h"
 #include "badger/tool.h"
 
 #include <stdlib.h>
@@ -20,18 +20,26 @@ int tb_host_command_run(const tb_command_call *call)
 {
     const char *const *arguments = NULL;
     size_t argument_count = 0;
-    const tb_cli_option options[] = {tb_command_args_option(&arguments, &argument_count)};
+    bool release = false;
+    const tb_cli_option options[] = {
+        {.long_name = "release",
+         .flag = &release,
+         .help = "Build a project in C optimized, as it ships, in place of one to debug."},
+        tb_command_args_option(&arguments, &argument_count),
+    };
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Run the tool project in the current directory, as go run . and cargo run do: its "
-            "manifest and layout checked, granted only the features it declares, its "
-            "main.rb loaded and main(args) called with the words after --args. Its "
-            "standard input, output and error are badger's, and its exit code is badger's.\n\n",
+            "Run the project in the current directory, as go run . and cargo run do, its program "
+            "given the words after --args. A project in C is built first, so that what runs is "
+            "never older than its source. A tool in Ruby runs from its source, granted only the "
+            "features it declares. The program's standard input, output and error are badger's, "
+            "and its exit code is badger's.\n\n",
         .epilog = "Examples:\n\n"
+                  "  badger run\n"
                   "  badger run --args Seattle\n"
                   "  badger -C tools/weather run --args --verbose Seattle\n\n"
-                  "The second runs a project elsewhere, and gives main both words.\n\n",
+                  "The last runs a project elsewhere, and gives its program both words.\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
     };
@@ -46,13 +54,19 @@ int tb_host_command_run(const tb_command_call *call)
     {
         return tb_command_finish(call, &outcome);
     }
-    const size_t length = tb_process_current_directory(directory, sizeof(directory));
-    if (length == 0 || length >= sizeof(directory))
+    if (!tb_host_project_directory(call, directory, sizeof(directory)))
     {
-        tb_command_error(call, "the current directory could not be read");
         return TB_TOOL_EXIT_FAILURE;
     }
     tb_command_flush(call);
+    if (tb_host_project_is_native(directory))
+    {
+        const tb_project_build_options native = {.directory = directory,
+                                                 .release = release,
+                                                 .verbose = call->style->verbosity > 0,
+                                                 .color = call->style->color};
+        return tb_project_run(&native, argument_count > 0 ? arguments : NULL, argument_count);
+    }
     tb_tool_options run = TB_TOOL_OPTIONS_INIT;
     run.directory = directory;
     run.arguments = argument_count > 0 ? arguments : NULL;

@@ -1,6 +1,7 @@
-/* `badger build`, and its other names `badger package` and `badger dist`:
- * the tool project in the current directory shipped as one native
- * program (decision 0022); the front end of badger/build.h. Every argument
+/* `badger build`: the project in the current directory built, and in C the
+ * path of its program said (badger/project_build.h). A tool in Ruby is
+ * shipped as one native program (decision 0022, badger/build.h), as `badger
+ * package` and `badger dist` do too. Every argument
  * is a named flag, with a one-letter abbreviation where one is obvious
  * (decision 0014); the manifest's "build" holds the defaults they override.
  * -C, badger's own option, builds a project elsewhere, and its --verbose
@@ -10,7 +11,8 @@
 #include "badger/build.h"
 #include "badger/cli.h"
 #include "badger/command.h"
-#include "badger/process.h"
+#include "badger/project_build.h"
+#include "badger/str.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,6 +22,30 @@
 
 /* --data's choices, in the order of tb_build_data after its default. */
 static const char *const tb_host_build_data_choices[] = {"embed", "archive"};
+
+/* Builds a project in C, and says where its program is. */
+static int tb_host_build_native(const tb_command_call *call, const char *directory, bool release)
+{
+    const tb_project_build_options native = {.directory = directory,
+                                             .release = release,
+                                             .verbose = call->style->verbosity > 0,
+                                             .color = call->style->color};
+    char *program = NULL;
+
+    if (!tb_str_ends_with(call->name, "build"))
+    {
+        tb_command_error(call, "packaging a project in C is not implemented yet: badger build "
+                               "builds its program");
+        return TB_BUILD_EXIT_FAILURE;
+    }
+    const int code = tb_project_build(&native, &program);
+    if (code == TB_BUILD_EXIT_SUCCESS)
+    {
+        (void)tb_command_print(call, "%s\n", program);
+    }
+    tb_str_free(NULL, program);
+    return code;
+}
 
 int tb_host_command_build(const tb_command_call *call)
 {
@@ -31,6 +57,7 @@ int tb_host_command_build(const tb_command_call *call)
     const char *password_file = NULL;
     bool random_key = false;
     bool debug = false;
+    bool release = false;
     const char *output = NULL;
     const char *target = NULL;
     const tb_cli_option options[] = {
@@ -64,7 +91,13 @@ int tb_host_command_build(const tb_command_call *call)
          .flag = &random_key,
          .help = "A fresh random key for this build alone: the program and its data ship "
                  "together."},
-        {.long_name = "debug", .flag = &debug, .help = "An unoptimized build with symbols."},
+        {.long_name = "debug",
+         .flag = &debug,
+         .help = "An unoptimized build with symbols, as a project in C is built unless told "
+                 "otherwise."},
+        {.long_name = "release",
+         .flag = &release,
+         .help = "An optimized build, as a tool in Ruby is built unless told otherwise."},
         {.short_name = 'o',
          .long_name = "out",
          .name = "DIR",
@@ -78,13 +111,16 @@ int tb_host_command_build(const tb_command_call *call)
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Ship the tool project in the current directory as one native program: its Ruby "
-            "compiled, its data/ packed, and the runtime with only the features it declares "
-            "linked in. It needs a C compiler and CMake. The folder, its archive and checksum, "
-            "and a manifest for badger get go in out/dist. package and dist are other names "
-            "of build.\n\n",
+            "Build the project in the current directory. It needs a C compiler and CMake. The "
+            "program and the tests of a project in C are built, with its own CMakeLists.txt, in "
+            "out/debug or out/release, and the program's path is written. A tool in Ruby is "
+            "shipped as one native program: its Ruby compiled, its data/ packed, and the "
+            "runtime with only the features it declares linked in; the folder, its archive and "
+            "checksum, and a manifest for badger get go in out/dist. The options but --debug "
+            "and --release are for a tool in Ruby.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger build\n"
+                  "  badger build --release\n"
                   "  badger build --data archive --obfuscate\n"
                   "  badger build --obfuscate --password-file secrets/password.txt\n"
                   "  badger -C tools/weather --verbose build --debug -o build-out\n\n",
@@ -98,11 +134,25 @@ int tb_host_command_build(const tb_command_call *call)
     {
         return tb_command_finish(call, &outcome);
     }
-    const size_t length = tb_process_current_directory(directory, sizeof(directory));
-    if (length == 0 || length >= sizeof(directory))
+    if (!tb_host_project_directory(call, directory, sizeof(directory)))
     {
-        tb_command_error(call, "the current directory could not be read");
         return TB_BUILD_EXIT_FAILURE;
+    }
+    if (debug && release)
+    {
+        tb_command_error(call, "--debug and --release are two builds: give one of them");
+        return TB_BUILD_EXIT_USAGE;
+    }
+    if (tb_host_project_is_native(directory))
+    {
+        if (data_given || obfuscate || random_key || key_file != NULL || password != NULL ||
+            password_file != NULL || output != NULL || target != NULL)
+        {
+            tb_command_error(call, "a project in C takes --debug or --release alone");
+            return TB_BUILD_EXIT_USAGE;
+        }
+        tb_command_flush(call);
+        return tb_host_build_native(call, directory, release);
     }
     if (password != NULL)
     {

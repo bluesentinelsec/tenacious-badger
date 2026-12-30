@@ -9,6 +9,10 @@ source.
 badger new                                          # a game, asking for what it needs
 badger new --name "Star Road" --yes                 # the same, asking nothing
 badger new --name "Word Count" --type tool --yes    # a command-line tool
+
+badger run                                          # build it and run it
+badger test                                         # build it and run its tests
+badger build --release                              # build it as it ships
 ```
 
 [`badger new`](badger-new.md) has every flag and rule.
@@ -51,7 +55,29 @@ A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
   | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
 
-## Building it
+## Building, running and testing it
+
+| Command | Does |
+| --- | --- |
+| `badger build` | Builds the program and its tests, and writes the program's path, alone, on standard output |
+| `badger run [--args ARGUMENTS...]` | Builds, then runs the program, so that what runs is never older than its source. The program has badger's streams and current directory, and its exit code is badger's |
+| `badger test [--run TEXT]` | Builds, then runs every `*_test.c`, each case in a process of its own, or only those whose names hold `TEXT` |
+
+- **A build is one to debug** unless `--release` is given. Each is kept, in `out/debug`
+  and `out/release`, so that only what changed is compiled again.
+- **They run CMake on the project's own `CMakeLists.txt`**, with the compiler they find:
+  Visual Studio's on Windows, with no developer prompt, and `$CC` or `cc` elsewhere. A
+  missing compiler or CMake is an error that says what to install. `badger --verbose build`
+  shows all that they write.
+- **The engine is the one installed with the `badger` that is run.** A `badger` that is not
+  installed, such as one run from its build directory, uses the one that
+  `CMAKE_PREFIX_PATH` leads to.
+
+They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`
+and `tb_project_test()`.
+
+CMake alone does the same, and so does an IDE that opens a directory with a
+`CMakeLists.txt`:
 
 ```text
 cmake -S . -B out/build
@@ -59,12 +85,11 @@ cmake --build out/build
 ctest --test-dir out/build -C Debug
 ```
 
-The program is `out/build/bin/Debug/<binary>`, with every generator. CMake finds
-badger where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`. An IDE that
-opens a directory with a `CMakeLists.txt` builds the same program.
+Run all of it again once a file was added or removed: Visual Studio reads its projects
+before CMake writes them anew. `badger build` sees to that itself.
 
-`badger run`, `test` and `build` are for tools in Ruby today, and say so in a project in
-C ([#938](https://github.com/bluesentinelsec/tenacious-badger/issues/938)).
+The program is `out/build/bin/Debug/<binary>`, with every generator. CMake finds badger
+where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`.
 
 ## `badger_project()`
 
@@ -88,4 +113,4 @@ An app carries the engine's shaders. Code is compiled as C17 with strong warning
 ## Not implemented yet
 
 `--language cpp`, an app in Ruby, `--type library` and `--type plugin` are refused, each by
-its name.
+its name, and so is `badger package` in a project in C.

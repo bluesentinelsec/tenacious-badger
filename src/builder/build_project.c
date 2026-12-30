@@ -44,28 +44,40 @@ static void tb_build_say_manifest(const tb_build_session *session,
     }
 }
 
+/* Checks that this build is for a project of a type in a language; false, said. */
+static bool tb_build_check_kind(const tb_build_session *session, const char *type,
+                                const char *language)
+{
+    const bool tool = tb_str_equal(type, "tool");
+
+    if (!tb_str_equal(language, session->native ? "c" : "ruby"))
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: %s a project whose language is \"%s\" is not "
+                       "implemented [language]\n",
+                       session->native ? "building" : "shipping", language);
+        return false;
+    }
+    if (!tool && !(session->native && tb_str_equal(type, "app")))
+    {
+        tb_build_error(
+            session, "project.json:1:1: error: a project of type \"%s\" is not %s [tool-type]\n",
+            type,
+            session->native ? "an app or a tool, which are all that badger builds in C"
+                            : "a tool, which is all badger build ships in Ruby yet: set \"type\": "
+                              "\"tool\"");
+        return false;
+    }
+    return true;
+}
+
 /* Reads what the build needs from a loaded manifest; false, said. */
 static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded)
 {
     tb_build_project *project = &session->project;
     tb_data_node *root = tb_data_root(tb_project_document(loaded));
-    const char *type = tb_project_type(loaded);
-    if (!tb_str_equal(tb_project_language(loaded), "ruby"))
+    if (!tb_build_check_kind(session, tb_project_type(loaded), tb_project_language(loaded)))
     {
-        tb_build_error(
-            session,
-            "project.json:1:1: error: only a project in Ruby is built by badger yet, and "
-            "this one's language is \"%s\": use CMake, as its README.md says "
-            "[language]\n",
-            tb_project_language(loaded));
-        return false;
-    }
-    if (!tb_str_equal(type, "tool"))
-    {
-        tb_build_error(session,
-                       "project.json:1:1: error: a project of type \"%s\" is not a tool, which is "
-                       "all badger build ships yet: set \"type\": \"tool\" [tool-type]\n",
-                       type);
         return false;
     }
     project->name = tb_build_manifest_string(root, "name");
