@@ -1762,6 +1762,9 @@ A window shows an image that the processor drew, with no graphics API:
 `tb_window_present_pixels()` in `badger/window.h`, on Windows, X11, Wayland and
 macOS.
 
+Frames are shown in high dynamic range on Metal too, on a Mac whose display goes past
+white, as a MacBook Pro's does ([high dynamic range](renderer.md#high-dynamic-range)).
+
 The studio has a map to walk through: `badger studio --demo=foundry`, corridors and halls
 over lava, lit by lamps, with fog, shadows, water, glass, embers and marks, on every backend
 ([the foundry demo](demo.md#the-foundry-demo)).

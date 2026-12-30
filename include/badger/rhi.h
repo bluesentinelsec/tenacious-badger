@@ -613,7 +613,7 @@ typedef enum tb_rhi_color_space
 /** @brief What the display a window is on can show: see tb_rhi_display_of(). */
 typedef struct tb_rhi_display
 {
-    bool hdr;   /**< It is in a high dynamic range mode now. */
+    bool hdr;   /**< It shows high dynamic range now: where a system has a mode for it, it is on. */
     float peak; /**< The brightest it says a small part of it can be, in nits; 0 for unknown. */
     float sdr_white; /**< The nits the system shows sRGB's white at beside HDR; 0 for unknown. */
 } tb_rhi_display;

@@ -184,6 +184,7 @@ void tb_metal_release(void *state, void *object);
 tb_rhi_result tb_metal_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,
                                          tb_rhi_swap_chain_images *images, tb_rhi_error *error);
+void tb_metal_display_of(void *state, struct tb_window *window, tb_rhi_display *display);
 void tb_metal_swap_chain_destroy(void *state, void *chain);
 uint32_t tb_metal_swap_chain_current(void *state, void *chain);
 tb_rhi_result tb_metal_swap_chain_present(void *state, void *chain);

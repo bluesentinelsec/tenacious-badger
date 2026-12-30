@@ -2,6 +2,10 @@
 #include "badger/window.h"
 #include "metal_internal.h"
 
+/* The nits macOS shows as the white of standard range, in a layer of PQ. What a
+ * display can show beyond it is told in multiples of it. */
+#define METAL_WHITE 100.0
+
 /* CAMetalLayer acquires a drawable only when the compositor can display it.
  * Stable RHI image handles name private render targets. Present acquires the
  * drawable late and copies the completed image, so an occluded window cannot
@@ -26,6 +30,67 @@ typedef struct metal_size
 static void set_bool(tb_metal_device *d, void *receiver, const char *selector, bool value)
 {
     TB_METAL_METHOD(d, void, bool)(receiver, d->selector(selector), value);
+}
+
+static double get_number(tb_metal_device *d, void *receiver, const char *selector)
+{
+    return ((double (*)(void *, void *))d->send)(receiver, d->selector(selector));
+}
+
+/* macOS has no mode to be in: a display shows what is brighter than white wherever
+ * it has room above it, which is as much as its brightness leaves. It says so of now
+ * once something shows it, and until then only what it could at best. */
+void tb_metal_display_of(void *state, tb_window *window, tb_rhi_display *display)
+{
+    tb_metal_device *const d = state;
+    tb_window_native native = {0};
+
+    tb_window_native_of(window, &native);
+    if (native.backend != TB_WINDOW_BACKEND_COCOA)
+    {
+        return;
+    }
+    void *const pool = d->pool_push();
+    void *const screen = tb_metal_get(d, tb_metal_get(d, native.system, "window"), "screen");
+    if (screen != NULL)
+    {
+        const double most =
+            get_number(d, screen, "maximumPotentialExtendedDynamicRangeColorComponentValue");
+        const double now = get_number(d, screen, "maximumExtendedDynamicRangeColorComponentValue");
+        if (most > 1.0)
+        {
+            *display = (tb_rhi_display){.hdr = true,
+                                        .peak = (float)(METAL_WHITE * (now > 1.0 ? now : most)),
+                                        .sdr_white = (float)METAL_WHITE};
+        }
+    }
+    d->pool_pop(pool);
+}
+
+/* Have a layer read its pixels as HDR10, and show them as bright as they say. The
+ * system then maps no tones: what the display has no room for is its brightest. */
+static bool show_hdr10(tb_metal_device *d, void *layer, tb_library_error *error)
+{
+    tb_library *graphics = NULL;
+    tb_library_function functions[2] = {0};
+    const tb_library_binding bindings[] = {{"CGColorSpaceCreateWithName", &functions[0], true},
+                                           {"CGColorSpaceRelease", &functions[1], true}};
+    void *name = NULL;
+    bool shown = false;
+
+    if (tb_library_open("CoreGraphics.framework/CoreGraphics", TB_LIBRARY_SEARCH_SYSTEM, &graphics,
+                        error) == TB_LIBRARY_OK &&
+        tb_library_bind(graphics, bindings, 2, error) == TB_LIBRARY_OK &&
+        tb_library_find_data(graphics, "kCGColorSpaceITUR_2100_PQ", &name, error) == TB_LIBRARY_OK)
+    {
+        void *const space = ((void *(*)(void *))functions[0])(*(void **)name);
+        tb_metal_set(d, layer, "setColorspace:", space);
+        set_bool(d, layer, "setWantsExtendedDynamicRangeContent:", true);
+        ((void (*)(void *))functions[1])(space);
+        shown = true;
+    }
+    tb_library_close(graphics);
+    return shown;
 }
 
 static void release_images(tb_metal_device *d, tb_rhi_swap_chain_images *images)
@@ -108,12 +173,19 @@ tb_rhi_result tb_metal_swap_chain_create(void *state, tb_window *window,
     tb_metal_device *const d = state;
     tb_window_native native = {0};
     tb_window_native_of(window, &native);
+    const bool hdr = desc->color_space == TB_RHI_COLOR_SPACE_HDR10;
     if (native.backend != TB_WINDOW_BACKEND_COCOA ||
-        (desc->format != TB_RHI_FORMAT_B8G8R8A8_UNORM &&
+        (!hdr && desc->format != TB_RHI_FORMAT_B8G8R8A8_UNORM &&
          desc->format != TB_RHI_FORMAT_B8G8R8A8_SRGB))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
                            "Metal presentation requires a Cocoa view and a BGRA8 target");
+    }
+    tb_rhi_display display = {0};
+    tb_metal_display_of(d, window, &display);
+    if (hdr && !display.hdr)
+    {
+        return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "metal: HDR10 cannot be shown here");
     }
     metal_chain *const chain = tb_calloc(1, sizeof(*chain));
     void *const pool = d->pool_push();
@@ -139,8 +211,12 @@ tb_rhi_result tb_metal_swap_chain_create(void *state, tb_window *window,
         ((bool (*)(void *, void *))d->send)(chain->view, d->selector("wantsLayer"));
     chain->previous_layer = tb_metal_get(d, tb_metal_get(d, chain->view, "layer"), "retain");
     tb_metal_set(d, chain->layer, "setDevice:", d->gpu);
-    tb_metal_number(d, chain->layer,
-                    "setPixelFormat:", desc->format == TB_RHI_FORMAT_B8G8R8A8_UNORM ? 80ul : 81ul);
+    tb_metal_number(d, chain->layer, "setPixelFormat:", tb_metal_pixel_format(desc->format));
+    if (hdr && !show_hdr10(d, chain->layer, &load))
+    {
+        result = tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Metal presentation: %s", load.message);
+        goto failed;
+    }
     set_bool(d, chain->layer, "setFramebufferOnly:", false);
     tb_metal_set(d, chain->view, "setLayer:", chain->layer);
     set_bool(d, chain->view, "setWantsLayer:", true);
