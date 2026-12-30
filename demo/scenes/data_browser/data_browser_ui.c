@@ -63,10 +63,10 @@ static void browser_say(data_browser *browser, const char *message)
 static void browser_count(data_browser *browser)
 {
     char text[96] = {0};
-    const size_t chosen = tb_table_selection(browser->table, NULL, 0);
+    const size_t chosen = tb_table_view_selection(browser->table, NULL, 0);
 
     (void)tb_fmt_buffer(text, sizeof(text), "%zu of %zu rows, %zu chosen",
-                        tb_table_row_count(browser->table), browser->store.count, chosen);
+                        tb_table_view_row_count(browser->table), browser->store.count, chosen);
     (void)tb_widget_set_text(browser->status, text);
 }
 
@@ -74,8 +74,8 @@ static void browser_count(data_browser *browser)
  * since rows are chosen by their numbers. */
 static void browser_rows_changed(data_browser *browser)
 {
-    tb_table_clear_selection(browser->table);
-    (void)tb_table_refresh(browser->table);
+    tb_table_view_clear_selection(browser->table);
+    (void)tb_table_view_refresh(browser->table);
     browser_count(browser);
 }
 
@@ -88,16 +88,16 @@ void data_browser_add(data_browser *browser)
     const size_t row = data_store_add(&browser->store);
 
     browser_rows_changed(browser);
-    (void)tb_table_select(browser->table, row, true);
-    (void)tb_table_activate(browser->table, row);
-    (void)tb_table_see(browser->table, row);
+    (void)tb_table_view_select(browser->table, row, true);
+    (void)tb_table_view_activate(browser->table, row);
+    (void)tb_table_view_see(browser->table, row);
     browser_count(browser);
     browser_say(browser, "Added a part. Press F2 to name it.");
 }
 
 size_t data_browser_delete_selected(data_browser *browser)
 {
-    const size_t chosen = tb_table_selection(browser->table, NULL, 0);
+    const size_t chosen = tb_table_view_selection(browser->table, NULL, 0);
     char text[64] = {0};
 
     if (chosen == 0)
@@ -106,7 +106,7 @@ size_t data_browser_delete_selected(data_browser *browser)
         return 0;
     }
     size_t *const rows = tb_calloc(chosen, sizeof(*rows));
-    (void)tb_table_selection(browser->table, rows, chosen);
+    (void)tb_table_view_selection(browser->table, rows, chosen);
     const size_t removed = data_store_remove(&browser->store, rows, chosen);
     tb_free(rows);
     browser_rows_changed(browser);
@@ -228,7 +228,7 @@ static void browser_on_search(const tb_gui_event *event, void *user)
     {
         memcpy(text, typed.bytes, length);
     }
-    (void)tb_table_set_filter_text(browser->table, text, NULL, 0);
+    (void)tb_table_view_set_filter_text(browser->table, text, NULL, 0);
     browser_count(browser);
 }
 
@@ -236,7 +236,7 @@ static void browser_on_sort(const tb_gui_event *event, void *user)
 {
     data_browser *const browser = user;
     bool descending = false;
-    const size_t column = tb_table_sort_column(browser->table, &descending);
+    const size_t column = tb_table_view_sort_column(browser->table, &descending);
     char text[64] = {0};
 
     (void)event;
@@ -253,10 +253,10 @@ static void browser_on_sort(const tb_gui_event *event, void *user)
 static void browser_on_edit(const tb_gui_event *event, void *user)
 {
     data_browser *const browser = user;
-    tb_table_edit_result result = {0};
+    tb_table_view_edit_result result = {0};
 
     (void)event;
-    if (!tb_table_last_edit(browser->table, &result))
+    if (!tb_table_view_last_edit(browser->table, &result))
     {
         return;
     }
@@ -305,29 +305,30 @@ void data_browser_open(data_browser *browser, tb_gui *gui, size_t count)
     (void)browser_button(bar, "Import", 4, browser_on_import, browser);
     (void)browser_button(bar, "Export", 5, browser_on_export, browser);
 
-    browser->table = tb_table(root, &(tb_table_desc){.source = {.user = browser,
-                                                                .row_count = browser_row_count,
-                                                                .cell_text = browser_cell_text,
-                                                                .cell_color = browser_cell_color,
-                                                                .compare = browser_compare,
-                                                                .set_text = browser_set_text},
-                                                     .selectmode = TB_LISTBOX_EXTENDED,
-                                                     .height = 20,
-                                                     .striped = true,
-                                                     .command = browser_on_select,
-                                                     .sort_command = browser_on_sort,
-                                                     .edit_command = browser_on_edit,
-                                                     .user = browser});
+    browser->table =
+        tb_table_view(root, &(tb_table_view_desc){.source = {.user = browser,
+                                                             .row_count = browser_row_count,
+                                                             .cell_text = browser_cell_text,
+                                                             .cell_color = browser_cell_color,
+                                                             .compare = browser_compare,
+                                                             .set_text = browser_set_text},
+                                                  .selectmode = TB_LISTBOX_EXTENDED,
+                                                  .height = 20,
+                                                  .striped = true,
+                                                  .command = browser_on_select,
+                                                  .sort_command = browser_on_sort,
+                                                  .edit_command = browser_on_edit,
+                                                  .user = browser});
     for (int32_t column = 0; column < DATA_COLUMN_COUNT; column++)
     {
         const bool number = column == DATA_COLUMN_ID || column == DATA_COLUMN_QUANTITY ||
                             column == DATA_COLUMN_PRICE;
-        (void)tb_table_add_column(
+        (void)tb_table_view_add_column(
             browser->table,
-            &(tb_table_column_desc){.heading = data_column_name((data_column)column),
-                                    .width = widths[column],
-                                    .align = number ? TB_FONT_ALIGN_RIGHT : TB_FONT_ALIGN_LEFT,
-                                    .editable = column != DATA_COLUMN_ID});
+            &(tb_table_view_column_desc){.heading = data_column_name((data_column)column),
+                                         .width = widths[column],
+                                         .align = number ? TB_FONT_ALIGN_RIGHT : TB_FONT_ALIGN_LEFT,
+                                         .editable = column != DATA_COLUMN_ID});
     }
     (void)tb_grid(browser->table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
 

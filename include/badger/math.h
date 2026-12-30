@@ -51,6 +51,7 @@
 #define TB_MATH_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <math.h>
 #include <stdbool.h>
@@ -178,31 +179,31 @@ static inline bool tb_nearly_equal(float a, float b, float tolerance)
 /** @brief `a + b`. */
 static inline tb_vec2 tb_vec2_add(tb_vec2 a, tb_vec2 b)
 {
-    return (tb_vec2){a.x + b.x, a.y + b.y};
+    return TB_LITERAL(tb_vec2){a.x + b.x, a.y + b.y};
 }
 
 /** @brief `a − b`. */
 static inline tb_vec2 tb_vec2_sub(tb_vec2 a, tb_vec2 b)
 {
-    return (tb_vec2){a.x - b.x, a.y - b.y};
+    return TB_LITERAL(tb_vec2){a.x - b.x, a.y - b.y};
 }
 
 /** @brief Each component of `a` times `scale`. */
 static inline tb_vec2 tb_vec2_scale(tb_vec2 a, float scale)
 {
-    return (tb_vec2){a.x * scale, a.y * scale};
+    return TB_LITERAL(tb_vec2){a.x * scale, a.y * scale};
 }
 
 /** @brief Each component of `a` times the same of `b`. */
 static inline tb_vec2 tb_vec2_mul(tb_vec2 a, tb_vec2 b)
 {
-    return (tb_vec2){a.x * b.x, a.y * b.y};
+    return TB_LITERAL(tb_vec2){a.x * b.x, a.y * b.y};
 }
 
 /** @brief `−a`. */
 static inline tb_vec2 tb_vec2_negate(tb_vec2 a)
 {
-    return (tb_vec2){-a.x, -a.y};
+    return TB_LITERAL(tb_vec2){-a.x, -a.y};
 }
 
 /** @brief The dot product. */
@@ -244,19 +245,19 @@ static inline tb_vec2 tb_vec2_normalize(tb_vec2 a)
 /** @brief The point a fraction `t` of the way from `from` to `to`. */
 static inline tb_vec2 tb_vec2_lerp(tb_vec2 from, tb_vec2 to, float t)
 {
-    return (tb_vec2){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t)};
+    return TB_LITERAL(tb_vec2){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t)};
 }
 
 /** @brief The smaller of each component. */
 static inline tb_vec2 tb_vec2_min(tb_vec2 a, tb_vec2 b)
 {
-    return (tb_vec2){fminf(a.x, b.x), fminf(a.y, b.y)};
+    return TB_LITERAL(tb_vec2){fminf(a.x, b.x), fminf(a.y, b.y)};
 }
 
 /** @brief The larger of each component. */
 static inline tb_vec2 tb_vec2_max(tb_vec2 a, tb_vec2 b)
 {
-    return (tb_vec2){fmaxf(a.x, b.x), fmaxf(a.y, b.y)};
+    return TB_LITERAL(tb_vec2){fmaxf(a.x, b.x), fmaxf(a.y, b.y)};
 }
 
 /** @brief Whether every component is tb_nearly_equal(). */
@@ -272,31 +273,31 @@ static inline bool tb_vec2_nearly_equal(tb_vec2 a, tb_vec2 b, float tolerance)
 /** @brief `a + b`. */
 static inline tb_vec3 tb_vec3_add(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){a.x + b.x, a.y + b.y, a.z + b.z};
+    return TB_LITERAL(tb_vec3){a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
 /** @brief `a − b`. */
 static inline tb_vec3 tb_vec3_sub(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){a.x - b.x, a.y - b.y, a.z - b.z};
+    return TB_LITERAL(tb_vec3){a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
 /** @brief Each component of `a` times `scale`. */
 static inline tb_vec3 tb_vec3_scale(tb_vec3 a, float scale)
 {
-    return (tb_vec3){a.x * scale, a.y * scale, a.z * scale};
+    return TB_LITERAL(tb_vec3){a.x * scale, a.y * scale, a.z * scale};
 }
 
 /** @brief Each component of `a` times the same of `b`. */
 static inline tb_vec3 tb_vec3_mul(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){a.x * b.x, a.y * b.y, a.z * b.z};
+    return TB_LITERAL(tb_vec3){a.x * b.x, a.y * b.y, a.z * b.z};
 }
 
 /** @brief `−a`. */
 static inline tb_vec3 tb_vec3_negate(tb_vec3 a)
 {
-    return (tb_vec3){-a.x, -a.y, -a.z};
+    return TB_LITERAL(tb_vec3){-a.x, -a.y, -a.z};
 }
 
 /** @brief The dot product. */
@@ -308,7 +309,7 @@ static inline float tb_vec3_dot(tb_vec3 a, tb_vec3 b)
 /** @brief The cross product, by the right-hand rule: x × y = z. */
 static inline tb_vec3 tb_vec3_cross(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    return TB_LITERAL(tb_vec3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
 
 /** @brief The squared length, which orders lengths without a square root. */
@@ -344,19 +345,20 @@ static inline tb_vec3 tb_vec3_normalize(tb_vec3 a)
 /** @brief The point a fraction `t` of the way from `from` to `to`. */
 static inline tb_vec3 tb_vec3_lerp(tb_vec3 from, tb_vec3 to, float t)
 {
-    return (tb_vec3){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t), tb_lerp(from.z, to.z, t)};
+    return TB_LITERAL(tb_vec3){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t),
+                               tb_lerp(from.z, to.z, t)};
 }
 
 /** @brief The smaller of each component. */
 static inline tb_vec3 tb_vec3_min(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)};
+    return TB_LITERAL(tb_vec3){fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z)};
 }
 
 /** @brief The larger of each component. */
 static inline tb_vec3 tb_vec3_max(tb_vec3 a, tb_vec3 b)
 {
-    return (tb_vec3){fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z)};
+    return TB_LITERAL(tb_vec3){fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z)};
 }
 
 /** @brief Whether every component is tb_nearly_equal(). */
@@ -373,43 +375,43 @@ static inline bool tb_vec3_nearly_equal(tb_vec3 a, tb_vec3 b, float tolerance)
 /** @brief `a` with a fourth component: 1 for a point, 0 for a direction. */
 static inline tb_vec4 tb_vec4_from_vec3(tb_vec3 a, float w)
 {
-    return (tb_vec4){a.x, a.y, a.z, w};
+    return TB_LITERAL(tb_vec4){a.x, a.y, a.z, w};
 }
 
 /** @brief The first three components of `a`. */
 static inline tb_vec3 tb_vec3_from_vec4(tb_vec4 a)
 {
-    return (tb_vec3){a.x, a.y, a.z};
+    return TB_LITERAL(tb_vec3){a.x, a.y, a.z};
 }
 
 /** @brief `a + b`. */
 static inline tb_vec4 tb_vec4_add(tb_vec4 a, tb_vec4 b)
 {
-    return (tb_vec4){a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
+    return TB_LITERAL(tb_vec4){a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
 }
 
 /** @brief `a − b`. */
 static inline tb_vec4 tb_vec4_sub(tb_vec4 a, tb_vec4 b)
 {
-    return (tb_vec4){a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
+    return TB_LITERAL(tb_vec4){a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
 }
 
 /** @brief Each component of `a` times `scale`. */
 static inline tb_vec4 tb_vec4_scale(tb_vec4 a, float scale)
 {
-    return (tb_vec4){a.x * scale, a.y * scale, a.z * scale, a.w * scale};
+    return TB_LITERAL(tb_vec4){a.x * scale, a.y * scale, a.z * scale, a.w * scale};
 }
 
 /** @brief Each component of `a` times the same of `b`. */
 static inline tb_vec4 tb_vec4_mul(tb_vec4 a, tb_vec4 b)
 {
-    return (tb_vec4){a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w};
+    return TB_LITERAL(tb_vec4){a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w};
 }
 
 /** @brief `−a`. */
 static inline tb_vec4 tb_vec4_negate(tb_vec4 a)
 {
-    return (tb_vec4){-a.x, -a.y, -a.z, -a.w};
+    return TB_LITERAL(tb_vec4){-a.x, -a.y, -a.z, -a.w};
 }
 
 /** @brief The dot product. */
@@ -451,20 +453,20 @@ static inline tb_vec4 tb_vec4_normalize(tb_vec4 a)
 /** @brief The point a fraction `t` of the way from `from` to `to`. */
 static inline tb_vec4 tb_vec4_lerp(tb_vec4 from, tb_vec4 to, float t)
 {
-    return (tb_vec4){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t), tb_lerp(from.z, to.z, t),
-                     tb_lerp(from.w, to.w, t)};
+    return TB_LITERAL(tb_vec4){tb_lerp(from.x, to.x, t), tb_lerp(from.y, to.y, t),
+                               tb_lerp(from.z, to.z, t), tb_lerp(from.w, to.w, t)};
 }
 
 /** @brief The smaller of each component. */
 static inline tb_vec4 tb_vec4_min(tb_vec4 a, tb_vec4 b)
 {
-    return (tb_vec4){fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z), fminf(a.w, b.w)};
+    return TB_LITERAL(tb_vec4){fminf(a.x, b.x), fminf(a.y, b.y), fminf(a.z, b.z), fminf(a.w, b.w)};
 }
 
 /** @brief The larger of each component. */
 static inline tb_vec4 tb_vec4_max(tb_vec4 a, tb_vec4 b)
 {
-    return (tb_vec4){fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z), fmaxf(a.w, b.w)};
+    return TB_LITERAL(tb_vec4){fmaxf(a.x, b.x), fmaxf(a.y, b.y), fmaxf(a.z, b.z), fmaxf(a.w, b.w)};
 }
 
 /** @brief Whether every component is tb_nearly_equal(). */
@@ -481,22 +483,22 @@ static inline bool tb_vec4_nearly_equal(tb_vec4 a, tb_vec4 b, float tolerance)
 /** @brief The rotation that turns nothing. */
 static inline tb_quat tb_quat_identity(void)
 {
-    return (tb_quat){0.0f, 0.0f, 0.0f, 1.0f};
+    return TB_LITERAL(tb_quat){0.0f, 0.0f, 0.0f, 1.0f};
 }
 
 /** @brief The rotation by `b`, then by `a`: the Hamilton product `a * b`. */
 static inline tb_quat tb_quat_mul(tb_quat a, tb_quat b)
 {
-    return (tb_quat){a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-                     a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-                     a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-                     a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+    return TB_LITERAL(tb_quat){a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+                               a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+                               a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+                               a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
 /** @brief The conjugate, which is the inverse rotation of a unit quaternion. */
 static inline tb_quat tb_quat_conjugate(tb_quat a)
 {
-    return (tb_quat){-a.x, -a.y, -a.z, a.w};
+    return TB_LITERAL(tb_quat){-a.x, -a.y, -a.z, a.w};
 }
 
 /** @brief The dot product: the cosine of half the angle between two rotations. */
@@ -514,7 +516,7 @@ static inline tb_quat tb_quat_normalize(tb_quat a)
     {
         return a;
     }
-    return (tb_quat){a.x / length, a.y / length, a.z / length, a.w / length};
+    return TB_LITERAL(tb_quat){a.x / length, a.y / length, a.z / length, a.w / length};
 }
 
 /** @brief `v` turned by the unit quaternion `q`. */

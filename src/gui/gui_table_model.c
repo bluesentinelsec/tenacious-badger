@@ -33,7 +33,7 @@ struct tb_table_model
     size_t capacity; /* rows */
     size_t columns;
     bool *numeric; /* a column's cells compare as numbers */
-    tb_table_set_text_function *validate;
+    tb_table_view_set_text_function *validate;
     void *validate_user;
     tb_gui_model_table *tables; /* those that show it */
     size_t table_count;
@@ -119,7 +119,7 @@ static void tb_gui_model_changed(tb_table_model *model)
     {
         if (model->tables[index].follows)
         {
-            (void)tb_table_refresh(model->tables[index].table);
+            (void)tb_table_view_refresh(model->tables[index].table);
         }
     }
 }
@@ -228,7 +228,7 @@ bool tb_table_model_set_numeric(tb_table_model *model, size_t column, bool numer
     return true;
 }
 
-void tb_table_model_set_validator(tb_table_model *model, tb_table_set_text_function *validate,
+void tb_table_model_set_validator(tb_table_model *model, tb_table_view_set_text_function *validate,
                                   void *user)
 {
     TB_ASSERT(model != NULL);
@@ -302,17 +302,17 @@ static bool tb_gui_model_set_text(void *user, size_t row, size_t column, tb_text
     return true;
 }
 
-tb_table_source tb_table_model_source(tb_table_model *model)
+tb_table_view_source tb_table_model_source(tb_table_model *model)
 {
     TB_ASSERT(model != NULL);
-    return (tb_table_source){.user = model,
-                             .row_count = tb_gui_model_row_count,
-                             .cell_text = tb_gui_model_cell_text,
-                             .compare = tb_gui_model_compare,
-                             .set_text = tb_gui_model_set_text};
+    return (tb_table_view_source){.user = model,
+                                  .row_count = tb_gui_model_row_count,
+                                  .cell_text = tb_gui_model_cell_text,
+                                  .compare = tb_gui_model_compare,
+                                  .set_text = tb_gui_model_set_text};
 }
 
-tb_table_model *tb_gui_table_model_of_source(const tb_table_source *source)
+tb_table_model *tb_gui_table_model_of_source(const tb_table_view_source *source)
 {
     if (source == NULL || source->row_count != tb_gui_model_row_count)
     {

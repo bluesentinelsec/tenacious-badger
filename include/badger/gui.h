@@ -105,6 +105,7 @@
 #include "badger/canvas.h"
 #include "badger/data.h"
 #include "badger/font_catalog.h"
+#include "badger/language.h"
 #include "badger/math.h"
 #include "badger/renderer.h"
 #include "badger/stream.h"
@@ -135,7 +136,7 @@ typedef struct tb_widget
 } tb_widget;
 
 /** @brief No widget. */
-#define TB_WIDGET_NONE ((tb_widget){NULL, 0u, 0u})
+#define TB_WIDGET_NONE (TB_LITERAL(tb_widget){NULL, 0u, 0u})
 
 /** @brief A handle to a variable: a value that widgets show and edit, and
  * that callbacks watch, after Tk's `BooleanVar`, `IntVar`, `DoubleVar`, and
@@ -149,7 +150,7 @@ typedef struct tb_var
 } tb_var;
 
 /** @brief No variable. */
-#define TB_VAR_NONE ((tb_var){NULL, 0u, 0u})
+#define TB_VAR_NONE (TB_LITERAL(tb_var){NULL, 0u, 0u})
 
 /** @brief A widget's kind: see #tb_widget_class. */
 typedef struct tb_widget_class tb_widget_class;
@@ -619,77 +620,89 @@ TB_API bool tb_widget_set(tb_widget widget, const char *name, const tb_gui_value
 /** @brief A value of each type, for tb_widget_set(). @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_bool(bool value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_BOOL, {.boolean = value}};
+    tb_gui_value made = {TB_GUI_TYPE_BOOL, {false}};
+    made.boolean = value;
     return made;
 }
 
 /** @brief An integer. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_int(int32_t value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_INT, {.integer = value}};
+    tb_gui_value made = {TB_GUI_TYPE_INT, {false}};
+    made.integer = value;
     return made;
 }
 
 /** @brief A number. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_float(float value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_FLOAT, {.number = value}};
+    tb_gui_value made = {TB_GUI_TYPE_FLOAT, {false}};
+    made.number = value;
     return made;
 }
 
 /** @brief A pair. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_vec2(tb_vec2 value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_VEC2, {.vec2 = value}};
+    tb_gui_value made = {TB_GUI_TYPE_VEC2, {false}};
+    made.vec2 = value;
     return made;
 }
 
 /** @brief A color. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_color(tb_vec4 value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_COLOR, {.color = value}};
+    tb_gui_value made = {TB_GUI_TYPE_COLOR, {false}};
+    made.color = value;
     return made;
 }
 
 /** @brief Text, borrowed until it is set. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_text(tb_text value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_TEXT, {.text = value}};
+    tb_gui_value made = {TB_GUI_TYPE_TEXT, {false}};
+    made.text = value;
     return made;
 }
 
 /** @brief One of an enumeration's values. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_enum(int32_t value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_ENUM, {.integer = value}};
+    tb_gui_value made = {TB_GUI_TYPE_ENUM, {false}};
+    made.integer = value;
     return made;
 }
 
 /** @brief Flags. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_flags(uint32_t value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_FLAGS, {.flags = value}};
+    tb_gui_value made = {TB_GUI_TYPE_FLAGS, {false}};
+    made.flags = value;
     return made;
 }
 
 /** @brief A font. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_font(tb_font_spec value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_FONT, {.font = value}};
+    tb_gui_value made = {TB_GUI_TYPE_FONT, {false}};
+    made.font = value;
     return made;
 }
 
 /** @brief A callback. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_command_of(tb_gui_callback *callback, void *user)
 {
-    tb_gui_value made = {TB_GUI_TYPE_COMMAND, {.command = {callback, user}}};
+    tb_gui_value made = {TB_GUI_TYPE_COMMAND, {false}};
+    made.command.callback = callback;
+    made.command.user = user;
     return made;
 }
 
 /** @brief A variable, or none. @par Threading Thread-safe. */
 static inline tb_gui_value tb_gui_variable(tb_var value)
 {
-    tb_gui_value made = {TB_GUI_TYPE_VARIABLE, {.variable = value}};
+    tb_gui_value made = {TB_GUI_TYPE_VARIABLE, {false}};
+    made.variable = value;
     return made;
 }
 
@@ -3048,11 +3061,11 @@ typedef struct tb_scale_desc
 TB_API tb_widget tb_scale(tb_widget parent, const tb_scale_desc *desc);
 
 /** @brief Whether a progress bar shows how far, or only that work goes on. */
-typedef enum tb_progress_mode
+typedef enum tb_progress_bar_mode
 {
     TB_PROGRESS_DETERMINATE,  /**< Filled as far as its value is to its maximum. */
     TB_PROGRESS_INDETERMINATE /**< A block that moves to and fro, by tb_gui_update()'s time. */
-} tb_progress_mode;
+} tb_progress_bar_mode;
 
 /** @brief A progress bar, Tk's `ttk.Progressbar`. Properties: `value`,
  * `variable`, `maximum`, `mode`, `orient`, `length`. */
@@ -3061,7 +3074,7 @@ typedef struct tb_progressbar_desc
     tb_var variable; /**< Optional: a variable of any type it shows. */
     float maximum;   /**< Its value full; 0 is 100. */
     float value;     /**< Its value, when it has no variable. */
-    tb_progress_mode mode;
+    tb_progress_bar_mode mode;
     tb_gui_orient orient;
     float length; /**< Units long; 0 is 160. */
 } tb_progressbar_desc;
@@ -3912,7 +3925,7 @@ TB_API bool tb_treeview_set_item_color(tb_widget treeview, tb_tree_item item, co
 #define TB_GUI_CELL_CAPACITY ((size_t)256)
 
 /** @brief How many rows a table's data source has. @param user The source's. */
-typedef size_t tb_table_row_count_function(void *user);
+typedef size_t tb_table_view_row_count_function(void *user);
 
 /**
  * @brief A cell's text, as a data source gives it.
@@ -3924,17 +3937,18 @@ typedef size_t tb_table_row_count_function(void *user);
  * @return The text: in `buffer`, or the source's own, borrowed until the
  * source is asked for another cell. It need not be terminated.
  */
-typedef tb_text tb_table_cell_text_function(void *user, size_t row, size_t column, char *buffer,
-                                            size_t capacity);
+typedef tb_text tb_table_view_cell_text_function(void *user, size_t row, size_t column,
+                                                 char *buffer, size_t capacity);
 
 /** @brief A cell's color, optional. @param[out] color Written when it has
  * one. @return false for the style's text color. */
-typedef bool tb_table_cell_color_function(void *user, size_t row, size_t column, tb_vec4 *color);
+typedef bool tb_table_view_cell_color_function(void *user, size_t row, size_t column,
+                                               tb_vec4 *color);
 
 /** @brief The order of two rows by a column, optional: negative when `left`
  * comes first, positive when `right` does, zero when neither. Without it a
  * table sorts by the cells' text, byte by byte. */
-typedef int tb_table_compare_function(void *user, size_t left, size_t right, size_t column);
+typedef int tb_table_view_compare_function(void *user, size_t left, size_t right, size_t column);
 
 /**
  * @brief Take a cell's new text, typed by the user, optional: a table whose
@@ -3945,8 +3959,8 @@ typedef int tb_table_compare_function(void *user, size_t left, size_t right, siz
  * @return true when the source took it; false to refuse it, which keeps the
  * editor open.
  */
-typedef bool tb_table_set_text_function(void *user, size_t row, size_t column, tb_text text,
-                                        const char **reason);
+typedef bool tb_table_view_set_text_function(void *user, size_t row, size_t column, tb_text text,
+                                             const char **reason);
 
 /**
  * @brief A table's data source: the rows an application holds, asked for as
@@ -3956,19 +3970,19 @@ typedef bool tb_table_set_text_function(void *user, size_t row, size_t column, t
  * productivity layer over it: rows of text the engine holds, for a table
  * that needs no callbacks.
  */
-typedef struct tb_table_source
+typedef struct tb_table_view_source
 {
-    void *user;                               /**< Given to each function. */
-    tb_table_row_count_function *row_count;   /**< Required for a table that shows rows. */
-    tb_table_cell_text_function *cell_text;   /**< Required with `row_count`. */
-    tb_table_cell_color_function *cell_color; /**< Optional. */
-    tb_table_compare_function *compare;       /**< Optional. */
-    tb_table_set_text_function *set_text;     /**< Optional. */
-} tb_table_source;
+    void *user;                                    /**< Given to each function. */
+    tb_table_view_row_count_function *row_count;   /**< Required for a table that shows rows. */
+    tb_table_view_cell_text_function *cell_text;   /**< Required with `row_count`. */
+    tb_table_view_cell_color_function *cell_color; /**< Optional. */
+    tb_table_view_compare_function *compare;       /**< Optional. */
+    tb_table_view_set_text_function *set_text;     /**< Optional. */
+} tb_table_view_source;
 
-/** @brief Whether a row is shown, for tb_table_set_filter(). @param row A
+/** @brief Whether a row is shown, for tb_table_view_set_filter(). @param row A
  * row of the source. */
-typedef bool tb_table_filter_function(void *user, size_t row);
+typedef bool tb_table_view_filter_function(void *user, size_t row);
 
 /** @brief A table: rows of a data source in columns under headings, after a
  * spreadsheet's and a file list's. Only the rows in view are drawn, so a
@@ -3980,9 +3994,9 @@ typedef bool tb_table_filter_function(void *user, size_t row);
  * that is editable, edits the cell in place. It scrolls itself both ways.
  * Properties: `selectmode`, `height`, `width`, `no_headings`, `striped`,
  * `offset`, `command`, `activate_command`, `sort_command`, `edit_command`. */
-typedef struct tb_table_desc
+typedef struct tb_table_view_desc
 {
-    tb_table_source source;           /**< The rows; copied. Zero shows none. */
+    tb_table_view_source source;      /**< The rows; copied. Zero shows none. */
     tb_listbox_selectmode selectmode; /**< Browse unless chosen. */
     int32_t height;                   /**< Rows it is tall; 0 is 10. It scrolls the rest. */
     float width;                      /**< Units across; 0 is its columns' widths summed. */
@@ -3991,25 +4005,25 @@ typedef struct tb_table_desc
     /** Called when the user changes the selection. */
     tb_gui_callback *command;
     /** Called when the user activates a row, by a double click or Enter:
-     * tb_table_active() says which. */
+     * tb_table_view_active() says which. */
     tb_gui_callback *activate_command;
-    /** Called when the user sorts by a heading: tb_table_sort_column() says how. */
+    /** Called when the user sorts by a heading: tb_table_view_sort_column() says how. */
     tb_gui_callback *sort_command;
     /** Called when an edit of a cell ends, taken or refused:
-     * tb_table_last_edit() says which and why. */
+     * tb_table_view_last_edit() says which and why. */
     tb_gui_callback *edit_command;
     void *user; /**< Given to each command. */
-} tb_table_desc;
+} tb_table_view_desc;
 
 /** @brief Make a table, with no column.
  * @param parent The widget it is made in, as its last child.
  * @param desc Optional.
  * @return None when `parent` is stale. */
-TB_API tb_widget tb_table(tb_widget parent, const tb_table_desc *desc);
+TB_API tb_widget tb_table_view(tb_widget parent, const tb_table_view_desc *desc);
 
 /** @brief A column of a table. Zero is a column of 100 units, its text at
  * the left, sorted by a click, not edited. */
-typedef struct tb_table_column_desc
+typedef struct tb_table_view_column_desc
 {
     const char *heading; /**< Copied; NULL for none. */
     float width;         /**< Units; 0 is 100. */
@@ -4017,7 +4031,7 @@ typedef struct tb_table_column_desc
     tb_font_align align; /**< Where its cells' text sits; its heading follows. */
     bool editable;       /**< Its cells are edited in place, where the source takes text. */
     bool no_sort;        /**< A click on its heading does not sort. */
-} tb_table_column_desc;
+} tb_table_view_column_desc;
 
 /** @brief Add a column at the right.
  * @param table A table.
@@ -4025,33 +4039,33 @@ typedef struct tb_table_column_desc
  * index, from 0, which the source is asked for; SIZE_MAX for a stale handle,
  * another kind, or a width or a least width that is negative or not a
  * number. */
-TB_API size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc);
+TB_API size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc *desc);
 
 /** @brief How many columns a table has.
  * @param table A table.
  * @return The count; 0 for a stale handle or another kind. */
-TB_API size_t tb_table_column_count(tb_widget table);
+TB_API size_t tb_table_view_column_count(tb_widget table);
 
 /** @brief A column's width, in units; 0 for none.
  * @param table A table.
  * @param column The column's index, from 0.
  * @return The width, in units of the GUI; 0 for a column that is not there, and for a stale handle
  * or another kind. */
-TB_API float tb_table_column_width(tb_widget table, size_t column);
+TB_API float tb_table_view_column_width(tb_widget table, size_t column);
 
 /** @brief Set a column's width, at least its least.
  * @param table A table; a stale handle or another kind gives false.
  * @param column The column's index, from 0.
  * @param width Units of the GUI. One that is not finite is refused, with false.
  * @return false for none. */
-TB_API bool tb_table_set_column_width(tb_widget table, size_t column, float width);
+TB_API bool tb_table_view_set_column_width(tb_widget table, size_t column, float width);
 
 /** @brief Show the rows of another source, unsorted, unfiltered apart from
  * the filter set, with none chosen.
  * @param table A table.
  * @param source Copied; NULL shows none.
  * @return false for a stale handle or another kind. */
-TB_API bool tb_table_set_source(tb_widget table, const tb_table_source *source);
+TB_API bool tb_table_view_set_source(tb_widget table, const tb_table_view_source *source);
 
 /**
  * @brief Ask the source again: its rows were added, removed or changed.
@@ -4061,7 +4075,7 @@ TB_API bool tb_table_set_source(tb_widget table, const tb_table_source *source);
  * @param table A table.
  * @return false for a stale handle or another kind.
  */
-TB_API bool tb_table_refresh(tb_widget table);
+TB_API bool tb_table_view_refresh(tb_widget table);
 
 /**
  * @brief Sort the rows by a column, as a click on its heading does but
@@ -4071,26 +4085,27 @@ TB_API bool tb_table_refresh(tb_widget table);
  * @param descending The largest first; ignored when `column` is SIZE_MAX.
  * @return false for a column that is not there.
  */
-TB_API bool tb_table_sort(tb_widget table, size_t column, bool descending);
+TB_API bool tb_table_view_sort(tb_widget table, size_t column, bool descending);
 
 /** @brief The column the rows are sorted by; SIZE_MAX for none.
  * @param table A table.
  * @param[out] descending Optional: whether the largest is first.
  * @return The column's index; SIZE_MAX while the rows are in the source's order, and for a stale
  * handle or another kind, which give `descending` false. */
-TB_API size_t tb_table_sort_column(tb_widget table, bool *descending);
+TB_API size_t tb_table_view_sort_column(tb_widget table, bool *descending);
 
 /** @brief Show only the rows a function accepts.
  * @param table A table.
  * @param filter NULL shows
  * every row. @param user Given to it. @return false for a stale handle or
  * another kind. */
-TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void *user);
+TB_API bool tb_table_view_set_filter(tb_widget table, tb_table_view_filter_function *filter,
+                                     void *user);
 
 /**
  * @brief Show only the rows that hold a text, in any of some columns, the
  * case of ASCII letters ignored: a search box's filter. It holds beside
- * tb_table_set_filter()'s.
+ * tb_table_view_set_filter()'s.
  * @param table A table.
  * @param text Copied; NULL or "" shows every row.
  * @param columns The columns looked in, copied; NULL only at a count of 0.
@@ -4098,13 +4113,13 @@ TB_API bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filte
  * kept.
  * @return false for a stale handle or another kind.
  */
-TB_API bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *columns,
-                                     size_t column_count);
+TB_API bool tb_table_view_set_filter_text(tb_widget table, const char *text, const size_t *columns,
+                                          size_t column_count);
 
 /** @brief How many rows are shown: those the filters accept.
  * @param table A table.
  * @return The count; 0 for a stale handle or another kind. */
-TB_API size_t tb_table_row_count(tb_widget table);
+TB_API size_t tb_table_view_row_count(tb_widget table);
 
 /** @brief The source's row shown at a place, from 0 at the top, as sorted
  * and filtered; SIZE_MAX past the end.
@@ -4112,7 +4127,7 @@ TB_API size_t tb_table_row_count(tb_widget table);
  * @param position The place, from 0 at the top.
  * @return The row's number in the source; SIZE_MAX past the end, and for a stale handle or another
  * kind. */
-TB_API size_t tb_table_row_at(tb_widget table, size_t position);
+TB_API size_t tb_table_view_row_at(tb_widget table, size_t position);
 
 /** @brief The place a row of the source is shown at; SIZE_MAX when a filter
  * leaves it out, or it is not there.
@@ -4120,7 +4135,7 @@ TB_API size_t tb_table_row_at(tb_widget table, size_t position);
  * @param row The row's number in the source, from 0.
  * @return The place, from 0 at the top; SIZE_MAX for a row a filter leaves out or that is not
  * there, and for a stale handle or another kind. */
-TB_API size_t tb_table_position_of(tb_widget table, size_t row);
+TB_API size_t tb_table_view_position_of(tb_widget table, size_t row);
 
 /** @brief Choose a row of the source or not, without the command; choosing
  * one in a mode of one leaves it alone chosen.
@@ -4129,17 +4144,17 @@ TB_API size_t tb_table_position_of(tb_widget table, size_t row);
  * other.
  * @param selected Whether it is chosen after the call.
  * @return false past the end. */
-TB_API bool tb_table_select(tb_widget table, size_t row, bool selected);
+TB_API bool tb_table_view_select(tb_widget table, size_t row, bool selected);
 
 /** @brief Choose no row.
  * @param table A table; a stale handle or another kind does nothing. */
-TB_API void tb_table_clear_selection(tb_widget table);
+TB_API void tb_table_view_clear_selection(tb_widget table);
 
 /** @brief Whether a row of the source is chosen.
  * @param table A table.
  * @param row The row's number in the source, from 0.
  * @return Whether it is chosen; false past the end, and for a stale handle or another kind. */
-TB_API bool tb_table_selected(tb_widget table, size_t row);
+TB_API bool tb_table_view_selected(tb_widget table, size_t row);
 
 /** @brief The rows chosen, by their numbers in the source, least first,
  * those a filter leaves out included.
@@ -4149,28 +4164,28 @@ TB_API bool tb_table_selected(tb_widget table, size_t row);
  * @param capacity How many rows `rows` has room for; no more are written, though more may be
  * counted.
  * @return How many are chosen. */
-TB_API size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity);
+TB_API size_t tb_table_view_selection(tb_widget table, size_t *rows, size_t capacity);
 
 /** @brief The active row, which the keyboard moves and a double click
  * activates: a row of the source; SIZE_MAX for none.
  * @param table A table.
  * @return The row's number in the source; SIZE_MAX for none, and for a stale handle or another
  * kind. */
-TB_API size_t tb_table_active(tb_widget table);
+TB_API size_t tb_table_view_active(tb_widget table);
 
 /** @brief Make a row of the source the active one.
  * @param table A table; a stale handle or another kind gives false.
  * @param row The row's number in the source, from 0.
  * @return false for a row
  * not shown. */
-TB_API bool tb_table_activate(tb_widget table, size_t row);
+TB_API bool tb_table_view_activate(tb_widget table, size_t row);
 
 /** @brief Scroll the table, and each ancestor that scrolls, to show a row
  * of the source.
  * @param table A table; a stale handle or another kind gives false.
  * @param row The row's number in the source, from 0.
  * @return false for a row not shown. */
-TB_API bool tb_table_see(tb_widget table, size_t row);
+TB_API bool tb_table_view_see(tb_widget table, size_t row);
 
 /**
  * @brief Edit a cell in place, as F2 does: a field over the cell holds its
@@ -4179,13 +4194,13 @@ TB_API bool tb_table_see(tb_widget table, size_t row);
  * @param table A table; a stale handle or another kind gives false.
  * @param row A row of the source that is shown.
  * @param column The column's index, from 0; one whose cells are editable
- * (tb_table_column_desc::editable).
+ * (tb_table_view_column_desc::editable).
  * @return false when the column is not there or not editable, the source takes no text, or the row
  * is not shown; false too when a cell was being edited and the source refused its text: that edit
  * is ended first, as Enter ends it. And false when the source that took that text destroyed the
  * table, or left the cell no longer editable.
  */
-TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
+TB_API bool tb_table_view_edit(tb_widget table, size_t row, size_t column);
 
 /** @brief Whether a cell is being edited, and which.
  * @param table A table.
@@ -4193,7 +4208,7 @@ TB_API bool tb_table_edit(tb_widget table, size_t row, size_t column);
  * Optional. @param[out] column Optional.
  * @return true while a cell is being edited; false otherwise, and for a stale handle or another
  * kind, and `row` and `column` are then left as they were. */
-TB_API bool tb_table_editing(tb_widget table, size_t *row, size_t *column);
+TB_API bool tb_table_view_editing(tb_widget table, size_t *row, size_t *column);
 
 /** @brief End the edit under way.
  * @param table A table; a stale handle or another kind gives false.
@@ -4201,26 +4216,26 @@ TB_API bool tb_table_editing(tb_widget table, size_t *row, size_t *column);
  * source, as Enter does; false puts the cell back, as Escape does.
  * @return false when the source refused the text, and the editor stays, and for a stale handle
  * or another kind; true otherwise, and when no cell was being edited. */
-TB_API bool tb_table_end_edit(tb_widget table, bool commit);
+TB_API bool tb_table_view_end_edit(tb_widget table, bool commit);
 
 /** @brief How the last edit of a cell ended, for a table's edit command. */
-typedef struct tb_table_edit_result
+typedef struct tb_table_view_edit_result
 {
     size_t row;         /**< The source's row. */
     size_t column;      /**< The column. */
     bool refused;       /**< The source refused the text, and the editor stays. */
     const char *reason; /**< Why, as the source said; "" for none. Borrowed until the next edit. */
-} tb_table_edit_result;
+} tb_table_view_edit_result;
 
 /** @brief How the last edit ended.
  * @param table A table; a stale handle or another kind gives false.
  * @param[out] result Required; when false is returned it is zero, with "" for its reason.
  * @return false when no cell was edited yet. */
-TB_API bool tb_table_last_edit(tb_widget table, tb_table_edit_result *result);
+TB_API bool tb_table_view_last_edit(tb_widget table, tb_table_view_edit_result *result);
 
 /** @brief Rows of text the engine holds, as a ready data source for a
- * table: the productivity layer of tables, over #tb_table_source. A table
- * that shows it (tb_table_set_model()) follows its changes by itself. */
+ * table: the productivity layer of tables, over #tb_table_view_source. A table
+ * that shows it (tb_table_view_set_model()) follows its changes by itself. */
 typedef struct tb_table_model tb_table_model;
 
 /** @brief Make a model of some columns, with no row.
@@ -4230,26 +4245,26 @@ typedef struct tb_table_model tb_table_model;
 TB_API tb_table_model *tb_table_model_create(size_t column_count);
 
 /** @brief Destroy a model. The tables that show it, following it
- * (tb_table_set_model()) or given its source (tb_table_model_source()),
+ * (tb_table_view_set_model()) or given its source (tb_table_model_source()),
  * show nothing from then on; a table destroyed earlier, inside the same
  * event, is let go of too. @param model Optional; NULL does nothing. */
 TB_API void tb_table_model_destroy(tb_table_model *model);
 
-/** @brief The model as a data source: for tb_table_desc::source. A table
- * given it this way is refreshed by its application (tb_table_refresh());
- * tb_table_set_model() makes it follow the model.
+/** @brief The model as a data source: for tb_table_view_desc::source. A table
+ * given it this way is refreshed by its application (tb_table_view_refresh());
+ * tb_table_view_set_model() makes it follow the model.
  * @param model Required; borrowed by the source, as its `user`.
  * @return The source, by value. It holds the model, not a copy of its rows. A table given it
- * (tb_table_set_source(), tb_table_desc::source) is known to the model, which
+ * (tb_table_view_set_source(), tb_table_view_desc::source) is known to the model, which
  * tb_table_model_destroy() makes show nothing, as it does the tables that follow it. */
-TB_API tb_table_source tb_table_model_source(tb_table_model *model);
+TB_API tb_table_view_source tb_table_model_source(tb_table_model *model);
 
 /** @brief Show a model's rows in a table, which is refreshed whenever the
  * model changes.
  * @param table A table.
  * @param model NULL shows none. @return false for a stale
  * handle or another kind. */
-TB_API bool tb_table_set_model(tb_widget table, tb_table_model *model);
+TB_API bool tb_table_view_set_model(tb_widget table, tb_table_model *model);
 
 /** @brief How many rows a model holds.
  * @param model Required.
@@ -4319,13 +4334,13 @@ TB_API bool tb_table_model_sort(tb_table_model *model, size_t column, bool desce
  * @brief Check text typed into a cell before the model takes it, optional.
  * Without one a model takes any text.
  * @param model Required.
- * @param validate As a source's set (#tb_table_set_text_function), but it
+ * @param validate As a source's set (#tb_table_view_set_text_function), but it
  * only answers: true to take the text, false to refuse it with a reason.
  * NULL for none.
  * @param user Given to `validate`.
  */
 TB_API void tb_table_model_set_validator(tb_table_model *model,
-                                         tb_table_set_text_function *validate, void *user);
+                                         tb_table_view_set_text_function *validate, void *user);
 
 /* ---------------------------------------------------------------------------
  * Icon grids.
@@ -4334,7 +4349,7 @@ TB_API void tb_table_model_set_validator(tb_table_model *model,
 /** @brief How many items an icon grid's data source has. */
 typedef size_t tb_iconview_count_function(void *user);
 
-/** @brief An item's label, as tb_table_cell_text_function() gives a cell's
+/** @brief An item's label, as tb_table_view_cell_text_function() gives a cell's
  * text: in `buffer`, or the source's own. */
 typedef tb_text tb_iconview_label_function(void *user, size_t index, char *buffer, size_t capacity);
 
@@ -4870,7 +4885,7 @@ TB_API bool tb_file_browser_set_filter_text(tb_widget browser, const char *text)
  * @param browser A file browser; a stale handle or another kind returns false.
  * @param index The entry's index; one past the end returns false.
  * @return false, with no field shown, for a stale handle, another kind or an index past the end,
- * or when a name already being edited cannot be ended, its text refused (tb_table_edit()). */
+ * or when a name already being edited cannot be ended, its text refused (tb_table_view_edit()). */
 TB_API bool tb_file_browser_rename(tb_widget browser, size_t index);
 
 /** @brief Make a directory in the one shown, and choose it.
@@ -5306,7 +5321,7 @@ TB_API const tb_widget_class *tb_treeview_class(void);
 /** @brief See tb_treeview_class().
  * @return The table's kind, with static storage duration; never NULL.
  * @par Threading Thread-safe. */
-TB_API const tb_widget_class *tb_table_class(void);
+TB_API const tb_widget_class *tb_table_view_class(void);
 /** @brief See tb_treeview_class().
  * @return The icon grid's kind, with static storage duration; never NULL.
  * @par Threading Thread-safe. */
@@ -5437,7 +5452,7 @@ typedef struct tb_animation
 } tb_animation;
 
 /** @brief No animation. */
-#define TB_ANIMATION_NONE ((tb_animation){NULL, 0, 0})
+#define TB_ANIMATION_NONE (TB_LITERAL(tb_animation){NULL, 0, 0})
 
 /**
  * @brief Called when an animation ends.
@@ -7352,7 +7367,7 @@ typedef struct tb_gui_timer
 } tb_gui_timer;
 
 /** @brief No timer. */
-#define TB_GUI_TIMER_NONE ((tb_gui_timer){NULL, 0, 0})
+#define TB_GUI_TIMER_NONE (TB_LITERAL(tb_gui_timer){NULL, 0, 0})
 
 /**
  * @brief What a timer calls, from tb_gui_update() before the widgets are
@@ -7490,6 +7505,6 @@ TB_API tb_text tb_menu_item_label(tb_widget menu, size_t index);
  * @param table A table; a stale handle or another kind copies none.
  * @return How many rows were copied; 0 leaves the clipboard as it was.
  */
-TB_API size_t tb_table_copy_rows(tb_widget table);
+TB_API size_t tb_table_view_copy_rows(tb_widget table);
 
 #endif

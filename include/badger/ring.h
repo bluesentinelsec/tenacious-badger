@@ -47,6 +47,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -81,7 +82,7 @@ TB_API tb_ring *tb_ring_create(const tb_allocator *allocator, size_t element_siz
  * @param type Element type.
  * @return The ring; never NULL.
  */
-#define TB_RING_CREATE(allocator, type) tb_ring_create((allocator), sizeof(type), _Alignof(type))
+#define TB_RING_CREATE(allocator, type) tb_ring_create((allocator), sizeof(type), TB_ALIGN_OF(type))
 
 /**
  * @brief Destroy a ring and release its storage.

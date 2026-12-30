@@ -4,20 +4,22 @@
 #ifndef TB_API_H
 #define TB_API_H
 
+#include "badger/language.h"
+
 /** @brief Disable DLL annotations for standalone development test binaries. */
 #if defined(TB_STATIC)
 /** @brief Public symbol in a standalone test binary. */
-#define TB_API
+#define TB_API TB_EXTERN_C
 #elif defined(TB_BUILDING_BADGER)
 /** @brief Export a public engine symbol from badger. */
-#define TB_API __declspec(dllexport)
+#define TB_API TB_EXTERN_C __declspec(dllexport)
 #else
 /** @brief Import a public engine symbol from badger. */
-#define TB_API __declspec(dllimport)
+#define TB_API TB_EXTERN_C __declspec(dllimport)
 #endif
 
 /** @brief Publish a symbol from a shared library of a program's own, as a
  * native module publishes its entry (badger/module.h). */
-#define TB_EXPORT __declspec(dllexport)
+#define TB_EXPORT TB_EXTERN_C __declspec(dllexport)
 
 #endif

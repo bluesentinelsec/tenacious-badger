@@ -148,7 +148,7 @@ TB_TEST(script_feature, the_catalog_names_each_feature_once)
     const tb_script_feature *console = tb_script_feature_find("console");
     TB_TEST_REQUIRE_POINTER(console, !=, NULL);
     TB_TEST_EXPECT_STRING(console->version, ==, "0.1.0");
-    TB_TEST_EXPECT_UINT(console->require_count, ==, 0);
+    TB_TEST_EXPECT_UINT(console->need_count, ==, 0);
     for (size_t index = 0; index < tb_script_feature_count(); index++)
     {
         const tb_script_feature *feature = tb_script_feature_at(index);

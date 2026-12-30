@@ -371,36 +371,36 @@ static tb_text lines_cell(void *user, size_t row, size_t column, char *buffer, s
 }
 
 /* The rows chosen are copied as lines, their cells between tabs, in the
- * order the table shows them, by tb_table_copy_rows() and by Control+C. */
+ * order the table shows them, by tb_table_view_copy_rows() and by Control+C. */
 TB_TEST(gui_tool, a_tables_chosen_rows_are_copied)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget table =
-        tb_table(tb_gui_root(fixture.gui),
-                 &(tb_table_desc){.source = {.row_count = lines_count, .cell_text = lines_cell},
-                                  .selectmode = TB_LISTBOX_EXTENDED,
-                                  .height = 8});
+    const tb_widget table = tb_table_view(
+        tb_gui_root(fixture.gui),
+        &(tb_table_view_desc){.source = {.row_count = lines_count, .cell_text = lines_cell},
+                              .selectmode = TB_LISTBOX_EXTENDED,
+                              .height = 8});
 
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Line"});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Number"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Line"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Number"});
     gui_update(&fixture);
     /* Nothing chosen copies nothing, and leaves the clipboard alone. */
     tb_gui_set_clipboard(fixture.gui, TB_TEXT("before"));
-    TB_TEST_EXPECT_UINT(tb_table_copy_rows(table), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_copy_rows(table), ==, 0);
     TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("before")));
     /* Chosen out of order, copied in the table's. */
-    TB_TEST_REQUIRE(tb_table_select(table, 7, true));
-    TB_TEST_REQUIRE(tb_table_select(table, 2, true));
-    TB_TEST_EXPECT_UINT(tb_table_copy_rows(table), ==, 2);
+    TB_TEST_REQUIRE(tb_table_view_select(table, 7, true));
+    TB_TEST_REQUIRE(tb_table_view_select(table, 2, true));
+    TB_TEST_EXPECT_UINT(tb_table_view_copy_rows(table), ==, 2);
     TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 2\t2\nline 7\t7\n")));
     /* Sorted the other way, they are copied the other way; by the key. */
-    TB_TEST_REQUIRE(tb_table_sort(table, 1, true));
+    TB_TEST_REQUIRE(tb_table_view_sort(table, 1, true));
     TB_TEST_REQUIRE(tb_widget_focus(table));
     gui_key(&fixture, TB_KEY_C, TB_MODIFIER_CONTROL);
     TB_TEST_EXPECT(tb_text_equal(tb_gui_clipboard(fixture.gui), TB_TEXT("line 7\t7\nline 2\t2\n")));
-    TB_TEST_EXPECT_UINT(tb_table_copy_rows(tb_gui_root(fixture.gui)), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_copy_rows(tb_gui_root(fixture.gui)), ==, 0);
     gui_fixture_close(&fixture);
 }
 

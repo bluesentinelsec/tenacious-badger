@@ -1641,35 +1641,35 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `void tb_treeview_refuse_move(tb_widget treeview)`: From a tree's move command
 - `bool tb_treeview_set_item_image(tb_widget treeview, tb_tree_item item, const tb_image *image)`: Draw a picture before an item's text, a row high
 - `bool tb_treeview_set_item_color(tb_widget treeview, tb_tree_item item, const tb_vec4 *color)`: Draw an item's row of text in a color of its own
-- `tb_widget tb_table(tb_widget parent, const tb_table_desc *desc)`: Make a table
-- `size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc)`: Add a column at the right
-- `size_t tb_table_column_count(tb_widget table)`: How many columns a table has
-- `float tb_table_column_width(tb_widget table, size_t column)`: A column's width, in units
-- `bool tb_table_set_column_width(tb_widget table, size_t column, float width)`: Set a column's width, at least its least
-- `bool tb_table_set_source(tb_widget table, const tb_table_source *source)`: Show the rows of another source, unsorted, unfiltered apart from the filter set
-- `bool tb_table_refresh(tb_widget table)`: Ask the source again
-- `bool tb_table_sort(tb_widget table, size_t column, bool descending)`: Sort the rows by a column
-- `size_t tb_table_sort_column(tb_widget table, bool *descending)`: The column the rows are sorted by
-- `bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void *user)`: Show only the rows a function accepts
-- `bool tb_table_set_filter_text(table, text, columns, column_count)`: Show only the rows that hold a text, in any of some columns, the case of ASCII letters ignored
-- `size_t tb_table_row_count(tb_widget table)`: How many rows are shown
-- `size_t tb_table_row_at(tb_widget table, size_t position)`: The source's row shown at a place, from 0 at the top
-- `size_t tb_table_position_of(tb_widget table, size_t row)`: The place a row of the source is shown at
-- `bool tb_table_select(tb_widget table, size_t row, bool selected)`: Choose a row of the source or not, without the command
-- `void tb_table_clear_selection(tb_widget table)`: Choose no row
-- `bool tb_table_selected(tb_widget table, size_t row)`: Whether a row of the source is chosen
-- `size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity)`: The rows chosen, by their numbers in the source, least first, those a filter leaves out included
-- `size_t tb_table_active(tb_widget table)`: The active row
-- `bool tb_table_activate(tb_widget table, size_t row)`: Make a row of the source the active one
-- `bool tb_table_see(tb_widget table, size_t row)`: Scroll the table
-- `bool tb_table_edit(tb_widget table, size_t row, size_t column)`: Edit a cell in place
-- `bool tb_table_editing(tb_widget table, size_t *row, size_t *column)`: Whether a cell is being edited
-- `bool tb_table_end_edit(tb_widget table, bool commit)`: End the edit under way
-- `bool tb_table_last_edit(tb_widget table, tb_table_edit_result *result)`: How the last edit ended
+- `tb_widget tb_table_view(tb_widget parent, const tb_table_view_desc *desc)`: Make a table
+- `size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc *desc)`: Add a column at the right
+- `size_t tb_table_view_column_count(tb_widget table)`: How many columns a table has
+- `float tb_table_view_column_width(tb_widget table, size_t column)`: A column's width, in units
+- `bool tb_table_view_set_column_width(tb_widget table, size_t column, float width)`: Set a column's width, at least its least
+- `bool tb_table_view_set_source(tb_widget table, const tb_table_view_source *source)`: Show the rows of another source, unsorted, unfiltered apart from the filter set
+- `bool tb_table_view_refresh(tb_widget table)`: Ask the source again
+- `bool tb_table_view_sort(tb_widget table, size_t column, bool descending)`: Sort the rows by a column
+- `size_t tb_table_view_sort_column(tb_widget table, bool *descending)`: The column the rows are sorted by
+- `bool tb_table_view_set_filter(table, filter, user)`: Show only the rows a function accepts
+- `bool tb_table_view_set_filter_text(table, text, columns, column_count)`: Show only the rows that hold a text, in any of some columns, the case of ASCII letters ignored
+- `size_t tb_table_view_row_count(tb_widget table)`: How many rows are shown
+- `size_t tb_table_view_row_at(tb_widget table, size_t position)`: The source's row shown at a place, from 0 at the top
+- `size_t tb_table_view_position_of(tb_widget table, size_t row)`: The place a row of the source is shown at
+- `bool tb_table_view_select(tb_widget table, size_t row, bool selected)`: Choose a row of the source or not, without the command
+- `void tb_table_view_clear_selection(tb_widget table)`: Choose no row
+- `bool tb_table_view_selected(tb_widget table, size_t row)`: Whether a row of the source is chosen
+- `size_t tb_table_view_selection(tb_widget table, size_t *rows, size_t capacity)`: The rows chosen, by their numbers in the source, least first, those a filter leaves out included
+- `size_t tb_table_view_active(tb_widget table)`: The active row
+- `bool tb_table_view_activate(tb_widget table, size_t row)`: Make a row of the source the active one
+- `bool tb_table_view_see(tb_widget table, size_t row)`: Scroll the table
+- `bool tb_table_view_edit(tb_widget table, size_t row, size_t column)`: Edit a cell in place
+- `bool tb_table_view_editing(tb_widget table, size_t *row, size_t *column)`: Whether a cell is being edited
+- `bool tb_table_view_end_edit(tb_widget table, bool commit)`: End the edit under way
+- `bool tb_table_view_last_edit(tb_widget table, tb_table_view_edit_result *result)`: How the last edit ended
 - `tb_table_model *tb_table_model_create(size_t column_count)`: Make a model of some columns
 - `void tb_table_model_destroy(tb_table_model *model)`: Destroy a model
-- `tb_table_source tb_table_model_source(tb_table_model *model)`: The model as a data source
-- `bool tb_table_set_model(tb_widget table, tb_table_model *model)`: Show a model's rows in a table
+- `tb_table_view_source tb_table_model_source(tb_table_model *model)`: The model as a data source
+- `bool tb_table_view_set_model(tb_widget table, tb_table_model *model)`: Show a model's rows in a table
 - `size_t tb_table_model_row_count(const tb_table_model *model)`: How many rows a model holds
 - `size_t tb_table_model_column_count(const tb_table_model *model)`: How many columns it was made with
 - `size_t tb_table_model_insert(model, index, cells, cell_count)`: Insert a row before another
@@ -1760,7 +1760,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `const tb_widget_class *tb_segmented_class(void)`: See tb_frame_class()
 - `const tb_widget_class *tb_surface_class(void)`: See tb_frame_class()
 - `const tb_widget_class *tb_treeview_class(void)`: The kinds of trees, notebooks, paned windows, message dialogs, images
-- `const tb_widget_class *tb_table_class(void)`: See tb_treeview_class()
+- `const tb_widget_class *tb_table_view_class(void)`: See tb_treeview_class()
 - `const tb_widget_class *tb_iconview_class(void)`: See tb_treeview_class()
 - `const tb_widget_class *tb_notebook_class(void)`: See tb_treeview_class()
 - `const tb_widget_class *tb_panedwindow_class(void)`: See tb_treeview_class()
@@ -1916,7 +1916,7 @@ A retained GUI, in the manner of Tkinter: widgets made once with options, laid o
 - `tb_widget tb_surface_overlay(tb_widget surface)`: The frame that widgets are laid out in over a surface's scene
 - `bool tb_menu_set_item_label(tb_widget menu, size_t index, const char *label)`: Give a menu's item another label
 - `tb_text tb_menu_item_label(tb_widget menu, size_t index)`: A menu item's label, without the mark of its mnemonic
-- `size_t tb_table_copy_rows(tb_widget table)`: Copy a table's chosen rows to the GUI's clipboard
+- `size_t tb_table_view_copy_rows(tb_widget table)`: Copy a table's chosen rows to the GUI's clipboard
 
 ### `badger/game_menus.h`
 
@@ -3566,6 +3566,10 @@ The Ruby formatter: Ruby source in one fixed layout and one spelling of each thi
 ## The foundation
 
 Memory, containers, text and the platform, under everything else.
+
+### `badger/language.h`
+
+What C and C++ spell differently, spelled once.
 
 ### `badger/memory.h`
 

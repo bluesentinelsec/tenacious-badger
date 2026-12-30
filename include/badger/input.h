@@ -102,6 +102,7 @@
 #include "badger/allocator.h"
 #include "badger/api.h"
 #include "badger/gamepad.h"
+#include "badger/language.h"
 #include "badger/window.h"
 
 #include <stdbool.h>
@@ -357,7 +358,7 @@ typedef struct tb_input_action
 } tb_input_action;
 
 /** @brief No action. */
-#define TB_INPUT_ACTION_NONE ((tb_input_action){0u})
+#define TB_INPUT_ACTION_NONE (TB_LITERAL(tb_input_action){0u})
 
 /** @brief A mapping context: a handle that its input gave. Zero is none.
  * Contexts last as long as their input. */
@@ -367,7 +368,7 @@ typedef struct tb_input_context
 } tb_input_context;
 
 /** @brief No context. */
-#define TB_INPUT_CONTEXT_NONE ((tb_input_context){0u})
+#define TB_INPUT_CONTEXT_NONE (TB_LITERAL(tb_input_context){0u})
 
 /* ---------------------------------------------------------------------------
  * Modifiers.

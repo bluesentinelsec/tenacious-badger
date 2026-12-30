@@ -33,6 +33,24 @@
 /** @brief Exit status when every selected case was skipped; CTest reports "Skipped". */
 #define TB_TEST_EXIT_SKIPPED 77
 
+/** @brief A function that never returns, and a structure's address where it is used, in
+ * C and in C++. Used by the declarations and the macros below. */
+#if !defined(__cplusplus)
+#define TB_TEST_PRIVATE_NORETURN _Noreturn
+#define TB_TEST_PRIVATE_EXTERN extern
+#define TB_TEST_PRIVATE_SITE_OF(...) (&(const tb_test_site){__VA_ARGS__})
+#else
+#if defined(_MSC_VER)
+#define TB_TEST_PRIVATE_NORETURN __declspec(noreturn)
+#else
+#define TB_TEST_PRIVATE_NORETURN __attribute__((noreturn))
+#endif
+#define TB_TEST_PRIVATE_EXTERN extern "C"
+#define TB_TEST_PRIVATE_SITE_OF(...) (&static_cast<const tb_test_site &>(tb_test_site{__VA_ARGS__}))
+extern "C"
+{
+#endif
+
 /** @brief Body of a test case. */
 typedef void tb_test_function(void);
 
@@ -76,13 +94,9 @@ typedef struct tb_test_site
  */
 #define TB_TEST(suite_name, case_name)                                                             \
     static void tb_test_body_##suite_name##__##case_name(void);                                    \
-    extern const tb_test_case tb_test_case_##suite_name##__##case_name;                            \
+    TB_TEST_PRIVATE_EXTERN const tb_test_case tb_test_case_##suite_name##__##case_name;            \
     const tb_test_case tb_test_case_##suite_name##__##case_name = {                                \
-        .suite = #suite_name,                                                                      \
-        .name = #case_name,                                                                        \
-        .file = __FILE__,                                                                          \
-        .line = __LINE__,                                                                          \
-        .function = tb_test_body_##suite_name##__##case_name};                                     \
+        #suite_name, #case_name, __FILE__, __LINE__, tb_test_body_##suite_name##__##case_name};    \
     static void tb_test_body_##suite_name##__##case_name(void)
 
 /**
@@ -168,8 +182,7 @@ void tb_test_check_bytes(const tb_test_site *site, const void *actual, const voi
 
 /** @brief Create the tb_test_site for a check written at the point of use. */
 #define TB_TEST_PRIVATE_SITE(macro_name, is_fatal)                                                 \
-    (&(const tb_test_site){                                                                        \
-        .file = __FILE__, .line = __LINE__, .macro = (macro_name), .fatal = (is_fatal)})
+    TB_TEST_PRIVATE_SITE_OF(__FILE__, __LINE__, (macro_name), (is_fatal))
 
 /** @brief Evaluate each operand once, compare them, and record the result. */
 #define TB_TEST_PRIVATE_COMPARE(macro_name, is_fatal, value_type, check_function, left,            \
@@ -349,7 +362,7 @@ void tb_test_check_bytes(const tb_test_site *site, const void *actual, const voi
  * @param format printf-style format, followed by its arguments.
  */
 TB_TEST_PRINTF_FORMAT(3, 4)
-_Noreturn void tb_test_fail_at(const char *file, int line, const char *format, ...);
+TB_TEST_PRIVATE_NORETURN void tb_test_fail_at(const char *file, int line, const char *format, ...);
 
 /**
  * @brief Mark the running case as skipped with a formatted reason and end it.
@@ -361,7 +374,7 @@ _Noreturn void tb_test_fail_at(const char *file, int line, const char *format, .
  * @param format printf-style format, followed by its arguments.
  */
 TB_TEST_PRINTF_FORMAT(3, 4)
-_Noreturn void tb_test_skip_at(const char *file, int line, const char *format, ...);
+TB_TEST_PRIVATE_NORETURN void tb_test_skip_at(const char *file, int line, const char *format, ...);
 
 /**
  * @brief Describe the input now under test; later failures in the case repeat it.
@@ -447,7 +460,7 @@ typedef void tb_test_trap_body(void *context);
  * @par Errors Outside a running case the message goes to stderr and the
  * process aborts.
  */
-_Noreturn void tb_test_trap(const char *file, int line, const char *message);
+TB_TEST_PRIVATE_NORETURN void tb_test_trap(const char *file, int line, const char *message);
 
 /** @brief Record a trap check. See TB_TEST_EXPECT_TRAP(). */
 void tb_test_check_trap(const tb_test_site *site, tb_test_trap_body *body, void *context,
@@ -507,5 +520,9 @@ int64_t tb_test_random_between(int64_t minimum, int64_t maximum);
  * @param size Number of bytes to write.
  */
 void tb_test_random_bytes(void *buffer, size_t size);
+
+#if defined(__cplusplus)
+}
+#endif
 
 #endif

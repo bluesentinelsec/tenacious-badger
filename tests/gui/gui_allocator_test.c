@@ -191,9 +191,9 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
         branch = index % 4 == 0 ? item : branch;
     }
 
-    const tb_widget table = tb_table(parent, NULL);
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Name"});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Size"});
+    const tb_widget table = tb_table_view(parent, NULL);
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Name"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Size"});
 
     const tb_widget notebook = tb_notebook(parent, NULL);
     for (int index = 0; index < 6; index++)

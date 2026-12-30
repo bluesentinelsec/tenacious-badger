@@ -42,6 +42,7 @@
 #include "badger/api.h"
 #include "badger/data.h"
 #include "badger/input.h"
+#include "badger/language.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -75,7 +76,7 @@ typedef struct tb_actor
 } tb_actor;
 
 /** @brief No actor. */
-#define TB_ACTOR_NONE ((tb_actor){0, 0})
+#define TB_ACTOR_NONE (TB_LITERAL(tb_actor){0, 0})
 
 /** @brief A scene made from its file. Opaque. */
 typedef struct tb_scene tb_scene;

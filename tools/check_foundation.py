@@ -319,7 +319,7 @@ AUTHORIZED = {
     'src/rhi/software/lanes/neon/soft_lanes_kernel.h': (
         {'<arm_neon.h>'}, "implements the software renderer's lanes for 64-bit ARM"),
     'include/badger/assert.h': (
-        {'_Static_assert'},
+        {'_Static_assert', 'static_assert'},
         'defines TB_STATIC_ASSERT'),
     'src/platform/': (
         set(TIMING) | set(ATOMICS) | set(THREADS) | set(PROCESSORS) | set(SYSTEM) | set(RANDOMNESS)

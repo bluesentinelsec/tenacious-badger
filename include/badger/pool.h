@@ -12,7 +12,7 @@
  *
  * @code
  * const tb_pool_options options = {.object_size = sizeof(particle),
- *                                   .alignment = _Alignof(particle)};
+ *                                   .alignment = TB_ALIGN_OF(particle)};
  * tb_pool *const particles = tb_pool_create(&options);
  *
  * particle *const spark = tb_pool_alloc(particles);
@@ -52,6 +52,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stddef.h>
 

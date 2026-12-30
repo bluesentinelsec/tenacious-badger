@@ -37,6 +37,7 @@
 #define TB_FATAL_H
 
 #include "badger/api.h"
+#include "badger/language.h"
 
 #include <stddef.h>
 
@@ -95,7 +96,7 @@ TB_API void tb_fatal_set_handler(tb_fatal_handler *handler, void *context);
  * memory can still say so.
  * @par Threading Thread-safe. Two threads that fail at once each report.
  */
-TB_API _Noreturn void tb_fatal(const char *format, ...);
+TB_API TB_NORETURN void tb_fatal(const char *format, ...);
 
 /**
  * @brief Report a fatal condition whose message is already a string.
@@ -106,7 +107,7 @@ TB_API _Noreturn void tb_fatal(const char *format, ...);
  * @param message Required non-null; copied.
  * @par Threading Thread-safe.
  */
-TB_API _Noreturn void tb_fatal_message(const char *message);
+TB_API TB_NORETURN void tb_fatal_message(const char *message);
 
 /**
  * @brief Report a fatal condition with a call stack the caller captured, and
@@ -124,8 +125,8 @@ TB_API _Noreturn void tb_fatal_message(const char *message);
  * reported.
  * @par Threading Thread-safe.
  */
-TB_API _Noreturn void tb_fatal_with_stack(const char *message, void *const *frames,
-                                          size_t frame_count);
+TB_API TB_NORETURN void tb_fatal_with_stack(const char *message, void *const *frames,
+                                            size_t frame_count);
 
 /**
  * @brief Write a report to stderr, as the default does.

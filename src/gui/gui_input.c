@@ -1075,9 +1075,9 @@ static bool tb_gui_typing_takes(tb_gui *gui, const tb_gui_key_press *press)
     {
         return tb_treeview_editing(gui->focus) != TB_TREE_ROOT;
     }
-    if (kind == tb_table_class())
+    if (kind == tb_table_view_class())
     {
-        return tb_table_editing(gui->focus, &row, &column);
+        return tb_table_view_editing(gui->focus, &row, &column);
     }
     return (kind->flags & TB_WIDGET_CLASS_NOT_TYPED) == 0;
 }

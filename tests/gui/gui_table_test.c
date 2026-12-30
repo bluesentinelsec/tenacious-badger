@@ -141,14 +141,14 @@ static void count_edit(const tb_gui_event *event, void *user)
     made->edits++;
 }
 
-static tb_table_source sheet_source(sheet *files)
+static tb_table_view_source sheet_source(sheet *files)
 {
-    return (tb_table_source){.user = files,
-                             .row_count = sheet_count,
-                             .cell_text = sheet_cell,
-                             .cell_color = sheet_color,
-                             .compare = files->compares ? sheet_compare : NULL,
-                             .set_text = sheet_set};
+    return (tb_table_view_source){.user = files,
+                                  .row_count = sheet_count,
+                                  .cell_text = sheet_cell,
+                                  .cell_color = sheet_color,
+                                  .compare = files->compares ? sheet_compare : NULL,
+                                  .set_text = sheet_set};
 }
 
 /* A table of four rows' height over the six files, with a column of names
@@ -169,30 +169,31 @@ static void open_table(table_case *made, tb_listbox_selectmode mode, bool compar
         made->files.sizes[row] = sizes[row];
         made->files.kinds[row] = kinds[row];
     }
-    made->table = tb_table(tb_gui_root(made->fixture.gui),
-                           &(tb_table_desc){.source = sheet_source(&made->files),
-                                            .selectmode = mode,
-                                            .height = 4,
-                                            .command = count_change,
-                                            .activate_command = count_activation,
-                                            .sort_command = count_sort,
-                                            .edit_command = count_edit,
-                                            .user = made});
+    made->table = tb_table_view(tb_gui_root(made->fixture.gui),
+                                &(tb_table_view_desc){.source = sheet_source(&made->files),
+                                                      .selectmode = mode,
+                                                      .height = 4,
+                                                      .command = count_change,
+                                                      .activate_command = count_activation,
+                                                      .sort_command = count_sort,
+                                                      .edit_command = count_edit,
+                                                      .user = made});
     TB_TEST_REQUIRE(tb_grid(made->table, NULL));
     TB_TEST_REQUIRE_UINT(
-        tb_table_add_column(
+        tb_table_view_add_column(
             made->table,
-            &(tb_table_column_desc){.heading = "Name", .width = 120.0f, .editable = true}),
+            &(tb_table_view_column_desc){.heading = "Name", .width = 120.0f, .editable = true}),
         ==, 0);
+    TB_TEST_REQUIRE_UINT(tb_table_view_add_column(
+                             made->table,
+                             &(tb_table_view_column_desc){
+                                 .heading = "Size", .width = 60.0f, .align = TB_FONT_ALIGN_RIGHT}),
+                         ==, 1);
     TB_TEST_REQUIRE_UINT(
-        tb_table_add_column(made->table, &(tb_table_column_desc){.heading = "Size",
-                                                                 .width = 60.0f,
-                                                                 .align = TB_FONT_ALIGN_RIGHT}),
-        ==, 1);
-    TB_TEST_REQUIRE_UINT(tb_table_add_column(made->table, &(tb_table_column_desc){.heading = "Kind",
-                                                                                  .width = 80.0f,
-                                                                                  .no_sort = true}),
-                         ==, 2);
+        tb_table_view_add_column(
+            made->table,
+            &(tb_table_view_column_desc){.heading = "Kind", .width = 80.0f, .no_sort = true}),
+        ==, 2);
     gui_update(&made->fixture);
     /* Its headings and four rows, inside a border of a unit. */
     made->row = (tb_widget_natural_size(made->table).y - 2.0f) / 5.0f;
@@ -214,7 +215,7 @@ static tb_vec2 cell_at(const table_case *made, size_t place, size_t column)
 
     for (size_t at = 0; at < column; at++)
     {
-        left += tb_table_column_width(made->table, at);
+        left += tb_table_view_column_width(made->table, at);
     }
     return (tb_vec2){left + 12.0f,
                      rect.y + 1.0f + made->row * ((float)place + 1.5f) - offset_of(made)};
@@ -259,10 +260,10 @@ static const char *shown_rows(const table_case *made, char *text, size_t capacit
     size_t used = 0;
 
     text[0] = '\0';
-    for (size_t place = 0; place < tb_table_row_count(made->table); place++)
+    for (size_t place = 0; place < tb_table_view_row_count(made->table); place++)
     {
-        used +=
-            tb_fmt_buffer(text + used, capacity - used, "%zu", tb_table_row_at(made->table, place));
+        used += tb_fmt_buffer(text + used, capacity - used, "%zu",
+                              tb_table_view_row_at(made->table, place));
     }
     return text;
 }
@@ -319,17 +320,17 @@ TB_TEST(gui_table, a_hundred_thousand_rows_cost_what_the_window_does)
     tb_gui_stats stats = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget table =
-        tb_table(tb_gui_root(fixture.gui),
-                 &(tb_table_desc){
-                     .source = {.user = &book, .row_count = ledger_count, .cell_text = ledger_cell},
-                     .height = 12,
-                     .striped = true});
+    const tb_widget table = tb_table_view(
+        tb_gui_root(fixture.gui),
+        &(tb_table_view_desc){
+            .source = {.user = &book, .row_count = ledger_count, .cell_text = ledger_cell},
+            .height = 12,
+            .striped = true});
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Record"});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Number"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Record"});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Number"});
     gui_update(&fixture);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 100000);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 100000);
     tb_gui_stats_of(fixture.gui, &stats);
     TB_TEST_EXPECT_UINT(stats.widgets, ==, 2);
     TB_TEST_EXPECT_UINT(stats.commands, <, 80);
@@ -339,7 +340,7 @@ TB_TEST(gui_table, a_hundred_thousand_rows_cost_what_the_window_does)
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(book.asked, >=, 24);
     TB_TEST_EXPECT_UINT(book.asked, <=, 28);
-    TB_TEST_REQUIRE(tb_table_see(table, 77777));
+    TB_TEST_REQUIRE(tb_table_view_see(table, 77777));
     book.asked = 0;
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(book.asked, <=, 28);
@@ -385,18 +386,18 @@ TB_TEST(gui_table, a_heading_sorts_its_column_one_way_then_the_other)
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "012345");
-    TB_TEST_EXPECT_UINT(tb_table_sort_column(made.table, &descending), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_table_view_sort_column(made.table, &descending), ==, SIZE_MAX);
     TB_TEST_EXPECT(!descending);
 
     /* By size, as numbers: 7, 9, 9, 40, 55, 100. */
     gui_click(&made.fixture, heading_at(&made, 1));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "413052");
-    TB_TEST_EXPECT_UINT(tb_table_sort_column(made.table, &descending), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_sort_column(made.table, &descending), ==, 1);
     TB_TEST_EXPECT(!descending);
     TB_TEST_EXPECT_INT(made.sorts, ==, 1);
     gui_click(&made.fixture, heading_at(&made, 1));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "250134");
-    TB_TEST_EXPECT_UINT(tb_table_sort_column(made.table, &descending), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_sort_column(made.table, &descending), ==, 1);
     TB_TEST_EXPECT(descending);
     TB_TEST_EXPECT_INT(made.sorts, ==, 2);
 
@@ -409,11 +410,11 @@ TB_TEST(gui_table, a_heading_sorts_its_column_one_way_then_the_other)
     TB_TEST_EXPECT_INT(made.sorts, ==, 3);
 
     /* Sorted by a program, the sort command is not called. */
-    TB_TEST_EXPECT(tb_table_sort(made.table, 1, true));
+    TB_TEST_EXPECT(tb_table_view_sort(made.table, 1, true));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "250134");
-    TB_TEST_EXPECT(tb_table_sort(made.table, SIZE_MAX, true));
+    TB_TEST_EXPECT(tb_table_view_sort(made.table, SIZE_MAX, true));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "012345");
-    TB_TEST_EXPECT(!tb_table_sort(made.table, 3, false));
+    TB_TEST_EXPECT(!tb_table_view_sort(made.table, 3, false));
     TB_TEST_EXPECT_INT(made.sorts, ==, 3);
     gui_fixture_close(&made.fixture);
 }
@@ -426,9 +427,9 @@ TB_TEST(gui_table, a_source_without_an_order_is_sorted_by_its_text)
     char text[32] = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, false);
-    TB_TEST_EXPECT(tb_table_sort(made.table, 1, false));
+    TB_TEST_EXPECT(tb_table_view_sort(made.table, 1, false));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "205413");
-    TB_TEST_EXPECT(tb_table_sort(made.table, 0, true));
+    TB_TEST_EXPECT(tb_table_view_sort(made.table, 0, true));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "540231");
     gui_fixture_close(&made.fixture);
 }
@@ -450,50 +451,50 @@ TB_TEST(gui_table, filters_leave_rows_out_and_the_rows_chosen_stay_chosen)
     const size_t names[] = {0};
 
     open_table(&made, TB_LISTBOX_EXTENDED, true);
-    TB_TEST_REQUIRE(tb_table_select(made.table, 1, true));
-    TB_TEST_REQUIRE(tb_table_select(made.table, 4, true));
+    TB_TEST_REQUIRE(tb_table_view_select(made.table, 1, true));
+    TB_TEST_REQUIRE(tb_table_view_select(made.table, 4, true));
 
     /* "A" is in delta, Alpha, charlie and bravo; "FILE" in the kinds too
      * when every column is looked in. */
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "A", names, 1));
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, "A", names, 1));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "0123");
-    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 4);
-    TB_TEST_EXPECT_UINT(tb_table_position_of(made.table, 3), ==, 3);
-    TB_TEST_EXPECT_UINT(tb_table_position_of(made.table, 4), ==, SIZE_MAX);
-    TB_TEST_EXPECT_UINT(tb_table_row_at(made.table, 4), ==, SIZE_MAX);
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "FILE", NULL, 0));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(made.table), ==, 4);
+    TB_TEST_EXPECT_UINT(tb_table_view_position_of(made.table, 3), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_table_view_position_of(made.table, 4), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(made.table, 4), ==, SIZE_MAX);
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, "FILE", NULL, 0));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "0135");
 
     /* A function beside the text: files with an "a". */
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "a", names, 1));
-    TB_TEST_REQUIRE(tb_table_set_filter(made.table, only_files, &made.files));
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, "a", names, 1));
+    TB_TEST_REQUIRE(tb_table_view_set_filter(made.table, only_files, &made.files));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "013");
     /* Sorted, the rows left are those left. */
-    TB_TEST_EXPECT(tb_table_sort(made.table, 0, true));
+    TB_TEST_EXPECT(tb_table_view_sort(made.table, 0, true));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "031");
 
     /* Row 4, left out, is chosen still; and row 1 wherever it is shown. */
-    TB_TEST_EXPECT(tb_table_selected(made.table, 4));
-    TB_TEST_EXPECT(tb_table_selected(made.table, 1));
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 2);
+    TB_TEST_EXPECT(tb_table_view_selected(made.table, 4));
+    TB_TEST_EXPECT(tb_table_view_selected(made.table, 1));
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 2);
     TB_TEST_EXPECT_UINT(chosen[0], ==, 1);
     TB_TEST_EXPECT_UINT(chosen[1], ==, 4);
     /* A row left out is not made active, nor scrolled to, nor edited. */
-    TB_TEST_EXPECT(!tb_table_activate(made.table, 4));
-    TB_TEST_EXPECT(!tb_table_see(made.table, 4));
-    TB_TEST_EXPECT(!tb_table_edit(made.table, 4, 0));
+    TB_TEST_EXPECT(!tb_table_view_activate(made.table, 4));
+    TB_TEST_EXPECT(!tb_table_view_see(made.table, 4));
+    TB_TEST_EXPECT(!tb_table_view_edit(made.table, 4, 0));
 
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, NULL, NULL, 0));
-    TB_TEST_REQUIRE(tb_table_set_filter(made.table, NULL, NULL));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 6);
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, NULL, NULL, 0));
+    TB_TEST_REQUIRE(tb_table_view_set_filter(made.table, NULL, NULL));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(made.table), ==, 6);
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "540231");
 
     /* The source's rows change: the table asks again, and a row past the
      * new end is chosen no more. */
     made.files.rows = 3;
-    TB_TEST_REQUIRE(tb_table_refresh(made.table));
+    TB_TEST_REQUIRE(tb_table_view_refresh(made.table));
     TB_TEST_EXPECT_STRING(shown_rows(&made, text, sizeof(text)), ==, "021");
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 1);
     gui_fixture_close(&made.fixture);
 }
 
@@ -510,66 +511,66 @@ TB_TEST(gui_table, rows_are_chosen_by_the_mouse_and_the_keys_as_they_are_shown)
 
     open_table(&made, TB_LISTBOX_EXTENDED, true);
     /* By size: rows 4, 1, 3, 0, 5, 2. */
-    TB_TEST_REQUIRE(tb_table_sort(made.table, 1, false));
+    TB_TEST_REQUIRE(tb_table_view_sort(made.table, 1, false));
     gui_update(&made.fixture);
     click_place(&made, 1, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 1);
     TB_TEST_EXPECT_INT(made.changes, ==, 1);
     click_place(&made, 3, TB_MODIFIER_SHIFT);
-    TB_TEST_REQUIRE_UINT(tb_table_selection(made.table, chosen, 8), ==, 3);
+    TB_TEST_REQUIRE_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 3);
     TB_TEST_EXPECT_UINT(chosen[0], ==, 0);
     TB_TEST_EXPECT_UINT(chosen[1], ==, 1);
     TB_TEST_EXPECT_UINT(chosen[2], ==, 3);
     click_place(&made, 0, TB_MODIFIER_CONTROL);
-    TB_TEST_EXPECT(tb_table_selected(made.table, 4));
+    TB_TEST_EXPECT(tb_table_view_selected(made.table, 4));
     click_place(&made, 1, TB_MODIFIER_CONTROL);
-    TB_TEST_EXPECT(!tb_table_selected(made.table, 1));
+    TB_TEST_EXPECT(!tb_table_view_selected(made.table, 1));
     TB_TEST_EXPECT_INT(made.changes, ==, 4);
 
     /* A plain click chooses one again; the arrows move down the screen. */
     click_place(&made, 0, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 1);
     TB_TEST_EXPECT_UINT(chosen[0], ==, 4);
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 1);
-    TB_TEST_EXPECT(tb_table_selected(made.table, 1));
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 1);
+    TB_TEST_EXPECT(tb_table_view_selected(made.table, 1));
     gui_key(&made.fixture, TB_KEY_DOWN, TB_MODIFIER_SHIFT);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 2);
     gui_key(&made.fixture, TB_KEY_DOWN, TB_MODIFIER_CONTROL);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 2);
     gui_key(&made.fixture, TB_KEY_SPACE, 0);
-    TB_TEST_EXPECT(tb_table_selected(made.table, 0));
+    TB_TEST_EXPECT(tb_table_view_selected(made.table, 0));
 
     /* End, Home and the pages; the table scrolls to its active row. */
     gui_key(&made.fixture, TB_KEY_END, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 2);
     TB_TEST_EXPECT_FLOAT_NEAR(offset_of(&made), made.row * 2.0f, 0.1);
     gui_key(&made.fixture, TB_KEY_PAGE_UP, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 1);
     gui_key(&made.fixture, TB_KEY_HOME, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 4);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 4);
     TB_TEST_EXPECT_FLOAT_NEAR(offset_of(&made), 0.0f, 1e-3);
     gui_key(&made.fixture, TB_KEY_PAGE_DOWN, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 5);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 5);
 
     /* Control+A chooses every row shown; a press of the right button
      * chooses the row under it unless it is chosen already. */
     gui_key(&made.fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 6);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 6);
     click_at(&made, cell_at(&made, 2, 0), TB_MOUSE_BUTTON_RIGHT, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 6);
-    tb_table_clear_selection(made.table);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 6);
+    tb_table_view_clear_selection(made.table);
     click_at(&made, cell_at(&made, 2, 0), TB_MOUSE_BUTTON_RIGHT, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 1);
 
     /* A program chooses without the command. */
     const int before = made.changes;
-    TB_TEST_EXPECT(tb_table_select(made.table, 2, true));
-    TB_TEST_EXPECT(tb_table_select(made.table, 2, false));
-    TB_TEST_EXPECT(!tb_table_select(made.table, 6, true));
-    TB_TEST_EXPECT(tb_table_activate(made.table, 3));
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 3);
+    TB_TEST_EXPECT(tb_table_view_select(made.table, 2, true));
+    TB_TEST_EXPECT(tb_table_view_select(made.table, 2, false));
+    TB_TEST_EXPECT(!tb_table_view_select(made.table, 6, true));
+    TB_TEST_EXPECT(tb_table_view_activate(made.table, 3));
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 3);
     TB_TEST_EXPECT_INT(made.changes, ==, before);
     gui_fixture_close(&made.fixture);
 }
@@ -588,22 +589,22 @@ TB_TEST(gui_table, a_browse_table_follows_the_mouse_and_a_multiple_one_toggles)
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, to.x, to.y);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 1);
     TB_TEST_EXPECT_UINT(chosen[0], ==, 2);
     /* Choosing one in a mode of one leaves it alone chosen. */
-    TB_TEST_EXPECT(tb_table_select(made.table, 5, true));
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 1);
+    TB_TEST_EXPECT(tb_table_view_select(made.table, 5, true));
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 1);
 
     const tb_gui_value multiple = tb_gui_enum(TB_LISTBOX_MULTIPLE);
     TB_TEST_REQUIRE(tb_widget_set(made.table, "selectmode", &multiple));
     click_place(&made, 0, 0);
     click_place(&made, 1, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 3);
     click_place(&made, 0, 0);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 2);
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 1);
-    TB_TEST_EXPECT_UINT(tb_table_selection(made.table, chosen, 8), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(made.table, chosen, 8), ==, 2);
     gui_fixture_close(&made.fixture);
 }
 
@@ -620,12 +621,12 @@ TB_TEST(gui_table, a_double_click_or_enter_activates_a_row)
     open_table(&made, TB_LISTBOX_BROWSE, true);
     double_click(&made, cell_at(&made, 2, 1));
     TB_TEST_EXPECT_INT(made.activations, ==, 1);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 2);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 2);
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_INT(made.activations, ==, 2);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 3);
 
     /* A directory's name is drawn in the source's color, a file's in the
      * style's; a size sits at its column's right. */
@@ -649,12 +650,12 @@ TB_TEST(gui_table, a_double_click_or_enter_activates_a_row)
 TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
 {
     table_case made = {0};
-    tb_table_edit_result result = {0};
+    tb_table_view_edit_result result = {0};
     size_t row = 99;
     size_t column = 99;
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
-    TB_TEST_EXPECT(!tb_table_last_edit(made.table, &result));
+    TB_TEST_EXPECT(!tb_table_view_last_edit(made.table, &result));
     TB_TEST_EXPECT_STRING(result.reason, ==, "");
     /* With no cell edited, the table edits no text: the functions of text
      * being edited answer false for it (#722). */
@@ -667,24 +668,24 @@ TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
     TB_TEST_EXPECT(!tb_widget_edit_text(made.table, 0, 0, TB_TEXT("x")));
     TB_TEST_EXPECT_INT(made.edits, ==, 0);
     /* A stale handle gives false, as the header says of every one (#722). */
-    TB_TEST_EXPECT(!tb_table_end_edit(TB_WIDGET_NONE, true));
+    TB_TEST_EXPECT(!tb_table_view_end_edit(TB_WIDGET_NONE, true));
     TB_TEST_EXPECT(!tb_treeview_end_edit(TB_WIDGET_NONE, true));
     click_place(&made, 1, 0);
     gui_key(&made.fixture, TB_KEY_F2, 0);
-    TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
+    TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(row, ==, 1);
     TB_TEST_EXPECT_UINT(column, ==, 0);
     /* Its text is selected: what is typed takes its place. */
     gui_type(&made.fixture, "Zulu");
     /* The keys are the field's while it is open: Down moves no row. */
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 1);
     TB_TEST_EXPECT_STRING(made.files.names[1], ==, "Alpha");
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[1], ==, "Zulu");
     TB_TEST_EXPECT_INT(made.edits, ==, 1);
-    TB_TEST_REQUIRE(tb_table_last_edit(made.table, &result));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(made.table, &result));
     TB_TEST_EXPECT_UINT(result.row, ==, 1);
     TB_TEST_EXPECT_UINT(result.column, ==, 0);
     TB_TEST_EXPECT(!result.refused);
@@ -695,75 +696,75 @@ TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
     /* A double click on a name edits it. An empty name is refused: the
      * editor stays, and the edit command is told why. */
     double_click(&made, cell_at(&made, 2, 0));
-    TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
+    TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(row, ==, 2);
     TB_TEST_EXPECT_INT(made.activations, ==, 0);
     gui_key(&made.fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_key(&made.fixture, TB_KEY_BACKSPACE, 0);
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
-    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_INT(made.edits, ==, 2);
-    TB_TEST_REQUIRE(tb_table_last_edit(made.table, &result));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(made.table, &result));
     TB_TEST_EXPECT(result.refused);
     TB_TEST_EXPECT_UINT(result.row, ==, 2);
     TB_TEST_EXPECT_STRING(result.reason, ==, "A name is needed");
-    TB_TEST_EXPECT(!tb_table_end_edit(made.table, true));
+    TB_TEST_EXPECT(!tb_table_view_end_edit(made.table, true));
     TB_TEST_EXPECT_STRING(made.files.names[2], ==, "charlie");
     /* Typed right, it is taken. */
     gui_type(&made.fixture, "Carol");
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[2], ==, "Carol");
 
     /* Escape gives the edit up, and the source is not asked. */
     const size_t sets = made.files.sets;
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 0, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
     gui_type(&made.fixture, "Nothing");
     gui_key(&made.fixture, TB_KEY_ESCAPE, 0);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[0], ==, "delta");
     TB_TEST_EXPECT_UINT(made.files.sets, ==, sets);
 
     /* A press elsewhere in the table, and the focus leaving, take the
      * text as Enter does. */
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 0, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
     gui_type(&made.fixture, "Dora");
     click_place(&made, 3, 0);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[0], ==, "Dora");
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, 3);
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 3, 0));
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, 3);
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 3, 0));
     gui_type(&made.fixture, "Bea");
     tb_gui_clear_focus(made.fixture.gui);
     gui_update(&made.fixture);
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_STRING(made.files.names[3], ==, "Bea");
     /* Refused as the focus leaves, the editor stays for the user to come
      * back to, and a press in its cell goes on editing. */
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 3, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 3, 0));
     gui_key(&made.fixture, TB_KEY_BACKSPACE, 0);
     tb_gui_clear_focus(made.fixture.gui);
     gui_update(&made.fixture);
-    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
-    TB_TEST_REQUIRE(tb_table_last_edit(made.table, &result));
+    TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(made.table, &result));
     TB_TEST_EXPECT(result.refused);
-    gui_click(&made.fixture, cell_at(&made, tb_table_position_of(made.table, 3), 0));
-    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    gui_click(&made.fixture, cell_at(&made, tb_table_view_position_of(made.table, 3), 0));
+    TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
     gui_type(&made.fixture, "Bo");
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_STRING(made.files.names[3], ==, "Bo");
     /* A filter over a column the table does not have looks nowhere. */
     const size_t nowhere[] = {9};
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "o", nowhere, 1));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 0);
-    TB_TEST_REQUIRE(tb_table_set_filter_text(made.table, "", NULL, 0));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 6);
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, "o", nowhere, 1));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(made.table), ==, 0);
+    TB_TEST_REQUIRE(tb_table_view_set_filter_text(made.table, "", NULL, 0));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(made.table), ==, 6);
 
     /* A column that is not edited, and a cell past the end, are not. */
-    TB_TEST_EXPECT(!tb_table_edit(made.table, 0, 1));
-    TB_TEST_EXPECT(!tb_table_edit(made.table, 0, 7));
-    TB_TEST_EXPECT(!tb_table_edit(made.table, 9, 0));
-    TB_TEST_EXPECT(tb_table_end_edit(made.table, true));
+    TB_TEST_EXPECT(!tb_table_view_edit(made.table, 0, 1));
+    TB_TEST_EXPECT(!tb_table_view_edit(made.table, 0, 7));
+    TB_TEST_EXPECT(!tb_table_view_edit(made.table, 9, 0));
+    TB_TEST_EXPECT(tb_table_view_end_edit(made.table, true));
     gui_fixture_close(&made.fixture);
 }
 
@@ -775,7 +776,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
     size_t anchor = 0;
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 2, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 2, 0));
     gui_update(&made.fixture);
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret > anchor ? caret - anchor : anchor - caret, ==, 7);
@@ -786,7 +787,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret, ==, 0);
     TB_TEST_EXPECT_UINT(anchor, ==, 0);
-    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
     /* Dragged, later, so that the press is not the second of a double
      * click, it selects; a double click selects the word. */
     tb_gui_update(made.fixture.gui, 2.0);
@@ -800,7 +801,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
     double_click(&made, (tb_vec2){left + 20.0f, cell.y});
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret > anchor ? caret - anchor : anchor - caret, ==, 7);
-    TB_TEST_EXPECT(tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
     /* The field is drawn in the cell, with what was typed. */
     gui_type(&made.fixture, "Cy");
     gui_update(&made.fixture);
@@ -818,15 +819,15 @@ TB_TEST(gui_table, a_heading_s_edge_is_dragged_to_resize_its_column)
     table_case made = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
-    TB_TEST_EXPECT_UINT(tb_table_column_count(made.table), ==, 3);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 0), 120.0f, 1e-3);
+    TB_TEST_EXPECT_UINT(tb_table_view_column_count(made.table), ==, 3);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 0), 120.0f, 1e-3);
     const tb_canvas_rect rect = tb_widget_rect(made.table);
     const float heading = rect.y + 1.0f + made.row * 0.5f;
     gui_move(&made.fixture, rect.x + 1.0f + 120.0f, heading);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, rect.x + 1.0f + 150.0f, heading);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 0), 150.0f, 1e-3);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 0), 150.0f, 1e-3);
     /* Dragging an edge sorts nothing. */
     TB_TEST_EXPECT_INT(made.sorts, ==, 0);
     /* Not narrower than its least. */
@@ -834,15 +835,16 @@ TB_TEST(gui_table, a_heading_s_edge_is_dragged_to_resize_its_column)
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, rect.x - 40.0f, heading);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 0), 20.0f, 1e-3);
-    TB_TEST_EXPECT(tb_table_set_column_width(made.table, 0, 5.0f));
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 0), 20.0f, 1e-3);
-    TB_TEST_EXPECT(tb_table_set_column_width(made.table, 2, 90.0f));
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 2), 90.0f, 1e-3);
-    TB_TEST_EXPECT(!tb_table_set_column_width(made.table, 3, 90.0f));
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_column_width(made.table, 3), 0.0f, 1e-3);
-    TB_TEST_EXPECT_UINT(tb_table_add_column(made.table, &(tb_table_column_desc){.width = -1.0f}),
-                        ==, SIZE_MAX);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 0), 20.0f, 1e-3);
+    TB_TEST_EXPECT(tb_table_view_set_column_width(made.table, 0, 5.0f));
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 0), 20.0f, 1e-3);
+    TB_TEST_EXPECT(tb_table_view_set_column_width(made.table, 2, 90.0f));
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 2), 90.0f, 1e-3);
+    TB_TEST_EXPECT(!tb_table_view_set_column_width(made.table, 3, 90.0f));
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 3), 0.0f, 1e-3);
+    TB_TEST_EXPECT_UINT(
+        tb_table_view_add_column(made.table, &(tb_table_view_column_desc){.width = -1.0f}), ==,
+        SIZE_MAX);
     gui_fixture_close(&made.fixture);
 }
 
@@ -859,8 +861,8 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
     TB_TEST_REQUIRE(tb_widget_set(made.table, "width", &narrow));
     /* A fourth column, edited, so that a double click says when it is
      * under the mouse. */
-    (void)tb_table_add_column(made.table,
-                              &(tb_table_column_desc){.width = 60.0f, .editable = true});
+    (void)tb_table_view_add_column(made.table,
+                                   &(tb_table_view_column_desc){.width = 60.0f, .editable = true});
     gui_update(&made.fixture);
     const tb_canvas_rect rect = tb_widget_rect(made.table);
     const tb_vec2 cell = cell_at(&made, 0, 0);
@@ -883,16 +885,16 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
     tb_gui_feed_event(made.fixture.gui, &sideways);
     gui_update(&made.fixture);
     double_click(&made, (tb_vec2){rect.x + rect.width - 30.0f, cell.y});
-    TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
+    TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 3);
-    TB_TEST_REQUIRE(tb_table_end_edit(made.table, false));
+    TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
     /* Editing the first column scrolls back to it. */
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 0, 0));
-    TB_TEST_REQUIRE(tb_table_end_edit(made.table, false));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
+    TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
     double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
-    TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
+    TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 0);
-    TB_TEST_REQUIRE(tb_table_end_edit(made.table, false));
+    TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
 
     /* The bar down its right: a press under the thumb pages, and the thumb
      * is dragged. The bar across its bottom likewise. */
@@ -907,14 +909,14 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
     /* A page across: the column of sizes, which is not edited, is under
      * the mouse, so a double click there activates its row. */
     double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
-    TB_TEST_EXPECT(!tb_table_editing(made.table, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_INT(made.activations, ==, 1);
     gui_move(&made.fixture, rect.x + 80.0f, rect.y + rect.height - 4.0f);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, rect.x - 200.0f, rect.y + rect.height - 4.0f);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
-    TB_TEST_REQUIRE(tb_table_editing(made.table, &row, &column));
+    TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 0);
 
     /* The offset is a property; a negative one is refused. */
@@ -932,10 +934,10 @@ TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
 {
     table_case made = {0};
     tb_gui_value value = {0};
-    tb_table_edit_result result = {0};
+    tb_table_view_edit_result result = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
-    TB_TEST_EXPECT_POINTER(tb_gui_find_class(made.fixture.gui, "table"), ==, tb_table_class());
+    TB_TEST_EXPECT_POINTER(tb_gui_find_class(made.fixture.gui, "table"), ==, tb_table_view_class());
     const tb_gui_value height = tb_gui_int(7);
     const tb_gui_value negative = tb_gui_int(-1);
     const tb_gui_value width = tb_gui_float(300.0f);
@@ -957,39 +959,39 @@ TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_natural_size(made.table).x, 302.0f, 1e-3);
 
     /* A table of no source shows no row, and one of no column has a size. */
-    TB_TEST_EXPECT(tb_table_set_source(made.table, NULL));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(made.table), ==, 0);
+    TB_TEST_EXPECT(tb_table_view_set_source(made.table, NULL));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(made.table), ==, 0);
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(made.table), ==, SIZE_MAX);
-    const tb_widget bare = tb_table(tb_gui_root(made.fixture.gui), NULL);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, SIZE_MAX);
+    const tb_widget bare = tb_table_view(tb_gui_root(made.fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(bare, &(tb_grid_options){.row = 1}));
     gui_update(&made.fixture);
     TB_TEST_EXPECT(tb_widget_natural_size(bare).x > 100.0f);
 
     const tb_widget other = tb_gui_root(made.fixture.gui);
-    TB_TEST_EXPECT_UINT(tb_table_add_column(other, NULL), ==, SIZE_MAX);
-    TB_TEST_EXPECT_UINT(tb_table_column_count(other), ==, 0);
-    TB_TEST_EXPECT(!tb_table_set_source(other, NULL));
-    TB_TEST_EXPECT(!tb_table_set_model(other, NULL));
-    TB_TEST_EXPECT(!tb_table_refresh(TB_WIDGET_NONE));
-    TB_TEST_EXPECT(!tb_table_sort(other, 0, false));
-    TB_TEST_EXPECT_UINT(tb_table_sort_column(other, NULL), ==, SIZE_MAX);
-    TB_TEST_EXPECT(!tb_table_set_filter(other, NULL, NULL));
-    TB_TEST_EXPECT(!tb_table_set_filter_text(other, "x", NULL, 0));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(other), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_at(other, 0), ==, SIZE_MAX);
-    TB_TEST_EXPECT_UINT(tb_table_position_of(other, 0), ==, SIZE_MAX);
-    TB_TEST_EXPECT(!tb_table_select(other, 0, true));
-    tb_table_clear_selection(other);
-    TB_TEST_EXPECT(!tb_table_selected(other, 0));
-    TB_TEST_EXPECT_UINT(tb_table_selection(other, NULL, 0), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_active(other), ==, SIZE_MAX);
-    TB_TEST_EXPECT(!tb_table_activate(other, 0));
-    TB_TEST_EXPECT(!tb_table_see(other, 0));
-    TB_TEST_EXPECT(!tb_table_edit(other, 0, 0));
-    TB_TEST_EXPECT(!tb_table_editing(other, NULL, NULL));
-    TB_TEST_EXPECT(!tb_table_end_edit(other, true));
-    TB_TEST_EXPECT(!tb_table_last_edit(other, &result));
+    TB_TEST_EXPECT_UINT(tb_table_view_add_column(other, NULL), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_table_view_column_count(other), ==, 0);
+    TB_TEST_EXPECT(!tb_table_view_set_source(other, NULL));
+    TB_TEST_EXPECT(!tb_table_view_set_model(other, NULL));
+    TB_TEST_EXPECT(!tb_table_view_refresh(TB_WIDGET_NONE));
+    TB_TEST_EXPECT(!tb_table_view_sort(other, 0, false));
+    TB_TEST_EXPECT_UINT(tb_table_view_sort_column(other, NULL), ==, SIZE_MAX);
+    TB_TEST_EXPECT(!tb_table_view_set_filter(other, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_set_filter_text(other, "x", NULL, 0));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(other), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(other, 0), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_table_view_position_of(other, 0), ==, SIZE_MAX);
+    TB_TEST_EXPECT(!tb_table_view_select(other, 0, true));
+    tb_table_view_clear_selection(other);
+    TB_TEST_EXPECT(!tb_table_view_selected(other, 0));
+    TB_TEST_EXPECT_UINT(tb_table_view_selection(other, NULL, 0), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_active(other), ==, SIZE_MAX);
+    TB_TEST_EXPECT(!tb_table_view_activate(other, 0));
+    TB_TEST_EXPECT(!tb_table_view_see(other, 0));
+    TB_TEST_EXPECT(!tb_table_view_edit(other, 0, 0));
+    TB_TEST_EXPECT(!tb_table_view_editing(other, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_end_edit(other, true));
+    TB_TEST_EXPECT(!tb_table_view_last_edit(other, &result));
     gui_fixture_close(&made.fixture);
 }
 
@@ -1020,15 +1022,16 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
 {
     gui_fixture fixture = {0};
     tb_table_model *const model = tb_table_model_create(2);
-    tb_table_edit_result result = {0};
+    tb_table_view_edit_result result = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget table = tb_table(tb_gui_root(fixture.gui), NULL);
+    const tb_widget table = tb_table_view(tb_gui_root(fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item", .editable = true});
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Count"});
-    TB_TEST_REQUIRE(tb_table_set_model(table, model));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    (void)tb_table_view_add_column(
+        table, &(tb_table_view_column_desc){.heading = "Item", .editable = true});
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Count"});
+    TB_TEST_REQUIRE(tb_table_view_set_model(table, model));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 0);
     TB_TEST_EXPECT_UINT(tb_table_model_column_count(model), ==, 2);
 
     TB_TEST_EXPECT_UINT(tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope", "10"}, 2),
@@ -1039,7 +1042,7 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     TB_TEST_EXPECT_UINT(tb_table_model_insert(model, 99, (const char *[]){NULL, "x"}, 2), ==, 3);
     TB_TEST_EXPECT_UINT(tb_table_model_row_count(model), ==, 4);
     /* The table follows without being told. */
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 4);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 4);
     TB_TEST_EXPECT(tb_text_equal(tb_table_model_get(model, 0, 0), TB_TEXT("torch")));
     TB_TEST_EXPECT(tb_text_equal(tb_table_model_get(model, 0, 1), TB_TEXT("")));
     TB_TEST_EXPECT(tb_text_equal(tb_table_model_get(model, 2, 1), TB_TEXT("9")));
@@ -1052,14 +1055,14 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
 
     /* As text, "10" comes before "3" and "9"; as numbers after, and a cell
      * that is no number comes first. */
-    TB_TEST_REQUIRE(tb_table_sort(table, 1, false));
-    TB_TEST_EXPECT_UINT(tb_table_row_at(table, 0), ==, 1);
+    TB_TEST_REQUIRE(tb_table_view_sort(table, 1, false));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(table, 0), ==, 1);
     TB_TEST_EXPECT(tb_table_model_set_numeric(model, 1, true));
     TB_TEST_EXPECT(!tb_table_model_set_numeric(model, 2, true));
-    TB_TEST_EXPECT_UINT(tb_table_row_at(table, 0), ==, 3);
-    TB_TEST_EXPECT_UINT(tb_table_row_at(table, 1), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_at(table, 2), ==, 2);
-    TB_TEST_EXPECT_UINT(tb_table_row_at(table, 3), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(table, 0), ==, 3);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(table, 1), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(table, 2), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_at(table, 3), ==, 1);
 
     /* The model's own rows are put in order for good: by count, largest
      * first, then by name. */
@@ -1072,17 +1075,17 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     TB_TEST_EXPECT(!tb_table_model_sort(model, 2, false));
 
     /* A cell edited in the table is the model's; a validator may refuse. */
-    TB_TEST_REQUIRE(tb_table_sort(table, SIZE_MAX, false));
+    TB_TEST_REQUIRE(tb_table_view_sort(table, SIZE_MAX, false));
     gui_update(&fixture);
-    TB_TEST_REQUIRE(tb_table_edit(table, 1, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(table, 1, 0));
     gui_type(&fixture, "hatchet");
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT(tb_text_equal(tb_table_model_get(model, 1, 0), TB_TEXT("hatchet")));
     tb_table_model_set_validator(model, no_digits, NULL);
-    TB_TEST_REQUIRE(tb_table_edit(table, 1, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(table, 1, 0));
     gui_type(&fixture, "axe2");
     gui_key(&fixture, TB_KEY_ENTER, 0);
-    TB_TEST_REQUIRE(tb_table_last_edit(table, &result));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(table, &result));
     TB_TEST_EXPECT(result.refused);
     TB_TEST_EXPECT_STRING(result.reason, ==, "No digits in a name");
     TB_TEST_EXPECT(tb_text_equal(tb_table_model_get(model, 1, 0), TB_TEXT("hatchet")));
@@ -1091,33 +1094,33 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     TB_TEST_EXPECT_UINT(tb_table_model_delete(model, 1, 2), ==, 2);
     TB_TEST_EXPECT_UINT(tb_table_model_delete(model, 5, 1), ==, 0);
     TB_TEST_EXPECT_UINT(tb_table_model_delete(model, 1, 9), ==, 1);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 1);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 1);
     TB_TEST_EXPECT(tb_table_model_sort(model, 0, false));
 
     /* A second table shows the same model; one that lets go of it is told
      * of it no more, and a model destroyed leaves its tables empty. */
-    const tb_widget second = tb_table(tb_gui_root(fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_table_set_model(second, model));
-    TB_TEST_REQUIRE(tb_table_set_model(table, NULL));
+    const tb_widget second = tb_table_view(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_table_view_set_model(second, model));
+    TB_TEST_REQUIRE(tb_table_view_set_model(table, NULL));
     (void)tb_table_model_insert(model, SIZE_MAX, NULL, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(second), ==, 2);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(second), ==, 2);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 0);
     /* As a plain source, a table is refreshed by its application. */
-    const tb_table_source source = tb_table_model_source(model);
-    TB_TEST_REQUIRE(tb_table_set_source(table, &source));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
+    const tb_table_view_source source = tb_table_model_source(model);
+    TB_TEST_REQUIRE(tb_table_view_set_source(table, &source));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 2);
     (void)tb_table_model_insert(model, SIZE_MAX, NULL, 0);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
-    TB_TEST_REQUIRE(tb_table_refresh(table));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 3);
-    TB_TEST_REQUIRE(tb_table_set_source(table, NULL));
-    const tb_widget third = tb_table(tb_gui_root(fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_table_set_model(third, model));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 2);
+    TB_TEST_REQUIRE(tb_table_view_refresh(table));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 3);
+    TB_TEST_REQUIRE(tb_table_view_set_source(table, NULL));
+    const tb_widget third = tb_table_view(tb_gui_root(fixture.gui), NULL);
+    TB_TEST_REQUIRE(tb_table_view_set_model(third, model));
     tb_widget_destroy(third);
     (void)tb_table_model_insert(model, SIZE_MAX, NULL, 0);
-    TB_TEST_REQUIRE(tb_table_set_model(second, model));
+    TB_TEST_REQUIRE(tb_table_view_set_model(second, model));
     tb_table_model_destroy(model);
-    TB_TEST_EXPECT_UINT(tb_table_row_count(second), ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(second), ==, 0);
     tb_table_model_destroy(NULL);
     gui_update(&fixture);
     gui_fixture_close(&fixture);
@@ -1136,10 +1139,10 @@ TB_TEST(gui_table, an_edit_whose_table_the_ending_one_destroyed_is_not_begun)
     table_case made = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
-    TB_TEST_REQUIRE(tb_table_edit(made.table, 0, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
     gui_type(&made.fixture, "golf");
     made.files.destroys = made.table;
-    TB_TEST_EXPECT(!tb_table_edit(made.table, 1, 0));
+    TB_TEST_EXPECT(!tb_table_view_edit(made.table, 1, 0));
     TB_TEST_EXPECT_UINT(made.files.sets, ==, 1);
     TB_TEST_EXPECT(!tb_widget_alive(made.table));
     gui_update(&made.fixture);
@@ -1157,16 +1160,16 @@ TB_TEST(gui_table, a_model_destroyed_under_a_table_given_its_source_leaves_it_em
     gui_fixture_open(&fixture, 1.0f);
     (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope"}, 1);
     (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"axe"}, 1);
-    const tb_widget table = tb_table(tb_gui_root(fixture.gui), NULL);
+    const tb_widget table = tb_table_view(tb_gui_root(fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item"});
-    const tb_table_source source = tb_table_model_source(model);
-    TB_TEST_REQUIRE(tb_table_set_source(table, &source));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 2);
+    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Item"});
+    const tb_table_view_source source = tb_table_model_source(model);
+    TB_TEST_REQUIRE(tb_table_view_set_source(table, &source));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 2);
     gui_update(&fixture);
     tb_table_model_destroy(model);
-    TB_TEST_REQUIRE(tb_table_refresh(table));
-    TB_TEST_EXPECT_UINT(tb_table_row_count(table), ==, 0);
+    TB_TEST_REQUIRE(tb_table_view_refresh(table));
+    TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 0);
     gui_update(&fixture);
     gui_fixture_close(&fixture);
 }
@@ -1198,14 +1201,16 @@ TB_TEST(gui_table, a_table_then_its_model_destroyed_in_one_callback_are_both_let
 
     gui_fixture_open(&fixture, 1.0f);
     (void)tb_table_model_insert(doomed.model, SIZE_MAX, (const char *[]){"rope"}, 1);
-    const tb_widget table = tb_table(
-        tb_gui_root(fixture.gui),
-        &(tb_table_desc){.edit_command = destroy_table_then_model, .user = &doomed, .height = 4});
+    const tb_widget table =
+        tb_table_view(tb_gui_root(fixture.gui),
+                      &(tb_table_view_desc){
+                          .edit_command = destroy_table_then_model, .user = &doomed, .height = 4});
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_add_column(table, &(tb_table_column_desc){.heading = "Item", .editable = true});
-    TB_TEST_REQUIRE(tb_table_set_model(table, doomed.model));
+    (void)tb_table_view_add_column(
+        table, &(tb_table_view_column_desc){.heading = "Item", .editable = true});
+    TB_TEST_REQUIRE(tb_table_view_set_model(table, doomed.model));
     gui_update(&fixture);
-    TB_TEST_REQUIRE(tb_table_edit(table, 0, 0));
+    TB_TEST_REQUIRE(tb_table_view_edit(table, 0, 0));
     gui_type(&fixture, "axe");
     gui_key(&fixture, TB_KEY_ENTER, 0);
     TB_TEST_EXPECT_INT(doomed.edits, ==, 1);

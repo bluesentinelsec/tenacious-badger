@@ -269,12 +269,12 @@ typedef struct tb_material_desc
     {.base_color_factor = {1.0f, 1.0f, 1.0f, 1.0f},                                                \
      .normal_scale = 1.0f,                                                                         \
      .roughness = 1.0f,                                                                            \
+     .uv_scale = {1.0f, 1.0f},                                                                     \
      .occlusion_strength = 1.0f,                                                                   \
      .index_of_refraction = 1.5f,                                                                  \
      .attenuation_color = {1.0f, 1.0f, 1.0f},                                                      \
      .detail_normal_scale = 1.0f,                                                                  \
-     .detail_uv_scale = {1.0f, 1.0f},                                                              \
-     .uv_scale = {1.0f, 1.0f}}
+     .detail_uv_scale = {1.0f, 1.0f}}
 
 /**
  * @brief Make a material.

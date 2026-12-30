@@ -343,6 +343,31 @@ in both Debug and Release. SDK archives are extracted and their C ABI is checked
 again outside the build tree. Downstream programs can use the same documented
 ABI without the engine's internal sources or a third-party wrapper.
 
+## From C++
+
+The engine is C17, and its public headers are C++ as well. A program in C++ includes them as
+they are, with no `extern "C"` around them, and links the same library:
+
+```cpp
+#include "badger/app.h"
+
+const tb_app_desc desc = {.name = "Hello", .version = "0.1.0"};
+```
+
+- **They need C++17.** The starting values that name members, such as `TB_MATERIAL_DESC_INIT`,
+  and descriptions written as above need C++20, whose designated initializers are C's but for
+  one rule: members are named in the order they are declared.
+- **A value made in place is written `tb_vec2{1.0f, 2.0f}`**, where C writes
+  `(tb_vec2){1.0f, 2.0f}`. `TB_LITERAL(tb_vec2){1.0f, 2.0f}` is both, for a header that both
+  languages read (`badger/language.h`). C++ gives no address of such a value: name it first.
+- **The test framework is C++ too.** `badger_add_test_executable()` takes `.cpp` sources, and
+  `TB_TEST()` and its checks are the same in them.
+- **GCC's `-Wextra` warns of members left out** of a description, in C++ alone. They are zero, as
+  they are in C, and every zero has a meaning; `-Wno-missing-field-initializers` says so.
+
+Every test run compiles a source that includes every public header and uses every starting
+value, as C++, with each platform's compiler and its warnings as errors.
+
 ## From Python, and what is exported
 
 A public operation is a plain C function, so a foreign-function interface

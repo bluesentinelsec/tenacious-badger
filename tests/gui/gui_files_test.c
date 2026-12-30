@@ -322,11 +322,11 @@ TB_TEST(gui_files, a_directory_is_listed_filtered_and_sorted)
     TB_TEST_REQUIRE(tb_file_browser_set_filter_text(browser, NULL));
 
     /* By size, the folders still first; and the largest first. */
-    TB_TEST_REQUIRE(tb_table_sort(tb_file_browser_list(browser), 1, false));
+    TB_TEST_REQUIRE(tb_table_view_sort(tb_file_browser_list(browser), 1, false));
     TB_TEST_EXPECT(tb_text_equal(shown_name(browser, 2), TB_TEXT("notes.txt")));
     TB_TEST_EXPECT(tb_text_equal(shown_name(browser, 5), TB_TEXT("Zeta.c")));
     /* By date, every entry is still there. */
-    TB_TEST_REQUIRE(tb_table_sort(tb_file_browser_list(browser), 2, true));
+    TB_TEST_REQUIRE(tb_table_view_sort(tb_file_browser_list(browser), 2, true));
     TB_TEST_EXPECT_UINT(tb_file_browser_shown_count(browser), ==, 6);
 
     /* Another kind is no browser. */
@@ -476,8 +476,8 @@ TB_TEST(gui_files, the_list_and_the_icons_show_the_same_entries)
     TB_TEST_EXPECT_UINT(tb_iconview_size(icons), ==, 6);
 
     /* Two files chosen in the list. */
-    TB_TEST_REQUIRE(tb_table_select(list, index_of(browser, "alpha.c"), true));
-    TB_TEST_REQUIRE(tb_table_select(list, index_of(browser, "Zeta.c"), true));
+    TB_TEST_REQUIRE(tb_table_view_select(list, index_of(browser, "alpha.c"), true));
+    TB_TEST_REQUIRE(tb_table_view_select(list, index_of(browser, "Zeta.c"), true));
     TB_TEST_EXPECT_UINT(tb_file_browser_selection(browser, chosen, 4), ==, 2);
     TB_TEST_REQUIRE(tb_file_browser_set_view(browser, TB_FILE_VIEW_ICONS));
     gui_update(&fixture);
@@ -494,7 +494,7 @@ TB_TEST(gui_files, the_list_and_the_icons_show_the_same_entries)
     /* One more chosen among the icons, and back to the list. */
     TB_TEST_REQUIRE(tb_iconview_select(icons, 3, true));
     TB_TEST_REQUIRE(tb_file_browser_set_view(browser, TB_FILE_VIEW_LIST));
-    TB_TEST_EXPECT(tb_table_selected(list, index_of(browser, "beta.h")));
+    TB_TEST_EXPECT(tb_table_view_selected(list, index_of(browser, "beta.h")));
     TB_TEST_EXPECT_UINT(tb_file_browser_selection(browser, chosen, 4), ==, 3);
     /* A filter leaves the icons with what the list has. */
     TB_TEST_REQUIRE(tb_file_browser_set_patterns(browser, "*.h"));
@@ -511,7 +511,7 @@ TB_TEST(gui_files, entries_are_renamed_in_place_and_folders_made)
 {
     gui_fixture fixture = {0};
     char root[PATH_CAPACITY] = {0};
-    tb_table_edit_result edit = {0};
+    tb_table_view_edit_result edit = {0};
     tb_file_entry entry = {0};
 
     make_tree(root);
@@ -521,11 +521,11 @@ TB_TEST(gui_files, entries_are_renamed_in_place_and_folders_made)
     const size_t notes = index_of(browser, "notes.txt");
 
     TB_TEST_REQUIRE(tb_file_browser_rename(browser, notes));
-    TB_TEST_EXPECT(tb_table_editing(list, NULL, NULL));
+    TB_TEST_EXPECT(tb_table_view_editing(list, NULL, NULL));
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "plans.txt");
     gui_key(&fixture, TB_KEY_ENTER, 0);
-    TB_TEST_EXPECT(!tb_table_editing(list, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(list, NULL, NULL));
     TB_TEST_EXPECT(exists_in(root, "plans.txt"));
     TB_TEST_EXPECT(!exists_in(root, "notes.txt"));
     TB_TEST_REQUIRE(tb_file_browser_entry(browser, notes, &entry));
@@ -536,19 +536,19 @@ TB_TEST(gui_files, entries_are_renamed_in_place_and_folders_made)
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "alpha.c");
     gui_key(&fixture, TB_KEY_ENTER, 0);
-    TB_TEST_EXPECT(tb_table_editing(list, NULL, NULL));
-    TB_TEST_REQUIRE(tb_table_last_edit(list, &edit));
+    TB_TEST_EXPECT(tb_table_view_editing(list, NULL, NULL));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(list, &edit));
     TB_TEST_EXPECT(edit.refused);
     TB_TEST_EXPECT_STRING(edit.reason, ==, "That name is taken.");
     /* So is one with a separator in it. */
     gui_key(&fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&fixture, "sub/escaped.txt");
     gui_key(&fixture, TB_KEY_ENTER, 0);
-    TB_TEST_REQUIRE(tb_table_last_edit(list, &edit));
+    TB_TEST_REQUIRE(tb_table_view_last_edit(list, &edit));
     TB_TEST_EXPECT(edit.refused);
     TB_TEST_EXPECT_STRING(edit.reason, ==, "That is not a name.");
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
-    TB_TEST_EXPECT(!tb_table_editing(list, NULL, NULL));
+    TB_TEST_EXPECT(!tb_table_view_editing(list, NULL, NULL));
     TB_TEST_EXPECT(exists_in(root, "plans.txt"));
     TB_TEST_EXPECT(exists_in(root, "alpha.c"));
     TB_TEST_EXPECT(!tb_file_browser_rename(browser, 999));

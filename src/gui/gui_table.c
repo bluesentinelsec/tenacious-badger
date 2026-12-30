@@ -54,7 +54,7 @@ typedef struct tb_gui_table_column
 typedef struct tb_gui_table
 {
     tb_gui_field edit; /* the text of the cell being edited */
-    tb_table_source source;
+    tb_table_view_source source;
     tb_table_model *model; /* the model it shows, followed or as a source, or NULL */
     tb_gui_table_column *columns;
     size_t column_count;
@@ -67,7 +67,7 @@ typedef struct tb_gui_table
     bool order_stale;
     size_t sort_column; /* SIZE_MAX for the source's order */
     bool descending;
-    tb_table_filter_function *filter;
+    tb_table_view_filter_function *filter;
     void *filter_user;
     tb_gui_string filter_text;
     size_t filter_columns[TB_GUI_TABLE_FILTER_COLUMNS];
@@ -496,10 +496,10 @@ static size_t tb_gui_table_edge_at(const tb_gui_table *table, tb_vec2 point)
  * Columns.
  * ------------------------------------------------------------------------- */
 
-size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc)
+size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc *desc)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
-    const tb_table_column_desc chosen = desc != NULL ? *desc : (tb_table_column_desc){0};
+    const tb_table_view_column_desc chosen = desc != NULL ? *desc : (tb_table_view_column_desc){0};
 
     if (data == NULL || !(chosen.width >= 0.0f) || !(chosen.minwidth >= 0.0f))
     {
@@ -527,19 +527,19 @@ size_t tb_table_add_column(tb_widget table, const tb_table_column_desc *desc)
     return data->column_count - 1;
 }
 
-size_t tb_table_column_count(tb_widget table)
+size_t tb_table_view_column_count(tb_widget table)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
     return data != NULL ? data->column_count : 0;
 }
 
-float tb_table_column_width(tb_widget table, size_t column)
+float tb_table_view_column_width(tb_widget table, size_t column)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
     return data != NULL && column < data->column_count ? data->columns[column].width : 0.0f;
 }
 
-bool tb_table_set_column_width(tb_widget table, size_t column, float width)
+bool tb_table_view_set_column_width(tb_widget table, size_t column, float width)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -558,9 +558,9 @@ bool tb_table_set_column_width(tb_widget table, size_t column, float width)
 
 /* Show another source's rows: nothing is chosen, edited or sorted. */
 static void tb_gui_table_take_source(tb_widget widget, tb_gui_table *table,
-                                     const tb_table_source *source)
+                                     const tb_table_view_source *source)
 {
-    table->source = source != NULL ? *source : (tb_table_source){0};
+    table->source = source != NULL ? *source : (tb_table_view_source){0};
     table->editing = false;
     table->sort_column = SIZE_MAX;
     table->descending = false;
@@ -571,7 +571,7 @@ static void tb_gui_table_take_source(tb_widget widget, tb_gui_table *table,
     tb_gui_table_changed(widget, table);
 }
 
-bool tb_table_set_source(tb_widget table, const tb_table_source *source)
+bool tb_table_view_set_source(tb_widget table, const tb_table_view_source *source)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -596,7 +596,7 @@ bool tb_table_set_source(tb_widget table, const tb_table_source *source)
     return true;
 }
 
-bool tb_table_set_model(tb_widget table, tb_table_model *model)
+bool tb_table_view_set_model(tb_widget table, tb_table_model *model)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -614,7 +614,7 @@ bool tb_table_set_model(tb_widget table, tb_table_model *model)
         tb_gui_table_take_source(table, data, NULL);
         return true;
     }
-    const tb_table_source source = tb_table_model_source(model);
+    const tb_table_view_source source = tb_table_model_source(model);
     tb_gui_table_take_source(table, data, &source);
     tb_gui_table_model_follow(model, table, &data->model, true);
     return true;
@@ -631,7 +631,7 @@ void tb_gui_table_model_gone(tb_widget table)
     }
 }
 
-bool tb_table_refresh(tb_widget table)
+bool tb_table_view_refresh(tb_widget table)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -643,7 +643,7 @@ bool tb_table_refresh(tb_widget table)
     return true;
 }
 
-bool tb_table_sort(tb_widget table, size_t column, bool descending)
+bool tb_table_view_sort(tb_widget table, size_t column, bool descending)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -657,7 +657,7 @@ bool tb_table_sort(tb_widget table, size_t column, bool descending)
     return true;
 }
 
-size_t tb_table_sort_column(tb_widget table, bool *descending)
+size_t tb_table_view_sort_column(tb_widget table, bool *descending)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -668,7 +668,7 @@ size_t tb_table_sort_column(tb_widget table, bool *descending)
     return data != NULL ? data->sort_column : SIZE_MAX;
 }
 
-bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void *user)
+bool tb_table_view_set_filter(tb_widget table, tb_table_view_filter_function *filter, void *user)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -682,8 +682,8 @@ bool tb_table_set_filter(tb_widget table, tb_table_filter_function *filter, void
     return true;
 }
 
-bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *columns,
-                              size_t column_count)
+bool tb_table_view_set_filter_text(tb_widget table, const char *text, const size_t *columns,
+                                   size_t column_count)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -704,7 +704,7 @@ bool tb_table_set_filter_text(tb_widget table, const char *text, const size_t *c
     return true;
 }
 
-size_t tb_table_row_count(tb_widget table)
+size_t tb_table_view_row_count(tb_widget table)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -716,7 +716,7 @@ size_t tb_table_row_count(tb_widget table)
     return data->row_count;
 }
 
-size_t tb_table_row_at(tb_widget table, size_t position)
+size_t tb_table_view_row_at(tb_widget table, size_t position)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -728,7 +728,7 @@ size_t tb_table_row_at(tb_widget table, size_t position)
     return position < data->row_count ? (size_t)data->order[position] : SIZE_MAX;
 }
 
-size_t tb_table_position_of(tb_widget table, size_t row)
+size_t tb_table_view_position_of(tb_widget table, size_t row)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
     return data != NULL ? tb_gui_table_place_of(data, row) : SIZE_MAX;
@@ -755,7 +755,7 @@ static void tb_gui_table_choose(tb_widget widget, tb_gui_table *table, size_t pl
     }
 }
 
-bool tb_table_select(tb_widget table, size_t row, bool selected)
+bool tb_table_view_select(tb_widget table, size_t row, bool selected)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -776,7 +776,7 @@ bool tb_table_select(tb_widget table, size_t row, bool selected)
     return true;
 }
 
-void tb_table_clear_selection(tb_widget table)
+void tb_table_view_clear_selection(tb_widget table)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -786,13 +786,13 @@ void tb_table_clear_selection(tb_widget table)
     }
 }
 
-bool tb_table_selected(tb_widget table, size_t row)
+bool tb_table_view_selected(tb_widget table, size_t row)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
     return data != NULL && tb_gui_selection_has(&data->selection, row);
 }
 
-size_t tb_table_selection(tb_widget table, size_t *rows, size_t capacity)
+size_t tb_table_view_selection(tb_widget table, size_t *rows, size_t capacity)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -818,7 +818,7 @@ static void tb_gui_table_append(const tb_blocks *blocks, char **text, size_t *le
     *length += count;
 }
 
-size_t tb_table_copy_rows(tb_widget table)
+size_t tb_table_view_copy_rows(tb_widget table)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
     char cell[TB_GUI_CELL_CAPACITY] = {0};
@@ -859,13 +859,13 @@ size_t tb_table_copy_rows(tb_widget table)
     return copied;
 }
 
-size_t tb_table_active(tb_widget table)
+size_t tb_table_view_active(tb_widget table)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
     return data != NULL ? data->selection.active : SIZE_MAX;
 }
 
-bool tb_table_activate(tb_widget table, size_t row)
+bool tb_table_view_activate(tb_widget table, size_t row)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -877,7 +877,7 @@ bool tb_table_activate(tb_widget table, size_t row)
     return true;
 }
 
-bool tb_table_see(tb_widget table, size_t row)
+bool tb_table_view_see(tb_widget table, size_t row)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -942,7 +942,7 @@ static bool tb_gui_table_cell_editable(tb_gui_table *data, size_t row, size_t co
            data->source.set_text != NULL && tb_gui_table_place_of(data, row) != SIZE_MAX;
 }
 
-bool tb_table_edit(tb_widget table, size_t row, size_t column)
+bool tb_table_view_edit(tb_widget table, size_t row, size_t column)
 {
     tb_gui_table *const before = tb_gui_table_of(table);
     char buffer[TB_GUI_CELL_CAPACITY] = {0};
@@ -951,7 +951,7 @@ bool tb_table_edit(tb_widget table, size_t row, size_t column)
     {
         return false;
     }
-    if (before->editing && !tb_table_end_edit(table, true))
+    if (before->editing && !tb_table_view_end_edit(table, true))
     {
         return false;
     }
@@ -962,7 +962,7 @@ bool tb_table_edit(tb_widget table, size_t row, size_t column)
     {
         return false;
     }
-    (void)tb_table_see(table, row);
+    (void)tb_table_view_see(table, row);
     tb_gui_table_see_column(data, column);
     tb_gui_field_set_text(&data->edit, tb_gui_table_cell(data, row, column, buffer));
     tb_ui_editor_select_all(&data->edit.editor);
@@ -978,7 +978,7 @@ bool tb_table_edit(tb_widget table, size_t row, size_t column)
     return true;
 }
 
-bool tb_table_editing(tb_widget table, size_t *row, size_t *column)
+bool tb_table_view_editing(tb_widget table, size_t *row, size_t *column)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
 
@@ -997,7 +997,7 @@ bool tb_table_editing(tb_widget table, size_t *row, size_t *column)
     return true;
 }
 
-bool tb_table_end_edit(tb_widget table, bool commit)
+bool tb_table_view_end_edit(tb_widget table, bool commit)
 {
     tb_gui_table *const data = tb_gui_table_of(table);
     const char *reason = NULL;
@@ -1036,21 +1036,21 @@ bool tb_table_end_edit(tb_widget table, bool commit)
     return taken;
 }
 
-bool tb_table_last_edit(tb_widget table, tb_table_edit_result *result)
+bool tb_table_view_last_edit(tb_widget table, tb_table_view_edit_result *result)
 {
     const tb_gui_table *const data = tb_gui_table_of(table);
 
     TB_ASSERT(result != NULL);
     if (data == NULL || !data->edited)
     {
-        *result = (tb_table_edit_result){.reason = ""};
+        *result = (tb_table_view_edit_result){.reason = ""};
         return false;
     }
     *result =
-        (tb_table_edit_result){.row = data->last_row,
-                               .column = data->last_column,
-                               .refused = data->last_refused,
-                               .reason = data->reason.bytes != NULL ? data->reason.bytes : ""};
+        (tb_table_view_edit_result){.row = data->last_row,
+                                    .column = data->last_column,
+                                    .refused = data->last_refused,
+                                    .reason = data->reason.bytes != NULL ? data->reason.bytes : ""};
     return true;
 }
 
@@ -1383,7 +1383,7 @@ static bool tb_gui_table_press(tb_widget widget, tb_gui_table *table, const tb_g
             return tb_gui_field_event(widget, &table->edit, event,
                                       tb_gui_table_text_rect(widget, editor));
         }
-        if (!tb_table_end_edit(widget, true) || tb_gui_table_of(widget) == NULL)
+        if (!tb_table_view_end_edit(widget, true) || tb_gui_table_of(widget) == NULL)
         {
             return true;
         }
@@ -1528,7 +1528,7 @@ static bool tb_gui_table_double_click(tb_widget widget, tb_gui_table *table,
     const size_t row = table->order[place];
     table->selection.active = row;
     /* A cell that is edited is edited; any other activates its row. */
-    if (column != SIZE_MAX && tb_table_edit(widget, row, column))
+    if (column != SIZE_MAX && tb_table_view_edit(widget, row, column))
     {
         return true;
     }
@@ -1546,12 +1546,12 @@ static bool tb_gui_table_edit_key(tb_widget widget, tb_gui_table *table, const t
 {
     if (event->key == TB_KEY_ENTER)
     {
-        (void)tb_table_end_edit(widget, true);
+        (void)tb_table_view_end_edit(widget, true);
         return true;
     }
     if (event->key == TB_KEY_ESCAPE)
     {
-        (void)tb_table_end_edit(widget, false);
+        (void)tb_table_view_end_edit(widget, false);
         return true;
     }
     (void)tb_gui_field_event(widget, &table->edit, event, tb_gui_table_edit_rect(widget, table));
@@ -1606,13 +1606,13 @@ static bool tb_gui_table_key(tb_widget widget, tb_gui_table *table, const tb_gui
     }
     if (event->key == TB_KEY_C && control)
     {
-        (void)tb_table_copy_rows(widget);
+        (void)tb_table_view_copy_rows(widget);
         return true;
     }
     if (event->key == TB_KEY_F2 && active != SIZE_MAX)
     {
         const size_t column = tb_gui_table_edit_column(table);
-        return column != SIZE_MAX && tb_table_edit(widget, table->selection.active, column);
+        return column != SIZE_MAX && tb_table_view_edit(widget, table->selection.active, column);
     }
     if (event->key == TB_KEY_ENTER && active != SIZE_MAX)
     {
@@ -1641,7 +1641,7 @@ static bool tb_gui_table_key(tb_widget widget, tb_gui_table *table, const tb_gui
     {
         tb_gui_table_choose(widget, table, place, event->modifiers, false);
     }
-    (void)tb_table_see(widget, row);
+    (void)tb_table_view_see(widget, row);
     return true;
 }
 
@@ -1691,7 +1691,7 @@ static bool tb_gui_table_event(tb_widget widget, void *data, const tb_gui_event 
         /* The focus leaving takes the text, as Enter does; refused, the
          * editor stays, ringed as wrong, for the user to come back to. */
         table->edit.dragging = false;
-        (void)tb_table_end_edit(widget, true);
+        (void)tb_table_view_end_edit(widget, true);
         return false;
     case TB_GUI_EVENT_COMMAND:
         if (table->command.callback != NULL)
@@ -1862,14 +1862,14 @@ static tb_gui_table *tb_gui_table_of(tb_widget widget)
     return tb_widget_class_of(widget) == &tb_gui_table_kind ? tb_widget_data(widget) : NULL;
 }
 
-const tb_widget_class *tb_table_class(void)
+const tb_widget_class *tb_table_view_class(void)
 {
     return &tb_gui_table_kind;
 }
 
-tb_widget tb_table(tb_widget parent, const tb_table_desc *desc)
+tb_widget tb_table_view(tb_widget parent, const tb_table_view_desc *desc)
 {
-    const tb_table_desc chosen = desc != NULL ? *desc : (tb_table_desc){0};
+    const tb_table_view_desc chosen = desc != NULL ? *desc : (tb_table_view_desc){0};
     const tb_widget widget = tb_widget_create(parent, &tb_gui_table_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.selectmode),
                                    tb_gui_int(chosen.height),
@@ -1888,7 +1888,7 @@ tb_widget tb_table(tb_widget parent, const tb_table_desc *desc)
     {
         (void)tb_widget_set(widget, names[index], &values[index]);
     }
-    (void)tb_table_set_source(widget, &chosen.source);
+    (void)tb_table_view_set_source(widget, &chosen.source);
     return widget;
 }
 

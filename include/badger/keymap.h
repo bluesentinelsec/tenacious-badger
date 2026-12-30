@@ -67,6 +67,7 @@
 
 #include "badger/allocator.h"
 #include "badger/api.h"
+#include "badger/language.h"
 #include "badger/text.h"
 #include "badger/text_builder.h"
 
@@ -132,10 +133,10 @@ typedef struct tb_keystroke
 
 /** @brief A keystroke of a character, as an expression: `TB_KEYSTROKE_CHAR('a', 0)`. */
 #define TB_KEYSTROKE_CHAR(scalar, modifiers)                                                       \
-    ((tb_keystroke){TB_KEYSTROKE_CHARACTER, (uint32_t)(scalar), (uint32_t)(modifiers)})
+    (TB_LITERAL(tb_keystroke){TB_KEYSTROKE_CHARACTER, (uint32_t)(scalar), (uint32_t)(modifiers)})
 
 /** @brief A keystroke of a named key, as an expression: `TB_KEYSTROKE_KEY(TB_KEYSTROKE_UP, 0)`. */
-#define TB_KEYSTROKE_KEY(key, modifiers) ((tb_keystroke){(key), 0, (uint32_t)(modifiers)})
+#define TB_KEYSTROKE_KEY(key, modifiers) (TB_LITERAL(tb_keystroke){(key), 0, (uint32_t)(modifiers)})
 
 /** @brief A keymap. Made by tb_keymap_create(); owned by the caller;
  * destroyed by tb_keymap_destroy(). */
