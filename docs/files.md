@@ -113,7 +113,9 @@ parent directory, handles short writes, flushes and closes it, and only then
 renames it over the destination. It preserves the parent's spelling because
 lexically simplifying a symlink followed by `..` can change the directory.
 Failure before publication leaves the old file in place and attempts temporary
-cleanup. Replacement uses new-file permissions and does not preserve the old
+cleanup. Windows refuses the rename while another program is reading the old
+file at that instant, so a refusal is tried again for 100 ms before it is
+reported; `tb_fs_rename`, the primitive, tries once. Replacement uses new-file permissions and does not preserve the old
 file's permissions, timestamps, or other metadata. The containing directory is
 not synced, so this provides atomic visibility, not power-loss durability.
 

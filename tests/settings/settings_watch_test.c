@@ -539,7 +539,10 @@ typedef struct replacing_writer
 {
     const char *path;
     size_t rounds;
-    size_t failures;
+    /* The replacements that were made. */
+    size_t replaced;
+    /* The last failure that was not a refusal; TB_FS_OK for none. */
+    tb_fs_result failure;
     tb_platform_atomic_u32 done;
 } replacing_writer;
 
@@ -553,9 +556,18 @@ static void replace_again_and_again(void *context)
     {
         const char *const text =
             round % 2 == 0 ? "service.workers = 9\n" : "service.workers = 10\n";
-        if (tb_fs_replace_file_cached(view(writer->path), text, tb_str_length(text)) != TB_FS_OK)
+        const tb_fs_result result =
+            tb_fs_replace_file_cached(view(writer->path), text, tb_str_length(text));
+        /* Windows may refuse a replacement for as long as the file is read
+         * without a pause, as the case reads it: that is the system's to
+         * say, and a program's to try again. */
+        if (result == TB_FS_OK)
         {
-            writer->failures++;
+            writer->replaced++;
+        }
+        else if (result != TB_FS_ACCESS)
+        {
+            writer->failure = result;
         }
     }
     tb_platform_atomic_u32_store(&writer->done, 1);
@@ -573,6 +585,8 @@ TB_TEST(settings_watch, a_followed_file_replaced_while_it_is_read_is_never_repor
     tb_settings_watch *watch = NULL;
     tb_thread thread = {0};
     const char *const last = "service.workers = 12\n";
+    tb_fs_result replaced = TB_FS_OK;
+    uint64_t start = 0;
 
     fixture_start(&fixture);
     fixture_write(&fixture, "service.workers = 8\n");
@@ -588,9 +602,15 @@ TB_TEST(settings_watch, a_followed_file_replaced_while_it_is_read_is_never_repor
         (void)tb_settings_watch_poll(watch);
     }
     tb_thread_join(&thread);
-    TB_TEST_EXPECT_UINT(writer.failures, ==, 0);
-    TB_TEST_REQUIRE_UINT(tb_fs_replace_file(view(fixture.path), last, tb_str_length(last)), ==,
-                         TB_FS_OK);
+    TB_TEST_EXPECT_STRING(tb_fs_result_name(writer.failure), ==, tb_fs_result_name(TB_FS_OK));
+    TB_TEST_EXPECT(writer.replaced > 0);
+    start = tb_platform_clock_nanoseconds();
+    do
+    {
+        replaced = tb_fs_replace_file(view(fixture.path), last, tb_str_length(last));
+    } while (replaced == TB_FS_ACCESS &&
+             tb_platform_clock_nanoseconds() - start < CHANGE_DEADLINE_NANOSECONDS);
+    TB_TEST_REQUIRE_UINT(replaced, ==, TB_FS_OK);
     while (fixture.seen.result != TB_SETTINGS_RELOAD_OK ||
            tb_setting_integer(fixture.workers) != 12)
     {
