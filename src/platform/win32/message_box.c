@@ -63,7 +63,8 @@ tb_message_box_result tb_message_box_show(const tb_message_box_desc *desc,
     (void)tb_message_box_fail(error, TB_MESSAGE_BOX_SHOWN, "");
     if (tb_library_open("user32.dll", TB_LIBRARY_SEARCH_SYSTEM, &user, &missing) != TB_LIBRARY_OK ||
         tb_library_bind(user, bindings, sizeof(bindings) / sizeof(bindings[0]), &missing) !=
-            TB_LIBRARY_OK)
+            TB_LIBRARY_OK ||
+        api.message_box == NULL || api.station == NULL || api.information == NULL)
     {
         result = tb_message_box_fail(error, TB_MESSAGE_BOX_UNAVAILABLE, missing.message);
     }

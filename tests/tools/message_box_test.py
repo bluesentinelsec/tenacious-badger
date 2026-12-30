@@ -32,6 +32,7 @@ def close_box(process, title):
     user.EnumChildWindows.argtypes = [wintypes.HWND, visit, wintypes.LPARAM]
     user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user.IsWindowVisible.argtypes = [wintypes.HWND]
     user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     WM_CLOSE = 0x0010
 
@@ -40,6 +41,7 @@ def close_box(process, title):
         user.GetWindowTextW(window, buffer, len(buffer))
         return buffer.value
 
+    said = ''
     ends = time.monotonic() + SECONDS
     while time.monotonic() < ends:
         found = []
@@ -47,7 +49,8 @@ def close_box(process, title):
         def look(window, _):
             owner = wintypes.DWORD()
             user.GetWindowThreadProcessId(window, ctypes.byref(owner))
-            if owner.value == process.pid and text(window) == title:
+            if (owner.value == process.pid and text(window) == title
+                    and user.IsWindowVisible(window)):
                 found.append(window)
             return True
 
@@ -56,11 +59,15 @@ def close_box(process, title):
             texts = []
             user.EnumChildWindows(found[0], visit(lambda child, _: texts.append(text(child)) or True),
                                   0)
-            user.PostMessageW(found[0], WM_CLOSE, 0, 0)
-            return '\n'.join(texts)
-        assert process.poll() is None, f'it ended with {process.returncode} and no box'
+            said = '\n'.join(texts) if any(texts) else said
+            # Asked again until it goes: a box that has only just come may miss it.
+            if said:
+                user.PostMessageW(found[0], WM_CLOSE, 0, 0)
+        elif process.poll() is not None:
+            assert said, f'it ended with {process.returncode} and no box'
+            return said
         time.sleep(0.05)
-    raise AssertionError(f'no box named {title!r}')
+    raise AssertionError(f'no box named {title!r}, or one that does not close: {said!r}')
 
 
 def shown(arguments, title, environment, temporary):
