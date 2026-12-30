@@ -573,6 +573,44 @@ sources in a README beside them. DLSS needs a GeForce
 RTX, and NVIDIA's libraries, which `python tools/fetch_streamline.py` fetches (61
 MB) before a build; without them the panel says what is missing.
 
+## The foundry demo
+
+`foundry` is a map: an entrance, a casting hall over channels of lava, corridors, a dark
+store, a walk across a shaft, and a cistern. It is indoors and dark, and its lamps, which
+are steady, failing, pulsing or burning, light all of it, with shadows, fog, embers, steam,
+water, glass and marks. It is drawn as the player's graphics settings say, on every backend.
+
+The camera goes round it by itself, from the hall. A click, or W, A, S and D, begins to walk: the mouse
+looks, Shift runs, Escape gives the mouse back, and T returns to the camera's own way. Lava
+takes one back to where one last stood.
+
+The map is a grid of sectors, each a letter with a floor and a ceiling at heights of its
+own, in `demo/scenes/foundry/foundry_map.c`. That file knows no renderer, and its tests
+check that the map is closed, that all of it is reached on foot, and that the camera's way
+is clear. Its surfaces are Poly Haven's, CC0, with their sources in a README beside them.
+Tests draw it by each renderer a platform has and compare the picture
+([pictures of a demo](testing.md#pictures-of-a-demo)).
+
+The [presets](settings.md) hold their rates all the way round it. Each line is one round at
+twice its speed, fullscreen, with how wide the scene was drawn and the share of frames that took
+over a tenth longer than their rate allows:
+
+| | Preset | GPU | Width drawn | Late |
+| --- | --- | --- | --- | --- |
+| RTX 4090, D3D12, 2560 wide | Performance, 60 a second | 5.7 ms | 2560 | 6.7% |
+| | Balanced, 40 | 8.0 ms | 2560 | 1.4% |
+| | Quality, 30, with rays | 15.9 ms | 2560 | 0.8% |
+| Steam Deck, Vulkan, 1920 wide | Performance, 60 | 14.0 ms | 1248 to 1536 | none |
+| | Balanced, 30 on its display of 60 Hz | 24.9 ms | 1728 to 1920 | none |
+| | Quality, 30, with rays | 31.3 ms | 1248 | 1.9% |
+| M1 Max, Metal, 3456 wide | Performance, 60 | 13.4 ms | 2074 to 2592 | 0.3% |
+| | Balanced, 40 | 19.7 ms | 2592 to 3283 | 0.5% |
+| | Quality, 30 | 24.3 ms | 3283 to 3456 | 0.5% |
+
+The RTX 4090's late frames are not for want of its GPU, which was idle for most of each; what
+makes them late is not known. The Steam Deck drew for a
+display of 1080p, and draws less for its own of 800p.
+
 ## The ui demo
 
 In the `ui` demo the interface sees the window's events first: it takes

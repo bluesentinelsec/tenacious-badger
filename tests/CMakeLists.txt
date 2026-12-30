@@ -273,6 +273,8 @@ set(TB_TEST_CASE_SOURCES
     "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui/rpg_pages.c"
     demo/courtyard_fair_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard/courtyard_fair.c"
+    demo/foundry_map_test.c
+    "${PROJECT_SOURCE_DIR}/demo/scenes/foundry/foundry_map.c"
     demo/data_browser_test.c
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_browser_ui.c"
     "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser/data_store.c"
@@ -465,6 +467,7 @@ function(tb_add_tests target)
         "${PROJECT_SOURCE_DIR}/demo/scenes/rpg_ui"
         # The data browser demo's records and window, tested without a window.
         "${PROJECT_SOURCE_DIR}/demo/scenes/courtyard"
+        "${PROJECT_SOURCE_DIR}/demo/scenes/foundry"
         "${PROJECT_SOURCE_DIR}/demo/scenes/data_browser"
         # The graph editor demo's graph and window, tested the same way.
         "${PROJECT_SOURCE_DIR}/demo/scenes/graph_editor"
@@ -1162,10 +1165,38 @@ if(TARGET badger_studio)
         foreach(demo shapes lighting courtyard skinning gui_tool)
             add_test(NAME studio.draws_${demo}_on_software
                 COMMAND badger_studio --renderer software --validation --demo ${demo} --card
-                    --set display.window_width=640 --set display.window_height=360 --frames 3
+                    --set display.window_width=640 --set display.window_height=360
+                    --frames 3
                     --capture "${CMAKE_CURRENT_BINARY_DIR}/studio_${demo}_software.bmp")
             set_tests_properties(studio.draws_${demo}_on_software PROPERTIES
                 PASS_REGULAR_EXPRESSION "saved" SKIP_REGULAR_EXPRESSION "no window")
+        endforeach()
+    endif()
+    if(TB_BUILD_SHADERS AND NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+        # A whole map, with lamps, shadows, fog, lava and decals together, the same picture by
+        # every renderer a platform has: one for GPUs, and one with less in it for processors.
+        # It loads a part a frame, and is drawn for three after.
+        set(tb_studio_pictures software)
+        if(WIN32)
+            list(APPEND tb_studio_pictures d3d12 d3d11 vulkan opengl "d3d12 --software"
+                "d3d11 --software")
+        elseif(APPLE)
+            list(APPEND tb_studio_pictures metal)
+        else()
+            list(APPEND tb_studio_pictures vulkan opengl)
+        endif()
+        foreach(picture IN LISTS tb_studio_pictures)
+            string(REPLACE " --" "_" name "${picture}")
+            separate_arguments(options UNIX_COMMAND "${picture}")
+            add_test(NAME studio.the_foundry_looks_right_on_${name}
+                COMMAND Python3::Interpreter
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/studio_picture_test.py"
+                    "$<TARGET_FILE:badger_studio>" foundry 14
+                    "${CMAKE_CURRENT_LIST_DIR}/data/studio/foundry.bmp"
+                    "${CMAKE_CURRENT_LIST_DIR}/data/studio/foundry_on_a_processor.bmp"
+                    -- --validation --renderer ${options})
+            set_tests_properties(studio.the_foundry_looks_right_on_${name} PROPERTIES
+                SKIP_RETURN_CODE 77)
         endforeach()
     endif()
     if(WIN32)
