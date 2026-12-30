@@ -237,12 +237,18 @@ static HGLOBAL tb_win32_clipboard_block(const tb_clipboard_item *item, UINT numb
     return block;
 }
 
+/* A format made ready to be put on the clipboard. */
+typedef struct tb_win32_clipboard_ready
+{
+    UINT number;
+    HGLOBAL block; /* The program's until the clipboard takes it, and NULL after. */
+} tb_win32_clipboard_ready;
+
 static tb_clipboard_result tb_win32_clipboard_write(tb_window_system *system, tb_clipboard_id id,
                                                     const tb_clipboard_item *items, size_t count)
 {
     tb_clipboard_result result = TB_CLIPBOARD_OK;
-    HGLOBAL *blocks = NULL;
-    UINT *numbers = NULL;
+    tb_win32_clipboard_ready *ready = NULL;
 
     if (id != TB_CLIPBOARD_SYSTEM)
     {
@@ -250,20 +256,20 @@ static tb_clipboard_result tb_win32_clipboard_write(tb_window_system *system, tb
     }
     /* Everything is made ready before the clipboard is emptied, so that a
      * failure leaves it as it was. */
-    blocks = (void **)tb_calloc(count + 1u, sizeof(HGLOBAL));
-    numbers = (UINT *)tb_calloc(count + 1u, sizeof(UINT));
+    ready = (tb_win32_clipboard_ready *)tb_calloc(count + 1u, sizeof(*ready));
     for (size_t index = 0; index < count; index++)
     {
-        numbers[index] = tb_win32_clipboard_format(items[index].format);
-        blocks[index] =
-            numbers[index] != 0 ? tb_win32_clipboard_block(&items[index], numbers[index]) : NULL;
-        if (blocks[index] == NULL)
+        const UINT number = tb_win32_clipboard_format(items[index].format);
+        const HGLOBAL block = number != 0 ? tb_win32_clipboard_block(&items[index], number) : NULL;
+        if (block == NULL)
         {
             /* coverage-off: only a system out of atoms or memory refuses */
-            result = numbers[index] == 0 ? TB_CLIPBOARD_OS_ERROR : TB_CLIPBOARD_TOO_LARGE;
+            result = number == 0 ? TB_CLIPBOARD_OS_ERROR : TB_CLIPBOARD_TOO_LARGE;
             goto done;
             /* coverage-on */
         }
+        ready[index].number = number;
+        ready[index].block = block;
     }
     if (!tb_win32_clipboard_open(system))
     {
@@ -280,7 +286,7 @@ static tb_clipboard_result tb_win32_clipboard_write(tb_window_system *system, tb
     }
     for (size_t index = 0; index < count && result == TB_CLIPBOARD_OK; index++)
     {
-        if (SetClipboardData(numbers[index], blocks[index]) == NULL)
+        if (SetClipboardData(ready[index].number, ready[index].block) == NULL)
         {
             /* coverage-off: an open, emptied clipboard takes a block */
             result = TB_CLIPBOARD_OS_ERROR;
@@ -288,22 +294,21 @@ static tb_clipboard_result tb_win32_clipboard_write(tb_window_system *system, tb
             /* coverage-on */
         }
         /* The block is the system's now. */
-        blocks[index] = NULL;
+        ready[index].block = NULL;
     }
     (void)CloseClipboard();
 
 done:
     for (size_t index = 0; index < count; index++)
     {
-        if (blocks[index] != NULL)
+        if (ready[index].block != NULL)
         {
             /* coverage-off: only a failure above leaves a block the program's */
-            (void)GlobalFree(blocks[index]);
+            (void)GlobalFree(ready[index].block);
             /* coverage-on */
         }
     }
-    tb_free(numbers);
-    tb_free(blocks);
+    tb_free(ready);
     return result;
 }
 
