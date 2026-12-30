@@ -15,6 +15,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 cmake, build, configuration, work = sys.argv[1], *map(str, sys.argv[2:4]), Path(sys.argv[4])
 prefix = work / 'prefix'
@@ -46,6 +47,9 @@ def expect(condition, message, *output):
 
 
 def edit(path, old, new):
+    # The make that macOS has compares times in whole seconds, and would take a
+    # file edited in the second it was compiled in as built.
+    time.sleep(1.1)
     text = path.read_text(encoding='utf-8')
     expect(old in text, f'{path} holds {old}')
     path.write_text(text.replace(old, new), encoding='utf-8', newline='\n')
