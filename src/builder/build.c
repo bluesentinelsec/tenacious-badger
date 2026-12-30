@@ -72,6 +72,11 @@ void tb_build_error(const tb_build_session *session, const char *format, ...)
     tb_str_free(NULL, text);
 }
 
+void tb_build_flush(const tb_build_session *session)
+{
+    (void)session->console->flush(session->console->context);
+}
+
 void tb_build_echo(const tb_build_session *session, const char *text, size_t length)
 {
     tb_build_write(session, TB_SCRIPT_ERROR, text, length);
@@ -233,7 +238,7 @@ int tb_build_run(const tb_build_options *options)
     }
     code = TB_BUILD_EXIT_SUCCESS;
 done:
-    (void)session.console->flush(session.console->context);
+    tb_build_flush(&session);
     tb_build_session_release(&session);
     return code;
 }

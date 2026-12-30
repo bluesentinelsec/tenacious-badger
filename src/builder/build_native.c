@@ -238,7 +238,7 @@ static bool tb_build_native_run(tb_build_native *native, const tb_project_build_
                                      session->project.version, session->configuration);
     tb_build_echo(session, said, tb_str_length(said));
     tb_str_free(NULL, said);
-    (void)session->console->flush(session->console->context);
+    tb_build_flush(session);
     if (!tb_build_configure(native) || !tb_build_find_files(native) || !tb_build_compile(native))
     {
         return false;
