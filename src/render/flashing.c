@@ -134,7 +134,7 @@ void tb_renderer_flashing_stop(tb_renderer *renderer)
     tb_rhi_pipeline_destroy(renderer->device, flashing->meter_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, flashing->spread_pipeline);
     tb_rhi_pipeline_destroy(renderer->device, flashing->limit_pipeline);
-    *flashing = TB_LITERAL(tb_flashing){0};
+    *flashing = TB_LITERAL(tb_flashing) TB_ZERO;
 }
 
 void tb_renderer_flashing_forget(tb_renderer *renderer)
