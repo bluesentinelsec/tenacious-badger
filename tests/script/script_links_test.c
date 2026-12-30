@@ -6,7 +6,7 @@
 /* symlink() is POSIX's, not C17's. */
 #define _POSIX_C_SOURCE 200809L
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/file.h"
 #include "badger/fs.h"

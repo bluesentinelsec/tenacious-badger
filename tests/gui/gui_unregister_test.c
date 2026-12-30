@@ -2,8 +2,8 @@
  * is left, and a look unless the GUI is drawn by it. It is what a native
  * module does when it is unloaded, so that the GUI holds no address of
  * code that is gone (module/module_kit_test.c). */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/str.h"
 

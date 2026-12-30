@@ -2,8 +2,8 @@
  * and the wheel, typed and taken on Enter or when the focus leaves, dragged
  * along a track, rounded to a resolution and kept within a range, in
  * variables of any type; and bars filled, or a block moved by time. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 static float number_of(tb_widget widget, const char *name)
 {

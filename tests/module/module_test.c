@@ -7,7 +7,7 @@
 #include "badger/module.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define FIXTURE_NAME "badger.test/fixture"
 #define FIXTURE_PROFILE "fixture_kiosk"

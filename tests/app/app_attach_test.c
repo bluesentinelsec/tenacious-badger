@@ -13,7 +13,7 @@
 #include "badger/save.h"
 
 #include "../save/save_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Frames of a window's run. */
 #define FRAMES 8

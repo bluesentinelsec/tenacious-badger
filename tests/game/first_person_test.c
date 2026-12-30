@@ -6,7 +6,7 @@
  * the window loses the focus. */
 #include "badger/first_person.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

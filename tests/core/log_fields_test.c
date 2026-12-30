@@ -4,8 +4,8 @@
 #include "badger/json.h"
 #include "badger/log.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include <string.h>
 
 /* Fields on a record: given at a call and carried by loggers, what a

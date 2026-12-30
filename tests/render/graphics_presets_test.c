@@ -5,7 +5,7 @@
 #include "badger/renderer.h"
 #include "badger/settings.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The engine's go from the fastest to the best looking, each drawing more and
  * asking for less, and each a preset the settings can hold. */

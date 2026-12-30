@@ -2,7 +2,7 @@
  * through its SPIR-V, and by Metal through its Metal Shading Language. */
 #include "ray_tracer.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(rhi_rays_vulkan, rays_meet_the_instances_in_their_way)
 {

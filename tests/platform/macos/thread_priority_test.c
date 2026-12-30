@@ -7,7 +7,7 @@
 
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <pthread/qos.h>
 

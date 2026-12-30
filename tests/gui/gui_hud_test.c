@@ -3,8 +3,8 @@
  * something picked up and put down without a mouse, with a picture of it;
  * a tooltip that is a card of widgets, filled for the widget it is shown
  * for; and animations of one property run one after another. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/memory.h"
 #include "badger/str.h"

@@ -9,7 +9,7 @@
 #include "badger/platform.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* How long a case waits for the server to send an event back. */
 #define ANSWER_NANOSECONDS (UINT64_C(2000) * 1000000u)

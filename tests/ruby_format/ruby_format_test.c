@@ -2,7 +2,7 @@
  * the layout; the other cases show what the formatter promises around it:
  * comments kept, idempotence, programs unchanged, sources it refuses left as
  * they are, and the style rules it reports. */
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include "badger/fmt.h"

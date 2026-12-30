@@ -1,6 +1,6 @@
 #include "badger/color.h"
 #include "badger/log.h"
-#include "tb_test.h"
+#include "badger/test.h"
 /* With nothing configured, info reaches standard output through the root. */
 TB_TEST(log_probe, stdout_default)
 {

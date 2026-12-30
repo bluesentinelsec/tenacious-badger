@@ -8,7 +8,7 @@
 
 #include "badger/platform.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <signal.h>
 #include <stdbool.h>

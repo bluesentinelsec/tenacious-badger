@@ -4,7 +4,7 @@
  * tests/platform/shutdown_test.c. */
 #include "badger/shutdown.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* A message names what asked and what went wrong, so every value has a
  * name, and a value that is none says so. */

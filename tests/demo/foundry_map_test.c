@@ -1,6 +1,6 @@
 /* The foundry's map: it is closed, everywhere in it is reached on foot, someone who walks
  * keeps out of its walls and comes back from its lava, and its camera's way is clear. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "foundry_map.h"
 

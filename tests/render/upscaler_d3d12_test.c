@@ -9,7 +9,7 @@
 #include "badger/upscaler.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS

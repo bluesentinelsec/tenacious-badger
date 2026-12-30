@@ -1,7 +1,7 @@
 /* The courtyard's fair, which the renderer is measured with: a moment of it is
  * always the same, so that two measurements compare, and everything is where it
  * can be seen and lit. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "courtyard_fair.h"
 

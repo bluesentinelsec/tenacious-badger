@@ -686,7 +686,7 @@ int tb_test_run(int argc, char **argv, const tb_test_case *const *cases, size_t 
 {
     tb_test_options options = TB_TEST_OPTIONS_INIT;
     char error[TB_TEST_MESSAGE_CAPACITY] = {0};
-    const char *program = "tb_test";
+    const char *program = "badger_test";
     const tb_test_case **selected = NULL;
     size_t selected_count = {0};
     int status = TB_TEST_EXIT_USAGE;

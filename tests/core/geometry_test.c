@@ -4,7 +4,7 @@
  * known, including the edges: touching, starting inside, and parallel. */
 #include "badger/geometry.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

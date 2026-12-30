@@ -4,8 +4,8 @@
  * own registrations. */
 #include "badger/data.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "data_fixture.h"
-#include "tb_test.h"
 
 #include <math.h>
 #include <string.h>

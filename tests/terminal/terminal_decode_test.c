@@ -3,7 +3,7 @@
  * start a sequence wait, until more come or they are flushed. */
 #include "terminal/terminal_decode.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 typedef struct collected
 {

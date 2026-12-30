@@ -4,7 +4,7 @@
  * it right. It is plain C, so it is checked here on every platform. */
 #include "crash_text.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdint.h>
 

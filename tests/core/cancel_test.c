@@ -8,7 +8,7 @@
 #include "badger/shutdown.h"
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <stdbool.h>

@@ -6,7 +6,7 @@
  * WM_SIZING; checking it here needs no window. */
 #include "platform/shared/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Room enough for any size the cases ask for. */
 #define ROOMY 10000u

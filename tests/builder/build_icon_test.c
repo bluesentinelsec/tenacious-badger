@@ -2,7 +2,7 @@
  * made into an .ico of the sizes Windows shows, each a PNG of its own,
  * which the build compiles into the program on Windows. It is checked on
  * every platform, since the code is the same everywhere. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "builder/build_internal.h"
 

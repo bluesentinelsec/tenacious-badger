@@ -3,7 +3,7 @@
  * what was asked and with infinities (Ruby formats those itself), Integer
  * conversion into a short buffer, mrb_cmp, the symbol lookups that never
  * intern, and creating and resuming a fiber from C. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/str.h"
 

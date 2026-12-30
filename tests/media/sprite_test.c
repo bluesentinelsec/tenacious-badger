@@ -5,8 +5,8 @@
 #include "badger/path.h"
 #include "badger/sprite.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 static tb_sprite_result load(tb_sprite_sheet *sheet, const char *text, tb_sprite_error *error)

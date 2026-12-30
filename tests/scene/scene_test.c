@@ -8,8 +8,8 @@
 #include "badger/str.h"
 #include "badger/vfs.h"
 
+#include "badger/test.h"
 #include "counting_allocator.h"
-#include "tb_test.h"
 
 #include <string.h>
 

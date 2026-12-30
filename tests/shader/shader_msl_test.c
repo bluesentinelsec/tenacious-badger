@@ -1,8 +1,8 @@
 #include "badger/arena.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/text.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <string.h>

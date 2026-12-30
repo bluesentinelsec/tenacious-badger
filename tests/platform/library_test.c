@@ -10,9 +10,9 @@
 #include "badger/file.h"
 #include "badger/library.h"
 
+#include "badger/test.h"
 #include "fs.h"
 #include "library_fixture.h"
-#include "tb_test.h"
 
 #include <stdbool.h>
 #include <stddef.h>

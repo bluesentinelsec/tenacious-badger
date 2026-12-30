@@ -5,7 +5,7 @@
 #include "badger/str.h"
 #include "badger/vt.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static bool wrote(const tb_text_builder *output, const char *expected)
 {

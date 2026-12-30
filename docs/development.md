@@ -223,7 +223,7 @@ for an existing-certificate override and the signing opt-out.
 
 ## Tests and sanitizers
 
-Unit tests use the in-house `tb_test` framework. [Testing](testing.md) explains
+Unit tests use the project's own framework, `badger/test.h`. [Testing](testing.md) explains
 how to write, run, filter, and debug test cases, and how IDE test explorers pick
 them up. Every case is its own CTest test, such as
 `core_sum.adds_representable_operands`, and all of them are part of one executable,
@@ -387,7 +387,7 @@ publishes verified native exports after all tagged-build checks pass.
 - `tests/`: unit tests and platform integration checks.
 - `benchmarks/`: `tb_bench`, which times the operations of the foundation
   modules, the platform's primitives and workloads at scale. [Benchmarks](benchmarks.md) explains how to run it and how to read it.
-- `tests/framework/`: the in-house `tb_test` unit test framework and its tests.
+- `tests/framework/`: the unit test framework, which the SDK carries, and its tests.
 - `tests/support/`: the test entry point, which turns the engine's fatal
   conditions into test results and checks every case for leaks.
 - `tools/check_foundation.py`: fails when C code uses the C library where the

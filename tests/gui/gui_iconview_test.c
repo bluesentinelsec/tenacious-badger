@@ -3,8 +3,8 @@
  * the arrows in both directions; items activated; an item dragged out with
  * what its source says it carries; pictures and tints; and a tree's item's
  * picture. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/canvas.h"
 #include "badger/fmt.h"

@@ -13,9 +13,9 @@
 #include "badger/shader_cache.h"
 #include "badger/shader_library.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/window.h"
-#include "tb_test.h"
 
 #include <string.h>
 

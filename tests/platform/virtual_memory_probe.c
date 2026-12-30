@@ -1,7 +1,7 @@
 #include "badger/arena.h"
 #include "badger/fmt.h"
+#include "badger/test.h"
 #include "badger/virtual_memory.h"
-#include "tb_test.h"
 
 TB_TEST(platform_memory_fault, reserved_arena_guard)
 {

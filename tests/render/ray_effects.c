@@ -9,8 +9,8 @@
 #include "badger/window.h"
 #include "engine_test.h"
 
+#include "badger/test.h"
 #include "golden.h"
-#include "tb_test.h"
 
 /* Frames drawn before one is looked at, for the denoisers to settle. */
 #define FRAMES 12

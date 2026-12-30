@@ -4,7 +4,7 @@
  * that reads the system's answer. The process is given back what it had. */
 #include "badger/system.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX

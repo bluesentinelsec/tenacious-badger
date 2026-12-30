@@ -3,8 +3,8 @@
  * the heap gives only what the header says is not from it. */
 #include "badger/memory.h"
 
+#include "badger/test.h"
 #include "counting_allocator.h"
-#include "tb_test.h"
 #include "ui_fixture.h"
 
 #include <stddef.h>

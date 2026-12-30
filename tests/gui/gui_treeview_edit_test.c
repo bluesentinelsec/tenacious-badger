@@ -3,8 +3,8 @@
  * in place, with a command that may refuse the new text; items with colors
  * of their own; a tree of ten thousand items that draws what is seen; and
  * a list box's items in colors of their own. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

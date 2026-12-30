@@ -8,8 +8,8 @@
 #include "badger/memory.h"
 #include "badger/path.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <math.h>

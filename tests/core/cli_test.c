@@ -6,7 +6,7 @@
 #include "badger/str.h"
 #include "badger/utf8.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdint.h>
 #include <stdlib.h>

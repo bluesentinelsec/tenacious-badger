@@ -11,8 +11,8 @@
 #include "badger/assert.h"
 #include "badger/platform.h"
 #include "badger/stack.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 #include <stdint.h>

@@ -16,8 +16,8 @@
 #include "badger/ring.h"
 #include "badger/set.h"
 #include "badger/table.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 

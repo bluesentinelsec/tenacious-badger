@@ -1,7 +1,7 @@
 /* Badger::Cli (badger/cli.h): a Ruby program declares its command line and
  * the parser in C reads it. Help, the version and a wrong command line end
  * the program; a right one returns the values. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

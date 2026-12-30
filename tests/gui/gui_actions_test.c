@@ -6,8 +6,8 @@
  * while the input listens for a key to bind. */
 #include "badger/input.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 /* The input's tick: 64 a second, a length that sums exactly. */
 #define TICK (1.0 / 64.0)

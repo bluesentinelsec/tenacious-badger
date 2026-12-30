@@ -7,8 +7,8 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 /* The first command of a type a widget made, or NULL. */
 static const tb_ui_command *command_of(const gui_fixture *fixture, tb_widget widget,

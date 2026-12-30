@@ -1,5 +1,3 @@
-add_subdirectory(framework)
-
 # Embeds the files of a directory of tests/data that match a glob ("**/" to
 # look at any depth), as the array
 # NAME of tb_test_file (see support/test_data.h), in the C source that OUTPUT
@@ -447,9 +445,9 @@ set(TB_TEST_CASE_SOURCES
 
 # Builds an executable of engine test cases. Its entry point turns the engine's
 # fatal conditions into test results and checks every case for leaks; see
-# support/engine_test.h. The arguments go to tb_add_test_executable.
+# support/engine_test.h. The arguments go to badger_add_test_executable.
 function(tb_add_tests target)
-    tb_add_test_executable(${target}
+    badger_add_test_executable(${target}
         MAIN "${CMAKE_CURRENT_SOURCE_DIR}/support/engine_main.c"
         ${ARGN})
     target_sources(${target} PRIVATE
@@ -1385,9 +1383,9 @@ add_custom_command(TARGET tb_process_child POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/platform/process_child_fixture.txt"
         "$<TARGET_FILE_DIR:tb_process_child>/process_child_fixture.txt")
 
-# The arguments go to tb_add_test_executable.
+# The arguments go to badger_add_test_executable.
 function(tb_add_platform_tests target)
-    tb_add_test_executable(${target} SOURCES ${TB_PLATFORM_TEST_SOURCES} ${ARGN})
+    badger_add_test_executable(${target} SOURCES ${TB_PLATFORM_TEST_SOURCES} ${ARGN})
     target_sources(${target} PRIVATE ${TB_PLATFORM_SOURCES} ${TB_PLATFORM_TEST_SUPPORT_SOURCES})
     # What the adapters share is tested on every platform.
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/src/platform/shared")
@@ -1414,7 +1412,7 @@ tb_add_platform_tests(tb_platform_tests)
 # whose every function reports "not implemented" and ends the process. It is
 # standard C, so it is built and probed here on every platform: a function
 # cannot join a platform interface without its default.
-tb_add_test_executable(tb_platform_default_probe NO_CTEST SOURCES platform/default_probe.c)
+badger_add_test_executable(tb_platform_default_probe NO_CTEST SOURCES platform/default_probe.c)
 target_sources(tb_platform_default_probe PRIVATE ${TB_PLATFORM_DEFAULT_SOURCES})
 target_include_directories(tb_platform_default_probe PRIVATE
     "${TB_PLATFORM_DEFAULT_INCLUDE_DIRECTORY}")
@@ -1541,7 +1539,7 @@ if(TB_SANITIZER)
         # can see one. This probe races on purpose, and repeats the race behind
         # each thing the engine offers to prevent it; a script checks that the
         # first is reported and the others are not.
-        tb_add_test_executable(tb_race_probe_sanitized NO_CTEST FRAMEWORK tb_test_sanitized
+        badger_add_test_executable(tb_race_probe_sanitized NO_CTEST FRAMEWORK tb_test_sanitized
             SOURCES platform/race_probe.c)
         target_sources(tb_race_probe_sanitized PRIVATE
             ${TB_PLATFORM_SOURCES} ${TB_PLATFORM_TEST_SUPPORT_SOURCES})

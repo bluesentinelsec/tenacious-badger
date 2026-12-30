@@ -9,8 +9,8 @@
 #include "badger/window.h"
 #include "badger/zip.h"
 
+#include "badger/test.h"
 #include "render_model_sample.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 /* The files of tests/data/gltf, by their paths in it. */

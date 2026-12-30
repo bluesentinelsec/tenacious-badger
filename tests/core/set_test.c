@@ -10,7 +10,7 @@
 #include "badger/assert.h"
 #include "badger/hash.h"
 #include "badger/memory.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <stdint.h>

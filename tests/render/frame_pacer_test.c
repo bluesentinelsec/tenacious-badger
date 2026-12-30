@@ -2,7 +2,7 @@
  * back are as many as frames that are not, and show input that is newer. */
 #include "render/frame_pacer.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define MILLISECOND UINT64_C(1000000)
 #define FRAMES 600u

@@ -4,8 +4,8 @@
  * Accept and Back; modal widgets that trap the focus and give it back;
  * scroll frames that follow it; the focus shown only after the keys; and
  * the key map rebound. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 static tb_widget focused(const gui_fixture *fixture)
 {

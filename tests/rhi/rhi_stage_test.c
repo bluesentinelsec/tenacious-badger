@@ -1,5 +1,5 @@
+#include "badger/test.h"
 #include "rhi/rhi_internal.h"
-#include "tb_test.h"
 
 TB_TEST(rhi_stage, selected_resources_keep_their_generations_and_sparse_heap_indices)
 {

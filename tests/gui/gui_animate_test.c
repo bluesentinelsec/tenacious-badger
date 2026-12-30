@@ -4,8 +4,8 @@
  * animations replaced, stopped, repeated and run in sequence; the fades,
  * slides and screen transitions made of them; and styles whose colors ease
  * between states. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/memory.h"
 

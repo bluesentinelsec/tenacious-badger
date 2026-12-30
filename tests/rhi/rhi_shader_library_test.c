@@ -1,7 +1,7 @@
 #include "badger/rhi_shader_library.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "rhi/rhi_internal.h"
-#include "tb_test.h"
 
 static tb_rhi_device *open_device(tb_rhi_backend_table *table, tb_rhi_backend backend)
 {

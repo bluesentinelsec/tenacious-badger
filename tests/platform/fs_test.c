@@ -1,7 +1,7 @@
 #include "badger/assert.h"
 #include "badger/file.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include <string.h>
 
 static tb_path_view path_view(const char *text)

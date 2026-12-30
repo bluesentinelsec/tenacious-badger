@@ -4,7 +4,7 @@
  * own, and removes them. */
 #include "badger/environment.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdbool.h>
 #include <stddef.h>

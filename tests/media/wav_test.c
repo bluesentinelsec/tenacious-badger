@@ -5,9 +5,9 @@
 #include "badger/sound.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/wav.h"
-#include "tb_test.h"
 #include "wav_builder.h"
 
 #include <float.h>

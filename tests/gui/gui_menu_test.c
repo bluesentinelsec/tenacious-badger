@@ -2,8 +2,8 @@
  * and by the keyboard (arrows, Enter, mnemonics, Escape), cascades opened
  * and closed, check and radio items, disabled items passed over, the mouse
  * going from title to title, and context menus. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 /* The items of the File menu. */
 enum

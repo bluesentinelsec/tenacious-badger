@@ -3,8 +3,8 @@
  * read back to the same samples, loops kept, and streams that refuse. */
 #include "badger/sound.h"
 #include "badger/stream.h"
+#include "badger/test.h"
 #include "badger/wav.h"
-#include "tb_test.h"
 
 #include <stdbool.h>
 #include <stdint.h>

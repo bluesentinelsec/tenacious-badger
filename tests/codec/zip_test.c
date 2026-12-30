@@ -9,8 +9,8 @@
 #include "badger/path.h"
 #include "badger/str.h"
 #include "badger/stream.h"
+#include "badger/test.h"
 #include "badger/zip.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <stdbool.h>

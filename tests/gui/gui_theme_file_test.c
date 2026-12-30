@@ -9,8 +9,8 @@
 #include "badger/stream.h"
 #include "badger/vfs.h"
 
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 #include <string.h>

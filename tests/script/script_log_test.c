@@ -1,7 +1,7 @@
 /* Badger::Log (docs/logging.md, decision 0020): Ruby's loggers are the
  * engine's, reached by name; a message is one String, made with Ruby's own
  * interpolation; and each failure raises Badger::Log::Error. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

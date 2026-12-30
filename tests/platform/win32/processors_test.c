@@ -6,7 +6,7 @@
  * than 64 processors, which Windows divides into groups. */
 #include "processors.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stddef.h>
 

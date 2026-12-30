@@ -4,7 +4,7 @@
  * any fires, implicit ones when all do, blockers never. */
 #include "badger/input.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 #include <stddef.h>

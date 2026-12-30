@@ -4,7 +4,7 @@
 #include "badger/renderer.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define FRAMES 60
 /* Longer than the two frames under way and the one being made could take. */

@@ -4,8 +4,8 @@
 #include "badger/assert.h"
 #include "badger/base64.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "base64_vectors.h"
-#include "tb_test.h"
 
 #include <string.h>
 

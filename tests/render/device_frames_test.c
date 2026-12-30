@@ -1,7 +1,7 @@
 /* What the check of a change of the graphics device takes for the same frame. */
 #include "render/renderer_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* A driver may compile a shader otherwise for a new device, which rounds a value the
  * other way: a step or two in a whole frame. More than that, or a pixel that changed,

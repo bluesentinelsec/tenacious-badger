@@ -4,8 +4,8 @@
 #include "badger/log.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include <string.h>
 
 /* Every case ends with tb_log_shutdown(), which frees the loggers it made and

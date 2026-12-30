@@ -7,7 +7,7 @@
  * The build names the kit's shared library in TB_MODULE_KIT_FILE. */
 #include "module_kit.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #ifndef TB_MODULE_KIT_FILE
 #error "The build names the kit module's file in TB_MODULE_KIT_FILE"

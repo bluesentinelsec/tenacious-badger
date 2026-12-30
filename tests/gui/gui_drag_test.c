@@ -4,8 +4,8 @@
  * to the widget under the mouse and its ancestors until one takes it; the
  * source told how it ended; and a drag ended by Escape, by its source
  * going, and by the window losing the focus. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/str.h"
 

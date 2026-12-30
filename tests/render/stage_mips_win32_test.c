@@ -4,10 +4,10 @@
  * requires the same image after OpenGL as before. */
 #include "badger/material.h"
 #include "badger/shader_library.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/window.h"
 #include "render/renderer_internal.h"
-#include "tb_test.h"
 
 enum
 {

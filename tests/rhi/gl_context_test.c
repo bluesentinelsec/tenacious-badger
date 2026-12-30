@@ -1,6 +1,6 @@
+#include "badger/test.h"
 #include "badger/window.h"
 #include "rhi/opengl/gl_context.h"
-#include "tb_test.h"
 
 #include "gl_test.h"
 #include "rhi/opengl/gl_types.h"

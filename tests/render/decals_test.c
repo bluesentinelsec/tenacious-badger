@@ -2,7 +2,7 @@
  * and make room for others. */
 #include "badger/decals.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

@@ -5,7 +5,7 @@
  * when they have something to do; what is applied changes the window and
  * is kept in a file. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "settings_ui.h"
 

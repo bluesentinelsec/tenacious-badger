@@ -3,7 +3,7 @@
  * project, and checks where execution stopped, in order, and what the
  * stops showed: frames, variables, expressions. Builds without the debugger
  * check only that it says so. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

@@ -10,8 +10,8 @@
 #include "render/renderer_internal.h"
 #include "rhi/rhi_internal.h"
 
+#include "badger/test.h"
 #include "engine_test.h"
-#include "tb_test.h"
 
 /* The display told of, in nits. */
 #define WHITE 200.0f

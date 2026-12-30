@@ -7,7 +7,7 @@
 
 #include "badger/memory.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* A sheet of four frames in a row, with one animation of each loop: four
  * steps of 100, 200, 100 and 50 milliseconds. */

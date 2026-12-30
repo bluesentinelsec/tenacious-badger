@@ -7,8 +7,8 @@
 #include "badger/checksum.h"
 #include "badger/deflate.h"
 #include "badger/rng.h"
+#include "badger/test.h"
 #include "png_builder.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <string.h>

@@ -6,8 +6,8 @@
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "data_fixture.h"
-#include "tb_test.h"
 
 #include <string.h>
 

@@ -6,7 +6,7 @@
 #include "badger/cli.h"
 #include "badger/platform.h"
 #include "badger/str.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include <stdlib.h>
 
 #define OPTIONS(a) .options = a, .option_count = TB_CLI_COUNT_OF(a)

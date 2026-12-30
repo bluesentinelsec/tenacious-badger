@@ -6,7 +6,7 @@
 #include "badger/text_builder.h"
 #include "badger/window_keys.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

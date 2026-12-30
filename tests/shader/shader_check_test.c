@@ -6,9 +6,9 @@
 #include "badger/fmt.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "shader/shader_check.h"
 #include "shader/shader_check_internal.h"
-#include "tb_test.h"
 
 #define MAIN_PATH "/Engine/Private/Main.hlsl"
 #define AT(line, column) MAIN_PATH "(" #line "," #column "): "

@@ -3,8 +3,8 @@
 #include "badger/canvas.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "golden.h"
-#include "tb_test.h"
 
 #include <stdlib.h>
 

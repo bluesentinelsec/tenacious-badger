@@ -6,7 +6,7 @@
 #include "host/host_cards.h"
 #include "host/host_rows.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static const tb_host_scene rows_test_scene = {0};
 

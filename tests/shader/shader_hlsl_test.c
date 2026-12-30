@@ -9,13 +9,13 @@
 #include "badger/fmt.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "shader/shader_check.h"
 #include "shader/shader_dxbc.h"
 #include "shader/shader_form.h"
 #include "shader/shader_hlsl.h"
 #include "shader/shader_lower.h"
 #include "shader/shader_reflect.h"
-#include "tb_test.h"
 
 #include <string.h>
 

@@ -5,7 +5,7 @@
 #include "badger/assert.h"
 #include "badger/chacha20.h"
 #include "badger/stream.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "chacha20_vectors.h"
 

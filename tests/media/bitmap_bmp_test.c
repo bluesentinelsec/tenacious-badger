@@ -6,8 +6,8 @@
 #include "badger/bitmap.h"
 #include "badger/rng.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <string.h>

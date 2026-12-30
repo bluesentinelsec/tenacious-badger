@@ -9,7 +9,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Frames after which a window of one size has settled, and more. */
 #define SETTLED 12

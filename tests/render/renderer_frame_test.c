@@ -3,9 +3,9 @@
 #include "badger/renderer.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "display_color.h"
 #include "golden.h"
-#include "tb_test.h"
 
 typedef struct screen
 {

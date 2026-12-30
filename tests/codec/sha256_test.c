@@ -4,7 +4,7 @@
  * block size, and the contracts. */
 #include "badger/assert.h"
 #include "badger/sha256.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "sha256_vectors.h"
 

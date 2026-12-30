@@ -5,7 +5,7 @@
  * transcript kept within its limit, and the view and its GUI destroyed in
  * either order. */
 #include "../gui/gui_fixture.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/keymap.h"
 #include "badger/platform.h"

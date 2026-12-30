@@ -11,7 +11,7 @@
 #include "badger/upscaler.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define DUMP_CAPACITY 16384u
 

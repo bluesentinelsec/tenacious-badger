@@ -10,7 +10,7 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 extern const tb_test_file tb_font_files[];

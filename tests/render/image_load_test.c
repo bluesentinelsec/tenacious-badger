@@ -15,7 +15,7 @@
 #include "badger/vfs.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define TOLERANCE 1e-5f
 

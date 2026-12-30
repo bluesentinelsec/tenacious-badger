@@ -3,7 +3,7 @@
  * what arrived on each stream; it is not registered with CTest directly. */
 #include "badger/fmt.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdarg.h>
 

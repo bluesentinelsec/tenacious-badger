@@ -9,7 +9,7 @@
 #include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/str.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <limits.h>

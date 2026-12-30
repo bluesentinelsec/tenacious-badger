@@ -5,7 +5,7 @@
  * started it nor let the key it captures act. */
 #include "badger/input.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stddef.h>
 

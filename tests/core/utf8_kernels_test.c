@@ -9,7 +9,7 @@
 #include "badger/utf8.h"
 #include "core/utf8_kernels.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdint.h>
 #include <string.h>

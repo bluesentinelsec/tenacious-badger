@@ -3,7 +3,7 @@
  * by linear interpolation, gains, fades, normalizing, and the frames and
  * loops that reversing, trimming, and appending leave. */
 #include "badger/sound.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdint.h>
 #include <string.h>

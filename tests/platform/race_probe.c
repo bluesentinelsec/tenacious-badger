@@ -14,7 +14,7 @@
 #include "badger/platform.h"
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stddef.h>
 

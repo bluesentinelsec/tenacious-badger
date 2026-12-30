@@ -13,8 +13,8 @@
 #include "badger/str.h"
 #include "badger/window.h"
 
+#include "badger/test.h"
 #include "golden.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <math.h>

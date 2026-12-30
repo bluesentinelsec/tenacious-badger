@@ -1,13 +1,14 @@
 include_guard(GLOBAL)
 
 #[[
-tb_add_test_executable(<target>
+badger_add_test_executable(<target>
     SOURCES <file>...       Sources that define cases with TB_TEST(suite, name).
     [LIBRARIES <target>...] Libraries under test, linked privately.
     [PREFIX <text>]         Prepended to each CTest name, such as "core.".
     [SUFFIX <text>]         Appended to each CTest name, such as ".sanitized".
     [MAIN <file>]           Custom entry point that calls tb_test_main().
-    [FRAMEWORK <target>]    Framework library to link; defaults to tb_test.
+    [FRAMEWORK <target>]    Framework library to link; defaults to the installed one,
+                            TenaciousBadger::badger_test.
     [NO_CTEST])             Build the executable without registering its cases.
 
 Builds a test executable and registers every case as its own CTest test named
@@ -23,21 +24,21 @@ Add sources that define no cases, such as the code under test, with
 target_sources() after this call. Apply project compile settings to the target
 afterwards as well.
 ]]
-function(tb_add_test_executable target)
+function(badger_add_test_executable target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "NO_CTEST" "PREFIX;SUFFIX;MAIN;FRAMEWORK"
         "SOURCES;LIBRARIES")
     if(arg_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR
-            "tb_add_test_executable(${target}): unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
+            "badger_add_test_executable(${target}): unknown arguments: ${arg_UNPARSED_ARGUMENTS}")
     endif()
     if(NOT arg_SOURCES)
-        message(FATAL_ERROR "tb_add_test_executable(${target}): SOURCES is required")
+        message(FATAL_ERROR "badger_add_test_executable(${target}): SOURCES is required")
     endif()
     if(NOT arg_MAIN)
-        set(arg_MAIN "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/main.c")
+        set(arg_MAIN "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/BadgerTestMain.c")
     endif()
     if(NOT arg_FRAMEWORK)
-        set(arg_FRAMEWORK tb_test)
+        set(arg_FRAMEWORK TenaciousBadger::badger_test)
     endif()
 
     set(scanned_sources "")
@@ -47,7 +48,7 @@ function(tb_add_test_executable target)
         list(APPEND scanned_sources "${absolute_source}")
     endforeach()
 
-    set(scan_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/TbTestScan.cmake")
+    set(scan_script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/BadgerTestScan.cmake")
     set(output_base "${CMAKE_CURRENT_BINARY_DIR}/${target}")
     set(manifest "${output_base}_scan.cmake")
     set(registry "${output_base}_registry.c")

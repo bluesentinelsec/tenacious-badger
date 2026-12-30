@@ -8,7 +8,7 @@
 #include "badger/cli.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_allocator.h"
 
 #include <stddef.h>

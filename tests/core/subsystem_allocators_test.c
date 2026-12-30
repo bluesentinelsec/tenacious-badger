@@ -12,8 +12,8 @@
 #include "badger/platform.h"
 
 #include "../gui/gui_fixture.h"
+#include "badger/test.h"
 #include "counting_allocator.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 

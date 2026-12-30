@@ -3,7 +3,7 @@
  * and go, empty users asked again only now and then, and the motors. */
 #include "platform/win32/gamepad_xinput.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The pads XInput reports, and what was asked of it. One test at a time
  * uses them. */

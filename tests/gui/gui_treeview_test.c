@@ -2,8 +2,8 @@
  * rows of the items open; items opened and closed by their marks, double
  * clicks, and the arrows; the selection by the mouse and the keyboard;
  * headings resized by dragging; and scrolling to show an item. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/ui.h"
 

@@ -7,7 +7,7 @@
  * context's options (kept local variables, line numbers, target classes,
  * enclosing procs, several files read through the partial hook) and the
  * parser's handling of exhausted memory are run as an embedder uses them. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/memory.h"
 #include "badger/str.h"

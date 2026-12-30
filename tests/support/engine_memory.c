@@ -3,7 +3,7 @@
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/memory_debug.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* Capacity of the trap message built from a failed allocation. */
 #define TB_ENGINE_TEST_MESSAGE_CAPACITY 160

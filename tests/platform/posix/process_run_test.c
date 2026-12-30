@@ -2,7 +2,7 @@
  * named without a directory is found on PATH, and a child ended by a signal
  * exits as a shell says, with 128 and the signal. */
 #include "badger/process.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* SIGKILL's number, the same on Linux and macOS. */
 #define TEST_SIGKILL 9

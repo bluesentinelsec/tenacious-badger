@@ -6,7 +6,7 @@
 #include "badger/settings.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The choices of the settings, as docs/settings.md lists them. */
 enum

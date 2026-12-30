@@ -6,7 +6,7 @@
 #include "badger/memory.h"
 #include "badger/rhi_native.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* A backend of the null backend's objects, whose GPU finishes only what a
  * test says it has. */

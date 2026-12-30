@@ -1,7 +1,7 @@
 /* badger/script.h, features (decision 0009): the catalog, grants, the
  * FeatureMissing a name of a feature not granted raises, and the console
  * feature's streams, ARGV and exit, over a console the test records. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

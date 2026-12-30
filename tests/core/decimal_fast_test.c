@@ -5,8 +5,8 @@
  * the exact one over every binary exponent, which also reaches every entry
  * of the table, and over values of every kind. */
 #include "badger/decimal.h"
+#include "badger/test.h"
 #include "core/decimal_internal.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 #include <string.h>

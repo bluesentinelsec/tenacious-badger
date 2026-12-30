@@ -1,7 +1,7 @@
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/window.h"
 #include "gl_test.h"
-#include "tb_test.h"
 
 static void check_window(tb_window_backend backend)
 {

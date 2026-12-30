@@ -8,9 +8,9 @@
 #include "badger/window.h"
 #include "engine_test.h"
 
+#include "badger/test.h"
 #include "display_color.h"
 #include "golden.h"
-#include "tb_test.h"
 
 #include <math.h>
 #include <stdlib.h>

@@ -5,7 +5,7 @@
 #include "badger/window.h"
 #include "render/renderer_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define ERROR 1e-5
 

@@ -2,7 +2,7 @@
  * `badger run` runs one, and tested as `badger test` tests one, over a
  * console the test records: what main writes, the exit code, the
  * diagnostics of a project that cannot run, and the report of its tests. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/arena.h"
 #include "badger/file.h"

@@ -5,9 +5,9 @@
 #include "badger/window.h"
 #include "engine_test.h"
 
+#include "badger/test.h"
 #include "golden.h"
 #include "render_model_sample.h"
-#include "tb_test.h"
 
 typedef struct screen
 {

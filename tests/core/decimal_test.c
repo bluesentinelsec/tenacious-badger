@@ -13,8 +13,8 @@
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "decimal_vectors.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 #include <stdio.h>

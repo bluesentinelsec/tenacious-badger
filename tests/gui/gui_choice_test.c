@@ -2,8 +2,8 @@
  * the arrows, and invoking; their variables kept in step with every widget
  * on them; their own state without one; their CHANGED events and commands;
  * and what they draw. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 /* Times a command was called, and the last event's kind. */
 typedef struct calls

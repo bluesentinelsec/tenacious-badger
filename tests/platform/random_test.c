@@ -3,7 +3,7 @@
 #include "badger/random.h"
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdbool.h>
 #include <stddef.h>

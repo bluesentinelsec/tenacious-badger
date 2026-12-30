@@ -11,7 +11,7 @@
 #include "badger/shutdown.h"
 #include "badger/terminal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <fcntl.h>
 #include <signal.h>

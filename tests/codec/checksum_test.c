@@ -4,7 +4,7 @@
 #include "badger/assert.h"
 #include "badger/checksum.h"
 #include "badger/str.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

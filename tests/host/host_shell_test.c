@@ -10,7 +10,7 @@
 #include "badger/settings.h"
 #include "badger/str.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The host's content and the options' in the source tree, which the build
  * names; from the tree's root otherwise, as a lint of this file compiles it. */

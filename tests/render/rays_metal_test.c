@@ -1,7 +1,7 @@
 /* The hybrid lighting mode's rays on Metal, on a GPU that traces them. */
 #include "ray_effects.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(renderer_rays_metal, trace_the_suns_shadow)
 {

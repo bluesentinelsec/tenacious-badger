@@ -2,8 +2,8 @@
  * widget's name, from the one it is given, its own text, or the label
  * before it; its value and its states; and the tree of what a GUI shows,
  * walked as a screen reader, a test or a tool would read it. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/str.h"
 

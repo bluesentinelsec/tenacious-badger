@@ -11,7 +11,7 @@
 #include "badger/str.h"
 #include "badger/watch.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdbool.h>
 #include <stddef.h>

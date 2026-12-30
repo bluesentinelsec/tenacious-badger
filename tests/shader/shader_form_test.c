@@ -5,11 +5,11 @@
 #include "badger/arena.h"
 #include "badger/shader.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "shader/shader_check.h"
 #include "shader/shader_form.h"
 #include "shader/shader_intrinsics.h"
 #include "shader/shader_lower.h"
-#include "tb_test.h"
 
 #define MAIN_PATH "/Engine/Private/Main.hlsl"
 

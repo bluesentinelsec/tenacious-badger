@@ -2,7 +2,7 @@
  * tests/data/soft/Game/SoftTest.hlsl's, written as C in shaders/ beside this. */
 #include "shaders/soft_shaders.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

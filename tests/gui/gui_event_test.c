@@ -3,8 +3,8 @@
  * clipping and hidden widgets, disabled widgets, buttons' commands, Tab's
  * focus, modal widgets, keys and the wheel given to ancestors, cursors,
  * and widgets destroyed from inside callbacks. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 /* Two boxes side by side at the top left: a at (0, 0), b at (100, 0), each
  * 100 by 50. */

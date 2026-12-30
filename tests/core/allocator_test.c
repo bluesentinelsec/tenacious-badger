@@ -9,8 +9,8 @@
 #include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/memory.h"
+#include "badger/test.h"
 #include "engine_test.h"
-#include "tb_test.h"
 #include "test_allocator.h"
 
 #include <stdint.h>

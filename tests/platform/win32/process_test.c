@@ -5,9 +5,9 @@
  * console mode that makes a console show escape sequences. */
 #include "badger/process.h"
 
+#include "badger/test.h"
 #include "process_arguments.h"
 #include "process_run.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 

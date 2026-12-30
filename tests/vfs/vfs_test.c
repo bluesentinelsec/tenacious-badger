@@ -10,10 +10,10 @@
 #include "badger/str.h"
 #include "badger/stream.h"
 #include "badger/tar.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "badger/vfs.h"
 #include "badger/zip.h"
-#include "tb_test.h"
 
 #include <stdbool.h>
 #include <string.h>

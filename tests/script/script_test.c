@@ -1,7 +1,7 @@
 /* badger/script.h: script states that read Ruby through a VFS, require one
  * another once, report errors with the VFS name and line of their cause,
  * log through the engine, and reach nothing outside it. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "script_fixture.h"
 

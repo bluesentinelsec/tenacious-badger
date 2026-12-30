@@ -1,8 +1,8 @@
 #include "badger/engine_settings.h"
 #include "badger/mixer.h"
 #include "badger/platform.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 
 static const tb_audio_format stereo = {.sample_rate = 8000, .channels = 2};
 

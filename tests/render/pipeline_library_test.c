@@ -1,9 +1,9 @@
 #include "badger/canvas.h"
 #include "badger/rhi_shader_library.h"
+#include "badger/test.h"
 #include "badger/vfs.h"
 #include "badger/window.h"
 #include "render/renderer_internal.h"
-#include "tb_test.h"
 
 static void expect_green_frame(tb_renderer *renderer)
 {

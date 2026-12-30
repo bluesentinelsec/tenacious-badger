@@ -4,7 +4,7 @@
  * quests; settings; and saves that bring a game back. */
 #include "rpg_state.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The items the cases name, as the game names them. */
 enum

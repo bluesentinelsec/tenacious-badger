@@ -1,5 +1,5 @@
 #include "badger/fmt.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* The parent gives one standard stream a read-only file handle. The other
  * remains writable, and carries proof that the case reached its checks. */

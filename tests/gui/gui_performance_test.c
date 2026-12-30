@@ -5,8 +5,8 @@
  * many thousands draw what is seen; a GUI at rest allocates nothing; and
  * widgets made and destroyed, or changed for a long time, leave memory as
  * it was. The times themselves are the benchmark's (`tb_bench gui`). */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/fmt.h"
 #include "badger/memory.h"

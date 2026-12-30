@@ -6,7 +6,7 @@
 #include "badger/checksum.h"
 #include "badger/deflate.h"
 #include "badger/memory.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

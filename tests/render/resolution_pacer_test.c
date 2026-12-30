@@ -2,7 +2,7 @@
  * times come back a few frames late, as a real one's do. */
 #include "render/resolution_pacer.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define LATE 4u
 #define FRAMES 1200u

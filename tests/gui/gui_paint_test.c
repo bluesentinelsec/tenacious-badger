@@ -3,8 +3,8 @@
  * and a view, through which content with coordinates of its own is drawn
  * zoomed and panned, clipped to the widget, with the points of the GUI
  * found in it and a zoom that keeps what is under the mouse there. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include <math.h>
 #include <stddef.h>

@@ -3,7 +3,7 @@
  * end too soon, and must stay below the value that means no limit. */
 #include "thread_wait.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <inttypes.h>
 

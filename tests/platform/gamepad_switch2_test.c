@@ -5,7 +5,7 @@
  * The driver is standard C, so it is tested on every platform. */
 #include "platform/shared/gamepad_switch2.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <string.h>
 

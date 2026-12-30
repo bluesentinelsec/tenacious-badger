@@ -6,8 +6,8 @@
 #include "badger/fmt.h"
 #include "badger/rng.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "png_builder.h"
-#include "tb_test.h"
 #include "test_data.h"
 
 #include <stdlib.h>

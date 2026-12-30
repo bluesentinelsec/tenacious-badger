@@ -2,8 +2,8 @@
  * its text widgets go through an application's two functions, and the GUI's
  * own clipboard is what it falls back on when they cannot be used. No
  * window and no system clipboard: the functions are the test's. */
+#include "badger/test.h"
 #include "gui_fixture.h"
-#include "tb_test.h"
 
 #include "badger/memory.h"
 #include "badger/str.h"

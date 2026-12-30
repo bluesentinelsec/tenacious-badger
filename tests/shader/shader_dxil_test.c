@@ -8,7 +8,7 @@
 #include "badger/fmt.h"
 #include "badger/shader.h"
 #include "badger/str.h"
-#include "tb_test.h"
+#include "badger/test.h"
 #include "test_data.h"
 
 #include <stdint.h>

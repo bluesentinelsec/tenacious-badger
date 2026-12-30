@@ -7,7 +7,7 @@
 #include "badger/assert.h"
 #include "badger/fatal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdio.h>
 

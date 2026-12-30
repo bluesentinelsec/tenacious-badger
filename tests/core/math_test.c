@@ -5,7 +5,7 @@
  * here rather than as a mirrored or inside-out scene. */
 #include "badger/math.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

@@ -1,7 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
+#include "badger/test.h"
 #include "badger/window.h"
 #include "gl_test.h"
-#include "tb_test.h"
 #include <windows.h>
 
 TB_TEST(rhi_opengl, wgl_presents_resizes_and_releases_its_game_window)

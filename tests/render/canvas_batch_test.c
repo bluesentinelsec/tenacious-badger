@@ -4,7 +4,7 @@
  * images are premultiplied as the canvas's blending needs. */
 #include "render/canvas_internal.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 static tb_canvas_shape solid(tb_vec2 position, tb_vec2 size, tb_vec4 color)
 {

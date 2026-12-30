@@ -7,8 +7,8 @@
  * the fast form does answer for nearly every value it is meant for. */
 #include "badger/decimal.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "core/decimal_internal.h"
-#include "tb_test.h"
 
 #include <stdint.h>
 #include <string.h>

@@ -12,7 +12,7 @@
 #include "badger/str.h"
 #include "badger/thread.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 /* How long a device has to ask for samples: generous, for a loaded machine. */
 #define WAIT_NANOSECONDS 3000000000ull

@@ -3,7 +3,7 @@
 #include "badger/file.h"
 #include "badger/library.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>

@@ -2,7 +2,7 @@
  * held: the primitives music and a game's pause stand on. Everything is
  * rendered offline, into a buffer. */
 #include "badger/mixer.h"
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <math.h>
 

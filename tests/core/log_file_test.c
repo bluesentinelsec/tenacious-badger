@@ -4,8 +4,8 @@
 #include "badger/log.h"
 #include "badger/memory.h"
 #include "badger/str.h"
+#include "badger/test.h"
 #include "badger/thread.h"
-#include "tb_test.h"
 #include <string.h>
 
 /* A file handler's rotation: at a size, when told, and when it fails. Every

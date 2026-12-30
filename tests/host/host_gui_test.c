@@ -13,7 +13,7 @@
 #include "badger/settings.h"
 #include "badger/window.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 typedef struct gui_case
 {

@@ -7,7 +7,7 @@
 #ifndef TB_TEST_INTERNAL_H
 #define TB_TEST_INTERNAL_H
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <stdio.h>
 

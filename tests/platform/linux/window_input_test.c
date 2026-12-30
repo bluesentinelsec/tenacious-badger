@@ -7,7 +7,7 @@
 
 #include "badger/memory.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include <sys/mman.h>
 #include <unistd.h>

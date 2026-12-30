@@ -6,7 +6,7 @@
  * removed, and one added again is what states made afterwards find. A
  * method's arguments are converted, its errors raised as Ruby errors, and
  * the C object an instance wraps released with it. */
-#include "tb_test.h"
+#include "badger/test.h"
 
 #include "badger/memory.h"
 #include "badger/script.h"

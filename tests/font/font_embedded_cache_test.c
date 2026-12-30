@@ -5,9 +5,9 @@
  * own, with data the test compresses, in a build of any TB_EMBED_FONTS. */
 #include "badger/deflate.h"
 #include "badger/memory.h"
+#include "badger/test.h"
 #include "badger/thread.h"
 #include "font/font_embedded.h"
-#include "tb_test.h"
 
 #include <stddef.h>
 #include <stdint.h>

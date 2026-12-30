@@ -2,7 +2,7 @@
  * the characters a user sees as one begin and end. */
 #include "badger/cells.h"
 
-#include "tb_test.h"
+#include "badger/test.h"
 
 TB_TEST(terminal_cells, characters_take_zero_one_or_two_cells)
 {
