@@ -30,7 +30,8 @@
   stays C first.
 - **Demo assets under CC0 are fetched by a script**, with digests, rather than
   committed; a few small files are committed so that every demo runs without
-  the rest.
+  the rest. (Replaced by [0054](0054-demo-assets-in-the-repository.md): they are
+  committed.)
 - **A setting offers only what can happen.** An option that names a feature
   the machine or the build lacks is not shown as a choice that works.
 

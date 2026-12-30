@@ -568,9 +568,8 @@ working directory: a picture of the last frame of each, and `report.md`, a table
 of the size each drew at, the upscaler that ran or why it did not, and the
 GPU's mean and slowest time over 240 frames. No frame is generated meanwhile.
 
-Its models are in the repository. `python tools/fetch_demo_assets.py` fetches
-photographed skies for it (70 MB, CC0), checked against the digests the
-script holds; without them the demo draws skies of its own. DLSS needs a GeForce
+Its models and photographed skies are in the repository, all CC0, with their
+sources in a README beside them. DLSS needs a GeForce
 RTX, and NVIDIA's libraries, which `python tools/fetch_streamline.py` fetches (61
 MB) before a build; without them the panel says what is missing.
 

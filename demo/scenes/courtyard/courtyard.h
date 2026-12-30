@@ -98,7 +98,7 @@ typedef struct courtyard_world courtyard_world;
 courtyard_world *courtyard_world_create(tb_host_context *context);
 void courtyard_world_destroy(courtyard_world *world);
 
-/* Set the sky and its sun; a photograph where it has been fetched. */
+/* Set the sky and its sun; a photograph where it can be read. */
 void courtyard_world_set_sky(courtyard_world *world, courtyard_sky sky);
 
 /* Move the lamps and the fire to where they are at a time, and the fair's lanterns

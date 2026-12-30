@@ -15,7 +15,9 @@ white, at 256 texels a frame with a clear edge: `smoke_04`, `smoke_05`, `smoke_0
 normals. The scorch is made of `scorch_03` and the chips of `dirt_03`, both of the Particle
 Pack; the puddle and the shoe's print were drawn for this demo.
 
-`fetched/` is not in the repository. `python tools/fetch_demo_assets.py` fills
-it with photographs of the sky from Poly Haven (polyhaven.com), also CC0:
-`kloofendal_48d_partly_cloudy_puresky`, `venice_sunset` and `moonless_golf`.
-Without them, the demo draws skies of its own.
+`skies/` holds photographs of the sky from Poly Haven (polyhaven.com), also CC0,
+as it published them at 2048 by 1024:
+
+- https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- https://polyhaven.com/a/venice_sunset
+- https://polyhaven.com/a/moonless_golf

@@ -65,6 +65,3 @@ default.profraw
 
 # NVIDIA's libraries, which tools/fetch_streamline.py fetches
 vendor/streamline/
-
-# Assets tools/fetch_demo_assets.py fetches
-demo/scenes/courtyard/resources/courtyard/fetched/
