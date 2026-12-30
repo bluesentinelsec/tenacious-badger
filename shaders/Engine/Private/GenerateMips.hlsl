@@ -8,19 +8,12 @@ struct MipConstants
     uint SourceWidth; uint SourceHeight; uint Content; uint Array;
 };
 ConstantBuffer<MipConstants> Mip : register(b0);
-float3 ToLinear(float3 c)
-{
-    return select(c <= 0.04045, c / 12.92, pow((c + 0.055) / 1.055, 2.4));
-}
-float3 ToSRGB(float3 c)
-{
-    return select(c <= 0.0031308, c * 12.92, 1.055 * pow(c, 1.0 / 2.4) - 0.055);
-}
+#include "Srgb.hlsli"
 float4 Decode(float4 texel)
 {
     if (Mip.Content == 0)
     {
-        return float4(ToLinear(texel.rgb), texel.a);
+        return float4(FromSRGB(texel.rgb), texel.a);
     }
     if (Mip.Content == 2)
     {
