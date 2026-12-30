@@ -6,6 +6,7 @@
 #include "badger/host.h"
 
 #include "host_commands.h"
+#include "host_layers.h"
 #include "host_plugins.h"
 
 #include "badger/assert.h"
@@ -20,28 +21,15 @@
 #include "badger/str.h"
 #include "badger/version.h"
 
-#include <inttypes.h>
 #include <stdlib.h>
 
 /* The most --set options one command line may give. */
 #define TB_HOST_MOST_VALUES 64
 
-/* Bytes enough for any int64_t in decimal. */
-#define TB_HOST_FRAMES_CAPACITY 24
-
 /* --ui-scale's bounds and default, in percent. */
 #define TB_HOST_UI_SCALE_LEAST 50
 #define TB_HOST_UI_SCALE_MOST 400
 #define TB_HOST_UI_SCALE_DEFAULT 100
-
-/* The host's defaults, over the engine's: screens designed at 1920 by 1080,
- * expanded to fill any window. */
-static const char tb_host_defaults[] = "engine.tick_rate = 60\n"
-                                       "display.design_width = 1920\n"
-                                       "display.design_height = 1080\n"
-                                       "display.stretch_aspect = expand\n"
-                                       "display.stretch_scale_mode = fractional\n"
-                                       "display.bar_color = \"#000000\"\n";
 
 /* What a card's capture runs with, over the defaults and in place of the
  * player's file: a small window of the cards' shape, drawn as fast as it
@@ -99,123 +87,21 @@ typedef struct tb_host_cli
     bool stage_scene_on_pause;
 } tb_host_cli;
 
-/* Where a layer of settings came from, for its problems. */
-typedef struct tb_host_cli_source
-{
-    const char *program;
-    const char *source;
-} tb_host_cli_source;
-
-static void tb_host_cli_report(void *context, const tb_settings_problem *problem)
-{
-    const tb_host_cli_source *const source = context;
-
-    (void)tb_fmt_print_error("%s: %s: %s\n", source->program, source->source, problem->message);
-}
-
-static int tb_host_cli_set(const tb_host_cli *cli, tb_settings *settings, const char *name,
-                           const char *value, const char *given)
-{
-    tb_setting_error refused = TB_SETTING_ERROR_INIT;
-    const tb_setting_result result =
-        tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE, name, value, &refused);
-
-    if (result != TB_SETTING_OK)
-    {
-        (void)tb_fmt_print_error("%s: error: %s: %s\n", cli->program->name, given, refused.message);
-        return TB_CLI_EXIT_USAGE;
-    }
-    return EXIT_SUCCESS;
-}
-
-/* Each NAME=VALUE of the command line, then --renderer and --frames. */
-static int tb_host_cli_apply(const tb_host_cli *cli, tb_settings *settings)
-{
-    int status = EXIT_SUCCESS;
-
-    for (size_t index = 0; index < cli->value_count && status == EXIT_SUCCESS; index++)
-    {
-        const char *const assignment = cli->values[index];
-        const size_t equals = tb_str_find_char(assignment, 0, TB_STR_END, '=');
-        if (equals == TB_STR_NOT_FOUND)
-        {
-            (void)tb_fmt_print_error("%s: error: --set %s: expected NAME=VALUE\n",
-                                     cli->program->name, assignment);
-            return TB_CLI_EXIT_USAGE;
-        }
-        char *const name = tb_str_sub(NULL, assignment, 0, equals);
-        status = tb_host_cli_set(cli, settings, name, assignment + equals + 1, assignment);
-        tb_str_free(NULL, name);
-    }
-    if (status == EXIT_SUCCESS && cli->renderer_name != NULL)
-    {
-        status =
-            tb_host_cli_set(cli, settings, "graphics.renderer", cli->renderer_name, "--renderer");
-    }
-    if (status == EXIT_SUCCESS && cli->frames > 0)
-    {
-        char value[TB_HOST_FRAMES_CAPACITY] = {0};
-        (void)tb_fmt_buffer(value, sizeof(value), "%" PRId64, cli->frames);
-        status = tb_host_cli_set(cli, settings, "developer.frame_count", value, "--frames");
-    }
-    return status;
-}
-
-/* The player's file: the one the command line names, or the usual one;
- * read when it is there. */
-static char *tb_host_cli_load_player_file(const tb_host_cli *cli, tb_settings *settings)
-{
-    char *path = NULL;
-
-    if (cli->settings_file != NULL)
-    {
-        path = tb_str_dup(NULL, cli->settings_file);
-    }
-    else if (tb_settings_player_file_path(cli->program->name, NULL, &path) != TB_FS_OK)
-    {
-        /* coverage-off: only a system without a configuration directory fails */
-        (void)tb_fmt_print_error("%s: no place for the settings file; not saving\n",
-                                 cli->program->name);
-        return NULL;
-        /* coverage-on */
-    }
-    tb_host_cli_source source = {cli->program->name, path};
-    const tb_fs_result result = tb_settings_load_file(settings, TB_SETTING_LAYER_PLAYER_FILE,
-                                                      (tb_path_view){path, tb_str_length(path)},
-                                                      tb_host_cli_report, &source);
-    if (result != TB_FS_OK && result != TB_FS_NOT_FOUND)
-    {
-        (void)tb_fmt_print_error("%s: %s could not be read: %s; starting from the defaults\n",
-                                 cli->program->name, path, tb_fs_result_name(result));
-    }
-    return path;
-}
-
-/* The settings in their layers: the engine's and the host's, the host's
- * defaults, then the player's file or a card's settings in its place, then
- * the command line. */
+/* The settings in their layers, with a card's in place of the player's file. */
 static int tb_host_cli_settings(const tb_host_cli *cli, tb_settings *settings,
                                 tb_engine_settings *engine, tb_host_settings *host,
                                 char **player_path)
 {
-    tb_host_cli_source defaults = {cli->program->name, "the defaults"};
-    tb_host_cli_source card = {cli->program->name, "the card's settings"};
+    const tb_host_layers layers = {.program = cli->program->name,
+                                   .developer = cli->program->developer,
+                                   .in_place_of_player = cli->card ? tb_host_card_settings : NULL,
+                                   .settings_file = cli->settings_file,
+                                   .values = cli->values,
+                                   .value_count = cli->value_count,
+                                   .renderer = cli->renderer_name,
+                                   .frames = cli->frames};
+    const int status = tb_host_layers_load(&layers, settings, engine, host, player_path);
 
-    tb_engine_settings_add(
-        settings, &(tb_engine_settings_options){.developer = cli->program->developer}, engine);
-    tb_host_settings_add(settings, host);
-    (void)tb_settings_load_text(settings, TB_SETTING_LAYER_DEFAULT_FILE, tb_host_defaults,
-                                sizeof(tb_host_defaults) - 1, tb_host_cli_report, &defaults);
-    if (cli->card)
-    {
-        (void)tb_settings_load_text(settings, TB_SETTING_LAYER_PLAYER_FILE, tb_host_card_settings,
-                                    sizeof(tb_host_card_settings) - 1, tb_host_cli_report, &card);
-    }
-    else
-    {
-        *player_path = tb_host_cli_load_player_file(cli, settings);
-    }
-    const int status = tb_host_cli_apply(cli, settings);
     if (status == EXIT_SUCCESS && cli->card && cli->start == NULL)
     {
         (void)tb_fmt_print_error("%s: error: --card needs --demo\n", cli->program->name);

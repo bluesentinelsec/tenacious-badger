@@ -24,9 +24,10 @@ typedef struct tb_host_context_desc
     /* Where the demos' files are: <directory>/<name>, one directory a demo;
      * NULL for none. */
     const char *files_directory;
-    tb_host_launch launch; /* What the command line asked of the demos. */
-    bool audio;            /* Open the audio device when a scene asks for the mixer. */
-    bool quiet;            /* Write nothing to the log. */
+    const tb_vfs_archive *archive; /* What the program carries, over them; NULL for none. */
+    tb_host_launch launch;         /* What the command line asked of the demos. */
+    bool audio;                    /* Open the audio device when a scene asks for the mixer. */
+    bool quiet;                    /* Write nothing to the log. */
 } tb_host_context_desc;
 
 /* Make a context. Never NULL. */

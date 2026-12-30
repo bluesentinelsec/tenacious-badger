@@ -270,6 +270,21 @@ bool tb_process_error_is_terminal(void)
     return tb_win32_is_console(STD_ERROR_HANDLE);
 }
 
+/* A character device is a console, which has a console mode, or NUL. */
+bool tb_process_is_discarded(tb_process_stream stream)
+{
+    const DWORD which = stream == TB_PROCESS_ERROR ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE;
+    const HANDLE handle = GetStdHandle(which);
+    DWORD type = FILE_TYPE_UNKNOWN;
+
+    if (handle == NULL || handle == INVALID_HANDLE_VALUE)
+    {
+        return true;
+    }
+    type = GetFileType(handle);
+    return type == FILE_TYPE_UNKNOWN || (type == FILE_TYPE_CHAR && !tb_win32_is_console(which));
+}
+
 bool tb_win32_enable_escapes_with(HANDLE handle, tb_win32_get_console_mode *get,
                                   tb_win32_set_console_mode *set)
 {

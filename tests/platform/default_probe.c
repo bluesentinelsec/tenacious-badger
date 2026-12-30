@@ -339,6 +339,11 @@ TB_TEST(platform_default, tb_process_error_is_terminal)
     (void)tb_process_error_is_terminal();
 }
 
+TB_TEST(platform_default, tb_process_is_discarded)
+{
+    (void)tb_process_is_discarded(TB_PROCESS_OUTPUT);
+}
+
 TB_TEST(platform_default, tb_process_enable_escapes)
 {
     (void)tb_process_enable_escapes(TB_PROCESS_OUTPUT);

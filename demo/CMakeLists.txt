@@ -54,9 +54,10 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # a directory mounted at the root of its VFS (`resources` beside its
 # CMakeLists.txt when it has one); and when its card is captured, in seconds
 # after it begins (CARD_TIME, 2 by default). Its sources define
-# `const tb_host_scene demo_scene_<NAME>` (badger/host.h).
+# `const tb_host_scene demo_scene_<NAME>` (badger/host.h). PROGRAM builds it
+# as a program of its own too (program.cmake).
 function(badger_demo_add)
-    cmake_parse_arguments(PARSE_ARGV 0 DEMO ""
+    cmake_parse_arguments(PARSE_ARGV 0 DEMO "PROGRAM"
         "NAME;TITLE;CATEGORY;DESCRIPTION;RESOURCES;CARD_TIME"
         "SOURCES;BACKENDS;LIBRARIES")
     if(NOT DEMO_NAME MATCHES "^[a-z][a-z0-9_]*$")
@@ -99,7 +100,7 @@ function(badger_demo_add)
     endif()
     list(JOIN DEMO_BACKENDS " " backends)
     set_property(GLOBAL APPEND PROPERTY TB_DEMO_NAMES "${DEMO_NAME}")
-    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES CARD_TIME)
+    foreach(field TITLE CATEGORY DESCRIPTION RESOURCES CARD_TIME PROGRAM)
         set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_${field} "${DEMO_${field}}")
     endforeach()
     set_property(GLOBAL PROPERTY TB_DEMO_${DEMO_NAME}_BACKENDS "${backends}")
@@ -255,6 +256,18 @@ target_compile_definitions(badger_studio PRIVATE
 tb_configure_target(badger_studio)
 tb_analyze_target(badger_studio)
 tb_strip_release(badger_studio)
+
+# The demos that are programs of their own too.
+include(program.cmake)
+set(demo_programs "")
+foreach(name IN LISTS demo_names)
+    get_property(program GLOBAL PROPERTY TB_DEMO_${name}_PROGRAM)
+    if(program)
+        tb_demo_program(${name})
+        list(APPEND demo_programs ${name})
+    endif()
+endforeach()
+set(TB_DEMO_PROGRAMS "${demo_programs}" CACHE INTERNAL "The demos built as programs of their own")
 
 # The content beside the executable, in Demo/: the host's screens, its
 # options menu among them, and each demo's files in Demo/Demos/<name>.

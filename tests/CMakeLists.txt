@@ -637,6 +637,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     host/host_test_command_test.c
     host/host_doc_test.c
     host/host_plugins_test.c
+    host/host_play_test.c
     host/host_rows_test.c
     host/host_shell_test.c
     jobs/deque_test.c
@@ -711,7 +712,7 @@ set_source_files_properties(mruby/mruby_suite_test.c mruby/mruby_vformat.c mruby
 set_source_files_properties(ruby_format/ruby_style_test.c PROPERTIES COMPILE_DEFINITIONS
     "TB_RUBY_STYLE_ROOT=\"${PROJECT_SOURCE_DIR}\";TB_RUBY_STYLE_BUILD=\"${PROJECT_BINARY_DIR}\"")
 # The host's tests read its content from the source tree.
-set_source_files_properties(host/host_shell_test.c host/host_test.c PROPERTIES COMPILE_DEFINITIONS
+set_source_files_properties(host/host_play_test.c host/host_shell_test.c host/host_test.c PROPERTIES COMPILE_DEFINITIONS
     "TB_HOST_TEST_CONTENT=\"${TB_HOST_CONTENT}\"")
 # Gamepads are above the platform adapters, as windowing is: the shared
 # front with a backend of the test's own, and what each backend makes of
@@ -1092,6 +1093,14 @@ if(TARGET badger_studio)
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/repl_plugin_test.py"
             "$<TARGET_FILE:badger_studio>")
     set_tests_properties(studio.lists_and_opens_its_plugins PROPERTIES SKIP_RETURN_CODE 77)
+    # Each demo that is a program of its own too, copied alone into an empty
+    # directory and played there with the null renderer.
+    foreach(program IN LISTS TB_DEMO_PROGRAMS)
+        add_test(NAME demo_program.${program}_is_one_file
+            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/demo_program_test.py"
+                "$<TARGET_FILE:badger_demo_${program}>")
+        set_tests_properties(demo_program.${program}_is_one_file PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     # A card captured as the build captures it, twice the same; skipped
     # where there is no display.
     add_test(NAME studio.captures_a_card_the_same_each_time
@@ -1368,9 +1377,9 @@ target_link_libraries(tb_module_consumer PRIVATE tb_module_fixture_linked)
 tb_configure_target(tb_module_consumer)
 add_test(NAME consumers.static_module COMMAND tb_module_consumer)
 
-# A program for the platform tests to run as a child process, in standard C,
-# with a file beside it that it reads by a relative path.
+# A program for the platform tests to run as a child process, with a file beside it that it reads by a relative path.
 add_executable(tb_process_child platform/process_child.c)
+target_link_libraries(tb_process_child PRIVATE TenaciousBadger::badger_static)
 tb_configure_target(tb_process_child)
 add_custom_command(TARGET tb_process_child POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different

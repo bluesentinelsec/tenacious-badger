@@ -1080,13 +1080,15 @@ before they run a command. `tb_process_input_is_terminal` says whether a
 person can be typing at standard input, so that a command asks its
 questions only then, as `npm init` does, and takes its defaults otherwise;
 `tb_process_output_is_terminal` says whether one is reading standard
-output, so that a command colors it only then.
+output, so that a command colors it only then. `tb_process_is_discarded`
+says whether what is written to a stream is lost, as a program started from
+a desktop finds, so that a game keeps its log in a file only then.
 
-| Platform | Directory | Terminal |
-| --- | --- | --- |
-| Windows | `GetCurrentDirectoryW` and `SetCurrentDirectoryW` | A character device with a console mode: `GetFileType` and `GetConsoleMode`, so `NUL` is not one |
-| Linux, macOS | `getcwd` and `chdir` | `isatty` |
-| Other | "not implemented" | "not implemented" |
+| Platform | Directory | Terminal | Discarded |
+| --- | --- | --- | --- |
+| Windows | `GetCurrentDirectoryW` and `SetCurrentDirectoryW` | A character device with a console mode: `GetFileType` and `GetConsoleMode`, so `NUL` is not one | No standard handle, or a character device without a console mode |
+| Linux, macOS | `getcwd` and `chdir` | `isatty` | The descriptor is closed, or is `/dev/null` by `fstat` |
+| Other | "not implemented" | "not implemented" | "not implemented" |
 
 ## Running another program
 

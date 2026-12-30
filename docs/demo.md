@@ -109,6 +109,33 @@ VFS from the content directory beside the executable: `Demo/Content/` for
 (`tb_host_program::source_content`), so that a screen's file an author saves
 is read again. The options menu's file, `options_menu.json`, is among them.
 
+## A game of one scene
+
+`tb_host_play()` is the `main` of a game that is one scene: the shell of pause, options and
+exit, with no home screen, no list of demos and no commands. Its files may be
+[inside it](consuming.md#a-program-that-is-one-file).
+
+```c
+#include "badger/host.h"
+
+extern const tb_host_scene my_scene;
+extern const tb_vfs_archive my_game_files; /* badger_target_files(my_game NAME my_game_files ...) */
+
+int main(int count, char **values)
+{
+    const tb_host_game game = {
+        .name = "my_game", .title = "My Game", .scene = &my_scene, .files = &my_game_files};
+    return tb_host_play(&game, count, values);
+}
+```
+
+The archive holds the host's screens (`TB_HOST_CONTENT`), the scene's files at its root, and
+the shader libraries. The game's options are those of `badger studio` that concern one scene
+(`--set`, `--renderer`, `--frames`, `--capture`, `--navigate`, `--settings-file`,
+`--no-audio`, `--software`, `--log-file`), and `--selftest`, which checks that the game is
+whole. Started from a desktop, where nothing reads its output, it keeps `log.txt` beside the
+player's settings file.
+
 ## Adding a demo
 
 A demo lives in a directory of `demo/scenes/`, with its sources and a
@@ -129,8 +156,19 @@ badger_demo_add(NAME spinning_shapes TITLE "Spinning Shapes" CATEGORY "3D Render
 | `SOURCES` | Its C sources, relative to its directory; one defines `const tb_host_scene demo_scene_<NAME>` |
 | `LIBRARIES` | Optional: libraries its sources need, such as a game's own |
 | `CARD_TIME` | Optional: when its card is captured, in seconds after it begins, with at most three decimals; 2 by default |
+| `PROGRAM` | Optional: build it as [a program of its own](#a-demo-as-a-program) too |
 | `BACKENDS` | Optional: the backends it draws with, by `graphics.renderer`'s names; none for every backend |
 | `RESOURCES` | Optional: a directory of its files; `resources/` beside its `CMakeLists.txt` when there is one. A developer build reads them from the source tree over their copy, so that a file an author saves is read again |
+
+### A demo as a program
+
+`PROGRAM` builds a demo a second time as one executable, `bin/<NAME>`, by
+`tb_host_play()`: linked with the static runtime, carrying its files, the host's screens
+and the shader libraries, and linked to nothing but the system's base libraries. The foundry
+is one. [Releasing a program](releasing.md#a-program-of-one-file) makes what is given to a
+player.
+
+### Categories and the registry
 
 The top-level categories are the registry's, in the order the home screen
 shows their rows: **3D Rendering, 2D Rendering, Input Devices, Audio, GUI,
@@ -1063,7 +1101,8 @@ and the frame time stay crisp in both, as overlays.
 
 ## Testing
 
-`--navigate=ACTIONS` gives the host actions, one a frame once nothing fades:
+`--navigate=ACTIONS` gives the host actions, one a frame once nothing fades and,
+of a scene run by itself, once it has begun:
 `up`, `down`, `left`, `right`, `accept`, `back`, `next`, `previous`,
 `tab_next`, `tab_previous`, `menu`, `wait`, `unplug`, which plugs a
 fake gamepad in, presses a button of it and unplugs it, as the pad in the
@@ -1083,6 +1122,8 @@ frame.
 | `host_*` in `tb_internal_tests` | The rows' grouping by the registry's categories, focus, scrolling, easing, growth, hit test and colors; the director's lifecycle order, the fades' frames and darkness, a paused scene's time, returning home, loads in steps and loads that fail, exiting; the shell's home, list view, pause menu, options and exit question; the input's words; the kit's scene made, drawn under the inspector, made again on another device and released, its events, and a pipeline from HLSL |
 | `menus_options.*` in `tb_tests` | The options menu's Apply, Revert, Defaults and Back |
 | `studio.lists_its_demos`, `studio.help_is_written`, `studio.a_demo_not_registered_is_refused`, `studio.a_card_needs_a_demo`, `studio.writes_its_output_to_a_log_file` | The command line |
+| `host_play.*` in `tb_internal_tests` | A game of one scene: its command line, a run from the files it carries, a pause menu with no home, and a damaged program refused |
+| `demo_program.*_is_one_file` | Each demo that is a program, copied alone into an empty directory: linked to nothing but the system's base, holding no Ruby, played, paused and exited, and its log kept where nothing reads its output; skipped without a display |
 | `studio.the_host_plays_every_demo_and_returns` | Three demos played, paused and left by navigation alone from the rows, and one from the list, in a window on the null renderer; skipped without a display |
 | `studio.captures_a_card_the_same_each_time` | A card captured twice as the build captures it, the same bytes both times, and a later frame different; skipped without a display |
 | `studio.draws_*`, `studio.shows_*`, `studio.opens_audio_on_the_null_backend` | Each developer demo played by itself on the null backend wherever there is a window, and on Windows on D3D12 and D3D11 on WARP, under validation, its last frame saved; the inspector and audio from the home screen with fades that cut |

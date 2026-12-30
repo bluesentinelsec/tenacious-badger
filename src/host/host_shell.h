@@ -56,8 +56,9 @@ typedef struct tb_host_shell_callbacks
 /* What the shell is made with. Each pointer is borrowed, and outlives it. */
 typedef struct tb_host_shell_options
 {
-    const char *name; /* Required: the host's, for its messages and the exit question. */
-    tb_vfs *content;  /* Required: where its files are read. */
+    const char *name;  /* Required: the host's, for its messages and the exit question. */
+    const char *title; /* What the exit question calls it; NULL for `name`. */
+    tb_vfs *content;   /* Required: where its files are read. */
     const tb_font_catalog *catalog; /* Required: its fonts. */
     tb_settings *settings;          /* Required: what the options edit. */
     const tb_engine_settings *engine;
@@ -73,6 +74,7 @@ typedef struct tb_host_shell_options
     size_t display_count;
     const tb_host_entry *entries; /* The demos, in the order shown. */
     size_t entry_count;
+    bool alone;                    /* One scene is the program: no home screen to return to. */
     const char *const *categories; /* The top-level categories, in order. */
     size_t category_count;
     tb_host_shell_callbacks callbacks;

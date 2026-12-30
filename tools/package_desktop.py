@@ -37,7 +37,9 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def verify_windows_signatures(folder, publisher):
+def verify_windows_signatures(folder, publisher, leaving_out=None):
+    """Every binary of the folder is signed with the project's certificate, but
+    for those in `leaving_out`, a directory of another publisher's."""
     certificate = folder / 'self-signing.cer'
     description = folder / 'signing.json'
     require(certificate.is_file() and description.is_file(),
@@ -47,7 +49,8 @@ def verify_windows_signatures(folder, publisher):
     with certificate.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     require(digest.lower() == signing['certificate_sha256'].lower(), 'Signing certificate fingerprint mismatch')
-    binaries = [path for path in folder.rglob('*') if path.suffix.lower() in ['.exe', '.dll', '.pyd']]
+    binaries = [path for path in folder.rglob('*') if path.suffix.lower() in ['.exe', '.dll', '.pyd']
+                and (leaving_out is None or leaving_out not in path.parents)]
     require(binaries, 'No Windows binaries found for signature verification')
     with tempfile.TemporaryDirectory(prefix='tb-signatures-') as temporary:
         manifest = Path(temporary) / 'binaries.txt'

@@ -313,6 +313,40 @@ TB_TEST(platform_process_run, whether_input_is_a_terminal_can_be_asked)
     (void)tb_process_error_is_terminal();
 }
 
+/* A stream given the null device is discarded, and one with a reader is not;
+ * each is asked on its own. */
+TB_TEST(platform_process_run, a_stream_nothing_can_read_is_discarded)
+{
+    static const struct
+    {
+        tb_process_pipe output;
+        tb_process_pipe error;
+        int code;
+    } cases[] = {{TB_PROCESS_PIPE_CAPTURE, TB_PROCESS_PIPE_CAPTURE, 0},
+                 {TB_PROCESS_PIPE_NULL, TB_PROCESS_PIPE_CAPTURE, 1},
+                 {TB_PROCESS_PIPE_CAPTURE, TB_PROCESS_PIPE_NULL, 2},
+                 {TB_PROCESS_PIPE_NULL, TB_PROCESS_PIPE_NULL, 3}};
+    const char *const arguments[] = {"discarded"};
+
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        tb_process_command command = TB_PROCESS_COMMAND_INIT;
+        tb_process_outcome outcome = TB_PROCESS_OUTCOME_INIT;
+        command.program = TB_PROCESS_CHILD_PATH;
+        command.arguments = arguments;
+        command.argument_count = 1;
+        command.input = TB_PROCESS_PIPE_NULL;
+        command.output = cases[index].output;
+        command.error = cases[index].error;
+        command.timeout_milliseconds = TEST_TIMEOUT_GENEROUS;
+        TB_TEST_CONTEXT("case %zu", index);
+        TB_TEST_REQUIRE_UINT(tb_process_run(&command, &outcome), ==, TB_PROCESS_EXITED);
+        TB_TEST_EXPECT_INT(outcome.exit_code, ==, cases[index].code);
+        tb_process_outcome_release(&outcome);
+    }
+    tb_test_context_clear();
+}
+
 /* A stream shows escape sequences only where it is a terminal: whatever the
  * test runner gives, the two answers agree. */
 TB_TEST(platform_process_run, only_a_terminal_shows_escapes)

@@ -21,6 +21,8 @@
 
 /* Where the version goes, under the home screen. */
 #define TB_HOST_VERSION_PATH "bar/version"
+/* The pause menu's return to the home screen. */
+#define TB_HOST_RETURN_HOME_PATH "panel/return_home"
 
 /* Where the hints of the controls go, under the home screen. */
 #define TB_HOST_HINTS_PATH "bar/hints"
@@ -166,8 +168,9 @@ void tb_host_shell_ask_exit(tb_host_shell *shell)
     shell->asking = true;
     tb_host_shell_trace(shell, "exit asked");
     char text[TB_HOST_EXIT_TEXT_CAPACITY] = {0};
-    (void)tb_fmt_buffer(text, sizeof(text), "Every demo stops, and %s closes.",
-                        shell->options.name);
+    (void)tb_fmt_buffer(text, sizeof(text),
+                        shell->options.alone ? "%s closes." : "Every demo stops, and %s closes.",
+                        shell->options.title != NULL ? shell->options.title : shell->options.name);
     (void)tb_gui_message_box(shell->gui, "Exit to desktop?", text, TB_MESSAGE_YES_NO,
                              tb_host_shell_on_exit_answer, shell);
 }
@@ -345,6 +348,14 @@ static void tb_host_shell_prepare(tb_host_shell *shell, tb_host_screen screen, t
     if (tb_widget_alive(version))
     {
         (void)tb_widget_set_text(version, shell->version);
+    }
+    if (screen == TB_HOST_SCREEN_PAUSE && shell->options.alone)
+    {
+        const tb_widget home = tb_widget_find(widget, TB_HOST_RETURN_HOME_PATH);
+        if (tb_widget_alive(home))
+        {
+            tb_widget_set_visible(home, false);
+        }
     }
     if (screen == TB_HOST_SCREEN_HOME)
     {

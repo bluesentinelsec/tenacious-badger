@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3261 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3263 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2943,6 +2943,7 @@ The running process: its command-line arguments, as UTF-8; its standard streams,
 - `bool tb_process_input_is_terminal(void)`: Whether standard input is an interactive terminal
 - `bool tb_process_output_is_terminal(void)`: Whether standard output is an interactive terminal
 - `bool tb_process_error_is_terminal(void)`: Whether standard error is an interactive terminal
+- `bool tb_process_is_discarded(tb_process_stream stream)`: Whether what is written to a standard stream is lost
 - `bool tb_process_enable_escapes(tb_process_stream stream)`: Make a standard stream that is a terminal show escape sequences, such as the colors of badger/color.h, rather...
 - `tb_process_status tb_process_run(const tb_process_command *command, tb_process_outcome *outcome)`: Run another program and wait for it to end
 - `void tb_process_outcome_release(tb_process_outcome *outcome)`: Release what an outcome holds
@@ -3347,6 +3348,7 @@ The host: an application that shows the scenes registered with it on a home scre
 - `void tb_host_settings_add(tb_settings *settings, tb_host_settings *host)`: Add the `demo` family and its settings to a registry
 - `int tb_host_run(const tb_host_options *options)`: Open a window as the settings describe it, a renderer on it, the shell and the game loop
 - `int tb_host_main(const tb_host_program *program, int count, char **values)`: A host application's main
+- `int tb_host_play(const tb_host_game *game, int count, char **values)`: A game's main
 
 ### `badger/host_kit.h`
 

@@ -208,6 +208,19 @@ TB_API bool tb_process_output_is_terminal(void);
 TB_API bool tb_process_error_is_terminal(void);
 
 /**
+ * @brief Whether what is written to a standard stream is lost: the process
+ * was started without the stream, or with the system's null device in its
+ * place, as a program started from a desktop is. Nothing is written to find
+ * out, so tb_process_write_output_to() may still follow.
+ * @param stream Which.
+ * @return Whether nothing can read it; false for a terminal, a file or a
+ * pipe, whether or not anything reads the pipe. On Windows a serial port in
+ * the stream's place cannot be told from the null device, and is true.
+ * @par Threading Thread-safe.
+ */
+TB_API bool tb_process_is_discarded(tb_process_stream stream);
+
+/**
  * @brief Make a standard stream that is a terminal show escape sequences,
  * such as the colors of badger/color.h, rather than print them. On Windows
  * it turns on the console's virtual-terminal processing; a terminal on Linux

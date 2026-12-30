@@ -79,6 +79,7 @@ include(cmake/WindowsSigning.cmake)
 # tb_add_package_key, for the engine's tests and for games that build it in their tree.
 include(cmake/BadgerPackageKey.cmake)
 include(cmake/BadgerModule.cmake)
+include(cmake/BadgerShaders.cmake)
 include(cmake/BadgerFiles.cmake)
 include(cmake/StaticAnalysis.cmake)
 include(cmake/Coverage.cmake)

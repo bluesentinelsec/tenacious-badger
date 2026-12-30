@@ -296,9 +296,19 @@ static void tb_host_act(tb_host *host, const tb_host_input_action *action)
     }
 }
 
+/* Whether a test's next action is due: once nothing fades, and once a scene
+ * run by itself has begun, before which there is nothing to act on. */
+static bool tb_host_navigation_due(const tb_host *host)
+{
+    const bool begun = !host->options->direct || host->start == NULL;
+
+    return begun && host->navigation_next < host->navigation_count &&
+           tb_host_director_settled(host->director);
+}
+
 /* What the player asked of the host this frame: a gamepad's menu, and a
- * test's next action once nothing fades. The GUI navigates by the loop's
- * `ui` actions itself. */
+ * test's next action when it is due. The GUI navigates by the loop's `ui`
+ * actions itself. */
 static void tb_host_read_input(tb_host *host)
 {
     if (tb_host_input_take_menu(&host->input))
@@ -306,7 +316,7 @@ static void tb_host_read_input(tb_host *host)
         const tb_host_input_action menu = {TB_HOST_ACTION_MENU, TB_GUI_NAV_NONE};
         tb_host_act(host, &menu);
     }
-    if (host->navigation_next < host->navigation_count && tb_host_director_settled(host->director))
+    if (tb_host_navigation_due(host))
     {
         const tb_host_input_action action = host->navigation[host->navigation_next];
         host->navigation_next++;
@@ -899,17 +909,44 @@ static bool tb_host_files(const char *relative, char path[TB_HOST_PATH_CAPACITY]
     return true;
 }
 
+/* What the program carries, over the directories mounted before it. False,
+ * having said why, when it cannot be read. */
+static bool tb_host_mount_carried(const tb_host_options *options, tb_vfs *vfs)
+{
+    const tb_vfs_archive *const archive = options->archive;
+
+    if (archive == NULL)
+    {
+        return true;
+    }
+    const tb_vfs_result result =
+        tb_vfs_mount_archive_memory(vfs, "", 0, archive->bytes, archive->size, archive->key, 0);
+    if (result != TB_VFS_OK)
+    {
+        (void)tb_fmt_print_error("%s: error: the files this program carries cannot be read: %s; "
+                                 "the program is damaged: get it again\n",
+                                 options->name, tb_vfs_result_name(result));
+    }
+    return result == TB_VFS_OK;
+}
+
 /* The host's content: beside the executable, in its content directory, or
- * in a macOS bundle's Resources; in a developer build, the source tree's
- * over it, where an author edits it as it runs. */
+ * in a macOS bundle's Resources; what the program carries over it; and in a
+ * developer build, the source tree's over both, where an author edits it as
+ * it runs. NULL, having said why, when what it carries cannot be read. */
 static tb_vfs *tb_host_content(const tb_host_options *options)
 {
     tb_vfs *const vfs = tb_vfs_create(NULL);
     char directory[TB_HOST_PATH_CAPACITY] = {0};
 
-    if (tb_host_files(options->content_directory, directory))
+    if (options->content_directory != NULL && tb_host_files(options->content_directory, directory))
     {
         (void)tb_vfs_mount_directory(vfs, "", 0, directory, 0);
+    }
+    if (!tb_host_mount_carried(options, vfs))
+    {
+        tb_vfs_destroy(vfs);
+        return NULL;
     }
     if (!options->developer)
     {
@@ -924,9 +961,10 @@ static tb_vfs *tb_host_content(const tb_host_options *options)
 }
 
 /* Where the renderer finds the shader libraries the build writes, beside
- * the executable or in a macOS bundle's Resources; and the user's shader
- * cache, while shaders may be compiled at run time. */
-static void tb_host_shader_files(tb_host *host)
+ * the executable or in a macOS bundle's Resources, and those the program
+ * carries over them; and the user's shader cache, while shaders may be
+ * compiled at run time. */
+static bool tb_host_shader_files(tb_host *host)
 {
     char directory[TB_HOST_PATH_CAPACITY] = {0};
     char cache[TB_HOST_PATH_CAPACITY] = {0};
@@ -941,6 +979,7 @@ static void tb_host_shader_files(tb_host *host)
     {
         (void)tb_shader_cache_open(cache, &host->shader_cache);
     }
+    return tb_host_mount_carried(host->options, host->shader_files);
 }
 
 /* Read a script of actions: words joined by commas. */
@@ -994,7 +1033,10 @@ static int tb_host_open_renderer(tb_host *host)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device_info info = {0};
 
-    tb_host_shader_files(host);
+    if (!tb_host_shader_files(host))
+    {
+        return EXIT_FAILURE;
+    }
     options.window = host->window;
     options.device.adapter =
         host->options->software ? TB_RHI_ADAPTER_SOFTWARE : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
@@ -1068,6 +1110,10 @@ static int tb_host_open_shell(tb_host *host)
     const tb_host_options *const options = host->options;
 
     host->content = tb_host_content(options);
+    if (host->content == NULL)
+    {
+        return EXIT_FAILURE;
+    }
     host->catalog = tb_font_catalog_create(NULL);
     host->display_count = tb_window_system_display_count(host->system);
     if (host->display_count > TB_HOST_MOST_DISPLAYS)
@@ -1081,6 +1127,7 @@ static int tb_host_open_shell(tb_host *host)
     tb_host_begin_preset(host);
     const tb_host_shell_options shell = {
         .name = options->name,
+        .title = options->title,
         .content = host->content,
         .catalog = host->catalog,
         .settings = options->settings,
@@ -1096,6 +1143,7 @@ static int tb_host_open_shell(tb_host *host)
         .entry_count = options->entry_count,
         .categories = options->categories,
         .category_count = options->category_count,
+        .alone = options->direct,
         .callbacks = {.play = tb_host_on_play,
                       .resume = tb_host_on_resume,
                       .return_home = tb_host_on_return_home,
@@ -1158,20 +1206,26 @@ static void tb_host_open_loop(tb_host *host)
 static void tb_host_open_scenes(tb_host *host)
 {
     char files[TB_HOST_PATH_CAPACITY] = {0};
-    (void)tb_fmt_buffer(files, sizeof(files), "%s/%s", host->options->content_directory,
-                        TB_HOST_FILES_DIRECTORY);
-    (void)tb_host_files(files, host->files_directory);
-    const tb_host_context_desc context = {.name = host->options->name,
-                                          .renderer = host->renderer,
-                                          .system = host->system,
-                                          .window = host->window,
-                                          .settings = host->options->settings,
-                                          .engine = host->engine,
-                                          .gamepads = host->gamepads,
-                                          .fonts = host->catalog,
-                                          .files_directory = host->files_directory,
-                                          .launch = host->options->launch,
-                                          .audio = host->options->audio};
+
+    if (host->options->content_directory != NULL)
+    {
+        (void)tb_fmt_buffer(files, sizeof(files), "%s/%s", host->options->content_directory,
+                            TB_HOST_FILES_DIRECTORY);
+        (void)tb_host_files(files, host->files_directory);
+    }
+    const tb_host_context_desc context = {
+        .name = host->options->name,
+        .renderer = host->renderer,
+        .system = host->system,
+        .window = host->window,
+        .settings = host->options->settings,
+        .engine = host->engine,
+        .gamepads = host->gamepads,
+        .fonts = host->catalog,
+        .files_directory = host->files_directory[0] != '\0' ? host->files_directory : NULL,
+        .archive = host->options->archive,
+        .launch = host->options->launch,
+        .audio = host->options->audio};
     host->context = tb_host_context_create(&context);
     host->director = tb_host_director_create(
         &(tb_host_director_options){.context = host->context,
@@ -1227,7 +1281,9 @@ static int tb_host_open(tb_host *host)
         (void)tb_fmt_print_error("%s: error: no window: %s\n", host->options->name, error.message);
         return EXIT_FAILURE;
     }
-    tb_engine_settings_window_options(host->engine, host->options->name, &window);
+    tb_engine_settings_window_options(
+        host->engine, host->options->title != NULL ? host->options->title : host->options->name,
+        &window);
     /* coverage-off: only a system out of resources refuses a window */
     if (tb_window_create(host->system, &window, &host->window, &error) != TB_WINDOW_OK)
     {
@@ -1253,7 +1309,8 @@ int tb_host_run(const tb_host_options *options)
     /* Every field the options call required, so that what a context hands
      * on (tb_host_context_settings()) is never NULL. */
     TB_ASSERT(options != NULL);
-    TB_ASSERT(options->name != NULL && options->content_directory != NULL);
+    TB_ASSERT(options->name != NULL);
+    TB_ASSERT(options->content_directory != NULL || options->archive != NULL);
     TB_ASSERT(options->settings != NULL && options->engine != NULL && options->host != NULL);
     host->options = options;
     host->engine = options->engine;
@@ -1298,6 +1355,11 @@ int tb_host_check_content(const tb_host_options *options)
     char error[TB_HOST_SHELL_ERROR_CAPACITY] = {0};
     int status = EXIT_SUCCESS;
 
+    if (content == NULL)
+    {
+        status = EXIT_FAILURE;
+        goto cleanup;
+    }
     if (tb_font_catalog_count(catalog) == 0)
     {
         (void)tb_fmt_print("content: not built; this build of the runtime carries no fonts\n");
@@ -1311,7 +1373,8 @@ int tb_host_check_content(const tb_host_options *options)
                                          .entries = options->entries,
                                          .entry_count = options->entry_count,
                                          .categories = options->categories,
-                                         .category_count = options->category_count};
+                                         .category_count = options->category_count,
+                                         .alone = options->direct};
     tb_host_shell *const made = tb_host_shell_create(&shell, error);
     if (made == NULL)
     {

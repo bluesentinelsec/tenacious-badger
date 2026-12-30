@@ -1209,6 +1209,7 @@ tb_host_kit_shapes_create
 tb_host_kit_shapes_destroy
 tb_host_kit_shapes_draw
 tb_host_main
+tb_host_play
 tb_host_run
 tb_host_settings_add
 tb_iconview
@@ -1802,6 +1803,7 @@ tb_process_enable_escapes
 tb_process_error_is_terminal
 tb_process_get_arguments
 tb_process_input_is_terminal
+tb_process_is_discarded
 tb_process_outcome_release
 tb_process_output_is_terminal
 tb_process_read_input

@@ -69,6 +69,12 @@ bool tb_process_error_is_terminal(void)
     tb_default_not_implemented("platform.process", "tb_process_error_is_terminal");
 }
 
+bool tb_process_is_discarded(tb_process_stream stream)
+{
+    (void)stream;
+    tb_default_not_implemented("platform.process", "tb_process_is_discarded");
+}
+
 bool tb_process_enable_escapes(tb_process_stream stream)
 {
     (void)stream;

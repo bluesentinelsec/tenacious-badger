@@ -59,4 +59,9 @@ int tb_host_command_format(const tb_command_call *call);
  * engine, entries, categories and content are read. */
 int tb_host_check_content(const tb_host_options *options);
 
+/* A game's command line, read and run: what tb_host_play() does once it has
+ * the process's arguments, the program's name first. Returns the status the
+ * process exits with. */
+int tb_host_play_command(const tb_host_game *game, size_t count, const char *const *arguments);
+
 #endif

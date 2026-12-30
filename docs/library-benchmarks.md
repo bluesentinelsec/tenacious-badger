@@ -94,7 +94,7 @@ The C programs pass with the shared library and with the static one.
 | --- | --- | --- |
 | A console program, static and shared, against an installed SDK | `consumers.static`, `tests/consumers/shared`, `tests/consumers/foundation`, and the `hello`, `minimal_console` and `file_transform` [examples](examples.md) built alone (`tools/build_examples.py`), in CI on every platform | Met |
 | A graphical program, static and shared, against an installed SDK | `examples/window`: its own window, renderer, GUI and loop, with the SDK's shader libraries beside it (`badger_target_shaders()`); `examples.window.*`, built alone by `tools/build_examples.py`, and `shared.fetch_content_window*` by FetchContent. It opens a window where CI has a display, and runs its logic where it has none | Met |
-| A program that is one file, against an installed SDK and by FetchContent | `examples/carried_files`, whose files are packed and linked into it (`badger_target_files()`), and `shared.fetch_content_carried_files`, which carries the shader libraries too | Met |
+| A program that is one file, against an installed SDK and by FetchContent | `examples/carried_files`, whose files are packed and linked into it (`badger_target_files()`), and `shared.fetch_content_carried_files`, which carries the shader libraries too; and a whole game, `demo_program.foundry_is_one_file`, played alone in an empty directory | Met |
 | A Python program reaching the public interfaces | `ffi.python_calls_the_library_and_finds_every_function`, in CI against the installed SDK: every function the headers export resolves by name, and eight modules are called for real. 70 functions are `static inline` and out of its reach (59 of `math.h`, 11 of `gui.h`) | Met |
 
 ### B. Primitive isolation

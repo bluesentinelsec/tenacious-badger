@@ -9,6 +9,7 @@ configure_file("${PROJECT_SOURCE_DIR}/resources/desktop-metadata.json.in"
 if(WIN32)
     # Version resources and the icon: the library's, and badger's, whose CMake
     # target is badger_studio since `badger` is the library's.
+    set(TB_RESOURCE_PRODUCT "Tenacious Badger")
     foreach(target badger badger_studio)
         if(NOT TARGET ${target})
             continue()
