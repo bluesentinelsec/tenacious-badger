@@ -13,7 +13,7 @@
 /* Write a sound into a buffer stream; the caller closes it. */
 static const unsigned char *write_sound(const tb_sound *sound, tb_stream *stream, size_t *length)
 {
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     tb_stream_open_buffer(NULL, stream);
     TB_TEST_REQUIRE_UINT(tb_wav_write(sound, stream, &error), ==, TB_WAV_OK);
     return tb_stream_buffer_bytes(stream, length);
@@ -139,13 +139,13 @@ TB_TEST(media_wav_write, every_format_round_trips_exactly)
             tb_sound *sound = NULL;
             tb_sound *back = NULL;
             tb_stream stream = {0};
-            tb_sound_spec read_spec = {0};
+            tb_sound_spec read_spec = TB_ZERO;
             size_t length = 0;
             size_t written = 0;
             size_t read = 0;
             TB_TEST_CONTEXT("format %d, %u channels", format, channel_counts[count]);
             TB_TEST_REQUIRE_UINT(tb_sound_create(&spec, 37, NULL, &sound), ==, TB_SOUND_OK);
-            unsigned char *const samples = tb_sound_edit_samples(sound, &length);
+            unsigned char *const samples = (unsigned char *)tb_sound_edit_samples(sound, &length);
             /* Random bits, NaNs of F32 among them, which are kept bit for bit. */
             tb_test_random_bytes(samples, length);
             const unsigned char *const bytes = write_sound(sound, &stream, &written);
@@ -172,7 +172,7 @@ TB_TEST(media_wav_write, loops_round_trip_through_smpl)
     const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_U8, .sample_rate = 22050, .channels = 1};
     const tb_sound_loop loops[3] = {
         {.start = 0, .end = 3, .kind = TB_SOUND_LOOP_FORWARD},
-        {.start = 1, .end = 2, .kind = TB_SOUND_LOOP_PING_PONG, .play_count = 4},
+        {.start = 1, .end = 2, .play_count = 4, .kind = TB_SOUND_LOOP_PING_PONG},
         {.start = 2, .end = 3, .kind = TB_SOUND_LOOP_BACKWARD},
     };
     tb_sound *sound = NULL;
@@ -210,7 +210,7 @@ typedef struct limited_stream
 static tb_stream_result limited_write(void *state, const void *bytes, size_t length,
                                       size_t *transferred)
 {
-    limited_stream *const stream = state;
+    limited_stream *const stream = (limited_stream *)state;
     (void)bytes;
     *transferred = 0;
     if (stream->room == 0)
@@ -238,7 +238,7 @@ TB_TEST(media_wav_write, a_stream_that_refuses_fails_the_write)
     const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_U8, .sample_rate = 8000, .channels = 1};
     const tb_sound_loop loop = {.start = 0, .end = 1};
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_sound_create(&spec, 5001, NULL, &sound), ==, TB_SOUND_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_add_loop(sound, &loop), ==, TB_SOUND_OK);
     static const size_t rooms[] = {0, 10, 44, 4000, 44 + 5001, 44 + 5002, 44 + 5002 + 8};
@@ -265,7 +265,7 @@ TB_TEST(media_wav_write, samples_past_4_gib_are_too_large)
     const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_U8, .sample_rate = 8000, .channels = 1};
     static const unsigned char few[1] = {128};
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     limited_stream state = {0};
     tb_stream stream = {.functions = &limited_functions, .state = &state};
     TB_TEST_REQUIRE_UINT(tb_sound_create_borrowed(&spec, few, (size_t)UINT32_MAX, NULL, &sound), ==,

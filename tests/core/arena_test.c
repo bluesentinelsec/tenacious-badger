@@ -27,7 +27,7 @@ static const size_t chunk_sizes[] = {
  * object that was moved, truncated, or overlapped by another is detected. */
 static void fill_pattern(void *memory, size_t size, size_t seed)
 {
-    unsigned char *const bytes = memory;
+    unsigned char *const bytes = (unsigned char *)memory;
 
     for (size_t index = 0; index < size; index++)
     {
@@ -38,7 +38,7 @@ static void fill_pattern(void *memory, size_t size, size_t seed)
 /* Index of the first byte that does not hold the pattern, or `size`. */
 static size_t find_pattern_mismatch(const void *memory, size_t size, size_t seed)
 {
-    const unsigned char *const bytes = memory;
+    const unsigned char *const bytes = (const unsigned char *)memory;
 
     for (size_t index = 0; index < size; index++)
     {
@@ -53,7 +53,7 @@ static size_t find_pattern_mismatch(const void *memory, size_t size, size_t seed
 /* Number of bytes in a range that do not hold `value`. */
 static size_t count_bytes_other_than(const void *memory, size_t size, unsigned char value)
 {
-    const unsigned char *const bytes = memory;
+    const unsigned char *const bytes = (const unsigned char *)memory;
     size_t count = {0};
 
     for (size_t index = 0; index < size; index++)
@@ -94,7 +94,7 @@ typedef struct recording_allocator
     size_t last_malloc_size;
 } recording_allocator;
 
-static recording_allocator recording = {0};
+static recording_allocator recording = TB_ZERO;
 
 static void *recording_malloc_function(size_t size)
 {
@@ -156,7 +156,7 @@ typedef struct pool_allocator
     size_t free_calls;
 } pool_allocator;
 
-static _Alignas(POOL_ALIGNMENT) unsigned char pool_memory[POOL_SIZE];
+TB_ALIGN_AS(POOL_ALIGNMENT) static unsigned char pool_memory[POOL_SIZE];
 static pool_allocator pool = {0};
 
 static void *pool_malloc_function(size_t size)
@@ -313,7 +313,7 @@ TB_TEST(core_arena, many_small_objects_stay_separate_and_keep_their_contents)
     {
         const size_t size = index % SIZE_CYCLE + 1;
 
-        objects[index] = tb_arena_alloc(arena, size, 1);
+        objects[index] = (unsigned char *)tb_arena_alloc(arena, size, 1);
         fill_pattern(objects[index], size, index);
     }
     /* Every object still holds its own pattern, so no two of them overlap. */
@@ -340,9 +340,9 @@ TB_TEST(core_arena, a_chunk_is_filled_to_its_last_byte_before_another_is_added)
         size_t later_room = {0};
 
         TB_TEST_CONTEXT("chunk size %zu", chunk_sizes[index]);
-        all_but_one = tb_arena_alloc(arena, first_room - 1, 1);
+        all_but_one = (unsigned char *)tb_arena_alloc(arena, first_room - 1, 1);
         TB_TEST_EXPECT_UINT(tb_arena_remaining(arena), ==, 1);
-        last_byte = tb_arena_alloc(arena, 1, 1);
+        last_byte = (unsigned char *)tb_arena_alloc(arena, 1, 1);
         TB_TEST_EXPECT_POINTER(last_byte, ==, all_but_one + first_room - 1);
         TB_TEST_EXPECT_UINT(tb_arena_remaining(arena), ==, 0);
         TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, blocks);
@@ -375,9 +375,9 @@ TB_TEST(core_arena, an_object_one_byte_too_large_for_what_is_left_moves_to_anoth
 
         TB_TEST_CONTEXT("chunk size %zu", chunk_sizes[index]);
         /* Half of the chunk is in use; the other half is the room left. */
-        exact = tb_arena_alloc(arena, first_room / 2, 1);
+        exact = (unsigned char *)tb_arena_alloc(arena, first_room / 2, 1);
         fill_pattern(exact, first_room / 2, 1);
-        moved = tb_arena_alloc(arena, tb_arena_remaining(arena) + 1, 1);
+        moved = (unsigned char *)tb_arena_alloc(arena, tb_arena_remaining(arena) + 1, 1);
         TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, blocks + 1);
         fill_pattern(moved, first_room - first_room / 2 + 1, 2);
         TB_TEST_EXPECT_UINT(find_pattern_mismatch(exact, first_room / 2, 1), ==, first_room / 2);
@@ -400,7 +400,7 @@ TB_TEST(core_arena, objects_larger_than_a_chunk_get_a_chunk_of_their_own)
         const size_t capacity = tb_arena_capacity(arena);
 
         TB_TEST_CONTEXT("size %zu", sizes[index]);
-        objects[index] = tb_arena_alloc(arena, sizes[index], 1);
+        objects[index] = (unsigned char *)tb_arena_alloc(arena, sizes[index], 1);
         TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, blocks + 1);
         /* The chunk is exactly as large as the object: nothing is wasted. */
         TB_TEST_EXPECT_UINT(tb_arena_capacity(arena), ==, capacity + sizes[index]);
@@ -408,7 +408,7 @@ TB_TEST(core_arena, objects_larger_than_a_chunk_get_a_chunk_of_their_own)
         fill_pattern(objects[index], sizes[index], index);
     }
     /* Ordinary objects are still served afterwards, from an ordinary chunk. */
-    small = tb_arena_alloc(arena, 16, 8);
+    small = (unsigned char *)tb_arena_alloc(arena, 16, 8);
     fill_pattern(small, 16, 99);
     TB_TEST_EXPECT_UINT(tb_arena_remaining(arena), >, 0);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(sizes); index++)
@@ -429,7 +429,7 @@ TB_TEST(core_arena, every_object_has_the_alignment_it_asked_for)
         LARGEST_ALIGNMENT_SHIFT = 16
     };
     static const size_t sizes[] = {0, 1, 3, 8, 24, 100, 5000};
-    unsigned char *objects[LARGEST_ALIGNMENT_SHIFT + 1][TB_TEST_COUNT_OF(sizes)] = {0};
+    unsigned char *objects[LARGEST_ALIGNMENT_SHIFT + 1][TB_TEST_COUNT_OF(sizes)] = TB_ZERO;
     tb_arena *const arena = tb_arena_create(4096);
 
     for (size_t shift = 0; shift <= LARGEST_ALIGNMENT_SHIFT; shift++)
@@ -442,11 +442,13 @@ TB_TEST(core_arena, every_object_has_the_alignment_it_asked_for)
             /* Alternate the two entry points; both must align. */
             if (index % 2 == 0)
             {
-                objects[shift][index] = tb_arena_alloc(arena, sizes[index], alignment);
+                objects[shift][index] =
+                    (unsigned char *)tb_arena_alloc(arena, sizes[index], alignment);
             }
             else
             {
-                objects[shift][index] = tb_arena_calloc(arena, sizes[index], 1, alignment);
+                objects[shift][index] =
+                    (unsigned char *)tb_arena_calloc(arena, sizes[index], 1, alignment);
             }
             TB_TEST_EXPECT(is_aligned(objects[shift][index], alignment));
             fill_pattern(objects[shift][index], sizes[index], shift * 100 + index);
@@ -473,10 +475,14 @@ TB_TEST(core_arena, empty_requests_yield_unique_objects)
     /* A zero size is served as one byte, so each of these can be told apart
      * from the others and written to. */
     unsigned char *const objects[] = {
-        tb_arena_alloc(arena, 0, 1),         tb_arena_alloc(arena, 0, 16),
-        tb_arena_calloc(arena, 0, 0, 1),     tb_arena_calloc(arena, 0, 8, 4),
-        tb_arena_calloc(arena, 8, 0, 4),     tb_arena_try_alloc(arena, 0, 1),
-        tb_arena_try_calloc(arena, 0, 0, 1), tb_arena_try_calloc(arena, 0, 3, 1),
+        (unsigned char *)tb_arena_alloc(arena, 0, 1),
+        (unsigned char *)tb_arena_alloc(arena, 0, 16),
+        (unsigned char *)tb_arena_calloc(arena, 0, 0, 1),
+        (unsigned char *)tb_arena_calloc(arena, 0, 8, 4),
+        (unsigned char *)tb_arena_calloc(arena, 8, 0, 4),
+        (unsigned char *)tb_arena_try_alloc(arena, 0, 1),
+        (unsigned char *)tb_arena_try_calloc(arena, 0, 0, 1),
+        (unsigned char *)tb_arena_try_calloc(arena, 0, 3, 1),
     };
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(objects); index++)
@@ -514,7 +520,8 @@ TB_TEST(core_arena, calloc_returns_zero_filled_arrays_from_memory_that_was_used_
             /* Leave every byte of the chunk non-zero, then hand it out again. */
             memset(tb_arena_alloc(arena, dirty_size, 1), 0xFF, dirty_size);
             tb_arena_reset(arena);
-            array = tb_arena_calloc(arena, counts[count_index], sizes[size_index], 8);
+            array =
+                (unsigned char *)tb_arena_calloc(arena, counts[count_index], sizes[size_index], 8);
             TB_TEST_EXPECT(is_aligned(array, 8));
             TB_TEST_EXPECT_UINT(count_bytes_other_than(array, total, 0), ==, 0);
             tb_arena_reset(arena);
@@ -533,7 +540,7 @@ typedef struct particle
 /* A type that needs more alignment than any scalar, as SIMD data does. */
 typedef struct wide_vector
 {
-    _Alignas(64) float lanes[16];
+    TB_ALIGN_AS(64) float lanes[16];
 } wide_vector;
 
 TB_TEST(core_arena, typed_forms_return_zeroed_objects_aligned_for_their_type)
@@ -544,15 +551,15 @@ TB_TEST(core_arena, typed_forms_return_zeroed_objects_aligned_for_their_type)
     };
     tb_arena *const arena = tb_arena_create(SMALL_CHUNK_SIZE);
     /* An odd position first, so that alignment is the arena's doing. */
-    unsigned char *const odd = tb_arena_alloc(arena, 1, 1);
+    unsigned char *const odd = (unsigned char *)tb_arena_alloc(arena, 1, 1);
     particle *const one = TB_ARENA_NEW(arena, particle);
     particle *const many = TB_ARENA_NEW_ARRAY(arena, particle, PARTICLE_COUNT);
     wide_vector *const vector = TB_ARENA_NEW(arena, wide_vector);
     wide_vector *const vectors = TB_ARENA_NEW_ARRAY(arena, wide_vector, 3);
 
     *odd = 1;
-    TB_TEST_EXPECT(is_aligned(one, _Alignof(particle)));
-    TB_TEST_EXPECT(is_aligned(many, _Alignof(particle)));
+    TB_TEST_EXPECT(is_aligned(one, TB_ALIGN_OF(particle)));
+    TB_TEST_EXPECT(is_aligned(many, TB_ALIGN_OF(particle)));
     TB_TEST_EXPECT(is_aligned(vector, 64));
     TB_TEST_EXPECT(is_aligned(vectors, 64));
     TB_TEST_EXPECT_UINT(count_bytes_other_than(one, sizeof(*one), 0), ==, 0);
@@ -591,8 +598,8 @@ static void run_workload(tb_arena *arena, unsigned char *objects[WORKLOAD_OBJECT
     {
         const size_t size = workload_object_size(index);
 
-        objects[index] =
-            tb_arena_alloc(arena, size, alignments[index % TB_TEST_COUNT_OF(alignments)]);
+        objects[index] = (unsigned char *)tb_arena_alloc(
+            arena, size, alignments[index % TB_TEST_COUNT_OF(alignments)]);
         fill_pattern(objects[index], size, index);
     }
 }
@@ -630,7 +637,7 @@ TB_TEST(core_arena, reset_returns_an_arena_to_its_first_byte)
 {
     tb_arena *const arena = tb_arena_create(SMALL_CHUNK_SIZE);
     const size_t room = tb_arena_remaining(arena);
-    unsigned char *const first = tb_arena_alloc(arena, 16, 1);
+    unsigned char *const first = (unsigned char *)tb_arena_alloc(arena, 16, 1);
     unsigned char *objects[WORKLOAD_OBJECT_COUNT] = {0};
 
     run_workload(arena, objects);
@@ -666,9 +673,9 @@ TB_TEST(core_arena, chunks_kept_by_a_reset_are_reused_in_any_order)
     /* After a reset the large object comes first. It skips the ordinary chunk
      * to reuse its own, and the ordinary chunk then serves what follows. */
     tb_arena_reset(arena);
-    large = tb_arena_alloc(arena, LARGE_SIZE, 1);
+    large = (unsigned char *)tb_arena_alloc(arena, LARGE_SIZE, 1);
     fill_pattern(large, LARGE_SIZE, 1);
-    medium = tb_arena_alloc(arena, MEDIUM_SIZE, 1);
+    medium = (unsigned char *)tb_arena_alloc(arena, MEDIUM_SIZE, 1);
     fill_pattern(medium, MEDIUM_SIZE, 2);
     TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, blocks);
     TB_TEST_EXPECT_UINT(find_pattern_mismatch(large, LARGE_SIZE, 1), ==, LARGE_SIZE);
@@ -697,8 +704,8 @@ TB_TEST(core_arena, rewind_releases_only_what_was_allocated_after_the_mark)
 {
     tb_arena *const arena = tb_arena_create(SMALL_CHUNK_SIZE);
     const size_t room = tb_arena_remaining(arena);
-    tb_arena_mark marks[NESTING_DEPTH] = {0};
-    unsigned char *objects[NESTING_DEPTH][OBJECTS_PER_LEVEL] = {0};
+    tb_arena_mark marks[NESTING_DEPTH] = TB_ZERO;
+    unsigned char *objects[NESTING_DEPTH][OBJECTS_PER_LEVEL] = TB_ZERO;
     size_t blocks = {0};
 
     for (size_t level = 0; level < NESTING_DEPTH; level++)
@@ -708,7 +715,7 @@ TB_TEST(core_arena, rewind_releases_only_what_was_allocated_after_the_mark)
         {
             const size_t size = nested_object_size(level, index);
 
-            objects[level][index] = tb_arena_alloc(arena, size, 8);
+            objects[level][index] = (unsigned char *)tb_arena_alloc(arena, size, 8);
             fill_pattern(objects[level][index], size, level * 100 + index);
         }
     }
@@ -750,7 +757,7 @@ TB_TEST(core_arena, rewind_releases_only_what_was_allocated_after_the_mark)
 TB_TEST(core_arena, rewinding_to_the_current_position_changes_nothing)
 {
     tb_arena *const arena = tb_arena_create(SMALL_CHUNK_SIZE);
-    unsigned char *const object = tb_arena_alloc(arena, 100, 1);
+    unsigned char *const object = (unsigned char *)tb_arena_alloc(arena, 100, 1);
     size_t room = {0};
 
     fill_pattern(object, 100, 5);
@@ -885,11 +892,13 @@ static void model_allocate(void)
     model.next_seed++;
     if (wants_zeroes)
     {
-        object->memory = tb_arena_try_calloc(model.arena, object->size, 1, object->alignment);
+        object->memory =
+            (unsigned char *)tb_arena_try_calloc(model.arena, object->size, 1, object->alignment);
     }
     else
     {
-        object->memory = tb_arena_try_alloc(model.arena, object->size, object->alignment);
+        object->memory =
+            (unsigned char *)tb_arena_try_alloc(model.arena, object->size, object->alignment);
     }
     if (object->memory == NULL)
     {
@@ -1046,7 +1055,7 @@ TB_TEST(core_arena, a_fixed_arena_serves_objects_from_its_buffer_and_never_alloc
         TB_TEST_REQUIRE(is_inside(arena, 1, start, size));
         /* The arena keeps pointers in its own structure, which the buffer's
          * address says nothing about. */
-        TB_TEST_EXPECT(is_aligned(arena, _Alignof(void *)));
+        TB_TEST_EXPECT(is_aligned(arena, TB_ALIGN_OF(void *)));
         capacity = tb_arena_capacity(arena);
         TB_TEST_EXPECT_UINT(capacity, <, size);
         TB_TEST_EXPECT_UINT(size - capacity, <, TB_ARENA_MINIMUM_SIZE);
@@ -1054,7 +1063,8 @@ TB_TEST(core_arena, a_fixed_arena_serves_objects_from_its_buffer_and_never_alloc
 
         while (object_count < FIXED_OBJECT_LIMIT)
         {
-            unsigned char *const object = tb_arena_try_alloc(arena, FIXED_OBJECT_SIZE, 8);
+            unsigned char *const object =
+                (unsigned char *)tb_arena_try_alloc(arena, FIXED_OBJECT_SIZE, 8);
 
             if (object == NULL)
             {
@@ -1075,7 +1085,7 @@ TB_TEST(core_arena, a_fixed_arena_serves_objects_from_its_buffer_and_never_alloc
         if (tb_arena_remaining(arena) > 0)
         {
             const size_t left = tb_arena_remaining(arena);
-            unsigned char *const last = tb_arena_try_alloc(arena, left, 1);
+            unsigned char *const last = (unsigned char *)tb_arena_try_alloc(arena, left, 1);
 
             TB_TEST_REQUIRE_POINTER(last, !=, NULL);
             TB_TEST_EXPECT(is_inside(last, left, start, size));
@@ -1119,7 +1129,7 @@ TB_TEST(core_arena, a_fixed_arena_of_the_minimum_size_has_room_for_objects)
         TB_TEST_CONTEXT("buffer offset %zu", offset);
         /* At least half of the smallest buffer is left for objects. */
         TB_TEST_EXPECT_UINT(capacity, >=, TB_ARENA_MINIMUM_SIZE / 2);
-        object = tb_arena_alloc(arena, capacity, 1);
+        object = (unsigned char *)tb_arena_alloc(arena, capacity, 1);
         TB_TEST_EXPECT(is_inside(object, capacity, buffer + offset, TB_ARENA_MINIMUM_SIZE));
         fill_pattern(object, capacity, offset);
         TB_TEST_EXPECT_UINT(find_pattern_mismatch(object, capacity, offset), ==, capacity);
@@ -1278,7 +1288,7 @@ TB_TEST(core_arena, an_application_allocator_supplies_all_of_an_arenas_memory)
     arena = tb_arena_create(SMALL_CHUNK_SIZE);
     is_arena_in_pool = is_inside(arena, 1, pool_memory, sizeof(pool_memory));
     run_workload(arena, objects);
-    objects[0] = tb_arena_alloc(arena, 24, 4096);
+    objects[0] = (unsigned char *)tb_arena_alloc(arena, 24, 4096);
     for (size_t index = 0; index < WORKLOAD_OBJECT_COUNT; index++)
     {
         if (!is_inside(objects[index], 1, pool_memory, sizeof(pool_memory)))
@@ -1349,11 +1359,11 @@ static bool allocate_until_refused(tb_arena *arena)
 
         if (index % 2 == 0)
         {
-            objects[index] = tb_arena_try_alloc(arena, size, 16);
+            objects[index] = (unsigned char *)tb_arena_try_alloc(arena, size, 16);
         }
         else
         {
-            objects[index] = tb_arena_try_calloc(arena, size, 1, 16);
+            objects[index] = (unsigned char *)tb_arena_try_calloc(arena, size, 1, 16);
         }
         if (objects[index] != NULL)
         {
@@ -1418,22 +1428,22 @@ TB_TEST(core_arena, exhaustion_at_any_step_is_reported_and_leaves_the_arena_usab
 
 static void allocate_64_bytes(void *context)
 {
-    (void)tb_arena_alloc(context, 64, 8);
+    (void)tb_arena_alloc((tb_arena *)context, 64, 8);
 }
 
 static void allocate_four_zeroed_elements(void *context)
 {
-    (void)tb_arena_calloc(context, 4, 16, 8);
+    (void)tb_arena_calloc((tb_arena *)context, 4, 16, 8);
 }
 
 static void allocate_an_overflowing_array(void *context)
 {
-    (void)tb_arena_calloc(context, SIZE_MAX, 2, 1);
+    (void)tb_arena_calloc((tb_arena *)context, SIZE_MAX, 2, 1);
 }
 
 static void allocate_more_than_a_chunk(void *context)
 {
-    (void)tb_arena_alloc(context, 5000, 32);
+    (void)tb_arena_alloc((tb_arena *)context, 5000, 32);
 }
 
 static void create_an_arena(void *context)
@@ -1515,29 +1525,29 @@ TB_TEST(core_arena, objects_are_handed_out_holding_the_fill_byte_in_checked_buil
 
         TB_TEST_CONTEXT("arena %zu", index);
         /* New memory. */
-        object = tb_arena_alloc(arena, 200, 1);
+        object = (unsigned char *)tb_arena_alloc(arena, 200, 1);
         TB_TEST_EXPECT_UINT(count_bytes_other_than(object, 200, TB_ARENA_FILL_BYTE), ==, 0);
         memset(object, 0, 200);
 
         /* Memory released by a rewind. */
         mark = tb_arena_get_mark(arena);
-        object = tb_arena_alloc(arena, 300, 8);
+        object = (unsigned char *)tb_arena_alloc(arena, 300, 8);
         TB_TEST_EXPECT_UINT(count_bytes_other_than(object, 300, TB_ARENA_FILL_BYTE), ==, 0);
         memset(object, 0, 300);
         tb_arena_rewind(arena, mark);
-        object = tb_arena_alloc(arena, 300, 8);
+        object = (unsigned char *)tb_arena_alloc(arena, 300, 8);
         TB_TEST_EXPECT_UINT(count_bytes_other_than(object, 300, TB_ARENA_FILL_BYTE), ==, 0);
         memset(object, 0, 300);
 
         /* Memory released by a reset. */
         tb_arena_reset(arena);
-        object = tb_arena_alloc(arena, 500, 1);
+        object = (unsigned char *)tb_arena_alloc(arena, 500, 1);
         TB_TEST_EXPECT_UINT(count_bytes_other_than(object, 500, TB_ARENA_FILL_BYTE), ==, 0);
     }
     /* A chunk added later, and one kept across a reset. */
     for (size_t round = 0; round < 2; round++)
     {
-        unsigned char *const large = tb_arena_alloc(arenas[0], 5000, 1);
+        unsigned char *const large = (unsigned char *)tb_arena_alloc(arenas[0], 5000, 1);
 
         TB_TEST_CONTEXT("round %zu", round);
         TB_TEST_EXPECT_UINT(count_bytes_other_than(large, 5000, TB_ARENA_FILL_BYTE), ==, 0);
@@ -1573,7 +1583,7 @@ TB_TEST(core_arena, every_chunk_is_refilled_when_a_release_spans_several)
     {
         for (size_t index = 0; index < OBJECT_COUNT; index++)
         {
-            unsigned char *const object = tb_arena_alloc(arena, OBJECT_SIZE, 1);
+            unsigned char *const object = (unsigned char *)tb_arena_alloc(arena, OBJECT_SIZE, 1);
 
             TB_TEST_CONTEXT("round %zu, object %zu", round, index);
             TB_TEST_EXPECT_UINT(count_bytes_other_than(object, OBJECT_SIZE, TB_ARENA_FILL_BYTE), ==,
@@ -1611,9 +1621,9 @@ TB_TEST(core_arena, a_released_object_reads_as_the_fill_byte_in_checked_builds)
     /* The arena still owns the memory, so reading it is defined; the point is
      * that a stale pointer sees a recognizable value, not plausible data. */
     arena = tb_arena_create(SMALL_CHUNK_SIZE);
-    stale_after_reset = memset(tb_arena_alloc(arena, 100, 1), 0x42, 100);
+    stale_after_reset = (const unsigned char *)memset(tb_arena_alloc(arena, 100, 1), 0x42, 100);
     mark = tb_arena_get_mark(arena);
-    stale_after_rewind = memset(tb_arena_alloc(arena, 100, 1), 0x42, 100);
+    stale_after_rewind = (const unsigned char *)memset(tb_arena_alloc(arena, 100, 1), 0x42, 100);
     tb_arena_rewind(arena, mark);
     TB_TEST_EXPECT_UINT(count_bytes_other_than(stale_after_rewind, 100, TB_ARENA_FILL_BYTE), ==, 0);
     TB_TEST_EXPECT_UINT(count_bytes_other_than(stale_after_reset, 100, 0x42), ==, 0);
@@ -1706,21 +1716,21 @@ typedef struct alignment_request
 
 static void alloc_with_alignment(void *context)
 {
-    const alignment_request *const request = context;
+    const alignment_request *const request = (const alignment_request *)context;
 
     (void)tb_arena_alloc(request->arena, 64, request->alignment);
 }
 
 static void calloc_with_alignment(void *context)
 {
-    const alignment_request *const request = context;
+    const alignment_request *const request = (const alignment_request *)context;
 
     (void)tb_arena_calloc(request->arena, 4, 16, request->alignment);
 }
 
 static void calloc_an_overflowing_array_with_alignment(void *context)
 {
-    const alignment_request *const request = context;
+    const alignment_request *const request = (const alignment_request *)context;
 
     (void)tb_arena_try_calloc(request->arena, SIZE_MAX, 2, request->alignment);
 }
@@ -1781,7 +1791,7 @@ typedef struct rewind_request
 
 static void rewind_to_mark(void *context)
 {
-    const rewind_request *const request = context;
+    const rewind_request *const request = (const rewind_request *)context;
 
     tb_arena_rewind(request->arena, request->mark);
 }

@@ -74,7 +74,7 @@ static void write_source(written *out, const char *source, const char *entry, tb
     TB_TEST_REQUIRE_POINTER(tb_shader_reflect(&extracted, out->arena, &out->reflection), ==, NULL);
     /* The extracted form lives in the arena; the request borrows it. */
     tb_shader_form *const kept =
-        tb_arena_alloc(out->arena, sizeof(*kept), _Alignof(tb_shader_form));
+        (tb_shader_form *)tb_arena_alloc(out->arena, sizeof(*kept), TB_ALIGN_OF(tb_shader_form));
     *kept = extracted;
     tb_shader_hlsl_request write = {0};
     write.form = kept;
@@ -423,7 +423,7 @@ TB_TEST(shader_hlsl, the_d3d11_shader_holds_its_slots_then_its_dxbc)
     written out = {0};
     write_source(&out, heap_source, "main", TB_SHADER_STAGE_PIXEL);
     TB_TEST_REQUIRE(out.ok);
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = MAIN_PATH;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
@@ -435,7 +435,7 @@ TB_TEST(shader_hlsl, the_d3d11_shader_holds_its_slots_then_its_dxbc)
     TB_TEST_REQUIRE(tb_shader_write_dxbc(&out.hlsl, &request, out.unit.files, out.unit.file_count,
                                          &compiler, out.arena, diagnostics, &dxbc));
     TB_TEST_EXPECT_UINT(dxbc.error_count, ==, 0);
-    tb_shader_dxbc_shader read = {0};
+    tb_shader_dxbc_shader read = TB_ZERO;
     TB_TEST_REQUIRE(tb_shader_dxbc_read(dxbc.code, dxbc.code_size, &read));
     TB_TEST_EXPECT_UINT(read.slot_count, ==, out.hlsl.slot_count);
     TB_TEST_EXPECT_BYTES(read.slots, out.hlsl.slots, sizeof(tb_shader_dxbc_slot) * read.slot_count);
@@ -444,7 +444,7 @@ TB_TEST(shader_hlsl, the_d3d11_shader_holds_its_slots_then_its_dxbc)
     TB_TEST_EXPECT_BYTES(read.code, fake_code, sizeof(fake_code));
 
     /* Anything short, damaged, or of another version is no shader. */
-    unsigned char *const copy = tb_arena_alloc(out.arena, dxbc.code_size, 4);
+    unsigned char *const copy = (unsigned char *)tb_arena_alloc(out.arena, dxbc.code_size, 4);
     memcpy(copy, dxbc.code, dxbc.code_size);
     TB_TEST_EXPECT(!tb_shader_dxbc_read(copy, dxbc.code_size - 1, &read));
     TB_TEST_EXPECT(!tb_shader_dxbc_read(copy, 16, &read));

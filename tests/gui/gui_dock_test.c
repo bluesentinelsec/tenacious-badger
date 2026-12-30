@@ -28,7 +28,7 @@ typedef struct dock_case
 
 static void count_command(const tb_gui_event *event, void *user)
 {
-    dock_case *const made = user;
+    dock_case *const made = (dock_case *)user;
 
     (void)event;
     made->commands++;
@@ -37,13 +37,13 @@ static void count_command(const tb_gui_event *event, void *user)
 /* A dock over the whole GUI, 800 by 600 units. */
 static void open_dock(dock_case *made)
 {
-    *made = (dock_case){0};
+    *made = TB_LITERAL(dock_case) TB_ZERO;
     gui_fixture_open(&made->fixture, 1.0f);
     const tb_widget root = tb_gui_root(made->fixture.gui);
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    made->dock = tb_dock(root, &(tb_dock_desc){.command = count_command, .user = made});
-    TB_TEST_REQUIRE(tb_grid(made->dock, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    made->dock = tb_dock(root, TB_TEMPORARY(tb_dock_desc, .command = count_command, .user = made));
+    TB_TEST_REQUIRE(tb_grid(made->dock, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
     gui_update(&made->fixture);
 }
 
@@ -57,10 +57,9 @@ static tb_widget add_panel(dock_case *made, const char *id, const char *beside, 
 {
     const tb_widget panel = gui_box(made->dock, 20.0f, 20.0f);
 
-    TB_TEST_REQUIRE(tb_dock_add(
-        made->dock, panel,
-        &(tb_dock_panel_desc){
-            .id = id, .closable = true, .beside = beside, .side = side, .share = share}));
+    TB_TEST_REQUIRE(tb_dock_add(made->dock, panel,
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = id, .closable = true,
+                                             .beside = beside, .side = side, .share = share)));
     gui_update(&made->fixture);
     return panel;
 }
@@ -121,7 +120,7 @@ static void expect_near(float actual, float expected)
  * small as it is asked to be. */
 TB_TEST(gui_dock, the_first_panel_fills_the_dock_under_its_tab)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     TB_TEST_EXPECT_UINT(tb_dock_panel_count(made.dock), ==, 0);
@@ -152,7 +151,7 @@ TB_TEST(gui_dock, the_first_panel_fills_the_dock_under_its_tab)
 /* Panels put on sides split the dock, or a panel's group, by their shares. */
 TB_TEST(gui_dock, panels_put_on_sides_split_the_room_by_their_shares)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -187,7 +186,7 @@ TB_TEST(gui_dock, panels_put_on_sides_split_the_room_by_their_shares)
 /* A panel put among another's tabs shares its group, and is the one shown. */
 TB_TEST(gui_dock, a_panel_put_among_tabs_is_shown_and_hides_the_others)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -226,7 +225,7 @@ TB_TEST(gui_dock, a_panel_put_among_tabs_is_shown_and_hides_the_others)
 /* What cannot be placed is refused, and nothing changes. */
 TB_TEST(gui_dock, what_cannot_be_placed_is_refused)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
     tb_dock_panel_info info = {0};
 
     open_dock(&made);
@@ -236,18 +235,19 @@ TB_TEST(gui_dock, what_cannot_be_placed_is_refused)
     const tb_widget child = gui_box(made.dock, 5.0f, 5.0f);
 
     /* Not its child; no id; an id taken; a panel already. */
-    TB_TEST_EXPECT(!tb_dock_add(made.dock, stray, &(tb_dock_panel_desc){.id = "stray"}));
-    TB_TEST_EXPECT(!tb_dock_add(made.dock, child, &(tb_dock_panel_desc){.id = ""}));
-    TB_TEST_EXPECT(!tb_dock_add(made.dock, child, &(tb_dock_panel_desc){.id = "two\nlines"}));
-    TB_TEST_EXPECT(!tb_dock_add(made.dock, child, &(tb_dock_panel_desc){.id = "scene"}));
+    TB_TEST_EXPECT(!tb_dock_add(made.dock, stray, TB_TEMPORARY(tb_dock_panel_desc, .id = "stray")));
+    TB_TEST_EXPECT(!tb_dock_add(made.dock, child, TB_TEMPORARY(tb_dock_panel_desc, .id = "")));
+    TB_TEST_EXPECT(
+        !tb_dock_add(made.dock, child, TB_TEMPORARY(tb_dock_panel_desc, .id = "two\nlines")));
+    TB_TEST_EXPECT(!tb_dock_add(made.dock, child, TB_TEMPORARY(tb_dock_panel_desc, .id = "scene")));
     TB_TEST_EXPECT(!tb_dock_add(made.dock, info_of(&made, "scene").widget,
-                                &(tb_dock_panel_desc){.id = "again"}));
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = "again")));
     /* Beside a panel there is not, and a share that is no number: it is
      * left no panel. */
-    TB_TEST_EXPECT(
-        !tb_dock_add(made.dock, child, &(tb_dock_panel_desc){.id = "new", .beside = "nothing"}));
-    TB_TEST_EXPECT(
-        !tb_dock_add(made.dock, child, &(tb_dock_panel_desc){.id = "new", .share = NAN}));
+    TB_TEST_EXPECT(!tb_dock_add(
+        made.dock, child, TB_TEMPORARY(tb_dock_panel_desc, .id = "new", .beside = "nothing")));
+    TB_TEST_EXPECT(!tb_dock_add(made.dock, child,
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = "new", .share = NAN)));
     TB_TEST_EXPECT(!tb_dock_panel_find(made.dock, "new", &info));
     TB_TEST_EXPECT_UINT(tb_dock_panel_count(made.dock), ==, 4);
 
@@ -255,13 +255,14 @@ TB_TEST(gui_dock, what_cannot_be_placed_is_refused)
     TB_TEST_EXPECT(!tb_dock_place(made.dock, "scene", "scene", TB_DOCK_LEFT, 0.0f));
     TB_TEST_EXPECT(!tb_dock_place(made.dock, "scene", "console", (tb_dock_side)99, 0.0f));
     TB_TEST_EXPECT(!tb_dock_place(made.dock, "scene", "console", TB_DOCK_LEFT, -1.0f));
-    TB_TEST_EXPECT(!tb_dock_float(made.dock, "scene", (tb_canvas_rect){NAN, 0.0f, 1.0f, 1.0f}));
-    TB_TEST_EXPECT(!tb_dock_float(made.dock, "nothing", (tb_canvas_rect){0}));
+    TB_TEST_EXPECT(
+        !tb_dock_float(made.dock, "scene", TB_LITERAL(tb_canvas_rect){NAN, 0.0f, 1.0f, 1.0f}));
+    TB_TEST_EXPECT(!tb_dock_float(made.dock, "nothing", TB_LITERAL(tb_canvas_rect){0}));
     /* Beside a closed panel, and on a side of a floating group. */
     TB_TEST_EXPECT(tb_dock_close(made.dock, "console"));
     TB_TEST_EXPECT(!tb_dock_place(made.dock, "scene", "console", TB_DOCK_LEFT, 0.0f));
     TB_TEST_EXPECT(!tb_dock_select(made.dock, "console"));
-    TB_TEST_EXPECT(tb_dock_float(made.dock, "inspector", (tb_canvas_rect){0}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "inspector", TB_LITERAL(tb_canvas_rect){0}));
     TB_TEST_EXPECT(!tb_dock_place(made.dock, "scene", "inspector", TB_DOCK_LEFT, 0.0f));
     TB_TEST_EXPECT(revision < tb_dock_revision(made.dock));
 
@@ -272,9 +273,9 @@ TB_TEST(gui_dock, what_cannot_be_placed_is_refused)
     TB_TEST_EXPECT(!tb_dock_set_title(made.dock, "nothing", "x"));
     TB_TEST_EXPECT(!tb_dock_panel_at(made.dock, 99, &info));
     /* Another kind of widget is no dock. */
-    TB_TEST_EXPECT(!tb_dock_add(child, child, &(tb_dock_panel_desc){.id = "x"}));
+    TB_TEST_EXPECT(!tb_dock_add(child, child, TB_TEMPORARY(tb_dock_panel_desc, .id = "x")));
     TB_TEST_EXPECT(!tb_dock_place(child, "scene", NULL, TB_DOCK_LEFT, 0.0f));
-    TB_TEST_EXPECT(!tb_dock_float(child, "scene", (tb_canvas_rect){0}));
+    TB_TEST_EXPECT(!tb_dock_float(child, "scene", TB_LITERAL(tb_canvas_rect){0}));
     TB_TEST_EXPECT(!tb_dock_close(child, "scene"));
     TB_TEST_EXPECT(!tb_dock_show(child, "scene"));
     TB_TEST_EXPECT(!tb_dock_select(child, "scene"));
@@ -290,12 +291,12 @@ TB_TEST(gui_dock, what_cannot_be_placed_is_refused)
  * large enough to use. */
 TB_TEST(gui_dock, a_panel_floats_inside_the_dock)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "console", (tb_canvas_rect){100.0f, 80.0f, 300.0f, 200.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "console",
+                                 TB_LITERAL(tb_canvas_rect){100.0f, 80.0f, 300.0f, 200.0f}));
     tb_dock_panel_info console = info_of(&made, "console");
     TB_TEST_EXPECT_UINT(console.state, ==, TB_DOCK_PANEL_FLOATING);
     expect_near(console.rect.x, 100.0f);
@@ -312,18 +313,19 @@ TB_TEST(gui_dock, a_panel_floats_inside_the_dock)
 
     /* Past the dock's edge, it is moved in; larger than the dock, it is
      * the dock's size; smaller than it can be used, it is made so. */
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "console", (tb_canvas_rect){700.0f, 550.0f, 300.0f, 200.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "console",
+                                 TB_LITERAL(tb_canvas_rect){700.0f, 550.0f, 300.0f, 200.0f}));
     console = info_of(&made, "console");
     expect_near(console.rect.x + console.rect.width, GUI_WIDTH);
     expect_near(console.rect.y + console.rect.height, GUI_HEIGHT);
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "console", (tb_canvas_rect){-50.0f, -50.0f, 5000.0f, 5000.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "console",
+                                 TB_LITERAL(tb_canvas_rect){-50.0f, -50.0f, 5000.0f, 5000.0f}));
     console = info_of(&made, "console");
     expect_near(console.rect.x, 0.0f);
     expect_near(console.rect.width, GUI_WIDTH);
     expect_near(console.rect.height, GUI_HEIGHT);
-    TB_TEST_EXPECT(tb_dock_float(made.dock, "console", (tb_canvas_rect){10.0f, 10.0f, 1.0f, 1.0f}));
+    TB_TEST_EXPECT(
+        tb_dock_float(made.dock, "console", TB_LITERAL(tb_canvas_rect){10.0f, 10.0f, 1.0f, 1.0f}));
     console = info_of(&made, "console");
     TB_TEST_EXPECT(console.rect.width >= 80.0f);
     TB_TEST_EXPECT(console.rect.height > 40.0f);
@@ -341,7 +343,7 @@ TB_TEST(gui_dock, a_panel_floats_inside_the_dock)
  * that is still there; floating as it was; or else in the largest group. */
 TB_TEST(gui_dock, a_panel_closed_is_shown_again_where_it_was)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -373,8 +375,8 @@ TB_TEST(gui_dock, a_panel_closed_is_shown_again_where_it_was)
     TB_TEST_EXPECT_UINT(info_of(&made, "outliner").group, ==, info_of(&made, "scene").group);
 
     /* A floating panel floats again, where it was. */
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "inspector", (tb_canvas_rect){120.0f, 90.0f, 280.0f, 220.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "inspector",
+                                 TB_LITERAL(tb_canvas_rect){120.0f, 90.0f, 280.0f, 220.0f}));
     TB_TEST_EXPECT(tb_dock_close(made.dock, "inspector"));
     TB_TEST_EXPECT(tb_dock_show(made.dock, "inspector"));
     const tb_dock_panel_info inspector = info_of(&made, "inspector");
@@ -388,7 +390,7 @@ TB_TEST(gui_dock, a_panel_closed_is_shown_again_where_it_was)
  * the widgets of a dock destroyed go with it. */
 TB_TEST(gui_dock, panels_removed_and_destroyed_are_forgotten)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
     tb_dock_panel_info info = {0};
 
     open_dock(&made);
@@ -403,7 +405,8 @@ TB_TEST(gui_dock, panels_removed_and_destroyed_are_forgotten)
     TB_TEST_EXPECT(!tb_dock_panel_find(made.dock, "console", &info));
     expect_near(info_of(&made, "scene").rect.height, GUI_HEIGHT);
     /* Its id is free, and it may be a panel again. */
-    TB_TEST_EXPECT(tb_dock_add(made.dock, console, &(tb_dock_panel_desc){.id = "console"}));
+    TB_TEST_EXPECT(
+        tb_dock_add(made.dock, console, TB_TEMPORARY(tb_dock_panel_desc, .id = "console")));
     TB_TEST_EXPECT(tb_widget_visible(console));
 
     tb_widget_destroy(outliner);
@@ -438,20 +441,20 @@ TB_TEST(gui_dock, panels_removed_and_destroyed_are_forgotten)
  * its close mark closes it. */
 TB_TEST(gui_dock, a_tab_is_chosen_and_closed_by_the_mouse)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     (void)add_panel(&made, "scene", NULL, TB_DOCK_TAB, 0.0f);
     (void)add_panel(&made, "game", "scene", TB_DOCK_TAB, 0.0f);
     TB_TEST_EXPECT(info_of(&made, "game").selected);
 
-    gui_click(&made.fixture, (tb_vec2){info_of(&made, "scene").tab_rect.x + 6.0f,
-                                       gui_middle(info_of(&made, "scene").tab_rect).y});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){info_of(&made, "scene").tab_rect.x + 6.0f,
+                                                 gui_middle(info_of(&made, "scene").tab_rect).y});
     TB_TEST_EXPECT(info_of(&made, "scene").selected);
     TB_TEST_EXPECT_INT(made.commands, ==, 1);
     /* The tab shown, pressed again, changes nothing. */
-    gui_click(&made.fixture, (tb_vec2){info_of(&made, "scene").tab_rect.x + 6.0f,
-                                       gui_middle(info_of(&made, "scene").tab_rect).y});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){info_of(&made, "scene").tab_rect.x + 6.0f,
+                                                 gui_middle(info_of(&made, "scene").tab_rect).y});
     TB_TEST_EXPECT_INT(made.commands, ==, 1);
 
     /* A press on the mark let go elsewhere closes nothing. */
@@ -477,13 +480,13 @@ TB_TEST(gui_dock, a_tab_is_chosen_and_closed_by_the_mouse)
  * the focus goes to the tabs, where the arrows go on. */
 TB_TEST(gui_dock, the_keys_go_around_a_groups_tabs)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
-    const tb_widget scene = tb_frame(made.dock, &(tb_frame_desc){0});
+    const tb_widget scene = tb_frame(made.dock, TB_TEMPORARY_ZERO(tb_frame_desc));
     const tb_widget field = gui_box_of(scene, gui_focus_box_class(), 30.0f, 20.0f);
     TB_TEST_REQUIRE(tb_grid(field, NULL));
-    TB_TEST_REQUIRE(tb_dock_add(made.dock, scene, &(tb_dock_panel_desc){.id = "scene"}));
+    TB_TEST_REQUIRE(tb_dock_add(made.dock, scene, TB_TEMPORARY(tb_dock_panel_desc, .id = "scene")));
     (void)add_panel(&made, "game", "scene", TB_DOCK_TAB, 0.0f);
     (void)add_panel(&made, "notes", "scene", TB_DOCK_TAB, 0.0f);
     TB_TEST_EXPECT(tb_dock_select(made.dock, "scene"));
@@ -523,7 +526,7 @@ TB_TEST(gui_dock, the_keys_go_around_a_groups_tabs)
 /* A tab dragged onto another group's middle mark joins its tabs. */
 TB_TEST(gui_dock, a_tab_dropped_on_a_groups_middle_joins_its_tabs)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -550,7 +553,7 @@ TB_TEST(gui_dock, a_tab_dropped_beside_a_groups_middle_splits_it)
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(sides); index++)
     {
-        dock_case made = {0};
+        dock_case made = TB_ZERO;
 
         TB_TEST_CONTEXT("side %zu", index);
         open_dock(&made);
@@ -594,12 +597,12 @@ TB_TEST(gui_dock, a_tab_dropped_beside_a_groups_middle_splits_it)
 /* A tab dropped on a mark at the dock's edge takes that whole side. */
 TB_TEST(gui_dock, a_tab_dropped_on_the_docks_edge_takes_that_side)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
     drag_to(&made, gui_middle(info_of(&made, "console").tab_rect),
-            (tb_vec2){GUI_WIDTH * 0.5f, GUI_HEIGHT - EDGE_MARK});
+            TB_LITERAL(tb_vec2){GUI_WIDTH * 0.5f, GUI_HEIGHT - EDGE_MARK});
     tb_canvas_rect console = info_of(&made, "console").rect;
     expect_near(console.x, 0.0f);
     expect_near(console.width, GUI_WIDTH);
@@ -607,18 +610,18 @@ TB_TEST(gui_dock, a_tab_dropped_on_the_docks_edge_takes_that_side)
     TB_TEST_EXPECT_FLOAT_NEAR(console.height, GUI_HEIGHT * 0.25f, 6.0);
 
     drag_to(&made, gui_middle(info_of(&made, "console").tab_rect),
-            (tb_vec2){EDGE_MARK, GUI_HEIGHT * 0.5f});
+            TB_LITERAL(tb_vec2){EDGE_MARK, GUI_HEIGHT * 0.5f});
     console = info_of(&made, "console").rect;
     expect_near(console.x, 0.0f);
     expect_near(console.height, GUI_HEIGHT);
     TB_TEST_EXPECT_FLOAT_NEAR(console.width, GUI_WIDTH * 0.25f, 6.0);
     drag_to(&made, gui_middle(info_of(&made, "console").tab_rect),
-            (tb_vec2){GUI_WIDTH - EDGE_MARK, GUI_HEIGHT * 0.5f});
+            TB_LITERAL(tb_vec2){GUI_WIDTH - EDGE_MARK, GUI_HEIGHT * 0.5f});
     console = info_of(&made, "console").rect;
     expect_near(console.x + console.width, GUI_WIDTH);
     expect_near(console.height, GUI_HEIGHT);
     drag_to(&made, gui_middle(info_of(&made, "console").tab_rect),
-            (tb_vec2){GUI_WIDTH * 0.5f, EDGE_MARK});
+            TB_LITERAL(tb_vec2){GUI_WIDTH * 0.5f, EDGE_MARK});
     console = info_of(&made, "console").rect;
     expect_near(console.y, 0.0f);
     expect_near(console.width, GUI_WIDTH);
@@ -631,7 +634,7 @@ TB_TEST(gui_dock, a_tab_dropped_on_the_docks_edge_takes_that_side)
  * dropped on. */
 TB_TEST(gui_dock, a_tab_dropped_among_tabs_goes_where_it_is_dropped)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     (void)add_panel(&made, "one", NULL, TB_DOCK_TAB, 0.0f);
@@ -642,7 +645,7 @@ TB_TEST(gui_dock, a_tab_dropped_among_tabs_goes_where_it_is_dropped)
     /* The first, to the end of its own tabs. */
     tb_canvas_rect last = info_of(&made, "three").tab_rect;
     drag_to(&made, gui_middle(info_of(&made, "one").tab_rect),
-            (tb_vec2){last.x + last.width - 2.0f, gui_middle(last).y});
+            TB_LITERAL(tb_vec2){last.x + last.width - 2.0f, gui_middle(last).y});
     TB_TEST_EXPECT_UINT(info_of(&made, "two").tab, ==, 0);
     TB_TEST_EXPECT_UINT(info_of(&made, "three").tab, ==, 1);
     TB_TEST_EXPECT_UINT(info_of(&made, "one").tab, ==, 2);
@@ -650,20 +653,20 @@ TB_TEST(gui_dock, a_tab_dropped_among_tabs_goes_where_it_is_dropped)
     /* The last, to the front. */
     const tb_canvas_rect first = info_of(&made, "two").tab_rect;
     drag_to(&made, gui_middle(info_of(&made, "one").tab_rect),
-            (tb_vec2){first.x + 2.0f, gui_middle(first).y});
+            TB_LITERAL(tb_vec2){first.x + 2.0f, gui_middle(first).y});
     TB_TEST_EXPECT_UINT(info_of(&made, "one").tab, ==, 0);
     TB_TEST_EXPECT_UINT(info_of(&made, "two").tab, ==, 1);
     /* Into another group, before its tab; then after it, in the strip
      * beside the tabs. */
     const tb_canvas_rect other = info_of(&made, "other").tab_rect;
     drag_to(&made, gui_middle(info_of(&made, "three").tab_rect),
-            (tb_vec2){other.x + 2.0f, gui_middle(other).y});
+            TB_LITERAL(tb_vec2){other.x + 2.0f, gui_middle(other).y});
     TB_TEST_EXPECT_UINT(info_of(&made, "three").group, ==, info_of(&made, "other").group);
     TB_TEST_EXPECT_UINT(info_of(&made, "three").tab, ==, 0);
     TB_TEST_EXPECT_UINT(info_of(&made, "other").tab, ==, 1);
     last = info_of(&made, "other").tab_rect;
     drag_to(&made, gui_middle(info_of(&made, "two").tab_rect),
-            (tb_vec2){last.x + last.width + 30.0f, gui_middle(last).y});
+            TB_LITERAL(tb_vec2){last.x + last.width + 30.0f, gui_middle(last).y});
     TB_TEST_EXPECT_UINT(info_of(&made, "two").group, ==, info_of(&made, "other").group);
     TB_TEST_EXPECT_UINT(info_of(&made, "two").tab, ==, 2);
     /* Four drops, and two tabs chosen by the press that began dragging
@@ -676,11 +679,12 @@ TB_TEST(gui_dock, a_tab_dropped_among_tabs_goes_where_it_is_dropped)
  * moved by its strip, raised by a press, and docked by a drop on a mark. */
 TB_TEST(gui_dock, a_tab_dropped_elsewhere_floats_and_a_floating_group_docks_again)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
-    drag_to(&made, gui_middle(info_of(&made, "console").tab_rect), (tb_vec2){300.0f, 120.0f});
+    drag_to(&made, gui_middle(info_of(&made, "console").tab_rect),
+            TB_LITERAL(tb_vec2){300.0f, 120.0f});
     tb_dock_panel_info console = info_of(&made, "console");
     TB_TEST_EXPECT_UINT(console.state, ==, TB_DOCK_PANEL_FLOATING);
     /* Its tabs are under the mouse. */
@@ -691,8 +695,8 @@ TB_TEST(gui_dock, a_tab_dropped_elsewhere_floats_and_a_floating_group_docks_agai
     /* Moved by its tab, since it has one panel: it follows the mouse. */
     const tb_canvas_rect before = console.rect;
     drag_to(&made, gui_middle(console.tab_rect),
-            (tb_vec2){gui_middle(console.tab_rect).x - 150.0f,
-                      gui_middle(console.tab_rect).y + 220.0f});
+            TB_LITERAL(tb_vec2){gui_middle(console.tab_rect).x - 150.0f,
+                                gui_middle(console.tab_rect).y + 220.0f});
     console = info_of(&made, "console");
     TB_TEST_EXPECT_UINT(console.state, ==, TB_DOCK_PANEL_FLOATING);
     expect_near(console.rect.x, before.x - 150.0f);
@@ -700,8 +704,8 @@ TB_TEST(gui_dock, a_tab_dropped_elsewhere_floats_and_a_floating_group_docks_agai
     expect_near(console.rect.width, before.width);
 
     /* A second floating group, in front; a press on the first raises it. */
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "inspector", (tb_canvas_rect){200.0f, 300.0f, 300.0f, 200.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "inspector",
+                                 TB_LITERAL(tb_canvas_rect){200.0f, 300.0f, 300.0f, 200.0f}));
     gui_update(&made.fixture);
     /* A point both cover: the one in front has the mouse. */
     const tb_vec2 shared = {300.0f, 460.0f};
@@ -710,8 +714,8 @@ TB_TEST(gui_dock, a_tab_dropped_elsewhere_floats_and_a_floating_group_docks_agai
     tb_gui_stats_of(made.fixture.gui, &stats);
     TB_TEST_EXPECT(tb_widget_equal(stats.hovered, info_of(&made, "inspector").widget));
     /* The console's tab is left of the other group, and so is seen. */
-    gui_click(&made.fixture, (tb_vec2){info_of(&made, "console").tab_rect.x + 6.0f,
-                                       gui_middle(info_of(&made, "console").tab_rect).y});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){info_of(&made, "console").tab_rect.x + 6.0f,
+                                                 gui_middle(info_of(&made, "console").tab_rect).y});
     gui_move(&made.fixture, shared.x, shared.y);
     tb_gui_stats_of(made.fixture.gui, &stats);
     TB_TEST_EXPECT(tb_widget_equal(stats.hovered, info_of(&made, "console").widget));
@@ -730,7 +734,7 @@ TB_TEST(gui_dock, a_tab_dropped_elsewhere_floats_and_a_floating_group_docks_agai
  * carries every panel of it. */
 TB_TEST(gui_dock, the_strip_beside_the_tabs_drags_the_whole_group)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     /* Two columns, each wide enough for three tabs and some strip beside
@@ -752,16 +756,19 @@ TB_TEST(gui_dock, the_strip_beside_the_tabs_drags_the_whole_group)
     TB_TEST_EXPECT(info_of(&made, "console").rect.y < info_of(&made, "scene").rect.y);
     /* Onto another group's middle: both join its tabs, in their order. */
     const tb_dock_panel_info moved = info_of(&made, "assets");
-    drag_to(&made, (tb_vec2){moved.rect.x + moved.rect.width - 8.0f, gui_middle(moved.tab_rect).y},
-            mark_of(info_of(&made, "inspector").rect, TB_DOCK_TAB));
+    drag_to(
+        &made,
+        TB_LITERAL(tb_vec2){moved.rect.x + moved.rect.width - 8.0f, gui_middle(moved.tab_rect).y},
+        mark_of(info_of(&made, "inspector").rect, TB_DOCK_TAB));
     TB_TEST_EXPECT_UINT(info_of(&made, "console").group, ==, info_of(&made, "inspector").group);
     TB_TEST_EXPECT_UINT(info_of(&made, "console").tab, ==, 1);
     TB_TEST_EXPECT_UINT(info_of(&made, "assets").tab, ==, 2);
     expect_near(info_of(&made, "scene").rect.height, GUI_HEIGHT);
     /* Dropped on no mark, the whole group floats. */
     const tb_dock_panel_info last = info_of(&made, "assets");
-    drag_to(&made, (tb_vec2){last.rect.x + last.rect.width - 8.0f, gui_middle(last.tab_rect).y},
-            (tb_vec2){150.0f, 450.0f});
+    drag_to(&made,
+            TB_LITERAL(tb_vec2){last.rect.x + last.rect.width - 8.0f, gui_middle(last.tab_rect).y},
+            TB_LITERAL(tb_vec2){150.0f, 450.0f});
     TB_TEST_EXPECT_UINT(info_of(&made, "inspector").state, ==, TB_DOCK_PANEL_FLOATING);
     TB_TEST_EXPECT_UINT(info_of(&made, "assets").group, ==, info_of(&made, "inspector").group);
     expect_near(info_of(&made, "scene").rect.width, GUI_WIDTH);
@@ -769,7 +776,7 @@ TB_TEST(gui_dock, the_strip_beside_the_tabs_drags_the_whole_group)
     const tb_dock_panel_info floating = info_of(&made, "assets");
     const tb_vec2 held = {floating.rect.x + floating.rect.width - 12.0f,
                           gui_middle(floating.tab_rect).y};
-    drag_to(&made, held, (tb_vec2){held.x + 50.0f, held.y - 40.0f});
+    drag_to(&made, held, TB_LITERAL(tb_vec2){held.x + 50.0f, held.y - 40.0f});
     expect_near(info_of(&made, "assets").rect.x, floating.rect.x + 50.0f);
     expect_near(info_of(&made, "assets").rect.y, floating.rect.y - 40.0f);
     TB_TEST_EXPECT_UINT(info_of(&made, "console").group, ==, info_of(&made, "assets").group);
@@ -781,7 +788,7 @@ TB_TEST(gui_dock, the_strip_beside_the_tabs_drags_the_whole_group)
  * floats. */
 TB_TEST(gui_dock, a_drop_on_its_own_group_splits_it_or_does_nothing)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     (void)add_panel(&made, "scene", NULL, TB_DOCK_TAB, 0.0f);
@@ -803,7 +810,7 @@ TB_TEST(gui_dock, a_drop_on_its_own_group_splits_it_or_does_nothing)
  * back where it was. */
 TB_TEST(gui_dock, escape_gives_a_drag_up)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -831,8 +838,8 @@ TB_TEST(gui_dock, escape_gives_a_drag_up)
     TB_TEST_EXPECT_INT(made.commands, ==, 0);
 
     /* A floating group moved, then given up. */
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "console", (tb_canvas_rect){100.0f, 100.0f, 300.0f, 200.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "console",
+                                 TB_LITERAL(tb_canvas_rect){100.0f, 100.0f, 300.0f, 200.0f}));
     const tb_vec2 floating = gui_middle(info_of(&made, "console").tab_rect);
     gui_move(&made.fixture, floating.x, floating.y);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
@@ -858,7 +865,7 @@ TB_TEST(gui_dock, escape_gives_a_drag_up)
  * any more, and letting go changes nothing else. */
 TB_TEST(gui_dock, a_drag_whose_panel_goes_carries_nothing)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -893,8 +900,8 @@ TB_TEST(gui_dock, a_drag_whose_panel_goes_carries_nothing)
     TB_TEST_EXPECT_UINT(tb_dock_panel_count(made.dock), ==, 4);
 
     /* A floating group resized as the dock is arranged anew. */
-    TB_TEST_REQUIRE(
-        tb_dock_float(made.dock, "inspector", (tb_canvas_rect){100.0f, 100.0f, 300.0f, 200.0f}));
+    TB_TEST_REQUIRE(tb_dock_float(made.dock, "inspector",
+                                  TB_LITERAL(tb_canvas_rect){100.0f, 100.0f, 300.0f, 200.0f}));
     TB_TEST_REQUIRE(tb_dock_set_default(made.dock));
     const tb_canvas_rect floating = info_of(&made, "inspector").rect;
     gui_move(&made.fixture, floating.x + floating.width - 2.0f, floating.y + 100.0f);
@@ -913,43 +920,43 @@ TB_TEST(gui_dock, a_drag_whose_panel_goes_carries_nothing)
  * staying, and never smaller than it can be used at. */
 TB_TEST(gui_dock, a_floating_group_is_resized_by_its_edges)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     (void)add_panel(&made, "scene", NULL, TB_DOCK_TAB, 0.0f);
     (void)add_panel(&made, "tool", NULL, TB_DOCK_FLOAT, 0.0f);
-    TB_TEST_EXPECT(
-        tb_dock_float(made.dock, "tool", (tb_canvas_rect){200.0f, 150.0f, 300.0f, 200.0f}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "tool",
+                                 TB_LITERAL(tb_canvas_rect){200.0f, 150.0f, 300.0f, 200.0f}));
     tb_canvas_rect rect = info_of(&made, "tool").rect;
 
     /* The right edge, and the bottom. */
-    drag_to(&made, (tb_vec2){rect.x + rect.width - 2.0f, rect.y + 100.0f},
-            (tb_vec2){rect.x + rect.width + 58.0f, rect.y + 100.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + rect.width - 2.0f, rect.y + 100.0f},
+            TB_LITERAL(tb_vec2){rect.x + rect.width + 58.0f, rect.y + 100.0f});
     rect = info_of(&made, "tool").rect;
     expect_near(rect.x, 200.0f);
     expect_near(rect.width, 360.0f);
     expect_near(rect.height, 200.0f);
-    drag_to(&made, (tb_vec2){rect.x + 150.0f, rect.y + rect.height - 2.0f},
-            (tb_vec2){rect.x + 150.0f, rect.y + rect.height + 38.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + rect.height - 2.0f},
+            TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + rect.height + 38.0f});
     rect = info_of(&made, "tool").rect;
     expect_near(rect.height, 240.0f);
     expect_near(rect.y, 150.0f);
     /* The top left corner: both edges, the bottom right staying. */
-    drag_to(&made, (tb_vec2){rect.x + 2.0f, rect.y + 2.0f},
-            (tb_vec2){rect.x - 48.0f, rect.y - 28.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + 2.0f, rect.y + 2.0f},
+            TB_LITERAL(tb_vec2){rect.x - 48.0f, rect.y - 28.0f});
     rect = info_of(&made, "tool").rect;
     expect_near(rect.x, 150.0f);
     expect_near(rect.y, 120.0f);
     expect_near(rect.x + rect.width, 560.0f);
     expect_near(rect.y + rect.height, 390.0f);
     /* The left edge and the top alone. */
-    drag_to(&made, (tb_vec2){rect.x + 2.0f, rect.y + 120.0f},
-            (tb_vec2){rect.x + 32.0f, rect.y + 120.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + 2.0f, rect.y + 120.0f},
+            TB_LITERAL(tb_vec2){rect.x + 32.0f, rect.y + 120.0f});
     rect = info_of(&made, "tool").rect;
     expect_near(rect.x, 180.0f);
     expect_near(rect.x + rect.width, 560.0f);
-    drag_to(&made, (tb_vec2){rect.x + 150.0f, rect.y + 2.0f},
-            (tb_vec2){rect.x + 150.0f, rect.y + 22.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 2.0f},
+            TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 22.0f});
     rect = info_of(&made, "tool").rect;
     expect_near(rect.y, 140.0f);
     expect_near(rect.y + rect.height, 390.0f);
@@ -963,8 +970,8 @@ TB_TEST(gui_dock, a_floating_group_is_resized_by_its_edges)
     gui_move(&made.fixture, rect.x + 150.0f, rect.y + rect.height - 2.0f);
     TB_TEST_EXPECT_UINT(tb_gui_cursor(made.fixture.gui), ==, TB_CURSOR_RESIZE_VERTICAL);
     /* Pushed past its far edge, it is as small as it may be, and no smaller. */
-    drag_to(&made, (tb_vec2){rect.x + rect.width - 2.0f, rect.y + rect.height - 2.0f},
-            (tb_vec2){rect.x - 300.0f, rect.y - 300.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){rect.x + rect.width - 2.0f, rect.y + rect.height - 2.0f},
+            TB_LITERAL(tb_vec2){rect.x - 300.0f, rect.y - 300.0f});
     rect = info_of(&made, "tool").rect;
     TB_TEST_EXPECT(rect.width >= 80.0f && rect.width < 120.0f);
     TB_TEST_EXPECT(rect.height > 40.0f && rect.height < 120.0f);
@@ -976,7 +983,7 @@ TB_TEST(gui_dock, a_floating_group_is_resized_by_its_edges)
 /* A sash dragged shares its two sides' room out again, each kept its least. */
 TB_TEST(gui_dock, a_sash_dragged_shares_the_room_out_again)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -987,7 +994,7 @@ TB_TEST(gui_dock, a_sash_dragged_shares_the_room_out_again)
 
     gui_move(&made.fixture, grip.x, grip.y);
     TB_TEST_EXPECT_UINT(tb_gui_cursor(made.fixture.gui), ==, TB_CURSOR_RESIZE_HORIZONTAL);
-    drag_to(&made, grip, (tb_vec2){grip.x + 100.0f, grip.y});
+    drag_to(&made, grip, TB_LITERAL(tb_vec2){grip.x + 100.0f, grip.y});
     expect_near(info_of(&made, "outliner").rect.width, outliner.width + 100.0f);
     expect_near(info_of(&made, "scene").rect.x, scene.x + 100.0f);
     /* The inspector, across the other sash, is where it was. */
@@ -997,8 +1004,8 @@ TB_TEST(gui_dock, a_sash_dragged_shares_the_room_out_again)
 
     /* Far past the left edge: the outliner keeps its least width. */
     const tb_canvas_rect moved = info_of(&made, "outliner").rect;
-    drag_to(&made, (tb_vec2){moved.x + moved.width + sash * 0.5f, 300.0f},
-            (tb_vec2){-500.0f, 300.0f});
+    drag_to(&made, TB_LITERAL(tb_vec2){moved.x + moved.width + sash * 0.5f, 300.0f},
+            TB_LITERAL(tb_vec2){-500.0f, 300.0f});
     TB_TEST_EXPECT(info_of(&made, "outliner").rect.width >= 79.0f);
     TB_TEST_EXPECT(info_of(&made, "outliner").rect.width < 120.0f);
     /* The sash between the scene and the console goes up and down. */
@@ -1006,7 +1013,7 @@ TB_TEST(gui_dock, a_sash_dragged_shares_the_room_out_again)
     const tb_vec2 across = {gui_middle(upper).x, upper.y + upper.height + sash * 0.5f};
     gui_move(&made.fixture, across.x, across.y);
     TB_TEST_EXPECT_UINT(tb_gui_cursor(made.fixture.gui), ==, TB_CURSOR_RESIZE_VERTICAL);
-    drag_to(&made, across, (tb_vec2){across.x, across.y - 100.0f});
+    drag_to(&made, across, TB_LITERAL(tb_vec2){across.x, across.y - 100.0f});
     expect_near(info_of(&made, "scene").rect.height, upper.height - 100.0f);
     /* Off the sash, the cursor is the arrow again. */
     gui_move(&made.fixture, gui_middle(info_of(&made, "scene").rect).x,
@@ -1018,7 +1025,7 @@ TB_TEST(gui_dock, a_sash_dragged_shares_the_room_out_again)
 /* In a dock too small for its panels' leasts, they share what there is. */
 TB_TEST(gui_dock, a_small_dock_shares_out_what_room_there_is)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
 
     open_dock(&made);
     four_panels(&made);
@@ -1040,7 +1047,7 @@ TB_TEST(gui_dock, a_small_dock_shares_out_what_room_there_is)
     const tb_gui_value width = tb_gui_float(640.0f);
     const tb_gui_value height = tb_gui_float(360.0f);
     const tb_gui_value negative = tb_gui_float(-1.0f);
-    tb_gui_value read = {0};
+    tb_gui_value read = TB_ZERO;
     TB_TEST_EXPECT(tb_widget_set(made.dock, "width", &width));
     TB_TEST_EXPECT(tb_widget_set(made.dock, "height", &height));
     TB_TEST_EXPECT(!tb_widget_set(made.dock, "width", &negative));
@@ -1064,14 +1071,14 @@ TB_TEST(gui_dock, a_small_dock_shares_out_what_room_there_is)
  * which a layout file cannot hold: a workspace file holds where they are. */
 TB_TEST(gui_dock, a_dock_is_a_registered_kind_and_its_panels_are_no_layout_files)
 {
-    dock_case made = {0};
-    tb_gui_file_error error = {0};
+    dock_case made = TB_ZERO;
+    tb_gui_file_error error = TB_ZERO;
     tb_stream sink = {0};
 
     open_dock(&made);
     TB_TEST_EXPECT(tb_gui_find_class(made.fixture.gui, "dock") == tb_dock_class());
     const tb_widget plain = tb_widget_create(tb_gui_root(made.fixture.gui), tb_dock_class());
-    TB_TEST_REQUIRE(tb_grid(plain, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(plain, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(tb_dock_panel_count(plain), ==, 0);
     tb_stream_open_buffer(NULL, &sink);
@@ -1079,7 +1086,7 @@ TB_TEST(gui_dock, a_dock_is_a_registered_kind_and_its_panels_are_no_layout_files
     (void)tb_stream_close(&sink);
     /* Made so, it takes panels as one made by tb_dock() does. */
     const tb_widget panel = gui_box(plain, 10.0f, 10.0f);
-    TB_TEST_EXPECT(tb_dock_add(plain, panel, &(tb_dock_panel_desc){.id = "only"}));
+    TB_TEST_EXPECT(tb_dock_add(plain, panel, TB_TEMPORARY(tb_dock_panel_desc, .id = "only")));
     gui_update(&made.fixture);
     TB_TEST_EXPECT(tb_widget_visible(panel));
     tb_stream_open_buffer(NULL, &sink);
@@ -1091,8 +1098,9 @@ TB_TEST(gui_dock, a_dock_is_a_registered_kind_and_its_panels_are_no_layout_files
     const tb_widget loose = gui_box_of(plain, gui_focus_box_class(), 10.0f, 10.0f);
     TB_TEST_REQUIRE(tb_grid(loose, NULL));
     gui_update(&made.fixture);
-    gui_click(&made.fixture, (tb_vec2){tb_widget_rect(plain).x + 1.0f,
-                                       tb_widget_rect(plain).y + tb_widget_rect(plain).height});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){tb_widget_rect(plain).x + 1.0f,
+                                  tb_widget_rect(plain).y + tb_widget_rect(plain).height});
     TB_TEST_REQUIRE(tb_widget_focus(loose));
     gui_key(&made.fixture, TB_KEY_TAB, TB_MODIFIER_CONTROL);
     TB_TEST_EXPECT_UINT(tb_dock_panel_count(plain), ==, 1);
@@ -1104,13 +1112,13 @@ TB_TEST(gui_dock, a_dock_is_a_registered_kind_and_its_panels_are_no_layout_files
  * at rest allocates nothing, the mouse over it included. */
 TB_TEST(gui_dock, a_dock_is_drawn_in_every_look_and_allocates_nothing_at_rest)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
     tb_gui_stats stats = {0};
 
     open_dock(&made);
     four_panels(&made);
     (void)add_panel(&made, "assets", "console", TB_DOCK_TAB, 0.0f);
-    TB_TEST_EXPECT(tb_dock_float(made.dock, "assets", (tb_canvas_rect){0}));
+    TB_TEST_EXPECT(tb_dock_float(made.dock, "assets", TB_LITERAL(tb_canvas_rect){0}));
     for (size_t look = 0; look < tb_gui_look_count(made.fixture.gui); look++)
     {
         TB_TEST_REQUIRE(tb_gui_set_look(made.fixture.gui,
@@ -1151,7 +1159,7 @@ TB_TEST(gui_dock, a_dock_is_drawn_in_every_look_and_allocates_nothing_at_rest)
  * chosen is one layout. */
 TB_TEST(gui_dock, a_dock_of_many_panels_keeps_its_layout)
 {
-    dock_case made = {0};
+    dock_case made = TB_ZERO;
     char id[16] = {0};
     tb_gui_stats stats = {0};
 

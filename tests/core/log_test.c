@@ -25,7 +25,7 @@ typedef struct capture
 static bool capture_write(void *context, const tb_log_record *record, const char *text,
                           size_t length)
 {
-    capture *const state = context;
+    capture *const state = (capture *)context;
     (void)record;
     if (state->fail_write || length >= sizeof(state->bytes) - state->length)
     {
@@ -40,7 +40,7 @@ static bool capture_write(void *context, const tb_log_record *record, const char
 
 static bool capture_flush(void *context)
 {
-    capture *const state = context;
+    capture *const state = (capture *)context;
     state->flushes++;
     return !state->fail_flush;
 }
@@ -87,7 +87,7 @@ TB_TEST(core_log, the_default_levels_are_numbers_with_names)
         TB_TEST_EXPECT_INT(found, ==, levels[index].level);
     }
     TB_TEST_EXPECT_POINTER(tb_log_level_name(25), ==, NULL);
-    TB_TEST_EXPECT(!tb_log_level_named("info", &(tb_log_level){0}));
+    TB_TEST_EXPECT(!tb_log_level_named("info", TB_TEMPORARY_ZERO(tb_log_level)));
 }
 
 /* Out of the box the root is at DEBUG: everything but TRACE passes. */
@@ -95,7 +95,7 @@ TB_TEST(core_log, the_default_root_passes_debug_and_above)
 {
     tb_log *const root = quiet_root();
     tb_log *const log = tb_log_get("app");
-    capture state = {0};
+    capture state = TB_ZERO;
     capture_on(root, &state, "{level} {message}");
     TB_TEST_EXPECT_INT(tb_log_level_of(root), ==, TB_LOG_DEBUG);
     TB_TEST_EXPECT_INT(tb_log_effective_level(log), ==, TB_LOG_DEBUG);
@@ -115,7 +115,7 @@ TB_TEST(core_log, the_default_root_passes_debug_and_above)
 TB_TEST(core_log, thresholds_filter_by_number)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     capture_on(root, &state, "{message}");
     TB_TEST_REQUIRE_UINT(tb_log_set_level(root, TB_LOG_WARNING), ==, TB_LOG_OK);
     TB_TEST_EXPECT(!tb_log_is_enabled(root, TB_LOG_INFO));
@@ -142,7 +142,7 @@ TB_TEST(core_log, thresholds_filter_by_number)
 TB_TEST(core_log, custom_levels_are_registered_by_number_and_name)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     tb_log_level found = TB_LOG_NOTSET;
     capture_on(root, &state, "{level}: {message}");
     TB_TEST_EXPECT_UINT(tb_log_add_level(25, "AUDIT"), ==, TB_LOG_OK);
@@ -246,9 +246,9 @@ TB_TEST(core_log, records_propagate_to_ancestors_handlers)
     tb_log *const root = quiet_root();
     tb_log *const app = tb_log_get("app");
     tb_log *const http = tb_log_get("app.net.http");
-    capture at_root = {0};
-    capture at_app = {0};
-    capture at_http = {0};
+    capture at_root = TB_ZERO;
+    capture at_app = TB_ZERO;
+    capture at_http = TB_ZERO;
     capture_on(root, &at_root, "root {name} {message}");
     capture_on(app, &at_app, "app {name} {message}");
     capture_on(http, &at_http, "http {name} {message}");
@@ -282,8 +282,8 @@ TB_TEST(core_log, each_handler_has_its_own_level_and_format)
 {
     tb_log *const root = quiet_root();
     tb_log *const log = tb_log_get("game.save");
-    capture everything = {0};
-    capture problems = {0};
+    capture everything = TB_ZERO;
+    capture problems = TB_ZERO;
     tb_log_handler *const loud = tb_log_handler_create(capture_write, NULL, &problems);
     char format[64] = {0};
     capture_on(log, &everything, "[{level}] {message}");
@@ -314,7 +314,7 @@ TB_TEST(core_log, each_handler_has_its_own_level_and_format)
 TB_TEST(core_log, a_new_handler_has_the_default_format)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     tb_log_handler *const handler = tb_log_handler_create(capture_write, NULL, &state);
     char format[64] = {0};
     TB_TEST_EXPECT_UINT(tb_log_handler_format(handler, format, sizeof(format)), ==,
@@ -420,7 +420,7 @@ TB_TEST(core_log, times_are_utc_calendar_dates)
 TB_TEST(core_log, records_carry_their_source_thread_and_time)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     char expected[128] = {0};
     capture_on(root, &state, "{file}:{line} {thread}");
     const int line = __LINE__ + 1;
@@ -428,7 +428,7 @@ TB_TEST(core_log, records_carry_their_source_thread_and_time)
     (void)tb_fmt_buffer(expected, sizeof(expected), "log_test.c:%d %llu\n", line,
                         (unsigned long long)tb_thread_current_id());
     TB_TEST_EXPECT_STRING(state.bytes, ==, expected);
-    state = (capture){0};
+    state = TB_LITERAL(capture) TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_log_write(root, TB_LOG_INFO, NULL, 0, "x", 1, NULL, 0), ==, TB_LOG_OK);
     (void)tb_fmt_buffer(expected, sizeof(expected), ":0 %llu\n",
                         (unsigned long long)tb_thread_current_id());
@@ -439,7 +439,7 @@ TB_TEST(core_log, records_carry_their_source_thread_and_time)
 static bool check_the_time(void *context, const tb_log_record *record, const char *text,
                            size_t length)
 {
-    int64_t *const seconds = context;
+    int64_t *const seconds = (int64_t *)context;
     (void)text;
     (void)length;
     *seconds = record->seconds;
@@ -464,7 +464,7 @@ TB_TEST(core_log, records_are_stamped_with_the_current_time)
 static void bracket_errors(void *context, tb_log_level level, const char **before,
                            const char **after)
 {
-    size_t *const calls = context;
+    size_t *const calls = (size_t *)context;
     (*calls)++;
     if (level >= TB_LOG_ERROR)
     {
@@ -476,7 +476,7 @@ static void bracket_errors(void *context, tb_log_level level, const char **befor
 TB_TEST(core_log, a_styler_wraps_the_level)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     size_t calls = {0};
     tb_log_handler *const handler = tb_log_handler_create(capture_write, NULL, &state);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{level} {message} {level}"), ==,
@@ -526,7 +526,7 @@ TB_TEST(core_log, handlers_are_freed_with_their_last_reference)
 {
     tb_log *const first = tb_log_get("first");
     tb_log *const second = tb_log_get("second");
-    capture state = {0};
+    capture state = TB_ZERO;
     tb_log_handler *const handler = tb_log_handler_create(capture_write, capture_flush, &state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(first, handler), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(second, handler), ==, TB_LOG_OK);
@@ -540,7 +540,7 @@ TB_TEST(core_log, handlers_are_freed_with_their_last_reference)
     TB_TEST_EXPECT_UINT(state.flushes, ==, 2);
     TB_TEST_EXPECT_STRING(state.bytes, ==, "[INFO] [second] still here\n");
 
-    state = (capture){0};
+    state = TB_LITERAL(capture) TB_ZERO;
     tb_log_handler *const kept = tb_log_handler_create(capture_write, capture_flush, &state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(first, kept), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(tb_log_shutdown(), ==, TB_LOG_OK);
@@ -555,8 +555,8 @@ TB_TEST(core_log, handlers_are_freed_with_their_last_reference)
 TB_TEST(core_log, a_failing_handler_is_reported_and_the_rest_still_run)
 {
     tb_log *const root = quiet_root();
-    capture broken = {0};
-    capture working = {0};
+    capture broken = TB_ZERO;
+    capture working = TB_ZERO;
     tb_log_handler *const handler = tb_log_handler_create(capture_write, capture_flush, &broken);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
     capture_on(root, &working, "{message}");
@@ -582,9 +582,9 @@ TB_TEST(core_log, a_failing_handler_is_reported_and_the_rest_still_run)
 TB_TEST(core_log, a_failed_last_flush_on_remove_or_clear_is_io)
 {
     tb_log *const root = quiet_root();
-    capture removed = {0};
-    capture cleared = {0};
-    capture kept = {0};
+    capture removed = TB_ZERO;
+    capture cleared = TB_ZERO;
+    capture kept = TB_ZERO;
     tb_log_handler *const first = tb_log_handler_create(capture_write, capture_flush, &removed);
     tb_log_handler *const second = tb_log_handler_create(capture_write, capture_flush, &cleared);
     tb_log_handler *const third = tb_log_handler_create(capture_write, capture_flush, &kept);
@@ -624,8 +624,8 @@ static void count_formatting(tb_fmt_output *output, const tb_fmt_spec *spec, va_
 TB_TEST(core_log, messages_are_formatted_only_when_they_pass)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
-    char *const long_message = tb_malloc(10001);
+    capture state = TB_ZERO;
+    char *const long_message = (char *)tb_malloc(10001);
     tb_fmt_conversion *const previous = tb_fmt_register('Q', count_formatting);
     capture_on(root, &state, "{message}");
     TB_TEST_REQUIRE_UINT(tb_log_set_level(root, TB_LOG_INFO), ==, TB_LOG_OK);
@@ -663,9 +663,9 @@ static char *read_text(const char *path)
     tb_fs_buffer content = {0};
     char *text = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 65536, &content), ==,
-        TB_FS_OK);
-    text = tb_malloc(content.length + 1);
+        tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL, 65536, &content),
+        ==, TB_FS_OK);
+    text = (char *)tb_malloc(content.length + 1);
     memcpy(text, content.data, content.length);
     text[content.length] = '\0';
     tb_fs_buffer_free(&content);
@@ -681,9 +681,9 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     tb_log *const log = tb_log_get("files");
     tb_log_handler *handler = NULL;
     char *text = NULL;
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_file((tb_path_view){0}, path, sizeof(path), &file), ==,
-                         TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(tb_file_write(&file, "old\n", 4, &(size_t){0}), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_file(TB_LITERAL(tb_path_view){0}, path, sizeof(path), &file),
+                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_file_write(&file, "old\n", 4, TB_TEMPORARY_ZERO(size_t)), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_file_close(&file), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
 
@@ -697,9 +697,9 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     tb_log_handler_release(handler);
     TB_TEST_REQUIRE_UINT(tb_log_clear_handlers(log), ==, TB_LOG_OK);
 
-    TB_TEST_REQUIRE_UINT(
-        tb_log_handler_open_file(path, &(tb_log_file_options){.truncate = true}, &handler), ==,
-        TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_handler_open_file(
+                             path, TB_TEMPORARY(tb_log_file_options, .truncate = true), &handler),
+                         ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_format(handler, "{level}|{message}"), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
     tb_log_handler_release(handler);
@@ -708,7 +708,8 @@ TB_TEST(core_log, a_file_handler_writes_to_a_file_it_owns)
     text = read_text(path);
     TB_TEST_EXPECT_STRING(text, ==, "INFO|fresh\n");
     tb_free(text);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                        TB_FS_OK);
 
     handler = (tb_log_handler *)&path;
     TB_TEST_EXPECT_UINT(
@@ -735,7 +736,7 @@ typedef struct reentry
  * refused, reads are answered. */
 static bool reenter(void *context, const tb_log_record *record, const char *text, size_t length)
 {
-    reentry *const state = context;
+    reentry *const state = (reentry *)context;
     char format[32] = {0};
     (void)record;
     (void)text;
@@ -760,7 +761,7 @@ static bool reenter(void *context, const tb_log_record *record, const char *text
     (void)tb_log_handler_level(state->handler);
     (void)tb_log_handler_format(state->handler, format, sizeof(format));
     (void)tb_log_handler_count(state->log);
-    (void)tb_log_level_named("INFO", &(tb_log_level){0});
+    (void)tb_log_level_named("INFO", TB_TEMPORARY_ZERO(tb_log_level));
     return true;
 }
 
@@ -804,7 +805,7 @@ static void log_from_a_conversion(tb_fmt_output *output, const tb_fmt_spec *spec
 TB_TEST(core_log, a_conversion_that_logs_is_refused)
 {
     tb_log *const root = quiet_root();
-    capture state = {0};
+    capture state = TB_ZERO;
     tb_fmt_conversion *const previous = tb_fmt_register('Q', log_from_a_conversion);
     capture_on(root, &state, "{message}");
     TB_TEST_EXPECT_UINT(tb_log_info(root, "a%Qb", root), ==, TB_LOG_OK);
@@ -828,7 +829,7 @@ typedef struct writer
 
 static void write_records(void *context)
 {
-    writer *const state = context;
+    writer *const state = (writer *)context;
     for (unsigned sequence = 0; sequence < RECORDS_EACH; sequence++)
     {
         if (tb_log_info(state->log, "<%u:%u>", state->id, sequence) != TB_LOG_OK)
@@ -846,15 +847,15 @@ TB_TEST(core_log, records_stay_whole_while_threads_log_and_reconfigure)
 {
     tb_log *const root = quiet_root();
     tb_log *const workers = tb_log_get("load.workers");
-    capture state = {0};
-    capture other = {0};
-    tb_thread threads[WRITERS] = {0};
-    writer writers[WRITERS] = {0};
+    capture state = TB_ZERO;
+    capture other = TB_ZERO;
+    tb_thread threads[WRITERS] = TB_ZERO;
+    writer writers[WRITERS] = TB_ZERO;
     tb_log_handler *const changing = tb_log_handler_create(capture_write, NULL, &other);
     capture_on(root, &state, "{name} {message}");
     for (unsigned index = 0; index < WRITERS; index++)
     {
-        writers[index] = (writer){workers, index, 0};
+        writers[index] = TB_LITERAL(writer){workers, index, 0};
         tb_thread_create(&threads[index], write_records, &writers[index]);
     }
     for (unsigned change = 0; change < 300; change++)
@@ -917,7 +918,7 @@ TB_TEST(core_log, records_stay_whole_while_threads_log_and_reconfigure)
 /* Threads ask for the same new names at once, and all get one logger each. */
 static void get_loggers(void *context)
 {
-    tb_log **const found = context;
+    tb_log **const found = (tb_log **)context;
     for (size_t index = 0; index < 64; index++)
     {
         char name[32] = {0};
@@ -928,8 +929,8 @@ static void get_loggers(void *context)
 
 TB_TEST(core_log, threads_making_the_same_logger_share_it)
 {
-    tb_thread threads[WRITERS] = {0};
-    tb_log *found[WRITERS][64] = {0};
+    tb_thread threads[WRITERS] = TB_ZERO;
+    tb_log *found[WRITERS][64] = TB_ZERO;
     for (size_t index = 0; index < WRITERS; index++)
     {
         tb_thread_create(&threads[index], get_loggers, found[index]);
@@ -952,7 +953,7 @@ TB_TEST(core_log, threads_making_the_same_logger_share_it)
 
 static void bad_log_contract(void *context)
 {
-    const size_t *const choice = context;
+    const size_t *const choice = (const size_t *)context;
     tb_log *const root = tb_log_get("");
     switch (*choice)
     {

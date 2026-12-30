@@ -29,7 +29,7 @@ static size_t counted_measures = 0;
 
 static tb_vec2 counted_measure(tb_widget widget, const void *data)
 {
-    const counted_data *const counted = data;
+    const counted_data *const counted = (const counted_data *)data;
 
     (void)widget;
     counted_measures++;
@@ -40,7 +40,8 @@ static void counted_draw(tb_widget widget, const void *data, tb_gui_paint *paint
 {
     (void)widget;
     (void)data;
-    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f, (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
+    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f,
+                      TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
 }
 
 static const tb_gui_property counted_properties[] = {
@@ -62,16 +63,16 @@ static tb_widget counted_box(tb_widget parent, float width, float height, int32_
                              int32_t column)
 {
     const tb_widget box = tb_widget_create(parent, &counted_kind);
-    const tb_gui_value size = tb_gui_vec2((tb_vec2){width, height});
+    const tb_gui_value size = tb_gui_vec2(TB_LITERAL(tb_vec2){width, height});
 
     TB_TEST_REQUIRE(tb_widget_set(box, "size", &size));
-    TB_TEST_REQUIRE(tb_grid(box, &(tb_grid_options){.row = row, .column = column}));
+    TB_TEST_REQUIRE(tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = row, .column = column)));
     return box;
 }
 
 static void resize_box(tb_widget box, float width, float height)
 {
-    const tb_gui_value size = tb_gui_vec2((tb_vec2){width, height});
+    const tb_gui_value size = tb_gui_vec2(TB_LITERAL(tb_vec2){width, height});
 
     TB_TEST_REQUIRE(tb_widget_set(box, "size", &size));
 }
@@ -86,9 +87,9 @@ static tb_gui_stats stats_of(const gui_fixture *fixture)
 
 static tb_widget weighted_cell(tb_widget parent, int32_t row, int32_t column)
 {
-    const tb_widget frame = tb_frame(parent, &(tb_frame_desc){.padding = 3.0f});
+    const tb_widget frame = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .padding = 3.0f));
 
-    TB_TEST_REQUIRE(tb_grid(frame, &(tb_grid_options){.row = row, .column = column}));
+    TB_TEST_REQUIRE(tb_grid(frame, TB_TEMPORARY(tb_grid_options, .row = row, .column = column)));
     return frame;
 }
 
@@ -102,7 +103,7 @@ static tb_widget weighted_cell(tb_widget parent, int32_t row, int32_t column)
 TB_TEST(gui_performance, a_change_measures_the_widget_it_touches_and_no_other)
 {
     gui_fixture fixture = {0};
-    tb_widget boxes[40] = {0};
+    tb_widget boxes[40] = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
@@ -141,12 +142,13 @@ TB_TEST(gui_performance, a_change_measures_the_widget_it_touches_and_no_other)
 TB_TEST(gui_performance, scrolling_moves_widgets_without_measuring_them)
 {
     gui_fixture fixture = {0};
-    tb_widget boxes[60] = {0};
-    tb_canvas_rect before[60] = {0};
+    tb_widget boxes[60] = TB_ZERO;
+    tb_canvas_rect before[60] = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.5f);
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.width = 200.0f, .height = 120.0f});
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .width = 200.0f, .height = 120.0f));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     for (int32_t index = 0; index < 60; index++)
     {
@@ -162,7 +164,7 @@ TB_TEST(gui_performance, scrolling_moves_widgets_without_measuring_them)
     }
     counted_measures = 0;
     const size_t layouts = stats_of(&fixture).layouts;
-    TB_TEST_REQUIRE(tb_widget_scroll_to(frame, (tb_vec2){0.0f, 100.0f}));
+    TB_TEST_REQUIRE(tb_widget_scroll_to(frame, TB_LITERAL(tb_vec2){0.0f, 100.0f}));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(counted_measures, ==, 0);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).layouts, ==, layouts + 1);
@@ -210,8 +212,8 @@ static size_t record_rects(placed *all, size_t count)
 TB_TEST(gui_performance, widgets_laid_out_piece_by_piece_are_where_a_whole_layout_puts_them)
 {
     gui_fixture fixture = {0};
-    placed all[TREE_WIDGETS] = {0};
-    tb_widget containers[12] = {0};
+    placed all[TREE_WIDGETS] = TB_ZERO;
+    tb_widget containers[12] = TB_ZERO;
     tb_rng rng = {0};
     size_t count = 0;
 
@@ -219,26 +221,28 @@ TB_TEST(gui_performance, widgets_laid_out_piece_by_piece_are_where_a_whole_layou
     tb_rng_seed(&rng, 20261217u);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget scroller =
-        tb_scrollframe(root, &(tb_scrollframe_desc){.width = 260.0f, .height = 180.0f});
-    TB_TEST_REQUIRE(tb_grid(scroller, &(tb_grid_options){.row = 0, .column = 2}));
+        tb_scrollframe(root, TB_TEMPORARY(tb_scrollframe_desc, .width = 260.0f, .height = 180.0f));
+    TB_TEST_REQUIRE(tb_grid(scroller, TB_TEMPORARY(tb_grid_options, .row = 0, .column = 2)));
     /* The root shares its room out, and its cells fill theirs, so that a
      * cell is given another rectangle when the one beside it changes. */
     for (size_t track = 0; track < 2; track++)
     {
-        TB_TEST_REQUIRE(tb_grid_column_configure(root, track, &(tb_grid_track){.weight = 1.0f}));
+        TB_TEST_REQUIRE(
+            tb_grid_column_configure(root, track, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     }
     for (size_t track = 0; track < 6; track++)
     {
-        TB_TEST_REQUIRE(tb_grid_row_configure(root, track, &(tb_grid_track){.weight = 1.0f}));
+        TB_TEST_REQUIRE(
+            tb_grid_row_configure(root, track, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     }
     for (int32_t index = 0; index < 12; index++)
     {
         containers[index] = weighted_cell(index < 6 ? root : scroller, index % 6, index % 2);
-        TB_TEST_REQUIRE(tb_grid(
-            containers[index],
-            &(tb_grid_options){.row = index % 6, .column = index % 2, .sticky = TB_STICKY_NSEW}));
+        TB_TEST_REQUIRE(tb_grid(containers[index],
+                                TB_TEMPORARY(tb_grid_options, .row = index % 6, .column = index % 2,
+                                             .sticky = TB_STICKY_NSEW)));
         TB_TEST_REQUIRE(tb_grid_column_configure(containers[index], (size_t)(index % 3),
-                                                 &(tb_grid_track){.weight = 1.0f}));
+                                                 TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     }
     for (int32_t index = 0; index < 72; index++)
     {
@@ -272,11 +276,11 @@ TB_TEST(gui_performance, widgets_laid_out_piece_by_piece_are_where_a_whole_layou
             break;
         case 1:
             (void)tb_grid(widget,
-                          &(tb_grid_options){.row = (int32_t)tb_rng_between(&rng, 0, 6),
-                                             .column = (int32_t)tb_rng_between(&rng, 0, 3),
-                                             .sticky = (uint32_t)tb_rng_between(&rng, 0, 15),
-                                             .padx = {(float)tb_rng_between(&rng, 0, 4), 1.0f},
-                                             .ipady = (float)tb_rng_between(&rng, 0, 3)});
+                          TB_TEMPORARY(tb_grid_options, .row = (int32_t)tb_rng_between(&rng, 0, 6),
+                                       .column = (int32_t)tb_rng_between(&rng, 0, 3),
+                                       .sticky = (uint32_t)tb_rng_between(&rng, 0, 15),
+                                       .padx = {(float)tb_rng_between(&rng, 0, 4), 1.0f},
+                                       .ipady = (float)tb_rng_between(&rng, 0, 3)));
             break;
         case 2:
             tb_widget_set_visible(widget, tb_rng_between(&rng, 0, 2) != 0);
@@ -287,11 +291,12 @@ TB_TEST(gui_performance, widgets_laid_out_piece_by_piece_are_where_a_whole_layou
         case 4:
             (void)tb_grid_column_configure(
                 tb_widget_parent(widget), (size_t)tb_rng_between(&rng, 0, 3),
-                &(tb_grid_track){.weight = (float)tb_rng_between(&rng, 0, 2),
-                                 .minsize = (float)tb_rng_between(&rng, 0, 40)});
+                TB_TEMPORARY(tb_grid_track, .weight = (float)tb_rng_between(&rng, 0, 2),
+                             .minsize = (float)tb_rng_between(&rng, 0, 40)));
             break;
         case 5:
-            (void)tb_widget_scroll_to(scroller, (tb_vec2){(float)tb_rng_between(&rng, 0, 80),
+            (void)tb_widget_scroll_to(scroller,
+                                      TB_LITERAL(tb_vec2){(float)tb_rng_between(&rng, 0, 80),
                                                           (float)tb_rng_between(&rng, 0, 300)});
             break;
         case 6:
@@ -347,7 +352,7 @@ static tb_vec2 outside_measure(tb_widget widget, const void *data)
 {
     (void)widget;
     (void)data;
-    return (tb_vec2){outside_width, 10.0f};
+    return TB_LITERAL(tb_vec2){outside_width, 10.0f};
 }
 
 TB_TEST(gui_performance, a_kind_asks_to_be_laid_out_when_what_it_measures_changes)
@@ -386,15 +391,16 @@ TB_TEST(gui_performance, a_widget_given_room_again_shares_it_out_from_what_its_g
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget cell = tb_frame(root, &(tb_frame_desc){0});
-    TB_TEST_REQUIRE(tb_grid(cell, &(tb_grid_options){.sticky = TB_STICKY_EW}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(cell, 0, &(tb_grid_track){.weight = 1.0f, .minsize = 95.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(cell, 1, &(tb_grid_track){.weight = 1.0f}));
+    const tb_widget cell = tb_frame(root, TB_TEMPORARY_ZERO(tb_frame_desc));
+    TB_TEST_REQUIRE(tb_grid(cell, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        cell, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .minsize = 95.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(cell, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     (void)counted_box(cell, 100.0f, 10.0f, 0, 0);
     const tb_widget second = counted_box(cell, 100.0f, 10.0f, 0, 1);
-    TB_TEST_REQUIRE(tb_grid(second, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(second, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_W)));
     /* The widget beside it leaves it 100 of the 800 units, half of what
      * its two columns want: the first stops at its least size. */
     const tb_widget beside = counted_box(root, 700.0f, 10.0f, 0, 1);
@@ -453,7 +459,8 @@ TB_TEST(gui_performance, a_list_of_a_hundred_thousand_items_draws_its_window)
     char text[32] = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget list = tb_listbox(tb_gui_root(fixture.gui), &(tb_listbox_desc){.height = 12});
+    const tb_widget list =
+        tb_listbox(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_listbox_desc, .height = 12));
     TB_TEST_REQUIRE(tb_grid(list, NULL));
     for (size_t index = 0; index < 100000; index++)
     {
@@ -479,8 +486,9 @@ TB_TEST(gui_performance, widgets_behind_a_scroll_frame_are_not_drawn)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.width = 300.0f, .height = 200.0f});
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .width = 300.0f, .height = 200.0f));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     for (int32_t index = 0; index < 10000; index++)
     {
@@ -490,7 +498,7 @@ TB_TEST(gui_performance, widgets_behind_a_scroll_frame_are_not_drawn)
     TB_TEST_EXPECT_UINT(stats_of(&fixture).widgets, >=, 10001);
     /* Twenty rows of ten fit, with the frame's own bar. */
     TB_TEST_EXPECT_UINT(stats_of(&fixture).commands, <, 260);
-    TB_TEST_REQUIRE(tb_widget_scroll_to(frame, (tb_vec2){0.0f, 5000.0f}));
+    TB_TEST_REQUIRE(tb_widget_scroll_to(frame, TB_LITERAL(tb_vec2){0.0f, 5000.0f}));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).commands, <, 260);
     TB_TEST_EXPECT_UINT(stats_of(&fixture).commands, >=, 200);
@@ -507,14 +515,16 @@ static void build_form(gui_fixture *fixture)
 
     for (int32_t row = 0; row < 8; row++)
     {
-        TB_TEST_REQUIRE(tb_grid(tb_label(root, &(tb_label_desc){.text = "A setting"}),
-                                &(tb_grid_options){.row = row}));
-        TB_TEST_REQUIRE(tb_grid(tb_entry(root, &(tb_entry_desc){.text = "value", .width = 12}),
-                                &(tb_grid_options){.row = row, .column = 1}));
-        TB_TEST_REQUIRE(tb_grid(tb_checkbutton(root, &(tb_checkbutton_desc){.text = "On"}),
-                                &(tb_grid_options){.row = row, .column = 2}));
-        TB_TEST_REQUIRE(tb_grid(tb_button(root, &(tb_button_desc){.text = "Reset"}),
-                                &(tb_grid_options){.row = row, .column = 3}));
+        TB_TEST_REQUIRE(tb_grid(tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "A setting")),
+                                TB_TEMPORARY(tb_grid_options, .row = row)));
+        TB_TEST_REQUIRE(
+            tb_grid(tb_entry(root, TB_TEMPORARY(tb_entry_desc, .text = "value", .width = 12)),
+                    TB_TEMPORARY(tb_grid_options, .row = row, .column = 1)));
+        TB_TEST_REQUIRE(
+            tb_grid(tb_checkbutton(root, TB_TEMPORARY(tb_checkbutton_desc, .text = "On")),
+                    TB_TEMPORARY(tb_grid_options, .row = row, .column = 2)));
+        TB_TEST_REQUIRE(tb_grid(tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Reset")),
+                                TB_TEMPORARY(tb_grid_options, .row = row, .column = 3)));
     }
 }
 
@@ -578,14 +588,15 @@ TB_TEST(gui_performance, widgets_made_and_destroyed_leave_memory_as_it_was)
     gui_fixture_open(&fixture, 1.0f);
     for (int32_t round = 0; round < 30; round++)
     {
-        const tb_widget panel = tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){0});
+        const tb_widget panel =
+            tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY_ZERO(tb_frame_desc));
 
         TB_TEST_REQUIRE(tb_grid(panel, NULL));
         for (int32_t index = 0; index < 200; index++)
         {
-            last = tb_button(panel, &(tb_button_desc){.text = "Unit"});
-            TB_TEST_REQUIRE(
-                tb_grid(last, &(tb_grid_options){.row = index / 20, .column = index % 20}));
+            last = tb_button(panel, TB_TEMPORARY(tb_button_desc, .text = "Unit"));
+            TB_TEST_REQUIRE(tb_grid(
+                last, TB_TEMPORARY(tb_grid_options, .row = index / 20, .column = index % 20)));
         }
         gui_update(&fixture);
         gui_move(&fixture, 30.0f + (float)round, 20.0f);
@@ -608,25 +619,26 @@ TB_TEST(gui_performance, widgets_made_and_destroyed_leave_memory_as_it_was)
 TB_TEST(gui_performance, a_long_run_holds_the_memory_it_started_with)
 {
     gui_fixture fixture = {0};
-    tb_widget labels[20] = {0};
+    tb_widget labels[20] = TB_ZERO;
     char text[32] = {0};
     size_t warm = 0;
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.width = 300.0f, .height = 200.0f});
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .width = 300.0f, .height = 200.0f));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     for (int32_t index = 0; index < 20; index++)
     {
-        labels[index] = tb_label(frame, &(tb_label_desc){.text = "Unit"});
-        TB_TEST_REQUIRE(tb_grid(labels[index], &(tb_grid_options){.row = index}));
+        labels[index] = tb_label(frame, TB_TEMPORARY(tb_label_desc, .text = "Unit"));
+        TB_TEST_REQUIRE(tb_grid(labels[index], TB_TEMPORARY(tb_grid_options, .row = index)));
         (void)counted_box(frame, 30.0f, 30.0f, index, 1);
     }
     for (size_t step = 0; step < 3000; step++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Unit %zu", step % 500);
         TB_TEST_REQUIRE(tb_widget_set_text(labels[step % 20], text));
-        (void)tb_widget_scroll_to(frame, (tb_vec2){0.0f, (float)(step % 400)});
+        (void)tb_widget_scroll_to(frame, TB_LITERAL(tb_vec2){0.0f, (float)(step % 400)});
         gui_move(&fixture, (float)(step % 290), (float)(step % 190));
         if (step == 600)
         {

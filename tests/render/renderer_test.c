@@ -23,13 +23,14 @@ TB_TEST(renderer_camera, a_camera_sees_what_it_looks_at_down_negative_z)
 
     TB_TEST_EXPECT_FLOAT(camera.near_plane, ==, 0.1f);
     TB_TEST_EXPECT_FLOAT(camera.far_plane, ==, 0.0f);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){3, 2, 5}, (tb_vec3){0, 0, 0}));
-    seen = tb_mat4_transform_point(tb_camera_view(&camera), (tb_vec3){0, 0, 0});
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){3, 2, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    seen = tb_mat4_transform_point(tb_camera_view(&camera), TB_LITERAL(tb_vec3){0, 0, 0});
     TB_TEST_EXPECT_FLOAT_NEAR(seen.x, 0.0f, 1e-4f);
     TB_TEST_EXPECT_FLOAT_NEAR(seen.y, 0.0f, 1e-4f);
-    TB_TEST_EXPECT_FLOAT_NEAR(seen.z, -tb_vec3_length((tb_vec3){3, 2, 5}), 1e-4f);
+    TB_TEST_EXPECT_FLOAT_NEAR(seen.z, -tb_vec3_length(TB_LITERAL(tb_vec3){3, 2, 5}), 1e-4f);
     /* Up stays up. */
-    seen = tb_mat4_transform_direction(tb_camera_view(&camera), (tb_vec3){0, 1, 0});
+    seen = tb_mat4_transform_direction(tb_camera_view(&camera), TB_LITERAL(tb_vec3){0, 1, 0});
     TB_TEST_EXPECT(seen.y > 0.5f);
 }
 
@@ -38,8 +39,10 @@ TB_TEST(renderer_camera, a_camera_cannot_look_straight_up_or_at_itself)
     tb_camera camera = tb_camera_perspective(1.0f);
     const tb_camera before = camera;
 
-    TB_TEST_EXPECT(!tb_camera_look_at(&camera, (tb_vec3){0, 0, 0}, (tb_vec3){0, 5, 0}));
-    TB_TEST_EXPECT(!tb_camera_look_at(&camera, (tb_vec3){1, 1, 1}, (tb_vec3){1, 1, 1}));
+    TB_TEST_EXPECT(
+        !tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 0}, TB_LITERAL(tb_vec3){0, 5, 0}));
+    TB_TEST_EXPECT(
+        !tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){1, 1, 1}, TB_LITERAL(tb_vec3){1, 1, 1}));
     TB_TEST_EXPECT_FLOAT(camera.orientation.w, ==, before.orientation.w);
 }
 
@@ -52,21 +55,21 @@ TB_TEST(renderer_camera, a_picture_placed_in_a_rectangle_is_drawn_there)
     const tb_camera_rect right_half = {0.5f, 0.0f, 0.5f, 1.0f};
     const tb_camera_rect lower_left = {0.0f, 0.5f, 0.5f, 0.5f};
     const tb_mat4 whole =
-        tb_camera_projection_in(&camera, 1.0f, 0.0f, (tb_camera_rect){0, 0, 1, 1});
+        tb_camera_projection_in(&camera, 1.0f, 0.0f, TB_LITERAL(tb_camera_rect){0, 0, 1, 1});
     const tb_mat4 plain = tb_camera_projection_fit(&camera, 1.0f, 0.0f);
     tb_vec4 clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, right_half),
-                                     (tb_vec4){0, 0, -5.0f, 1});
+                                     TB_LITERAL(tb_vec4){0, 0, -5.0f, 1});
 
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, 0.5f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, 0.0f, 1e-5f);
     /* The picture's top left corner, a quarter turn of view wide: the
      * rectangle's, which is the view's top middle. */
     clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, right_half),
-                             (tb_vec4){-5.0f, 5.0f, -5.0f, 1});
+                             TB_LITERAL(tb_vec4){-5.0f, 5.0f, -5.0f, 1});
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, 0.0f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, 1.0f, 1e-5f);
     clip = tb_mat4_transform(tb_camera_projection_in(&camera, 1.0f, 0.0f, lower_left),
-                             (tb_vec4){0, 0, -5.0f, 1});
+                             TB_LITERAL(tb_vec4){0, 0, -5.0f, 1});
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, -0.5f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, -0.5f, 1e-5f);
     /* Depth is the picture's own. */
@@ -88,21 +91,22 @@ TB_TEST(renderer_camera, a_ray_through_a_point_of_the_picture_is_seen_there)
     const float aspect = 16.0f / 9.0f;
     const tb_vec2 point = {0.4f, -0.7f};
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){3, 2, 5}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){3, 2, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
     const tb_ray ray = tb_camera_ray(&camera, aspect, 0.0f, point);
     const tb_mat4 clip_from_world =
         tb_mat4_mul(tb_camera_projection_fit(&camera, aspect, 0.0f), tb_camera_view(&camera));
     const tb_vec3 along = tb_ray_at(ray, 7.0f);
     const tb_vec4 clip =
-        tb_mat4_transform(clip_from_world, (tb_vec4){along.x, along.y, along.z, 1});
+        tb_mat4_transform(clip_from_world, TB_LITERAL(tb_vec4){along.x, along.y, along.z, 1});
 
     TB_TEST_EXPECT_FLOAT_NEAR(tb_vec3_length(ray.direction), 1.0f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(ray.origin.x, 3.0f, 1e-6f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, point.x, 1e-4f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, point.y, 1e-4f);
     /* An orthographic camera looks one way from every point of its plane. */
-    flat.position = (tb_vec3){1, 2, 3};
-    const tb_ray level = tb_camera_ray(&flat, 2.0f, 0.0f, (tb_vec2){1.0f, -1.0f});
+    flat.position = TB_LITERAL(tb_vec3){1, 2, 3};
+    const tb_ray level = tb_camera_ray(&flat, 2.0f, 0.0f, TB_LITERAL(tb_vec2){1.0f, -1.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(level.origin.x, 1.0f + 10.0f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(level.origin.y, 2.0f - 5.0f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(level.direction.z, -1.0f, 1e-6f);
@@ -116,12 +120,12 @@ TB_TEST(renderer_camera, projections_reverse_depth)
     const tb_camera orthographic = tb_camera_orthographic(10.0f);
     const tb_mat4 near_far = tb_camera_projection_of(&perspective, 16.0f / 9.0f);
     const tb_mat4 flat = tb_camera_projection_of(&orthographic, 2.0f);
-    tb_vec4 clip = tb_mat4_transform(near_far, (tb_vec4){0, 0, -0.1f, 1});
+    tb_vec4 clip = tb_mat4_transform(near_far, TB_LITERAL(tb_vec4){0, 0, -0.1f, 1});
 
     TB_TEST_EXPECT_FLOAT_NEAR(clip.z / clip.w, 1.0f, 1e-4f);
-    clip = tb_mat4_transform(near_far, (tb_vec4){0, 0, -1000.0f, 1});
+    clip = tb_mat4_transform(near_far, TB_LITERAL(tb_vec4){0, 0, -1000.0f, 1});
     TB_TEST_EXPECT(clip.z / clip.w < 0.001f);
-    clip = tb_mat4_transform(flat, (tb_vec4){10.0f, 5.0f, 0.0f, 1.0f});
+    clip = tb_mat4_transform(flat, TB_LITERAL(tb_vec4){10.0f, 5.0f, 0.0f, 1.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x, 1.0f, 1e-4f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y, 1.0f, 1e-4f);
 }
@@ -148,7 +152,8 @@ static void expect_corner_at_corner(const tb_camera *camera, float aspect, float
     const tb_vec2 half = tb_camera_half_extent(camera, aspect, reference);
     const tb_mat4 projection = tb_camera_projection_fit(camera, aspect, reference);
     const float ahead = camera->projection == TB_CAMERA_PERSPECTIVE ? -1.0f : 0.0f;
-    const tb_vec4 clip = tb_mat4_transform(projection, (tb_vec4){half.x, half.y, ahead, 1.0f});
+    const tb_vec4 clip =
+        tb_mat4_transform(projection, TB_LITERAL(tb_vec4){half.x, half.y, ahead, 1.0f});
 
     TB_TEST_EXPECT_FLOAT_NEAR(clip.x / clip.w, 1.0f, 1e-4f);
     TB_TEST_EXPECT_FLOAT_NEAR(clip.y / clip.w, 1.0f, 1e-4f);
@@ -351,19 +356,19 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "renderer", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "renderer", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = backend, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -386,22 +391,28 @@ static void draw_frame(tb_renderer *renderer, tb_mesh *cube)
 {
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 3}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(), (tb_vec4){1, 0, 0, 1},
-                                 TB_MESH_FLAT);
-    tb_renderer_draw_mesh(renderer, cube, tb_mat4_translation((tb_vec3){100, 0, 0}),
-                          (tb_vec4){1, 1, 1, 1});
-    tb_debug_line(renderer, (tb_vec3){-5, 1.2f, 0}, (tb_vec3){5, 1.2f, 0}, (tb_vec4){0, 1, 0, 1},
-                  TB_DEBUG_ON_TOP);
-    tb_debug_line(renderer, (tb_vec3){-0.25f, 0, -2}, (tb_vec3){0.25f, 0, -2},
-                  (tb_vec4){0, 0, 1, 1}, 0);
-    tb_debug_box(renderer, tb_mat4_identity(), (tb_vec3){2, 2, 2}, (tb_vec4){1, 1, 0, 1}, 0);
-    tb_debug_sphere(renderer, (tb_vec3){0, 0, 0}, 3.0f, (tb_vec4){1, 1, 1, 1}, 0);
-    tb_debug_grid(renderer, (tb_vec3){0, -3, 0}, 10.0f, 4, (tb_vec4){0.5f, 0.5f, 0.5f, 1}, 0);
-    tb_debug_axes(renderer, tb_mat4_translation((tb_vec3){0, 0, 50}), 1.0f, 0);
-    tb_debug_arrow(renderer, (tb_vec3){0, 0, 60}, (tb_vec3){0, 1, 60}, (tb_vec4){1, 1, 1, 1}, 0);
-    tb_debug_arrow(renderer, (tb_vec3){0, 0, 60}, (tb_vec3){1, 0, 60}, (tb_vec4){1, 1, 1, 1}, 0);
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 3}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(),
+                                 TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+    tb_renderer_draw_mesh(renderer, cube, tb_mat4_translation(TB_LITERAL(tb_vec3){100, 0, 0}),
+                          TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_debug_line(renderer, TB_LITERAL(tb_vec3){-5, 1.2f, 0}, TB_LITERAL(tb_vec3){5, 1.2f, 0},
+                  TB_LITERAL(tb_vec4){0, 1, 0, 1}, TB_DEBUG_ON_TOP);
+    tb_debug_line(renderer, TB_LITERAL(tb_vec3){-0.25f, 0, -2}, TB_LITERAL(tb_vec3){0.25f, 0, -2},
+                  TB_LITERAL(tb_vec4){0, 0, 1, 1}, 0);
+    tb_debug_box(renderer, tb_mat4_identity(), TB_LITERAL(tb_vec3){2, 2, 2},
+                 TB_LITERAL(tb_vec4){1, 1, 0, 1}, 0);
+    tb_debug_sphere(renderer, TB_LITERAL(tb_vec3){0, 0, 0}, 3.0f, TB_LITERAL(tb_vec4){1, 1, 1, 1},
+                    0);
+    tb_debug_grid(renderer, TB_LITERAL(tb_vec3){0, -3, 0}, 10.0f, 4,
+                  TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 1}, 0);
+    tb_debug_axes(renderer, tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 50}), 1.0f, 0);
+    tb_debug_arrow(renderer, TB_LITERAL(tb_vec3){0, 0, 60}, TB_LITERAL(tb_vec3){0, 1, 60},
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1}, 0);
+    tb_debug_arrow(renderer, TB_LITERAL(tb_vec3){0, 0, 60}, TB_LITERAL(tb_vec3){1, 0, 60},
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1}, 0);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
@@ -439,15 +450,16 @@ TB_TEST(renderer_frame, a_display_clear_shows_as_the_color_asked_for)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(shades); index++)
     {
         const float shade = shades[index];
-        const tb_vec4 clear =
-            tb_renderer_display_clear(opened.renderer, (tb_vec4){shade, shade, shade, 0.5f});
+        const tb_vec4 clear = tb_renderer_display_clear(
+            opened.renderer, TB_LITERAL(tb_vec4){shade, shade, shade, 0.5f});
         TB_TEST_CONTEXT("shade %g", (double)shade);
         TB_TEST_EXPECT(clear.x >= 0.0f);
         TB_TEST_EXPECT_FLOAT_NEAR(shown_channel(clear.x), shade, 1e-4f);
         TB_TEST_EXPECT_FLOAT(clear.w, ==, 0.5f);
     }
     tb_test_context_clear();
-    const tb_vec4 below = tb_renderer_display_clear(opened.renderer, (tb_vec4){-1.0f, 2.0f, 0, 1});
+    const tb_vec4 below =
+        tb_renderer_display_clear(opened.renderer, TB_LITERAL(tb_vec4){-1.0f, 2.0f, 0, 1});
     TB_TEST_EXPECT_FLOAT(below.x, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(shown_channel(below.y), 1.0f, 1e-4f);
     close_screen(&opened);
@@ -455,7 +467,7 @@ TB_TEST(renderer_frame, a_display_clear_shows_as_the_color_asked_for)
 
 static void count_custom(const tb_renderer_draw_context *draw)
 {
-    int *const calls = draw->context;
+    int *const calls = (int *)draw->context;
     TB_TEST_EXPECT(draw->list != NULL && draw->device != NULL);
     TB_TEST_EXPECT_UINT(draw->width, >, 0);
     (*calls)++;
@@ -491,7 +503,8 @@ TB_TEST(renderer_frame, frames_run_on_the_null_backend)
         tb_rhi_format color = TB_RHI_FORMAT_UNKNOWN;
         tb_rhi_format depth = TB_RHI_FORMAT_UNKNOWN;
         tb_camera camera = tb_camera_orthographic(4.0f);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         tb_renderer_draw_custom(opened.renderer, count_custom, &calls);
         tb_renderer_draw_custom(opened.renderer, count_custom, &calls);
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);

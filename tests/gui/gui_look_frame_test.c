@@ -27,16 +27,16 @@ static void open_look_screen(look_screen *opened)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
-    *opened = (look_screen){0};
+    *opened = TB_LITERAL(look_screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     opened->window = golden_window(opened->system, "gui");
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -70,7 +70,8 @@ static void expect_look(look_screen *opened, gui_fixture *fixture, const char *n
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_gui_draw(fixture->gui, opened->renderer);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -90,20 +91,20 @@ static void open_look_gui(gui_fixture *fixture)
  * are placed in. */
 static tb_widget look_form(tb_widget root)
 {
-    const tb_widget form = tb_frame(root, &(tb_frame_desc){.padding = 4, .background = true});
+    const tb_widget form =
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 4, .background = true));
 
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1}));
-    TB_TEST_REQUIRE(tb_grid(form, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1)));
+    TB_TEST_REQUIRE(tb_grid(form, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
     return form;
 }
 
 static void place(tb_widget widget, int32_t row, int32_t column)
 {
-    TB_TEST_REQUIRE(tb_grid(
-        widget,
-        &(tb_grid_options){
-            .row = row, .column = column, .sticky = TB_STICKY_W, .padx = {2, 2}, .pady = {1, 1}}));
+    TB_TEST_REQUIRE(
+        tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = row, .column = column,
+                                     .sticky = TB_STICKY_W, .padx = {2, 2}, .pady = {1, 1})));
 }
 
 /* Rest the mouse on a widget, as last laid out. */
@@ -121,22 +122,25 @@ static void expect_forms(look_screen *opened, gui_fixture *fixture, const char *
 {
     const tb_widget form = look_form(tb_gui_root(fixture->gui));
     const tb_var choice = tb_var_string(fixture->gui, "a");
-    const tb_widget apply = tb_button(form, &(tb_button_desc){.text = "Apply"});
-    const tb_widget ok = tb_button(form, &(tb_button_desc){.text = "OK", .is_default = true});
-    const tb_widget off = tb_button(form, &(tb_button_desc){.text = "Off"});
-    const tb_widget grid = tb_checkbutton(form, &(tb_checkbutton_desc){.text = "Grid"});
-    const tb_widget first =
-        tb_radiobutton(form, &(tb_radiobutton_desc){.text = "A", .variable = choice, .value = "a"});
-    const tb_widget second =
-        tb_radiobutton(form, &(tb_radiobutton_desc){.text = "B", .variable = choice, .value = "b"});
-    const tb_widget slider = tb_scale(form, &(tb_scale_desc){.value = 40, .length = 100});
+    const tb_widget apply = tb_button(form, TB_TEMPORARY(tb_button_desc, .text = "Apply"));
+    const tb_widget ok =
+        tb_button(form, TB_TEMPORARY(tb_button_desc, .text = "OK", .is_default = true));
+    const tb_widget off = tb_button(form, TB_TEMPORARY(tb_button_desc, .text = "Off"));
+    const tb_widget grid = tb_checkbutton(form, TB_TEMPORARY(tb_checkbutton_desc, .text = "Grid"));
+    const tb_widget first = tb_radiobutton(
+        form, TB_TEMPORARY(tb_radiobutton_desc, .text = "A", .variable = choice, .value = "a"));
+    const tb_widget second = tb_radiobutton(
+        form, TB_TEMPORARY(tb_radiobutton_desc, .text = "B", .variable = choice, .value = "b"));
+    const tb_widget slider =
+        tb_scale(form, TB_TEMPORARY(tb_scale_desc, .value = 40, .length = 100));
     const tb_widget progress =
-        tb_progressbar(form, &(tb_progressbar_desc){.value = 60, .length = 100});
+        tb_progressbar(form, TB_TEMPORARY(tb_progressbar_desc, .value = 60, .length = 100));
     static const char *const levels[] = {"Low", "High"};
-    const tb_widget combo = tb_combobox(
-        form, &(tb_combobox_desc){.values = levels, .value_count = 2, .current = 1, .width = 6});
-    const tb_widget spin = tb_spinbox(form, &(tb_spinbox_desc){.value = 5, .width = 4});
-    const tb_widget entry = tb_entry(form, &(tb_entry_desc){.text = "Name", .width = 8});
+    const tb_widget combo =
+        tb_combobox(form, TB_TEMPORARY(tb_combobox_desc, .values = levels, .value_count = 2,
+                                       .current = 1, .width = 6));
+    const tb_widget spin = tb_spinbox(form, TB_TEMPORARY(tb_spinbox_desc, .value = 5, .width = 4));
+    const tb_widget entry = tb_entry(form, TB_TEMPORARY(tb_entry_desc, .text = "Name", .width = 8));
 
     place(apply, 0, 0);
     place(ok, 1, 0);
@@ -149,8 +153,8 @@ static void expect_forms(look_screen *opened, gui_fixture *fixture, const char *
     place(combo, 2, 1);
     place(spin, 3, 1);
     place(entry, 4, 1);
-    TB_TEST_REQUIRE(
-        tb_widget_set(grid, "selected", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = true}}));
+    TB_TEST_REQUIRE(tb_widget_set(grid, "selected",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_BOOL, {.boolean = true})));
     tb_widget_set_enabled(off, false);
     gui_update(fixture);
     /* Focused as the keyboard focuses it, so that its ring is shown. */
@@ -235,10 +239,9 @@ static void themes_match_their_golden_images_case(void)
         /* The fixture's GUI, with the catalog the roles' fonts come from. */
         const tb_ui_theme palette = *tb_gui_theme(fixture.gui);
         tb_gui_destroy(fixture.gui);
-        fixture.gui = tb_gui_create(&(tb_gui_options){.theme = &palette,
-                                                      .catalog = catalog,
-                                                      .style_theme = themes[index],
-                                                      .scale = scales[index]});
+        fixture.gui =
+            tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = catalog,
+                                       .scale = scales[index], .style_theme = themes[index]));
         gui_resize(&fixture, GOLDEN_WIDTH, GOLDEN_HEIGHT, 1.0f);
         TB_TEST_CONTEXT("%s", names[index]);
         expect_forms(&opened, &fixture, names[index]);
@@ -294,25 +297,29 @@ static void containers_match_their_golden_image_case(void)
     const tb_widget form = look_form(tb_gui_root(fixture.gui));
     const tb_widget bar = tb_menubar(form);
     const tb_widget file = tb_menu(bar);
-    const tb_widget book = tb_notebook(form, &(tb_notebook_desc){.padding = 2});
-    const tb_widget tree =
-        tb_treeview(book, &(tb_treeview_desc){.height = 4, .heading = "Name", .tree_width = 110});
+    const tb_widget book = tb_notebook(form, TB_TEMPORARY(tb_notebook_desc, .padding = 2));
+    const tb_widget tree = tb_treeview(
+        book, TB_TEMPORARY(tb_treeview_desc, .height = 4, .heading = "Name", .tree_width = 110));
     const tb_widget other = tb_frame(book, NULL);
     static const char *const names[] = {"Sun", "Moon", "Stars", "Clouds", "Rain"};
-    const tb_widget list = tb_listbox(
-        form, &(tb_listbox_desc){.width = 70, .height = 3, .items = names, .item_count = 5});
+    const tb_widget list = tb_listbox(form, TB_TEMPORARY(tb_listbox_desc, .width = 70, .height = 3,
+                                                         .items = names, .item_count = 5));
 
-    TB_TEST_REQUIRE(tb_menu_add(file, &(tb_menu_item_desc){.label = "&Open"}) != SIZE_MAX);
+    TB_TEST_REQUIRE(tb_menu_add(file, TB_TEMPORARY(tb_menu_item_desc, .label = "&Open")) !=
+                    SIZE_MAX);
     TB_TEST_REQUIRE(tb_menubar_add(bar, "&File", file) != SIZE_MAX);
     TB_TEST_REQUIRE(tb_menubar_add(bar, "&Edit", tb_menu(bar)) != SIZE_MAX);
-    TB_TEST_REQUIRE(
-        tb_grid(bar, &(tb_grid_options){.row = 0, .column_span = 2, .sticky = TB_STICKY_EW}));
-    const tb_tree_item lights = tb_treeview_insert(
-        tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "Lights", .open = true});
+    TB_TEST_REQUIRE(tb_grid(
+        bar, TB_TEMPORARY(tb_grid_options, .row = 0, .column_span = 2, .sticky = TB_STICKY_EW)));
+    const tb_tree_item lights =
+        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                           TB_TEMPORARY(tb_tree_item_desc, .text = "Lights", .open = true));
     const tb_tree_item sun =
-        tb_treeview_insert(tree, lights, SIZE_MAX, &(tb_tree_item_desc){.text = "Sun"});
-    (void)tb_treeview_insert(tree, lights, SIZE_MAX, &(tb_tree_item_desc){.text = "Lamp"});
-    (void)tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "Props"});
+        tb_treeview_insert(tree, lights, SIZE_MAX, TB_TEMPORARY(tb_tree_item_desc, .text = "Sun"));
+    (void)tb_treeview_insert(tree, lights, SIZE_MAX,
+                             TB_TEMPORARY(tb_tree_item_desc, .text = "Lamp"));
+    (void)tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                             TB_TEMPORARY(tb_tree_item_desc, .text = "Props"));
     TB_TEST_REQUIRE(tb_treeview_select(tree, sun, true));
     TB_TEST_REQUIRE(tb_notebook_add(book, tree, "Scene") != SIZE_MAX);
     TB_TEST_REQUIRE(tb_notebook_add(book, other, "Assets") != SIZE_MAX);

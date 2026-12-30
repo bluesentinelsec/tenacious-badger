@@ -105,7 +105,7 @@ static tb_terminal *open_virtual(void)
 static void decode(tb_terminal *terminal, const char *bytes, size_t length, char *text,
                    size_t capacity)
 {
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     text[0] = '\0';
     tb_terminal_feed(terminal, bytes, length);
     while (tb_terminal_read(terminal, 0, &event, NULL) == TB_TERMINAL_OK)
@@ -244,7 +244,7 @@ TB_TEST(terminal_decode, bracketed_paste_is_one_event)
     decode(terminal, "\x1b[200~cut", 9, text, sizeof(text));
     TB_TEST_EXPECT_STRING(text, ==, "");
     tb_terminal_end_input(terminal);
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     TB_TEST_REQUIRE_INT(tb_terminal_read(terminal, 0, &event, NULL), ==, TB_TERMINAL_OK);
     TB_TEST_EXPECT_INT(event.type, ==, TB_TERMINAL_EVENT_PASTE);
     TB_TEST_EXPECT_UINT(event.paste_length, ==, 3);
@@ -257,7 +257,7 @@ TB_TEST(terminal_decode, pastes_queued_together_keep_their_text)
 {
     static const char bytes[] = "\x1b[200~first\x1b[201~\x1b[200~second\x1b[201~";
     tb_terminal *terminal = open_virtual();
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
 
     tb_terminal_feed(terminal, bytes, sizeof(bytes) - 1);
     TB_TEST_REQUIRE_INT(tb_terminal_read(terminal, 0, &event, NULL), ==, TB_TERMINAL_OK);
@@ -276,7 +276,7 @@ TB_TEST(terminal_decode, pieces_fed_before_a_read_decode_whole)
     static const char bytes[] = "\x1b[1;5A\xE2\x82\xAC\x1b[<0;2;3M";
     char text[DESCRIPTION_CAPACITY] = {0};
     tb_terminal *terminal = open_virtual();
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
 
     for (size_t index = 0; index < sizeof(bytes) - 1; index++)
     {
@@ -372,7 +372,7 @@ TB_TEST(terminal_virtual, resizes_are_events)
 {
     tb_terminal *terminal = open_virtual();
     tb_terminal_size size = {0};
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 
     tb_terminal_size_of(terminal, &size);
@@ -397,7 +397,7 @@ TB_TEST(terminal_virtual, resizes_are_events)
 TB_TEST(terminal_virtual, the_end_of_the_input_comes_after_its_events)
 {
     tb_terminal *terminal = open_virtual();
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 
     tb_terminal_feed(terminal, "x\x1b", 2);

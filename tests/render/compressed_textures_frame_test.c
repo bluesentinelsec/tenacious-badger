@@ -54,7 +54,7 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -63,7 +63,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.compressed", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -73,8 +73,8 @@ static void open_screen(screen *opened)
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     opened->floor = tb_mesh_create_shape(opened->renderer, TB_MESH_PLANE, 0);
-    tb_renderer_set_quality(opened->renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 4});
+    tb_renderer_set_quality(
+        opened->renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 4));
 }
 
 static const uint8_t *finish(screen *opened)
@@ -96,7 +96,8 @@ static void paint(uint8_t *pixels, tb_texture_content content)
     {
         const float x = (float)(index % SIDE) * 2.0f * TB_PI / (float)SIDE;
         const float y = (float)(index / SIDE) * 2.0f * TB_PI / (float)SIDE;
-        const tb_vec3 bump = tb_vec3_normalize((tb_vec3){0.5f * sinf(x), 0.4f * cosf(y), 1.0f});
+        const tb_vec3 bump =
+            tb_vec3_normalize(TB_LITERAL(tb_vec3){0.5f * sinf(x), 0.4f * cosf(y), 1.0f});
         const tb_vec3 color = {0.6f * sinf(x), 0.6f * cosf(y), 0.5f * sinf(x + y)};
         const tb_vec3 value = content == TB_TEXTURE_NORMAL ? bump : color;
         uint8_t *const texel = &pixels[index * 4u];
@@ -112,8 +113,8 @@ static const uint8_t *draw(screen *opened, bool compressed)
 {
     static const tb_texture_content contents[3] = {TB_TEXTURE_COLOR, TB_TEXTURE_NORMAL,
                                                    TB_TEXTURE_DATA};
-    tb_rhi_device_info info = {0};
-    uint8_t *const pixels = tb_malloc(SIDE * SIDE * 4u);
+    tb_rhi_device_info info = TB_ZERO;
+    uint8_t *const pixels = (uint8_t *)tb_malloc(SIDE * SIDE * 4u);
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
     tb_camera camera = tb_camera_perspective(tb_radians(50.0f));
     tb_texture *textures[3] = {0};
@@ -124,26 +125,26 @@ static const uint8_t *draw(screen *opened, bool compressed)
     for (size_t index = 0; index < 3u; index++)
     {
         paint(pixels, contents[index]);
-        textures[index] = tb_texture_create(opened->renderer,
-                                            &(tb_texture_desc){.width = SIDE,
-                                                               .height = SIDE,
-                                                               .content = contents[index],
-                                                               .compressed = compressed},
-                                            pixels, SIDE * SIDE * 4u);
+        textures[index] =
+            tb_texture_create(opened->renderer,
+                              TB_TEMPORARY(tb_texture_desc, .width = SIDE, .height = SIDE,
+                                           .content = contents[index], .compressed = compressed),
+                              pixels, SIDE * SIDE * 4u);
         TB_TEST_EXPECT(tb_texture_is_compressed(textures[index]) == (compressed && blocks));
     }
     tb_free(pixels);
     desc.base_color = textures[0];
     desc.normal = textures[1];
     desc.metallic_roughness = textures[2];
-    desc.uv_scale = (tb_vec2){20.0f, 20.0f};
+    desc.uv_scale = TB_LITERAL(tb_vec2){20.0f, 20.0f};
     tb_material *const material = tb_material_create(opened->renderer, &desc);
-    camera.position = (tb_vec3){0, 1.5f, 19};
-    camera.orientation = tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -0.3f);
+    camera.position = TB_LITERAL(tb_vec3){0, 1.5f, 19};
+    camera.orientation = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, -0.3f);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(opened->renderer, opened->floor,
-                                   tb_mat4_scaling((tb_vec3){40, 1, 40}), material);
+                                   tb_mat4_scaling(TB_LITERAL(tb_vec3){40, 1, 40}), material);
     seen = finish(opened);
     tb_material_destroy(opened->renderer, material);
     for (size_t index = 0; index < 3u; index++)

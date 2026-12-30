@@ -51,10 +51,9 @@ static void close_screen(screen *opened)
 
 static void ask(screen *opened, uint32_t light_shadows)
 {
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .max_lights = 16,
-                                                                     .light_shadows = light_shadows,
-                                                                     .light_shadow_size = 2048});
+    tb_renderer_set_quality(
+        opened->renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16,
+                                       .light_shadows = light_shadows, .light_shadow_size = 2048));
 }
 
 static void open_screen(screen *opened)
@@ -68,7 +67,7 @@ static void open_screen(screen *opened)
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -77,7 +76,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.light_shadows", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -91,7 +90,7 @@ static void open_screen(screen *opened)
     opened->white = tb_material_create(opened->renderer, &desc);
     desc.blended = true;
     opened->glass = tb_material_create(opened->renderer, &desc);
-    tb_renderer_set_ambient(opened->renderer, (tb_vec3){0}, (tb_vec3){0});
+    tb_renderer_set_ambient(opened->renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
     ask(opened, 4);
 }
 
@@ -105,17 +104,18 @@ static const uint8_t *draw(screen *opened, tb_quat turn, tb_vec3 square, tb_mate
     uint32_t width = 0;
     uint32_t height = 0;
 
-    camera.position = tb_quat_rotate(turn, (tb_vec3){0, 0, 5});
+    camera.position = tb_quat_rotate(turn, TB_LITERAL(tb_vec3){0, 0, 5});
     camera.orientation = turn;
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(
         opened->renderer, opened->quad,
-        tb_mat4_mul(turned, tb_mat4_scaling((tb_vec3){4.0f, 4.0f, 1.0f})), wall);
+        tb_mat4_mul(turned, tb_mat4_scaling(TB_LITERAL(tb_vec3){4.0f, 4.0f, 1.0f})), wall);
     tb_renderer_draw_mesh_material(
         opened->renderer, opened->quad,
         tb_mat4_mul(turned, tb_mat4_mul(tb_mat4_translation(square),
-                                        tb_mat4_scaling((tb_vec3){0.15f, 0.15f, 1.0f}))),
+                                        tb_mat4_scaling(TB_LITERAL(tb_vec3){0.15f, 0.15f, 1.0f}))),
         opened->white);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -154,12 +154,12 @@ static void a_shadow_falls_away_from_a_light_case(void)
     const tb_vec3 middle = {0, 0, 1};
     const tb_vec3 higher = {0, 0.4f, 1};
     /* The way the wall is from the light: the six faces of a cube, each once. */
-    const tb_quat turns[6] = {tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, 0.0f),
-                              tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI),
-                              tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI * 0.5f),
-                              tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI * -0.5f),
-                              tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, TB_PI * 0.5f),
-                              tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, TB_PI * -0.5f)};
+    const tb_quat turns[6] = {tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, 0.0f),
+                              tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI),
+                              tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI * 0.5f),
+                              tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI * -0.5f),
+                              tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, TB_PI * 0.5f),
+                              tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, TB_PI * -0.5f)};
     screen opened = {0};
     tb_light light = TB_LIGHT_INIT;
     tb_light_id id = {0};
@@ -170,7 +170,7 @@ static void a_shadow_falls_away_from_a_light_case(void)
     light.range = 20.0f;
     light.inner_angle = 0.9f;
     light.outer_angle = 1.0f;
-    light.position = (tb_vec3){-1, 0, 2};
+    light.position = TB_LITERAL(tb_vec3){-1, 0, 2};
     id = tb_renderer_add_light(opened.renderer, &light);
     for (int spot = 0; spot < 2; spot++)
     {
@@ -178,8 +178,8 @@ static void a_shadow_falls_away_from_a_light_case(void)
         for (int turn = 0; turn < 6; turn++)
         {
             TB_TEST_CONTEXT("spot %d, turn %d", spot, turn);
-            light.position = tb_quat_rotate(turns[turn], (tb_vec3){-1, 0, 2});
-            light.direction = tb_quat_rotate(turns[turn], (tb_vec3){1, 0, -1});
+            light.position = tb_quat_rotate(turns[turn], TB_LITERAL(tb_vec3){-1, 0, 2});
+            light.direction = tb_quat_rotate(turns[turn], TB_LITERAL(tb_vec3){1, 0, -1});
             TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
             shadow_is_at(draw(&opened, turns[turn], middle, opened.white), 0.0f);
         }
@@ -193,13 +193,13 @@ static void a_shadow_falls_away_from_a_light_case(void)
     /* What is inside the light's own radius is the lamp, which shades nothing. */
     light.kind = TB_LIGHT_POINT;
     light.source_radius = 0.4f;
-    light.position = tb_quat_rotate(turns[5], (tb_vec3){0, 0, 1.2f});
+    light.position = tb_quat_rotate(turns[5], TB_LITERAL(tb_vec3){0, 0, 1.2f});
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
     TB_TEST_EXPECT_INT(wall_at(draw(&opened, turns[5], middle, opened.white), 0.6f, 0.0f), >, 60);
     light.source_radius = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
     TB_TEST_EXPECT_INT(wall_at(draw(&opened, turns[5], middle, opened.white), 0.6f, 0.0f), <=, 2);
-    light.position = tb_quat_rotate(turns[5], (tb_vec3){-1, 0, 2});
+    light.position = tb_quat_rotate(turns[5], TB_LITERAL(tb_vec3){-1, 0, 2});
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
     /* Without: a quality that has none. */
     ask(&opened, 0);

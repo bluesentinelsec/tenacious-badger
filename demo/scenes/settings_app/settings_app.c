@@ -35,8 +35,8 @@ static void settings_find_path(char *path, size_t capacity)
     {
         return;
     }
-    if (tb_path_join(tb_fs_native_style(), (tb_path_view){base, tb_str_length(base)},
-                     (tb_path_view){name, sizeof(name) - 1}, path, capacity,
+    if (tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){base, tb_str_length(base)},
+                     TB_LITERAL(tb_path_view){name, sizeof(name) - 1}, path, capacity,
                      &required) != TB_PATH_OK)
     {
         path[0] = '\0';
@@ -45,7 +45,7 @@ static void settings_find_path(char *path, size_t capacity)
 
 static bool settings_scene_create(tb_host_kit *box, void **state)
 {
-    settings_scene *const scene = tb_calloc(1, sizeof(*scene));
+    settings_scene *const scene = (settings_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -56,8 +56,8 @@ static bool settings_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     /* The window takes its look from its own preferences, not the host's. */
     char path[512] = {0};
     settings_find_path(path, sizeof(path));
@@ -67,7 +67,7 @@ static bool settings_scene_create(tb_host_kit *box, void **state)
 
 static void settings_scene_destroy(tb_host_kit *box, void *state)
 {
-    settings_scene *const scene = state;
+    settings_scene *const scene = (settings_scene *)state;
 
     if (scene == NULL)
     {
@@ -93,7 +93,7 @@ static void settings_scene_destroy(tb_host_kit *box, void *state)
 
 static bool settings_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    settings_scene *const scene = state;
+    settings_scene *const scene = (settings_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -116,7 +116,7 @@ static bool settings_scene_event(tb_host_kit *box, void *state, const tb_window_
 
 static void settings_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    settings_scene *const scene = state;
+    settings_scene *const scene = (settings_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -136,4 +136,4 @@ static const tb_host_kit_scene settings_app_kit = {.create = settings_scene_crea
                                                    .clear = {0.10f, 0.11f, 0.13f, 1},
                                                    .whole_window = true};
 
-const tb_host_scene demo_scene_settings_app = {.kit = &settings_app_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_settings_app = {.kit = &settings_app_kit};

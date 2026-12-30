@@ -35,7 +35,7 @@ static bool open_device(tb_rhi_device **device, tb_log *log)
                                                .validation = true,
                                                .log = log};
         const uint32_t needed = TB_RHI_FEATURE_RAY_QUERY | TB_RHI_FEATURE_BINDLESS;
-        tb_rhi_device_info info = {0};
+        tb_rhi_device_info info = TB_ZERO;
         if (tb_rhi_device_create(&options, device, NULL) != TB_RHI_OK)
         {
             continue;

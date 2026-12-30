@@ -9,6 +9,7 @@
  * must follow the start of the right function more closely than the start of
  * any of the others. */
 #include "badger/assert.h"
+#include "badger/language.h"
 #include "badger/platform.h"
 #include "badger/stack.h"
 #include "badger/test.h"
@@ -31,10 +32,10 @@ typedef struct capture
 
 /* Not static, so that a platform which names only what a program keeps the
  * names of can name them. */
-void stack_test_innermost(capture *into);
-void stack_test_middle(capture *into);
-void stack_test_outer(capture *into);
-void stack_test_outermost(capture *into);
+TB_EXTERN_C void stack_test_innermost(capture *into);
+TB_EXTERN_C void stack_test_middle(capture *into);
+TB_EXTERN_C void stack_test_outer(capture *into);
+TB_EXTERN_C void stack_test_outermost(capture *into);
 
 /* Each call goes through a pointer that the compiler must read again every
  * time, and each function has something left to do when its call returns.
@@ -186,7 +187,7 @@ TB_TEST(platform_stack, an_address_is_described_by_its_module)
     const capture all = capture_with(FRAME_CAPACITY, 0);
     tb_stack_location location = {0};
     tb_stack_location direct = {0};
-    tb_stack_location nothing = {.line = 7, .function = "left over", .module = "left over"};
+    tb_stack_location nothing = {.function = "left over", .module = "left over", .line = 7};
     /* An address in this program that no capture is needed for. In a build
      * that links incrementally it is a jump to the function, not the
      * function, so only its module is checked. */
@@ -237,7 +238,7 @@ TB_TEST(platform_stack, an_address_is_described_by_its_module)
 
 static void capture_and_describe(void *argument)
 {
-    tb_platform_atomic_size *const wrong_count = argument;
+    tb_platform_atomic_size *const wrong_count = (tb_platform_atomic_size *)argument;
 
     for (size_t round = 0; round < THREAD_ROUNDS; round++)
     {
@@ -259,7 +260,7 @@ static void capture_and_describe(void *argument)
 TB_TEST(platform_stack, threads_capture_and_describe_at_the_same_time)
 {
     tb_platform_atomic_size wrong_count = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {

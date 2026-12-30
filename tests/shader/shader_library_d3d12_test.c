@@ -23,7 +23,7 @@
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 TB_TEST(shader_library_d3d12, ahead_of_time_and_run_time_compiles_give_the_same_bytes)
@@ -75,7 +75,7 @@ TB_TEST(shader_library_d3d12, ahead_of_time_and_run_time_compiles_give_the_same_
         tb_shader_key key = {0};
         const void *ahead = NULL;
         size_t ahead_size = 0;
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         TB_TEST_REQUIRE_INT(tb_shader_key_make(&request, &key), ==, TB_SHADER_OK);
         TB_TEST_REQUIRE(tb_shader_library_find(library, &key, &ahead, &ahead_size));
         TB_TEST_REQUIRE_INT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
@@ -100,7 +100,8 @@ TB_TEST(shader_library_d3d12, the_cache_keeps_what_was_compiled)
         TB_TEST_SKIP("%s", error.message);
     }
     tb_arena *const arena = tb_arena_create(0);
-    TB_TEST_REQUIRE_INT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_INT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                        TB_FS_OK);
     TB_TEST_REQUIRE_INT(tb_shader_cache_open(root, &cache), ==, TB_SHADER_CACHE_OK);
     const tb_shader_loader loader = tb_shader_engine_loader();
     tb_shader_compile_request request = {0};
@@ -111,8 +112,8 @@ TB_TEST(shader_library_d3d12, the_cache_keeps_what_was_compiled)
     request.target = TB_SHADER_TARGET_DXIL;
     request.dxc = dxc;
     const tb_shader_lookup lookup = {.cache = cache};
-    tb_shader_compiled first = {0};
-    tb_shader_compiled second = {0};
+    tb_shader_compiled first = TB_ZERO;
+    tb_shader_compiled second = TB_ZERO;
     tb_shader_key first_key = {0};
     tb_shader_key second_key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_LIBRARY;
@@ -153,14 +154,14 @@ static tb_rhi_result open_renderer(tb_window_system *system, tb_vfs *vfs, tb_win
 {
     tb_renderer_options options = {0};
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "shaders", .width = 64, .height = 64, .fixed_size = true},
-            window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "shaders", .width = 64,
+                                      .height = 64, .fixed_size = true),
+                         window, NULL),
         ==, TB_WINDOW_OK);
     options.window = *window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
-                                             .adapter = TB_RHI_ADAPTER_SOFTWARE};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
+                                                       .adapter = TB_RHI_ADAPTER_SOFTWARE};
     options.shader_vfs = vfs;
     options.shader_library_only = true;
     return tb_renderer_create(&options, renderer, error);
@@ -175,7 +176,7 @@ TB_TEST(shader_library_d3d12, the_renderer_draws_with_the_library_alone)
     tb_window *window = NULL;
     tb_renderer *renderer = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     if (tb_fs_query(view(LIBRARY_PATH), &info) != TB_FS_OK)
     {
         TB_TEST_SKIP("the build made no shader library at %s", LIBRARY_PATH);

@@ -23,11 +23,11 @@ static tb_rhi_buffer make_buffer(tb_rhi_device *device, uint64_t size, uint32_t 
 {
     tb_rhi_buffer buffer = {0};
 
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = size, .usage = usage, .memory = memory},
-                             &buffer, NULL),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
+                                                           .usage = usage, .memory = memory),
+                                              &buffer, NULL),
+                         ==, TB_RHI_OK);
     return buffer;
 }
 
@@ -38,32 +38,32 @@ static rays open_rays(void)
     rays opened = {0};
 
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL},
+        tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_NULL),
                              &opened.device, NULL),
         ==, TB_RHI_OK);
     opened.vertices = make_buffer(opened.device, 48, TB_RHI_BUFFER_VERTEX, TB_RHI_MEMORY_GPU);
     opened.indices = make_buffer(opened.device, 24, TB_RHI_BUFFER_INDEX, TB_RHI_MEMORY_GPU);
     opened.scratch = make_buffer(opened.device, 4096, TB_RHI_BUFFER_STORAGE, TB_RHI_MEMORY_GPU);
     opened.instances = make_buffer(opened.device, 256, 0, TB_RHI_MEMORY_UPLOAD);
-    opened.geometry = (tb_rhi_ray_geometry){.vertices = opened.vertices,
-                                            .vertex_stride = 12,
-                                            .vertex_count = 4,
-                                            .indices = opened.indices,
-                                            .index_count = 6,
-                                            .index_format = TB_RHI_FORMAT_R32_UINT,
-                                            .opaque = true};
+    opened.geometry = TB_LITERAL(tb_rhi_ray_geometry){.vertices = opened.vertices,
+                                                      .vertex_stride = 12,
+                                                      .vertex_count = 4,
+                                                      .indices = opened.indices,
+                                                      .index_count = 6,
+                                                      .index_format = TB_RHI_FORMAT_R32_UINT,
+                                                      .opaque = true};
     TB_TEST_REQUIRE_UINT(tb_rhi_acceleration_create(
                              opened.device,
-                             &(tb_rhi_acceleration_desc){.geometries = &opened.geometry,
-                                                         .geometry_count = 1,
-                                                         .flags = TB_RHI_ACCELERATION_UPDATABLE,
-                                                         .name = "mesh"},
+                             TB_TEMPORARY(tb_rhi_acceleration_desc, .geometries = &opened.geometry,
+                                          .geometry_count = 1,
+                                          .flags = TB_RHI_ACCELERATION_UPDATABLE, .name = "mesh"),
                              &opened.bottom, NULL),
                          ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_acceleration_create(opened.device,
-                                   &(tb_rhi_acceleration_desc){.max_instances = 4, .name = "scene"},
-                                   &opened.top, NULL),
+        tb_rhi_acceleration_create(
+            opened.device,
+            TB_TEMPORARY(tb_rhi_acceleration_desc, .max_instances = 4, .name = "scene"),
+            &opened.top, NULL),
         ==, TB_RHI_OK);
     return opened;
 }
@@ -127,12 +127,10 @@ TB_TEST(rhi_rays, a_scene_builds_and_has_an_index)
     tb_rhi_cmd_build_accelerations(list, &build, 1);
     tb_rhi_cmd_acceleration_barrier(list);
     tb_rhi_cmd_build_accelerations(list,
-                                   &(tb_rhi_acceleration_build){.target = opened.top,
-                                                                .instances = opened.instances,
-                                                                .instance_offset = 64,
-                                                                .instance_count = 1,
-                                                                .scratch = opened.scratch,
-                                                                .scratch_offset = 256},
+                                   TB_TEMPORARY(tb_rhi_acceleration_build, .target = opened.top,
+                                                .instances = opened.instances,
+                                                .instance_offset = 64, .instance_count = 1,
+                                                .scratch = opened.scratch, .scratch_offset = 256),
                                    1);
     TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_wait(opened.device, submission), ==, TB_RHI_OK);
@@ -163,9 +161,9 @@ TB_TEST(rhi_rays, a_full_heap_makes_no_structure)
     const tb_rhi_acceleration_desc desc = {.max_instances = 1};
 
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create(
-            &(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL, .bindless_resources = 1},
-            &device, NULL),
+        tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_NULL,
+                                          .bindless_resources = 1),
+                             &device, NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_acceleration_create(device, &desc, &first, NULL), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_acceleration_create(device, &desc, &second, &error), ==,
@@ -185,29 +183,29 @@ typedef struct mistake
 
 static void build_mistaken(void *context)
 {
-    const mistake *const made = context;
+    const mistake *const made = (const mistake *)context;
 
     tb_rhi_cmd_build_accelerations(made->list, &made->build, 1);
 }
 
 static void make_of_both(void *context)
 {
-    const rays *const opened = context;
+    const rays *const opened = (const rays *)context;
     tb_rhi_acceleration made = {0};
 
     (void)tb_rhi_acceleration_create(opened->device,
-                                     &(tb_rhi_acceleration_desc){.geometries = &opened->geometry,
-                                                                 .geometry_count = 1,
-                                                                 .max_instances = 1},
+                                     TB_TEMPORARY(tb_rhi_acceleration_desc,
+                                                  .geometries = &opened->geometry,
+                                                  .geometry_count = 1, .max_instances = 1),
                                      &made, NULL);
 }
 
 static void place_a_scene(void *context)
 {
-    const rays *const opened = context;
+    const rays *const opened = (const rays *)context;
 
     tb_rhi_ray_instances_write(opened->device, opened->instances, 0,
-                               &(tb_rhi_ray_instance){.bottom = opened->top}, 1);
+                               TB_TEMPORARY(tb_rhi_ray_instance, .bottom = opened->top), 1);
 }
 
 /* What would have the GPU read or write past what it was given is caught
@@ -225,7 +223,7 @@ TB_TEST(rhi_rays, mistaken_builds_violate_the_contract)
     made.list = tb_rhi_command_list_begin(opened.device);
     TB_TEST_EXPECT_TRAP(make_of_both, &opened, "of geometries or of instances");
     TB_TEST_EXPECT_TRAP(place_a_scene, &opened, "an instance of a top structure");
-    made.build = (tb_rhi_acceleration_build){
+    made.build = TB_LITERAL(tb_rhi_acceleration_build){
         .target = opened.top, .instance_count = 5, .scratch = opened.scratch};
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "more instances");
     made.build.instance_count = 0;
@@ -234,11 +232,11 @@ TB_TEST(rhi_rays, mistaken_builds_violate_the_contract)
     made.build.instances = opened.instances;
     made.build.instance_offset = 16;
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "instances off their buffer");
-    made.build = (tb_rhi_acceleration_build){.target = opened.top,
-                                             .instances = opened.instances,
-                                             .instance_count = 1,
-                                             .scratch = opened.scratch,
-                                             .update = true};
+    made.build = TB_LITERAL(tb_rhi_acceleration_build){.target = opened.top,
+                                                       .instances = opened.instances,
+                                                       .instance_count = 1,
+                                                       .scratch = opened.scratch,
+                                                       .update = true};
     TB_TEST_EXPECT_TRAP(build_mistaken, &made, "an update of a structure");
     made.build.update = false;
     made.build.scratch_offset = 16;

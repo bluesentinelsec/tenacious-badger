@@ -1138,7 +1138,7 @@ TB_TEST(core_ap, every_block_goes_back_to_its_allocator)
 
     for (size_t row = 0; row < TB_TEST_COUNT_OF(operations); row++)
     {
-        tb_test_allocator tracker = {0};
+        tb_test_allocator tracker = TB_ZERO;
         const tb_allocator allocator = tb_test_allocator_start(&tracker);
         operation_context context = {0};
         char text[128] = {0};
@@ -1153,13 +1153,16 @@ TB_TEST(core_ap, every_block_goes_back_to_its_allocator)
     (void)tb_fmt_register(AP_CONVERSION, previous);
 }
 
+/* One operation with what it is given, as a trap takes a function. */
+typedef struct trapped_operation
+{
+    operation *run;
+    operation_context *context;
+} trapped_operation;
+
 static void run_trapped_operation(void *argument)
 {
-    const struct
-    {
-        operation *run;
-        operation_context *context;
-    } *const call = argument;
+    const trapped_operation *const call = (const trapped_operation *)argument;
 
     call->run(call->context);
 }
@@ -1174,7 +1177,7 @@ TB_TEST(core_ap, exhaustion_at_every_step_reaches_the_memory_failure_handler)
 
     for (size_t row = 0; row < TB_TEST_COUNT_OF(operations); row++)
     {
-        tb_test_allocator tracker = {0};
+        tb_test_allocator tracker = TB_ZERO;
         const tb_allocator allocator = tb_test_allocator_start(&tracker);
         operation_context context = {0};
         char text[128] = {0};
@@ -1212,14 +1215,14 @@ TB_TEST(core_ap, exhaustion_at_every_step_reaches_the_memory_failure_handler)
 
 static void add_to_null(void *context)
 {
-    tb_ap *const one = context;
+    tb_ap *const one = (tb_ap *)context;
 
     tb_ap_free(tb_ap_add(NULL, one));
 }
 
 static void divide_by_zero(void *context)
 {
-    tb_ap *const one = context;
+    tb_ap *const one = (tb_ap *)context;
     tb_ap *const zero = tb_ap_sub(one, one);
 
     tb_ap_free(tb_ap_div_floor(one, zero));
@@ -1227,21 +1230,21 @@ static void divide_by_zero(void *context)
 
 static void take_a_remainder_by_native_zero(void *context)
 {
-    (void)tb_ap_mod_floor_i64(context, 0);
+    (void)tb_ap_mod_floor_i64((const tb_ap *)context, 0);
 }
 
 static void raise_to_a_negative_power(void *context)
 {
-    tb_ap *const minus_one = tb_ap_neg(context);
+    tb_ap *const minus_one = tb_ap_neg((const tb_ap *)context);
 
-    tb_ap_free(tb_ap_pow(context, minus_one, NULL));
+    tb_ap_free(tb_ap_pow((const tb_ap *)context, minus_one, NULL));
 }
 
 static void raise_modulo_zero(void *context)
 {
-    tb_ap *const zero = tb_ap_sub(context, context);
+    tb_ap *const zero = tb_ap_sub((const tb_ap *)context, (const tb_ap *)context);
 
-    tb_ap_free(tb_ap_pow(context, context, zero));
+    tb_ap_free(tb_ap_pow((const tb_ap *)context, (const tb_ap *)context, zero));
 }
 
 static void read_base_one(void *context)
@@ -1257,7 +1260,7 @@ static void write_base_37(void *context)
     char text[8] = {0};
     size_t required = 0;
 
-    (void)tb_ap_to_string(context, 37, text, sizeof(text), &required);
+    (void)tb_ap_to_string((const tb_ap *)context, 37, text, sizeof(text), &required);
 }
 
 static void format_null(void *context)
@@ -1284,7 +1287,7 @@ TB_TEST(core_ap, contract_violations_are_caught)
         {write_base_37, "ap_base_is_valid(base)"},
         {format_null, "the argument of an arbitrary-precision conversion is NULL"},
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_fmt_conversion *const previous = tb_fmt_register(AP_CONVERSION, tb_ap_format);
     tb_ap *const one = tb_ap_from_i64(&allocator, 1);

@@ -36,8 +36,8 @@ static char *tree_join(const char *first, const char *second)
 
 static void tree_open(tree_project *project)
 {
-    TB_TEST_REQUIRE(tb_fs_temp_directory((tb_path_view){0}, project->root, sizeof(project->root)) ==
-                    TB_FS_OK);
+    TB_TEST_REQUIRE(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, project->root,
+                                         sizeof(project->root)) == TB_FS_OK);
     project->made = TB_ARRAY_CREATE(NULL, char *);
 }
 
@@ -91,11 +91,11 @@ static void tree_close(tree_project *project)
     for (size_t index = count; index > 0; index--)
     {
         char *path = *TB_ARRAY_AT(project->made, char *, index - 1);
-        (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+        (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
         tb_str_free(NULL, path);
     }
     tb_array_destroy(project->made);
-    (void)tb_fs_remove((tb_path_view){project->root, tb_str_length(project->root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){project->root, tb_str_length(project->root)});
 }
 
 static const tb_ruby_format_file *tree_find(const tb_ruby_format_report *report, const char *path)
@@ -151,7 +151,7 @@ TB_TEST(ruby_format_tree, hidden_files_build_output_and_other_files_are_left_out
 
 TB_TEST(ruby_format_tree, a_check_lists_unformatted_files_and_changes_none)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     tree_write(&project, "main.rb", "def main(args)\n  return 0\nend\n");
     tree_write(&project, "lib/ship.rb", unformatted_ship);
@@ -188,7 +188,7 @@ TB_TEST(ruby_format_tree, a_check_lists_unformatted_files_and_changes_none)
 
 TB_TEST(ruby_format_tree, writing_formats_each_changed_file_in_place)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     tree_write(&project, "lib/ship.rb", unformatted_ship);
     tree_write(&project, "lib/ship_test.rb", "x = 'a'\n");
@@ -221,7 +221,7 @@ TB_TEST(ruby_format_tree, writing_formats_each_changed_file_in_place)
 
 TB_TEST(ruby_format_tree, a_file_the_formatter_refuses_is_reported_and_left_as_it_is)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     tree_write(&project, "broken.rb", "def broken\n  x = (1 +\nend\n");
     tb_ruby_format_tree_options options = {0};
@@ -240,7 +240,7 @@ TB_TEST(ruby_format_tree, a_file_the_formatter_refuses_is_reported_and_left_as_i
 
 TB_TEST(ruby_format_tree, excluded_paths_are_left_out)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     tree_write(&project, "lib/ship.rb", unformatted_ship);
     tree_write(&project, "vendor/geo/geo.rb", unformatted_ship);
@@ -261,7 +261,7 @@ TB_TEST(ruby_format_tree, excluded_paths_are_left_out)
 
 TB_TEST(ruby_format_tree, a_root_that_is_a_file_is_formatted_alone)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     tree_write(&project, "script.txt", "x = 'a'\n");
     char *path = tree_join(project.root, "script.txt");
@@ -277,7 +277,7 @@ TB_TEST(ruby_format_tree, a_root_that_is_a_file_is_formatted_alone)
 
 TB_TEST(ruby_format_tree, a_missing_root_is_reported)
 {
-    tree_project project = {0};
+    tree_project project = TB_ZERO;
     tree_open(&project);
     char *path = tree_join(project.root, "missing");
     tb_ruby_format_report *report = NULL;
@@ -352,8 +352,9 @@ TB_TEST(ruby_format_tree, a_diff_of_texts_with_nothing_in_common_is_correct)
         tb_array_append(after, text, length);
     }
     size_t length = 0;
-    char *diff = tb_ruby_format_diff("a.rb", tb_array_data(before), tb_array_length(before),
-                                     tb_array_data(after), tb_array_length(after), &length);
+    char *diff =
+        tb_ruby_format_diff("a.rb", (const char *)tb_array_data(before), tb_array_length(before),
+                            (const char *)tb_array_data(after), tb_array_length(after), &length);
     TB_TEST_EXPECT(tb_str_find(diff, 0, TB_STR_END, "@@ -1,3000 +1,3000 @@\n") != TB_STR_NOT_FOUND);
     size_t removed = 0;
     size_t added = 0;

@@ -48,9 +48,9 @@ static atom_names make_names(const tb_bench *bench, size_t full_count)
     {
         names.rounds = 1;
     }
-    names.names = tb_calloc(names.count, ATOM_NAME_SIZE);
-    names.copies = tb_calloc(names.count, ATOM_NAME_SIZE);
-    names.absent = tb_calloc(names.count, ATOM_NAME_SIZE);
+    names.names = (char *)tb_calloc(names.count, ATOM_NAME_SIZE);
+    names.copies = (char *)tb_calloc(names.count, ATOM_NAME_SIZE);
+    names.absent = (char *)tb_calloc(names.count, ATOM_NAME_SIZE);
     for (size_t index = 0; index < names.count; index++)
     {
         write_name(names.names + index * ATOM_NAME_SIZE, index);
@@ -84,14 +84,14 @@ static tb_atom_table *create_table(const atom_names *names)
 
 static void set_up_empty(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
 
     names->table = create_table(names);
 }
 
 static void set_up_full(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
 
     names->table = create_table(names);
     for (size_t index = 0; index < names->count; index++)
@@ -102,7 +102,7 @@ static void set_up_full(void *context)
 
 static void tear_down(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
 
     tb_atom_table_destroy(names->table);
     names->table = NULL;
@@ -110,7 +110,7 @@ static void tear_down(void *context)
 
 static void run_new(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
     uint64_t sum = 0;
 
     /* A small table is made and filled again and again. */
@@ -133,7 +133,7 @@ static void run_new(void *context)
 /* The common call: a name that is already an atom, given as a C string. */
 static void run_existing(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < names->rounds; round++)
@@ -148,7 +148,7 @@ static void run_existing(void *context)
 
 static void run_absent(void *context)
 {
-    const atom_names *const names = context;
+    const atom_names *const names = (const atom_names *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < names->rounds; round++)
@@ -167,7 +167,7 @@ static void run_absent(void *context)
 
 static void run_destroy(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
 
     tb_atom_table_destroy(names->table);
     names->table = NULL;
@@ -207,7 +207,7 @@ static void measure_names(tb_bench *bench, const char *label, size_t full_count)
  * has, so each name is new, and the threads meet only at the table's lock. */
 static void run_new_part(void *context)
 {
-    atom_names *const names = context;
+    atom_names *const names = (atom_names *)context;
     const size_t part = names->count / ATOM_THREADS;
     const size_t first = tb_bench_thread_number() * part;
     uint64_t sum = 0;

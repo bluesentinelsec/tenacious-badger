@@ -8,7 +8,7 @@ static size_t write_calls = {0};
 static size_t flush_calls = {0};
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 static tb_fs_result injected_write(tb_file *file, const void *bytes, size_t length, size_t *count)
 {
@@ -31,7 +31,7 @@ static tb_fs_result injected_flush(tb_file *file)
 }
 static tb_fs_result injected_close(tb_file *file)
 {
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_file_close(file);
     return failure_stage == 4 ? TB_FS_OS_ERROR : result;
 }
@@ -46,7 +46,8 @@ TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_rem
     char root[32768] = {0};
     char path[32768] = {0};
     size_t required = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("target"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
@@ -55,7 +56,7 @@ TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_rem
         tb_fs_buffer content = {0};
         tb_directory directory = {0};
         char name[64] = {0};
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), "old", 3), ==, TB_FS_OK);
         failure_stage = stage;
         write_calls = 0;
@@ -94,7 +95,8 @@ TB_TEST(core_files_transaction, cached_replacement_never_flushes_and_fails_as_sa
     char root[32768] = {0};
     char path[32768] = {0};
     size_t required = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("target"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
@@ -102,7 +104,7 @@ TB_TEST(core_files_transaction, cached_replacement_never_flushes_and_fails_as_sa
     {
         tb_fs_buffer content = {0};
         const bool succeeds = stage == 0 || stage == 3;
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), "old", 3), ==, TB_FS_OK);
         failure_stage = stage;
         write_calls = 0;

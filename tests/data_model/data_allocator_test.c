@@ -71,7 +71,7 @@ static tb_vfs_result files_query(void *state, const char *name, size_t length, t
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(text)};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(text)};
     return TB_VFS_OK;
 }
 
@@ -104,7 +104,7 @@ static const tb_vfs_source_functions files_source = {
  * nodes and a type's defaults, take no allocator. */
 TB_TEST(data_allocator, a_registry_and_what_is_made_with_it_take_its_allocator)
 {
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     tb_data_document *document = NULL;
     tb_data_document *from_file = NULL;
@@ -115,16 +115,17 @@ TB_TEST(data_allocator, a_registry_and_what_is_made_with_it_take_its_allocator)
 
     /* The VFS and its mount are the case's, of the heap, before it counts. */
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){.functions = &files_source}, 0),
-                         ==, TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){.functions = &files_source}, 0), ==,
+        TB_VFS_OK);
     const size_t heap_before = tb_memory_allocations_made();
     tb_data_registry *const registry = tb_data_registry_create(&allocator);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(registry), ==, TB_DATA_OK);
     const size_t live_registry = tb_counting_allocator_live(&counting);
 
     TB_TEST_REQUIRE_UINT(tb_data_load(registry, level_text, sizeof(level_text) - 1,
-                                      &(tb_data_load_options){.file_name = "level.json"}, &document,
-                                      NULL),
+                                      TB_TEMPORARY(tb_data_load_options, .file_name = "level.json"),
+                                      &document, NULL),
                          ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_data_load_file(registry, vfs, "Game/gun.scene.json", NULL, &from_file, NULL), ==,

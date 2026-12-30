@@ -430,7 +430,7 @@ TB_TEST(ruby_format, text_the_lexer_stops_at_is_not_lost)
 TB_TEST(ruby_format, more_lines_than_the_parser_counts_is_too_large)
 {
     size_t lines = 70000;
-    char *source = tb_malloc(lines);
+    char *source = (char *)tb_malloc(lines);
     memset(source, '\n', lines);
     tb_ruby_format_output *output = NULL;
     TB_TEST_EXPECT_INT(tb_ruby_format_source("long.rb", source, lines, &output), ==,

@@ -84,7 +84,8 @@ struct gui_bench
 
 static tb_widget grid_at(tb_widget widget, int32_t row, int32_t column, uint32_t sticky)
 {
-    (void)tb_grid(widget, &(tb_grid_options){.row = row, .column = column, .sticky = sticky});
+    (void)tb_grid(widget,
+                  TB_TEMPORARY(tb_grid_options, .row = row, .column = column, .sticky = sticky));
     return widget;
 }
 
@@ -122,8 +123,8 @@ static void build_buttons(gui_bench *bench, tb_widget root)
     for (size_t index = 0; index < bench->size; index++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "B%zu", index);
-        (void)grid_at(tb_button(root, &(tb_button_desc){.text = text}), (int32_t)(index / 40),
-                      (int32_t)(index % 40), TB_STICKY_NSEW);
+        (void)grid_at(tb_button(root, TB_TEMPORARY(tb_button_desc, .text = text)),
+                      (int32_t)(index / 40), (int32_t)(index % 40), TB_STICKY_NSEW);
     }
 }
 
@@ -134,19 +135,19 @@ static void build_labels(gui_bench *bench, tb_widget root)
     for (size_t index = 0; index < bench->size; index++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Label %zu", index);
-        (void)grid_at(tb_label(root, &(tb_label_desc){.text = text}), (int32_t)(index / 25),
-                      (int32_t)(index % 25), TB_STICKY_W);
+        (void)grid_at(tb_label(root, TB_TEMPORARY(tb_label_desc, .text = text)),
+                      (int32_t)(index / 25), (int32_t)(index % 25), TB_STICKY_W);
     }
 }
 
 /* Ten thousand labels and buttons in a scroll frame, a few hundred seen. */
 static void build_logical(gui_bench *bench, tb_widget root)
 {
-    const tb_widget scroller = tb_scrollframe(root, &(tb_scrollframe_desc){0});
+    const tb_widget scroller = tb_scrollframe(root, TB_TEMPORARY_ZERO(tb_scrollframe_desc));
     char text[32] = {0};
 
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(scroller, 0, 0, TB_STICKY_NSEW);
     for (size_t index = 0; index < bench->size; index++)
     {
@@ -156,13 +157,13 @@ static void build_logical(gui_bench *bench, tb_widget root)
         (void)tb_fmt_buffer(text, sizeof(text), "Row %d, %d", row, column);
         if (column % 2 == 0)
         {
-            (void)grid_at(tb_label(scroller, &(tb_label_desc){.text = text}), row, column,
-                          TB_STICKY_W);
+            (void)grid_at(tb_label(scroller, TB_TEMPORARY(tb_label_desc, .text = text)), row,
+                          column, TB_STICKY_W);
         }
         else
         {
-            (void)grid_at(tb_button(scroller, &(tb_button_desc){.text = text}), row, column,
-                          TB_STICKY_EW);
+            (void)grid_at(tb_button(scroller, TB_TEMPORARY(tb_button_desc, .text = text)), row,
+                          column, TB_STICKY_EW);
         }
     }
     bench->scroller = scroller;
@@ -170,16 +171,18 @@ static void build_logical(gui_bench *bench, tb_widget root)
 
 static void act_scroll(gui_bench *bench, size_t frame)
 {
-    (void)tb_widget_scroll_to(bench->scroller, (tb_vec2){0.0f, (float)(frame % 2000) * 12.0f});
+    (void)tb_widget_scroll_to(bench->scroller,
+                              TB_LITERAL(tb_vec2){0.0f, (float)(frame % 2000) * 12.0f});
 }
 
 static void build_list(gui_bench *bench, tb_widget root)
 {
     char text[40] = {0};
 
-    bench->list = tb_listbox(root, &(tb_listbox_desc){.selectmode = TB_LISTBOX_EXTENDED});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    bench->list =
+        tb_listbox(root, TB_TEMPORARY(tb_listbox_desc, .selectmode = TB_LISTBOX_EXTENDED));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(bench->list, 0, 0, TB_STICKY_NSEW);
     for (size_t index = 0; index < bench->size; index++)
     {
@@ -205,7 +208,7 @@ static uint32_t record_value(size_t row)
 
 static size_t records_count(void *user)
 {
-    const gui_bench *const bench = user;
+    const gui_bench *const bench = (const gui_bench *)user;
     return bench->size;
 }
 
@@ -239,22 +242,24 @@ static int records_compare(void *user, size_t left, size_t right, size_t column)
  * copied: the table asks for the cells in view. */
 static void build_table(gui_bench *bench, tb_widget root)
 {
-    bench->table = tb_table_view(root, &(tb_table_view_desc){.source = {.user = bench,
-                                                                        .row_count = records_count,
-                                                                        .cell_text = records_cell,
-                                                                        .compare = records_compare},
-                                                             .selectmode = TB_LISTBOX_EXTENDED,
-                                                             .striped = true});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    bench->table =
+        tb_table_view(root, TB_TEMPORARY(tb_table_view_desc,
+                                         .source = {.user = bench,
+                                                    .row_count = records_count,
+                                                    .cell_text = records_cell,
+                                                    .compare = records_compare},
+                                         .selectmode = TB_LISTBOX_EXTENDED, .striped = true));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(bench->table, 0, 0, TB_STICKY_NSEW);
     (void)tb_table_view_add_column(
-        bench->table, &(tb_table_view_column_desc){.heading = "Record", .width = 400.0f});
+        bench->table,
+        TB_TEMPORARY(tb_table_view_column_desc, .heading = "Record", .width = 400.0f));
+    (void)tb_table_view_add_column(bench->table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Value",
+                                                .width = 200.0f, .align = TB_FONT_ALIGN_RIGHT));
     (void)tb_table_view_add_column(
-        bench->table, &(tb_table_view_column_desc){
-                          .heading = "Value", .width = 200.0f, .align = TB_FONT_ALIGN_RIGHT});
-    (void)tb_table_view_add_column(
-        bench->table, &(tb_table_view_column_desc){.heading = "State", .width = 200.0f});
+        bench->table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "State", .width = 200.0f));
 }
 
 static void act_table(gui_bench *bench, size_t frame)
@@ -267,20 +272,22 @@ static void build_tree(gui_bench *bench, tb_widget root)
 {
     char text[40] = {0};
 
-    bench->tree = tb_treeview(root, &(tb_treeview_desc){.heading = "Scene", .height = 30});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    bench->tree =
+        tb_treeview(root, TB_TEMPORARY(tb_treeview_desc, .height = 30, .heading = "Scene"));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(bench->tree, 0, 0, TB_STICKY_NSEW);
     for (size_t group = 0; group < bench->size / 100; group++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Group %zu", group);
-        const tb_tree_item parent = tb_treeview_insert(
-            bench->tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = text, .open = true});
+        const tb_tree_item parent =
+            tb_treeview_insert(bench->tree, TB_TREE_ROOT, SIZE_MAX,
+                               TB_TEMPORARY(tb_tree_item_desc, .text = text, .open = true));
         for (size_t item = 0; item < 99; item++)
         {
             (void)tb_fmt_buffer(text, sizeof(text), "Actor %zu", group * 99 + item);
             (void)tb_treeview_insert(bench->tree, parent, SIZE_MAX,
-                                     &(tb_tree_item_desc){.text = text});
+                                     TB_TEMPORARY(tb_tree_item_desc, .text = text));
         }
     }
 }
@@ -302,8 +309,8 @@ static void build_bars(gui_bench *bench, tb_widget root)
 {
     for (size_t index = 0; index < bench->size; index++)
     {
-        const tb_widget bar =
-            tb_progressbar(root, &(tb_progressbar_desc){.maximum = 100.0f, .length = 160.0f});
+        const tb_widget bar = tb_progressbar(
+            root, TB_TEMPORARY(tb_progressbar_desc, .maximum = 100.0f, .length = 160.0f));
 
         (void)grid_at(bar, (int32_t)(index / 10), (int32_t)(index % 10), 0);
         remember(bench, bar);
@@ -327,27 +334,21 @@ static void build_animated(gui_bench *bench, tb_widget root)
 {
     for (size_t index = 0; index < bench->size; index++)
     {
-        const tb_widget button = tb_button(root, &(tb_button_desc){.text = "Unit"});
+        const tb_widget button = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Unit"));
         const double seconds = 0.4 + 0.01 * (double)(index % 37);
 
         (void)grid_at(button, (int32_t)(index / 10), (int32_t)(index % 10), 0);
-        (void)tb_widget_animate(button, &(tb_animation_desc){.property = "opacity",
-                                                             .to = tb_gui_float(0.3f),
-                                                             .duration = seconds,
-                                                             .repeat = -1,
-                                                             .yoyo = true});
+        (void)tb_widget_animate(button, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                     .to = tb_gui_float(0.3f), .duration = seconds,
+                                                     .repeat = -1, .yoyo = true));
         (void)tb_widget_animate(button,
-                                &(tb_animation_desc){.property = "shift",
-                                                     .to = tb_gui_vec2((tb_vec2){12.0f, 4.0f}),
-                                                     .duration = seconds * 1.3,
-                                                     .ease = TB_GUI_EASE_IN_OUT,
-                                                     .repeat = -1,
-                                                     .yoyo = true});
-        (void)tb_widget_animate(button, &(tb_animation_desc){.property = "scale",
-                                                             .to = tb_gui_float(1.15f),
-                                                             .duration = seconds * 0.7,
-                                                             .repeat = -1,
-                                                             .yoyo = true});
+                                TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                             .to = tb_gui_vec2(TB_LITERAL(tb_vec2){12.0f, 4.0f}),
+                                             .duration = seconds * 1.3, .ease = TB_GUI_EASE_IN_OUT,
+                                             .repeat = -1, .yoyo = true));
+        (void)tb_widget_animate(
+            button, TB_TEMPORARY(tb_animation_desc, .property = "scale", .to = tb_gui_float(1.15f),
+                                 .duration = seconds * 0.7, .repeat = -1, .yoyo = true));
     }
 }
 
@@ -357,7 +358,7 @@ static void build_retitled(gui_bench *bench, tb_widget root)
 {
     for (size_t index = 0; index < bench->size; index++)
     {
-        const tb_widget label = tb_label(root, &(tb_label_desc){.text = "Unit"});
+        const tb_widget label = tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Unit"));
 
         (void)grid_at(label, (int32_t)(index / 10), (int32_t)(index % 10), TB_STICKY_W);
         remember(bench, label);
@@ -381,9 +382,10 @@ static void act_retitle(gui_bench *bench, size_t frame)
 
 static tb_widget hud_corner(tb_widget root, int32_t row, int32_t column, uint32_t sticky)
 {
-    const tb_widget corner = tb_frame(root, &(tb_frame_desc){.padding = 8.0f});
+    const tb_widget corner = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 8.0f));
 
-    (void)tb_grid(corner, &(tb_grid_options){.row = row, .column = column, .sticky = sticky});
+    (void)tb_grid(corner,
+                  TB_TEMPORARY(tb_grid_options, .row = row, .column = column, .sticky = sticky));
     return corner;
 }
 
@@ -391,8 +393,8 @@ static void hud_grid(tb_widget root)
 {
     for (size_t index = 0; index < 3; index++)
     {
-        (void)tb_grid_row_configure(root, index, &(tb_grid_track){.weight = 1.0f});
-        (void)tb_grid_column_configure(root, index, &(tb_grid_track){.weight = 1.0f});
+        (void)tb_grid_row_configure(root, index, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+        (void)tb_grid_column_configure(root, index, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     }
 }
 
@@ -406,19 +408,19 @@ static void build_hud_basic(gui_bench *bench, tb_widget root)
 
     for (int32_t index = 0; index < 2; index++)
     {
-        const tb_widget meter =
-            tb_progressbar(vitals, &(tb_progressbar_desc){.maximum = 100.0f, .length = 240.0f});
-        const tb_widget number = tb_label(vitals, &(tb_label_desc){.text = "100"});
+        const tb_widget meter = tb_progressbar(
+            vitals, TB_TEMPORARY(tb_progressbar_desc, .maximum = 100.0f, .length = 240.0f));
+        const tb_widget number = tb_label(vitals, TB_TEMPORARY(tb_label_desc, .text = "100"));
 
         (void)grid_at(meter, index, 0, 0);
         (void)grid_at(number, index, 1, TB_STICKY_W);
         remember(bench, meter);
         remember(bench, number);
     }
-    (void)grid_at(tb_label(goal, &(tb_label_desc){.text = "Reach the finish"}), 0, 0, 0);
+    (void)grid_at(tb_label(goal, TB_TEMPORARY(tb_label_desc, .text = "Reach the finish")), 0, 0, 0);
     for (int32_t index = 0; index < 6; index++)
     {
-        (void)grid_at(tb_button(bar, &(tb_button_desc){.text = "Item"}), 0, index, 0);
+        (void)grid_at(tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Item")), 0, index, 0);
     }
 }
 
@@ -440,17 +442,17 @@ static void act_hud_basic(gui_bench *bench, size_t frame)
 static void draw_minimap(tb_widget widget, tb_gui_paint *paint, void *user)
 {
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
-    const gui_bench *const bench = user;
+    const gui_bench *const bench = (const gui_bench *)user;
 
     (void)widget;
-    tb_gui_paint_fill(paint, rect, 6.0f, (tb_vec4){0.05f, 0.08f, 0.1f, 0.8f});
+    tb_gui_paint_fill(paint, rect, 6.0f, TB_LITERAL(tb_vec4){0.05f, 0.08f, 0.1f, 0.8f});
     for (size_t index = 0; index < 40; index++)
     {
         const float x = rect.x + (float)((index * 53 + bench->frame) % 180) + 6.0f;
         const float y = rect.y + (float)((index * 31 + bench->frame / 2) % 180) + 6.0f;
 
-        tb_gui_paint_fill(paint, (tb_canvas_rect){x, y, 4.0f, 4.0f}, 2.0f,
-                          (tb_vec4){0.9f, 0.3f, 0.3f, 1.0f});
+        tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){x, y, 4.0f, 4.0f}, 2.0f,
+                          TB_LITERAL(tb_vec4){0.9f, 0.3f, 0.3f, 1.0f});
     }
 }
 
@@ -469,39 +471,38 @@ static void build_hud_complex(gui_bench *bench, tb_widget root)
     const tb_widget skills = hud_corner(root, 2, 0, TB_STICKY_S | TB_STICKY_W);
     const tb_widget effects = hud_corner(root, 0, 1, TB_STICKY_N);
 
-    (void)grid_at(tb_canvas_widget(map, &(tb_canvas_widget_desc){.width = 192.0f,
-                                                                 .height = 192.0f,
-                                                                 .draw = draw_minimap,
-                                                                 .user = bench}),
-                  0, 0, 0);
+    (void)grid_at(
+        tb_canvas_widget(map, TB_TEMPORARY(tb_canvas_widget_desc, .width = 192.0f, .height = 192.0f,
+                                           .draw = draw_minimap, .user = bench)),
+        0, 0, 0);
     for (int32_t index = 0; index < 8; index++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Objective %d: 0 of 5", index + 1);
-        const tb_widget quest = tb_label(quests, &(tb_label_desc){.text = text});
+        const tb_widget quest = tb_label(quests, TB_TEMPORARY(tb_label_desc, .text = text));
         (void)grid_at(quest, index, 0, TB_STICKY_W);
         remember(bench, quest);
     }
     for (int32_t index = 0; index < 6; index++)
     {
-        (void)grid_at(tb_label(notices, &(tb_label_desc){.text = "You picked up a key"}), index, 0,
-                      TB_STICKY_W);
+        (void)grid_at(tb_label(notices, TB_TEMPORARY(tb_label_desc, .text = "You picked up a key")),
+                      index, 0, TB_STICKY_W);
     }
     for (int32_t index = 0; index < 10; index++)
     {
-        const tb_widget cooldown =
-            tb_progressbar(skills, &(tb_progressbar_desc){.maximum = 100.0f, .length = 56.0f});
+        const tb_widget cooldown = tb_progressbar(
+            skills, TB_TEMPORARY(tb_progressbar_desc, .maximum = 100.0f, .length = 56.0f));
 
-        (void)grid_at(tb_button(skills, &(tb_button_desc){.text = "Q"}), 0, index, 0);
+        (void)grid_at(tb_button(skills, TB_TEMPORARY(tb_button_desc, .text = "Q")), 0, index, 0);
         (void)grid_at(cooldown, 1, index, 0);
         remember(bench, cooldown);
     }
     for (int32_t index = 0; index < 12; index++)
     {
-        (void)grid_at(tb_label(effects, &(tb_label_desc){.text = "+"}), 0, index, 0);
+        (void)grid_at(tb_label(effects, TB_TEMPORARY(tb_label_desc, .text = "+")), 0, index, 0);
     }
     for (int32_t index = 0; index < 4; index++)
     {
-        const tb_widget counter = tb_label(effects, &(tb_label_desc){.text = "0"});
+        const tb_widget counter = tb_label(effects, TB_TEMPORARY(tb_label_desc, .text = "0"));
         (void)grid_at(counter, 1, index * 3, 0);
         remember(bench, counter);
     }
@@ -551,38 +552,41 @@ static void draw_viewport(tb_widget widget, tb_gui_paint *paint, void *user)
 
     (void)widget;
     (void)user;
-    tb_gui_paint_fill(paint, rect, 0.0f, (tb_vec4){0.12f, 0.13f, 0.15f, 1.0f});
+    tb_gui_paint_fill(paint, rect, 0.0f, TB_LITERAL(tb_vec4){0.12f, 0.13f, 0.15f, 1.0f});
     for (int32_t line = 0; line < 24; line++)
     {
         const float x = rect.x + rect.width * (float)line / 24.0f;
-        tb_gui_paint_line(paint, (tb_vec2){x, rect.y}, (tb_vec2){x, rect.y + rect.height}, 1.0f,
-                          (tb_vec4){0.3f, 0.3f, 0.3f, 1.0f});
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){x, rect.y},
+                          TB_LITERAL(tb_vec2){x, rect.y + rect.height}, 1.0f,
+                          TB_LITERAL(tb_vec4){0.3f, 0.3f, 0.3f, 1.0f});
     }
 }
 
 static tb_widget editor_inspector(gui_bench *bench, tb_widget parent)
 {
-    const tb_widget form = tb_frame(parent, &(tb_frame_desc){.padding = 8.0f});
+    const tb_widget form = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .padding = 8.0f));
     char text[24] = {0};
 
     for (int32_t row = 0; row < 30; row++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Property %d", row);
-        (void)grid_at(tb_label(form, &(tb_label_desc){.text = text}), row, 0, TB_STICKY_W);
+        (void)grid_at(tb_label(form, TB_TEMPORARY(tb_label_desc, .text = text)), row, 0,
+                      TB_STICKY_W);
         if (row % 3 == 0)
         {
-            (void)grid_at(tb_entry(form, &(tb_entry_desc){.text = "value", .width = 16}), row, 1,
-                          TB_STICKY_EW);
+            (void)grid_at(tb_entry(form, TB_TEMPORARY(tb_entry_desc, .text = "value", .width = 16)),
+                          row, 1, TB_STICKY_EW);
         }
         else if (row % 3 == 1)
         {
-            (void)grid_at(tb_spinbox(form, &(tb_spinbox_desc){.to = 100.0f, .width = 8}), row, 1,
-                          TB_STICKY_W);
+            (void)grid_at(tb_spinbox(form, TB_TEMPORARY(tb_spinbox_desc, .to = 100.0f, .width = 8)),
+                          row, 1, TB_STICKY_W);
         }
         else
         {
-            (void)grid_at(tb_checkbutton(form, &(tb_checkbutton_desc){.text = "Enabled"}), row, 1,
-                          TB_STICKY_W);
+            (void)grid_at(
+                tb_checkbutton(form, TB_TEMPORARY(tb_checkbutton_desc, .text = "Enabled")), row, 1,
+                TB_STICKY_W);
         }
     }
     (void)bench;
@@ -596,13 +600,13 @@ static void build_editor(gui_bench *bench, tb_widget root)
 {
     const tb_widget menus = tb_menubar(root);
     const tb_widget tools = tb_toolbar(root);
-    const tb_widget split = tb_panedwindow(root, &(tb_panedwindow_desc){0});
+    const tb_widget split = tb_panedwindow(root, TB_TEMPORARY_ZERO(tb_panedwindow_desc));
     const tb_widget status = tb_statusbar(root);
     static const char *const titles[] = {"&File", "&Edit", "&View", "&Scene", "&Help"};
     char text[40] = {0};
 
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 2, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 2, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(menus, 0, 0, TB_STICKY_EW);
     (void)grid_at(tools, 1, 0, TB_STICKY_EW);
     (void)grid_at(split, 2, 0, TB_STICKY_NSEW);
@@ -614,54 +618,56 @@ static void build_editor(gui_bench *bench, tb_widget root)
         for (int32_t item = 0; item < 8; item++)
         {
             (void)tb_fmt_buffer(text, sizeof(text), "Command %d", item);
-            (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = text});
+            (void)tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .label = text));
         }
         (void)tb_menubar_add(menus, titles[title], menu);
     }
     for (int32_t tool = 0; tool < 12; tool++)
     {
-        (void)grid_at(tb_button(tools, &(tb_button_desc){.text = "Tool"}), 0, tool, 0);
+        (void)grid_at(tb_button(tools, TB_TEMPORARY(tb_button_desc, .text = "Tool")), 0, tool, 0);
     }
 
-    bench->tree = tb_treeview(split, &(tb_treeview_desc){.heading = "Scene"});
-    (void)tb_treeview_add_column(bench->tree,
-                                 &(tb_treeview_column_desc){.heading = "Kind", .width = 80.0f});
+    bench->tree = tb_treeview(split, TB_TEMPORARY(tb_treeview_desc, .heading = "Scene"));
+    (void)tb_treeview_add_column(
+        bench->tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Kind", .width = 80.0f));
     for (size_t group = 0; group < bench->size / 20; group++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Group %zu", group);
-        const tb_tree_item parent = tb_treeview_insert(
-            bench->tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = text, .open = true});
+        const tb_tree_item parent =
+            tb_treeview_insert(bench->tree, TB_TREE_ROOT, SIZE_MAX,
+                               TB_TEMPORARY(tb_tree_item_desc, .text = text, .open = true));
         for (size_t item = 0; item < 19; item++)
         {
             (void)tb_fmt_buffer(text, sizeof(text), "Actor %zu", group * 19 + item);
-            (void)tb_treeview_insert(bench->tree, parent, SIZE_MAX,
-                                     &(tb_tree_item_desc){.text = text,
-                                                          .values = (const char *[]){"Mesh"},
-                                                          .value_count = 1});
+            (void)tb_treeview_insert(
+                bench->tree, parent, SIZE_MAX,
+                TB_TEMPORARY(tb_tree_item_desc, .text = text,
+                             .values = TB_TEMPORARY_ARRAY(const char *, "Mesh"), .value_count = 1));
         }
     }
-    (void)tb_panedwindow_add(split, bench->tree, &(tb_pane_options){.weight = 1.0f});
+    (void)tb_panedwindow_add(split, bench->tree, TB_TEMPORARY(tb_pane_options, .weight = 1.0f));
 
     const tb_widget middle =
-        tb_panedwindow(split, &(tb_panedwindow_desc){.orient = TB_GUI_ORIENT_VERTICAL});
+        tb_panedwindow(split, TB_TEMPORARY(tb_panedwindow_desc, .orient = TB_GUI_ORIENT_VERTICAL));
     (void)tb_panedwindow_add(
-        middle, tb_canvas_widget(middle, &(tb_canvas_widget_desc){.draw = draw_viewport}),
-        &(tb_pane_options){.weight = 3.0f});
-    bench->list = tb_listbox(middle, &(tb_listbox_desc){0});
+        middle,
+        tb_canvas_widget(middle, TB_TEMPORARY(tb_canvas_widget_desc, .draw = draw_viewport)),
+        TB_TEMPORARY(tb_pane_options, .weight = 3.0f));
+    bench->list = tb_listbox(middle, TB_TEMPORARY_ZERO(tb_listbox_desc));
     for (size_t line = 0; line < bench->size * 5 / 2; line++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "[info] line %zu of the log", line);
         (void)tb_listbox_insert(bench->list, SIZE_MAX, text);
     }
-    (void)tb_panedwindow_add(middle, bench->list, &(tb_pane_options){.weight = 1.0f});
-    (void)tb_panedwindow_add(split, middle, &(tb_pane_options){.weight = 3.0f});
+    (void)tb_panedwindow_add(middle, bench->list, TB_TEMPORARY(tb_pane_options, .weight = 1.0f));
+    (void)tb_panedwindow_add(split, middle, TB_TEMPORARY(tb_pane_options, .weight = 3.0f));
 
-    const tb_widget book = tb_notebook(split, &(tb_notebook_desc){0});
+    const tb_widget book = tb_notebook(split, TB_TEMPORARY_ZERO(tb_notebook_desc));
     (void)tb_notebook_add(book, editor_inspector(bench, book), "Inspector");
     (void)tb_notebook_add(book, editor_inspector(bench, book), "Terrain");
-    (void)tb_panedwindow_add(split, book, &(tb_pane_options){.weight = 1.0f});
+    (void)tb_panedwindow_add(split, book, TB_TEMPORARY(tb_pane_options, .weight = 1.0f));
 
-    bench->widgets[0] = tb_label(status, &(tb_label_desc){.text = "Ready"});
+    bench->widgets[0] = tb_label(status, TB_TEMPORARY(tb_label_desc, .text = "Ready"));
     bench->widget_count = 1;
     (void)grid_at(bench->widgets[0], 0, 0, TB_STICKY_W);
 }
@@ -697,12 +703,13 @@ static void act_resize(gui_bench *bench, size_t frame)
  * are painted, so a thousand cost what the window holds. */
 static void draw_graph(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const gui_bench *const bench = user;
+    const gui_bench *const bench = (const gui_bench *)user;
     const tb_paint_view view = {{(float)(bench->frame % 4000) * 2.0f, 40.0f}, 1.0f};
     const tb_gui_text_block title = {.text = TB_TEXT("Node"), .anchor = TB_GUI_ANCHOR_NW};
 
     (void)widget;
-    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f, (tb_vec4){0.1f, 0.1f, 0.12f, 1.0f});
+    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f,
+                      TB_LITERAL(tb_vec4){0.1f, 0.1f, 0.12f, 1.0f});
     tb_gui_paint_set_view(paint, &view);
     const tb_canvas_rect seen = tb_gui_paint_view_bounds(paint);
     for (size_t index = 0; index < bench->size; index++)
@@ -715,26 +722,28 @@ static void draw_graph(tb_widget widget, tb_gui_paint *paint, void *user)
         {
             continue;
         }
-        tb_gui_paint_fill(paint, (tb_canvas_rect){x, y, 140.0f, 70.0f}, 6.0f,
-                          (tb_vec4){0.2f, 0.22f, 0.26f, 1.0f});
-        tb_gui_paint_text(paint, &title, (tb_canvas_rect){x + 8.0f, y + 6.0f, 124.0f, 20.0f},
-                          (tb_vec4){0.9f, 0.9f, 0.9f, 1.0f});
-        tb_gui_paint_circle(paint, (tb_vec2){x + 140.0f, y + 35.0f}, 5.0f,
-                            (tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
-        tb_gui_paint_curve(paint, (tb_vec2){x + 140.0f, y + 35.0f},
-                           (tb_vec2){x + 180.0f, y + 35.0f}, (tb_vec2){x + 180.0f, y + 55.0f},
-                           (tb_vec2){x + GRAPH_SPACING_X, y + 55.0f}, 2.0f,
-                           (tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
+        tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){x, y, 140.0f, 70.0f}, 6.0f,
+                          TB_LITERAL(tb_vec4){0.2f, 0.22f, 0.26f, 1.0f});
+        tb_gui_paint_text(paint, &title,
+                          TB_LITERAL(tb_canvas_rect){x + 8.0f, y + 6.0f, 124.0f, 20.0f},
+                          TB_LITERAL(tb_vec4){0.9f, 0.9f, 0.9f, 1.0f});
+        tb_gui_paint_circle(paint, TB_LITERAL(tb_vec2){x + 140.0f, y + 35.0f}, 5.0f,
+                            TB_LITERAL(tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
+        tb_gui_paint_curve(paint, TB_LITERAL(tb_vec2){x + 140.0f, y + 35.0f},
+                           TB_LITERAL(tb_vec2){x + 180.0f, y + 35.0f},
+                           TB_LITERAL(tb_vec2){x + 180.0f, y + 55.0f},
+                           TB_LITERAL(tb_vec2){x + GRAPH_SPACING_X, y + 55.0f}, 2.0f,
+                           TB_LITERAL(tb_vec4){0.4f, 0.7f, 1.0f, 1.0f});
     }
 }
 
 static void build_graph(gui_bench *bench, tb_widget root)
 {
-    const tb_widget canvas =
-        tb_canvas_widget(root, &(tb_canvas_widget_desc){.draw = draw_graph, .user = bench});
+    const tb_widget canvas = tb_canvas_widget(
+        root, TB_TEMPORARY(tb_canvas_widget_desc, .draw = draw_graph, .user = bench));
 
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(canvas, 0, 0, TB_STICKY_NSEW);
 }
 
@@ -765,7 +774,7 @@ static size_t color_digits(tb_widget widget, tb_text text, size_t begin, size_t 
             {
                 last++;
             }
-            spans[count] = (tb_text_box_span){at, last, color};
+            spans[count] = TB_LITERAL(tb_text_box_span){at, last, color};
             count++;
             at = last;
         }
@@ -777,7 +786,7 @@ static size_t color_digits(tb_widget widget, tb_text text, size_t begin, size_t 
 static void build_text(gui_bench *bench, tb_widget root)
 {
     char line[96] = {0};
-    char *const text = tb_malloc(bench->size * sizeof(line) + 1);
+    char *const text = (char *)tb_malloc(bench->size * sizeof(line) + 1);
     size_t length = 0;
 
     for (size_t index = 0; index < bench->size; index++)
@@ -787,9 +796,9 @@ static void build_text(gui_bench *bench, tb_widget root)
                                 index, index % 97, index % 13);
     }
     text[length] = '\0';
-    bench->text = tb_text_box(root, &(tb_text_box_desc){.wrap = TB_TEXT_WRAP_NONE});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    bench->text = tb_text_box(root, TB_TEMPORARY(tb_text_box_desc, .wrap = TB_TEXT_WRAP_NONE));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)grid_at(bench->text, 0, 0, TB_STICKY_NSEW);
     (void)tb_widget_set_text(bench->text, text);
     (void)tb_text_box_set_highlighter(bench->text, color_digits, NULL);
@@ -798,7 +807,8 @@ static void build_text(gui_bench *bench, tb_widget root)
 
 static void act_text_scroll(gui_bench *bench, size_t frame)
 {
-    (void)tb_text_box_scroll_to(bench->text, (tb_vec2){0.0f, (float)(frame % 4000) * 24.0f});
+    (void)tb_text_box_scroll_to(bench->text,
+                                TB_LITERAL(tb_vec2){0.0f, (float)(frame % 4000) * 24.0f});
 }
 
 /* A character typed in the middle of the text each frame, and every
@@ -830,7 +840,7 @@ static void act_text_type(gui_bench *bench, size_t frame)
 static void build_level_editor(gui_bench *bench, tb_widget root)
 {
     (void)root;
-    bench->editor = level_editor_create(&(level_editor_desc){.gui = bench->gui});
+    bench->editor = level_editor_create(TB_TEMPORARY(level_editor_desc, .gui = bench->gui));
 }
 
 /* The same, with ten thousand generated actors in its hierarchy. */
@@ -989,7 +999,8 @@ static void scene_open(gui_bench *bench, const gui_bench_scene *scene)
     bench->scene = scene;
     bench->size = tb_bench_size(bench->harness, scene->size);
     bench->widget_count = 0;
-    bench->gui = tb_gui_create(&(tb_gui_options){.theme = &palette, .catalog = bench->catalog});
+    bench->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = bench->catalog));
     (void)tb_gui_set_look(bench->gui, TB_GUI_DEFAULT_LOOK, TB_GUI_APPEARANCE_DARK);
     tb_gui_resize(bench->gui, GUI_BENCH_WIDTH, GUI_BENCH_HEIGHT, 1.0f);
     scene->build(bench, tb_gui_root(bench->gui));
@@ -1017,7 +1028,7 @@ static void scene_close(gui_bench *bench)
 
 static void run_frames(void *context)
 {
-    gui_bench *const bench = context;
+    gui_bench *const bench = (gui_bench *)context;
     tb_gui_stats stats = {0};
 
     for (size_t frame = 0; frame < GUI_BENCH_FRAMES; frame++)
@@ -1076,15 +1087,15 @@ static void report_scene(gui_bench *bench, const gui_bench_scene *scene)
 
 static void run_churn(void *context)
 {
-    gui_bench *const bench = context;
+    gui_bench *const bench = (gui_bench *)context;
     const tb_widget root = tb_gui_root(bench->gui);
-    const tb_widget panel = tb_frame(root, &(tb_frame_desc){0});
+    const tb_widget panel = tb_frame(root, TB_TEMPORARY_ZERO(tb_frame_desc));
 
     (void)tb_grid(panel, NULL);
     for (size_t index = 0; index < bench->size; index++)
     {
-        (void)grid_at(tb_button(panel, &(tb_button_desc){.text = "Unit"}), (int32_t)(index / 40),
-                      (int32_t)(index % 40), 0);
+        (void)grid_at(tb_button(panel, TB_TEMPORARY(tb_button_desc, .text = "Unit")),
+                      (int32_t)(index / 40), (int32_t)(index % 40), 0);
     }
     tb_gui_update(bench->gui, 1.0 / 60.0);
     (void)tb_widget_destroy(panel);
@@ -1096,7 +1107,7 @@ static void run_churn(void *context)
  * each run, and drawn: what a click on a heading costs. */
 static void run_sort(void *context)
 {
-    gui_bench *const bench = context;
+    gui_bench *const bench = (gui_bench *)context;
 
     bench->table_descending = !bench->table_descending;
     (void)tb_table_view_sort(bench->table, 1, bench->table_descending);

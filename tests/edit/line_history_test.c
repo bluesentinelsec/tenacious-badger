@@ -81,7 +81,7 @@ TB_TEST(line_history, keeping_empty_lines_and_duplicates)
  * goes back to the allocator. */
 TB_TEST(line_history, eviction_round_the_ring)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_line_history_options options = {0};
     options.allocator = &allocator;

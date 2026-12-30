@@ -54,12 +54,13 @@ typedef struct gamepad_scene
 
 static bool gamepad_scene_create(tb_host_kit *box, void **state)
 {
-    gamepad_scene *const scene = tb_calloc(1, sizeof(*scene));
+    gamepad_scene *const scene = (gamepad_scene *)tb_calloc(1, sizeof(*scene));
     tb_gamepad_error error = TB_GAMEPAD_ERROR_INIT;
     const bool made = tb_host_kit_shapes_create(box, &scene->shapes);
 
     *state = scene;
-    scene->input = tb_input_create(&(tb_input_options){.player_count = TB_GAMEPAD_SLOT_COUNT});
+    scene->input =
+        tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = TB_GAMEPAD_SLOT_COUNT));
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
         tb_input_assign_device(scene->input, TB_INPUT_DEVICE_GAMEPAD(slot), slot);
@@ -74,7 +75,7 @@ static bool gamepad_scene_create(tb_host_kit *box, void **state)
 
 static bool gamepad_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    gamepad_scene *const scene = state;
+    gamepad_scene *const scene = (gamepad_scene *)state;
 
     (void)box;
     if (scene->gamepads != NULL && event->type == TB_WINDOW_EVENT_FOCUS_LOST)
@@ -97,7 +98,7 @@ static float gamepad_line(tb_host_kit *box, const char *text, float y, tb_vec4 c
 {
     tb_canvas_draw_text(box->renderer, box->fonts[TB_HOST_KIT_FONT_MONOSPACE],
                         tb_text_from_cstr(text), box->specs[TB_HOST_KIT_FONT_MONOSPACE].size,
-                        (tb_vec2){GAMEPAD_MARGIN, y}, color, NULL);
+                        TB_LITERAL(tb_vec2){GAMEPAD_MARGIN, y}, color, NULL);
     return y + GAMEPAD_LINE;
 }
 
@@ -115,7 +116,7 @@ static void gamepad_append(char *line, size_t capacity, const char *text)
 /* Read every pad, give each to its player, and rumble when R was pressed. */
 static void gamepad_update(tb_host_kit *box, gamepad_scene *scene, double seconds)
 {
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     size_t rumbled = 0;
 
     tb_gamepad_system_set_vibration(
@@ -135,9 +136,8 @@ static void gamepad_update(tb_host_kit *box, gamepad_scene *scene, double second
             tb_gamepad_virtual_buttons(&state, scene->virtual_buttons[slot], NULL);
         if (scene->rumble_asked &&
             tb_gamepad_rumble(scene->gamepads, slot,
-                              &(tb_gamepad_rumble_desc){GAMEPAD_TEST_STRENGTH,
-                                                        GAMEPAD_TEST_STRENGTH,
-                                                        GAMEPAD_TEST_SECONDS}))
+                              TB_TEMPORARY(tb_gamepad_rumble_desc, GAMEPAD_TEST_STRENGTH,
+                                           GAMEPAD_TEST_STRENGTH, GAMEPAD_TEST_SECONDS)))
         {
             rumbled++;
         }
@@ -159,7 +159,7 @@ static float gamepad_pad_lines(tb_host_kit *box, const gamepad_scene *scene, siz
     const tb_vec4 lit = {1.0f, 0.85f, 0.4f, 1};
     tb_input_player *const player = tb_input_player_at(scene->input, slot);
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
     char line[GAMEPAD_LINE_CAPACITY] = {0};
 
     tb_gamepad_get_state(scene->gamepads, slot, &state);
@@ -210,7 +210,7 @@ static float gamepad_pad_lines(tb_host_kit *box, const gamepad_scene *scene, siz
 
 static void gamepad_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    gamepad_scene *const scene = state;
+    gamepad_scene *const scene = (gamepad_scene *)state;
     const tb_canvas_view view = tb_canvas_view_logical(box->renderer);
     const tb_vec4 plain = {0.9f, 0.9f, 0.9f, 1};
     size_t connected = 0;
@@ -234,11 +234,11 @@ static void gamepad_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_
     tb_canvas_set_view(box->renderer, &view);
     tb_canvas_fill_rect(
         box->renderer,
-        (tb_canvas_rect){GAMEPAD_MARGIN - GAMEPAD_PANEL_PADDING,
-                         GAMEPAD_MARGIN - GAMEPAD_PANEL_PADDING, GAMEPAD_PANEL_WIDTH,
-                         (float)(2u + connected * GAMEPAD_PAD_LINES) * GAMEPAD_LINE +
-                             2.0f * GAMEPAD_PANEL_PADDING},
-        (tb_vec4){0.05f, 0.05f, 0.07f, 0.8f});
+        TB_LITERAL(tb_canvas_rect){GAMEPAD_MARGIN - GAMEPAD_PANEL_PADDING,
+                                   GAMEPAD_MARGIN - GAMEPAD_PANEL_PADDING, GAMEPAD_PANEL_WIDTH,
+                                   (float)(2u + connected * GAMEPAD_PAD_LINES) * GAMEPAD_LINE +
+                                       2.0f * GAMEPAD_PANEL_PADDING},
+        TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.07f, 0.8f});
     y = gamepad_line(box,
                      connected == 0 ? "no gamepad connected: plug one in"
                                     : "R: rumble every pad (controls.gamepad.vibration)",
@@ -257,7 +257,7 @@ static void gamepad_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_
 
 static void gamepad_scene_destroy(tb_host_kit *box, void *state)
 {
-    gamepad_scene *const scene = state;
+    gamepad_scene *const scene = (gamepad_scene *)state;
 
     if (scene == NULL)
     {
@@ -279,4 +279,4 @@ static const tb_host_kit_scene gamepad_kit = {.create = gamepad_scene_create,
                                               .event = gamepad_scene_event,
                                               .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_gamepad = {.kit = &gamepad_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_gamepad = {.kit = &gamepad_kit};

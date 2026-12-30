@@ -26,15 +26,15 @@ static void open_screen(screen *opened)
 {
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "batches", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "batches", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
@@ -58,7 +58,8 @@ static void begin(const screen *opened)
 {
     const tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
 }
 
 static void end(const screen *opened)
@@ -68,7 +69,8 @@ static void end(const screen *opened)
 
 static void draw_at(const screen *opened, const tb_mesh *mesh, float x, float z, tb_vec4 color)
 {
-    tb_renderer_draw_mesh(opened->renderer, mesh, tb_mat4_translation((tb_vec3){x, 0, z}), color);
+    tb_renderer_draw_mesh(opened->renderer, mesh, tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0, z}),
+                          color);
 }
 
 static bool sees_all(const void *context, const tb_renderer *renderer, uint32_t draw)
@@ -91,7 +93,7 @@ TB_TEST(batches, what_is_alike_is_drawn_as_one)
 {
     screen opened;
     const tb_batches *batches = NULL;
-    const tb_mat4 mirrored = tb_mat4_scaling((tb_vec3){-1, 1, 1});
+    const tb_mat4 mirrored = tb_mat4_scaling(TB_LITERAL(tb_vec3){-1, 1, 1});
 
     open_screen(&opened);
     batches = &opened.renderer->batches;
@@ -99,7 +101,7 @@ TB_TEST(batches, what_is_alike_is_drawn_as_one)
     draw_at(&opened, opened.cube, 0, -5, WHITE);
     draw_at(&opened, opened.ball, 0, -5, WHITE);
     draw_at(&opened, opened.cube, 1, -5, WHITE);
-    draw_at(&opened, opened.cube, 2, -5, (tb_vec4){1, 0, 0, 1});
+    draw_at(&opened, opened.cube, 2, -5, TB_LITERAL(tb_vec4){1, 0, 0, 1});
     tb_renderer_draw_mesh(opened.renderer, opened.cube, mirrored, WHITE);
     draw_at(&opened, opened.ball, 1, -5, WHITE);
     draw_at(&opened, opened.cube, 3, -5, WHITE);
@@ -135,7 +137,7 @@ TB_TEST(batches, materials_part_draws_and_glass_is_alone)
     begin(&opened);
     for (int index = 0; index < 3; index++)
     {
-        const tb_mat4 at = tb_mat4_translation((tb_vec3){(float)index, 0, -5});
+        const tb_mat4 at = tb_mat4_translation(TB_LITERAL(tb_vec3){(float)index, 0, -5});
         tb_renderer_draw_mesh_material(opened.renderer, opened.cube, at, solid);
         tb_renderer_draw_mesh_material(opened.renderer, opened.cube, at, glass);
     }
@@ -195,7 +197,7 @@ TB_TEST(batches, what_the_camera_does_not_see_has_no_constants)
     {
         /* Each of a color of its own, so that each has constants of its own. */
         draw_at(&opened, opened.cube, places[index].x, places[index].z,
-                (tb_vec4){(float)index * 0.1f, 0, 0, 1});
+                TB_LITERAL(tb_vec4){(float)index * 0.1f, 0, 0, 1});
     }
     end(&opened);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(places); index++)
@@ -243,11 +245,12 @@ TB_TEST(batches, a_poses_bounds_hold_every_vertex)
         {.position = {1, 0, 0}, .normal = {0, 0, 1}, .joints = {0, 1}, .weights = {0.5f, 0.5f}},
         {.position = {0, 2, 0}, .normal = {0, 0, 1}, .joints = {0, 1}, .weights = {0, 1}}};
     static const uint32_t indices[3] = {0, 1, 2};
-    const tb_mat4 poses[][2] = {
-        {tb_mat4_identity(), tb_mat4_identity()},
-        {tb_mat4_translation((tb_vec3){40, 0, 0}), tb_mat4_translation((tb_vec3){40, 3, 0})},
-        {tb_mat4_identity(), tb_mat4_scaling((tb_vec3){1, 6, 1})},
-        {tb_mat4_translation((tb_vec3){0, 0, -9}), tb_mat4_translation((tb_vec3){0, 0, 9})}};
+    const tb_mat4 poses[][2] = {{tb_mat4_identity(), tb_mat4_identity()},
+                                {tb_mat4_translation(TB_LITERAL(tb_vec3){40, 0, 0}),
+                                 tb_mat4_translation(TB_LITERAL(tb_vec3){40, 3, 0})},
+                                {tb_mat4_identity(), tb_mat4_scaling(TB_LITERAL(tb_vec3){1, 6, 1})},
+                                {tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -9}),
+                                 tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 9})}};
     screen opened;
     tb_skinned_mesh *mesh = NULL;
 
@@ -255,13 +258,11 @@ TB_TEST(batches, a_poses_bounds_hold_every_vertex)
     mesh = tb_skinned_mesh_create(opened.renderer, vertices, 3, indices, 3);
     for (size_t pose = 0; pose < TB_TEST_COUNT_OF(poses); pose++)
     {
-        const tb_mat4 transform = tb_mat4_translation((tb_vec3){0, 1, -20});
+        const tb_mat4 transform = tb_mat4_translation(TB_LITERAL(tb_vec3){0, 1, -20});
         begin(&opened);
-        tb_renderer_draw_skinned(opened.renderer, &(tb_skinned_draw){.mesh = mesh,
-                                                                     .transform = transform,
-                                                                     .joints = poses[pose],
-                                                                     .joint_count = 2,
-                                                                     .color = WHITE});
+        tb_renderer_draw_skinned(
+            opened.renderer, TB_TEMPORARY(tb_skinned_draw, .mesh = mesh, .transform = transform,
+                                          .joints = poses[pose], .joint_count = 2, .color = WHITE));
         TB_TEST_REQUIRE_UINT(opened.renderer->draw_count, ==, 1u);
         for (size_t index = 0; index < TB_TEST_COUNT_OF(vertices); index++)
         {

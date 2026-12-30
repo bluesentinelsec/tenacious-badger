@@ -57,7 +57,7 @@ courtyard_fire *courtyard_fire_create(tb_host_context *context)
     tb_particle_effect smoke = TB_PARTICLE_SMOKE_INIT;
     tb_particle_effect flames = TB_PARTICLE_FIRE_INIT;
     tb_particle_effect sparks = TB_PARTICLE_SPARKS_INIT;
-    courtyard_fire *const fire = tb_calloc(1, sizeof(*fire));
+    courtyard_fire *const fire = (courtyard_fire *)tb_calloc(1, sizeof(*fire));
 
     fire->renderer = tb_host_context_renderer(context);
     fire->puffs = courtyard_load_texture(context, "courtyard/smoke.png", TB_TEXTURE_COLOR);
@@ -67,19 +67,21 @@ courtyard_fire *courtyard_fire_create(tb_host_context *context)
         courtyard_fire_destroy(fire);
         return NULL;
     }
-    dust.box = (tb_vec3){8.0f, 2.0f, 6.0f};
+    dust.box = TB_LITERAL(tb_vec3){8.0f, 2.0f, 6.0f};
     smoke.look.texture = fire->puffs;
     smoke.look.columns = 2;
     smoke.look.rows = 2;
-    smoke.wind = (tb_vec3){0.35f, 0.0f, -0.15f};
+    smoke.wind = TB_LITERAL(tb_vec3){0.35f, 0.0f, -0.15f};
     flames.look.texture = fire->bursts;
     flames.look.columns = 2;
     fire->effects[FIRE_DUST] = tb_particles_create(&dust, NULL);
     fire->effects[FIRE_SMOKE] = tb_particles_create(&smoke, NULL);
     fire->effects[FIRE_FLAMES] = tb_particles_create(&flames, NULL);
     fire->effects[FIRE_SPARKS] = tb_particles_create(&sparks, NULL);
-    tb_particles_place(fire->effects[FIRE_DUST], (tb_vec3){0.0f, 2.1f, 0.0f}, tb_quat_identity());
-    tb_particles_place(fire->effects[FIRE_SMOKE], tb_vec3_add(coals, (tb_vec3){0.0f, 0.7f, 0.0f}),
+    tb_particles_place(fire->effects[FIRE_DUST], TB_LITERAL(tb_vec3){0.0f, 2.1f, 0.0f},
+                       tb_quat_identity());
+    tb_particles_place(fire->effects[FIRE_SMOKE],
+                       tb_vec3_add(coals, TB_LITERAL(tb_vec3){0.0f, 0.7f, 0.0f}),
                        tb_quat_identity());
     tb_particles_place(fire->effects[FIRE_FLAMES], coals, tb_quat_identity());
     tb_particles_place(fire->effects[FIRE_SPARKS], coals, tb_quat_identity());
@@ -105,7 +107,7 @@ void courtyard_fire_destroy(courtyard_fire *fire)
 
 tb_vec3 courtyard_fire_place(void)
 {
-    return (tb_vec3){FIRE_X, FIRE_Y, FIRE_Z};
+    return TB_LITERAL(tb_vec3){FIRE_X, FIRE_Y, FIRE_Z};
 }
 
 void courtyard_fire_update(courtyard_fire *fire, double seconds, bool burning)
@@ -118,16 +120,16 @@ void courtyard_fire_update(courtyard_fire *fire, double seconds, bool burning)
     if (!burning)
     {
         tb_renderer_remove_light(fire->renderer, fire->light);
-        fire->light = (tb_light_id){0};
+        fire->light = TB_LITERAL(tb_light_id){0};
         return;
     }
     if (behind > 0.0)
     {
         fire_advance(fire, (float)fmin(behind, FIRE_MOST_BEHIND));
     }
-    light.position =
-        (tb_vec3){FIRE_X + 0.03f * sinf(t * 7.3f), FIRE_Y + 0.55f, FIRE_Z + 0.03f * sinf(t * 8.9f)};
-    light.color = (tb_vec3){1.0f, 0.45f, 0.14f};
+    light.position = TB_LITERAL(tb_vec3){FIRE_X + 0.03f * sinf(t * 7.3f), FIRE_Y + 0.55f,
+                                         FIRE_Z + 0.03f * sinf(t * 8.9f)};
+    light.color = TB_LITERAL(tb_vec3){1.0f, 0.45f, 0.14f};
     light.intensity = 3.0f + 0.4f * sinf(t * 11.0f) + 0.3f * sinf(t * 17.3f);
     light.range = 9.0f;
     light.source_radius = 0.15f;

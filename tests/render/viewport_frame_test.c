@@ -36,20 +36,19 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
-                                          &(tb_window_options){.title = "viewport",
-                                                               .width = FRAME_WIDTH,
-                                                               .height = FRAME_HEIGHT,
-                                                               .fixed_size = true},
-                                          &opened->window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "viewport", .width = FRAME_WIDTH,
+                                      .height = FRAME_HEIGHT, .fixed_size = true),
+                         &opened->window, NULL),
+        ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -92,7 +91,7 @@ static uint32_t pattern_rgb(uint32_t x, uint32_t y)
 static tb_image *make_pattern(tb_renderer *renderer, uint32_t width, uint32_t height)
 {
     const size_t size = (size_t)width * height * 4u;
-    uint8_t *const pixels = tb_calloc(size, 1);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(size, 1);
     tb_image *image = NULL;
 
     for (uint32_t y = 0; y < height; y++)
@@ -107,11 +106,10 @@ static tb_image *make_pattern(tb_renderer *renderer, uint32_t width, uint32_t he
             pixel[3] = UINT8_MAX;
         }
     }
-    image = tb_image_create(
-        renderer,
-        &(tb_image_desc){
-            .width = width, .height = height, .filter = TB_IMAGE_NEAREST, .name = "pattern"},
-        pixels, size);
+    image = tb_image_create(renderer,
+                            TB_TEMPORARY(tb_image_desc, .width = width, .height = height,
+                                         .filter = TB_IMAGE_NEAREST, .name = "pattern"),
+                            pixels, size);
     tb_free(pixels);
     return image;
 }
@@ -121,7 +119,7 @@ static tb_image *make_pattern(tb_renderer *renderer, uint32_t width, uint32_t he
 static tb_image *make_ramps(tb_renderer *renderer, uint32_t width, uint32_t height)
 {
     const size_t size = (size_t)width * height * 4u;
-    uint8_t *const pixels = tb_calloc(size, 1);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(size, 1);
     tb_image *image = NULL;
 
     for (uint32_t y = 0; y < height; y++)
@@ -134,11 +132,10 @@ static tb_image *make_ramps(tb_renderer *renderer, uint32_t width, uint32_t heig
             pixel[3] = UINT8_MAX;
         }
     }
-    image = tb_image_create(
-        renderer,
-        &(tb_image_desc){
-            .width = width, .height = height, .filter = TB_IMAGE_NEAREST, .name = "ramps"},
-        pixels, size);
+    image = tb_image_create(renderer,
+                            TB_TEMPORARY(tb_image_desc, .width = width, .height = height,
+                                         .filter = TB_IMAGE_NEAREST, .name = "ramps"),
+                            pixels, size);
     tb_free(pixels);
     return image;
 }
@@ -153,16 +150,17 @@ static const uint8_t *draw_frame(tb_renderer *renderer, const tb_image *image, c
     const tb_canvas_view frame = tb_canvas_view_pixels();
 
     tb_renderer_capture_next_frame(renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view design = tb_canvas_view_viewport(&viewport);
     tb_canvas_set_view(renderer, &design);
-    tb_canvas_draw_image(renderer, image, (tb_vec2){0, 0}, (tb_vec4){1, 1, 1, 1});
+    tb_canvas_draw_image(renderer, image, TB_LITERAL(tb_vec2){0, 0},
+                         TB_LITERAL(tb_vec4){1, 1, 1, 1});
     if (mark != NULL)
     {
         tb_canvas_set_view(renderer, &frame);
-        tb_canvas_fill_rect(renderer, (tb_canvas_rect){(float)*mark, (float)*mark, 1, 1},
-                            (tb_vec4){1, 0, 1, 1});
+        tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){(float)*mark, (float)*mark, 1, 1},
+                            TB_LITERAL(tb_vec4){1, 0, 1, 1});
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     return tb_renderer_captured(renderer, width, height);

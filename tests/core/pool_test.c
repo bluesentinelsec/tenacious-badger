@@ -37,7 +37,7 @@ static bool is_intact(const record *object, uint64_t identity)
 static tb_pool *record_pool(const tb_allocator *allocator, size_t per_block, size_t limit)
 {
     const tb_pool_options options = {.object_size = sizeof(record),
-                                     .alignment = _Alignof(record),
+                                     .alignment = TB_ALIGN_OF(record),
                                      .objects_per_block = per_block,
                                      .object_limit = limit,
                                      .allocator = allocator};
@@ -61,7 +61,7 @@ TB_TEST(core_pool, every_object_is_distinct_and_keeps_its_contents)
 
     for (size_t index = 0; index < COUNT; index++)
     {
-        objects[index] = tb_pool_alloc(pool);
+        objects[index] = (record *)tb_pool_alloc(pool);
         stamp(objects[index], index);
     }
     for (size_t index = 0; index < COUNT; index++)
@@ -80,8 +80,8 @@ TB_TEST(core_pool, every_object_is_distinct_and_keeps_its_contents)
 TB_TEST(core_pool, the_most_recently_freed_slot_is_reused_first)
 {
     tb_pool *const pool = record_pool(NULL, 0, 0);
-    record *const first = tb_pool_alloc(pool);
-    record *const second = tb_pool_alloc(pool);
+    record *const first = (record *)tb_pool_alloc(pool);
+    record *const second = (record *)tb_pool_alloc(pool);
 
     tb_pool_free(pool, first);
     tb_pool_free(pool, second);
@@ -124,8 +124,9 @@ TB_TEST(core_pool, every_object_is_aligned_as_asked)
 
             if (expected == 0)
             {
-                expected = _Alignof(long double) > _Alignof(long long) ? _Alignof(long double)
-                                                                       : _Alignof(long long);
+                expected = TB_ALIGN_OF(long double) > TB_ALIGN_OF(long long)
+                               ? TB_ALIGN_OF(long double)
+                               : TB_ALIGN_OF(long long);
             }
             for (size_t index = 0; index < TB_TEST_COUNT_OF(objects); index++)
             {
@@ -180,7 +181,7 @@ TB_TEST(core_pool, random_allocation_and_freeing_keep_every_live_object_intact)
 
         if (allocate)
         {
-            live[live_count] = tb_pool_alloc(pool);
+            live[live_count] = (record *)tb_pool_alloc(pool);
             identities[live_count] = next_identity;
             stamp(live[live_count], next_identity);
             next_identity++;
@@ -220,7 +221,7 @@ TB_TEST(core_pool, random_allocation_and_freeing_keep_every_live_object_intact)
 
 TB_TEST(core_pool, the_pool_grows_one_block_at_a_time_from_its_allocator)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_pool *const pool = record_pool(&allocator, 10, 0);
 
@@ -261,7 +262,7 @@ TB_TEST(core_pool, the_default_block_holds_16_kib_of_objects_or_at_least_8)
 
 TB_TEST(core_pool, a_reset_frees_every_object_and_keeps_the_blocks)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_pool *const pool = record_pool(&allocator, 10, 0);
     size_t allocations = 0;
@@ -269,7 +270,7 @@ TB_TEST(core_pool, a_reset_frees_every_object_and_keeps_the_blocks)
 
     for (size_t index = 0; index < 35; index++)
     {
-        stamp(tb_pool_alloc(pool), index);
+        stamp((record *)tb_pool_alloc(pool), index);
     }
     allocations = tracker.allocation_count;
     capacity = tb_pool_capacity(pool);
@@ -279,7 +280,7 @@ TB_TEST(core_pool, a_reset_frees_every_object_and_keeps_the_blocks)
     /* As many objects again come from the blocks the pool already has. */
     for (size_t index = 0; index < 35; index++)
     {
-        stamp(tb_pool_alloc(pool), index);
+        stamp((record *)tb_pool_alloc(pool), index);
     }
     TB_TEST_EXPECT_UINT(tracker.allocation_count, ==, allocations);
     TB_TEST_EXPECT_UINT(tb_pool_count(pool), ==, 35);
@@ -289,14 +290,14 @@ TB_TEST(core_pool, a_reset_frees_every_object_and_keeps_the_blocks)
 
 TB_TEST(core_pool, an_allocator_that_refuses_leaves_the_pool_usable)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_pool *const pool = record_pool(&allocator, 4, 0);
     record *kept[4] = {0};
 
     for (size_t index = 0; index < 4; index++)
     {
-        kept[index] = tb_pool_alloc(pool);
+        kept[index] = (record *)tb_pool_alloc(pool);
         stamp(kept[index], index);
     }
     tb_test_allocator_fail_after(&tracker, 0);
@@ -326,7 +327,7 @@ TB_TEST(core_pool, no_more_than_the_limit_are_live_at_once)
 
     for (size_t index = 0; index < 3; index++)
     {
-        objects[index] = tb_pool_try_alloc(pool);
+        objects[index] = (record *)tb_pool_try_alloc(pool);
         TB_TEST_REQUIRE_POINTER(objects[index], !=, NULL);
     }
     TB_TEST_EXPECT_POINTER(tb_pool_try_alloc(pool), ==, NULL);
@@ -338,7 +339,7 @@ TB_TEST(core_pool, no_more_than_the_limit_are_live_at_once)
 
 static void allocate_past_the_limit(void *context)
 {
-    (void)tb_pool_alloc(context);
+    (void)tb_pool_alloc((tb_pool *)context);
 }
 
 TB_TEST(core_pool, a_fail_fast_allocation_past_the_limit_ends_the_process)
@@ -366,12 +367,12 @@ TB_TEST(core_pool, a_new_object_is_filled_with_the_fill_byte)
         TB_TEST_SKIP("the engine was built without assertions");
     }
     memset(expected, TB_POOL_FILL_BYTE, sizeof(expected));
-    object = tb_pool_alloc(pool);
+    object = (record *)tb_pool_alloc(pool);
     TB_TEST_EXPECT_BYTES(object, expected, sizeof(expected));
     /* Again for a reused slot, which held the free list's link. */
     stamp(object, 5);
     tb_pool_free(pool, object);
-    object = tb_pool_alloc(pool);
+    object = (record *)tb_pool_alloc(pool);
     TB_TEST_EXPECT_BYTES(object, expected, sizeof(expected));
     tb_pool_destroy(pool);
 }
@@ -385,21 +386,21 @@ typedef struct two_pools
 
 static void free_twice(void *context)
 {
-    two_pools *const pools = context;
+    two_pools *const pools = (two_pools *)context;
 
     tb_pool_free(pools->first, pools->object);
 }
 
 static void free_into_another_pool(void *context)
 {
-    two_pools *const pools = context;
+    two_pools *const pools = (two_pools *)context;
 
     tb_pool_free(pools->second, pools->object);
 }
 
 static void free_after_a_reset(void *context)
 {
-    two_pools *const pools = context;
+    two_pools *const pools = (two_pools *)context;
 
     tb_pool_free(pools->first, pools->object);
 }

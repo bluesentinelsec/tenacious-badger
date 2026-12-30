@@ -7,7 +7,7 @@
 
 static float number_of(tb_widget widget, const char *name)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, name, &value));
     return value.number;
@@ -15,7 +15,8 @@ static float number_of(tb_widget widget, const char *name)
 
 static tb_widget placed(gui_fixture *fixture, tb_widget widget, int32_t row)
 {
-    TB_TEST_REQUIRE(tb_grid(widget, &(tb_grid_options){.row = row, .sticky = TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_W)));
     gui_update(fixture);
     return widget;
 }
@@ -54,7 +55,7 @@ static tb_canvas_rect widest_fill(const gui_fixture *fixture, tb_widget widget, 
             seen++;
         }
     }
-    return (tb_canvas_rect){0};
+    return TB_LITERAL(tb_canvas_rect){0};
 }
 
 TB_TEST(gui_range, a_spin_box_steps_within_its_range)
@@ -62,11 +63,11 @@ TB_TEST(gui_range, a_spin_box_steps_within_its_range)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var limit = tb_var_int(fixture.gui, 60);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     const tb_widget spin = placed(
         &fixture,
-        tb_spinbox(tb_gui_root(fixture.gui),
-                   &(tb_spinbox_desc){.variable = limit, .from = 30, .to = 240, .increment = 30}),
+        tb_spinbox(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_spinbox_desc, .variable = limit,
+                                                          .from = 30, .to = 240, .increment = 30)),
         0);
 
     gui_record_all(spin, &log);
@@ -87,9 +88,9 @@ TB_TEST(gui_range, a_spin_box_steps_within_its_range)
     /* Its arrows: the upper half up, the lower half down. */
     const tb_canvas_rect rect = tb_widget_rect(spin);
     const float arrows = rect.x + rect.width - 4.0f;
-    gui_click(&fixture, (tb_vec2){arrows, rect.y + 3.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){arrows, rect.y + 3.0f});
     TB_TEST_EXPECT_INT(tb_var_get_int(limit), ==, 60);
-    gui_click(&fixture, (tb_vec2){arrows, rect.y + rect.height - 3.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){arrows, rect.y + rect.height - 3.0f});
     TB_TEST_EXPECT_INT(tb_var_get_int(limit), ==, 30);
 
     /* The wheel steps it too. */
@@ -112,15 +113,14 @@ TB_TEST(gui_range, a_spin_box_takes_typed_text_on_enter_or_when_the_focus_leaves
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget spin = placed(
-        &fixture,
-        tb_spinbox(
-            tb_gui_root(fixture.gui),
-            &(tb_spinbox_desc){
-                .from = 0.0f, .to = 1.0f, .increment = 0.05f, .value = 0.5f, .format = "%.2f"}),
-        0);
+    const tb_widget spin =
+        placed(&fixture,
+               tb_spinbox(tb_gui_root(fixture.gui),
+                          TB_TEMPORARY(tb_spinbox_desc, .from = 0.0f, .to = 1.0f,
+                                       .increment = 0.05f, .value = 0.5f, .format = "%.2f")),
+               0);
     const tb_widget other = placed(&fixture, tb_entry(tb_gui_root(fixture.gui), NULL), 1);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     gui_record_all(spin, &log);
     TB_TEST_EXPECT(tb_text_equal(drawn_text(&fixture, spin), TB_TEXT("0.50")));
@@ -175,14 +175,12 @@ TB_TEST(gui_range, a_slider_follows_the_mouse_and_the_keys)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var volume = tb_var_float(fixture.gui, 0.5);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     const tb_widget scale =
         placed(&fixture,
-               tb_scale(tb_gui_root(fixture.gui), &(tb_scale_desc){.variable = volume,
-                                                                   .from = 0.0f,
-                                                                   .to = 1.0f,
-                                                                   .resolution = 0.1f,
-                                                                   .length = 200.0f}),
+               tb_scale(tb_gui_root(fixture.gui),
+                        TB_TEMPORARY(tb_scale_desc, .variable = volume, .from = 0.0f, .to = 1.0f,
+                                     .resolution = 0.1f, .length = 200.0f)),
                0);
     const tb_canvas_rect rect = tb_widget_rect(scale);
     const float middle = rect.y + rect.height * 0.5f;
@@ -221,7 +219,7 @@ TB_TEST(gui_range, a_slider_follows_the_mouse_and_the_keys)
     gui_key(&fixture, TB_KEY_HOME, 0);
     TB_TEST_EXPECT_FLOAT(tb_var_get_float(volume), ==, 0.0);
     /* Keys it does not use go on to its ancestors. */
-    gui_log root_log = {0};
+    gui_log root_log = TB_ZERO;
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_KEY, gui_record, &root_log));
     gui_key(&fixture, TB_KEY_ENTER, 0);
     gui_key(&fixture, TB_KEY_RIGHT, TB_MODIFIER_CONTROL);
@@ -242,12 +240,10 @@ TB_TEST(gui_range, a_slider_runs_down_and_shows_its_value)
     const tb_var level = tb_var_int(fixture.gui, 3);
     const tb_widget scale =
         placed(&fixture,
-               tb_scale(tb_gui_root(fixture.gui), &(tb_scale_desc){.variable = level,
-                                                                   .from = 0.0f,
-                                                                   .to = 10.0f,
-                                                                   .resolution = 1.0f,
-                                                                   .orient = TB_GUI_ORIENT_VERTICAL,
-                                                                   .show_value = true}),
+               tb_scale(tb_gui_root(fixture.gui),
+                        TB_TEMPORARY(tb_scale_desc, .variable = level, .from = 0.0f, .to = 10.0f,
+                                     .resolution = 1.0f, .orient = TB_GUI_ORIENT_VERTICAL,
+                                     .show_value = true)),
                0);
     const tb_canvas_rect rect = tb_widget_rect(scale);
 
@@ -281,9 +277,11 @@ TB_TEST(gui_range, a_progress_bar_fills_by_its_value_or_moves_a_block)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var done = tb_var_float(fixture.gui, 25.0);
-    const tb_widget bar = placed(
-        &fixture,
-        tb_progressbar(tb_gui_root(fixture.gui), &(tb_progressbar_desc){.variable = done}), 0);
+    const tb_widget bar =
+        placed(&fixture,
+               tb_progressbar(tb_gui_root(fixture.gui),
+                              TB_TEMPORARY(tb_progressbar_desc, .variable = done)),
+               0);
     const tb_canvas_rect rect = tb_widget_rect(bar);
 
     TB_TEST_EXPECT_FLOAT(rect.width, ==, 160.0f);

@@ -63,15 +63,15 @@ static const char full_theme[] =
 TB_TEST(gui_theme_file, every_kind_of_value_loads)
 {
     tb_theme *const theme = tb_theme_create();
-    tb_gui_file_error error = {0};
-    tb_style_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_style_value value = TB_ZERO;
 
     tb_theme_add_image(theme, "/Game/UI/button.png", STAND_IN_IMAGE);
     TB_TEST_REQUIRE_UINT(load(theme, full_theme, &error), ==, TB_GUI_FILE_OK);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_GUI_FILE_OK);
 
     TB_TEST_REQUIRE(tb_theme_get(theme, ".", "text_color", 0, &value));
-    TB_TEST_EXPECT(same_color(value.color, (tb_vec4){1, 0, 0, 1}));
+    TB_TEST_EXPECT(same_color(value.color, TB_LITERAL(tb_vec4){1, 0, 0, 1}));
     TB_TEST_REQUIRE(tb_theme_get(theme, ".", "font", 0, &value));
     TB_TEST_EXPECT_UINT(value.font.role, ==, TB_FONT_ROLE_BODY);
     TB_TEST_EXPECT_UINT(value.font.weight, ==, TB_FONT_WEIGHT_REGULAR);
@@ -80,14 +80,14 @@ TB_TEST(gui_theme_file, every_kind_of_value_loads)
     TB_TEST_EXPECT_FLOAT_NEAR(value.color.w, 128.0f / 255.0f, 1e-6f);
     TB_TEST_REQUIRE(
         tb_theme_get(theme, "Button", "background", TB_WIDGET_HOVERED | TB_WIDGET_PRESSED, &value));
-    TB_TEST_EXPECT(same_color(value.color, (tb_vec4){0, 0, 1, 1}));
+    TB_TEST_EXPECT(same_color(value.color, TB_LITERAL(tb_vec4){0, 0, 1, 1}));
     TB_TEST_REQUIRE(tb_theme_get(theme, "Button", "padding", 0, &value));
     TB_TEST_EXPECT_FLOAT(value.edges.left, ==, 6.0f);
     TB_TEST_EXPECT_FLOAT(value.edges.bottom, ==, 3.0f);
     TB_TEST_REQUIRE(tb_theme_get(theme, "Button", "focus_width", TB_WIDGET_FOCUSED, &value));
     TB_TEST_EXPECT_FLOAT(value.number, ==, 2.0f);
     TB_TEST_REQUIRE(tb_theme_get(theme, "Button", "glow", 0, &value));
-    TB_TEST_EXPECT(same_color(value.color, (tb_vec4){1, 1, 1, 1}));
+    TB_TEST_EXPECT(same_color(value.color, TB_LITERAL(tb_vec4){1, 1, 1, 1}));
     TB_TEST_REQUIRE(tb_theme_get(theme, "Button", "background_image", TB_WIDGET_DISABLED, &value));
     TB_TEST_EXPECT_POINTER(value.image.slice.image, ==, STAND_IN_IMAGE);
     TB_TEST_EXPECT_UINT(value.image.slice.left, ==, 4);
@@ -128,10 +128,11 @@ TB_TEST(gui_theme_file, a_loaded_theme_draws_widgets)
     tb_theme_add_image(theme, "/Game/UI/button.png", STAND_IN_IMAGE);
     TB_TEST_REQUIRE_UINT(load(theme, full_theme, NULL), ==, TB_GUI_FILE_OK);
     tb_gui_set_style_theme(fixture.gui, theme);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "OK"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "OK"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(&fixture);
-    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->text_color, (tb_vec4){1, 0, 0, 1}));
+    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->text_color, TB_LITERAL(tb_vec4){1, 0, 0, 1}));
     TB_TEST_EXPECT_FLOAT(tb_style_in(button, 0)->radius, ==, 4.0f);
     TB_TEST_EXPECT(tb_style_in(button, TB_WIDGET_DISABLED)->image.slice.image == STAND_IN_IMAGE);
     gui_fixture_close(&fixture);
@@ -143,8 +144,8 @@ TB_TEST(gui_theme_file, a_loaded_theme_draws_widgets)
 TB_TEST(gui_theme_file, syntax_errors_say_where)
 {
     tb_theme *const theme = tb_theme_create();
-    tb_gui_file_error error = {0};
-    tb_style_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_style_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_theme_set_number(theme, "Button", "radius", 0, 7.0f));
     TB_TEST_EXPECT_UINT(
@@ -269,8 +270,8 @@ TB_TEST(gui_theme_file, documents_that_are_not_themes_are_refused)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_theme *const theme = tb_theme_create();
-        tb_gui_file_error error = {0};
-        tb_style_value value = {0};
+        tb_gui_file_error error = TB_ZERO;
+        tb_style_value value = TB_ZERO;
 
         TB_TEST_CONTEXT("case %zu: %s", index, cases[index].text);
         tb_theme_add_image(theme, "/Game/UI/button.png", STAND_IN_IMAGE);
@@ -293,7 +294,7 @@ TB_TEST(gui_theme_file, documents_that_are_not_themes_are_refused)
 TB_TEST(gui_theme_file, damaged_input_is_refused)
 {
     tb_theme *const theme = tb_theme_create();
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     char noise[256] = {0};
     char deep[1200] = {0};
 
@@ -345,7 +346,7 @@ static bool memory_is_theme(const char *name, size_t length)
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
 
     if (file->missing || !memory_is_theme(name, length))
     {
@@ -361,13 +362,13 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = state;
+    const memory_file *const file = (const memory_file *)state;
 
     if (file->missing || !memory_is_theme(name, length))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
     return TB_VFS_OK;
 }
 
@@ -393,8 +394,9 @@ static const tb_vfs_source_functions memory_functions = {memory_open, memory_que
 static tb_vfs *memory_vfs(memory_file *file)
 {
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, file}, 0), ==,
+        TB_VFS_OK);
     return vfs;
 }
 
@@ -417,13 +419,13 @@ TB_TEST(gui_theme_file, files_load_through_a_vfs)
     memory_file file = {0};
     tb_vfs *const vfs = memory_vfs(&file);
     tb_theme *const theme = tb_theme_create();
-    tb_gui_file_error error = {0};
-    tb_style_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_style_value value = TB_ZERO;
 
     set_bytes(&file, theme_red);
     TB_TEST_REQUIRE_UINT(tb_theme_load_file(theme, vfs, THEME_PATH, &error), ==, TB_GUI_FILE_OK);
     TB_TEST_REQUIRE(tb_theme_get(theme, "Button", "background", 0, &value));
-    TB_TEST_EXPECT(same_color(value.color, (tb_vec4){1, 0, 0, 1}));
+    TB_TEST_EXPECT(same_color(value.color, TB_LITERAL(tb_vec4){1, 0, 0, 1}));
     file.missing = true;
     TB_TEST_EXPECT_UINT(tb_theme_load_file(theme, vfs, THEME_PATH, &error), ==,
                         TB_GUI_FILE_NOT_FOUND);
@@ -451,7 +453,7 @@ typedef struct reloads
 
 static void on_reload(tb_theme *theme, const tb_gui_file_error *error, void *user)
 {
-    reloads *const seen = user;
+    reloads *const seen = (reloads *)user;
 
     (void)theme;
     if (error == NULL)
@@ -487,7 +489,8 @@ TB_TEST(gui_theme_file, watched_files_load_again_as_they_change)
     set_bytes(&file, theme_red);
     TB_TEST_REQUIRE_UINT(tb_theme_load_file(theme, vfs, THEME_PATH, NULL), ==, TB_GUI_FILE_OK);
     tb_gui_set_style_theme(fixture.gui, theme);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "OK"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "OK"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     TB_TEST_REQUIRE(tb_gui_watch_theme(fixture.gui, theme, vfs, THEME_PATH, &options));
     TB_TEST_EXPECT(!tb_gui_watch_theme(fixture.gui, theme, vfs, THEME_PATH, &options));
@@ -495,18 +498,18 @@ TB_TEST(gui_theme_file, watched_files_load_again_as_they_change)
     /* Unchanged: nothing is loaded. */
     pass_interval(&fixture);
     TB_TEST_EXPECT_INT(seen.loaded, ==, 0);
-    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, (tb_vec4){1, 0, 0, 1}));
+    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, TB_LITERAL(tb_vec4){1, 0, 0, 1}));
 
     set_bytes(&file, theme_green);
     pass_interval(&fixture);
     TB_TEST_EXPECT_INT(seen.loaded, ==, 1);
-    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, (tb_vec4){0, 1, 0, 1}));
+    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, TB_LITERAL(tb_vec4){0, 1, 0, 1}));
 
     set_bytes(&file, theme_broken);
     pass_interval(&fixture);
     TB_TEST_EXPECT_INT(seen.failed, ==, 1);
     TB_TEST_EXPECT_STRING(seen.path, ==, "$.styles.Button.background");
-    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, (tb_vec4){0, 1, 0, 1}));
+    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, TB_LITERAL(tb_vec4){0, 1, 0, 1}));
 
     /* Missing for a moment, as while an editor replaces it. */
     file.missing = true;
@@ -516,7 +519,7 @@ TB_TEST(gui_theme_file, watched_files_load_again_as_they_change)
     set_bytes(&file, theme_red);
     pass_interval(&fixture);
     TB_TEST_EXPECT_INT(seen.loaded, ==, 2);
-    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, (tb_vec4){1, 0, 0, 1}));
+    TB_TEST_EXPECT(same_color(tb_style_in(button, 0)->background, TB_LITERAL(tb_vec4){1, 0, 0, 1}));
 
     TB_TEST_EXPECT(tb_gui_unwatch_theme(fixture.gui, theme));
     TB_TEST_EXPECT(!tb_gui_unwatch_theme(fixture.gui, theme));
@@ -533,7 +536,7 @@ TB_TEST(gui_theme_file, watched_files_load_again_as_they_change)
 /* A callback that stops watching while it is called. */
 static void unwatch_on_reload(tb_theme *theme, const tb_gui_file_error *error, void *user)
 {
-    gui_fixture *const fixture = user;
+    gui_fixture *const fixture = (gui_fixture *)user;
 
     (void)error;
     (void)tb_gui_unwatch_theme(fixture->gui, theme);
@@ -573,7 +576,7 @@ static char *saved_layout(tb_widget widget, tb_gui_file_result expected, tb_gui_
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_gui_save(widget, &stream, error), ==, expected);
     bytes = tb_stream_buffer_bytes(&stream, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(text, bytes, length);
@@ -598,13 +601,13 @@ TB_TEST(gui_theme_file, overrides_round_trip_through_layout_files)
     tb_theme *const theme = tb_theme_create();
     const tb_vec4 orange = {1.0f, channel(128), 0.0f, 1.0f};
     const tb_style_image panel = {.slice = {.image = STAND_IN_IMAGE,
+                                            .source = {0, 0, 16, 16},
                                             .left = 4,
                                             .top = 5,
                                             .right = 4,
                                             .bottom = 5,
                                             .scale = 2.0f,
-                                            .whole_pixels = true,
-                                            .source = {0, 0, 16, 16}},
+                                            .whole_pixels = true},
                                   .tint = {channel(64), channel(64), channel(64), channel(200)}};
     const tb_style_value values[] = {
         {.type = TB_STYLE_COLOR, .color = orange},
@@ -624,14 +627,14 @@ TB_TEST(gui_theme_file, overrides_round_trip_through_layout_files)
                                       0,
                                       TB_WIDGET_SELECTED,
                                       TB_WIDGET_FOCUSED};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_widget again = TB_WIDGET_NONE;
 
     gui_fixture_open(&fixture, 1.0f);
     tb_theme_add_image(theme, "/Game/UI/panel.png", STAND_IN_IMAGE);
     tb_gui_set_style_theme(fixture.gui, theme);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget label = tb_label(root, &(tb_label_desc){.text = "Title"});
+    const tb_widget label = tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Title"));
     TB_TEST_REQUIRE(tb_grid(label, NULL));
     tb_widget_set_style(label, "Title.Label");
     for (size_t index = 0; index < sizeof(names) / sizeof(names[0]); index++)
@@ -669,7 +672,8 @@ TB_TEST(gui_theme_file, overrides_round_trip_through_layout_files)
     static const int other = 0;
     const tb_style_image unnamed = {.slice = {.image = (const tb_image *)(const void *)&other}};
     TB_TEST_REQUIRE(tb_widget_override_style(
-        again, "background_image", 0, &(tb_style_value){.type = TB_STYLE_IMAGE, .image = unnamed}));
+        again, "background_image", 0,
+        TB_TEMPORARY(tb_style_value, .type = TB_STYLE_IMAGE, .image = unnamed)));
     char *const refused = saved_layout(again, TB_GUI_FILE_INVALID, &error);
     TB_TEST_EXPECT_STRING(error.reason, ==, "an image no theme names by a path");
     tb_free(refused);
@@ -697,7 +701,7 @@ TB_TEST(gui_theme_file, bad_overrides_in_layout_files_say_where)
     gui_fixture_open(&fixture, 1.0f);
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         tb_widget made = TB_WIDGET_NONE;
         (void)tb_fmt_buffer(text, sizeof(text),
                             "{\"format\": \"badger-gui\", \"version\": 1, \"root\": "

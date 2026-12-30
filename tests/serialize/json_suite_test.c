@@ -33,10 +33,10 @@ static tb_json_result read_events(const tb_test_file *file, const tb_json_option
     tb_json_reader *const reader =
         tb_json_reader_create((const char *)file->bytes, file->length, options, NULL);
     tb_json_result result = TB_JSON_OK;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     for (;;)
     {
-        tb_json_token token = {0};
+        tb_json_token token = TB_ZERO;
         result = tb_json_reader_next(reader, &token);
         if (result != TB_JSON_OK || token.event == TB_JSON_EVENT_END)
         {

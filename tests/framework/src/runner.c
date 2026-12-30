@@ -74,7 +74,7 @@ static void tb_test_require_running_case(const char *caller)
     }
 }
 
-static _Noreturn void tb_test_leave_case(void)
+static TB_TEST_PRIVATE_NORETURN void tb_test_leave_case(void)
 {
     longjmp(tb_test_running.case_exit, TB_TEST_JUMP_TAKEN);
 }
@@ -325,7 +325,7 @@ int64_t tb_test_random_between(int64_t minimum, int64_t maximum)
 
 void tb_test_random_bytes(void *buffer, size_t size)
 {
-    unsigned char *const bytes = buffer;
+    unsigned char *const bytes = (unsigned char *)buffer;
 
     tb_test_require_running_case("tb_test_random_bytes");
     if (size > 0 && buffer == NULL)
@@ -552,8 +552,9 @@ static void tb_test_select_matching(const tb_test_case *const *cases, size_t cas
 static const tb_test_case **tb_test_select(const tb_test_case *const *cases, size_t case_count,
                                            const tb_test_options *options, size_t *selected_count)
 {
-    const tb_test_case **selected = tb_test_allocate_zeroed(case_count, sizeof(*selected));
-    bool *is_selected = tb_test_allocate_zeroed(case_count, sizeof(*is_selected));
+    const tb_test_case **selected =
+        (const tb_test_case **)tb_test_allocate_zeroed(case_count, sizeof(*selected));
+    bool *is_selected = (bool *)tb_test_allocate_zeroed(case_count, sizeof(*is_selected));
 
     *selected_count = 0;
     if (options->include_count == 0)

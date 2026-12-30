@@ -91,7 +91,7 @@ static char *save(const tb_input *input)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_input_save(input, &stream, NULL), ==, TB_INPUT_FILE_OK);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&stream, &length);
-    char *const text = tb_malloc(length + 1);
+    char *const text = (char *)tb_malloc(length + 1);
     memcpy(text, bytes, length);
     text[length] = '\0';
     (void)tb_stream_close(&stream);
@@ -104,7 +104,7 @@ TB_TEST(input_file, a_file_makes_working_definitions)
 {
     tb_input *const input = tb_input_create(NULL);
     tb_input_player *const player = tb_input_player_at(input, 0);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(load(input, play_file, &error), ==, TB_INPUT_FILE_OK);
     TB_TEST_EXPECT_STRING(error.reason, ==, "");
@@ -119,10 +119,12 @@ TB_TEST(input_file, a_file_makes_working_definitions)
     TB_TEST_EXPECT_UINT(tb_input_context_mapping_count(input, gameplay), ==, 7);
 
     tb_input_add_context(player, gameplay, 0);
-    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_S, (tb_input_value){1, 0, 0});
-    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_A, (tb_input_value){1, 0, 0});
+    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_S,
+                      TB_LITERAL(tb_input_value){1, 0, 0});
+    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_A,
+                      TB_LITERAL(tb_input_value){1, 0, 0});
     tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_SPACE,
-                      (tb_input_value){1, 0, 0});
+                      TB_LITERAL(tb_input_value){1, 0, 0});
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_action_value(player, move).x, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_action_value(player, move).y, ==, -1.0f);
@@ -130,10 +132,11 @@ TB_TEST(input_file, a_file_makes_working_definitions)
 
     tb_input_add_context(player, menu, 1);
     tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ENTER,
-                      (tb_input_value){1, 0, 0});
+                      TB_LITERAL(tb_input_value){1, 0, 0});
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_action_events(player, select), ==, TB_INPUT_EVENT_STARTED);
-    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ENTER, (tb_input_value){0});
+    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ENTER,
+                      TB_LITERAL(tb_input_value){0});
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT(tb_input_action_triggered(player, select));
     tb_input_destroy(input);
@@ -149,7 +152,7 @@ TB_TEST(input_file, files_round_trip)
     {
         tb_input *const first = tb_input_create(NULL);
         tb_input *const second = tb_input_create(NULL);
-        tb_input_file_error error = {0};
+        tb_input_file_error error = TB_ZERO;
         TB_TEST_CONTEXT("file %zu", index);
         TB_TEST_REQUIRE_UINT(load(first, files[index], &error), ==, TB_INPUT_FILE_OK);
         char *const written = save(first);
@@ -189,13 +192,15 @@ TB_TEST(input_file, definitions_made_in_code_round_trip)
     tb_input *const input = tb_input_create(NULL);
     tb_input *const copy = tb_input_create(NULL);
     const tb_input_action fire =
-        tb_input_create_action(input, &(tb_input_action_desc){.name = "fire"});
+        tb_input_create_action(input, TB_TEMPORARY(tb_input_action_desc, .name = "fire"));
     const tb_input_context context = tb_input_create_context(input, "empty");
     const tb_input_trigger blocker = {.type = TB_INPUT_TRIGGER_CHORD_BLOCKER, .chord = fire};
-    const tb_input_action aim = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "aim", .triggers = &blocker, .trigger_count = 1});
+    const tb_input_action aim =
+        tb_input_create_action(input, TB_TEMPORARY(tb_input_action_desc, .name = "aim",
+                                                   .triggers = &blocker, .trigger_count = 1));
 
-    tb_input_context_set_action_rules(input, context, &(tb_input_action_rules_desc){.action = aim});
+    tb_input_context_set_action_rules(input, context,
+                                      TB_TEMPORARY(tb_input_action_rules_desc, .action = aim));
     char *const written = save(input);
     TB_TEST_REQUIRE_UINT(load(copy, written, NULL), ==, TB_INPUT_FILE_OK);
     char *const again = save(copy);
@@ -210,7 +215,7 @@ TB_TEST(input_file, definitions_made_in_code_round_trip)
 TB_TEST(input_file, text_that_is_not_json_is_malformed)
 {
     tb_input *const input = tb_input_create(NULL);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(load(input, "{\n  \"format\": }", &error), ==, TB_INPUT_FILE_MALFORMED);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_INPUT_FILE_MALFORMED);
@@ -384,7 +389,7 @@ TB_TEST(input_file, invalid_definitions_are_refused_where_they_are)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
         tb_input *const input = tb_input_create(NULL);
-        tb_input_file_error error = {0};
+        tb_input_file_error error = TB_ZERO;
         TB_TEST_CONTEXT("case %zu: %s", index, cases[index].text);
         TB_TEST_EXPECT_UINT(load(input, cases[index].text, &error), ==, TB_INPUT_FILE_INVALID);
         TB_TEST_EXPECT_UINT(error.result, ==, TB_INPUT_FILE_INVALID);
@@ -406,7 +411,7 @@ TB_TEST(input_file, failures_say_where_and_change_nothing)
 {
     tb_input *const input = tb_input_create(NULL);
     tb_input_player *const player = tb_input_player_at(input, 0);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
     static const char broken[] = "{\"format\": \"badger-input\", \"version\": 1,\n"
                                  " \"actions\": [{\"name\": \"extra\", \"type\": \"bool\"}],\n"
                                  " \"contexts\": [{\"name\": \"more\", \"mappings\": [\n"
@@ -424,7 +429,8 @@ TB_TEST(input_file, failures_say_where_and_change_nothing)
     TB_TEST_EXPECT_UINT(tb_input_context_count(input), ==, 2);
     TB_TEST_EXPECT_UINT(tb_input_find_action(input, "extra").id, ==, 0);
     /* The player's actions are as they were, and work. */
-    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_W, (tb_input_value){1, 0, 0});
+    tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_W,
+                      TB_LITERAL(tb_input_value){1, 0, 0});
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_action_value(player, tb_input_find_action(input, "move")).y, ==,
                          1.0f);
@@ -457,7 +463,7 @@ static bool memory_is_file(const char *name, size_t length)
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
 
     if (file->missing || !memory_is_file(name, length))
     {
@@ -473,13 +479,13 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = state;
+    const memory_file *const file = (const memory_file *)state;
 
     if (file->missing || !memory_is_file(name, length))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
     return TB_VFS_OK;
 }
 
@@ -508,10 +514,11 @@ TB_TEST(input_file, files_load_through_a_vfs)
     memory_file file = {.bytes = play_file, .length = sizeof(play_file) - 1};
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_input *const input = tb_input_create(NULL);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, &file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, &file}, 0), ==,
+        TB_VFS_OK);
     TB_TEST_REQUIRE_UINT(tb_input_load_file(input, vfs, INPUT_PATH, &error), ==, TB_INPUT_FILE_OK);
     TB_TEST_EXPECT_UINT(tb_input_action_count(input), ==, 5);
     TB_TEST_EXPECT_UINT(tb_input_load_file(input, vfs, INPUT_PATH, &error), ==,
@@ -552,7 +559,7 @@ TB_TEST(input_file, saving_fails_when_the_stream_refuses)
                                                            .release = nothing_to_release};
     tb_stream refusing = {&refusing_functions, NULL};
     tb_input *const input = tb_input_create(NULL);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(load(input, play_file, NULL), ==, TB_INPUT_FILE_OK);
     TB_TEST_EXPECT_UINT(tb_input_save(input, &refusing, &error), ==, TB_INPUT_FILE_OUTPUT_FAILED);

@@ -12,7 +12,7 @@ typedef struct lookup_case
 
 static void parse_commands(void *context)
 {
-    const lookup_case *sample = context;
+    const lookup_case *sample = (const lookup_case *)context;
     size_t found = 0;
     for (size_t i = 0; i < sample->parses; i++)
     {
@@ -34,8 +34,8 @@ void tb_bench_cli(tb_bench *bench)
     {
         return;
     }
-    tb_cli_command children[COMMAND_COUNT] = {0};
-    char names[COMMAND_COUNT][16] = {0};
+    tb_cli_command children[COMMAND_COUNT] = TB_ZERO;
+    char names[COMMAND_COUNT][16] = TB_ZERO;
     for (size_t i = 0; i < COMMAND_COUNT; i++)
     {
         (void)tb_fmt_buffer(names[i], sizeof(names[i]), "cmd-%03zu", i);
@@ -48,13 +48,13 @@ void tb_bench_cli(tb_bench *bench)
     sorted.root.commands_sorted = true;
     tb_bench_case cases[] = {{.name = "parse a command among 512 siblings",
                               .variant = "declaration order",
-                              .run = parse_commands,
                               .operations = (double)linear.parses,
+                              .run = parse_commands,
                               .context = &linear},
                              {.name = "parse a command among 512 siblings",
                               .variant = "sorted names",
-                              .run = parse_commands,
                               .operations = (double)sorted.parses,
+                              .run = parse_commands,
                               .context = &sorted}};
     tb_bench_measure(bench, "cli", cases, TB_CLI_COUNT_OF(cases));
 }

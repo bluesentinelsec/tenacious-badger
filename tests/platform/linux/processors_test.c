@@ -161,7 +161,7 @@ static bool is_same_text(const char *left, const char *right)
 
 static bool read_machine_file(void *context, const char *path, char *buffer, size_t capacity)
 {
-    machine *const described = context;
+    machine *const described = (machine *)context;
 
     described->read_count++;
     for (size_t index = 0; index < described->file_count; index++)

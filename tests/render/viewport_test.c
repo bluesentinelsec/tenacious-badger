@@ -849,56 +849,64 @@ TB_TEST(viewport, the_viewport_render_modes_target_follows_the_policy)
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
     policy.scale_mode = TB_VIEWPORT_SCALE_INTEGER;
     policy.render_mode = TB_VIEWPORT_RENDER_VIEWPORT;
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1280, .height = 720});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1280, .height = 720));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 320u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 180u);
     TB_TEST_EXPECT_FLOAT(got.scale.x, ==, 4.0f);
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1366, .height = 768});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1366, .height = 768));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 320u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 180u);
 
     /* 1000 by 700 fits 320 by 180 at 3.125 by width; 700 / 3.125 = 224. */
     policy.scale_mode = TB_VIEWPORT_SCALE_FRACTIONAL;
     policy.aspect = TB_VIEWPORT_ASPECT_EXPAND;
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1000, .height = 700});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1000, .height = 700));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 320u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 224u);
     /* 1001 by 700: 700 / (1001 / 320) is 223.78 units, a target of 224. */
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1001, .height = 700});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1001, .height = 700));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 320u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 224u);
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP_HEIGHT;
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 2560, .height = 1080});
+    got = tb_viewport_compute(&policy,
+                              TB_TEMPORARY(tb_viewport_frame, .width = 2560, .height = 1080));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 427u); /* 426.67 units */
     TB_TEST_EXPECT_UINT(got.target_height, ==, 180u);
 
     /* Twice as large a unit shows half as many: half the target. */
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
     policy.scale = 2.0f;
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1280, .height = 720});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1280, .height = 720));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 160u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 90u);
 
     /* Without a design, the logical pixels: 1280 by 720 at 150% shows
      * 853.33 by 480. */
-    policy = (tb_viewport_policy)TB_VIEWPORT_POLICY_LOGICAL;
+    const tb_viewport_policy logical = TB_VIEWPORT_POLICY_LOGICAL;
+    policy = logical;
     policy.render_mode = TB_VIEWPORT_RENDER_VIEWPORT;
-    got = tb_viewport_compute(
-        &policy, &(tb_viewport_frame){.width = 1280, .height = 720, .display_scale = 1.5f});
+    got = tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1280, .height = 720,
+                                                    .display_scale = 1.5f));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 854u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 480u);
 
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){0});
+    got = tb_viewport_compute(&policy, TB_TEMPORARY_ZERO(tb_viewport_frame));
     TB_TEST_EXPECT_UINT(got.target_width, ==, 0u);
     TB_TEST_EXPECT_UINT(got.target_height, ==, 0u);
 
     /* An absurd design at a quarter of a pixel a unit: the largest target. */
-    policy = (tb_viewport_policy)TB_VIEWPORT_POLICY_INIT;
+    policy = TB_LITERAL(tb_viewport_policy) TB_VIEWPORT_POLICY_INIT;
     policy.design_width = 16384;
     policy.design_height = 16384;
     policy.scale = 0.25f;
     policy.render_mode = TB_VIEWPORT_RENDER_VIEWPORT;
-    got = tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 640, .height = 640});
+    got =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 640, .height = 640));
     TB_TEST_EXPECT_UINT(got.target_width, ==, TB_VIEWPORT_MAX_TARGET);
     TB_TEST_EXPECT_UINT(got.target_height, ==, TB_VIEWPORT_MAX_TARGET);
 }
@@ -1012,13 +1020,13 @@ TB_TEST(viewport, pixels_and_units_convert_both_ways_and_the_bars_are_outside)
 {
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
-    const tb_viewport viewport =
-        tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 1920, .height = 1200});
+    const tb_viewport viewport = tb_viewport_compute(
+        &policy, TB_TEMPORARY(tb_viewport_frame, .width = 1920, .height = 1200));
     const tb_viewport stretched = {0, 0, 2560,   1080,  {FIT(4, 3), 1.0f}, {1920, 1080},
                                    0, 0, {0, 0}, {0, 0}};
 
     /* The design's middle is the frame's. */
-    const tb_vec2 middle = tb_viewport_to_pixels(&viewport, (tb_vec2){960, 540});
+    const tb_vec2 middle = tb_viewport_to_pixels(&viewport, TB_LITERAL(tb_vec2){960, 540});
     TB_TEST_EXPECT_FLOAT(middle.x, ==, 960.0f);
     TB_TEST_EXPECT_FLOAT(middle.y, ==, 600.0f);
     const tb_vec2 back = tb_viewport_from_pixels(&viewport, middle);
@@ -1026,20 +1034,21 @@ TB_TEST(viewport, pixels_and_units_convert_both_ways_and_the_bars_are_outside)
     TB_TEST_EXPECT_FLOAT(back.y, ==, 540.0f);
     /* The rectangle's first row and column are in it; its last plus one,
      * and the bars, are not. */
-    TB_TEST_EXPECT(tb_viewport_contains(&viewport, (tb_vec2){0, 60}));
-    TB_TEST_EXPECT(tb_viewport_contains(&viewport, (tb_vec2){1919.5f, 1139.5f}));
-    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, (tb_vec2){960, 59.5f}));
-    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, (tb_vec2){960, 1140}));
-    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, (tb_vec2){1920, 600}));
-    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, (tb_vec2){-0.5f, 600}));
+    TB_TEST_EXPECT(tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){0, 60}));
+    TB_TEST_EXPECT(tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){1919.5f, 1139.5f}));
+    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){960, 59.5f}));
+    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){960, 1140}));
+    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){1920, 600}));
+    TB_TEST_EXPECT(!tb_viewport_contains(&viewport, TB_LITERAL(tb_vec2){-0.5f, 600}));
     /* A point on a bar is outside the design's units. */
-    TB_TEST_EXPECT_FLOAT(tb_viewport_from_pixels(&viewport, (tb_vec2){10, 10}).y, <, 0.0f);
+    TB_TEST_EXPECT_FLOAT(tb_viewport_from_pixels(&viewport, TB_LITERAL(tb_vec2){10, 10}).y, <,
+                         0.0f);
     /* Stretched, each axis by its own scale. */
-    const tb_vec2 corner = tb_viewport_to_pixels(&stretched, (tb_vec2){1920, 1080});
+    const tb_vec2 corner = tb_viewport_to_pixels(&stretched, TB_LITERAL(tb_vec2){1920, 1080});
     TB_TEST_EXPECT_FLOAT_NEAR(corner.x, 2560.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(corner.y, 1080.0f, 1e-3f);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_viewport_from_pixels(&stretched, (tb_vec2){1280, 540}).x, 960.0f,
-                              1e-3f);
+    TB_TEST_EXPECT_FLOAT_NEAR(tb_viewport_from_pixels(&stretched, TB_LITERAL(tb_vec2){1280, 540}).x,
+                              960.0f, 1e-3f);
 }
 
 /* A case of the design rectangle's table: a policy, a frame, and where the
@@ -1336,7 +1345,7 @@ TB_TEST(viewport, the_design_rectangle_is_centered_in_what_is_shown)
         policy.render_mode = test->render;
         policy.scale = test->factor;
         const tb_viewport got = tb_viewport_compute(
-            &policy, &(tb_viewport_frame){.width = test->width, .height = test->height});
+            &policy, TB_TEMPORARY(tb_viewport_frame, .width = test->width, .height = test->height));
         TB_TEST_CONTEXT("%s", test->name);
         TB_TEST_EXPECT_FLOAT_NEAR(got.size.x, test->size.x, 1e-2f);
         TB_TEST_EXPECT_FLOAT_NEAR(got.size.y, test->size.y, 1e-2f);
@@ -1357,24 +1366,24 @@ TB_TEST(viewport, the_design_rectangle_is_centered_in_what_is_shown)
 TB_TEST(viewport, anchors_pin_to_the_visible_and_the_design_rectangles)
 {
     const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
-    const tb_viewport viewport =
-        tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 2560, .height = 1600});
+    const tb_viewport viewport = tb_viewport_compute(
+        &policy, TB_TEMPORARY(tb_viewport_frame, .width = 2560, .height = 1600));
     const tb_viewport empty = {0};
 
-    tb_vec2 at = tb_viewport_anchor(&viewport, (tb_vec2){1.0f, 0.0f});
+    tb_vec2 at = tb_viewport_anchor(&viewport, TB_LITERAL(tb_vec2){1.0f, 0.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(at.x, 1920.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(at.y, 0.0f, 1e-3f);
-    at = tb_viewport_anchor(&viewport, (tb_vec2){0.0f, 1.0f});
+    at = tb_viewport_anchor(&viewport, TB_LITERAL(tb_vec2){0.0f, 1.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(tb_viewport_to_pixels(&viewport, at).y, 1600.0f, 1e-2f);
-    at = tb_viewport_design_anchor(&viewport, (tb_vec2){0.0f, 0.0f});
+    at = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.0f, 0.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(at.x, 0.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(at.y, 60.0f, 1e-3f);
-    at = tb_viewport_design_anchor(&viewport, (tb_vec2){1.0f, 1.0f});
+    at = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){1.0f, 1.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(at.x, 1920.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(at.y, 1140.0f, 1e-3f);
     /* The design's middle is the visible one, and the frame's. */
-    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
-    const tb_vec2 shown = tb_viewport_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
+    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
+    const tb_vec2 shown = tb_viewport_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
     TB_TEST_EXPECT_FLOAT_NEAR(middle.x, shown.x, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(middle.y, shown.y, 1e-3f);
     const tb_vec2 pixel = tb_viewport_to_pixels(&viewport, middle);
@@ -1421,7 +1430,7 @@ TB_TEST(viewport, a_bar_color_is_hash_and_six_hexadecimal_digits)
     TB_TEST_EXPECT(tb_viewport_parse_color("#0a0B0c", &color));
     TB_TEST_EXPECT_FLOAT_NEAR(color.z, 12.0f / 255.0f, 1e-6f);
     /* Anything else leaves the color as it was. */
-    color = (tb_vec4){0.5f, 0.5f, 0.5f, 0.5f};
+    color = TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 0.5f};
     TB_TEST_EXPECT(!tb_viewport_parse_color("ff8000", &color));
     TB_TEST_EXPECT(!tb_viewport_parse_color("#ff80", &color));
     TB_TEST_EXPECT(!tb_viewport_parse_color("#ff80001", &color));
@@ -1433,7 +1442,7 @@ TB_TEST(viewport, a_bar_color_is_hash_and_six_hexadecimal_digits)
 TB_TEST(viewport, each_choice_has_the_name_its_setting_gives_it)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     for (int aspect = 0; aspect < TB_VIEWPORT_ASPECT_COUNT; aspect++)
@@ -1473,7 +1482,7 @@ TB_TEST(viewport, the_settings_describe_the_policy)
                                     "display.bar_color = \"#336699\"\n";
     const tb_viewport_policy defaults = TB_VIEWPORT_POLICY_INIT;
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_viewport_policy policy = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
@@ -1512,7 +1521,7 @@ TB_TEST(viewport, the_players_aspect_ratio_is_its_shape_or_none)
     static const float ratios[] = {0.0f,          16.0f / 9.0f, 16.0f / 10.0f,
                                    64.0f / 27.0f, 32.0f / 9.0f, 4.0f / 3.0f};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_REQUIRE_UINT(tb_setting_choice_count(engine.display.aspect_ratio), ==,

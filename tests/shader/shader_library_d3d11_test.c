@@ -19,7 +19,7 @@
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 TB_TEST(shader_library_d3d11, ahead_of_time_and_run_time_compiles_give_the_same_bytes)
@@ -79,7 +79,7 @@ TB_TEST(shader_library_d3d11, ahead_of_time_and_run_time_compiles_give_the_same_
         tb_shader_key key = {0};
         const void *ahead = NULL;
         size_t ahead_size = 0;
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         TB_TEST_REQUIRE_INT(tb_shader_key_make(&request, &key), ==, TB_SHADER_OK);
         TB_TEST_REQUIRE(tb_shader_library_find(library, &key, &ahead, &ahead_size));
         TB_TEST_REQUIRE_INT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
@@ -107,7 +107,8 @@ TB_TEST(shader_library_d3d11, the_cache_keeps_what_was_compiled_by_its_compiler)
         TB_TEST_SKIP("%s", error.message);
     }
     tb_arena *const arena = tb_arena_create(0);
-    TB_TEST_REQUIRE_INT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_INT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                        TB_FS_OK);
     TB_TEST_REQUIRE_INT(tb_shader_cache_open(root, &cache), ==, TB_SHADER_CACHE_OK);
     const tb_shader_loader loader = tb_shader_engine_loader();
     tb_shader_compile_request request = {0};
@@ -118,8 +119,8 @@ TB_TEST(shader_library_d3d11, the_cache_keeps_what_was_compiled_by_its_compiler)
     request.target = TB_SHADER_TARGET_DXBC;
     request.d3dcompiler = compiler;
     const tb_shader_lookup lookup = {.cache = cache};
-    tb_shader_compiled first = {0};
-    tb_shader_compiled second = {0};
+    tb_shader_compiled first = TB_ZERO;
+    tb_shader_compiled second = TB_ZERO;
     tb_shader_key first_key = {0};
     tb_shader_key second_key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_LIBRARY;

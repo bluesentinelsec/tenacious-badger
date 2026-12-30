@@ -106,7 +106,7 @@ typedef struct menus_case
 
 static void on_new_game(void *user)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     made->new_games++;
     made->level = 1;
@@ -115,8 +115,8 @@ static void on_new_game(void *user)
 static tb_save_result on_load(void *user, const char *slot, bool backup, char *reason,
                               size_t capacity)
 {
-    menus_case *const made = user;
-    tb_save_data data = {0};
+    menus_case *const made = (menus_case *)user;
+    tb_save_data data = TB_ZERO;
 
     made->loads++;
     made->loaded_backup = backup;
@@ -138,7 +138,7 @@ static tb_save_result on_load(void *user, const char *slot, bool backup, char *r
 
 static tb_save_result on_save(void *user, const char *slot, char *reason, size_t capacity)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     made->saves++;
     (void)tb_fmt_buffer(made->slot, sizeof(made->slot), "%s", slot);
@@ -156,7 +156,7 @@ static tb_save_result on_save(void *user, const char *slot, char *reason, size_t
 
 static void on_title(void *user)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     made->titles++;
     made->level = 0;
@@ -169,7 +169,7 @@ static void on_quit(void *user)
 
 static void on_custom(void *user, tb_game_menus *menus)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     TB_TEST_EXPECT_POINTER(menus, ==, made->menus);
     made->customs++;
@@ -177,7 +177,7 @@ static void on_custom(void *user, tb_game_menus *menus)
 
 static void on_changed(void *user, tb_game_menus_screen from, tb_game_menus_screen to)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     made->screen_changes++;
     made->changed_from = from;
@@ -186,7 +186,7 @@ static void on_changed(void *user, tb_game_menus_screen from, tb_game_menus_scre
 
 static void on_trace(void *user, const char *what)
 {
-    menus_case *const made = user;
+    menus_case *const made = (menus_case *)user;
 
     if (made->trace_count < TRACES_MOST)
     {
@@ -219,7 +219,7 @@ static uint64_t fake_now(void *context)
 
 static void fake_wait_until(void *context, uint64_t nanoseconds)
 {
-    menus_case *const made = context;
+    menus_case *const made = (menus_case *)context;
 
     if (nanoseconds > made->now)
     {
@@ -255,7 +255,7 @@ static void run_frame(menus_case *made, double seconds)
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    menus_case *const made = context;
+    menus_case *const made = (menus_case *)context;
 
     made->now += 10 * MILLISECOND;
     run_frame(made, time->frame_seconds);
@@ -265,7 +265,7 @@ static void on_frame(void *context, const tb_game_time *time)
  * GUI, and Escape kept from the loop, which would ask to quit by it. */
 static bool on_event(void *context, const tb_window_event *event)
 {
-    menus_case *const made = context;
+    menus_case *const made = (menus_case *)context;
 
     tb_gui_feed_event(made->fixture.gui, event);
     return made->menus != NULL && tb_game_menus_takes_event(made->menus, event);
@@ -294,7 +294,7 @@ static void add_sound(menus_case *made, size_t which)
 {
     static const float beep[] = {0.01f, 0.02f, 0.01f, 0.0f};
     const tb_sound_spec spec = {
-        .sample_rate = SOUND_RATE, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+        .format = TB_SOUND_FORMAT_F32, .sample_rate = SOUND_RATE, .channels = 1};
     tb_sound *sound = NULL;
 
     TB_TEST_REQUIRE_UINT(tb_sound_create_copy(&spec, beep, sizeof(beep), NULL, &sound), ==,
@@ -306,7 +306,7 @@ static void add_sound(menus_case *made, size_t which)
 
 static tb_audio_result open_sound(void *context, const char *path, tb_stream *stream)
 {
-    menus_case *const made = context;
+    menus_case *const made = (menus_case *)context;
     size_t length = 0;
     size_t which = 0;
 
@@ -328,8 +328,8 @@ static tb_audio_result open_sound(void *context, const char *path, tb_stream *st
  * file, and a case counts the plays. */
 static void open_audio(menus_case *made)
 {
-    const tb_audio_options options = {.offline = true,
-                                      .format = {.sample_rate = SOUND_RATE, .channels = 1},
+    const tb_audio_options options = {.format = {.sample_rate = SOUND_RATE, .channels = 1},
+                                      .offline = true,
                                       .open_file = open_sound,
                                       .open_context = made,
                                       .no_cache = true};
@@ -345,14 +345,14 @@ static void open_audio(menus_case *made)
 
 static tb_gamepad_state pad_state(uint32_t buttons)
 {
-    return (tb_gamepad_state){.connected = true, .buttons = buttons};
+    return TB_LITERAL(tb_gamepad_state){.connected = true, .buttons = buttons};
 }
 
 /* The description a case's menus are made from: the test's own, and what
  * the case has for it. */
 static tb_game_menus_desc case_desc(menus_case *made, const tb_game_menus_desc *more)
 {
-    tb_game_menus_desc desc = more != NULL ? *more : (tb_game_menus_desc){0};
+    tb_game_menus_desc desc = more != NULL ? *more : TB_LITERAL(tb_game_menus_desc){0};
     const unsigned flags = made->flags;
 
     desc.gui = made->fixture.gui;
@@ -394,22 +394,23 @@ static void open_world(menus_case *made, unsigned flags)
 {
     static const char values[] = "engine.tick_rate = 100\n";
 
-    *made = (menus_case){.flags = flags, .fade = TB_FADE_TRANSITION_INIT};
+    *made = TB_LITERAL(menus_case){.fade = TB_FADE_TRANSITION_INIT, .flags = flags};
     gui_fixture_open(&made->fixture, 1.0f);
     if ((flags & CASE_NO_SETTINGS) == 0)
     {
         made->settings = tb_settings_create();
-        tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
+        tb_engine_settings_add(made->settings,
+                               TB_TEMPORARY(tb_engine_settings_options, .developer = true),
                                &made->engine);
         TB_TEST_REQUIRE_UINT(tb_settings_load_text(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
                                                    values, sizeof(values) - 1, NULL, NULL),
                              ==, 0);
-        made->clock =
-            (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = made};
-        made->loop = tb_game_loop_create(&(tb_game_loop_options){
-            .settings = &made->engine,
-            .clock = &made->clock,
-            .callbacks = {.tick = on_tick, .frame = on_frame, .event = on_event, .context = made}});
+        made->clock = TB_LITERAL(tb_game_clock){
+            .now = fake_now, .wait_until = fake_wait_until, .context = made};
+        made->loop = tb_game_loop_create(TB_TEMPORARY(
+            tb_game_loop_options, .settings = &made->engine,
+            .callbacks = {.tick = on_tick, .frame = on_frame, .event = on_event, .context = made},
+            .clock = &made->clock));
         const tb_gamepad_state plugged = pad_state(0);
         tb_game_loop_inject_gamepad(made->loop, 0, &plugged, NULL);
     }
@@ -417,8 +418,9 @@ static void open_world(menus_case *made, unsigned flags)
     {
         const tb_save_storage table = memory_storage_table(&made->storage);
         TB_TEST_REQUIRE_UINT(
-            tb_save_store_open(&(tb_save_store_options){.storage = &table}, &made->store), ==,
-            TB_SAVE_OK);
+            tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .storage = &table),
+                               &made->store),
+            ==, TB_SAVE_OK);
     }
     if ((flags & CASE_AUDIO) != 0)
     {
@@ -478,11 +480,11 @@ static void press(menus_case *made, tb_gamepad_button button)
 /* Press and let go of a key, as the window would send it. */
 static void key(menus_case *made, tb_key which)
 {
-    tb_game_loop_inject(made->loop,
-                        &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = which});
+    tb_game_loop_inject(
+        made->loop, TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_DOWN, .key = which));
     step(made, 2);
-    tb_game_loop_inject(made->loop,
-                        &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = which});
+    tb_game_loop_inject(
+        made->loop, TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_UP, .key = which));
     step(made, 2);
 }
 
@@ -608,7 +610,7 @@ static void write_save(menus_case *made, const char *slot, int32_t level, int64_
  * fake pad, through the fades, with the state checked after each. */
 TB_TEST(game_menus, a_whole_game_is_played_through_its_menus_by_a_gamepad)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_FADE | CASE_AUDIO);
 
     /* The main menu: the first item has the focus, and with no save there
@@ -694,7 +696,7 @@ TB_TEST(game_menus, a_whole_game_is_played_through_its_menus_by_a_gamepad)
     TB_TEST_EXPECT_INT(made.saves, ==, 1);
     TB_TEST_EXPECT_STRING(made.slot, ==, "slot-1");
     TB_TEST_EXPECT(traced(&made, "saved slot-1"));
-    tb_save_info saved = {0};
+    tb_save_info saved = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_save_query(made.store, "slot-1", &saved), ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(shown(&made), ==, TB_GAME_MENUS_PAUSE);
     TB_TEST_EXPECT_STRING(focused(&made), ==, "save");
@@ -742,7 +744,7 @@ TB_TEST(game_menus, a_whole_game_is_played_through_its_menus_by_a_gamepad)
  * says what was left out and why. */
 TB_TEST(game_menus, only_a_gui_is_required_and_the_report_says_what_was_left_out)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_NO_LOOP | CASE_NO_SAVES | CASE_NO_SETTINGS | CASE_NO_CALLBACKS);
 
     TB_TEST_EXPECT(made.report.screens[TB_GAME_MENUS_MAIN]);
@@ -794,12 +796,12 @@ TB_TEST(game_menus, only_a_gui_is_required_and_the_report_says_what_was_left_out
  * and the GUI is left as it was. */
 TB_TEST(game_menus, a_description_that_is_wrong_is_refused_with_the_reason)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_world(&made, CASE_NO_SAVES);
     tb_gui_stats before = {0};
     tb_gui_stats_of(made.fixture.gui, &before);
     tb_game_menus *menus = NULL;
-    tb_game_menus_report report = {0};
+    tb_game_menus_report report = TB_ZERO;
 
     tb_game_menus_desc desc = case_desc(&made, NULL);
     desc.gui = NULL;
@@ -857,7 +859,7 @@ TB_TEST(game_menus, the_pause_menu_follows_the_loop_and_closes_three_ways)
 
     for (size_t order = 0; order < 2; order++)
     {
-        menus_case made = {0};
+        menus_case made = TB_ZERO;
         open_case(&made, NULL, orders[order]);
         TB_TEST_CONTEXT("the menus updated %s the GUI", order == 0 ? "before" : "after");
         TB_TEST_EXPECT(made.report.pauses);
@@ -912,7 +914,7 @@ TB_TEST(game_menus, the_pause_menu_follows_the_loop_and_closes_three_ways)
  * the pause menu shows resume what they paused. */
 TB_TEST(game_menus, a_loop_the_game_paused_itself_stays_paused)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     tb_game_loop_set_paused(made.loop, true);
@@ -937,18 +939,17 @@ TB_TEST(game_menus, a_loop_the_game_paused_itself_stays_paused)
 TB_TEST(game_menus, the_ui_context_is_over_the_games_while_a_screen_shows)
 {
     static const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_world(&made, 0);
     tb_input *const input = tb_game_loop_input(made.loop);
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_action jump = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "jump", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
     tb_input_context_map(input, gameplay,
-                         &(tb_input_mapping_desc){.action = jump,
-                                                  .key = TB_INPUT_KEY_GAMEPAD_FACE_SOUTH,
-                                                  .triggers = &pressed,
-                                                  .trigger_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = jump,
+                                      .key = TB_INPUT_KEY_GAMEPAD_FACE_SOUTH, .triggers = &pressed,
+                                      .trigger_count = 1));
     tb_input_add_context(player, gameplay, 10);
     open_menus(&made, NULL);
 
@@ -997,7 +998,7 @@ TB_TEST(game_menus, the_ui_context_is_over_the_games_while_a_screen_shows)
  * opens nothing, and the game shows the pause menu, which still pauses. */
 TB_TEST(game_menus, a_game_that_keeps_its_input_shows_the_pause_menu_itself)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     const tb_game_menus_desc more = {.leave_input = true};
     open_case(&made, &more, 0);
 
@@ -1006,7 +1007,8 @@ TB_TEST(game_menus, a_game_that_keeps_its_input_shows_the_pause_menu_itself)
     press(&made, TB_GAMEPAD_BUTTON_START);
     TB_TEST_EXPECT_UINT(shown(&made), ==, TB_GAME_MENUS_NONE);
     TB_TEST_EXPECT(!tb_game_menus_takes_event(
-        made.menus, &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE}));
+        made.menus,
+        TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE)));
     show(&made, TB_GAME_MENUS_PAUSE);
     TB_TEST_EXPECT(tb_game_loop_paused(made.loop));
     TB_TEST_EXPECT_UINT(tb_game_menus_choose(made.menus, TB_GAME_MENUS_ITEM_RESUME), ==,
@@ -1023,7 +1025,7 @@ TB_TEST(game_menus, a_game_that_keeps_its_input_shows_the_pause_menu_itself)
  * goes back, and a click chooses. */
 TB_TEST(game_menus, the_keys_and_the_mouse_work_the_menus_too)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_QUIT_CALLBACK);
 
     show(&made, TB_GAME_MENUS_MAIN);
@@ -1070,7 +1072,7 @@ TB_TEST(game_menus, the_keys_and_the_mouse_work_the_menus_too)
  * same. */
 TB_TEST(game_menus, quit_asks_first_and_quits_the_loop_by_default)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     show(&made, TB_GAME_MENUS_MAIN);
@@ -1099,7 +1101,7 @@ TB_TEST(game_menus, quit_asks_first_and_quits_the_loop_by_default)
  * is left alone; everything else is as it was. */
 TB_TEST(game_menus, replace_quit_with_the_games_own_and_the_loop_is_not_quit)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_QUIT_CALLBACK);
 
     show(&made, TB_GAME_MENUS_MAIN);
@@ -1117,8 +1119,8 @@ TB_TEST(game_menus, replace_quit_with_the_games_own_and_the_loop_is_not_quit)
  * Return to title still asks. */
 TB_TEST(game_menus, replace_a_question_with_none_and_the_others_are_still_asked)
 {
-    menus_case made = {0};
-    const tb_game_menus_desc more = {.unasked = {[TB_GAME_MENUS_ASK_QUIT] = true}};
+    menus_case made = TB_ZERO;
+    const tb_game_menus_desc more = {.unasked = {TB_ENTRY(TB_GAME_MENUS_ASK_QUIT, true)}};
     open_case(&made, &more, CASE_QUIT_CALLBACK);
 
     show(&made, TB_GAME_MENUS_PAUSE);
@@ -1142,9 +1144,10 @@ TB_TEST(game_menus, replace_a_question_with_none_and_the_others_are_still_asked)
  * their order, close up over its row, and the first still has the focus. */
 TB_TEST(game_menus, replace_an_item_with_nothing_and_the_rest_close_up)
 {
-    menus_case made = {0};
-    const tb_game_menus_desc more = {
-        .hidden = {[TB_GAME_MENUS_ITEM_LOAD] = true, [TB_GAME_MENUS_ITEM_RESUME] = true}};
+    menus_case made = TB_ZERO;
+    tb_game_menus_desc more = {0};
+    more.hidden[TB_GAME_MENUS_ITEM_LOAD] = true;
+    more.hidden[TB_GAME_MENUS_ITEM_RESUME] = true;
     open_case(&made, &more, 0);
 
     TB_TEST_EXPECT(!made.report.items[TB_GAME_MENUS_ITEM_LOAD]);
@@ -1174,7 +1177,7 @@ TB_TEST(game_menus, replace_an_item_with_nothing_and_the_rest_close_up)
  * they were. */
 TB_TEST(game_menus, add_an_item_of_the_games_own_with_a_title_and_a_function)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_world(&made, 0);
     const tb_game_menus_custom_item items[] = {
         {.screen = TB_GAME_MENUS_MAIN,
@@ -1233,15 +1236,15 @@ TB_TEST(game_menus, add_an_item_of_the_games_own_with_a_title_and_a_function)
  * path; and another table, given while the menus run, is shown at once. */
 TB_TEST(game_menus, replace_the_strings_for_another_language_one_at_a_time)
 {
-    menus_case made = {0};
-    static const char *const german[TB_GAME_MENUS_STRING_COUNT] = {
-        [TB_GAME_MENUS_TEXT_TITLE] = "Wiesenland",
-        [TB_GAME_MENUS_TEXT_NEW_GAME] = "Neues Spiel",
-        [TB_GAME_MENUS_TEXT_QUIT_QUESTION] = "Beenden?",
-        [TB_GAME_MENUS_TEXT_APPLY] = "Anwenden",
-        [TB_GAME_MENUS_TEXT_OPTIONS_PENDING] = "Nicht angewendet",
-        [TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)TB_SAVE_NOT_FOUND] = "nicht gefunden",
-    };
+    menus_case made = TB_ZERO;
+    const char *german[TB_GAME_MENUS_STRING_COUNT] = {0};
+
+    german[TB_GAME_MENUS_TEXT_TITLE] = "Wiesenland";
+    german[TB_GAME_MENUS_TEXT_NEW_GAME] = "Neues Spiel";
+    german[TB_GAME_MENUS_TEXT_QUIT_QUESTION] = "Beenden?";
+    german[TB_GAME_MENUS_TEXT_APPLY] = "Anwenden";
+    german[TB_GAME_MENUS_TEXT_OPTIONS_PENDING] = "Nicht angewendet";
+    german[TB_GAME_MENUS_TEXT_SAVE_RESULT + (int)TB_SAVE_NOT_FOUND] = "nicht gefunden";
     static const tb_game_menus_text texts[] = {
         {TB_GAME_MENUS_OPTIONS, "panel/tabs/audio/master_volume_label", "Gesamt"},
     };
@@ -1349,7 +1352,7 @@ static bool layout_is(const layout_file *file, const char *name, size_t length)
 static tb_vfs_result layout_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    const layout_file *const file = state;
+    const layout_file *const file = (const layout_file *)state;
 
     if (!layout_is(file, name, length))
     {
@@ -1361,13 +1364,13 @@ static tb_vfs_result layout_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result layout_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const layout_file *const file = state;
+    const layout_file *const file = (const layout_file *)state;
 
     if (!layout_is(file, name, length))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->bytes)};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->bytes)};
     return TB_VFS_OK;
 }
 
@@ -1394,8 +1397,9 @@ static tb_vfs *layout_vfs(layout_file *file)
 {
     tb_vfs *const vfs = tb_vfs_create(NULL);
 
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&layout_functions, file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&layout_functions, file}, 0), ==,
+        TB_VFS_OK);
     return vfs;
 }
 
@@ -1405,7 +1409,7 @@ static tb_vfs *layout_vfs(layout_file *file)
  * is built again when asked. */
 TB_TEST(game_menus, replace_a_layout_with_a_file_and_keep_the_commands)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     layout_file file = {.path = "ui/main.json", .bytes = own_main_layout};
     tb_vfs *const vfs = layout_vfs(&file);
     open_world(&made, 0);
@@ -1414,10 +1418,8 @@ TB_TEST(game_menus, replace_a_layout_with_a_file_and_keep_the_commands)
                                                .title = "Credits",
                                                .chosen = on_custom,
                                                .user = &made};
-    const tb_game_menus_desc more = {.files = vfs,
-                                     .layouts = {[TB_GAME_MENUS_MAIN] = "ui/main.json"},
-                                     .items = &credits,
-                                     .item_count = 1};
+    tb_game_menus_desc more = {.items = &credits, .item_count = 1, .files = vfs};
+    more.layouts[TB_GAME_MENUS_MAIN] = "ui/main.json";
     open_menus(&made, &more);
 
     show(&made, TB_GAME_MENUS_MAIN);
@@ -1455,7 +1457,7 @@ TB_TEST(game_menus, replace_a_layout_with_a_file_and_keep_the_commands)
     TB_TEST_EXPECT_INT(made.new_games, ==, 1);
 
     /* A file that is wrong leaves the screen as it was, and says where. */
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     file.bytes = broken_layout;
     TB_TEST_EXPECT_UINT(tb_game_menus_reload(made.menus, TB_GAME_MENUS_MAIN, &error), ==,
                         TB_GAME_MENUS_LAYOUT_FAILED);
@@ -1479,12 +1481,12 @@ TB_TEST(game_menus, a_watched_layout_is_loaded_again_when_its_file_changes)
         "   {\"kind\": \"frame\", \"name\": \"items\", \"grid\": {\"row\": 0}, \"children\": ["
         "    {\"kind\": \"button\", \"name\": \"new_game\", \"grid\": {\"row\": 0},"
         "     \"properties\": {\"text\": \"?\", \"command\": \"menu_new_game\"}}]}]}]}}";
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     layout_file file = {.path = "ui/main.json", .bytes = own_main_layout};
     tb_vfs *const vfs = layout_vfs(&file);
     open_world(&made, 0);
-    const tb_game_menus_desc more = {
-        .files = vfs, .layouts = {[TB_GAME_MENUS_MAIN] = "ui/main.json"}, .watch = true};
+    tb_game_menus_desc more = {.files = vfs, .watch = true};
+    more.layouts[TB_GAME_MENUS_MAIN] = "ui/main.json";
     open_menus(&made, &more);
 
     show(&made, TB_GAME_MENUS_MAIN);
@@ -1521,7 +1523,7 @@ TB_TEST(game_menus, a_watched_layout_is_loaded_again_when_its_file_changes)
  * and why, and nothing of them is left in the GUI. */
 TB_TEST(game_menus, a_layout_that_is_wrong_fails_with_where_and_why)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     layout_file file = {.path = "ui/main.json", .bytes = broken_layout};
     tb_vfs *const vfs = layout_vfs(&file);
     open_world(&made, 0);
@@ -1530,7 +1532,7 @@ TB_TEST(game_menus, a_layout_that_is_wrong_fails_with_where_and_why)
     tb_game_menus_desc desc = case_desc(&made, NULL);
     desc.files = vfs;
     desc.layouts[TB_GAME_MENUS_MAIN] = "ui/main.json";
-    tb_game_menus_report report = {0};
+    tb_game_menus_report report = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_game_menus_create(&desc, &made.menus, &report), ==,
                         TB_GAME_MENUS_LAYOUT_FAILED);
@@ -1559,12 +1561,12 @@ TB_TEST(game_menus, a_layout_that_is_wrong_fails_with_where_and_why)
 static void on_own_resume(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)tb_game_menus_choose(user, TB_GAME_MENUS_ITEM_RESUME);
+    (void)tb_game_menus_choose((tb_game_menus *)user, TB_GAME_MENUS_ITEM_RESUME);
 }
 
 TB_TEST(game_menus, replace_a_screen_with_one_built_in_code_and_handed_over)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
     const tb_widget engine_pause = tb_game_menus_screen_widget(made.menus, TB_GAME_MENUS_PAUSE);
     TB_TEST_REQUIRE(tb_widget_alive(engine_pause));
@@ -1572,8 +1574,9 @@ TB_TEST(game_menus, replace_a_screen_with_one_built_in_code_and_handed_over)
     const tb_widget own = tb_frame(tb_gui_root(made.fixture.gui), NULL);
     tb_widget_set_name(own, "own_pause");
     (void)tb_grid(own, NULL);
-    const tb_widget carry_on = tb_button(
-        own, &(tb_button_desc){.text = "Carry on", .command = on_own_resume, .user = made.menus});
+    const tb_widget carry_on =
+        tb_button(own, TB_TEMPORARY(tb_button_desc, .text = "Carry on", .command = on_own_resume,
+                                    .user = made.menus));
     tb_widget_set_name(carry_on, "carry_on");
     (void)tb_grid(carry_on, NULL);
     TB_TEST_EXPECT_UINT(tb_game_menus_set_screen_widget(made.menus, TB_GAME_MENUS_PAUSE, own), ==,
@@ -1652,18 +1655,18 @@ TB_TEST(game_menus, the_options_screen_is_used_alone_with_a_gui_and_the_settings
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
+    tb_engine_settings engine = TB_ZERO;
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           &engine);
     tb_gui_set_settings(fixture.gui, settings);
     int closed = 0;
     tb_options_menu *const options = tb_options_menu_create(
-        fixture.gui,
-        &(tb_options_menu_desc){
-            .settings = settings, .engine = &engine, .closed = count_closed, .user = &closed});
+        fixture.gui, TB_TEMPORARY(tb_options_menu_desc, .settings = settings, .engine = &engine,
+                                  .closed = count_closed, .user = &closed));
     size_t length = 0;
     const char *const layout = tb_options_menu_layout(&length);
     tb_widget screen = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(
         tb_gui_load(tb_gui_root(fixture.gui), layout, length, "options.json", &screen, &error), ==,
@@ -1678,7 +1681,7 @@ TB_TEST(game_menus, the_options_screen_is_used_alone_with_a_gui_and_the_settings
     TB_TEST_EXPECT_UINT(tb_notebook_tab_count(tb_widget_find(screen, "panel/tabs")), ==, 5);
     /* The layout travels as ASCII, and its text is still UTF-8 when built:
      * the field of view is shown in degrees, with their sign. */
-    tb_gui_value format = {0};
+    tb_gui_value format = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(tb_widget_find(screen, "panel/tabs/graphics/field_of_view"),
                                   "format", &format));
     TB_TEST_EXPECT(tb_text_equal(format.text, TB_TEXT("%.0f\xc2\xb0")));
@@ -1705,7 +1708,7 @@ TB_TEST(game_menus, the_options_screen_is_used_alone_with_a_gui_and_the_settings
  * description and its time, a damaged one marked; choosing one loads it. */
 TB_TEST(game_menus, the_load_screen_lists_the_slots_newest_first_and_marks_a_damaged_one)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
     write_save(&made, "slot-1", 3, SAVE_TIME, "The mill");
     write_save(&made, "autosave-1", 5, SAVE_TIME + 60, "The bridge");
@@ -1763,7 +1766,7 @@ TB_TEST(game_menus, the_load_screen_lists_the_slots_newest_first_and_marks_a_dam
  * it. A damaged slot with no backup is said, and nothing is offered. */
 TB_TEST(game_menus, a_failed_load_says_why_and_offers_the_backup)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
     write_save(&made, "slot-1", 3, SAVE_TIME, "The mill");
     write_save(&made, "slot-1", 9, SAVE_TIME + 60, "The bridge");
@@ -1813,7 +1816,7 @@ TB_TEST(game_menus, a_failed_load_says_why_and_offers_the_backup)
  * that fails says why, and the save before is intact. */
 TB_TEST(game_menus, saving_over_a_save_asks_and_a_failed_save_says_why)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     const tb_game_menus_desc more = {.save_slots = 3};
     open_case(&made, &more, 0);
     write_save(&made, "slot-2", 3, SAVE_TIME, "The mill");
@@ -1882,10 +1885,9 @@ static void own_slot_text(void *user, const tb_save_info *info, char *text, size
  * writing over one; the list and the save are as they were. */
 TB_TEST(game_menus, replace_a_slots_line_and_the_overwrite_question)
 {
-    menus_case made = {0};
-    const tb_game_menus_desc more = {.save_slots = 2,
-                                     .callbacks = {.slot_text = own_slot_text},
-                                     .unasked = {[TB_GAME_MENUS_ASK_OVERWRITE] = true}};
+    menus_case made = TB_ZERO;
+    tb_game_menus_desc more = {.save_slots = 2, .callbacks = {.slot_text = own_slot_text}};
+    more.unasked[TB_GAME_MENUS_ASK_OVERWRITE] = true;
     open_case(&made, &more, 0);
     write_save(&made, "slot-1", 3, SAVE_TIME, "The mill");
 
@@ -1907,7 +1909,7 @@ TB_TEST(game_menus, replace_a_slots_line_and_the_overwrite_question)
  * focus. */
 TB_TEST(game_menus, a_list_with_no_saves_says_so)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     show(&made, TB_GAME_MENUS_LOAD);
@@ -1935,7 +1937,7 @@ TB_TEST(game_menus, a_list_with_no_saves_says_so)
  * that press chooses nothing either. */
 TB_TEST(game_menus, the_reconnect_prompt_names_the_player_and_goes_when_they_are_back)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_QUIT_CALLBACK);
     const tb_gamepad_state gone = {0};
     const tb_gamepad_state plugged = pad_state(0);
@@ -1996,7 +1998,7 @@ TB_TEST(game_menus, the_reconnect_prompt_names_the_player_and_goes_when_they_are
  * With the seconds at 0 the same menus change at once. */
 TB_TEST(game_menus, screens_change_through_the_fade_and_at_once_without_one)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_FADE);
 
     TB_TEST_EXPECT(made.report.fades);
@@ -2042,7 +2044,7 @@ TB_TEST(game_menus, screens_change_through_the_fade_and_at_once_without_one)
     close_case(&made);
 
     /* The same fade, and no seconds. */
-    menus_case plain = {0};
+    menus_case plain = TB_ZERO;
     open_world(&plain, 0);
     const tb_game_menus_desc more = {.fade = &plain.fade};
     open_menus(&plain, &more);
@@ -2058,7 +2060,7 @@ TB_TEST(game_menus, screens_change_through_the_fade_and_at_once_without_one)
  * sound that cannot be played is said once, and the menus go on. */
 TB_TEST(game_menus, moving_and_choosing_play_their_sounds_offline)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, CASE_AUDIO);
 
     TB_TEST_EXPECT(made.report.sounds);
@@ -2080,7 +2082,7 @@ TB_TEST(game_menus, moving_and_choosing_play_their_sounds_offline)
     close_case(&made);
 
     /* A path with no file: said once, and the menu still works. */
-    menus_case absent = {0};
+    menus_case absent = TB_ZERO;
     open_world(&absent, CASE_AUDIO);
     tb_game_menus_desc desc = case_desc(&absent, NULL);
     desc.move_sound = "sounds/absent.wav";
@@ -2131,14 +2133,14 @@ static tb_widget binding_button(const menus_case *made, size_t row)
 TB_TEST(game_menus, the_controls_tab_lists_the_games_bindings_and_rebinds_them)
 {
     static const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_world(&made, 0);
     tb_input *const input = tb_game_loop_input(made.loop);
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_action jump = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "jump", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_action crouch = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "crouch", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "crouch", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
     const tb_input_mapping_desc mappings[] = {
         {.action = jump, .key = TB_INPUT_KEY_SPACE, .triggers = &pressed, .trigger_count = 1},
@@ -2221,7 +2223,7 @@ TB_TEST(game_menus, the_controls_tab_lists_the_games_bindings_and_rebinds_them)
  * show, and says nothing of them. */
 TB_TEST(game_menus, the_bindings_are_hidden_when_the_game_has_none)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     show(&made, TB_GAME_MENUS_OPTIONS);
@@ -2236,28 +2238,27 @@ TB_TEST(game_menus, the_bindings_are_hidden_when_the_game_has_none)
  * included. */
 TB_TEST(game_menus, continue_follows_a_games_saves_as_documents)
 {
-    menus_case made = {0};
+    menus_case made = TB_ZERO;
     open_world(&made, CASE_NO_SAVES);
     tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_type *state = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &state), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "state"), &state), ==,
         TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(state, TB_TEMPORARY(tb_data_field_info, .name = "level",
+                                                               .kind = TB_DATA_KIND_INT)),
+                         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(state, &(tb_data_field_info){.name = "level", .kind = TB_DATA_KIND_INT}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "menus-save", .version = 1, .root_type = "state"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "menus-save",
+                                                     .version = 1, .root_type = "state")),
         ==, TB_DATA_OK);
     const tb_save_storage table = memory_storage_table(&made.storage);
     tb_save_games *games = NULL;
-    TB_TEST_REQUIRE_UINT(tb_save_games_open(&(tb_save_games_options){.store = {.storage = &table},
-                                                                     .registry = registry,
-                                                                     .format = "menus-save"},
-                                            &games),
-                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_games_open(TB_TEMPORARY(tb_save_games_options, .store = {.storage = &table},
+                                        .registry = registry, .format = "menus-save"),
+                           &games),
+        ==, TB_SAVE_OK);
     /* The game's callbacks read the store beneath. */
     made.store = tb_save_games_store(games);
     tb_game_menus_desc desc = case_desc(&made, NULL);
@@ -2310,7 +2311,7 @@ typedef struct app_game
 
 static bool app_start(tb_app *app, void *user)
 {
-    app_game *const game = user;
+    app_game *const game = (app_game *)user;
 
     game->made = tb_game_menus_create_for_app(app, NULL, &game->menus, &game->report);
     if (game->made != TB_GAME_MENUS_OK)
@@ -2322,7 +2323,7 @@ static bool app_start(tb_app *app, void *user)
 
 static void app_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    app_game *const game = user;
+    app_game *const game = (app_game *)user;
 
     (void)app;
     game->frames++;
@@ -2344,7 +2345,7 @@ static void app_frame(tb_app *app, const tb_game_time *time, void *user)
 
 static void app_stop(tb_app *app, void *user)
 {
-    app_game *const game = user;
+    app_game *const game = (app_game *)user;
 
     (void)app;
     tb_game_menus_destroy(game->menus);
@@ -2353,7 +2354,7 @@ static void app_stop(tb_app *app, void *user)
 
 static int console_main(tb_app *app, int count, char **values, void *user)
 {
-    app_game *const game = user;
+    app_game *const game = (app_game *)user;
 
     (void)count;
     (void)values;
@@ -2386,7 +2387,7 @@ TB_TEST(game_menus, an_application_on_the_runner_makes_its_menus_in_one_call)
     tb_window_system *system = NULL;
     app_game game = {0};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
     {

@@ -100,7 +100,7 @@ static uint64_t pour(tb_stream *stream, const unsigned char *block, uint64_t byt
 
 static void run_read_memory(void *context)
 {
-    const stream_scale *const scale = context;
+    const stream_scale *const scale = (const stream_scale *)context;
     uint64_t total = 0;
 
     for (size_t pass = 0; pass < scale->passes; pass++)
@@ -116,7 +116,7 @@ static void run_read_memory(void *context)
 
 static void run_write_memory(void *context)
 {
-    const stream_scale *const scale = context;
+    const stream_scale *const scale = (const stream_scale *)context;
     uint64_t total = 0;
 
     for (size_t pass = 0; pass < scale->passes; pass++)
@@ -132,12 +132,12 @@ static void run_write_memory(void *context)
 
 static tb_path_view path_of(const stream_scale *scale)
 {
-    return (tb_path_view){scale->path, tb_str_length(scale->path)};
+    return TB_LITERAL(tb_path_view){scale->path, tb_str_length(scale->path)};
 }
 
 static void run_write_file(void *context)
 {
-    const stream_scale *const scale = context;
+    const stream_scale *const scale = (const stream_scale *)context;
     tb_stream stream = {0};
 
     if (tb_stream_open_file(path_of(scale), TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, NULL,
@@ -151,7 +151,7 @@ static void run_write_file(void *context)
 
 static void run_read_file(void *context)
 {
-    const stream_scale *const scale = context;
+    const stream_scale *const scale = (const stream_scale *)context;
     tb_stream stream = {0};
 
     if (tb_stream_open_file(path_of(scale), TB_FILE_READ, NULL, &stream) != TB_FS_OK)
@@ -173,7 +173,7 @@ static void measure_memory(tb_bench *bench, stream_scale *scale)
          .run = run_write_memory},
     };
 
-    scale->memory = tb_malloc(scale->memory_bytes);
+    scale->memory = (unsigned char *)tb_malloc(scale->memory_bytes);
     fill(scale->memory, scale->memory_bytes, STREAM_SCALE_SEED);
     for (size_t index = 0; index < 2; index++)
     {
@@ -196,8 +196,8 @@ static void measure_file(tb_bench *bench, stream_scale *scale)
          .run = run_read_file},
     };
 
-    scale->directory = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
-    scale->path = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    scale->directory = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    scale->path = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
     if (!tb_bench_temp_directory(scale->directory) ||
         !tb_bench_temp_path(scale->directory, "stream.bin", scale->path))
     {
@@ -225,7 +225,8 @@ static void measure_file(tb_bench *bench, stream_scale *scale)
             }
             (void)tb_fs_remove(path_of(scale));
         }
-        (void)tb_fs_remove((tb_path_view){scale->directory, tb_str_length(scale->directory)});
+        (void)tb_fs_remove(
+            TB_LITERAL(tb_path_view){scale->directory, tb_str_length(scale->directory)});
     }
     tb_free(scale->path);
     tb_free(scale->directory);
@@ -246,7 +247,7 @@ void tb_bench_scale_stream(tb_bench *bench)
         scale.memory_bytes = (size_t)scale.bytes;
     }
     scale.passes = (size_t)(scale.bytes / scale.memory_bytes);
-    scale.block = tb_malloc(STREAM_SCALE_BLOCK);
+    scale.block = (unsigned char *)tb_malloc(STREAM_SCALE_BLOCK);
     fill(scale.block, STREAM_SCALE_BLOCK, STREAM_SCALE_SEED + 1);
     measure_memory(bench, &scale);
     measure_file(bench, &scale);

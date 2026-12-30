@@ -176,8 +176,8 @@ void tb_test_check_bytes(const tb_test_site *site, const void *actual, const voi
                          size_t size, const char *actual_text, const char *expected_text,
                          const char *size_text)
 {
-    const unsigned char *const actual_bytes = actual;
-    const unsigned char *const expected_bytes = expected;
+    const unsigned char *const actual_bytes = (const unsigned char *)actual;
+    const unsigned char *const expected_bytes = (const unsigned char *)expected;
     const bool has_both_ranges = actual != NULL && expected != NULL;
     size_t difference = {0};
 

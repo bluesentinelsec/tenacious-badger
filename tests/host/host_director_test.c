@@ -42,7 +42,7 @@ typedef struct fake_scene
     bool drawn;
 } fake_scene;
 
-static fake_scene fake = {0};
+static fake_scene fake = TB_ZERO;
 
 static void record(const char *call)
 {
@@ -205,14 +205,16 @@ typedef struct director_case
 
 static void open_case(director_case *made, double fade_seconds)
 {
-    fake = (fake_scene){0};
+    fake = TB_LITERAL(fake_scene) TB_ZERO;
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
-                           &made->engine);
-    made->context = tb_host_context_create(&(tb_host_context_desc){
-        .name = "test", .settings = made->settings, .engine = &made->engine, .quiet = true});
-    made->director = tb_host_director_create(&(tb_host_director_options){
-        .context = made->context, .fade_seconds = fade_seconds, .ease = TB_FADE_EASE_LINEAR});
+    tb_engine_settings_add(
+        made->settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &made->engine);
+    made->context = tb_host_context_create(TB_TEMPORARY(tb_host_context_desc, .name = "test",
+                                                        .settings = made->settings,
+                                                        .engine = &made->engine, .quiet = true));
+    made->director = tb_host_director_create(
+        TB_TEMPORARY(tb_host_director_options, .context = made->context,
+                     .fade_seconds = fade_seconds, .ease = TB_FADE_EASE_LINEAR));
     fake.director = made->director;
 }
 
@@ -395,7 +397,7 @@ TB_TEST(host_director, a_scene_that_fails_goes_home_saying_why)
     TB_TEST_EXPECT_STRING(fake.calls, ==, "create destroy ");
     TB_TEST_EXPECT_STRING(tb_host_director_failure(made.director), ==, "Fake could not be made.");
 
-    fake = (fake_scene){.fail_load = true, .director = made.director};
+    fake = TB_LITERAL(fake_scene){.fail_load = true, .director = made.director};
     TB_TEST_REQUIRE(tb_host_director_open(made.director, &fake_entry));
     TB_TEST_EXPECT_STRING(tb_host_director_failure(made.director), ==, "");
     (void)frames_until(&made, TB_HOST_PHASE_HOME);
@@ -451,7 +453,8 @@ TB_TEST(host_director, scenes_hear_of_changes_and_may_be_bare)
     made.director = NULL;
     TB_TEST_EXPECT(tb_str_ends_with(fake.calls, "leave destroy "));
     TB_TEST_EXPECT_POINTER(tb_host_context_entry(made.context), ==, NULL);
-    made.director = tb_host_director_create(&(tb_host_director_options){.context = made.context});
+    made.director =
+        tb_host_director_create(TB_TEMPORARY(tb_host_director_options, .context = made.context));
     fake.director = made.director;
 
     TB_TEST_REQUIRE(tb_host_director_open(made.director, &bare_entry));
@@ -478,7 +481,7 @@ TB_TEST(host_director, every_clip_released_while_playing_is_destroyed)
         RELEASED = 100
     };
     static const float silence[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    const tb_sound_spec spec = {.sample_rate = 48000, .channels = 2, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = 48000, .channels = 2};
     const tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     director_case made = {0};
     tb_sound *sound = NULL;

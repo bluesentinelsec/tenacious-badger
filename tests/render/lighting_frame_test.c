@@ -61,9 +61,9 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -72,7 +72,7 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
     opened->log = tb_engine_test_log("test.lighting", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     options.profile = profile;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
@@ -82,10 +82,10 @@ static void open_screen_with(screen *opened, tb_renderer_profile profile)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
     tb_rhi_device_info_of(tb_renderer_device(opened->renderer), &info);
     if ((info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
@@ -140,9 +140,10 @@ static uint32_t middle_of_white_quad(screen *opened)
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh(opened->renderer, opened->quad, tb_mat4_identity(),
-                          (tb_vec4){1, 1, 1, 1});
+                          TB_LITERAL(tb_vec4){1, 1, 1, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
     TB_TEST_REQUIRE(pixels != NULL);
@@ -183,9 +184,10 @@ static void lights_light_a_white_surface_as_their_units_say_case(void)
     uint32_t color = 0;
 
     open_screen(&opened);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0}, (tb_vec3){0, 0, 0});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0, 0, 0},
+                            TB_LITERAL(tb_vec3){0, 0, 0});
     light.kind = TB_LIGHT_DIRECTIONAL;
-    light.direction = (tb_vec3){0, 0, -1};
+    light.direction = TB_LITERAL(tb_vec3){0, 0, -1};
     id = tb_renderer_add_light(opened.renderer, &light);
     TB_TEST_REQUIRE(id.id != 0);
     color = middle_of_white_quad(&opened);
@@ -193,8 +195,8 @@ static void lights_light_a_white_surface_as_their_units_say_case(void)
     TB_TEST_EXPECT(near_color(color, display_rgb(FACING_LIGHT, FACING_LIGHT, FACING_LIGHT), 2));
 
     /* A point light of intensity 4 at 2 meters: 4 over 2 squared. */
-    light = (tb_light)TB_LIGHT_INIT;
-    light.position = (tb_vec3){0, 0, 2};
+    light = TB_LITERAL(tb_light) TB_LIGHT_INIT;
+    light.position = TB_LITERAL(tb_vec3){0, 0, 2};
     light.intensity = 4.0f;
     light.range = 100.0f;
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
@@ -209,12 +211,12 @@ static void lights_light_a_white_surface_as_their_units_say_case(void)
     /* A spot light the same: lit on its axis, dark off its cone. */
     light.kind = TB_LIGHT_SPOT;
     light.range = 100.0f;
-    light.direction = (tb_vec3){0, 0, -1};
+    light.direction = TB_LITERAL(tb_vec3){0, 0, -1};
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
     color = middle_of_white_quad(&opened);
     TB_TEST_CONTEXT("spot: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(FACING_LIGHT, FACING_LIGHT, FACING_LIGHT), 2));
-    light.direction = (tb_vec3){0, 1, -1};
+    light.direction = TB_LITERAL(tb_vec3){0, 1, -1};
     TB_TEST_REQUIRE(tb_renderer_set_light(opened.renderer, id, &light));
     TB_TEST_CONTEXT("spot pointing away");
     TB_TEST_EXPECT_HEX(middle_of_white_quad(&opened), ==, 0u);
@@ -265,8 +267,8 @@ static void a_surface_facing_the_horizon_takes_half_of_sky_and_ground_case(void)
     open_screen(&opened);
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0.6f, 0.6f, 0.6f},
-                            (tb_vec3){0.2f, 0.2f, 0.2f});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0.6f, 0.6f, 0.6f},
+                            TB_LITERAL(tb_vec3){0.2f, 0.2f, 0.2f});
     color = middle_of_white_quad(&opened);
     TB_TEST_CONTEXT("ambient: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(expected, expected, expected), 2));
@@ -318,8 +320,8 @@ static uint32_t shown_of_gray(screen *opened, float gray)
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(
-        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                            TB_LITERAL(tb_vec4){gray, gray, gray, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
     TB_TEST_REQUIRE(pixels != NULL);
@@ -352,7 +354,8 @@ static void an_exposure_brings_the_scene_to_a_middle_gray_case(void)
     TB_TEST_EXPECT_FLOAT(kept.stops, ==, 1.0f);
     expect_gray(&opened, 0.2f, 0.4f);
     /* A clear wanted as it is on the screen is, whatever the stops. */
-    const float wanted = tb_renderer_display_clear(opened.renderer, (tb_vec4){0.5f, 0, 0, 1}).x;
+    const float wanted =
+        tb_renderer_display_clear(opened.renderer, TB_LITERAL(tb_vec4){0.5f, 0, 0, 1}).x;
     TB_TEST_EXPECT(abs((int)shown_of_gray(&opened, wanted) - 128) <= 1);
 
     exposure.stops = 0.0f;
@@ -423,8 +426,9 @@ TB_TEST(lighting_frame, an_exposure_brings_the_scene_to_a_middle_gray_on_softwar
 static uint32_t middle_beside_block(screen *opened, tb_mesh *cube, float beside, uint32_t slices)
 {
     const tb_camera camera = tb_camera_orthographic(4.0f);
-    const tb_mat4 block = tb_mat4_mul(tb_mat4_translation((tb_vec3){beside + 0.5f, 0.0f, 0.2f}),
-                                      tb_mat4_scaling((tb_vec3){1.0f, 2.0f, 0.4f}));
+    const tb_mat4 block =
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){beside + 0.5f, 0.0f, 0.2f}),
+                    tb_mat4_scaling(TB_LITERAL(tb_vec3){1.0f, 2.0f, 0.4f}));
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     const uint8_t *pixels = NULL;
     const uint8_t *bgra = NULL;
@@ -437,12 +441,14 @@ static uint32_t middle_beside_block(screen *opened, tb_mesh *cube, float beside,
     quality.occlusion_steps = 8;
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh(opened->renderer, opened->quad, tb_mat4_identity(),
-                          (tb_vec4){0.2f, 0.2f, 0.2f, 1});
+                          TB_LITERAL(tb_vec4){0.2f, 0.2f, 0.2f, 1});
     if (beside > 0.0f)
     {
-        tb_renderer_draw_mesh(opened->renderer, cube, block, (tb_vec4){0.2f, 0.2f, 0.2f, 1});
+        tb_renderer_draw_mesh(opened->renderer, cube, block,
+                              TB_LITERAL(tb_vec4){0.2f, 0.2f, 0.2f, 1});
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -467,7 +473,8 @@ static void ambient_occlusion_darkens_what_a_block_stands_beside_case(void)
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){1, 1, 1}, (tb_vec3){1, 1, 1});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){1, 1, 1},
+                            TB_LITERAL(tb_vec3){1, 1, 1});
     open = middle_beside_block(&opened, cube, 0.0f, 0);
     TB_TEST_EXPECT_UINT(middle_beside_block(&opened, cube, 0.1f, 0), ==, open);
     TB_TEST_EXPECT_UINT(middle_beside_block(&opened, cube, 0.0f, 4), ==, open);
@@ -546,10 +553,11 @@ static uint32_t middle_of_mirror(screen *opened, const mirror_scene *scene, tb_v
     quality.seen_through_steps = scene->blended ? steps : 0u;
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(
         opened->renderer, opened->quad,
-        tb_mat4_from_trs((tb_vec3){0}, tb_quat_from_axis_angle(up, TB_PI / 4.0f), size),
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){0}, tb_quat_from_axis_angle(up, TB_PI / 4.0f), size),
         scene->mirror);
     tb_renderer_draw_mesh_material(
         opened->renderer, opened->quad,
@@ -577,25 +585,28 @@ static void mirror_shows_the_screen(bool blended)
     open_screen(&opened);
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0.5f}, (tb_vec3){0, 0, 0.5f});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0, 0, 0.5f},
+                            TB_LITERAL(tb_vec3){0, 0, 0.5f});
     desc.metallic = 1.0f;
     desc.roughness = 0.0f;
     desc.blended = blended;
     scene.blended = blended;
     scene.mirror = tb_material_create(opened.renderer, &desc);
-    desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
+    desc = TB_LITERAL(tb_material_desc) TB_MATERIAL_DESC_INIT;
     desc.unlit = true;
-    desc.base_color_factor = (tb_vec4){0.8f, 0.0f, 0.0f, 1.0f};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.8f, 0.0f, 0.0f, 1.0f};
     scene.red = tb_material_create(opened.renderer, &desc);
-    color = middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, 0}, 24);
+    color = middle_of_mirror(&opened, &scene, TB_LITERAL(tb_vec3){1.0f, 0, 0}, 24);
     TB_TEST_CONTEXT("panel in the way: %06X, not %06X", (unsigned)color, (unsigned)red);
     TB_TEST_EXPECT(near_color(color, red, 6));
-    color = middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, 0}, 0);
+    color = middle_of_mirror(&opened, &scene, TB_LITERAL(tb_vec3){1.0f, 0, 0}, 0);
     TB_TEST_CONTEXT("no steps: %06X, not %06X", (unsigned)color, (unsigned)ambient);
     TB_TEST_EXPECT(near_color(color, ambient, 6));
     TB_TEST_CONTEXT("panel behind the ray, or off the screen");
-    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, (tb_vec3){1.0f, 0, -2.0f}, 24), ==, color);
-    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, (tb_vec3){20.0f, 0, 0}, 24), ==, color);
+    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, TB_LITERAL(tb_vec3){1.0f, 0, -2.0f}, 24),
+                       ==, color);
+    TB_TEST_EXPECT_HEX(middle_of_mirror(&opened, &scene, TB_LITERAL(tb_vec3){20.0f, 0, 0}, 24), ==,
+                       color);
     tb_material_destroy(opened.renderer, scene.mirror);
     tb_material_destroy(opened.renderer, scene.red);
     close_screen(&opened);
@@ -669,17 +680,19 @@ static void golden_scene_create(screen *opened, golden_scene *scene)
     scene->plane = tb_mesh_create_shape(opened->renderer, TB_MESH_PLANE, 0);
     scene->sphere = tb_mesh_create_shape(opened->renderer, TB_MESH_SPHERE, 24);
     scene->cube = tb_mesh_create_shape(opened->renderer, TB_MESH_CUBE, 0);
-    tb_image_fill_checkerboard(pixels, sizeof(pixels), 64, 64, 8, (tb_vec4){0.8f, 0.8f, 0.8f, 1},
-                               (tb_vec4){0.35f, 0.35f, 0.35f, 1});
-    scene->checker = tb_texture_create(
-        opened->renderer, &(tb_texture_desc){.width = 64, .height = 64}, pixels, sizeof(pixels));
+    tb_image_fill_checkerboard(pixels, sizeof(pixels), 64, 64, 8,
+                               TB_LITERAL(tb_vec4){0.8f, 0.8f, 0.8f, 1},
+                               TB_LITERAL(tb_vec4){0.35f, 0.35f, 0.35f, 1});
+    scene->checker = tb_texture_create(opened->renderer,
+                                       TB_TEMPORARY(tb_texture_desc, .width = 64, .height = 64),
+                                       pixels, sizeof(pixels));
     desc.base_color = scene->checker;
     desc.roughness = 0.8f;
-    desc.uv_scale = (tb_vec2){4, 4};
+    desc.uv_scale = TB_LITERAL(tb_vec2){4, 4};
     scene->floor = tb_material_create(opened->renderer, &desc);
     for (int index = 0; index < 3; index++)
     {
-        desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
+        desc = TB_LITERAL(tb_material_desc) TB_MATERIAL_DESC_INIT;
         desc.base_color_factor = colors[index];
         desc.roughness = roughness[index];
         desc.metallic = metallic[index];
@@ -691,17 +704,17 @@ static void golden_scene_create(screen *opened, golden_scene *scene)
     light.color = sky.sun_color;
     light.intensity = 1.2f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened->renderer, &light).id != 0);
-    light = (tb_light)TB_LIGHT_INIT;
-    light.position = (tb_vec3){-1.6f, 0.8f, 0.9f};
-    light.color = (tb_vec3){0.3f, 0.5f, 1.0f};
+    light = TB_LITERAL(tb_light) TB_LIGHT_INIT;
+    light.position = TB_LITERAL(tb_vec3){-1.6f, 0.8f, 0.9f};
+    light.color = TB_LITERAL(tb_vec3){0.3f, 0.5f, 1.0f};
     light.intensity = 2.0f;
     light.range = 4.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened->renderer, &light).id != 0);
-    light = (tb_light)TB_LIGHT_INIT;
+    light = TB_LITERAL(tb_light) TB_LIGHT_INIT;
     light.kind = TB_LIGHT_SPOT;
-    light.position = (tb_vec3){2.5f, 3.0f, 1.5f};
-    light.direction = tb_vec3_sub((tb_vec3){1.2f, 0.0f, 0.0f}, light.position);
-    light.color = (tb_vec3){1.0f, 0.6f, 0.2f};
+    light.position = TB_LITERAL(tb_vec3){2.5f, 3.0f, 1.5f};
+    light.direction = tb_vec3_sub(TB_LITERAL(tb_vec3){1.2f, 0.0f, 0.0f}, light.position);
+    light.color = TB_LITERAL(tb_vec3){1.0f, 0.6f, 0.2f};
     light.intensity = 25.0f;
     light.inner_angle = 0.2f;
     light.outer_angle = 0.35f;
@@ -712,22 +725,26 @@ static void golden_scene_draw(screen *opened, const golden_scene *scene)
 {
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 1.6f, 4.5f}, (tb_vec3){0, 0.4f, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 1.6f, 4.5f},
+                                      TB_LITERAL(tb_vec3){0, 0.4f, 0}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(opened->renderer, scene->plane,
-                                   tb_mat4_scaling((tb_vec3){8, 1, 8}), scene->floor);
+                                   tb_mat4_scaling(TB_LITERAL(tb_vec3){8, 1, 8}), scene->floor);
     for (int index = 0; index < 3; index++)
     {
         tb_renderer_draw_mesh_material(
             opened->renderer, scene->sphere,
-            tb_mat4_translation((tb_vec3){(float)(index - 1) * 1.2f, 0.5f, 0}),
+            tb_mat4_translation(TB_LITERAL(tb_vec3){(float)(index - 1) * 1.2f, 0.5f, 0}),
             scene->spheres[index]);
     }
     tb_renderer_draw_mesh_shaded(opened->renderer, scene->cube,
-                                 tb_mat4_from_trs((tb_vec3){2.3f, 0.25f, -0.6f}, tb_quat_identity(),
-                                                  (tb_vec3){0.5f, 0.5f, 0.5f}),
-                                 (tb_vec4){0.1f, 0.9f, 0.4f, 1}, TB_MESH_FLAT);
-    tb_debug_axes(opened->renderer, tb_mat4_translation((tb_vec3){0, -0.2f, 1.5f}), 0.6f, 0);
+                                 tb_mat4_from_trs(TB_LITERAL(tb_vec3){2.3f, 0.25f, -0.6f},
+                                                  tb_quat_identity(),
+                                                  TB_LITERAL(tb_vec3){0.5f, 0.5f, 0.5f}),
+                                 TB_LITERAL(tb_vec4){0.1f, 0.9f, 0.4f, 1}, TB_MESH_FLAT);
+    tb_debug_axes(opened->renderer, tb_mat4_translation(TB_LITERAL(tb_vec3){0, -0.2f, 1.5f}), 0.6f,
+                  0);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
 }
 
@@ -933,7 +950,7 @@ static void warp_takes_the_low_profile_by_itself_case(void)
 {
     screen opened = {0};
     golden_scene scene = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -973,7 +990,7 @@ static uint32_t partial_pixels(screen *opened, int frames)
 {
     const tb_camera camera = tb_camera_orthographic(4.0f);
     const tb_mat4 turned =
-        tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, tb_radians(10.0f)));
+        tb_mat4_rotation(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, tb_radians(10.0f)));
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -985,9 +1002,10 @@ static uint32_t partial_pixels(screen *opened, int frames)
         {
             tb_renderer_capture_next_frame(opened->renderer);
         }
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-        tb_renderer_draw_mesh_shaded(opened->renderer, opened->quad, turned, (tb_vec4){1, 1, 1, 1},
-                                     TB_MESH_FLAT);
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+        tb_renderer_draw_mesh_shaded(opened->renderer, opened->quad, turned,
+                                     TB_LITERAL(tb_vec4){1, 1, 1, 1}, TB_MESH_FLAT);
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     }
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -1077,8 +1095,8 @@ typedef struct board
 static void make_board(screen *opened, board *made)
 {
     static const uint32_t indices[6] = {0, 2, 1, 1, 2, 3};
-    tb_skinned_vertex vertices[4] = {0};
-    uint8_t *const texels = tb_calloc((size_t)BOARD_SIDE * BOARD_SIDE, 4u);
+    tb_skinned_vertex vertices[4] = TB_ZERO;
+    uint8_t *const texels = (uint8_t *)tb_calloc((size_t)BOARD_SIDE * BOARD_SIDE, 4u);
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     for (uint32_t y = 0; y < BOARD_SIDE; y++)
@@ -1097,15 +1115,15 @@ static void make_board(screen *opened, board *made)
     {
         const float x = (corner & 1u) != 0 ? 1.0f : 0.0f;
         const float y = (corner & 2u) != 0 ? 1.0f : 0.0f;
-        vertices[corner].position = (tb_vec3){2.0f * x - 1.0f, 1.0f - 2.0f * y, 0.0f};
-        vertices[corner].normal = (tb_vec3){0, 0, 1};
-        vertices[corner].uv = (tb_vec2){x, y};
+        vertices[corner].position = TB_LITERAL(tb_vec3){2.0f * x - 1.0f, 1.0f - 2.0f * y, 0.0f};
+        vertices[corner].normal = TB_LITERAL(tb_vec3){0, 0, 1};
+        vertices[corner].uv = TB_LITERAL(tb_vec2){x, y};
         vertices[corner].weights[0] = 1.0f;
     }
     made->skinned = tb_skinned_mesh_create(opened->renderer, vertices, 4, indices, 6);
-    made->checks = tb_texture_create(opened->renderer,
-                                     &(tb_texture_desc){.width = BOARD_SIDE, .height = BOARD_SIDE},
-                                     texels, (size_t)BOARD_SIDE * BOARD_SIDE * 4u);
+    made->checks = tb_texture_create(
+        opened->renderer, TB_TEMPORARY(tb_texture_desc, .width = BOARD_SIDE, .height = BOARD_SIDE),
+        texels, (size_t)BOARD_SIDE * BOARD_SIDE * 4u);
     desc.base_color = made->checks;
     desc.unlit = true;
     made->material = tb_material_create(opened->renderer, &desc);
@@ -1131,12 +1149,13 @@ static uint8_t *draw_board(screen *opened, const board *made, board_mover mover,
     for (int frame = frames - 1; frame >= 0; frame--)
     {
         const float away = -(float)(frame * step) * 2.5f / (float)GOLDEN_HEIGHT;
-        const tb_mat4 moved = tb_mat4_translation((tb_vec3){away, 0, 0});
+        const tb_mat4 moved = tb_mat4_translation(TB_LITERAL(tb_vec3){away, 0, 0});
         if (frame == 0)
         {
             tb_renderer_capture_next_frame(opened->renderer);
         }
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         tb_renderer_set_object(opened->renderer, object);
         if (mover == BOARD_TRANSFORM)
         {
@@ -1145,11 +1164,9 @@ static uint8_t *draw_board(screen *opened, const board *made, board_mover mover,
         else
         {
             tb_renderer_draw_skinned(opened->renderer,
-                                     &(tb_skinned_draw){.mesh = made->skinned,
-                                                        .transform = tb_mat4_identity(),
-                                                        .joints = &moved,
-                                                        .joint_count = 1,
-                                                        .material = made->material});
+                                     TB_TEMPORARY(tb_skinned_draw, .mesh = made->skinned,
+                                                  .transform = tb_mat4_identity(), .joints = &moved,
+                                                  .joint_count = 1, .material = made->material));
         }
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     }
@@ -1157,7 +1174,7 @@ static uint8_t *draw_board(screen *opened, const board *made, board_mover mover,
     TB_TEST_REQUIRE(pixels != NULL);
     TB_TEST_REQUIRE_UINT(width, ==, GOLDEN_WIDTH);
     TB_TEST_REQUIRE_UINT(height, ==, GOLDEN_HEIGHT);
-    kept = tb_calloc((size_t)width * height, 4u);
+    kept = (uint8_t *)tb_calloc((size_t)width * height, 4u);
     memcpy(kept, pixels, (size_t)width * height * 4u);
     return kept;
 }
@@ -1189,7 +1206,7 @@ static void a_moving_object_keeps_its_detail_case(void)
 {
     static const board_mover movers[3] = {BOARD_TRANSFORM, BOARD_JOINT, BOARD_JOINT_ON_CPU};
     size_t count = TB_TEST_COUNT_OF(movers);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     screen opened = {0};
     board made = {0};
 
@@ -1258,7 +1275,8 @@ static uint8_t floor_light(const uint8_t *pixels, const tb_camera *camera, tb_ve
     const float aspect = (float)GOLDEN_WIDTH / (float)GOLDEN_HEIGHT;
     const tb_mat4 clip =
         tb_mat4_mul(tb_camera_projection_of(camera, aspect), tb_camera_view(camera));
-    const tb_vec4 seen = tb_mat4_transform(clip, (tb_vec4){place.x, place.y, place.z, 1.0f});
+    const tb_vec4 seen =
+        tb_mat4_transform(clip, TB_LITERAL(tb_vec4){place.x, place.y, place.z, 1.0f});
     const uint32_t x = (uint32_t)((seen.x / seen.w * 0.5f + 0.5f) * (float)GOLDEN_WIDTH);
     const uint32_t y = (uint32_t)((0.5f - seen.y / seen.w * 0.5f) * (float)GOLDEN_HEIGHT);
 
@@ -1279,31 +1297,34 @@ static const uint8_t *draw_shadowed_floor(screen *opened, const board *made, con
                                           floor_caster caster, const tb_camera *camera)
 {
     /* The quad, facing up, a meter over the floor and a meter a side. */
-    const tb_mat4 over = tb_mat4_from_trs(
-        (tb_vec3){0, 1, 0}, tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
-        (tb_vec3){0.5f, 0.5f, 0.5f});
-    const tb_mat4 floor = tb_mat4_from_trs(
-        (tb_vec3){0, 0, 0}, tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
-        (tb_vec3){20, 20, 20});
+    const tb_mat4 over =
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, 1, 0},
+                         tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
+                         TB_LITERAL(tb_vec3){0.5f, 0.5f, 0.5f});
+    const tb_mat4 floor =
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, 0, 0},
+                         tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, -TB_PI * 0.5f),
+                         TB_LITERAL(tb_vec3){20, 20, 20});
     const tb_mat4 joint = tb_mat4_identity();
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh(opened->renderer, opened->quad, floor, (tb_vec4){1, 1, 1, 1});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, opened->quad, floor, TB_LITERAL(tb_vec4){1, 1, 1, 1});
     if (caster == CASTER_QUAD)
     {
-        tb_renderer_draw_mesh(opened->renderer, opened->quad, over, (tb_vec4){1, 1, 1, 1});
+        tb_renderer_draw_mesh(opened->renderer, opened->quad, over,
+                              TB_LITERAL(tb_vec4){1, 1, 1, 1});
     }
     if (caster == CASTER_SKINNED)
     {
-        tb_renderer_draw_skinned(opened->renderer, &(tb_skinned_draw){.mesh = made->skinned,
-                                                                      .transform = over,
-                                                                      .joints = &joint,
-                                                                      .joint_count = 1,
-                                                                      .color = {1, 1, 1, 1}});
+        tb_renderer_draw_skinned(opened->renderer,
+                                 TB_TEMPORARY(tb_skinned_draw, .mesh = made->skinned,
+                                              .transform = over, .joints = &joint, .joint_count = 1,
+                                              .color = {1, 1, 1, 1}));
     }
     if (caster == CASTER_HALF_CUT)
     {
@@ -1344,17 +1365,19 @@ static void the_suns_shadow_falls_along_its_light_case(void)
     quality.temporal_aa = false;
     tb_renderer_set_quality(opened.renderer, &quality);
     make_board(&opened, &made);
-    half = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = 2, .height = 1}, halves,
-                             sizeof(halves));
+    half =
+        tb_texture_create(opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 2, .height = 1),
+                          halves, sizeof(halves));
     desc.base_color = half;
     desc.alpha_cutoff = 0.5f;
     cut = tb_material_create(opened.renderer, &desc);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0}, (tb_vec3){0});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
     sun.kind = TB_LIGHT_DIRECTIONAL;
-    sun.direction = (tb_vec3){0.5f, -1, 0};
+    sun.direction = TB_LITERAL(tb_vec3){0.5f, -1, 0};
     sun.intensity = 0.5f;
     sun_id = tb_renderer_add_light(opened.renderer, &sun);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0.5f, 3, 6}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0.5f, 3, 6}, TB_LITERAL(tb_vec3){0, 0, 0}));
 
     pixels = draw_shadowed_floor(&opened, &made, cut, CASTER_NONE, &camera);
     lit = floor_light(pixels, &camera, middle);
@@ -1419,7 +1442,7 @@ static void a_floor_under_the_open_sky_is_lit_case(void)
     quality.temporal_aa = false;
     tb_renderer_set_quality(opened.renderer, &quality);
     make_board(&opened, &made);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0}, (tb_vec3){0});
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
     sun.kind = TB_LIGHT_DIRECTIONAL;
     sun_id = tb_renderer_add_light(opened.renderer, &sun);
     for (size_t way = 0; way < TB_TEST_COUNT_OF(ways); way++)
@@ -1429,8 +1452,8 @@ static void a_floor_under_the_open_sky_is_lit_case(void)
         for (size_t height = 0; height < TB_TEST_COUNT_OF(heights); height++)
         {
             tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
-            TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, heights[height], 9},
-                                              (tb_vec3){0, heights[height] * 0.3f, -1}));
+            TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, heights[height], 9},
+                                              TB_LITERAL(tb_vec3){0, heights[height] * 0.3f, -1}));
             const uint8_t *const pixels =
                 draw_shadowed_floor(&opened, &made, NULL, CASTER_NONE, &camera);
             for (int across = -2; across <= 2; across++)
@@ -1439,8 +1462,9 @@ static void a_floor_under_the_open_sky_is_lit_case(void)
                 {
                     TB_TEST_CONTEXT("way %zu, height %zu, floor %d %d", way, height, across, away);
                     TB_TEST_EXPECT_UINT(
-                        floor_light(pixels, &camera, (tb_vec3){(float)across, 0, (float)away}), >,
-                        60);
+                        floor_light(pixels, &camera,
+                                    TB_LITERAL(tb_vec3){(float)across, 0, (float)away}),
+                        >, 60);
                 }
             }
         }

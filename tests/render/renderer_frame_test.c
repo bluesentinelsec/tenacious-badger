@@ -20,19 +20,19 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "renderer", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "renderer", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = backend, .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
@@ -44,10 +44,10 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
 }
 
 static void close_screen(screen *opened)
@@ -63,22 +63,28 @@ static void draw_frame(tb_renderer *renderer, tb_mesh *cube)
 {
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 3}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(), (tb_vec4){1, 0, 0, 1},
-                                 TB_MESH_FLAT);
-    tb_renderer_draw_mesh(renderer, cube, tb_mat4_translation((tb_vec3){100, 0, 0}),
-                          (tb_vec4){1, 1, 1, 1});
-    tb_debug_line(renderer, (tb_vec3){-5, 1.2f, 0}, (tb_vec3){5, 1.2f, 0}, (tb_vec4){0, 1, 0, 1},
-                  TB_DEBUG_ON_TOP);
-    tb_debug_line(renderer, (tb_vec3){-0.25f, 0, -2}, (tb_vec3){0.25f, 0, -2},
-                  (tb_vec4){0, 0, 1, 1}, 0);
-    tb_debug_box(renderer, tb_mat4_identity(), (tb_vec3){2, 2, 2}, (tb_vec4){1, 1, 0, 1}, 0);
-    tb_debug_sphere(renderer, (tb_vec3){0, 0, 0}, 3.0f, (tb_vec4){1, 1, 1, 1}, 0);
-    tb_debug_grid(renderer, (tb_vec3){0, -3, 0}, 10.0f, 4, (tb_vec4){0.5f, 0.5f, 0.5f, 1}, 0);
-    tb_debug_axes(renderer, tb_mat4_translation((tb_vec3){0, 0, 50}), 1.0f, 0);
-    tb_debug_arrow(renderer, (tb_vec3){0, 0, 60}, (tb_vec3){0, 1, 60}, (tb_vec4){1, 1, 1, 1}, 0);
-    tb_debug_arrow(renderer, (tb_vec3){0, 0, 60}, (tb_vec3){1, 0, 60}, (tb_vec4){1, 1, 1, 1}, 0);
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 3}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(),
+                                 TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+    tb_renderer_draw_mesh(renderer, cube, tb_mat4_translation(TB_LITERAL(tb_vec3){100, 0, 0}),
+                          TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_debug_line(renderer, TB_LITERAL(tb_vec3){-5, 1.2f, 0}, TB_LITERAL(tb_vec3){5, 1.2f, 0},
+                  TB_LITERAL(tb_vec4){0, 1, 0, 1}, TB_DEBUG_ON_TOP);
+    tb_debug_line(renderer, TB_LITERAL(tb_vec3){-0.25f, 0, -2}, TB_LITERAL(tb_vec3){0.25f, 0, -2},
+                  TB_LITERAL(tb_vec4){0, 0, 1, 1}, 0);
+    tb_debug_box(renderer, tb_mat4_identity(), TB_LITERAL(tb_vec3){2, 2, 2},
+                 TB_LITERAL(tb_vec4){1, 1, 0, 1}, 0);
+    tb_debug_sphere(renderer, TB_LITERAL(tb_vec3){0, 0, 0}, 3.0f, TB_LITERAL(tb_vec4){1, 1, 1, 1},
+                    0);
+    tb_debug_grid(renderer, TB_LITERAL(tb_vec3){0, -3, 0}, 10.0f, 4,
+                  TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 1}, 0);
+    tb_debug_axes(renderer, tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 50}), 1.0f, 0);
+    tb_debug_arrow(renderer, TB_LITERAL(tb_vec3){0, 0, 60}, TB_LITERAL(tb_vec3){0, 1, 60},
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1}, 0);
+    tb_debug_arrow(renderer, TB_LITERAL(tb_vec3){0, 0, 60}, TB_LITERAL(tb_vec3){1, 0, 60},
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1}, 0);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
@@ -191,11 +197,12 @@ static void a_mesh_and_lines_land_where_they_should_case(void)
                        0xFF000000u | display_rgb(1, 0, 0));
     TB_TEST_EXPECT_HEX(pixel_at(pixels, width, 1, height - 2), ==, 0xFF000000u);
     /* Where the line on top crosses the middle of the view. */
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 3}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 3}, TB_LITERAL(tb_vec3){0, 0, 0}));
     clip = tb_mat4_transform(
         tb_mat4_mul(tb_camera_projection_of(&camera, (float)width / (float)height),
                     tb_camera_view(&camera)),
-        (tb_vec4){0, 1.2f, 0, 1});
+        TB_LITERAL(tb_vec4){0, 1.2f, 0, 1});
     line_y = (uint32_t)((1.0f - clip.y / clip.w) * 0.5f * (float)height);
     TB_TEST_EXPECT_HEX(pixel_at(pixels, width, width / 2, line_y) & 0xFF00FF00u, ==, 0xFF00FF00u);
     tb_mesh_destroy(opened.renderer, cube);
@@ -262,18 +269,20 @@ static const uint8_t *draw_edges(tb_renderer *renderer, tb_mesh *cube,
      * their sides do not reach past their faces, lie between. */
     const float distance = 10.0f;
     const float across = 9.75f;
-    const tb_mat4 size = tb_mat4_scaling((tb_vec3){0.8f, 0.8f, 0.05f});
+    const tb_mat4 size = tb_mat4_scaling(TB_LITERAL(tb_vec3){0.8f, 0.8f, 0.05f});
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
     camera.axis_constraint = constraint;
     tb_renderer_capture_next_frame(renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_shaded(
-        renderer, cube, tb_mat4_mul(tb_mat4_translation((tb_vec3){-across, 0, -distance}), size),
-        (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+        renderer, cube,
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){-across, 0, -distance}), size),
+        TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
     tb_renderer_draw_mesh_shaded(
-        renderer, cube, tb_mat4_mul(tb_mat4_translation((tb_vec3){across, 0, -distance}), size),
-        (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+        renderer, cube,
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){across, 0, -distance}), size),
+        TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     return tb_renderer_captured(renderer, width, height);
 }

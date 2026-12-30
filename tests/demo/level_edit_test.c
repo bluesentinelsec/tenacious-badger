@@ -160,7 +160,7 @@ TB_TEST(level_edit, an_actors_values_and_place_are_taken_back)
 
     /* Any value: a color, as a material dropped on it gives. */
     before = *level_find_actor(world, b);
-    level_find_actor(world, b)->color = (tb_vec4){0.1f, 0.2f, 0.3f, 1.0f};
+    level_find_actor(world, b)->color = TB_LITERAL(tb_vec4){0.1f, 0.2f, 0.3f, 1.0f};
     level_find_actor(world, b)->stack = 3;
     TB_TEST_EXPECT(level_edit_changed(edit, "Paint", &before));
     TB_TEST_EXPECT_STRING(tb_history_undo_name(history), ==, "Paint Crate 2");
@@ -177,8 +177,8 @@ TB_TEST(level_edit, an_actors_values_and_place_are_taken_back)
                               level_index_of(world, c)};
     TB_TEST_EXPECT_UINT(level_edit_reparent(edit, three, 3, group, 0), ==, 3);
     TB_TEST_EXPECT_STRING(tb_history_undo_name(history), ==, "Move 3 Actors");
-    size_t *const first = tb_calloc(world->actor_count + 1u, sizeof(*first));
-    size_t *const next = tb_calloc(world->actor_count, sizeof(*next));
+    size_t *const first = (size_t *)tb_calloc(world->actor_count + 1u, sizeof(*first));
+    size_t *const next = (size_t *)tb_calloc(world->actor_count, sizeof(*next));
     level_children(world, first, next);
     size_t child = first[level_index_of(world, group)];
     TB_TEST_REQUIRE(child != SIZE_MAX);
@@ -308,16 +308,16 @@ TB_TEST(level_file, a_level_saved_is_the_level_read)
     enemy->sight = 4.5f;
     enemy->lift = 0.75f;
     enemy->hidden = true;
-    enemy->color = (tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
+    enemy->color = TB_LITERAL(tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
     level_rename_actor(&world, enemy, "A \"quoted\" name", 15);
     level_first_of(&world, LEVEL_PICKUP)->value = 250;
     level_first_of(&world, LEVEL_CRATE)->stack = 3;
     level_first_of(&world, LEVEL_FINISH)->reach = 2.5f;
     TB_TEST_REQUIRE(level_reparent(&world, enemy_id, group, 0));
-    (void)level_put_key(&world,
-                        &(level_key){.actor = enemy_id, .time = 0.5f, .x = 1.0f, .z = 2.0f});
-    (void)level_put_key(&world,
-                        &(level_key){.actor = enemy_id, .time = 6.0f, .x = 3.0f, .z = 4.0f});
+    (void)level_put_key(
+        &world, TB_TEMPORARY(level_key, .actor = enemy_id, .time = 0.5f, .x = 1.0f, .z = 2.0f));
+    (void)level_put_key(
+        &world, TB_TEMPORARY(level_key, .actor = enemy_id, .time = 6.0f, .x = 3.0f, .z = 4.0f));
 
     tb_stream_open_buffer(NULL, &sink);
     TB_TEST_REQUIRE(level_save(&world, &sink));
@@ -401,8 +401,9 @@ TB_TEST(level_file, a_level_is_kept_in_a_file)
     level_world_init(&world);
     level_world_init_empty(&read);
     /* In a folder that is not there yet, which saving makes. */
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     (void)tb_fmt_buffer(folder, sizeof(folder), "%s/levels", directory);
     (void)tb_fmt_buffer(path, sizeof(path), "%s/first.json", folder);
     TB_TEST_REQUIRE(level_save_file(&world, path, &error));
@@ -414,10 +415,12 @@ TB_TEST(level_file, a_level_is_kept_in_a_file)
     TB_TEST_REQUIRE(level_save_file(&world, path, &error));
     TB_TEST_REQUIRE(level_load_file(&read, path, &error));
     TB_TEST_EXPECT_UINT(read.actor_count, ==, world.actor_count);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){folder, tb_str_length(folder)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){folder, tb_str_length(folder)}), ==,
+                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
     TB_TEST_EXPECT(!level_load_file(&read, path, &error));
     TB_TEST_EXPECT(error.message[0] != '\0');
     TB_TEST_EXPECT_UINT(read.actor_count, ==, world.actor_count);

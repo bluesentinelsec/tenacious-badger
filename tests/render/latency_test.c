@@ -65,7 +65,7 @@ static void fake_set_mode(void *state, tb_latency_mode mode)
 
 static void fake_sleep(void *state, uint64_t frame)
 {
-    heard *const calls = state;
+    heard *const calls = (heard *)state;
 
     calls->slept++;
     calls->slept_for = frame;
@@ -73,7 +73,7 @@ static void fake_sleep(void *state, uint64_t frame)
 
 static void fake_mark(void *state, uint64_t frame, tb_latency_marker marker)
 {
-    heard *const calls = state;
+    heard *const calls = (heard *)state;
 
     TB_TEST_REQUIRE_UINT(calls->mark_count, <, MOST_HEARD);
     calls->marks[calls->mark_count] = marker;
@@ -87,7 +87,7 @@ static bool fake_report(void *state, tb_latency_report *report)
     {
         return false;
     }
-    *report = (tb_latency_report){.frame = 77, .complete_seconds = 0.02};
+    *report = TB_LITERAL(tb_latency_report){.frame = 77, .complete_seconds = 0.02};
     return true;
 }
 
@@ -113,20 +113,20 @@ static void open_screen(screen *opened)
 {
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
-    reducer = (heard){0};
+    *opened = TB_LITERAL(screen){0};
+    reducer = TB_LITERAL(heard){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "latency", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "latency", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, NULL), ==, TB_RHI_OK);
 }
 
@@ -141,7 +141,7 @@ static void draw(tb_renderer *renderer)
 {
     const tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
@@ -322,7 +322,7 @@ TB_TEST(latency, a_full_renderer_takes_no_more_reducers)
 TB_TEST(latency, the_setting_names_a_mode)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_EXPECT_INT(tb_renderer_latency_from_settings(&engine), ==, TB_LATENCY_ON);
@@ -345,7 +345,7 @@ TB_TEST(latency, reflex_says_why_it_does_not_run)
     TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
     TB_TEST_EXPECT(!reflex->available(device, &error));
     TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12") != TB_STR_NOT_FOUND);
-    error = (tb_latency_error){0};
+    error = TB_LITERAL(tb_latency_error){0};
     TB_TEST_EXPECT(!reflex->create(device, NULL, &state, &error));
     TB_TEST_EXPECT(state == NULL);
     TB_TEST_EXPECT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12") != TB_STR_NOT_FOUND);

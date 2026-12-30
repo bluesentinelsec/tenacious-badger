@@ -52,8 +52,8 @@ static void timeline_tracks(level_editor *editor)
     if (count > editor->track_capacity)
     {
         editor->track_capacity = count * 2u;
-        editor->tracks =
-            tb_realloc_array(editor->tracks, editor->track_capacity, sizeof(*editor->tracks));
+        editor->tracks = (level_track *)tb_realloc_array(editor->tracks, editor->track_capacity,
+                                                         sizeof(*editor->tracks));
     }
     editor->track_count = level_timeline_tracks(&editor->timeline, world, primary, editor->tracks,
                                                 editor->track_capacity);
@@ -126,7 +126,8 @@ bool editor_delete_key(level_editor *editor)
 static void timeline_text(tb_gui_paint *paint, const char *text, tb_canvas_rect rect, tb_vec4 color)
 {
     tb_gui_paint_text(
-        paint, &(tb_gui_text_block){.text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W},
+        paint,
+        TB_TEMPORARY(tb_gui_text_block, .text = tb_text_from_cstr(text), .anchor = TB_GUI_ANCHOR_W),
         rect, color);
 }
 
@@ -142,7 +143,8 @@ static void timeline_paint_ruler(const level_editor *editor, tb_gui_paint *paint
     const float right = keys.x + keys.width;
     char label[32] = {0};
 
-    tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, rect.y, rect.width, keys.y - rect.y}, 0.0f,
+    tb_gui_paint_fill(paint,
+                      TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, keys.y - rect.y}, 0.0f,
                       editor_color(editor, TB_UI_COLOR_HEADER));
     /* From the mark at or before the left edge. */
     for (float mark = floorf(from / step) * step;; mark += step * 0.2f)
@@ -159,12 +161,13 @@ static void timeline_paint_ruler(const level_editor *editor, tb_gui_paint *paint
         {
             continue;
         }
-        tb_gui_paint_line(paint, (tb_vec2){x, keys.y - (whole ? 10.0f : 5.0f)},
-                          (tb_vec2){x, keys.y}, 1.0f, whole ? dim : line);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){x, keys.y - (whole ? 10.0f : 5.0f)},
+                          TB_LITERAL(tb_vec2){x, keys.y}, 1.0f, whole ? dim : line);
         if (whole)
         {
             (void)tb_fmt_buffer(label, sizeof(label), step < 0.1f ? "%.2f" : "%.1f", (double)mark);
-            timeline_text(paint, label, (tb_canvas_rect){x + 4.0f, rect.y, 60.0f, keys.y - rect.y},
+            timeline_text(paint, label,
+                          TB_LITERAL(tb_canvas_rect){x + 4.0f, rect.y, 60.0f, keys.y - rect.y},
                           dim);
         }
     }
@@ -183,8 +186,8 @@ static void timeline_paint_name(const level_editor *editor, tb_gui_paint *paint,
     if (track->channel != LEVEL_CHANNEL_ACTOR)
     {
         timeline_text(paint, channels[track->channel],
-                      (tb_canvas_rect){cell.x + TIMELINE_INDENT, cell.y,
-                                       cell.width - TIMELINE_INDENT, cell.height},
+                      TB_LITERAL(tb_canvas_rect){cell.x + TIMELINE_INDENT, cell.y,
+                                                 cell.width - TIMELINE_INDENT, cell.height},
                       dim);
         return;
     }
@@ -199,8 +202,8 @@ static void timeline_paint_name(const level_editor *editor, tb_gui_paint *paint,
                               {middle.x + 4.0f, middle.y - 2.0f}};
     tb_gui_paint_polyline(paint, open ? opened : shut, 3, 1.5f, dim);
     timeline_text(paint, actor != NULL ? actor->name : "",
-                  (tb_canvas_rect){cell.x + TIMELINE_FOLD_WIDTH, cell.y,
-                                   cell.width - TIMELINE_FOLD_WIDTH - 4.0f, cell.height},
+                  TB_LITERAL(tb_canvas_rect){cell.x + TIMELINE_FOLD_WIDTH, cell.y,
+                                             cell.width - TIMELINE_FOLD_WIDTH - 4.0f, cell.height},
                   text);
 }
 
@@ -264,7 +267,7 @@ static void timeline_paint_keys(const level_editor *editor, tb_gui_paint *paint,
 
 static void timeline_paint(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
     const level_world *const world = &editor->world;
     const level_timeline *const timeline = &editor->timeline;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
@@ -298,21 +301,23 @@ static void timeline_paint(tb_widget widget, tb_gui_paint *paint, void *user)
         /* The chosen actor's name is marked, and its keys left to be seen. */
         if (track->actor == primary && track->channel == LEVEL_CHANNEL_ACTOR)
         {
-            tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, top, keys.x - rect.x, whole.height},
-                              0.0f, editor_color(editor, TB_UI_COLOR_SELECTION));
+            tb_gui_paint_fill(
+                paint, TB_LITERAL(tb_canvas_rect){rect.x, top, keys.x - rect.x, whole.height}, 0.0f,
+                editor_color(editor, TB_UI_COLOR_SELECTION));
         }
         if (y >= keys.y)
         {
-            timeline_paint_name(editor, paint, track,
-                                (tb_canvas_rect){rect.x, y, keys.x - rect.x, timeline->row});
+            timeline_paint_name(
+                editor, paint, track,
+                TB_LITERAL(tb_canvas_rect){rect.x, y, keys.x - rect.x, timeline->row});
             timeline_paint_keys(editor, paint, track, rect,
-                                (tb_canvas_rect){keys.x, y, keys.width, timeline->row});
+                                TB_LITERAL(tb_canvas_rect){keys.x, y, keys.width, timeline->row});
         }
     }
     if (editor->track_count == 0)
     {
         timeline_text(paint, "Choose an actor, then Key sets where it is at this time.",
-                      (tb_canvas_rect){keys.x + 12.0f, keys.y, keys.width - 12.0f, 28.0f},
+                      TB_LITERAL(tb_canvas_rect){keys.x + 12.0f, keys.y, keys.width - 12.0f, 28.0f},
                       editor_color(editor, TB_UI_COLOR_TEXT_DIM));
     }
     /* Past the animation's end is shaded. */
@@ -320,21 +325,24 @@ static void timeline_paint(tb_widget widget, tb_gui_paint *paint, void *user)
     if (end < keys.x + keys.width)
     {
         const float from = end < keys.x ? keys.x : end;
-        tb_gui_paint_fill(paint,
-                          (tb_canvas_rect){from, keys.y, keys.x + keys.width - from, keys.height},
-                          0.0f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.22f});
+        tb_gui_paint_fill(
+            paint,
+            TB_LITERAL(tb_canvas_rect){from, keys.y, keys.x + keys.width - from, keys.height}, 0.0f,
+            TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.22f});
     }
     timeline_paint_ruler(editor, paint, rect, keys);
-    tb_gui_paint_line(paint, (tb_vec2){keys.x, rect.y}, (tb_vec2){keys.x, bottom}, 1.0f, line);
-    tb_gui_paint_line(paint, (tb_vec2){rect.x, keys.y}, (tb_vec2){rect.x + rect.width, keys.y},
-                      1.0f, line);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){keys.x, rect.y},
+                      TB_LITERAL(tb_vec2){keys.x, bottom}, 1.0f, line);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){rect.x, keys.y},
+                      TB_LITERAL(tb_vec2){rect.x + rect.width, keys.y}, 1.0f, line);
     /* The playhead: the time shown. */
     const float now = level_timeline_x(timeline, rect, world->time);
     if (now >= keys.x && now <= keys.x + keys.width)
     {
-        tb_gui_paint_line(paint, (tb_vec2){now, rect.y + 4.0f}, (tb_vec2){now, bottom}, 1.5f,
-                          accent);
-        tb_gui_paint_fill(paint, (tb_canvas_rect){now - 5.0f, rect.y + 2.0f, 10.0f, 12.0f}, 3.0f,
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){now, rect.y + 4.0f},
+                          TB_LITERAL(tb_vec2){now, bottom}, 1.5f, accent);
+        tb_gui_paint_fill(paint,
+                          TB_LITERAL(tb_canvas_rect){now - 5.0f, rect.y + 2.0f, 10.0f, 12.0f}, 3.0f,
                           accent);
     }
 }
@@ -345,7 +353,7 @@ static void timeline_paint(tb_widget widget, tb_gui_paint *paint, void *user)
 
 static void timeline_on_press(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_timeline *const timeline = &editor->timeline;
     const tb_canvas_rect rect = tb_widget_rect(event->widget);
     const tb_canvas_rect keys = level_timeline_keys_rect(timeline, rect);
@@ -402,7 +410,7 @@ static void timeline_on_press(const tb_gui_event *event, void *user)
 
 static void timeline_on_motion(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_timeline *const timeline = &editor->timeline;
     level_world *const world = &editor->world;
     const tb_canvas_rect rect = tb_widget_rect(event->widget);
@@ -435,7 +443,7 @@ static void timeline_on_motion(const tb_gui_event *event, void *user)
 
 static void timeline_on_release(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     if (event->button == TB_MOUSE_BUTTON_MIDDLE)
     {
@@ -459,7 +467,7 @@ static void timeline_on_release(const tb_gui_event *event, void *user)
  * over their names. */
 static void timeline_on_wheel(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_timeline *const timeline = &editor->timeline;
     const tb_canvas_rect rect = tb_widget_rect(event->widget);
     const tb_canvas_rect keys = level_timeline_keys_rect(timeline, rect);
@@ -487,12 +495,12 @@ static void timeline_on_wheel(const tb_gui_event *event, void *user)
 static void timeline_on_start(const tb_gui_event *event, void *user)
 {
     (void)event;
-    timeline_set_time(user, 0.0f);
+    timeline_set_time((level_editor *)user, 0.0f);
 }
 
 static void timeline_on_play(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     if (editor->world.playing)
@@ -509,7 +517,7 @@ static void timeline_on_play(const tb_gui_event *event, void *user)
 /* Set a key for the chosen actor where it is, at the time shown. */
 static void timeline_on_key(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const level_actor *const actor = level_find_actor(&editor->world, level_editor_primary(editor));
 
     (void)event;
@@ -527,7 +535,7 @@ static void timeline_on_key(const tb_gui_event *event, void *user)
 
 static void timeline_on_delete_key(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     if (!editor_delete_key(editor))
@@ -538,7 +546,7 @@ static void timeline_on_delete_key(const tb_gui_event *event, void *user)
 
 static void timeline_on_fit(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     level_timeline_frame(&editor->timeline, tb_widget_rect(editor->widgets.timeline),
@@ -547,8 +555,8 @@ static void timeline_on_fit(const tb_gui_event *event, void *user)
 
 tb_widget editor_build_timeline(level_editor *editor, tb_widget parent)
 {
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
-    const tb_widget bar = tb_frame(page, &(tb_frame_desc){0});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget bar = tb_frame(page, TB_TEMPORARY_ZERO(tb_frame_desc));
     const struct
     {
         const char *text;
@@ -561,12 +569,12 @@ tb_widget editor_build_timeline(level_editor *editor, tb_widget parent)
         {"Delete Key", "Delete the key chosen in the timeline", timeline_on_delete_key},
         {"Fit", "Show the whole animation", timeline_on_fit},
     };
-    const tb_widget loop =
-        tb_checkbutton(bar, &(tb_checkbutton_desc){.text = "Loop", .variable = editor->loop});
-    const tb_widget time = tb_label(bar, &(tb_label_desc){.text = ""});
-    const tb_widget canvas = tb_canvas_widget(
-        page, &(tb_canvas_widget_desc){
-                  .width = 240.0f, .height = 72.0f, .draw = timeline_paint, .user = editor});
+    const tb_widget loop = tb_checkbutton(
+        bar, TB_TEMPORARY(tb_checkbutton_desc, .text = "Loop", .variable = editor->loop));
+    const tb_widget time = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
+    const tb_widget canvas =
+        tb_canvas_widget(page, TB_TEMPORARY(tb_canvas_widget_desc, .width = 240.0f, .height = 72.0f,
+                                            .draw = timeline_paint, .user = editor));
 
     editor->widgets.timeline = canvas;
     (void)tb_widget_set_accessible_name(canvas, "Timeline");
@@ -574,30 +582,31 @@ tb_widget editor_build_timeline(level_editor *editor, tb_widget parent)
     editor->time_label.widget = time;
     for (size_t index = 0; index < EDITOR_COUNT_OF(buttons); index++)
     {
-        const tb_widget button = tb_button(bar, &(tb_button_desc){.text = buttons[index].text,
-                                                                  .command = buttons[index].command,
-                                                                  .user = editor});
+        const tb_widget button =
+            tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = buttons[index].text,
+                                        .command = buttons[index].command, .user = editor));
         tb_widget_set_style(button, index == 1 ? "Accent.Button" : "Tool.Button");
-        (void)tb_tooltip(button, &(tb_tooltip_desc){.text = buttons[index].tip});
-        (void)tb_grid(button,
-                      &(tb_grid_options){.column = (int32_t)index, .padx = {0.0f, EDITOR_GAP}});
+        (void)tb_tooltip(button, TB_TEMPORARY(tb_tooltip_desc, .text = buttons[index].tip));
+        (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                           .padx = {0.0f, EDITOR_GAP}));
         if (index == 1)
         {
             editor->widgets.timeline_play = button;
         }
     }
     tb_widget_set_style(time, "Secondary.Label");
-    (void)tb_grid(loop, &(tb_grid_options){.column = (int32_t)EDITOR_COUNT_OF(buttons)});
-    (void)tb_grid(time, &(tb_grid_options){.column = (int32_t)EDITOR_COUNT_OF(buttons) + 2,
-                                           .sticky = TB_STICKY_E});
+    (void)tb_grid(loop, TB_TEMPORARY(tb_grid_options, .column = (int32_t)EDITOR_COUNT_OF(buttons)));
+    (void)tb_grid(time,
+                  TB_TEMPORARY(tb_grid_options, .column = (int32_t)EDITOR_COUNT_OF(buttons) + 2,
+                               .sticky = TB_STICKY_E));
     (void)tb_grid_column_configure(bar, EDITOR_COUNT_OF(buttons) + 1u,
-                                   &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(bar, &(tb_grid_options){.sticky = TB_STICKY_EW,
-                                          .padx = {EDITOR_GAP, EDITOR_GAP},
-                                          .pady = {EDITOR_GAP, EDITOR_GAP}});
-    (void)tb_grid(canvas, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.weight = 1.0f});
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(bar,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW,
+                               .padx = {EDITOR_GAP, EDITOR_GAP}, .pady = {EDITOR_GAP, EDITOR_GAP}));
+    (void)tb_grid(canvas, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_bind(canvas, TB_GUI_EVENT_PRESS, timeline_on_press, editor);
     (void)tb_bind(canvas, TB_GUI_EVENT_MOTION, timeline_on_motion, editor);
     (void)tb_bind(canvas, TB_GUI_EVENT_RELEASE, timeline_on_release, editor);
@@ -640,7 +649,7 @@ void editor_profiler_tick(level_editor *editor, float seconds)
 static void profiler_line(const level_editor *editor, tb_gui_paint *paint, const float *samples,
                           tb_canvas_rect graph, float scale, tb_vec4 color)
 {
-    tb_vec2 points[EDITOR_SAMPLES] = {0};
+    tb_vec2 points[EDITOR_SAMPLES] = TB_ZERO;
     const size_t count = editor->sample_count;
     const size_t first = (editor->sample_at + EDITOR_SAMPLES - count) % EDITOR_SAMPLES;
 
@@ -649,15 +658,15 @@ static void profiler_line(const level_editor *editor, tb_gui_paint *paint, const
         const float value = samples[(first + index) % EDITOR_SAMPLES];
         const float part = value < scale ? value / scale : 1.0f;
         points[index] =
-            (tb_vec2){graph.x + graph.width * (float)index / (float)(EDITOR_SAMPLES - 1u),
-                      graph.y + graph.height * (1.0f - part)};
+            TB_LITERAL(tb_vec2){graph.x + graph.width * (float)index / (float)(EDITOR_SAMPLES - 1u),
+                                graph.y + graph.height * (1.0f - part)};
     }
     tb_gui_paint_polyline(paint, points, count, 1.5f, color);
 }
 
 static void profiler_paint(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_vec4 dim = editor_color(editor, TB_UI_COLOR_TEXT_DIM);
     const tb_vec4 line = editor_color(editor, TB_UI_COLOR_SEPARATOR);
@@ -678,35 +687,37 @@ static void profiler_paint(tb_widget widget, tb_gui_paint *paint, void *user)
     }
     tb_gui_paint_outline(paint, frame, 4.0f, 1.0f, line);
     tb_gui_paint_outline(paint, gui, 4.0f, 1.0f, line);
-    tb_gui_paint_line(paint, (tb_vec2){gui.x, budget}, (tb_vec2){gui.x + gui.width, budget}, 1.0f,
-                      amber);
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){gui.x, budget},
+                      TB_LITERAL(tb_vec2){gui.x + gui.width, budget}, 1.0f, amber);
     profiler_line(editor, paint, editor->frame_ms, frame, PROFILER_FRAME_SCALE, accent);
     profiler_line(editor, paint, editor->update_ms, gui, PROFILER_GUI_SCALE, green);
     profiler_line(editor, paint, editor->paint_ms, gui, PROFILER_GUI_SCALE, dim);
-    timeline_text(paint, "Frame, to 33 ms",
-                  (tb_canvas_rect){frame.x + 8.0f, frame.y + 2.0f, frame.width - 16.0f, 18.0f},
-                  dim);
+    timeline_text(
+        paint, "Frame, to 33 ms",
+        TB_LITERAL(tb_canvas_rect){frame.x + 8.0f, frame.y + 2.0f, frame.width - 16.0f, 18.0f},
+        dim);
     timeline_text(paint, "GUI update and paint, to 4 ms; the line is the 2 ms budget",
-                  (tb_canvas_rect){gui.x + 8.0f, gui.y + 2.0f, gui.width - 16.0f, 18.0f}, dim);
+                  TB_LITERAL(tb_canvas_rect){gui.x + 8.0f, gui.y + 2.0f, gui.width - 16.0f, 18.0f},
+                  dim);
 }
 
 tb_widget editor_build_profiler(level_editor *editor, tb_widget parent)
 {
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
-    const tb_widget label = tb_label(page, &(tb_label_desc){.text = ""});
-    const tb_widget canvas = tb_canvas_widget(
-        page, &(tb_canvas_widget_desc){
-                  .width = 240.0f, .height = 72.0f, .draw = profiler_paint, .user = editor});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget label = tb_label(page, TB_TEMPORARY(tb_label_desc, .text = ""));
+    const tb_widget canvas =
+        tb_canvas_widget(page, TB_TEMPORARY(tb_canvas_widget_desc, .width = 240.0f, .height = 72.0f,
+                                            .draw = profiler_paint, .user = editor));
 
     editor->widgets.profiler = canvas;
     (void)tb_widget_set_accessible_name(canvas, "Frame times");
     editor->profiler_label.widget = label;
     tb_widget_set_style(label, "Secondary.Label");
-    (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W,
-                                            .padx = {EDITOR_PAD, EDITOR_PAD},
-                                            .pady = {EDITOR_GAP, 0.0f}});
-    (void)tb_grid(canvas, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(label,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W,
+                               .padx = {EDITOR_PAD, EDITOR_PAD}, .pady = {EDITOR_GAP, 0.0f}));
+    (void)tb_grid(canvas, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return page;
 }

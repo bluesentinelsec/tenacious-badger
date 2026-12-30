@@ -59,7 +59,7 @@ void png_build_header(png_build *file, uint32_t width, uint32_t height, uint32_t
 void png_build_data(png_build *file, const uint8_t *rows, size_t length, size_t split)
 {
     const size_t capacity = tb_deflate_bound(length);
-    uint8_t *const compressed = tb_malloc(capacity);
+    uint8_t *const compressed = (uint8_t *)tb_malloc(capacity);
     size_t written = 0;
 
     TB_TEST_REQUIRE_UINT(

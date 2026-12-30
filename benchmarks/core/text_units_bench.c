@@ -43,7 +43,7 @@ static void fill_text(units_text *text, const char *sample)
 
 static void run_validate(void *context)
 {
-    const units_text *const text = context;
+    const units_text *const text = (const units_text *)context;
     uint64_t valid = 0;
 
     for (size_t round = 0; round < text->rounds; round++)
@@ -57,7 +57,7 @@ static void run_validate(void *context)
 
 static void run_count(void *context)
 {
-    const units_text *const text = context;
+    const units_text *const text = (const units_text *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < text->rounds; round++)
@@ -72,7 +72,7 @@ static void run_count(void *context)
 
 static void run_to_utf16_and_back(void *context)
 {
-    const units_text *const text = context;
+    const units_text *const text = (const units_text *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < text->rounds; round++)
@@ -112,10 +112,10 @@ void tb_bench_utf8(tb_bench *bench)
     {
         return;
     }
-    text.bytes = tb_malloc(UNITS_TEXT_SIZE);
-    text.back = tb_malloc(UNITS_TEXT_SIZE);
+    text.bytes = (char *)tb_malloc(UNITS_TEXT_SIZE);
+    text.back = (char *)tb_malloc(UNITS_TEXT_SIZE);
     text.wide_size = UNITS_TEXT_SIZE;
-    text.wide = tb_calloc(text.wide_size, sizeof(uint16_t));
+    text.wide = (uint16_t *)tb_calloc(text.wide_size, sizeof(uint16_t));
     text.rounds = tb_bench_size(bench, 64);
 
     fill_text(&text, "assets/levels/level_01/geometry.mesh ");
@@ -133,7 +133,7 @@ void tb_bench_utf8(tb_bench *bench)
 
 static tb_path_view view_of(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 typedef struct units_paths
@@ -143,7 +143,7 @@ typedef struct units_paths
 
 static void run_normalize(void *context)
 {
-    const units_paths *const paths = context;
+    const units_paths *const paths = (const units_paths *)context;
     const tb_path_view tangled = view_of("assets/./levels/../levels//level_01/geometry.mesh");
     uint64_t total = 0;
 
@@ -160,7 +160,7 @@ static void run_normalize(void *context)
 
 static void run_join(void *context)
 {
-    const units_paths *const paths = context;
+    const units_paths *const paths = (const units_paths *)context;
     const tb_path_view root = view_of("C:\\Users\\player\\AppData\\Local\\badger");
     const tb_path_view name = view_of("saves/slot_3/world.sav");
     uint64_t total = 0;
@@ -178,13 +178,13 @@ static void run_join(void *context)
 
 static void run_parse(void *context)
 {
-    const units_paths *const paths = context;
+    const units_paths *const paths = (const units_paths *)context;
     const tb_path_view path = view_of("/home/player/.local/share/badger/saves/world.sav.bak");
     uint64_t total = 0;
 
     for (size_t round = 0; round < paths->rounds; round++)
     {
-        tb_path_parts parts = {0};
+        tb_path_parts parts = TB_ZERO;
 
         (void)tb_path_parse(TB_PATH_POSIX, path, &parts);
         total += parts.name.length + parts.extension.length;

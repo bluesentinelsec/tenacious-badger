@@ -56,7 +56,7 @@ TB_TEST(gui_entry, typed_text_goes_in_at_the_caret_and_keys_edit_it)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget entry = placed_entry(&fixture, NULL);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     gui_record_all(entry, &log);
     /* A click gives it the focus. */
@@ -95,7 +95,7 @@ TB_TEST(gui_entry, typed_text_goes_in_at_the_caret_and_keys_edit_it)
     TB_TEST_EXPECT_UINT(text_of(entry).length, ==, 0);
 
     /* Enter and Escape are its ancestors'; Up and Down too. */
-    gui_log root_log = {0};
+    gui_log root_log = TB_ZERO;
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_KEY, gui_record, &root_log));
     gui_key(&fixture, TB_KEY_ENTER, 0);
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
@@ -108,7 +108,7 @@ TB_TEST(gui_entry, the_clipboard_copies_cuts_and_pastes)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget entry = placed_entry(&fixture, &(tb_entry_desc){.text = "one two"});
+    const tb_widget entry = placed_entry(&fixture, TB_TEMPORARY(tb_entry_desc, .text = "one two"));
 
     /* Tab's focus selects the whole text. */
     gui_key(&fixture, TB_KEY_TAB, 0);
@@ -139,7 +139,8 @@ TB_TEST(gui_entry, the_mouse_places_the_caret_drags_a_selection_and_selects_word
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget entry = placed_entry(&fixture, &(tb_entry_desc){.text = "alpha beta"});
+    const tb_widget entry =
+        placed_entry(&fixture, TB_TEMPORARY(tb_entry_desc, .text = "alpha beta"));
     const tb_canvas_rect rect = tb_widget_rect(entry);
     const float left = rect.x + 1.0f;
     const float middle = rect.y + rect.height * 0.5f;
@@ -159,8 +160,8 @@ TB_TEST(gui_entry, the_mouse_places_the_caret_drags_a_selection_and_selects_word
     /* A double click selects the word under it; long after the last press,
      * so that the first of its two is no double click itself. */
     tb_gui_update(fixture.gui, 1.0);
-    gui_click(&fixture, (tb_vec2){left + 2.0f, middle});
-    gui_click(&fixture, (tb_vec2){left + 2.0f, middle});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){left + 2.0f, middle});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){left + 2.0f, middle});
     expect_selection(entry, 5, 0);
     gui_fixture_close(&fixture);
 }
@@ -170,11 +171,12 @@ TB_TEST(gui_entry, a_variable_holds_its_text_and_every_entry_on_it_follows)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var name = tb_var_string(fixture.gui, "Badger");
-    const tb_widget entry = placed_entry(&fixture, &(tb_entry_desc){.variable = name});
-    const tb_widget twin = tb_entry(tb_gui_root(fixture.gui), &(tb_entry_desc){.variable = name});
-    tb_gui_value value = {0};
+    const tb_widget entry = placed_entry(&fixture, TB_TEMPORARY(tb_entry_desc, .variable = name));
+    const tb_widget twin =
+        tb_entry(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_entry_desc, .variable = name));
+    tb_gui_value value = TB_ZERO;
 
-    TB_TEST_REQUIRE(tb_grid(twin, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(twin, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
     TB_TEST_EXPECT(tb_text_equal(text_of(entry), TB_TEXT("Badger")));
     TB_TEST_REQUIRE(tb_widget_focus(entry));
@@ -201,7 +203,7 @@ TB_TEST(gui_entry, a_variable_holds_its_text_and_every_entry_on_it_follows)
 /* A validator that refuses digits, after Tk's `validatecommand`. */
 static void refuse_digits(const tb_gui_event *event, void *user)
 {
-    int *const calls = user;
+    int *const calls = (int *)user;
 
     (*calls)++;
     for (const char *at = event->text; *at != '\0'; at++)
@@ -218,9 +220,9 @@ TB_TEST(gui_entry, validation_limits_passwords_and_read_only_text)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     int calls = 0;
-    const tb_widget entry =
-        placed_entry(&fixture, &(tb_entry_desc){.validate = refuse_digits, .user = &calls});
-    gui_log log = {0};
+    const tb_widget entry = placed_entry(
+        &fixture, TB_TEMPORARY(tb_entry_desc, .validate = refuse_digits, .user = &calls));
+    gui_log log = TB_ZERO;
 
     gui_record_all(entry, &log);
     TB_TEST_REQUIRE(tb_widget_focus(entry));
@@ -252,7 +254,8 @@ TB_TEST(gui_entry, validation_limits_passwords_and_read_only_text)
     TB_TEST_EXPECT(tb_text_equal(text->text, TB_TEXT("******")));
     /* The mouse still finds characters behind the marks. */
     const tb_canvas_rect rect = tb_widget_rect(entry);
-    gui_click(&fixture, (tb_vec2){rect.x + rect.width - 2.0f, rect.y + rect.height * 0.5f});
+    gui_click(&fixture,
+              TB_LITERAL(tb_vec2){rect.x + rect.width - 2.0f, rect.y + rect.height * 0.5f});
     expect_selection(entry, 6, 6);
     gui_key(&fixture, TB_KEY_LEFT, TB_MODIFIER_SHIFT);
     expect_selection(entry, 5, 6);
@@ -277,7 +280,8 @@ TB_TEST(gui_entry, it_draws_a_placeholder_selection_and_a_blinking_caret)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_ui_theme *const theme = tb_gui_theme(fixture.gui);
-    const tb_widget entry = placed_entry(&fixture, &(tb_entry_desc){.placeholder = "Your name"});
+    const tb_widget entry =
+        placed_entry(&fixture, TB_TEMPORARY(tb_entry_desc, .placeholder = "Your name"));
     const tb_ui_command *text = NULL;
 
     TB_TEST_REQUIRE_UINT(drawn(&fixture, entry, TB_UI_COMMAND_TEXT, &text), ==, 1);
@@ -314,7 +318,7 @@ TB_TEST(gui_entry, a_long_line_scrolls_to_keep_the_caret_in_sight)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget entry = placed_entry(&fixture, &(tb_entry_desc){.width = 4});
+    const tb_widget entry = placed_entry(&fixture, TB_TEMPORARY(tb_entry_desc, .width = 4));
     const tb_canvas_rect rect = tb_widget_rect(entry);
     const tb_ui_command *text = NULL;
 
@@ -338,8 +342,9 @@ TB_TEST(gui_entry, a_text_box_breaks_lines_and_moves_through_them)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var notes = tb_var_string(fixture.gui, "");
-    const tb_widget box = tb_text_box(
-        tb_gui_root(fixture.gui), &(tb_text_box_desc){.variable = notes, .width = 20, .height = 3});
+    const tb_widget box =
+        tb_text_box(tb_gui_root(fixture.gui),
+                    TB_TEMPORARY(tb_text_box_desc, .variable = notes, .width = 20, .height = 3));
 
     TB_TEST_REQUIRE(tb_grid(box, NULL));
     gui_update(&fixture);
@@ -391,11 +396,12 @@ TB_TEST(gui_entry, a_text_box_scrolls_with_the_wheel_and_the_caret)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget box = tb_text_box(
-        tb_gui_root(fixture.gui),
-        &(tb_text_box_desc){.text = "1\n2\n3\n4\n5\n6\n7\n8\n9", .height = 2, .read_only = true});
+    const tb_widget box =
+        tb_text_box(tb_gui_root(fixture.gui),
+                    TB_TEMPORARY(tb_text_box_desc, .text = "1\n2\n3\n4\n5\n6\n7\n8\n9", .height = 2,
+                                 .read_only = true));
     const tb_ui_command *text = NULL;
-    gui_log root_log = {0};
+    gui_log root_log = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_grid(box, NULL));
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_WHEEL, gui_record, &root_log));
@@ -430,7 +436,7 @@ TB_TEST(gui_entry, a_text_box_scrolls_with_the_wheel_and_the_caret)
 
     /* Without wrapping, it does not break lines; its properties say so. */
     const tb_gui_value none = tb_gui_enum(TB_TEXT_WRAP_NONE);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_set(box, "wrap", &none));
     TB_TEST_REQUIRE(tb_widget_get(box, "wrap", &value));
     TB_TEST_EXPECT_INT(value.integer, ==, TB_TEXT_WRAP_NONE);

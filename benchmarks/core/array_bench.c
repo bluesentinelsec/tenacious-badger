@@ -38,7 +38,7 @@ typedef struct array_state
 
 static void run_push_integers(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
     tb_array *const array = TB_ARRAY_CREATE(NULL, int);
 
     for (size_t index = 0; index < state->elements; index++)
@@ -51,9 +51,9 @@ static void run_push_integers(void *context)
 
 static void run_push_particles(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
     tb_array *const array = TB_ARRAY_CREATE(NULL, array_particle);
-    array_particle particle = {0};
+    array_particle particle = TB_ZERO;
 
     for (size_t index = 0; index < state->elements; index++)
     {
@@ -66,7 +66,7 @@ static void run_push_particles(void *context)
 
 static void set_up_filled(void *context)
 {
-    array_state *const state = context;
+    array_state *const state = (array_state *)context;
 
     state->array = TB_ARRAY_CREATE(NULL, int);
     for (size_t index = 0; index < state->elements; index++)
@@ -77,7 +77,7 @@ static void set_up_filled(void *context)
 
 static void tear_down(void *context)
 {
-    array_state *const state = context;
+    array_state *const state = (array_state *)context;
 
     tb_array_destroy(state->array);
     state->array = NULL;
@@ -87,7 +87,7 @@ static void tear_down(void *context)
  * refilled every frame does: no growing is timed. */
 static void run_refill(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
 
     tb_array_clear(state->array);
     for (size_t index = 0; index < state->elements; index++)
@@ -99,7 +99,7 @@ static void run_refill(void *context)
 
 static void run_sum_by_index(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < ARRAY_READ_ROUNDS; round++)
@@ -114,7 +114,7 @@ static void run_sum_by_index(void *context)
 
 static void run_sum_by_pointer(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < ARRAY_READ_ROUNDS; round++)
@@ -141,7 +141,7 @@ static void fill_small(tb_array *array)
 
 static void run_small_on_the_heap(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
 
     for (size_t count = 0; count < state->small_arrays; count++)
     {
@@ -154,7 +154,7 @@ static void run_small_on_the_heap(void *context)
 
 static void run_small_in_an_arena(void *context)
 {
-    const array_state *const state = context;
+    const array_state *const state = (const array_state *)context;
     tb_arena *const arena = tb_arena_create(0);
     const tb_allocator allocator = tb_arena_allocator(arena);
 

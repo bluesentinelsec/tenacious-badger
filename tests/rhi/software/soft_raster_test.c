@@ -23,15 +23,15 @@ TB_TEST(soft_raster, triangles_that_share_edges_meet_with_no_gap_and_no_overlap)
     tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
     uint32_t noise = 12345;
 
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ONE};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_source = TB_RHI_BLEND_ONE,
+                                             .alpha_dest = TB_RHI_BLEND_ONE};
     const tb_rhi_pipeline pipeline = easel_pipeline(e, &desc);
     for (uint32_t round = 0; round < ROUNDS; round++)
     {
-        easel_vertex fan[SPOKES * 3] = {0};
+        easel_vertex fan[SPOKES * 3] = TB_ZERO;
         float middle[2] = {0};
         for (size_t part = 0; part < 2; part++)
         {
@@ -69,7 +69,7 @@ TB_TEST(soft_raster, a_rectangle_covers_the_pixels_whose_middles_it_holds)
     easel *const e = easel_open();
     const tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
     const tb_rhi_pipeline pipeline = easel_pipeline(e, &desc);
-    easel_vertex both[12] = {0};
+    easel_vertex both[12] = TB_ZERO;
 
     easel_rectangle(both, 10.5f, 20.5f, 90.5f, 70.5f, 0.5f, red);
     easel_rectangle(both + 6, 100.2f, 3.4f, 103.6f, 4.6f, 0.5f, green);
@@ -96,7 +96,7 @@ TB_TEST(soft_raster, what_is_out_of_view_is_cut_away)
     const tb_rhi_pipeline pipeline = easel_pipeline(e, &desc);
     const float wide = EASEL_WIDE;
     const float high = EASEL_HIGH;
-    easel_vertex all[18] = {0};
+    easel_vertex all[18] = TB_ZERO;
 
     /* One far past every edge, one before the near plane, one past the far one. */
     easel_rectangle(all, -4.0e6f, -3.0e6f, 5.0e6f, 2.0e6f, 0.5f, red);
@@ -159,7 +159,7 @@ TB_TEST(soft_raster, faces_are_told_by_their_winding)
                  {TB_RHI_CULL_BACK, false, true, true},   {TB_RHI_CULL_BACK, true, false, false},
                  {TB_RHI_CULL_FRONT, false, false, true}, {TB_RHI_CULL_FRONT, true, true, false}};
     easel *const e = easel_open();
-    easel_vertex corners[6] = {0};
+    easel_vertex corners[6] = TB_ZERO;
 
     easel_rectangle(corners, 0.0f, 0.0f, EASEL_WIDE, EASEL_HIGH, 0.25f, red);
     easel_set_vertices(e, corners, 6);
@@ -238,7 +238,7 @@ TB_TEST(soft_raster, primitives_are_put_together_as_their_topology_says)
                                      easel_corner(20.25f, 60.25f, 0.5f, 1, red),
                                      easel_corner(80.25f, 10.25f, 0.5f, 1, red),
                                      easel_corner(80.25f, 60.25f, 0.5f, 1, red)};
-    tb_rhi_pipeline pipelines[TB_TEST_COUNT_OF(topologies)] = {0};
+    tb_rhi_pipeline pipelines[TB_TEST_COUNT_OF(topologies)] = TB_ZERO;
     size_t drawn[TB_TEST_COUNT_OF(topologies)] = {0};
 
     easel_set_vertices(e, corners, 5);
@@ -295,9 +295,10 @@ TB_TEST(soft_raster, instances_are_drawn_in_order_within_the_scissor)
 
     easel_begin(e, -1.0f);
     tb_rhi_cmd_pipeline(e->list, pipeline);
-    tb_rhi_cmd_scissor(e->list, (tb_rhi_rect){.x = 7, .y = 9, .width = 80, .height = 70});
+    tb_rhi_cmd_scissor(e->list, TB_LITERAL(tb_rhi_rect){.x = 7, .y = 9, .width = 80, .height = 70});
     tb_rhi_cmd_draw(e->list, 3, 5, 0, 0);
-    tb_rhi_cmd_scissor(e->list, (tb_rhi_rect){.x = 100, .y = 90, .width = 51, .height = 11});
+    tb_rhi_cmd_scissor(e->list,
+                       TB_LITERAL(tb_rhi_rect){.x = 100, .y = 90, .width = 51, .height = 11});
     tb_rhi_cmd_draw(e->list, 3, 3, 0, 0);
     easel_finish(e);
     TB_TEST_EXPECT_UINT(easel_count(e, 2, 4.0f), ==, 80 * 70);
@@ -318,7 +319,7 @@ TB_TEST(soft_raster, many_triangles_are_drawn_in_their_order)
     easel *const e = easel_open();
     const tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
     const tb_rhi_pipeline pipeline = easel_pipeline(e, &desc);
-    easel_vertex *const corners = tb_calloc((size_t)SHEETS * 6u, sizeof(*corners));
+    easel_vertex *const corners = (easel_vertex *)tb_calloc((size_t)SHEETS * 6u, sizeof(*corners));
 
     for (size_t sheet = 0; sheet < SHEETS; sheet++)
     {
@@ -363,7 +364,7 @@ TB_TEST(soft_raster, what_blends_and_what_discards_find_what_was_drawn_before)
         {80, 10, {0.0f, 1.0f, 1.0f}}, {80, 80, {0.0f, 1.0f, 0.0f}}, {145, 10, {0.0f, 0.0f, 4.0f}},
     };
     easel *const e = easel_open();
-    easel_vertex corners[CORNERS] = {0};
+    easel_vertex corners[CORNERS] = TB_ZERO;
     tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
     const tb_rhi_pipeline smooth = easel_pipeline(e, &desc);
 
@@ -372,11 +373,11 @@ TB_TEST(soft_raster, what_blends_and_what_discards_find_what_was_drawn_before)
     desc.pixel = e->shaders[PS_DISCARD];
     const tb_rhi_pipeline discards = easel_pipeline(e, &desc);
     desc.pixel = e->shaders[PS_COLOR];
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ONE};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_source = TB_RHI_BLEND_ONE,
+                                             .alpha_dest = TB_RHI_BLEND_ONE};
     const tb_rhi_pipeline adds = easel_pipeline(e, &desc);
     easel_rectangle(&corners[LEFT], 0, 0, 100, EASEL_HIGH, 0.5f, one_red);
     easel_rectangle(&corners[RIGHT], 50, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, one_green);

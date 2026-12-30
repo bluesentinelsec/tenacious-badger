@@ -36,7 +36,7 @@ bool memory_storage_put(memory_storage *storage, const char *name, const void *b
         file->bytes = NULL;
     }
     tb_free(file->bytes);
-    file->bytes = length > 0 ? tb_malloc(length) : NULL;
+    file->bytes = (unsigned char *)(length > 0 ? tb_malloc(length) : NULL);
     file->length = length;
     if (length > 0)
     {
@@ -51,13 +51,13 @@ void memory_storage_free(memory_storage *storage)
     {
         tb_free(storage->files[index].bytes);
     }
-    *storage = (memory_storage){0};
+    *storage = TB_LITERAL(memory_storage) TB_ZERO;
 }
 
 static tb_fs_result memory_load(void *context, const char *name, size_t maximum, void **bytes,
                                 size_t *length)
 {
-    memory_storage *const storage = context;
+    memory_storage *const storage = (memory_storage *)context;
     const memory_file *const file = memory_storage_find(storage, name);
 
     if (file == NULL)
@@ -80,7 +80,7 @@ static tb_fs_result memory_load(void *context, const char *name, size_t maximum,
 
 static tb_fs_result memory_store(void *context, const char *name, const void *bytes, size_t length)
 {
-    memory_storage *const storage = context;
+    memory_storage *const storage = (memory_storage *)context;
 
     if (storage->refuse != TB_FS_OK &&
         (storage->refuse_suffix == NULL || tb_str_ends_with(name, storage->refuse_suffix)))
@@ -97,7 +97,7 @@ static tb_fs_result memory_store(void *context, const char *name, const void *by
 
 static tb_fs_result memory_erase(void *context, const char *name)
 {
-    memory_storage *const storage = context;
+    memory_storage *const storage = (memory_storage *)context;
     memory_file *const file = memory_storage_find(storage, name);
 
     if (file == NULL)
@@ -113,7 +113,7 @@ static tb_fs_result memory_erase(void *context, const char *name)
 static tb_fs_result memory_list(void *context, tb_save_storage_visit_function *visit,
                                 void *visit_context)
 {
-    memory_storage *const storage = context;
+    memory_storage *const storage = (memory_storage *)context;
 
     for (size_t index = 0; index < storage->count; index++)
     {
@@ -124,9 +124,9 @@ static tb_fs_result memory_list(void *context, tb_save_storage_visit_function *v
 
 tb_save_storage memory_storage_table(memory_storage *storage)
 {
-    return (tb_save_storage){.load = memory_load,
-                             .store = memory_store,
-                             .erase = memory_erase,
-                             .list = memory_list,
-                             .context = storage};
+    return TB_LITERAL(tb_save_storage){.load = memory_load,
+                                       .store = memory_store,
+                                       .erase = memory_erase,
+                                       .list = memory_list,
+                                       .context = storage};
 }

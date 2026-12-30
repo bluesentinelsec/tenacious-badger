@@ -25,7 +25,7 @@ typedef struct time_state
 
 static void run_clock(void *context)
 {
-    const time_state *const state = context;
+    const time_state *const state = (const time_state *)context;
     uint64_t sum = 0;
 
     for (size_t index = 0; index < state->count; index++)
@@ -37,7 +37,7 @@ static void run_clock(void *context)
 
 static void run_sleeps(void *context)
 {
-    const time_state *const state = context;
+    const time_state *const state = (const time_state *)context;
 
     for (size_t index = 0; index < state->count; index++)
     {
@@ -47,7 +47,7 @@ static void run_sleeps(void *context)
 
 static void run_waits(void *context)
 {
-    const time_state *const state = context;
+    const time_state *const state = (const time_state *)context;
     uint64_t deadline = tb_platform_clock_nanoseconds();
 
     /* As a frame loop does: each moment is a length after the one before. */

@@ -24,7 +24,7 @@ typedef struct tree_case
 
 static void count_change(const tb_gui_event *event, void *user)
 {
-    tree_case *const made = user;
+    tree_case *const made = (tree_case *)user;
 
     (void)event;
     made->changes++;
@@ -32,7 +32,7 @@ static void count_change(const tb_gui_event *event, void *user)
 
 static void count_open(const tb_gui_event *event, void *user)
 {
-    tree_case *const made = user;
+    tree_case *const made = (tree_case *)user;
 
     TB_TEST_EXPECT_UINT(event->kind, ==, TB_GUI_EVENT_COMMAND);
     made->opens++;
@@ -42,9 +42,10 @@ static tb_tree_item insert(tree_case *made, tb_tree_item parent, const char *tex
                            bool open)
 {
     const char *const values[] = {type};
-    const tb_tree_item item = tb_treeview_insert(
-        made->tree, parent, SIZE_MAX,
-        &(tb_tree_item_desc){.text = text, .values = values, .value_count = 1, .open = open});
+    const tb_tree_item item =
+        tb_treeview_insert(made->tree, parent, SIZE_MAX,
+                           TB_TEMPORARY(tb_tree_item_desc, .text = text, .values = values,
+                                        .value_count = 1, .open = open));
     TB_TEST_REQUIRE_UINT(item, !=, TB_TREE_ROOT);
     return item;
 }
@@ -53,17 +54,14 @@ static tb_tree_item insert(tree_case *made, tb_tree_item parent, const char *tex
 static void open_tree(tree_case *made, tb_listbox_selectmode mode, int32_t height)
 {
     gui_fixture_open(&made->fixture, 1.0f);
-    made->tree =
-        tb_treeview(tb_gui_root(made->fixture.gui), &(tb_treeview_desc){.selectmode = mode,
-                                                                        .height = height,
-                                                                        .heading = "Name",
-                                                                        .command = count_change,
-                                                                        .open_command = count_open,
-                                                                        .user = made});
+    made->tree = tb_treeview(tb_gui_root(made->fixture.gui),
+                             TB_TEMPORARY(tb_treeview_desc, .selectmode = mode, .height = height,
+                                          .heading = "Name", .command = count_change,
+                                          .open_command = count_open, .user = made));
     TB_TEST_REQUIRE(tb_grid(made->tree, NULL));
     TB_TEST_REQUIRE_UINT(
-        tb_treeview_add_column(made->tree,
-                               &(tb_treeview_column_desc){.heading = "Type", .width = 80.0f}),
+        tb_treeview_add_column(
+            made->tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Type", .width = 80.0f)),
         ==, 0);
     made->world = insert(made, TB_TREE_ROOT, "World", "Level", true);
     made->lights = insert(made, made->world, "Lights", "Group", true);
@@ -81,16 +79,16 @@ static void open_tree(tree_case *made, tb_listbox_selectmode mode, int32_t heigh
 static tb_vec2 row_at(const tree_case *made, size_t row)
 {
     const tb_canvas_rect rect = tb_widget_rect(made->tree);
-    tb_gui_value offset = {0};
+    tb_gui_value offset = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(made->tree, "offset", &offset));
-    return (tb_vec2){rect.x + 150.0f,
-                     rect.y + 1.0f + made->row * ((float)row + 1.5f) - offset.number};
+    return TB_LITERAL(tb_vec2){rect.x + 150.0f,
+                               rect.y + 1.0f + made->row * ((float)row + 1.5f) - offset.number};
 }
 
 TB_TEST(gui_treeview, items_are_data_inserted_walked_changed_and_deleted)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_BROWSE, 0);
 
     TB_TEST_EXPECT(tb_treeview_exists(made.tree, made.sun));
@@ -106,8 +104,8 @@ TB_TEST(gui_treeview, items_are_data_inserted_walked_changed_and_deleted)
     TB_TEST_EXPECT_UINT(tb_treeview_value(made.tree, made.crate, 3).length, ==, 0);
 
     /* Inserted before a child, and set. */
-    const tb_tree_item first =
-        tb_treeview_insert(made.tree, made.lights, 0, &(tb_tree_item_desc){.text = "Fill"});
+    const tb_tree_item first = tb_treeview_insert(made.tree, made.lights, 0,
+                                                  TB_TEMPORARY(tb_tree_item_desc, .text = "Fill"));
     TB_TEST_EXPECT_UINT(tb_treeview_first_child(made.tree, made.lights), ==, first);
     TB_TEST_EXPECT_UINT(tb_treeview_next_sibling(made.tree, first), ==, made.sun);
     TB_TEST_EXPECT(tb_treeview_set_text(made.tree, first, "Fill light"));
@@ -115,8 +113,8 @@ TB_TEST(gui_treeview, items_are_data_inserted_walked_changed_and_deleted)
     TB_TEST_EXPECT(tb_text_equal(tb_treeview_value(made.tree, first, 2), TB_TEXT("Spot")));
     TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(made.tree, first), TB_TEXT("Fill light")));
     /* Inserted between two children. */
-    const tb_tree_item middle =
-        tb_treeview_insert(made.tree, made.lights, 2, &(tb_tree_item_desc){.text = "Rim"});
+    const tb_tree_item middle = tb_treeview_insert(made.tree, made.lights, 2,
+                                                   TB_TEMPORARY(tb_tree_item_desc, .text = "Rim"));
     TB_TEST_EXPECT_UINT(tb_treeview_next_sibling(made.tree, made.sun), ==, middle);
     TB_TEST_EXPECT_UINT(tb_treeview_next_sibling(made.tree, middle), ==, made.lamp);
 
@@ -154,7 +152,7 @@ TB_TEST(gui_treeview, items_are_data_inserted_walked_changed_and_deleted)
 
 TB_TEST(gui_treeview, rows_are_the_items_open_and_marks_and_double_clicks_open_them)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_BROWSE, 0);
 
     /* Meshes is closed: five rows, its crate not among them. */
@@ -191,7 +189,7 @@ TB_TEST(gui_treeview, rows_are_the_items_open_and_marks_and_double_clicks_open_t
 
 TB_TEST(gui_treeview, the_keyboard_moves_opens_closes_and_chooses)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_BROWSE, 0);
     tb_tree_item chosen[4] = {0};
 
@@ -236,7 +234,7 @@ TB_TEST(gui_treeview, the_keyboard_moves_opens_closes_and_chooses)
 
 TB_TEST(gui_treeview, an_extended_tree_chooses_ranges_and_toggles)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_EXTENDED, 0);
     tb_tree_item chosen[8] = {0};
 
@@ -265,7 +263,7 @@ TB_TEST(gui_treeview, an_extended_tree_chooses_ranges_and_toggles)
 
 TB_TEST(gui_treeview, a_heading_s_edge_is_dragged_to_resize_its_column)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_BROWSE, 0);
     const tb_canvas_rect rect = tb_widget_rect(made.tree);
     const float heading = rect.y + 1.0f + made.row * 0.5f;
@@ -302,7 +300,7 @@ TB_TEST(gui_treeview, a_heading_s_edge_is_dragged_to_resize_its_column)
     TB_TEST_REQUIRE(tb_widget_set(made.tree, "no_headings", &hide));
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(tb_treeview_identify_row(made.tree, rect.y + 2.0f), ==, made.world);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(made.tree, "heading", &value));
     TB_TEST_EXPECT(tb_text_equal(value.text, TB_TEXT("Name")));
     gui_fixture_close(&made.fixture);
@@ -310,9 +308,9 @@ TB_TEST(gui_treeview, a_heading_s_edge_is_dragged_to_resize_its_column)
 
 TB_TEST(gui_treeview, a_short_tree_scrolls_and_see_opens_and_shows_an_item)
 {
-    tree_case made = {0};
+    tree_case made = TB_ZERO;
     open_tree(&made, TB_LISTBOX_BROWSE, 2);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT(tb_treeview_see(made.tree, made.crate));
     TB_TEST_EXPECT(tb_treeview_is_open(made.tree, made.meshes));
@@ -332,11 +330,11 @@ TB_TEST(gui_treeview, a_short_tree_scrolls_and_see_opens_and_shows_an_item)
     gui_wheel(&made.fixture, 1.0f);
     const tb_canvas_rect rect = tb_widget_rect(made.tree);
     const float bar_x = rect.x + rect.width - 6.0f;
-    gui_click(&made.fixture, (tb_vec2){bar_x, rect.y + rect.height - 3.0f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){bar_x, rect.y + rect.height - 3.0f});
     TB_TEST_REQUIRE(tb_widget_get(made.tree, "offset", &value));
     TB_TEST_EXPECT_FLOAT(value.number, >, 0.0f);
     /* Paged again, to the end: its thumb is then at the bottom, and dragged up. */
-    gui_click(&made.fixture, (tb_vec2){bar_x, rect.y + rect.height - 3.0f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){bar_x, rect.y + rect.height - 3.0f});
     gui_move(&made.fixture, bar_x, rect.y + rect.height - 3.0f);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, bar_x, rect.y - 100.0f);

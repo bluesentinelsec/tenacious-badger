@@ -41,11 +41,11 @@ TB_TEST(shader_msl, triangle_uses_vertex_id_and_draw_constants)
     tb_arena *const arena = tb_arena_create(0);
     for (size_t index = 0; index < 2; index++)
     {
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         TB_TEST_REQUIRE_UINT(
             compile_stage(&source, entries[index], stages[index], arena, &compiled), ==,
             TB_SHADER_OK);
-        char *const text = tb_arena_calloc(arena, compiled.code_size + 1, 1, 1);
+        char *const text = (char *)tb_arena_calloc(arena, compiled.code_size + 1, 1, 1);
         memcpy(text, compiled.code, compiled.code_size);
         TB_TEST_EXPECT_UINT(tb_str_find(text, 0, compiled.code_size, attributes[index]), !=,
                             TB_TEXT_NOT_FOUND);
@@ -58,7 +58,7 @@ TB_TEST(shader_msl, unsupported_stage_reports_the_source_location)
     const char text[] = "float4 Pixel() : SV_Target { return 1; }";
     const tb_shader_file file = {"/Engine/Private/Compute.hlsl", text, sizeof(text) - 1};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     TB_TEST_REQUIRE_UINT(compile_stage(&file, "Pixel", TB_SHADER_STAGE_GEOMETRY, arena, &compiled),
                          ==, TB_SHADER_FAILED);
     TB_TEST_REQUIRE_UINT(compiled.diagnostic_count, >, 0);
@@ -71,8 +71,8 @@ TB_TEST(shader_msl, unsupported_stage_reports_the_source_location)
 /* Where some text is in the code, which ends without a NUL. */
 static size_t find_code(const tb_shader_compiled *compiled, const char *pattern)
 {
-    return tb_text_find(tb_text_make(compiled->code, compiled->code_size), 0, TB_TEXT_END,
-                        tb_text_from_cstr(pattern));
+    return tb_text_find(tb_text_make((const char *)compiled->code, compiled->code_size), 0,
+                        TB_TEXT_END, tb_text_from_cstr(pattern));
 }
 
 /* A two-sided material asks which face a pixel is of: each language has its
@@ -97,7 +97,7 @@ TB_TEST(shader_msl, a_pixel_shader_learns_which_face_it_is_of)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = "MainPS",
@@ -133,7 +133,7 @@ TB_TEST(shader_msl, a_vertex_shader_learns_its_instance_beside_its_vertex)
         .stage = TB_SHADER_STAGE_VERTEX,
         .target = TB_SHADER_TARGET_MSL};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
@@ -169,7 +169,7 @@ TB_TEST(shader_msl, a_biased_sample_is_not_one_of_a_level)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = "MainPS",
@@ -217,7 +217,7 @@ TB_TEST(shader_msl, a_sample_takes_steps_in_place_of_the_pixels_own)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = cases[index].entry,
@@ -262,7 +262,7 @@ TB_TEST(shader_msl, an_index_of_a_matrix_is_its_row)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = cases[index].entry,
@@ -300,7 +300,7 @@ TB_TEST(shader_msl, a_pixel_shader_may_only_discard)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = "MainPS",
@@ -336,7 +336,7 @@ TB_TEST(shader_msl, the_lowest_bit_of_none_is_all_of_them)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = "MainPS",
@@ -394,7 +394,7 @@ TB_TEST(shader_msl, words_and_functions_have_their_native_forms)
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_compile_request request = {
             .source = {.path = file.path, .files = &file, .file_count = 1},
             .entry_point = cases[index].entry,
@@ -444,7 +444,7 @@ TB_TEST(shader_msl, a_ray_query_is_metals_own)
     const tb_shader_file file = {"/Engine/Private/Rays.hlsl", text, sizeof(text) - 1};
     const tb_shader_define flags = {.name = "FLAGS", .value = "1"};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_shader_compile_request request = {
         .source = {.path = file.path, .files = &file, .file_count = 1},
         .entry_point = "MainPS",

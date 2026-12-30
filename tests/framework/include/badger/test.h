@@ -38,7 +38,8 @@
 #if !defined(__cplusplus)
 #define TB_TEST_PRIVATE_NORETURN _Noreturn
 #define TB_TEST_PRIVATE_EXTERN extern
-#define TB_TEST_PRIVATE_SITE_OF(...) (&(const tb_test_site){__VA_ARGS__})
+#define TB_TEST_PRIVATE_ZERO {0}
+#define TB_TEST_PRIVATE_SITE_OF(...) (&(tb_test_site){__VA_ARGS__})
 #else
 #if defined(_MSC_VER)
 #define TB_TEST_PRIVATE_NORETURN __declspec(noreturn)
@@ -46,6 +47,9 @@
 #define TB_TEST_PRIVATE_NORETURN __attribute__((noreturn))
 #endif
 #define TB_TEST_PRIVATE_EXTERN extern "C"
+/* clang-format off */
+#define TB_TEST_PRIVATE_ZERO {}
+/* clang-format on */
 #define TB_TEST_PRIVATE_SITE_OF(...) (&static_cast<const tb_test_site &>(tb_test_site{__VA_ARGS__}))
 extern "C"
 {

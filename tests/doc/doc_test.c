@@ -541,7 +541,7 @@ TB_TEST(doc_extract, forms_without_parentheses_and_other_receivers_are_read_or_p
 TB_TEST(doc_extract, a_source_with_more_lines_than_the_parser_counts_is_too_large)
 {
     static const size_t lines = 70000;
-    char *source = tb_malloc(lines + 1);
+    char *source = (char *)tb_malloc(lines + 1);
     for (size_t position = 0; position < lines; position++)
     {
         source[position] = '\n';
@@ -1039,8 +1039,8 @@ static char *project_path(const project_tree *tree, const char *name)
 {
     tb_path_result result = TB_PATH_OK;
     char *path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                  (tb_path_view){tree->root, tb_str_length(tree->root)},
-                                  (tb_path_view){name, tb_str_length(name)}, &result);
+                                  TB_LITERAL(tb_path_view){tree->root, tb_str_length(tree->root)},
+                                  TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &result);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     return path;
 }
@@ -1055,17 +1055,17 @@ static void project_keep(project_tree *tree, char *path)
 static void project_directory(project_tree *tree, const char *name)
 {
     char *path = project_path(tree, name);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directory((tb_path_view){path, tb_str_length(path)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directory(TB_LITERAL(tb_path_view){path, tb_str_length(path)}),
+                         ==, TB_FS_OK);
     project_keep(tree, path);
 }
 
 static void project_file(project_tree *tree, const char *name, const char *text)
 {
     char *path = project_path(tree, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
     project_keep(tree, path);
 }
 
@@ -1074,18 +1074,21 @@ static void project_close(project_tree *tree)
     for (size_t position = tree->count; position > 0; position--)
     {
         char *path = tree->made[position - 1];
-        TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+        TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                            TB_FS_OK);
         tb_str_free(NULL, path);
     }
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){tree->root, tb_str_length(tree->root)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_remove(TB_LITERAL(tb_path_view){tree->root, tb_str_length(tree->root)}), ==,
+        TB_FS_OK);
 }
 
 TB_TEST(doc_project, a_project_is_read_from_its_manifest_and_sources_but_not_its_tests)
 {
-    project_tree tree = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
-                         TB_FS_OK);
+    project_tree tree = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
+        TB_FS_OK);
     project_file(&tree, "project.json",
                  "{\"format\":\"badger-project\",\"version\":2,\"type\":\"tool\","
                  "\"name\":\"Weather Report\",\"binary\":\"Weather-Report\","
@@ -1139,9 +1142,10 @@ TB_TEST(doc_project, a_directory_that_is_not_there_is_not_found)
 
 TB_TEST(doc_project, a_manifest_that_is_not_an_object_is_refused)
 {
-    project_tree tree = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
-                         TB_FS_OK);
+    project_tree tree = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
+        TB_FS_OK);
     project_file(&tree, "project.json", "[1, 2]");
     tb_doc_index *index = tb_doc_index_create();
     TB_TEST_EXPECT_UINT(tb_doc_index_load_project(index, tree.root), ==, TB_DOC_BAD_MANIFEST);

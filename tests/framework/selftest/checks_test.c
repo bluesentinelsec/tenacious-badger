@@ -224,7 +224,7 @@ typedef struct trap_request
 
 static void raise_requested_trap(void *context)
 {
-    trap_request *const request = context;
+    trap_request *const request = (trap_request *)context;
 
     request->calls++;
     tb_test_trap(__FILE__, __LINE__, request->message);

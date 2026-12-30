@@ -75,7 +75,7 @@ static void take_turn(void)
     while (tb_platform_clock_nanoseconds() < deadline)
     {
         const tb_fs_result made =
-            tb_fs_make_directory((tb_path_view){lock_path, tb_str_length(lock_path)});
+            tb_fs_make_directory(TB_LITERAL(tb_path_view){lock_path, tb_str_length(lock_path)});
         if (made == TB_FS_OK)
         {
             lock_held = true;
@@ -94,7 +94,7 @@ static void give_turn(void)
 {
     if (lock_held)
     {
-        (void)tb_fs_remove((tb_path_view){lock_path, tb_str_length(lock_path)});
+        (void)tb_fs_remove(TB_LITERAL(tb_path_view){lock_path, tb_str_length(lock_path)});
         lock_held = false;
     }
 }
@@ -156,7 +156,7 @@ static void restore_text(tb_window_system *system, tb_clipboard_id id, saved_tex
 
     (void)write_items(system, id, &item, saved->had_text ? 1u : 0u);
     tb_free(saved->text);
-    *saved = (saved_text){0};
+    *saved = TB_LITERAL(saved_text){0};
 }
 
 /* Run a case's body on each windowing that opens; skip the case when none
@@ -255,7 +255,7 @@ static void what_is_written_is_what_is_read_on(tb_window_system *system)
         read_format(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
     TB_TEST_EXPECT_UINT(length, ==, sizeof(text) - 1);
-    TB_TEST_EXPECT_STRING(bytes, ==, text);
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, text);
     tb_free(bytes);
     TB_TEST_EXPECT_UINT(read_format(system, TB_CLIPBOARD_SYSTEM, PRIVATE_FORMAT, &bytes, &length),
                         ==, TB_CLIPBOARD_NO_FORMAT);
@@ -282,7 +282,7 @@ static void what_is_written_is_what_is_read_on(tb_window_system *system)
     TB_TEST_REQUIRE_UINT(
         read_format(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
-    TB_TEST_EXPECT_STRING(bytes, ==, "both");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "both");
     tb_free(bytes);
     TB_TEST_EXPECT_UINT(tb_clipboard_query(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_PNG), ==,
                         TB_CLIPBOARD_NO_FORMAT);
@@ -295,7 +295,7 @@ static void what_is_written_is_what_is_read_on(tb_window_system *system)
         read_format(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
     TB_TEST_EXPECT_UINT(length, ==, 0);
-    TB_TEST_EXPECT_STRING(bytes, ==, "");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "");
     tb_free(bytes);
 
     /* Writing nothing empties it. */
@@ -342,12 +342,12 @@ static void the_primary_selection_is_apart_on(tb_window_system *system)
     TB_TEST_REQUIRE_UINT(
         read_format(system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
-    TB_TEST_EXPECT_STRING(bytes, ==, "copied");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "copied");
     tb_free(bytes);
     TB_TEST_REQUIRE_UINT(
         read_format(system, TB_CLIPBOARD_PRIMARY, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
-    TB_TEST_EXPECT_STRING(bytes, ==, "selected");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "selected");
     tb_free(bytes);
     restore_text(system, TB_CLIPBOARD_PRIMARY, &primary);
     restore_text(system, TB_CLIPBOARD_SYSTEM, &clipboard);
@@ -385,7 +385,7 @@ typedef struct holder
 
 static void hold_the_clipboard(void *argument)
 {
-    holder *const held = argument;
+    holder *const held = (holder *)argument;
     const tb_window_system_options options = {.backend = TB_WINDOW_BACKEND_X11};
     tb_window_system *system = NULL;
 
@@ -398,7 +398,7 @@ static void hold_the_clipboard(void *argument)
     tb_platform_atomic_u32_store(&held->step, HOLDER_HOLDS);
     while (tb_platform_atomic_u32_load(&held->step) != HOLDER_STOP)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         while (tb_window_system_poll(system, &event))
         {
         }
@@ -422,7 +422,7 @@ static bool wait_for_step(tb_window_system *system, holder *held, holder_step st
     while (tb_platform_clock_nanoseconds() < deadline)
     {
         const uint32_t now = tb_platform_atomic_u32_load(&held->step);
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         if (now == (uint32_t)step || now == HOLDER_FAILED)
         {
             return now == (uint32_t)step;
@@ -446,8 +446,8 @@ static void fill_large(unsigned char *bytes, size_t size, unsigned seed)
 static void content_passes_between_programs_on(tb_window_system *system)
 {
     static const char text[] = "from another program: na\xC3\xAFve \xE2\x82\xAC";
-    unsigned char *const theirs = tb_malloc(LARGE_SIZE);
-    unsigned char *const ours = tb_malloc(LARGE_SIZE);
+    unsigned char *const theirs = (unsigned char *)tb_malloc(LARGE_SIZE);
+    unsigned char *const ours = (unsigned char *)tb_malloc(LARGE_SIZE);
     const tb_clipboard_item held_items[] = {{TB_CLIPBOARD_TEXT, text, sizeof(text) - 1},
                                             {PRIVATE_FORMAT, theirs, LARGE_SIZE}};
     const tb_clipboard_item our_items[] = {{PRIVATE_FORMAT, ours, LARGE_SIZE}};
@@ -485,7 +485,7 @@ static void content_passes_between_programs_on(tb_window_system *system)
     /* The other program's copy is noticed, once the events say so. */
     for (int attempt = 0; attempt < 200 && !changed; attempt++)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         while (tb_window_system_poll(system, &event))
         {
         }
@@ -504,7 +504,7 @@ static void content_passes_between_programs_on(tb_window_system *system)
         TB_CLIPBOARD_OK);
     if (bytes != NULL)
     {
-        TB_TEST_EXPECT_STRING(bytes, ==, text);
+        TB_TEST_EXPECT_STRING((const char *)bytes, ==, text);
         tb_free(bytes);
     }
     TB_TEST_EXPECT_UINT(

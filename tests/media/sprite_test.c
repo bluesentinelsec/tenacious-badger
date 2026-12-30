@@ -16,19 +16,19 @@ static tb_sprite_result load(tb_sprite_sheet *sheet, const char *text, tb_sprite
 
 TB_TEST(media_sprite, grids_respect_spacing_and_roll_back_name_conflicts)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_sprite_sheet *const sheet = tb_sprite_sheet_create(&allocator);
     tb_sprite_grid grid = {.name = "cell",
-                           .image_width = 9,
-                           .image_height = 6,
+                           .cell_width = 2,
+                           .cell_height = 2,
                            .margin_x = 1,
                            .margin_y = 1,
                            .spacing_x = 1,
                            .spacing_y = 1,
-                           .cell_width = 2,
-                           .cell_height = 2,
-                           .count = 5};
+                           .count = 5,
+                           .image_width = 9,
+                           .image_height = 6};
     size_t first = SIZE_MAX, count = 0;
     TB_TEST_REQUIRE_UINT(tb_sprite_sheet_add_grid(sheet, &grid, &first, &count), ==, TB_SPRITE_OK);
     TB_TEST_EXPECT_UINT(first, ==, 0);
@@ -65,7 +65,7 @@ TB_TEST(media_sprite, exports_native_frames_and_steps_deterministically)
         "{\"frame\":\"walk_1\",\"duration\":20},{\"frame\":\"walk_2\",\"duration\":30}]}]}";
     tb_sprite_sheet *const sheet = tb_sprite_sheet_create(NULL);
     tb_sprite_sheet *const copy = tb_sprite_sheet_create(NULL);
-    tb_sprite_error error = {0};
+    tb_sprite_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(load(sheet, text, &error), ==, TB_SPRITE_OK);
     const tb_sprite_animation *const anim = tb_sprite_sheet_animation(sheet, 0);
     TB_TEST_EXPECT_UINT(tb_sprite_animation_step_at(anim, 0), ==, 0);
@@ -130,7 +130,7 @@ TB_TEST(media_sprite, malformed_input_rolls_back_and_reports_its_location)
         "{\"name\":\"second\",\"frame\":{}}]}";
     tb_sprite_sheet *const sheet = tb_sprite_sheet_create(NULL);
     tb_sprite_sheet_set_image(sheet, "original");
-    tb_sprite_error error = {0};
+    tb_sprite_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(load(sheet, bad, &error), ==, TB_SPRITE_FILE_INVALID);
     TB_TEST_EXPECT_STRING(error.path, ==, "$.frames[1].frame");
     TB_TEST_EXPECT_UINT(error.line, ==, 3);
@@ -165,7 +165,7 @@ TB_TEST(media_sprite, grid_name_expansion_is_bounded_before_frames_are_added)
                         "\"cellWidth\":1,\"cellHeight\":1,\"imageWidth\":256,\"imageHeight\":256}}",
                         prefix);
     tb_sprite_sheet *const sheet = tb_sprite_sheet_create(NULL);
-    tb_sprite_error error = {0};
+    tb_sprite_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(load(sheet, json, &error), ==, TB_SPRITE_TOO_LARGE);
     TB_TEST_EXPECT_UINT(tb_sprite_sheet_frame_count(sheet), ==, 0);
     TB_TEST_EXPECT_STRING(error.path, ==, "$.grid");
@@ -180,9 +180,9 @@ TB_TEST(media_sprite, a_mounted_sheet_file_loads_and_names_its_errors)
         "{\"format\":\"badger-sprites\",\"version\":1,\"grid\":{\"name\":\"hero\","
         "\"imageWidth\":8,\"imageHeight\":4,\"cellWidth\":4,\"cellHeight\":4}}";
     tb_path_result path_result = TB_PATH_OK;
-    tb_sprite_error error = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, scratch, sizeof(scratch)), ==,
-                         TB_FS_OK);
+    tb_sprite_error error = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, scratch, sizeof(scratch)), ==, TB_FS_OK);
     const tb_path_view root = {scratch, tb_str_length(scratch)};
     char *const filename =
         tb_path_rooted_join_new(NULL, tb_fs_native_style(), root, name, &path_result);
@@ -210,7 +210,7 @@ TB_TEST(media_sprite, a_mounted_sheet_file_loads_and_names_its_errors)
 TB_TEST(media_sprite, unknown_formats_and_invalid_frame_tags_leave_the_sheet_empty)
 {
     tb_sprite_sheet *const sheet = tb_sprite_sheet_create(NULL);
-    tb_sprite_error error = {0};
+    tb_sprite_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(load(sheet, "{\"format\":\"badger-sprites\",\"version\":2}", &error), ==,
                         TB_SPRITE_UNSUPPORTED);
     TB_TEST_EXPECT_UINT(

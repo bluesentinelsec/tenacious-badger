@@ -32,7 +32,7 @@
 
 uint64_t tb_bench_native_peak_memory(void)
 {
-    struct rusage usage = {0};
+    struct rusage usage = TB_ZERO;
 
     if (getrusage(RUSAGE_SELF, &usage) != 0)
     {
@@ -49,7 +49,7 @@ static uint64_t native_timeval(struct timeval time)
 
 uint64_t tb_bench_native_processor_nanoseconds(void)
 {
-    struct rusage usage = {0};
+    struct rusage usage = TB_ZERO;
 
     if (getrusage(RUSAGE_SELF, &usage) != 0)
     {
@@ -196,7 +196,7 @@ static uint64_t native_commit_memory(size_t count, size_t size)
  * with an engine of each C library's own. */
 static void *native_compile_regex(const char *pattern)
 {
-    regex_t *const regex = tb_malloc(sizeof(regex_t));
+    regex_t *const regex = (regex_t *)tb_malloc(sizeof(regex_t));
 
     if (regcomp(regex, pattern, REG_EXTENDED) != 0)
     {
@@ -216,7 +216,7 @@ static uint64_t native_count_matches(void *regex, const char *text, size_t lengt
         regmatch_t match = {0};
         const int flags = position > 0 ? REG_NOTBOL : 0;
 
-        if (regexec(regex, text + position, 1, &match, flags) != 0)
+        if (regexec((const regex_t *)regex, text + position, 1, &match, flags) != 0)
         {
             break;
         }
@@ -236,7 +236,7 @@ static uint64_t native_count_matches(void *regex, const char *text, size_t lengt
 
 static void native_free_regex(void *regex)
 {
-    regfree(regex);
+    regfree((regex_t *)regex);
     tb_free(regex);
 }
 

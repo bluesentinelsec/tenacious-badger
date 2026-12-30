@@ -61,7 +61,7 @@ static tb_shader_result compile(const tb_shader_file *file, const char *entry,
 static tb_shader_compiled compile_checked(const tb_shader_file *file, const char *entry,
                                           tb_shader_stage stage, tb_arena *arena)
 {
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     const tb_shader_result result = compile(file, entry, stage, arena, &compiled);
     if (result != TB_SHADER_OK && compiled.diagnostic_count > 0)
     {
@@ -89,7 +89,7 @@ TB_TEST(shader_spirv, triangle_reads_push_constants_and_draws_from_the_vertex_in
     const uint32_t mode = MODE_ORIGIN_UPPER_LEFT;
     TB_TEST_EXPECT(
         !tb_spirv_has_instruction(vertex.code, vertex.code_size, OP_EXECUTION_MODE, NULL, 0));
-    const uint32_t *const words = pixel.code;
+    const uint32_t *const words = (const uint32_t *)pixel.code;
     bool upper_left = false;
     for (size_t at = 5; at < pixel.code_size / 4u; at += words[at] >> 16)
     {
@@ -220,7 +220,7 @@ TB_TEST(shader_spirv, ray_queries_that_skip_primitives_are_refused)
         "}\n";
     const tb_shader_file file = {"/Engine/Private/ray.hlsl", text, sizeof(text) - 1};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     TB_TEST_REQUIRE_UINT(compile(&file, "MainCS", TB_SHADER_STAGE_COMPUTE, arena, &compiled), ==,
                          TB_SHADER_FAILED);
     TB_TEST_REQUIRE_UINT(compiled.diagnostic_count, >, 0);
@@ -248,7 +248,7 @@ TB_TEST(shader_spirv, compute_runs_its_thread_group_and_writes_a_buffer)
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_compiled compute =
         compile_checked(&file, "MainCS", TB_SHADER_STAGE_COMPUTE, arena);
-    const uint32_t *const words = compute.code;
+    const uint32_t *const words = (const uint32_t *)compute.code;
     bool local_size = false;
     for (size_t at = 5; at < compute.code_size / 4u; at += words[at] >> 16)
     {
@@ -272,7 +272,7 @@ TB_TEST(shader_spirv, matrices_are_rows_of_hlsl_as_dxc_writes_them)
     const tb_shader_compiled vertex = compile_checked(&file, "Main", TB_SHADER_STAGE_VERTEX, arena);
     TB_TEST_EXPECT(
         tb_spirv_has_instruction(vertex.code, vertex.code_size, OP_VECTOR_TIMES_MATRIX, NULL, 0));
-    const uint32_t *const words = vertex.code;
+    const uint32_t *const words = (const uint32_t *)vertex.code;
     bool row_major = false;
     for (size_t at = 5; at < vertex.code_size / 4u; at += words[at] >> 16)
     {
@@ -300,7 +300,7 @@ TB_TEST(shader_spirv, discard_demotes_and_integer_varyings_are_flat)
     TB_TEST_EXPECT(tb_spirv_has_instruction(pixel.code, pixel.code_size, OP_DEMOTE, NULL, 0));
     TB_TEST_EXPECT_UINT(tb_spirv_location_of(pixel.code, pixel.code_size, "in.var.TEXCOORD0"), ==,
                         0);
-    const uint32_t *const words = pixel.code;
+    const uint32_t *const words = (const uint32_t *)pixel.code;
     bool flat = false;
     for (size_t at = 5; at < pixel.code_size / 4u; at += words[at] >> 16)
     {
@@ -317,7 +317,7 @@ TB_TEST(shader_spirv, what_vulkan_output_lacks_is_reported_where_it_is_written)
                         "{ return t.Sample(s, uv); }\n";
     const tb_shader_file file = {"/Engine/Private/r.hlsl", text, sizeof(text) - 1};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     TB_TEST_REQUIRE_UINT(compile(&file, "Main", TB_SHADER_STAGE_PIXEL, arena, &compiled), ==,
                          TB_SHADER_FAILED);
     TB_TEST_REQUIRE_UINT(compiled.diagnostic_count, >, 0);
@@ -326,7 +326,7 @@ TB_TEST(shader_spirv, what_vulkan_output_lacks_is_reported_where_it_is_written)
                                tb_str_length(compiled.diagnostics[0].message),
                                "descriptor heaps") != TB_STR_NOT_FOUND);
     TB_TEST_EXPECT_POINTER(compiled.code, ==, NULL);
-    compiled = (tb_shader_compiled){0};
+    compiled = TB_LITERAL(tb_shader_compiled) TB_ZERO;
     TB_TEST_REQUIRE_UINT(compile(&file, "Main", TB_SHADER_STAGE_GEOMETRY, arena, &compiled), ==,
                          TB_SHADER_FAILED);
     tb_arena_destroy(arena);
@@ -404,7 +404,7 @@ TB_TEST(shader_spirv, the_reflection_corpus_writes_valid_modules_or_says_why_not
         TB_TEST_CONTEXT("shader %s", shader->name);
         const tb_shader_file file = {"/Engine/Private/corpus.hlsl", text, shader->length};
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         const tb_shader_result result = compile(&file, entry, stage, arena, &compiled);
         if (result == TB_SHADER_OK)
         {
@@ -431,7 +431,7 @@ TB_TEST(shader_spirv, the_checker_refuses_broken_modules)
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_compiled vertex =
         compile_checked(&file, "MainVS", TB_SHADER_STAGE_VERTEX, arena);
-    uint32_t *const copy = tb_arena_alloc(arena, vertex.code_size, 4);
+    uint32_t *const copy = (uint32_t *)tb_arena_alloc(arena, vertex.code_size, 4);
     char why[256] = {0};
     memcpy(copy, vertex.code, vertex.code_size);
     copy[0] = 0;

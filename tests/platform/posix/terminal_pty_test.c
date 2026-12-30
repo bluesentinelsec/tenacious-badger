@@ -1,4 +1,6 @@
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 /* The terminal driver of Linux and macOS, on a pseudo-terminal each case
  * makes with posix_openpt(): the case is the terminal emulator, writing what
@@ -10,6 +12,7 @@
 #include "badger/process.h"
 #include "badger/terminal.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <errno.h>
@@ -148,7 +151,7 @@ TB_TEST(platform_terminal_posix, typed_bytes_are_events)
     static const char typed[] = "a\xC3\xA9\x1b[A\x03\x1b[200~hi\x1b[201~";
     pty pair = {-1, -1};
     const tb_terminal_options options = {NULL, false, true, false};
-    tb_terminal_event events[5] = {0};
+    tb_terminal_event events[5] = TB_ZERO;
     size_t count = 0;
 
     TB_TEST_REQUIRE(open_pty(&pair));
@@ -177,7 +180,7 @@ TB_TEST(platform_terminal_posix, typed_bytes_are_events)
 TB_TEST(platform_terminal_posix, escape_alone_waits_then_is_a_key)
 {
     pty pair = {-1, -1};
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 
     TB_TEST_REQUIRE(open_pty(&pair));
@@ -220,7 +223,7 @@ TB_TEST(platform_terminal_posix, the_size_and_its_changes)
 {
     pty pair = {-1, -1};
     tb_terminal_size size = {0};
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     struct winsize first = {30, 100, 0, 0};
     struct winsize second = {40, 120, 0, 0};
 
@@ -239,7 +242,7 @@ TB_TEST(platform_terminal_posix, the_size_and_its_changes)
         tb_terminal_read(terminal, PATIENCE_NANOSECONDS, &event, NULL);
     /* A signal with no change reports nothing. */
     TB_TEST_REQUIRE(raise(SIGWINCH) == 0);
-    tb_terminal_event again = {0};
+    tb_terminal_event again = TB_ZERO;
     const tb_terminal_result repeated = tb_terminal_read(terminal, 20000000, &again, NULL);
     tb_terminal_close(terminal);
     close_pty(&pair);
@@ -255,7 +258,7 @@ TB_TEST(platform_terminal_posix, the_size_and_its_changes)
 TB_TEST(platform_terminal_posix, a_hung_up_terminal_is_closed)
 {
     pty pair = {-1, -1};
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 
     TB_TEST_REQUIRE(open_pty(&pair));

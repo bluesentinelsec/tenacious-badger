@@ -26,7 +26,7 @@ typedef struct actions_case
 
 static void on_press(const tb_gui_event *event, void *user)
 {
-    size_t *const count = user;
+    size_t *const count = (size_t *)user;
     (void)event;
     (*count)++;
 }
@@ -47,8 +47,8 @@ static void open_case_with(actions_case *made, double delay, double interval)
     TB_TEST_REQUIRE(tb_grid(form, NULL));
     for (int32_t row = 0; row < 3; row++)
     {
-        made->column[row] = tb_button(form, &(tb_button_desc){.text = "item"});
-        TB_TEST_REQUIRE(tb_grid(made->column[row], &(tb_grid_options){.row = row}));
+        made->column[row] = tb_button(form, TB_TEMPORARY(tb_button_desc, .text = "item"));
+        TB_TEST_REQUIRE(tb_grid(made->column[row], TB_TEMPORARY(tb_grid_options, .row = row)));
         TB_TEST_REQUIRE(
             tb_bind(made->column[row], TB_GUI_EVENT_COMMAND, on_press, &made->presses[row]));
     }
@@ -58,9 +58,9 @@ static void open_case_with(actions_case *made, double delay, double interval)
     made->player = tb_input_player_at(made->input, 0);
     tb_input_add_context(made->player, made->ui, 0);
     tb_input_assign_device(made->input, PAD, 0);
-    tb_gui_use_input(made->fixture.gui, &(tb_gui_input_desc){.player = made->player,
-                                                             .repeat_delay = delay,
-                                                             .repeat_interval = interval});
+    tb_gui_use_input(made->fixture.gui,
+                     TB_TEMPORARY(tb_gui_input_desc, .player = made->player, .repeat_delay = delay,
+                                  .repeat_interval = interval));
     gui_update(&made->fixture);
     TB_TEST_REQUIRE(tb_widget_focus(made->column[0]));
     gui_update(&made->fixture);
@@ -90,7 +90,8 @@ static void run(actions_case *made, size_t ticks)
 
 static void pad_key(actions_case *made, tb_input_key key, bool down)
 {
-    tb_input_feed_key(made->input, PAD, key, (tb_input_value){down ? 1.0f : 0.0f, 0.0f, 0.0f});
+    tb_input_feed_key(made->input, PAD, key,
+                      TB_LITERAL(tb_input_value){down ? 1.0f : 0.0f, 0.0f, 0.0f});
 }
 
 /* A pad's button pressed for one tick and let go. */
@@ -104,16 +105,17 @@ static void pad_tap(actions_case *made, tb_input_key key)
 
 TB_TEST(gui_actions, a_gamepads_ui_actions_move_and_press_the_focus)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
 
     pad_tap(&made, TB_INPUT_KEY_GAMEPAD_DPAD_DOWN);
     TB_TEST_EXPECT(tb_widget_equal(focused(&made), made.column[1]));
     /* The stick pushed past its threshold is a direction too. */
     tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y,
-                      (tb_input_value){-0.9f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){-0.9f, 0.0f, 0.0f});
     run(&made, 1);
-    tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y, (tb_input_value){0});
+    tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y,
+                      TB_LITERAL(tb_input_value){0});
     run(&made, 1);
     TB_TEST_EXPECT(tb_widget_equal(focused(&made), made.column[2]));
     pad_tap(&made, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH);
@@ -130,12 +132,13 @@ TB_TEST(gui_actions, a_gamepads_ui_actions_move_and_press_the_focus)
 
 TB_TEST(gui_actions, a_direction_held_repeats_after_a_delay)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     /* A quarter of a second before it repeats, and an eighth between. */
     open_case_with(&made, 0.25, 0.125);
     const tb_widget form = tb_widget_parent(made.column[0]);
     TB_TEST_REQUIRE(tb_widget_set(
-        form, "focus_wrap", &(tb_gui_value){TB_GUI_TYPE_FLAGS, {.flags = TB_GUI_WRAP_VERTICAL}}));
+        form, "focus_wrap",
+        TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_FLAGS, {.flags = TB_GUI_WRAP_VERTICAL})));
     gui_update(&made.fixture);
 
     /* Held for 15 ticks, short of the delay: one move. */
@@ -158,7 +161,7 @@ TB_TEST(gui_actions, a_direction_held_repeats_after_a_delay)
 
 TB_TEST(gui_actions, the_keyboard_moves_the_focus_once_not_twice)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
 
     /* The key reaches the GUI as a window event, and the input as one too,
@@ -183,7 +186,7 @@ static size_t mapping_of(const actions_case *made, const char *action, tb_input_
     size_t found = count;
     for (size_t index = 0; index < count && found == count; index++)
     {
-        tb_input_mapping_info info = {0};
+        tb_input_mapping_info info = TB_ZERO;
         tb_input_context_mapping_at(made->input, made->ui, index, &info);
         if (info.action.id == wanted.id && info.key == key)
         {
@@ -196,7 +199,7 @@ static size_t mapping_of(const actions_case *made, const char *action, tb_input_
 
 TB_TEST(gui_actions, the_keyboards_keys_follow_the_players_rebinds)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
 
     tb_input_rebind(made.player, made.ui, mapping_of(&made, "ui_down", TB_INPUT_KEY_DOWN),
@@ -218,7 +221,7 @@ TB_TEST(gui_actions, the_keyboards_keys_follow_the_players_rebinds)
 
 TB_TEST(gui_actions, swapping_the_face_buttons_accepts_with_east)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
     size_t backs = 0;
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(made.fixture.gui), TB_GUI_EVENT_BACK, on_press, &backs));
@@ -236,10 +239,10 @@ TB_TEST(gui_actions, swapping_the_face_buttons_accepts_with_east)
 
 TB_TEST(gui_actions, nothing_acts_while_the_input_listens_for_a_key)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
 
-    tb_input_listen(made.input, &(tb_input_listen_desc){.player = made.player});
+    tb_input_listen(made.input, TB_TEMPORARY(tb_input_listen_desc, .player = made.player));
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
     pad_tap(&made, TB_INPUT_KEY_GAMEPAD_DPAD_DOWN);
     TB_TEST_EXPECT_UINT(made.presses[0], ==, 0);
@@ -253,13 +256,13 @@ TB_TEST(gui_actions, nothing_acts_while_the_input_listens_for_a_key)
 
 static void on_wheel(const tb_gui_event *event, void *user)
 {
-    float *const notches = user;
+    float *const notches = (float *)user;
     *notches += event->wheel.y;
 }
 
 TB_TEST(gui_actions, the_right_stick_scrolls_the_widget_with_the_focus)
 {
-    actions_case made = {0};
+    actions_case made = TB_ZERO;
     open_case(&made);
     float notches = 0.0f;
     TB_TEST_REQUIRE(tb_bind(made.column[0], TB_GUI_EVENT_WHEEL, on_wheel, &notches));
@@ -267,12 +270,12 @@ TB_TEST(gui_actions, the_right_stick_scrolls_the_widget_with_the_focus)
     /* A second of the stick held all the way up scrolls up by the rate's
      * notches, given at each update. */
     tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y,
-                      (tb_input_value){1.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){1.0f, 0.0f, 0.0f});
     run(&made, 64);
     TB_TEST_EXPECT_FLOAT_NEAR(notches, TB_GUI_SCROLL_NOTCHES_PER_SECOND, 0.2);
     /* Pushed down, it scrolls the other way. */
     tb_input_feed_key(made.input, PAD, TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_Y,
-                      (tb_input_value){-1.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){-1.0f, 0.0f, 0.0f});
     run(&made, 128);
     TB_TEST_EXPECT(notches < 0.0f);
     close_case(&made);

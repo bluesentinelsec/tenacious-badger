@@ -9,6 +9,7 @@
 #include "badger/platform.h"
 #include "badger/window.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 /* How long a case waits for the server to send an event back. */
@@ -113,22 +114,23 @@ typedef struct fixture
 static fixture open_window(void)
 {
     fixture made = {0};
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
     tb_library_function send_event = NULL;
     tb_library_function flush = NULL;
 
-    if (tb_window_system_open(&(tb_window_system_options){.backend = TB_WINDOW_BACKEND_X11},
-                              &made.system, &error) != TB_WINDOW_OK)
+    if (tb_window_system_open(
+            TB_TEMPORARY(tb_window_system_options, .backend = TB_WINDOW_BACKEND_X11), &made.system,
+            &error) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no X server here: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(made.system,
-                                          &(tb_window_options){.width = 320, .height = 180},
-                                          &made.window, &error),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(made.system, TB_TEMPORARY(tb_window_options, .width = 320, .height = 180),
+                         &made.window, &error),
+        ==, TB_WINDOW_OK);
     tb_window_native_of(made.window, &native);
-    made.display = native.system;
+    made.display = (x_display *)native.system;
     made.handle = (unsigned long)native.x11_window;
     TB_TEST_REQUIRE_UINT(tb_library_open("libX11.so.6", TB_LIBRARY_SEARCH_SYSTEM, &made.xlib, NULL),
                          ==, TB_LIBRARY_OK);
@@ -162,7 +164,8 @@ static void send_input(fixture *made, int type, unsigned int detail, int x, int 
 {
     x_event event = {0};
 
-    event.input = (x_input_event){.type = type, .x = x, .y = y, .state = state, .detail = detail};
+    event.input =
+        TB_LITERAL(x_input_event){.type = type, .x = x, .y = y, .state = state, .detail = detail};
     send(made, &event);
 }
 
@@ -175,7 +178,7 @@ static bool wait_for(fixture *made, tb_window_event_type type, double pixel_x,
 
     while (tb_platform_clock_nanoseconds() < deadline)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         while (tb_window_system_poll(made->system, &event))
         {
             if (event.type == type && event.pixel_x == pixel_x)
@@ -213,7 +216,7 @@ TB_TEST(platform_x11_window, an_image_is_seen_in_the_window)
     fixture made = open_window();
     tb_library_function get_image = NULL;
     tb_library_function free_data = NULL;
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_library_find_function(made.xlib, "XGetImage", &get_image, NULL), ==,
                          TB_LIBRARY_OK);
@@ -245,7 +248,7 @@ TB_TEST(platform_x11_window, an_image_is_seen_in_the_window)
 TB_TEST(platform_x11_window, buttons_and_the_wheel_are_events)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     static const struct
     {
         int type;
@@ -291,20 +294,20 @@ TB_TEST(platform_x11_window, buttons_and_the_wheel_are_events)
 TB_TEST(platform_x11_window, the_mouse_moves_enters_and_leaves)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     x_event crossing = {0};
 
     /* The window may be under the pointer already: it leaves first. */
-    crossing.crossing = (x_crossing_event){.type = LEAVE_NOTIFY};
+    crossing.crossing = TB_LITERAL(x_crossing_event){.type = LEAVE_NOTIFY};
     send(&made, &crossing);
-    crossing.crossing = (x_crossing_event){.type = ENTER_NOTIFY, .x = 5, .y = 6};
+    crossing.crossing = TB_LITERAL(x_crossing_event){.type = ENTER_NOTIFY, .x = 5, .y = 6};
     send(&made, &crossing);
     TB_TEST_EXPECT(wait_for(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, 5.0, &event));
     send_input(&made, MOTION_NOTIFY, 0, 30, 40, SHIFT_MASK);
     TB_TEST_REQUIRE(wait_for(&made, TB_WINDOW_EVENT_MOUSE_MOVED, 30.0, &event));
     TB_TEST_EXPECT_FLOAT(event.pixel_y, ==, 40.0);
     TB_TEST_EXPECT_UINT(event.modifiers, ==, TB_MODIFIER_SHIFT);
-    crossing.crossing = (x_crossing_event){.type = LEAVE_NOTIFY};
+    crossing.crossing = TB_LITERAL(x_crossing_event){.type = LEAVE_NOTIFY};
     send(&made, &crossing);
     TB_TEST_EXPECT(wait_for(&made, TB_WINDOW_EVENT_MOUSE_LEFT, 0.0, &event));
     close_window(&made);
@@ -314,7 +317,7 @@ TB_TEST(platform_x11_window, the_mouse_moves_enters_and_leaves)
 TB_TEST(platform_x11_window, keys_type_text)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     const uint64_t deadline = tb_platform_clock_nanoseconds() + ANSWER_NANOSECONDS;
     bool typed = false;
     bool pressed = false;
@@ -363,19 +366,19 @@ TB_TEST(platform_x11_window, the_cursor_takes_each_shape)
 TB_TEST(platform_x11_window, relative_mouse_mode_follows_the_keyboard)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     x_event focus = {0};
 
     TB_TEST_REQUIRE_UINT(tb_window_set_relative_mouse(made.window, true, NULL), ==, TB_WINDOW_OK);
     /* Without a window manager, nothing gives the window the keyboard
      * first. */
-    focus.focus = (x_focus_event){.type = FOCUS_IN};
+    focus.focus = TB_LITERAL(x_focus_event){.type = FOCUS_IN};
     send(&made, &focus);
     TB_TEST_EXPECT(wait_for(&made, TB_WINDOW_EVENT_FOCUS_GAINED, 0.0, &event));
-    focus.focus = (x_focus_event){.type = FOCUS_OUT};
+    focus.focus = TB_LITERAL(x_focus_event){.type = FOCUS_OUT};
     send(&made, &focus);
     TB_TEST_EXPECT(wait_for(&made, TB_WINDOW_EVENT_FOCUS_LOST, 0.0, &event));
-    focus.focus = (x_focus_event){.type = FOCUS_IN};
+    focus.focus = TB_LITERAL(x_focus_event){.type = FOCUS_IN};
     send(&made, &focus);
     TB_TEST_EXPECT(wait_for(&made, TB_WINDOW_EVENT_FOCUS_GAINED, 0.0, &event));
     TB_TEST_EXPECT_UINT(tb_window_set_relative_mouse(made.window, false, NULL), ==, TB_WINDOW_OK);
@@ -387,7 +390,7 @@ TB_TEST(platform_x11_window, relative_mouse_mode_follows_the_keyboard)
 TB_TEST(platform_x11_window, relative_mouse_mode_reports_raw_motion)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
     tb_library *xtest = NULL;
     tb_library_function fake_motion = NULL;

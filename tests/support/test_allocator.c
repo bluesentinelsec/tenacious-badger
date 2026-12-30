@@ -83,7 +83,7 @@ static tb_test_allocator_block *tb_test_allocator_check_block(tb_test_allocator 
 static void *tb_test_allocator_function(void *context, void *memory, size_t old_size,
                                         size_t new_size, size_t alignment)
 {
-    tb_test_allocator *const tracker = context;
+    tb_test_allocator *const tracker = (tb_test_allocator *)context;
     const tb_allocator heap = tb_allocator_heap();
     tb_test_allocator_block *block = NULL;
     void *replacement = NULL;

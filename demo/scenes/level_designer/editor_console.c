@@ -26,14 +26,14 @@ enum
 
 static size_t console_count(void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
 
     return editor->console.line_count;
 }
 
 static tb_text console_cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
     const level_console *const console = &editor->console;
 
     if (row >= console->line_count)
@@ -55,7 +55,7 @@ static tb_text console_cell(void *user, size_t row, size_t column, char *buffer,
 /* A line's color: by its severity, and the theme's own for information. */
 static bool console_color(void *user, size_t row, size_t column, tb_vec4 *color)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
     const level_console *const console = &editor->console;
 
     (void)column;
@@ -69,10 +69,10 @@ static bool console_color(void *user, size_t row, size_t column, tb_vec4 *color)
         *color = editor_color(editor, TB_UI_COLOR_TEXT_DIM);
         return true;
     case LEVEL_LOG_WARNING:
-        *color = (tb_vec4){0.95f, 0.70f, 0.20f, 1.0f};
+        *color = TB_LITERAL(tb_vec4){0.95f, 0.70f, 0.20f, 1.0f};
         return true;
     case LEVEL_LOG_ERROR:
-        *color = (tb_vec4){0.96f, 0.36f, 0.33f, 1.0f};
+        *color = TB_LITERAL(tb_vec4){0.96f, 0.36f, 0.33f, 1.0f};
         return true;
     case LEVEL_LOG_COMMAND:
         *color = editor_color(editor, TB_UI_COLOR_ACCENT);
@@ -98,7 +98,7 @@ static uint32_t console_mask(const level_editor *editor)
 
 static bool console_filter(void *user, size_t row)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
 
     return level_console_shows(&editor->console, row, console_mask(editor),
                                tb_var_get_text(editor->console_search));
@@ -129,7 +129,7 @@ void editor_console_tick(level_editor *editor)
 
 static void console_on_filter(tb_var var, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)var;
     /* Shown again at the next update. */
@@ -169,7 +169,7 @@ static size_t console_number(tb_text word, size_t otherwise)
 
 static void console_run_clear(void *user, const tb_text *words, size_t count)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)words;
     (void)count;
@@ -178,7 +178,7 @@ static void console_run_clear(void *user, const tb_text *words, size_t count)
 
 static void console_run_add(void *user, const tb_text *words, size_t count)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     for (size_t kind = 0; count > 1 && kind < LEVEL_KIND_COUNT; kind++)
     {
@@ -198,7 +198,7 @@ static void console_run_add(void *user, const tb_text *words, size_t count)
 
 static void console_run_select(void *user, const tb_text *words, size_t count)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const level_world *const world = &editor->world;
     char line[LEVEL_CONSOLE_LINE] = {0};
 
@@ -223,63 +223,63 @@ static void console_run_delete(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    level_editor_delete(user);
+    level_editor_delete((level_editor *)user);
 }
 
 static void console_run_duplicate(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    level_editor_duplicate(user);
+    level_editor_duplicate((level_editor *)user);
 }
 
 static void console_run_undo(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    level_editor_undo(user);
+    level_editor_undo((level_editor *)user);
 }
 
 static void console_run_redo(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    level_editor_redo(user);
+    level_editor_redo((level_editor *)user);
 }
 
 static void console_run_play(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    level_editor_toggle_play(user);
+    level_editor_toggle_play((level_editor *)user);
 }
 
 static void console_run_new(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    (void)level_editor_new(user);
+    (void)level_editor_new((level_editor *)user);
 }
 
 static void console_run_save(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    (void)level_editor_save(user);
+    (void)level_editor_save((level_editor *)user);
 }
 
 static void console_run_open(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    (void)level_editor_open(user);
+    (void)level_editor_open((level_editor *)user);
 }
 
 static void console_run_frame(void *user, const tb_text *words, size_t count)
 {
     (void)words;
     (void)count;
-    editor_frame_selection(user);
+    editor_frame_selection((level_editor *)user);
 }
 
 /* Write many lines, to see that the log holds them. */
@@ -288,7 +288,7 @@ static void console_run_log(void *user, const tb_text *words, size_t count)
     static const char *const said[] = {"Streamed a chunk of the level", "Baked a light probe",
                                        "A texture is larger than its budget",
                                        "A shader failed to compile"};
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const size_t asked = count > 1 ? console_number(words[1], 0) : 1000u;
     const size_t lines = asked < CONSOLE_MOST_WRITTEN ? asked : CONSOLE_MOST_WRITTEN;
     char line[LEVEL_CONSOLE_LINE] = {0};
@@ -310,7 +310,7 @@ static void console_run_log(void *user, const tb_text *words, size_t count)
 /* Replace the level's actors with generated ones, to see a long hierarchy. */
 static void console_run_generate(void *user, const tb_text *words, size_t count)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const size_t asked = count > 1 ? console_number(words[1], 0) : 1000u;
     char line[LEVEL_CONSOLE_LINE] = {0};
 
@@ -349,7 +349,7 @@ static const size_t console_command_count = EDITOR_COUNT_OF(console_commands);
 
 static void console_run_help(void *user, const tb_text *words, size_t count)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     char line[LEVEL_CONSOLE_LINE] = {0};
 
     (void)words;
@@ -386,7 +386,7 @@ static void console_type(level_editor *editor, const char *text)
  * Tab the next that fits. */
 static void console_on_key(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     char typed[LEVEL_CONSOLE_LINE] = {0};
     const tb_text text = tb_var_get_text(editor->console_command);
 
@@ -433,7 +433,7 @@ static void console_on_key(const tb_gui_event *event, void *user)
 
 static void console_on_clear(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     level_console_clear(&editor->console);
@@ -441,7 +441,7 @@ static void console_on_clear(const tb_gui_event *event, void *user)
 
 static void console_on_copy(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     if (tb_table_view_copy_rows(editor->widgets.console_table) == 0)
@@ -452,72 +452,71 @@ static void console_on_copy(const tb_gui_event *event, void *user)
 
 tb_widget editor_build_console(level_editor *editor, tb_widget parent)
 {
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
-    const tb_widget bar = tb_frame(page, &(tb_frame_desc){0});
-    const tb_widget search = tb_entry(bar, &(tb_entry_desc){.variable = editor->console_search,
-                                                            .placeholder = "Search the log",
-                                                            .width = 14});
-    const tb_widget copy = tb_button(
-        bar, &(tb_button_desc){.text = "Copy", .command = console_on_copy, .user = editor});
-    const tb_widget clear = tb_button(
-        bar, &(tb_button_desc){.text = "Clear", .command = console_on_clear, .user = editor});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget bar = tb_frame(page, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget search =
+        tb_entry(bar, TB_TEMPORARY(tb_entry_desc, .variable = editor->console_search,
+                                   .placeholder = "Search the log", .width = 14));
+    const tb_widget copy = tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Copy",
+                                                       .command = console_on_copy, .user = editor));
+    const tb_widget clear =
+        tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Clear", .command = console_on_clear,
+                                    .user = editor));
     const tb_widget table =
-        tb_table_view(page, &(tb_table_view_desc){.source = {.user = editor,
-                                                             .row_count = console_count,
-                                                             .cell_text = console_cell,
-                                                             .cell_color = console_color},
-                                                  .selectmode = TB_LISTBOX_EXTENDED,
-                                                  .height = 3,
-                                                  .width = 320.0f,
-                                                  .no_headings = true});
+        tb_table_view(page, TB_TEMPORARY(tb_table_view_desc,
+                                         .source = {.user = editor,
+                                                    .row_count = console_count,
+                                                    .cell_text = console_cell,
+                                                    .cell_color = console_color},
+                                         .selectmode = TB_LISTBOX_EXTENDED, .height = 3,
+                                         .width = 320.0f, .no_headings = true));
     const tb_widget entry = tb_entry(
-        page, &(tb_entry_desc){.variable = editor->console_command,
-                               .placeholder =
-                                   "Type a command: help lists them. Tab completes, Up recalls.",
-                               .max_length = LEVEL_CONSOLE_LINE - 1,
-                               .width = 20});
+        page,
+        TB_TEMPORARY(tb_entry_desc, .variable = editor->console_command,
+                     .placeholder = "Type a command: help lists them. Tab completes, Up recalls.",
+                     .width = 20, .max_length = LEVEL_CONSOLE_LINE - 1));
 
     editor->widgets.console_table = table;
     editor->widgets.console_entry = entry;
     editor->widgets.console_search = search;
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Time",
-                                                                       .width = CONSOLE_TIME_WIDTH,
-                                                                       .no_sort = true});
-    (void)tb_table_view_add_column(
-        table, &(tb_table_view_column_desc){
-                   .heading = "Severity", .width = CONSOLE_SEVERITY_WIDTH, .no_sort = true});
-    (void)tb_table_view_add_column(
-        table, &(tb_table_view_column_desc){
-                   .heading = "Message", .width = CONSOLE_MESSAGE_WIDTH, .no_sort = true});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Time",
+                                                .width = CONSOLE_TIME_WIDTH, .no_sort = true));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Severity",
+                                                .width = CONSOLE_SEVERITY_WIDTH, .no_sort = true));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Message",
+                                                .width = CONSOLE_MESSAGE_WIDTH, .no_sort = true));
     (void)tb_table_view_set_filter(table, console_filter, editor);
     for (size_t severity = 0; severity < LEVEL_LOG_COMMAND; severity++)
     {
-        const tb_widget check = tb_checkbutton(
-            bar, &(tb_checkbutton_desc){.text = level_severity_name((level_severity)severity),
-                                        .variable = editor->console_show[severity]});
+        const tb_widget check =
+            tb_checkbutton(bar, TB_TEMPORARY(tb_checkbutton_desc,
+                                             .text = level_severity_name((level_severity)severity),
+                                             .variable = editor->console_show[severity]));
         editor->widgets.console_filters[severity] = check;
-        (void)tb_grid(check,
-                      &(tb_grid_options){.column = (int32_t)severity, .padx = {0.0f, EDITOR_PAD}});
+        (void)tb_grid(check, TB_TEMPORARY(tb_grid_options, .column = (int32_t)severity,
+                                          .padx = {0.0f, EDITOR_PAD}));
         (void)tb_var_trace(editor->console_show[severity], console_on_filter, editor);
     }
     tb_widget_set_style(copy, "Tool.Button");
     tb_widget_set_style(clear, "Tool.Button");
-    (void)tb_grid(bar, &(tb_grid_options){.sticky = TB_STICKY_EW,
-                                          .padx = {EDITOR_GAP, EDITOR_GAP},
-                                          .pady = {EDITOR_GAP, EDITOR_GAP}});
-    (void)tb_grid(search, &(tb_grid_options){.column = LEVEL_LOG_COMMAND + 1,
-                                             .sticky = TB_STICKY_EW,
-                                             .padx = {0.0f, EDITOR_GAP}});
-    (void)tb_grid(copy, &(tb_grid_options){.column = LEVEL_LOG_COMMAND + 2});
-    (void)tb_grid(clear, &(tb_grid_options){.column = LEVEL_LOG_COMMAND + 3});
-    (void)tb_grid_column_configure(bar, LEVEL_LOG_COMMAND + 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(table, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid(entry, &(tb_grid_options){.row = 2,
-                                            .sticky = TB_STICKY_EW,
-                                            .padx = {EDITOR_GAP, EDITOR_GAP},
-                                            .pady = {EDITOR_GAP, EDITOR_GAP}});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(bar,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW,
+                               .padx = {EDITOR_GAP, EDITOR_GAP}, .pady = {EDITOR_GAP, EDITOR_GAP}));
+    (void)tb_grid(search, TB_TEMPORARY(tb_grid_options, .column = LEVEL_LOG_COMMAND + 1,
+                                       .sticky = TB_STICKY_EW, .padx = {0.0f, EDITOR_GAP}));
+    (void)tb_grid(copy, TB_TEMPORARY(tb_grid_options, .column = LEVEL_LOG_COMMAND + 2));
+    (void)tb_grid(clear, TB_TEMPORARY(tb_grid_options, .column = LEVEL_LOG_COMMAND + 3));
+    (void)tb_grid_column_configure(bar, LEVEL_LOG_COMMAND + 1,
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(table, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid(entry,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_EW,
+                               .padx = {EDITOR_GAP, EDITOR_GAP}, .pady = {EDITOR_GAP, EDITOR_GAP}));
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_bind(entry, TB_GUI_EVENT_KEY, console_on_key, editor);
     (void)tb_var_trace(editor->console_search, console_on_filter, editor);
     return page;

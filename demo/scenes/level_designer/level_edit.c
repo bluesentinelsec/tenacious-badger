@@ -12,15 +12,15 @@
 void level_edit_init(level_edit *edit, level_world *world)
 {
     TB_ASSERT(edit != NULL && world != NULL);
-    *edit = (level_edit){.world = world};
-    edit->history = tb_history_create(&(tb_history_options){.user = edit});
+    *edit = TB_LITERAL(level_edit){.world = world};
+    edit->history = tb_history_create(TB_TEMPORARY(tb_history_options, .user = edit));
 }
 
 void level_edit_free(level_edit *edit)
 {
     TB_ASSERT(edit != NULL);
     tb_history_destroy(edit->history);
-    *edit = (level_edit){0};
+    *edit = TB_LITERAL(level_edit){0};
 }
 
 void level_edit_reset(level_edit *edit)
@@ -76,9 +76,9 @@ static const level_key *level_set_keys(const level_kept_set *set)
 /* Take a set's actors out of the world. */
 static void level_set_out(const void *data, void *user)
 {
-    const level_kept_set *const set = data;
+    const level_kept_set *const set = (const level_kept_set *)data;
     const level_kept_actor *const actors = level_set_actors(set);
-    level_edit *const edit = user;
+    level_edit *const edit = (level_edit *)user;
 
     /* One that is in another went with it. */
     for (size_t index = 0; index < set->actor_count; index++)
@@ -90,10 +90,10 @@ static void level_set_out(const void *data, void *user)
 /* Put a set's actors back where they were, with their keys. */
 static void level_set_in(const void *data, void *user)
 {
-    const level_kept_set *const set = data;
+    const level_kept_set *const set = (const level_kept_set *)data;
     const level_kept_actor *const actors = level_set_actors(set);
     const level_key *const keys = level_set_keys(set);
-    level_edit *const edit = user;
+    level_edit *const edit = (level_edit *)user;
 
     /* In the world's order, each index is right when its turn comes. */
     for (size_t index = 0; index < set->actor_count; index++)
@@ -113,7 +113,7 @@ static size_t level_push_set(level_edit *edit, const char *name, const uint32_t 
                              bool removes)
 {
     const level_world *const world = edit->world;
-    bool *const chosen = tb_calloc(world->actor_count + 1u, sizeof(*chosen));
+    bool *const chosen = (bool *)tb_calloc(world->actor_count + 1u, sizeof(*chosen));
     size_t actor_count = 0;
     size_t key_count = 0;
 
@@ -137,7 +137,7 @@ static size_t level_push_set(level_edit *edit, const char *name, const uint32_t 
     }
     const size_t size = sizeof(level_kept_set) + actor_count * sizeof(level_kept_actor) +
                         key_count * sizeof(level_key);
-    level_kept_set *const set = tb_calloc(1, size);
+    level_kept_set *const set = (level_kept_set *)tb_calloc(1, size);
     level_kept_actor *const actors = (level_kept_actor *)(void *)(set + 1);
     level_key *const keys = (level_key *)(void *)(actors + actor_count);
     size_t kept = 0;
@@ -147,7 +147,8 @@ static size_t level_push_set(level_edit *edit, const char *name, const uint32_t 
     {
         if (chosen[index])
         {
-            actors[kept] = (level_kept_actor){.index = index, .actor = world->actors[index]};
+            actors[kept] =
+                TB_LITERAL(level_kept_actor){.index = index, .actor = world->actors[index]};
             kept++;
         }
     }
@@ -162,11 +163,9 @@ static size_t level_push_set(level_edit *edit, const char *name, const uint32_t 
         }
     }
     tb_history_push(edit->history,
-                    &(tb_history_action){.name = name,
-                                         .data = set,
-                                         .size = size,
-                                         .undo = removes ? level_set_in : level_set_out,
-                                         .redo = removes ? level_set_out : level_set_in});
+                    TB_TEMPORARY(tb_history_action, .name = name, .data = set, .size = size,
+                                 .undo = removes ? level_set_in : level_set_out,
+                                 .redo = removes ? level_set_out : level_set_in));
     tb_free(set);
     tb_free(chosen);
     return actor_count;
@@ -237,7 +236,7 @@ size_t level_edit_duplicate(level_edit *edit, const uint32_t *ids, size_t count,
 {
     char name[LEVEL_STEP_NAME] = {0};
     level_world *const world = edit->world;
-    uint32_t *const made = tb_calloc(count + 1u, sizeof(*made));
+    uint32_t *const made = (uint32_t *)tb_calloc(count + 1u, sizeof(*made));
     size_t copied = 0;
 
     TB_ASSERT(ids != NULL || count == 0);
@@ -301,16 +300,16 @@ static void level_assign(level_world *world, const level_actor *values)
 
 static void level_change_back(const void *data, void *user)
 {
-    const level_kept_change *const change = data;
-    level_edit *const edit = user;
+    const level_kept_change *const change = (const level_kept_change *)data;
+    level_edit *const edit = (level_edit *)user;
 
     level_assign(edit->world, &change->before);
 }
 
 static void level_change_again(const void *data, void *user)
 {
-    const level_kept_change *const change = data;
-    level_edit *const edit = user;
+    const level_kept_change *const change = (const level_kept_change *)data;
+    level_edit *const edit = (level_edit *)user;
 
     level_assign(edit->world, &change->after);
 }
@@ -336,11 +335,9 @@ bool level_edit_changed(level_edit *edit, const char *name, const level_actor *b
     }
     const level_kept_change change = {.before = *before, .after = *actor};
     (void)tb_fmt_buffer(step, sizeof(step), "%s %s", name, before->name);
-    tb_history_push(edit->history, &(tb_history_action){.name = step,
-                                                        .data = &change,
-                                                        .size = sizeof(change),
-                                                        .undo = level_change_back,
-                                                        .redo = level_change_again});
+    tb_history_push(edit->history, TB_TEMPORARY(tb_history_action, .name = step, .data = &change,
+                                                .size = sizeof(change), .undo = level_change_back,
+                                                .redo = level_change_again));
     return true;
 }
 
@@ -390,8 +387,8 @@ typedef struct level_kept_move
 
 static void level_moves_back(const void *data, void *user)
 {
-    const level_kept_move *const moves = data;
-    level_edit *const edit = user;
+    const level_kept_move *const moves = (const level_kept_move *)data;
+    level_edit *const edit = (level_edit *)user;
     size_t count = 0;
 
     /* The list ends at an id of 0. The last made is taken back first. */
@@ -409,8 +406,8 @@ static void level_moves_back(const void *data, void *user)
 
 static void level_moves_again(const void *data, void *user)
 {
-    const level_kept_move *const moves = data;
-    level_edit *const edit = user;
+    const level_kept_move *const moves = (const level_kept_move *)data;
+    level_edit *const edit = (level_edit *)user;
 
     for (size_t index = 0; moves[index].id != 0; index++)
     {
@@ -424,7 +421,7 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
 {
     char name[LEVEL_STEP_NAME] = {0};
     level_world *const world = edit->world;
-    level_kept_move *const moves = tb_calloc(count + 1u, sizeof(*moves));
+    level_kept_move *const moves = (level_kept_move *)tb_calloc(count + 1u, sizeof(*moves));
     size_t moved = 0;
 
     TB_ASSERT(ids != NULL || count == 0);
@@ -454,7 +451,7 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
         }
         moved++;
     }
-    moves[moved] = (level_kept_move){0};
+    moves[moved] = TB_LITERAL(level_kept_move){0};
     if (moved > 0)
     {
         const level_actor *const first = level_find_actor(world, moves[0].id);
@@ -471,11 +468,10 @@ size_t level_edit_reparent(level_edit *edit, const uint32_t *ids, size_t count, 
         {
             (void)tb_fmt_buffer(name, sizeof(name), "Move %u Actors", (unsigned)moved);
         }
-        tb_history_push(edit->history, &(tb_history_action){.name = name,
-                                                            .data = moves,
-                                                            .size = (moved + 1u) * sizeof(*moves),
-                                                            .undo = level_moves_back,
-                                                            .redo = level_moves_again});
+        tb_history_push(edit->history,
+                        TB_TEMPORARY(tb_history_action, .name = name, .data = moves,
+                                     .size = (moved + 1u) * sizeof(*moves),
+                                     .undo = level_moves_back, .redo = level_moves_again));
     }
     tb_free(moves);
     return moved;
@@ -493,8 +489,8 @@ typedef struct level_kept_terrain
 
 static void level_terrain_back(const void *data, void *user)
 {
-    const level_kept_terrain *const terrain = data;
-    level_edit *const edit = user;
+    const level_kept_terrain *const terrain = (const level_kept_terrain *)data;
+    level_edit *const edit = (level_edit *)user;
 
     memcpy(edit->world->heights, terrain->before, sizeof(terrain->before));
     edit->world->terrain_version++;
@@ -502,8 +498,8 @@ static void level_terrain_back(const void *data, void *user)
 
 static void level_terrain_again(const void *data, void *user)
 {
-    const level_kept_terrain *const terrain = data;
-    level_edit *const edit = user;
+    const level_kept_terrain *const terrain = (const level_kept_terrain *)data;
+    level_edit *const edit = (level_edit *)user;
 
     memcpy(edit->world->heights, terrain->after, sizeof(terrain->after));
     edit->world->terrain_version++;
@@ -528,14 +524,13 @@ bool level_edit_stroke_end(level_edit *edit, const char *name)
     {
         return false;
     }
-    level_kept_terrain *const terrain = tb_malloc(sizeof(*terrain));
+    level_kept_terrain *const terrain = (level_kept_terrain *)tb_malloc(sizeof(*terrain));
     memcpy(terrain->before, edit->stroke, sizeof(terrain->before));
     memcpy(terrain->after, edit->world->heights, sizeof(terrain->after));
-    tb_history_push(edit->history, &(tb_history_action){.name = name,
-                                                        .data = terrain,
-                                                        .size = sizeof(*terrain),
-                                                        .undo = level_terrain_back,
-                                                        .redo = level_terrain_again});
+    tb_history_push(edit->history,
+                    TB_TEMPORARY(tb_history_action, .name = name, .data = terrain,
+                                 .size = sizeof(*terrain), .undo = level_terrain_back,
+                                 .redo = level_terrain_again));
     tb_free(terrain);
     return true;
 }
@@ -567,16 +562,16 @@ static void level_key_become(level_world *world, const level_key *from, const le
 
 static void level_key_back(const void *data, void *user)
 {
-    const level_kept_key *const kept = data;
-    level_edit *const edit = user;
+    const level_kept_key *const kept = (const level_kept_key *)data;
+    level_edit *const edit = (level_edit *)user;
 
     level_key_become(edit->world, &kept->after, &kept->before);
 }
 
 static void level_key_again(const void *data, void *user)
 {
-    const level_kept_key *const kept = data;
-    level_edit *const edit = user;
+    const level_kept_key *const kept = (const level_kept_key *)data;
+    level_edit *const edit = (level_edit *)user;
 
     level_key_become(edit->world, &kept->before, &kept->after);
 }
@@ -584,14 +579,12 @@ static void level_key_again(const void *data, void *user)
 static void level_push_key(level_edit *edit, const char *name, const level_key *before,
                            const level_key *after)
 {
-    const level_kept_key kept = {.before = before != NULL ? *before : (level_key){0},
-                                 .after = after != NULL ? *after : (level_key){0}};
+    const level_kept_key kept = {.before = before != NULL ? *before : TB_LITERAL(level_key){0},
+                                 .after = after != NULL ? *after : TB_LITERAL(level_key){0}};
 
-    tb_history_push(edit->history, &(tb_history_action){.name = name,
-                                                        .data = &kept,
-                                                        .size = sizeof(kept),
-                                                        .undo = level_key_back,
-                                                        .redo = level_key_again});
+    tb_history_push(edit->history, TB_TEMPORARY(tb_history_action, .name = name, .data = &kept,
+                                                .size = sizeof(kept), .undo = level_key_back,
+                                                .redo = level_key_again));
 }
 
 uint32_t level_edit_set_key(level_edit *edit, uint32_t actor, float time, float x, float z)
@@ -600,7 +593,7 @@ uint32_t level_edit_set_key(level_edit *edit, uint32_t actor, float time, float 
     level_world *const world = edit->world;
     const level_actor *const owner = level_find_actor(world, actor);
     const level_key *const had = level_key_at(world, actor, time);
-    const level_key before = had != NULL ? *had : (level_key){0};
+    const level_key before = had != NULL ? *had : TB_LITERAL(level_key){0};
     level_key made = {.id = before.id, .actor = actor, .time = time, .x = x, .z = z};
 
     if (owner == NULL)

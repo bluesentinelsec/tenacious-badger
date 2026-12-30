@@ -39,7 +39,7 @@ TB_TEST(gui_looks, the_engines_looks_are_registered)
     TB_TEST_REQUIRE(tb_gui_set_look(fixture.gui, TB_GUI_DEFAULT_LOOK, TB_GUI_APPEARANCE_LIGHT));
     tb_gui_set_theme(fixture.gui, &dark);
     TB_TEST_EXPECT_UINT(tb_gui_appearance_of(fixture.gui), ==, TB_GUI_APPEARANCE_DARK);
-    tb_gui *const plain = tb_gui_create(&(tb_gui_options){0});
+    tb_gui *const plain = tb_gui_create(TB_TEMPORARY_ZERO(tb_gui_options));
     TB_TEST_EXPECT_UINT(tb_gui_appearance_of(plain), ==, TB_GUI_APPEARANCE_DARK);
     tb_gui_destroy(plain);
     TB_TEST_EXPECT_STRING(tb_gui_appearance_name(TB_GUI_APPEARANCE_LIGHT), ==, "light");
@@ -100,14 +100,14 @@ TB_TEST(gui_looks, a_look_restyles_the_widgets_that_exist)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget button = tb_button(root, &(tb_button_desc){.text = "Apply"});
-    const tb_widget accent = tb_button(root, &(tb_button_desc){.text = "Apply"});
+    const tb_widget button = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Apply"));
+    const tb_widget accent = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Apply"));
     tb_theme *const own = tb_theme_create();
     const tb_vec4 red = {1.0f, 0.0f, 0.0f, 1.0f};
 
     tb_widget_set_style(accent, "Accent.Button");
     TB_TEST_REQUIRE(tb_grid(button, NULL));
-    TB_TEST_REQUIRE(tb_grid(accent, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(accent, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
     const float classic_width = tb_widget_rect(button).width;
 
@@ -141,9 +141,9 @@ static void plum_palette(tb_gui_appearance appearance, tb_ui_theme *palette)
 {
     const float ground = appearance == TB_GUI_APPEARANCE_DARK ? 0.1f : 0.9f;
 
-    palette->colors[TB_UI_COLOR_WINDOW] = (tb_vec4){ground, 0.0f, ground, 1.0f};
+    palette->colors[TB_UI_COLOR_WINDOW] = TB_LITERAL(tb_vec4){ground, 0.0f, ground, 1.0f};
     palette->colors[TB_UI_COLOR_TEXT] =
-        (tb_vec4){1.0f - ground, 1.0f - ground, 1.0f - ground, 1.0f};
+        TB_LITERAL(tb_vec4){1.0f - ground, 1.0f - ground, 1.0f - ground, 1.0f};
 }
 
 static void plum_styles(tb_theme *theme, const tb_ui_theme *palette, tb_gui_appearance appearance)
@@ -163,7 +163,8 @@ TB_TEST(gui_looks, a_game_registers_a_look_of_its_own)
                                      .styles = plum_styles};
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
 
     TB_TEST_REQUIRE(tb_gui_register_look(fixture.gui, &plum));
     TB_TEST_EXPECT(!tb_gui_register_look(fixture.gui, &plum));
@@ -185,8 +186,8 @@ TB_TEST(gui_looks, the_settings_choose_the_look_and_the_appearance)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){0}, &engine);
+    tb_engine_settings engine = TB_ZERO;
+    tb_engine_settings_add(settings, TB_TEMPORARY_ZERO(tb_engine_settings_options), &engine);
 
     /* No choice made: the engine's look, dark (decision 0034). */
     TB_TEST_EXPECT(tb_gui_follow_look_settings(fixture.gui, &engine));

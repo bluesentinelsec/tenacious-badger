@@ -24,10 +24,10 @@ static uint32_t number_at(const unsigned char *at, size_t size, bool largest_fir
 static tb_bitmap *two_halves(uint32_t across, uint32_t down)
 {
     tb_bitmap *const picture = tb_bitmap_create(across, down, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap_fill(picture, (tb_bitmap_color){255, 0, 0, 255});
-    tb_bitmap_fill_rect(picture,
-                        (tb_bitmap_rect){(int32_t)(across / 2), 0, across - across / 2, down},
-                        (tb_bitmap_color){0, 0, 255, 255});
+    tb_bitmap_fill(picture, TB_LITERAL(tb_bitmap_color){255, 0, 0, 255});
+    tb_bitmap_fill_rect(
+        picture, TB_LITERAL(tb_bitmap_rect){(int32_t)(across / 2), 0, across - across / 2, down},
+        TB_LITERAL(tb_bitmap_color){0, 0, 255, 255});
     return picture;
 }
 

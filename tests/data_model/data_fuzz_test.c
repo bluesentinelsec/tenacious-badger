@@ -70,7 +70,7 @@ TB_TEST(data_fuzz, damaged_scenes_load_safely_and_round_trip)
     char *const full = data_full_form(registry, rich_scene);
     const size_t full_length = tb_str_length(full);
     const size_t capacity = full_length + 64;
-    char *const text = tb_malloc(capacity);
+    char *const text = (char *)tb_malloc(capacity);
     size_t loaded = 0;
 
     TB_TEST_REQUIRE_POINTER(full, !=, NULL);
@@ -134,7 +134,7 @@ TB_TEST(data_fuzz, deep_nesting_is_refused)
     tb_data_document *document = NULL;
     const size_t depth = 400;
     const char head[] = "{\"format\":\"badger-scene\",\"version\":1,\"id\":\"s\",\"name\":";
-    char *const text = tb_malloc(sizeof(head) + depth * 2 + 4);
+    char *const text = (char *)tb_malloc(sizeof(head) + depth * 2 + 4);
     size_t used = sizeof(head) - 1;
 
     memcpy(text, head, used);
@@ -168,7 +168,7 @@ static char *write_schema(const tb_data_registry *registry, const char *format)
     tb_stream_open_buffer(NULL, &sink);
     TB_TEST_REQUIRE_UINT(tb_data_write_schema(registry, format, &sink), ==, TB_DATA_OK);
     bytes = tb_stream_buffer_bytes(&sink, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     memcpy(text, bytes, length);
     text[length] = '\0';
     (void)tb_stream_close(&sink);

@@ -4,7 +4,9 @@
  * that reads the system's set and the kernel's files. The case runs on the
  * first thread of the process, which is the one the count describes, and
  * gives it back the processors it had. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "badger/system.h"
 

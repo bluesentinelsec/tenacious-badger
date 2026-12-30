@@ -9,7 +9,7 @@ static const tb_audio_format stereo = {.sample_rate = 8000, .channels = 2};
 static tb_mixer_clip *make_clip(tb_mixer *mixer, const float *values, size_t frames,
                                 const tb_sound_loop *loop)
 {
-    const tb_sound_spec spec = {.sample_rate = 8000, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = 8000, .channels = 1};
     tb_sound *sound = NULL;
     tb_mixer_clip *clip = NULL;
     TB_TEST_REQUIRE_UINT(
@@ -55,7 +55,7 @@ static void expect_loop(tb_sound_loop_kind kind, uint32_t count, size_t start, s
     const tb_audio_format mono = {.sample_rate = 8000, .channels = 1};
     tb_mixer *const mixer = tb_mixer_create(&mono, 1, NULL);
     const float source[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
-    const tb_sound_loop loop = {.start = start, .end = end, .kind = kind, .play_count = count};
+    const tb_sound_loop loop = {.start = start, .end = end, .play_count = count, .kind = kind};
     tb_mixer_clip *const clip = make_clip(mixer, source, 5, &loop);
     tb_mixer_play_desc desc = TB_MIXER_PLAY_INIT;
     desc.loop = true;
@@ -154,7 +154,7 @@ TB_TEST(audio_mixer, voice_stealing_and_queue_pressure_preserve_handles_and_owne
 TB_TEST(audio_mixer, bus_settings_scale_the_sum_and_master_clips_at_full_scale)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_engine_settings_add(settings, NULL, &engine);
     tb_mixer *const mixer = tb_mixer_create(&stereo, 2, NULL);
     const float one[] = {1};
@@ -190,7 +190,7 @@ typedef struct render_worker
 
 static void consume(void *context)
 {
-    render_worker *const worker = context;
+    render_worker *const worker = (render_worker *)context;
     float out[16] = {0};
     while (tb_platform_atomic_u32_load(&worker->done) == 0)
     {

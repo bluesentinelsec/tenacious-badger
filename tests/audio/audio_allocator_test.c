@@ -56,7 +56,7 @@ static void files_add_bytes(allocator_files *files, const char *name, const void
 static void files_add_wav(allocator_files *files, const char *name, size_t frames)
 {
     static float values[SONG_FRAMES] = {0};
-    const tb_sound_spec spec = {.sample_rate = RATE, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = RATE, .channels = 1};
     tb_sound *sound = NULL;
 
     TB_TEST_REQUIRE(files->count < FILE_MOST);
@@ -86,7 +86,7 @@ static void files_free(allocator_files *files)
 
 static tb_audio_result files_open(void *context, const char *path, tb_stream *stream)
 {
-    allocator_files *const files = context;
+    allocator_files *const files = (allocator_files *)context;
 
     for (size_t index = 0; index < files->count; index++)
     {
@@ -138,7 +138,7 @@ static tb_audio_result tone_open(tb_stream *source, const tb_allocator *allocato
     (void)capacity;
     tone->allocator = allocator;
     tone->left = 3;
-    *info = (tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3};
+    *info = TB_LITERAL(tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3};
     *state = tone;
     return TB_AUDIO_OK;
 }
@@ -146,7 +146,7 @@ static tb_audio_result tone_open(tb_stream *source, const tb_allocator *allocato
 static tb_audio_result tone_read(void *state, float *frames, size_t capacity_frames,
                                  size_t *decoded, char *message, size_t capacity)
 {
-    tone_state *const tone = state;
+    tone_state *const tone = (tone_state *)state;
 
     (void)message;
     (void)capacity;
@@ -162,7 +162,7 @@ static tb_audio_result tone_read(void *state, float *frames, size_t capacity_fra
 
 static void tone_close(void *state)
 {
-    tone_state *const tone = state;
+    tone_state *const tone = (tone_state *)state;
 
     TB_ALLOCATOR_DELETE(tone->allocator, tone_state, tone);
 }
@@ -179,11 +179,11 @@ static const tb_audio_decoder tone_decoder = {.name = "tone",
 TB_TEST(audio_allocator, a_mixer_takes_its_memory_from_its_allocator)
 {
     const tb_audio_format mono = {.sample_rate = RATE, .channels = 1};
-    const tb_sound_spec spec = {.sample_rate = 4000, .channels = 2, .format = TB_SOUND_FORMAT_S16};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_S16, .sample_rate = 4000, .channels = 2};
     const int16_t stereo[] = {1000, -1000, 2000, -2000, 3000, -3000, 4000, -4000};
     const float fed[64] = {0.5f};
     const tb_mixer_play_desc play = TB_MIXER_PLAY_INIT;
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     tb_sound *sound = NULL;
     tb_mixer_clip *clip = NULL;
@@ -230,8 +230,8 @@ TB_TEST(audio_allocator, a_mixer_takes_its_memory_from_its_allocator)
  * and the heap gave nothing. */
 TB_TEST(audio_allocator, a_facade_takes_its_memory_from_its_allocator)
 {
-    const tb_audio_music_options decoded = {.decoded = true, .crossfade_seconds = 0.05};
-    tb_counting_allocator counting = {0};
+    const tb_audio_music_options decoded = {.crossfade_seconds = 0.05, .decoded = true};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     allocator_files files = {.allocator = &allocator};
     tb_audio *audio = NULL;
@@ -243,12 +243,10 @@ TB_TEST(audio_allocator, a_facade_takes_its_memory_from_its_allocator)
     files_add_bytes(&files, "three.tone", "TONE", 4);
     const size_t heap_before = tb_memory_allocations_made();
     TB_TEST_REQUIRE_UINT(
-        tb_audio_open(&(tb_audio_options){.offline = true,
-                                          .format = {.sample_rate = RATE, .channels = CHANNELS},
-                                          .open_file = files_open,
-                                          .open_context = &files,
-                                          .music_buffer_seconds = 0.1,
-                                          .allocator = &allocator},
+        tb_audio_open(TB_TEMPORARY(tb_audio_options,
+                                   .format = {.sample_rate = RATE, .channels = CHANNELS},
+                                   .offline = true, .open_file = files_open, .open_context = &files,
+                                   .music_buffer_seconds = 0.1, .allocator = &allocator),
                       &audio, NULL),
         ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_add_decoder(audio, &tone_decoder), ==, TB_AUDIO_OK);
@@ -290,24 +288,21 @@ TB_TEST(audio_allocator, a_facade_takes_its_memory_from_its_allocator)
  * come back. */
 TB_TEST(audio_allocator, music_decoded_on_a_worker_uses_the_facades_allocator)
 {
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     allocator_files files = {.allocator = &allocator};
     tb_audio *audio = NULL;
     tb_jobs *jobs = NULL;
 
     files_add_wav(&files, "song.wav", SONG_FRAMES);
-    jobs = tb_jobs_create(&(tb_jobs_options){.worker_count = 2});
+    jobs = tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 2));
     TB_TEST_REQUIRE_POINTER(jobs, !=, NULL);
     TB_TEST_REQUIRE_UINT(
-        tb_audio_open(&(tb_audio_options){.offline = true,
-                                          .format = {.sample_rate = RATE, .channels = CHANNELS},
-                                          .open_file = files_open,
-                                          .open_context = &files,
-                                          .music_buffer_seconds = 0.1,
-                                          .jobs = jobs,
-                                          .allocator = &allocator},
-                      &audio, NULL),
+        tb_audio_open(
+            TB_TEMPORARY(tb_audio_options, .format = {.sample_rate = RATE, .channels = CHANNELS},
+                         .offline = true, .open_file = files_open, .open_context = &files,
+                         .music_buffer_seconds = 0.1, .jobs = jobs, .allocator = &allocator),
+            &audio, NULL),
         ==, TB_AUDIO_OK);
     TB_TEST_EXPECT_UINT(tb_audio_play_music(audio, "song.wav", NULL), ==, TB_AUDIO_OK);
     run_frames(audio, 60);

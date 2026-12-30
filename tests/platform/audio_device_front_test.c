@@ -52,7 +52,7 @@ typedef struct fake_listener
 
 static void fake_render(void *context, float *samples, size_t frame_count, uint32_t channels)
 {
-    fake_listener *const listener = context;
+    fake_listener *const listener = (fake_listener *)context;
 
     for (size_t index = 0; index < frame_count * channels; index++)
     {
@@ -69,7 +69,7 @@ static void fake_render(void *context, float *samples, size_t frame_count, uint3
 
 static void fake_stream_main(void *argument)
 {
-    fake_stream *const stream = argument;
+    fake_stream *const stream = (fake_stream *)argument;
 
     while (tb_platform_atomic_u32_load(&stream->quit) == 0u)
     {
@@ -85,7 +85,7 @@ static void fake_stream_main(void *argument)
 
 static void fake_close(void *native)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
 
     backend->closed = true;
 }
@@ -115,7 +115,7 @@ static tb_audio_device_result fake_open(void *native, tb_audio_device_request *r
                                         tb_audio_device *device, void **opened,
                                         tb_audio_device_error *error)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
     fake_stream *stream = NULL;
     const tb_audio_device_latency latency =
         tb_audio_device_latency_of(FAKE_FRAMES, FAKE_FRAMES * 2u, FAKE_RATE, 0.0);
@@ -135,7 +135,7 @@ static tb_audio_device_result fake_open(void *native, tb_audio_device_request *r
     {
         request->format.channels = FAKE_CHANNELS;
     }
-    stream = tb_calloc(1, sizeof(*stream));
+    stream = (fake_stream *)tb_calloc(1, sizeof(*stream));
     stream->device = device;
     stream->threaded = backend->threaded;
     tb_audio_device_set_latency(device, &latency);
@@ -150,8 +150,8 @@ static tb_audio_device_result fake_open(void *native, tb_audio_device_request *r
 
 static void fake_close_stream(void *native, void *opened)
 {
-    fake_backend *const backend = native;
-    fake_stream *const stream = opened;
+    fake_backend *const backend = (fake_backend *)native;
+    fake_stream *const stream = (fake_stream *)opened;
 
     if (stream->threaded)
     {
@@ -187,7 +187,7 @@ static tb_audio_device *open_device(tb_audio_system *system, fake_listener *list
 TB_TEST(platform_audio_device_front, renders_only_while_started)
 {
     fake_backend backend = {0};
-    fake_listener listener = {0};
+    fake_listener listener = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
     const tb_audio_format format = {0};
     tb_audio_device *const device = open_device(system, &listener, &format);
@@ -237,7 +237,7 @@ TB_TEST(platform_audio_device_front, renders_only_while_started)
 TB_TEST(platform_audio_device_front, stop_waits_for_a_render_in_progress)
 {
     fake_backend backend = {.threaded = true};
-    fake_listener listener = {0};
+    fake_listener listener = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
     const tb_audio_format format = {.sample_rate = 44100, .channels = 2};
     tb_audio_device *const device = open_device(system, &listener, &format);
@@ -269,7 +269,7 @@ TB_TEST(platform_audio_device_front, stop_waits_for_a_render_in_progress)
 TB_TEST(platform_audio_device_front, the_backend_resolves_the_format)
 {
     fake_backend backend = {0};
-    fake_listener listener = {0};
+    fake_listener listener = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
     tb_audio_device *device = NULL;
     tb_audio_format format = {0};
@@ -296,7 +296,7 @@ TB_TEST(platform_audio_device_front, the_backend_resolves_the_format)
     tb_audio_device_close(device);
 
     /* No identifier and no name are the default device, and "badger". */
-    format = (tb_audio_format){0};
+    format = TB_LITERAL(tb_audio_format){0};
     device = open_device(system, &listener, &format);
     TB_TEST_EXPECT_STRING(backend.last_device_id, ==, "");
     TB_TEST_EXPECT_STRING(backend.last_request.stream_name, ==, "badger");
@@ -310,7 +310,7 @@ TB_TEST(platform_audio_device_front, the_backend_resolves_the_format)
 TB_TEST(platform_audio_device_front, a_refusal_is_reported)
 {
     fake_backend backend = {.open_result = TB_AUDIO_DEVICE_NOT_FOUND};
-    fake_listener listener = {0};
+    fake_listener listener = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
     tb_audio_device *device = NULL;
     tb_audio_device_error error = TB_AUDIO_DEVICE_ERROR_INIT;
@@ -334,11 +334,11 @@ TB_TEST(platform_audio_device_front, a_refusal_is_reported)
 TB_TEST(platform_audio_device_front, events_queue_in_order)
 {
     fake_backend backend = {0};
-    fake_listener listener = {0};
+    fake_listener listener = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
     const tb_audio_format format = {0};
     tb_audio_device *const device = open_device(system, &listener, &format);
-    tb_audio_device_event event = {0};
+    tb_audio_device_event event = TB_ZERO;
     char long_name[300] = {0};
 
     TB_TEST_EXPECT(!tb_audio_device_next_event(device, &event));
@@ -382,8 +382,8 @@ TB_TEST(platform_audio_device_front, the_system_describes_and_lists)
 {
     fake_backend backend = {0};
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
-    tb_audio_system_info info = {0};
-    tb_audio_device_info devices[2] = {0};
+    tb_audio_system_info info = TB_ZERO;
+    tb_audio_device_info devices[2] = TB_ZERO;
 
     tb_audio_system_get_info(system, &info);
     TB_TEST_EXPECT_STRING(info.backend, ==, "fake");

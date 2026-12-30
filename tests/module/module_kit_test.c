@@ -70,7 +70,7 @@ static tb_vfs_result scene_query(void *state, const char *name, size_t length, t
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = sizeof(kit_scene_text) - 1};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = sizeof(kit_scene_text) - 1};
     return TB_VFS_OK;
 }
 
@@ -99,25 +99,22 @@ static const tb_vfs_source_functions scene_source = {
 
 void kit_host_open(kit_host *host)
 {
-    *host = (kit_host){.profiles = tb_app_profiles_create(),
-                       .data = tb_data_registry_create(NULL),
-                       .scenes = tb_scene_stack_create(),
-                       .commands = tb_command_registry_create(),
-                       /* A GUI with no window, and no font: nothing here draws text. */
-                       .gui = tb_gui_create(&(tb_gui_options){0}),
-                       .ruby = tb_script_libraries_create(),
-                       .vfs = tb_vfs_create(NULL)};
+    *host = TB_LITERAL(kit_host){.profiles = tb_app_profiles_create(),
+                                 .data = tb_data_registry_create(NULL),
+                                 .scenes = tb_scene_stack_create(),
+                                 .commands = tb_command_registry_create(),
+                                 /* A GUI with no window, and no font: nothing here draws text. */
+                                 .gui = tb_gui_create(TB_TEMPORARY_ZERO(tb_gui_options)),
+                                 .ruby = tb_script_libraries_create(),
+                                 .vfs = tb_vfs_create(NULL)};
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(host->data), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(host->vfs, "", 0, (tb_vfs_source){.functions = &scene_source}, 0), ==,
-        TB_VFS_OK);
+        tb_vfs_mount(host->vfs, "", 0, TB_LITERAL(tb_vfs_source){.functions = &scene_source}, 0),
+        ==, TB_VFS_OK);
     tb_gui_resize(host->gui, 640, 480, 1.0f);
-    host->modules = tb_module_registry_create(&(tb_module_host){.gui = host->gui,
-                                                                .profiles = host->profiles,
-                                                                .data = host->data,
-                                                                .scenes = host->scenes,
-                                                                .commands = host->commands,
-                                                                .ruby = host->ruby});
+    host->modules = tb_module_registry_create(TB_TEMPORARY(
+        tb_module_host, .gui = host->gui, .profiles = host->profiles, .data = host->data,
+        .scenes = host->scenes, .commands = host->commands, .ruby = host->ruby));
 }
 
 void kit_host_close(kit_host *host)
@@ -130,7 +127,7 @@ void kit_host_close(kit_host *host)
     tb_app_profiles_destroy(host->profiles);
     tb_script_libraries_destroy(host->ruby);
     tb_vfs_destroy(host->vfs);
-    *host = (kit_host){0};
+    *host = TB_LITERAL(kit_host){0};
 }
 
 static tb_module_result take_linked(tb_module_registry *modules, tb_module_error *error)
@@ -151,12 +148,12 @@ typedef struct kit_counts
 
 static kit_counts count_entries(const kit_host *host)
 {
-    return (kit_counts){.profiles = tb_app_profiles_count(host->profiles),
-                        .types = tb_data_type_count(host->data),
-                        .commands = tb_command_count(host->commands),
-                        .kinds = tb_gui_class_count(host->gui),
-                        .looks = tb_gui_look_count(host->gui),
-                        .libraries = tb_script_libraries_count(host->ruby)};
+    return TB_LITERAL(kit_counts){.profiles = tb_app_profiles_count(host->profiles),
+                                  .types = tb_data_type_count(host->data),
+                                  .commands = tb_command_count(host->commands),
+                                  .kinds = tb_gui_class_count(host->gui),
+                                  .looks = tb_gui_look_count(host->gui),
+                                  .libraries = tb_script_libraries_count(host->ruby)};
 }
 
 static void expect_counts(const kit_host *host, kit_counts expected)
@@ -184,7 +181,7 @@ typedef struct captured
 
 static void capture(void *context, const char *bytes, size_t length)
 {
-    captured *const into = context;
+    captured *const into = (captured *)context;
     const size_t room = sizeof(into->text) - 1 - into->length;
     const size_t taken = length < room ? length : room;
 
@@ -202,14 +199,14 @@ static int run_command(const kit_host *host, const char *command, const char *wh
     const tb_command_io io = {
         .output = capture, .output_context = output, .error = capture, .error_context = errors};
 
-    *output = (captured){0};
-    *errors = (captured){0};
+    *output = TB_LITERAL(captured) TB_ZERO;
+    *errors = TB_LITERAL(captured) TB_ZERO;
     return tb_command_main(host->commands, &program, TB_TEST_COUNT_OF(arguments), arguments, &io);
 }
 
 static void count_draw(tb_app *app, tb_screen *screen, void *user)
 {
-    int *const draws = user;
+    int *const draws = (int *)user;
 
     (void)app;
     (void)screen;
@@ -259,7 +256,8 @@ static void check_component_runs(const kit_host *host)
     TB_TEST_REQUIRE_UINT(tb_scene_stack_push(host->scenes, scene), ==, TB_SCENE_OK);
     const tb_actor dial = tb_scene_find(scene, "dial");
     TB_TEST_REQUIRE(tb_scene_alive(scene, dial));
-    const kit_spinner_state *const spinner = tb_actor_behavior_state(scene, dial, KIT_COMPONENT);
+    const kit_spinner_state *const spinner =
+        (const kit_spinner_state *)tb_actor_behavior_state(scene, dial, KIT_COMPONENT);
     TB_TEST_REQUIRE_POINTER(spinner, !=, NULL);
     TB_TEST_EXPECT_FLOAT(spinner->speed, ==, 2.0);
     tb_scene_stack_update(host->scenes, 0.25);
@@ -310,8 +308,8 @@ static void check_format_migrates_and_round_trips(const kit_host *host)
 /* The command is found by the program's command line, and runs. */
 static void check_command(const kit_host *host)
 {
-    captured output = {0};
-    captured errors = {0};
+    captured output = TB_ZERO;
+    captured errors = TB_ZERO;
 
     TB_TEST_REQUIRE_POINTER(tb_command_find(host->commands, KIT_COMMAND), !=, NULL);
     TB_TEST_EXPECT_INT(run_command(host, KIT_COMMAND, "badger", &output, &errors), ==,
@@ -334,8 +332,8 @@ static tb_widget check_widget(const kit_host *host)
 {
     const tb_widget_class *const kind = tb_gui_find_class(host->gui, KIT_WIDGET);
     tb_widget meter = {0};
-    tb_gui_file_error error = {0};
-    tb_gui_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE_POINTER(kind, !=, NULL);
     TB_TEST_EXPECT_UINT(tb_gui_class_widget_count(host->gui, kind), ==, 0);
@@ -435,9 +433,9 @@ static void expect_nothing_of_the_kit(const kit_host *host)
 {
     tb_data_document *loaded = NULL;
     tb_widget meter = {0};
-    tb_gui_file_error error = {0};
-    captured output = {0};
-    captured errors = {0};
+    tb_gui_file_error error = TB_ZERO;
+    captured output = TB_ZERO;
+    captured errors = TB_ZERO;
 
     TB_TEST_EXPECT_POINTER(tb_module_registry_find(host->modules, KIT_MODULE_NAME), ==, NULL);
     TB_TEST_EXPECT_POINTER(tb_app_profiles_find(host->profiles, KIT_PROFILE), ==, NULL);
@@ -483,12 +481,12 @@ void kit_check_every_entry(kit_take_function *take, bool dynamic)
     /* One profile, two types (the component and the format's root), one
      * command, one kind, one look and one native library more than the
      * engine's own. */
-    expect_counts(&host, (kit_counts){.profiles = before.profiles + 1,
-                                      .types = before.types + 2,
-                                      .commands = before.commands + 1,
-                                      .kinds = before.kinds + 1,
-                                      .looks = before.looks + 1,
-                                      .libraries = before.libraries + 1});
+    expect_counts(&host, TB_LITERAL(kit_counts){.profiles = before.profiles + 1,
+                                                .types = before.types + 2,
+                                                .commands = before.commands + 1,
+                                                .kinds = before.kinds + 1,
+                                                .looks = before.looks + 1,
+                                                .libraries = before.libraries + 1});
 
     check_profile(&host);
     check_format_migrates_and_round_trips(&host);
@@ -738,19 +736,19 @@ TB_TEST(module_removal, a_format_is_removed_with_its_migrations)
 
     memo_migrations = 0;
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(data, &(tb_data_type_info){.name = "memo_root"}, &type), ==,
+        tb_data_define_type(data, TB_TEMPORARY(tb_data_type_info, .name = "memo_root"), &type), ==,
         TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(type, &(tb_data_field_info){.name = "text", .kind = TB_DATA_KIND_STRING}),
-        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "text",
+                                                              .kind = TB_DATA_KIND_STRING)),
+                         ==, TB_DATA_OK);
     TB_TEST_EXPECT_UINT(tb_data_remove_format(data, "memo"), ==, TB_DATA_NOT_FOUND);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            data, &(tb_data_format_info){.name = "memo", .version = 2, .root_type = "memo_root"}),
+        tb_data_define_format(data, TB_TEMPORARY(tb_data_format_info, .name = "memo", .version = 2,
+                                                 .root_type = "memo_root")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            data, &(tb_data_format_info){.name = "other", .version = 1, .root_type = "memo_root"}),
+        tb_data_define_format(data, TB_TEMPORARY(tb_data_format_info, .name = "other", .version = 1,
+                                                 .root_type = "memo_root")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_migration(data, "memo", 1, memo_from_1, NULL), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_load(data, memo_1, sizeof(memo_1) - 1, NULL, &loaded, NULL), ==,
@@ -771,8 +769,8 @@ TB_TEST(module_removal, a_format_is_removed_with_its_migrations)
 
     /* Its name is free: a format of one version, with nothing to migrate. */
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            data, &(tb_data_format_info){.name = "memo", .version = 1, .root_type = "memo_root"}),
+        tb_data_define_format(data, TB_TEMPORARY(tb_data_format_info, .name = "memo", .version = 1,
+                                                 .root_type = "memo_root")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_load(data, memo_1, sizeof(memo_1) - 1, NULL, &loaded, NULL), ==,
                          TB_DATA_OK);
@@ -819,13 +817,13 @@ TB_TEST(module_removal, a_behavior_is_taken_off_a_stack_once_no_scene_runs_it)
     /* The scene's actor carries the kit's component, which needs its
      * type for the scene to load. */
     TB_TEST_REQUIRE_UINT(tb_data_define_type(host.data,
-                                             &(tb_data_type_info){.name = KIT_COMPONENT,
-                                                                  .role = TB_DATA_ROLE_COMPONENT},
+                                             TB_TEMPORARY(tb_data_type_info, .name = KIT_COMPONENT,
+                                                          .role = TB_DATA_ROLE_COMPONENT),
                                              &spinner),
                          ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(spinner,
-                          &(tb_data_field_info){.name = "speed", .kind = TB_DATA_KIND_FLOAT}),
+        tb_data_add_field(
+            spinner, TB_TEMPORARY(tb_data_field_info, .name = "speed", .kind = TB_DATA_KIND_FLOAT)),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_scene_load(host.data, host.vfs, KIT_SCENE_PATH, NULL, &scene, NULL), ==,
                          TB_SCENE_OK);

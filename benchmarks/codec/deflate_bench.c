@@ -24,7 +24,7 @@ typedef struct deflate_state
 
 static void run_deflate(void *context)
 {
-    const deflate_state *const state = context;
+    const deflate_state *const state = (const deflate_state *)context;
     size_t written = 0;
     (void)tb_deflate(TB_DEFLATE_RAW, state->level, state->input, state->size, state->output,
                      state->capacity, &written);
@@ -70,10 +70,10 @@ void tb_bench_deflate(tb_bench *bench)
     }
     size = tb_bench_size(bench, DEFLATE_BENCH_SIZE);
     capacity = tb_deflate_bound(size);
-    output = tb_malloc(capacity);
+    output = (unsigned char *)tb_malloc(capacity);
     for (size_t kind = 0; kind < 3; kind++)
     {
-        inputs[kind] = tb_malloc(size);
+        inputs[kind] = (unsigned char *)tb_malloc(size);
     }
     fill_words(inputs[0], size);
     for (size_t index = 0; index < size; index++)
@@ -86,7 +86,7 @@ void tb_bench_deflate(tb_bench *bench)
         for (size_t level = 0; level < 3; level++)
         {
             states[kind][level] =
-                (deflate_state){inputs[kind], size, output, capacity, levels[level]};
+                TB_LITERAL(deflate_state){inputs[kind], size, output, capacity, levels[level]};
             cases[kind][level].name = names[kind];
             cases[kind][level].variant = variants[level];
             cases[kind][level].run = run_deflate;

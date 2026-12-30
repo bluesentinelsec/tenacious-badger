@@ -51,10 +51,22 @@ static void *fontpack_allocate(size_t size)
     return memory;
 }
 
+/* The C library's bounds-checked opening of a file, where it has one: a library that has it
+ * may warn of the other. NULL where the file cannot be opened. */
+static FILE *fontpack_open(const char *path, const char *mode)
+{
+#if defined(__STDC_SECURE_LIB__) || defined(__STDC_LIB_EXT1__)
+    FILE *stream = NULL;
+    return fopen_s(&stream, path, mode) == 0 ? stream : NULL;
+#else
+    return fopen(path, mode);
+#endif
+}
+
 static int fontpack_read(const char *path, fontpack_buffer *file)
 {
     int status = EXIT_FAILURE;
-    FILE *stream = fopen(path, "rb");
+    FILE *stream = fontpack_open(path, "rb");
     long size = 0;
     if (stream == NULL)
     {
@@ -73,7 +85,7 @@ static int fontpack_read(const char *path, fontpack_buffer *file)
         goto cleanup;
     }
     file->length = (size_t)size;
-    file->bytes = fontpack_allocate(file->length);
+    file->bytes = (unsigned char *)fontpack_allocate(file->length);
     if (fread(file->bytes, 1, file->length, stream) != file->length)
     {
         fontpack_fail("cannot read ", path);
@@ -93,7 +105,7 @@ static int fontpack_compress(const fontpack_buffer *file, fontpack_buffer *strea
     int status = EXIT_FAILURE;
     tb_deflate_result result = TB_DEFLATE_OK;
 
-    stream->bytes = fontpack_allocate(capacity);
+    stream->bytes = (unsigned char *)fontpack_allocate(capacity);
     result = tb_deflate(TB_DEFLATE_ZLIB, TB_DEFLATE_BEST_LEVEL, file->bytes, file->length,
                         stream->bytes, capacity, &stream->length);
     if (result != TB_DEFLATE_OK)
@@ -101,7 +113,7 @@ static int fontpack_compress(const fontpack_buffer *file, fontpack_buffer *strea
         fontpack_fail("cannot compress: ", tb_deflate_result_name(result));
         return EXIT_FAILURE;
     }
-    check = fontpack_allocate(file->length);
+    check = (unsigned char *)fontpack_allocate(file->length);
     result =
         tb_inflate(TB_DEFLATE_ZLIB, stream->bytes, stream->length, check, file->length, &written);
     if (result != TB_DEFLATE_OK)
@@ -126,7 +138,7 @@ static char *fontpack_format_array(const fontpack_buffer *stream, size_t *length
     size_t lines = stream->length / FONTPACK_BYTES_PER_LINE + 1;
     size_t capacity =
         stream->length * FONTPACK_CHARACTERS_PER_BYTE + lines * FONTPACK_LINE_OVERHEAD + 1;
-    char *text = fontpack_allocate(capacity);
+    char *text = (char *)fontpack_allocate(capacity);
     size_t used = 0;
     for (size_t index = 0; index < stream->length; index++)
     {
@@ -170,7 +182,7 @@ static int fontpack_write(const char *path, const char *input, const char *symbo
 {
     size_t array_length = 0;
     char *array = fontpack_format_array(stream, &array_length);
-    FILE *output = fopen(path, "wb");
+    FILE *output = fontpack_open(path, "wb");
     int status = EXIT_FAILURE;
     if (output == NULL)
     {

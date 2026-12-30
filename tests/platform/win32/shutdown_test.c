@@ -25,7 +25,7 @@ typedef struct told
 
 static void tell(tb_shutdown_reason reason, void *context)
 {
-    told *listener = context;
+    told *listener = (told *)context;
     listener->calls += 1;
     listener->reason = reason;
 }

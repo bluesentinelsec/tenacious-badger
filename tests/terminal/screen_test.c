@@ -138,8 +138,8 @@ TB_TEST(terminal_screen, styles_and_attributes)
     put(&made, 2, 0, "c");
     style.attributes = TB_SCREEN_DIM | TB_SCREEN_ITALIC | TB_SCREEN_UNDERLINE | TB_SCREEN_REVERSE |
                        TB_SCREEN_STRIKETHROUGH;
-    style.foreground = (tb_screen_color){0};
-    style.background = (tb_screen_color){0};
+    style.foreground = TB_LITERAL(tb_screen_color){0};
+    style.background = TB_LITERAL(tb_screen_color){0};
     (void)tb_screen_put_text(&made.whole, 3, 0, &style, "d", 1);
     TB_TEST_EXPECT(flushed(&made, "\x1b[0m\x1b[H\x1b[2J\x1b[0;1;31;104mab\x1b[0mc"
                                   "\x1b[0;2;3;4;7;9md\x1b[0m"));
@@ -291,7 +291,7 @@ TB_TEST(terminal_screen, resizing_and_drawing_again)
 TB_TEST(terminal_screen, recorded_keys_drawn)
 {
     fixture made = open_fixture(6, 2, TB_SCREEN_COLORS_256);
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     uint32_t column = 0;
     size_t length = 0;
     tb_terminal_feed(made.terminal, "a\xC3\xA9\x1b[B\xE6\x97\xA5", 9);

@@ -45,7 +45,7 @@ static void write_archive(const tar_state *state, tb_stream *sink)
 
 static void run_write(void *context)
 {
-    const tar_state *const state = context;
+    const tar_state *const state = (const tar_state *)context;
     tb_stream sink = {0};
     size_t length = 0;
     tb_stream_open_buffer(NULL, &sink);
@@ -57,7 +57,7 @@ static void run_write(void *context)
 
 static void run_read(void *context)
 {
-    const tar_state *const state = context;
+    const tar_state *const state = (const tar_state *)context;
     static unsigned char buffer[16384];
     tb_stream source = {0};
     tb_tar_reader *reader = NULL;
@@ -97,7 +97,7 @@ void tb_bench_tar(tb_bench *bench)
         return;
     }
     state.files = tb_bench_size(bench, TAR_FILES);
-    state.data = tb_malloc(TAR_FILE_SIZE);
+    state.data = (unsigned char *)tb_malloc(TAR_FILE_SIZE);
     for (size_t index = 0; index < TAR_FILE_SIZE; index++)
     {
         state.data[index] = (unsigned char)tb_bench_random(&random);

@@ -56,20 +56,20 @@ static void make_samples(sample *samples, size_t *count)
     }
     long_name[sizeof(long_name) - 2] = 'z';
     long_name[sizeof(long_name) - 1] = '\0';
-    samples[0] = (sample){"textures/rock.txt", text, TEXT_SIZE, TB_PACKAGE_DEFLATED};
-    samples[1] = (sample){"sounds/noise.bin", noise, NOISE_SIZE, TB_PACKAGE_STORED};
-    samples[2] = (sample){"empty", NULL, 0, TB_PACKAGE_STORED};
-    samples[3] = (sample){"a", text, 1, TB_PACKAGE_STORED};
-    samples[4] = (sample){long_name, text, 100, TB_PACKAGE_DEFLATED};
-    samples[5] = (sample){"\xc3\xbc"
-                          "n"
-                          "\xc3\xaf"
-                          "c"
-                          "\xc3\xb6"
-                          "de/f"
-                          "\xc3\xa9"
-                          ".txt",
-                          noise, 17, TB_PACKAGE_STORED};
+    samples[0] = TB_LITERAL(sample){"textures/rock.txt", text, TEXT_SIZE, TB_PACKAGE_DEFLATED};
+    samples[1] = TB_LITERAL(sample){"sounds/noise.bin", noise, NOISE_SIZE, TB_PACKAGE_STORED};
+    samples[2] = TB_LITERAL(sample){"empty", NULL, 0, TB_PACKAGE_STORED};
+    samples[3] = TB_LITERAL(sample){"a", text, 1, TB_PACKAGE_STORED};
+    samples[4] = TB_LITERAL(sample){long_name, text, 100, TB_PACKAGE_DEFLATED};
+    samples[5] = TB_LITERAL(sample){"\xc3\xbc"
+                                    "n"
+                                    "\xc3\xaf"
+                                    "c"
+                                    "\xc3\xb6"
+                                    "de/f"
+                                    "\xc3\xa9"
+                                    ".txt",
+                                    noise, 17, TB_PACKAGE_STORED};
     *count = 6;
 }
 
@@ -150,7 +150,7 @@ static tb_package_result open_bytes(const void *bytes, size_t length, const uint
 
 TB_TEST(codec_package, entries_read_back_plain_and_obfuscated)
 {
-    sample samples[8] = {0};
+    sample samples[8] = TB_ZERO;
     size_t count = 0;
     make_samples(samples, &count);
     for (size_t pass = 0; pass < 2; pass++)
@@ -270,7 +270,7 @@ static bool contains(const unsigned char *bytes, size_t length, const void *patt
  * of the same entries differ, each by its salt; and keys are checked. */
 TB_TEST(codec_package, obfuscation_hides_names_and_data_and_checks_keys)
 {
-    sample samples[8] = {0};
+    sample samples[8] = TB_ZERO;
     size_t count = 0;
     tb_stream first = {0};
     tb_stream second = {0};
@@ -326,8 +326,8 @@ typedef struct reader_job
 
 static void read_everything(void *context)
 {
-    reader_job *const job = context;
-    static _Thread_local unsigned char data[TEXT_SIZE];
+    reader_job *const job = (reader_job *)context;
+    static TB_THREAD_LOCAL unsigned char data[TEXT_SIZE];
     for (size_t round = 0; round < 20; round++)
     {
         for (size_t index = 0; index < job->count; index++)
@@ -351,13 +351,13 @@ TB_TEST(codec_package, many_threads_read_one_obfuscated_package_at_once)
     {
         THREADS = 8
     };
-    sample samples[8] = {0};
+    sample samples[8] = TB_ZERO;
     size_t count = 0;
     tb_stream buffer = {0};
     tb_stream source = {0};
     tb_package *package = NULL;
-    tb_thread threads[THREADS] = {0};
-    reader_job jobs[THREADS] = {0};
+    tb_thread threads[THREADS] = TB_ZERO;
+    reader_job jobs[THREADS] = TB_ZERO;
     size_t length = 0;
     const unsigned char *bytes = NULL;
     make_samples(samples, &count);
@@ -365,7 +365,8 @@ TB_TEST(codec_package, many_threads_read_one_obfuscated_package_at_once)
     TB_TEST_REQUIRE_UINT(open_bytes(bytes, length, game_key, &source, &package), ==, TB_PACKAGE_OK);
     for (size_t index = 0; index < THREADS; index++)
     {
-        jobs[index] = (reader_job){.package = package, .samples = samples, .count = count};
+        jobs[index] =
+            TB_LITERAL(reader_job){.package = package, .samples = samples, .count = count};
         tb_thread_create(&threads[index], read_everything, &jobs[index]);
     }
     for (size_t index = 0; index < THREADS; index++)
@@ -391,7 +392,7 @@ typedef struct sink
 static tb_stream_result sink_write(void *state, const void *bytes, size_t length,
                                    size_t *transferred)
 {
-    sink *const output = state;
+    sink *const output = (sink *)state;
     (void)bytes;
     *transferred = 0;
     if (output->length >= output->limit)
@@ -504,7 +505,7 @@ static uint64_t get64(const unsigned char *bytes)
 /* A plain package of the samples, to damage. */
 static void make_copy(copy *output)
 {
-    sample samples[8] = {0};
+    sample samples[8] = TB_ZERO;
     size_t count = 0;
     tb_stream buffer = {0};
     size_t length = 0;
@@ -650,9 +651,9 @@ TB_TEST(codec_package, damaged_headers_footers_and_indexes_are_refused)
                         TB_PACKAGE_MALFORMED);
     /* A limit on entries. */
     make_copy(&input);
-    TB_TEST_EXPECT_UINT(
-        open_and_read(input.bytes, input.length, NULL, &(tb_package_options){.max_entries = 5}), ==,
-        TB_PACKAGE_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(open_and_read(input.bytes, input.length, NULL,
+                                      TB_TEMPORARY(tb_package_options, .max_entries = 5)),
+                        ==, TB_PACKAGE_TOO_LARGE);
 }
 
 TB_TEST(codec_package, damaged_data_is_malformed_when_read)
@@ -675,7 +676,7 @@ TB_TEST(codec_package, mutated_packages_are_survived)
     for (size_t trial = 0; trial < 1000; trial++)
     {
         const bool obfuscated = (trial & 1u) != 0;
-        sample samples[8] = {0};
+        sample samples[8] = TB_ZERO;
         size_t count = 0;
         tb_stream buffer = {0};
         size_t length = 0;

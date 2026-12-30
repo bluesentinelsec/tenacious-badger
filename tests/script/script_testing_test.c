@@ -23,7 +23,7 @@ typedef struct testing_console
 
 static bool testing_write(void *context, tb_script_stream stream, const char *bytes, size_t length)
 {
-    testing_console *console = context;
+    testing_console *console = (testing_console *)context;
     char **text = stream == TB_SCRIPT_ERROR ? &console->error : &console->output;
     char *longer = tb_fmt_string(NULL, "%s%.*s", *text, (int)length, bytes);
     tb_str_free(NULL, *text);
@@ -66,8 +66,8 @@ static void testing_start(testing_fixture *fixture, size_t count, bool test)
     script_fixture_mount(fixture->vfs, "tested", "Tool");
     fixture->console.output = tb_str_dup(NULL, "");
     fixture->console.error = tb_str_dup(NULL, "");
-    fixture->functions =
-        (tb_script_console){testing_write, testing_read, testing_flush, &fixture->console};
+    fixture->functions = TB_LITERAL(tb_script_console){testing_write, testing_read, testing_flush,
+                                                       &fixture->console};
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture->vfs;
     config.roots = testing_roots;

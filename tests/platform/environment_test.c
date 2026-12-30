@@ -183,7 +183,7 @@ static bool same_text(const char *left, const char *right)
 
 static bool look_for(const char *name, const char *value, void *context)
 {
-    search *looking = context;
+    search *looking = (search *)context;
     looking->visited += 1;
     if (looking->name != NULL && same_text(name, looking->name) && same_text(value, looking->value))
     {

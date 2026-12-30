@@ -24,7 +24,7 @@ typedef struct test_clipboard
 
 static bool test_read(void *user, char **text, size_t *length)
 {
-    test_clipboard *const clipboard = user;
+    test_clipboard *const clipboard = (test_clipboard *)user;
 
     clipboard->reads++;
     if (clipboard->refuses_reads)
@@ -36,7 +36,7 @@ static bool test_read(void *user, char **text, size_t *length)
     if (clipboard->has_text)
     {
         /* The GUI takes the text over, and frees it. */
-        char *const copy = tb_malloc(clipboard->length + 1u);
+        char *const copy = (char *)tb_malloc(clipboard->length + 1u);
         memcpy(copy, clipboard->text, clipboard->length + 1u);
         *text = copy;
         *length = clipboard->length;
@@ -46,7 +46,7 @@ static bool test_read(void *user, char **text, size_t *length)
 
 static bool test_write(void *user, tb_text text)
 {
-    test_clipboard *const clipboard = user;
+    test_clipboard *const clipboard = (test_clipboard *)user;
 
     clipboard->writes++;
     if (clipboard->refuses_writes || text.length >= sizeof(clipboard->text))
@@ -69,7 +69,8 @@ static void put(test_clipboard *clipboard, const char *text)
 
 static tb_widget placed_entry(gui_fixture *fixture, const char *text)
 {
-    const tb_widget entry = tb_entry(tb_gui_root(fixture->gui), &(tb_entry_desc){.text = text});
+    const tb_widget entry =
+        tb_entry(tb_gui_root(fixture->gui), TB_TEMPORARY(tb_entry_desc, .text = text));
 
     TB_TEST_REQUIRE(tb_grid(entry, NULL));
     gui_update(fixture);
@@ -99,7 +100,7 @@ TB_TEST(gui_clipboard, a_gui_alone_has_a_clipboard_of_its_own)
 TB_TEST(gui_clipboard, text_widgets_copy_to_and_paste_from_the_clipboard_given)
 {
     gui_fixture fixture = {0};
-    test_clipboard clipboard = {0};
+    test_clipboard clipboard = TB_ZERO;
     const tb_ui_clipboard_functions functions = {
         .read = test_read, .write = test_write, .user = &clipboard};
 
@@ -140,7 +141,7 @@ TB_TEST(gui_clipboard, text_widgets_copy_to_and_paste_from_the_clipboard_given)
 TB_TEST(gui_clipboard, the_guis_own_clipboard_is_the_fallback)
 {
     gui_fixture fixture = {0};
-    test_clipboard clipboard = {0};
+    test_clipboard clipboard = TB_ZERO;
     const tb_ui_clipboard_functions functions = {
         .read = test_read, .write = test_write, .user = &clipboard};
 

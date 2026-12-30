@@ -536,7 +536,7 @@ test_font *test_font_create(void)
     test_table_u32(maxp, 0x00005000);
     test_table_u16(maxp, 0);
 
-    test_glyph glyphs[3] = {0};
+    test_glyph glyphs[3] = TB_ZERO;
     const test_point square[] = {{0, 0, true}, {0, 100, true}, {100, 100, true}, {100, 0, true}};
     const uint16_t square_ends[] = {3};
     test_simple_glyph(&glyphs[1], square, 4, square_ends, 1);

@@ -114,7 +114,7 @@ static const tb_hid_link fake_link = {
 
 static void fresh_channel(size_t answered)
 {
-    channel = (fake_channel){.answered = answered};
+    channel = TB_LITERAL(fake_channel){.answered = answered};
 }
 
 /* ---------------------------------------------------------------------------
@@ -160,7 +160,7 @@ TB_TEST(platform_gamepad_switch2, replies_are_checked)
  * above it, the extent below; flash never written is refused. */
 TB_TEST(platform_gamepad_switch2, calibration_is_unpacked)
 {
-    tb_switch2_stick stick = {0};
+    tb_switch2_stick stick = TB_ZERO;
     const tb_switch2_stick before = {{1, 2, 3}, {4, 5, 6}};
     uint8_t blank[TB_SWITCH2_CALIBRATION_SIZE] = {0};
 
@@ -225,7 +225,7 @@ TB_TEST(platform_gamepad_switch2, start_sends_the_setup_in_order)
     };
     const uint32_t addresses[] = {TB_SWITCH2_FLASH_FACTORY_LEFT, TB_SWITCH2_FLASH_USER_LEFT,
                                   TB_SWITCH2_FLASH_FACTORY_RIGHT, TB_SWITCH2_FLASH_USER_RIGHT};
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
 
     fresh_channel(SIZE_MAX);
     tb_switch2_driver.start(&pad, &fake_link);
@@ -258,7 +258,7 @@ TB_TEST(platform_gamepad_switch2, start_sends_the_setup_in_order)
  * factory's. */
 TB_TEST(platform_gamepad_switch2, user_calibration_wins)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
 
     fresh_channel(SIZE_MAX);
     channel.user_calibration = true;
@@ -273,7 +273,7 @@ TB_TEST(platform_gamepad_switch2, user_calibration_wins)
  * first read fails, and the sticks keep the default calibration. */
 TB_TEST(platform_gamepad_switch2, no_channel_keeps_the_defaults)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
 
     fresh_channel(0);
     tb_switch2_driver.start(&pad, &fake_link);
@@ -293,7 +293,7 @@ TB_TEST(platform_gamepad_switch2, no_channel_keeps_the_defaults)
  * and the setup goes on to the end. */
 TB_TEST(platform_gamepad_switch2, a_failed_step_is_remembered)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
 
     fresh_channel(6);
     tb_switch2_driver.start(&pad, &fake_link);
@@ -307,7 +307,7 @@ TB_TEST(platform_gamepad_switch2, a_failed_step_is_remembered)
 
 static tb_switch2 calibrated_pad(void)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
 
     fresh_channel(0);
     tb_switch2_driver.start(&pad, &fake_link);
@@ -437,7 +437,7 @@ TB_TEST(platform_gamepad_switch2, common_report_buttons_by_place)
 /* Sticks are 12-bit pairs, up positive, scaled by the calibration read. */
 TB_TEST(platform_gamepad_switch2, sticks_through_the_calibration)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
     uint8_t report[TB_SWITCH2_REPORT_SIZE] = {TB_SWITCH2_REPORT_PRO};
     tb_gamepad_state state = {0};
 
@@ -489,7 +489,7 @@ TB_TEST(platform_gamepad_switch2, other_reports_are_passed_over)
  * strength is held to 450 of the pad's 1023. */
 TB_TEST(platform_gamepad_switch2, rumble_report_packs_both_grips)
 {
-    tb_switch2 pad = {0};
+    tb_switch2 pad = TB_ZERO;
     uint8_t report[TB_SWITCH2_REPORT_SIZE] = {0};
     /* High 0x187 at 450 (0x1c2), low 0x112 at 0. */
     const uint8_t high_only[] = {0x50, 0x87, 0x09, 0x27, 0x11, 0x00};

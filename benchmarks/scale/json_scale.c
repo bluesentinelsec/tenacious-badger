@@ -52,7 +52,7 @@ typedef struct json_sink
 static tb_stream_result sink_write(void *state, const void *bytes, size_t length,
                                    size_t *transferred)
 {
-    json_sink *const sink = state;
+    json_sink *const sink = (json_sink *)state;
 
     if (sink->bytes != NULL)
     {
@@ -171,7 +171,7 @@ static void make_dataset(json_scale *scale, uint64_t bytes)
     counter.length = 0;
     write_dataset(&counter, scale->records);
     keeper.capacity = (size_t)counter.length;
-    keeper.bytes = tb_malloc(keeper.capacity);
+    keeper.bytes = (unsigned char *)tb_malloc(keeper.capacity);
     write_dataset(&keeper, scale->records);
     scale->text = (char *)keeper.bytes;
     scale->length = keeper.capacity;
@@ -190,7 +190,7 @@ static void free_dataset(json_scale *scale)
 
 static void run_write_stream(void *context)
 {
-    const json_scale *const scale = context;
+    const json_scale *const scale = (const json_scale *)context;
     json_sink counter = {0};
 
     write_dataset(&counter, scale->records);
@@ -199,13 +199,13 @@ static void run_write_stream(void *context)
 
 static void run_read_stream(void *context)
 {
-    const json_scale *const scale = context;
+    const json_scale *const scale = (const json_scale *)context;
     tb_json_reader *const reader = tb_json_reader_create(scale->text, scale->length, NULL, NULL);
     uint64_t events = 0;
 
     for (;;)
     {
-        tb_json_token token = {0};
+        tb_json_token token = TB_ZERO;
 
         if (tb_json_reader_next(reader, &token) != TB_JSON_OK || token.event == TB_JSON_EVENT_END)
         {
@@ -219,7 +219,7 @@ static void run_read_stream(void *context)
 
 static void run_read_tree(void *context)
 {
-    const json_scale *const scale = context;
+    const json_scale *const scale = (const json_scale *)context;
     const tb_json_value *root = NULL;
 
     tb_arena_reset(scale->arena);
@@ -229,7 +229,7 @@ static void run_read_tree(void *context)
 
 static void run_write_tree(void *context)
 {
-    const json_scale *const scale = context;
+    const json_scale *const scale = (const json_scale *)context;
     json_sink counter = {0};
     tb_stream stream = {.functions = &json_sink_functions, .state = &counter};
     tb_json_writer *const writer = tb_json_writer_create(&stream, TB_JSON_COMPACT, NULL);
@@ -301,25 +301,26 @@ static tb_data_registry *make_registry(void)
     tb_data_type *record = NULL;
     tb_data_type *root = NULL;
 
-    (void)tb_data_define_type(registry, &(tb_data_type_info){.name = "bench.record"}, &record);
+    (void)tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "bench.record"),
+                              &record);
     for (size_t index = 0; index < sizeof(record_fields) / sizeof(record_fields[0]); index++)
     {
         (void)tb_data_add_field(record, &record_fields[index]);
     }
-    (void)tb_data_define_type(registry, &(tb_data_type_info){.name = "bench.dataset"}, &root);
-    (void)tb_data_add_field(root, &(tb_data_field_info){.name = "items",
-                                                        .kind = TB_DATA_KIND_LIST,
-                                                        .element_kind = TB_DATA_KIND_STRUCT,
-                                                        .type = "bench.record"});
-    (void)tb_data_define_format(registry, &(tb_data_format_info){.name = JSON_SCALE_FORMAT,
-                                                                 .version = 1,
-                                                                 .root_type = "bench.dataset"});
+    (void)tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "bench.dataset"),
+                              &root);
+    (void)tb_data_add_field(
+        root, TB_TEMPORARY(tb_data_field_info, .name = "items", .kind = TB_DATA_KIND_LIST,
+                           .element_kind = TB_DATA_KIND_STRUCT, .type = "bench.record"));
+    (void)tb_data_define_format(registry,
+                                TB_TEMPORARY(tb_data_format_info, .name = JSON_SCALE_FORMAT,
+                                             .version = 1, .root_type = "bench.dataset"));
     return registry;
 }
 
 static void run_load_document(void *context)
 {
-    json_scale *const scale = context;
+    json_scale *const scale = (json_scale *)context;
 
     (void)tb_data_load(scale->registry, scale->text, scale->length, NULL, &scale->document, NULL);
     tb_bench_keep(scale->document != NULL ? 1 : 0);
@@ -327,7 +328,7 @@ static void run_load_document(void *context)
 
 static void destroy_document(void *context)
 {
-    json_scale *const scale = context;
+    json_scale *const scale = (json_scale *)context;
 
     if (scale->document != NULL)
     {
@@ -338,7 +339,7 @@ static void destroy_document(void *context)
 
 static void run_save_document(void *context)
 {
-    const json_scale *const scale = context;
+    const json_scale *const scale = (const json_scale *)context;
     json_sink counter = {0};
     tb_stream stream = {.functions = &json_sink_functions, .state = &counter};
 

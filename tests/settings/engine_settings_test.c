@@ -17,7 +17,7 @@ TB_TEST(settings_engine, the_families_are_those_of_an_options_menu_in_its_order)
     static const bool for_players[] = {true, true, true,  true,  true, true,
                                        true, true, false, false, false};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_REQUIRE_UINT(tb_settings_family_count(settings), ==, TB_TEST_COUNT_OF(names));
@@ -38,7 +38,7 @@ TB_TEST(settings_engine, the_families_are_those_of_an_options_menu_in_its_order)
 TB_TEST(settings_engine, every_setting_is_described_and_in_the_structure)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_setting *pointers[sizeof(tb_engine_settings) / sizeof(tb_setting *)] = {0};
     const size_t pointer_count = TB_TEST_COUNT_OF(pointers);
 
@@ -64,12 +64,13 @@ TB_TEST(settings_engine, developer_builds_start_in_a_window_and_quit_without_ask
 {
     tb_settings *const developer = tb_settings_create();
     tb_settings *const release = tb_settings_create();
-    tb_engine_settings in_developer = {0};
-    tb_engine_settings in_release = {0};
+    tb_engine_settings in_developer = TB_ZERO;
+    tb_engine_settings in_release = TB_ZERO;
 
-    tb_engine_settings_add(developer, &(tb_engine_settings_options){.developer = true},
+    tb_engine_settings_add(developer, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
                            &in_developer);
-    tb_engine_settings_add(release, &(tb_engine_settings_options){.developer = false}, &in_release);
+    tb_engine_settings_add(release, TB_TEMPORARY(tb_engine_settings_options, .developer = false),
+                           &in_release);
     TB_TEST_EXPECT_UINT(tb_setting_choice(in_developer.display.window_mode), ==,
                         TB_WINDOW_MODE_WINDOWED);
     TB_TEST_EXPECT(tb_setting_boolean(in_developer.developer.quit_without_asking));
@@ -92,9 +93,9 @@ TB_TEST(settings_engine, developer_builds_start_in_a_window_and_quit_without_ask
 TB_TEST(settings_engine, an_interface_is_dark_in_the_engines_look_by_default)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){0}, &engine);
+    tb_engine_settings_add(settings, TB_TEMPORARY_ZERO(tb_engine_settings_options), &engine);
     const size_t appearance = tb_setting_choice(engine.user_interface.appearance);
     TB_TEST_EXPECT_STRING(tb_setting_choice_name(engine.user_interface.appearance, appearance), ==,
                           "dark");
@@ -109,7 +110,7 @@ TB_TEST(settings_engine, an_interface_is_dark_in_the_engines_look_by_default)
 TB_TEST(settings_engine, every_default_writes_and_reads_back)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     for (size_t index = 0; index < tb_settings_count(settings); index++)
@@ -135,7 +136,7 @@ TB_TEST(settings_engine, every_default_writes_and_reads_back)
 TB_TEST(settings_engine, the_overall_quality_is_what_the_quality_groups_are)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_EXPECT_UINT(tb_engine_settings_quality(&engine), ==, TB_GRAPHICS_QUALITY_HIGH);
@@ -184,7 +185,7 @@ TB_TEST(settings_engine, each_quality_group_is_a_setting_of_its_name)
         "graphics.water_quality",
         "graphics.volumetric_quality"};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     for (size_t index = 0; index < TB_QUALITY_GROUP_COUNT; index++)
@@ -201,7 +202,7 @@ TB_TEST(settings_engine, each_quality_group_is_a_setting_of_its_name)
 TB_TEST(settings_engine, the_renderers_are_the_backends_of_the_rhi)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_EXPECT_STRING(tb_setting_name(engine.graphics.renderer), ==, "graphics.renderer");
@@ -231,12 +232,12 @@ TB_TEST(settings_engine, the_renderer_chooses_the_device_backend)
                  {"metal", TB_RHI_BACKEND_METAL},
                  {"null", TB_RHI_BACKEND_NULL}};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
-        tb_rhi_device_options options = {.validation = true, .adapter = TB_RHI_ADAPTER_SOFTWARE};
+        tb_rhi_device_options options = {.adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
         TB_TEST_CONTEXT("%s", cases[index].value);
         TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,
                                              "graphics.renderer", cases[index].value, NULL),

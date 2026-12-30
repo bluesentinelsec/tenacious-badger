@@ -19,7 +19,7 @@ static const tb_input_value up = {0.0f, 0.0f, 0.0f};
 
 static void count_event(void *user, const tb_input_action_event *event)
 {
-    size_t *const count = user;
+    size_t *const count = (size_t *)user;
 
     (void)event;
     (*count)++;
@@ -41,21 +41,18 @@ static void define(tb_input *input, size_t *events)
     {
         name[6] = (char)('0' + index / 10);
         name[7] = (char)('0' + index % 10);
-        const tb_input_action action =
-            tb_input_create_action(input, &(tb_input_action_desc){.name = name,
-                                                                  .type = TB_INPUT_VALUE_BOOL,
-                                                                  .triggers = &pressed,
-                                                                  .trigger_count = 1});
+        const tb_input_action action = tb_input_create_action(
+            input, TB_TEMPORARY(tb_input_action_desc, .name = name, .type = TB_INPUT_VALUE_BOOL,
+                                .triggers = &pressed, .trigger_count = 1));
         tb_input_context_map(input, index % 2 == 0 ? gameplay : menus,
-                             &(tb_input_mapping_desc){.action = action,
-                                                      .key = TB_INPUT_KEY_SPACE,
-                                                      .triggers = &held,
-                                                      .trigger_count = 1});
+                             TB_TEMPORARY(tb_input_mapping_desc, .action = action,
+                                          .key = TB_INPUT_KEY_SPACE, .triggers = &held,
+                                          .trigger_count = 1));
         jump = index == 0 ? action : jump;
     }
-    tb_input_context_set_action_rules(
-        input, gameplay,
-        &(tb_input_action_rules_desc){.action = jump, .triggers = &held, .trigger_count = 1});
+    tb_input_context_set_action_rules(input, gameplay,
+                                      TB_TEMPORARY(tb_input_action_rules_desc, .action = jump,
+                                                   .triggers = &held, .trigger_count = 1));
     for (size_t index = 0; index < tb_input_player_count(input); index++)
     {
         tb_input_player *const player = tb_input_player_at(input, index);
@@ -96,13 +93,13 @@ static void play(tb_input *input)
  * with the size it was given, and the heap gave nothing. */
 TB_TEST(input_allocator, an_input_takes_its_memory_from_its_allocator)
 {
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     size_t events = 0;
 
     const size_t heap_before = tb_memory_allocations_made();
     tb_input *const input =
-        tb_input_create(&(tb_input_options){.player_count = 2, .allocator = &allocator});
+        tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2, .allocator = &allocator));
     define(input, &events);
     const size_t made_before_play = tb_counting_allocator_made(&counting);
     play(input);
@@ -127,7 +124,7 @@ TB_TEST(input_allocator, an_input_takes_its_memory_from_its_allocator)
 TB_TEST(input_allocator, files_of_actions_and_bindings_give_back_what_they_take)
 {
     static const char broken[] = "{\"format\": \"badger-input\", \"version\": 1, \"actions\": 7}";
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     tb_stream definitions = {0};
     tb_stream bindings = {0};
@@ -135,7 +132,7 @@ TB_TEST(input_allocator, files_of_actions_and_bindings_give_back_what_they_take)
     size_t events = 0;
 
     tb_input *const input =
-        tb_input_create(&(tb_input_options){.player_count = 2, .allocator = &allocator});
+        tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2, .allocator = &allocator));
     define(input, &events);
     tb_stream_open_buffer(&allocator, &definitions);
     tb_stream_open_buffer(&allocator, &bindings);
@@ -144,7 +141,7 @@ TB_TEST(input_allocator, files_of_actions_and_bindings_give_back_what_they_take)
                          TB_INPUT_FILE_OK);
 
     tb_input *const again =
-        tb_input_create(&(tb_input_options){.player_count = 2, .allocator = &allocator});
+        tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2, .allocator = &allocator));
     const char *text = (const char *)tb_stream_buffer_bytes(&definitions, &length);
     TB_TEST_EXPECT_UINT(tb_input_load(again, text, length, "play.json", NULL), ==,
                         TB_INPUT_FILE_OK);

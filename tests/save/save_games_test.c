@@ -28,33 +28,29 @@ static tb_data_registry *game_registry(void)
     tb_data_type *other = NULL;
 
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &state), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "state"), &state), ==,
         TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(state, TB_TEMPORARY(tb_data_field_info, .name = "level",
+                                                               .kind = TB_DATA_KIND_INT)),
+                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(state, TB_TEMPORARY(tb_data_field_info, .name = "hero",
+                                                               .kind = TB_DATA_KIND_STRING)),
+                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(state, TB_TEMPORARY(tb_data_field_info, .name = "health",
+                                                               .kind = TB_DATA_KIND_FLOAT)),
+                         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(state, &(tb_data_field_info){.name = "level", .kind = TB_DATA_KIND_INT}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(state,
-                          &(tb_data_field_info){.name = "hero", .kind = TB_DATA_KIND_STRING}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(state,
-                          &(tb_data_field_info){.name = "health", .kind = TB_DATA_KIND_FLOAT}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "test-save", .version = 2, .root_type = "state"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "test-save",
+                                                     .version = 2, .root_type = "state")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_migration(registry, "test-save", 1, rename_stage, NULL), ==,
                          TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "other"}, &other), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "other"), &other), ==,
         TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "test-other", .version = 1, .root_type = "other"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "test-other",
+                                                     .version = 1, .root_type = "other")),
         ==, TB_DATA_OK);
     return registry;
 }
@@ -104,18 +100,17 @@ static int64_t level_of(tb_save_games *games, const char *slot)
  * in one, with what a menu shows of it. */
 TB_TEST(save_games, saves_a_document_in_one_call_and_loads_it_in_one)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
     tb_save_games *const games = open_games(&storage, registry, 0, NULL);
     tb_data_document *const document = state_at(registry, 7);
     tb_data_document *loaded = NULL;
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(
-        tb_save_games_save(
-            games, "slot-1", document,
-            &(tb_save_note){.description = "The mill", .thumbnail = "png", .thumbnail_bytes = 3}),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_games_save(games, "slot-1", document,
+                                            TB_TEMPORARY(tb_save_note, .description = "The mill",
+                                                         .thumbnail = "png", .thumbnail_bytes = 3)),
+                         ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(tb_save_games_load(games, "slot-1", &loaded, &info, NULL), ==, TB_SAVE_OK);
     TB_TEST_REQUIRE(loaded != NULL);
     TB_TEST_EXPECT_INT(tb_data_int(tb_data_get(tb_data_root(loaded), "level")), ==, 7);
@@ -151,18 +146,18 @@ TB_TEST(save_games, an_old_save_is_migrated_when_it_is_loaded)
 {
     static const char old[] =
         "{\"format\": \"test-save\", \"version\": 1, \"stage\": 4, \"hero\": \"Ada\"}";
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
     tb_save_games *const games = open_games(&storage, registry, 0, NULL);
     tb_data_document *loaded = NULL;
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
 
     /* As version 1 of the game wrote it, through the store beneath. */
-    TB_TEST_REQUIRE_UINT(
-        tb_save_write(tb_save_games_store(games), "slot-1",
-                      &(tb_save_record){.version = 1, .body = old, .body_bytes = sizeof(old) - 1},
-                      NULL),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(tb_save_games_store(games), "slot-1",
+                                       TB_TEMPORARY(tb_save_record, .version = 1, .body = old,
+                                                    .body_bytes = sizeof(old) - 1),
+                                       NULL),
+                         ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(tb_save_games_load(games, "slot-1", &loaded, &info, NULL), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(info.version, ==, 1);
     TB_TEST_EXPECT_INT(tb_data_document_file_version(loaded), ==, 1);
@@ -192,21 +187,20 @@ TB_TEST(save_games, a_save_that_cannot_be_loaded_says_which_it_is)
 {
     static const char future[] = "{\"format\": \"test-save\", \"version\": 3, \"level\": 1}";
     static const char wrong[] = "{\"format\": \"test-save\", \"version\": 2, \"level\": \"high\"}";
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
     tb_save_games *const games = open_games(&storage, registry, 0, NULL);
     tb_save_store *const store = tb_save_games_store(games);
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = state_at(registry, 5);
     tb_data_document *loaded = NULL;
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(
-        tb_save_write(
-            store, "future",
-            &(tb_save_record){.version = 3, .body = future, .body_bytes = sizeof(future) - 1},
-            NULL),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(store, "future",
+                                       TB_TEMPORARY(tb_save_record, .version = 3, .body = future,
+                                                    .body_bytes = sizeof(future) - 1),
+                                       NULL),
+                         ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(tb_save_games_load(games, "future", &loaded, &info, diagnostics), ==,
                         TB_SAVE_NEWER);
     TB_TEST_EXPECT_POINTER(loaded, ==, NULL);
@@ -214,17 +208,17 @@ TB_TEST(save_games, a_save_that_cannot_be_loaded_says_which_it_is)
     TB_TEST_EXPECT_UINT(info.state, ==, TB_SAVE_NEWER);
     TB_TEST_EXPECT_UINT(tb_data_diagnostics_count(diagnostics), ==, 0);
 
-    TB_TEST_REQUIRE_UINT(
-        tb_save_write(
-            store, "wrong",
-            &(tb_save_record){.version = 2, .body = wrong, .body_bytes = sizeof(wrong) - 1}, NULL),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(store, "wrong",
+                                       TB_TEMPORARY(tb_save_record, .version = 2, .body = wrong,
+                                                    .body_bytes = sizeof(wrong) - 1),
+                                       NULL),
+                         ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(tb_save_games_load(games, "wrong", &loaded, &info, diagnostics), ==,
                         TB_SAVE_REFUSED);
     TB_TEST_EXPECT_POINTER(loaded, ==, NULL);
     TB_TEST_EXPECT_UINT(info.state, ==, TB_SAVE_REFUSED);
     TB_TEST_REQUIRE(tb_data_diagnostics_errors(diagnostics) > 0);
-    tb_data_diagnostic first = {0};
+    tb_data_diagnostic first = TB_ZERO;
     tb_data_diagnostics_at(diagnostics, 0, &first);
     TB_TEST_EXPECT_STRING(first.file, ==, "wrong");
     TB_TEST_EXPECT_STRING(first.path, ==, "$.level");
@@ -262,7 +256,7 @@ TB_TEST(save_games, a_save_that_cannot_be_loaded_says_which_it_is)
  * nothing is opened. */
 TB_TEST(save_games, opening_needs_a_registered_format)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     const tb_save_storage table = memory_storage_table(&storage);
     tb_data_registry *const registry = game_registry();
     tb_save_games_options options = {
@@ -277,12 +271,12 @@ TB_TEST(save_games, opening_needs_a_registered_format)
     options.registry = NULL;
     TB_TEST_EXPECT_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_INVALID);
     options.registry = registry;
-    options.store = (tb_save_store_options){0};
+    options.store = TB_LITERAL(tb_save_store_options){0};
     TB_TEST_EXPECT_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_POINTER(games, ==, NULL);
 
     /* The rotation's limit is public, so a caller can check against it. */
-    options.store = (tb_save_store_options){.storage = &table};
+    options.store = TB_LITERAL(tb_save_store_options){.storage = &table};
     options.autosave_count = TB_SAVE_MOST_AUTOSAVES + 1;
     TB_TEST_EXPECT_UINT(tb_save_games_open(&options, &games), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_POINTER(games, ==, NULL);
@@ -297,10 +291,10 @@ TB_TEST(save_games, opening_needs_a_registered_format)
  * is the newest save that can be read, whichever slot it is in. */
 TB_TEST(save_games, autosaves_rotate_and_continue_finds_the_newest)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
     tb_save_games *games = open_games(&storage, registry, 2, NULL);
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_save_games_continue(games, &info), ==, TB_SAVE_NOT_FOUND);
     for (int64_t level = 1; level <= 3; level++)
@@ -338,7 +332,8 @@ TB_TEST(save_games, autosaves_rotate_and_continue_finds_the_newest)
      * is the newest that can. */
     TB_TEST_REQUIRE_UINT(
         tb_save_write(tb_save_games_store(games), "slot-2",
-                      &(tb_save_record){.version = 3, .body = "{}", .body_bytes = 2}, NULL),
+                      TB_TEMPORARY(tb_save_record, .version = 3, .body = "{}", .body_bytes = 2),
+                      NULL),
         ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(tb_save_games_continue(games, &info), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_STRING(info.slot, ==, "autosave-2");
@@ -352,22 +347,23 @@ TB_TEST(save_games, autosaves_rotate_and_continue_finds_the_newest)
  * game changes it at once; writes land in the order they were begun. */
 TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
-    tb_jobs *const jobs = tb_jobs_create(&(tb_jobs_options){.worker_count = 2});
+    tb_jobs *const jobs = tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 2));
     tb_save_games *const games = open_games(&storage, registry, 2, jobs);
     tb_data_document *const document = state_at(registry, 1);
-    tb_save_ticket tickets[3] = {0};
+    tb_save_ticket tickets[3] = TB_ZERO;
     tb_save_result result = TB_SAVE_REFUSED;
-    tb_save_data backup = {0};
+    tb_save_data backup = TB_ZERO;
 
     for (int64_t level = 1; level <= 3; level++)
     {
         tb_data_set_int(tb_data_get(tb_data_root(document), "level"), level);
-        TB_TEST_REQUIRE_UINT(tb_save_games_begin_save(games, "slot-1", document,
-                                                      &(tb_save_note){.description = "Autumn"},
-                                                      &tickets[level - 1]),
-                             ==, TB_SAVE_OK);
+        TB_TEST_REQUIRE_UINT(
+            tb_save_games_begin_save(games, "slot-1", document,
+                                     TB_TEMPORARY(tb_save_note, .description = "Autumn"),
+                                     &tickets[level - 1]),
+            ==, TB_SAVE_OK);
         TB_TEST_EXPECT(tickets[level - 1].serial != 0);
     }
     /* Changed after the last write was begun: not what was saved. */
@@ -382,7 +378,7 @@ TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
     /* A ticket reports once. */
     TB_TEST_EXPECT(tb_save_games_poll(games, tickets[0], &result));
     TB_TEST_EXPECT_UINT(result, ==, TB_SAVE_INVALID);
-    TB_TEST_EXPECT(tb_save_games_poll(games, (tb_save_ticket){0}, &result));
+    TB_TEST_EXPECT(tb_save_games_poll(games, TB_LITERAL(tb_save_ticket){0}, &result));
     TB_TEST_EXPECT_UINT(result, ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_INT(level_of(games, "slot-1"), ==, 3);
     TB_TEST_REQUIRE_UINT(tb_save_read_backup(tb_save_games_store(games), "slot-1", &backup), ==,
@@ -432,7 +428,7 @@ TB_TEST(save_games, a_write_runs_on_a_worker_and_is_polled)
  * is begun: a program with no workers changes nothing else. */
 TB_TEST(save_games, without_a_scheduler_a_begun_write_is_done_at_once)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_data_registry *const registry = game_registry();
     tb_save_games *const games = open_games(&storage, registry, 0, NULL);
     tb_data_document *const document = state_at(registry, 2);
@@ -479,37 +475,37 @@ static const tb_data_member state_members[] = {
 TB_TEST(save_games, a_c_structure_is_saved_in_one_call_and_loaded_in_one)
 {
     static const char old[] = "{\"format\": \"state-save\", \"version\": 1, \"stage\": 4}";
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     const tb_save_storage table = memory_storage_table(&storage);
     tb_data_registry *const registry = tb_data_registry_create(NULL);
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_type *type = NULL;
     tb_save_games *games = NULL;
     const game_state state = {.hero = "Brock", .level = 12, .health = 0.25f, .keys = {1, 0, 1}};
-    game_state back = {0};
-    tb_save_info info = {0};
+    game_state back = TB_ZERO;
+    tb_save_info info = TB_ZERO;
 
     /* The table is the format's type. */
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &type), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "state"), &type), ==,
         TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_members(type, state_members, 4), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "state-save", .version = 2, .root_type = "state"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "state-save",
+                                                     .version = 2, .root_type = "state")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_migration(registry, "state-save", 1, rename_stage, NULL), ==,
                          TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_save_games_open(&(tb_save_games_options){.store = {.storage = &table},
-                                                                     .registry = registry,
-                                                                     .format = "state-save"},
-                                            &games),
-                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_games_open(TB_TEMPORARY(tb_save_games_options, .store = {.storage = &table},
+                                        .registry = registry, .format = "state-save"),
+                           &games),
+        ==, TB_SAVE_OK);
 
-    TB_TEST_REQUIRE_UINT(tb_save_games_save_struct(games, "slot-1", state_members, 4, &state,
-                                                   &(tb_save_note){.description = "The mill"}),
-                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_games_save_struct(games, "slot-1", state_members, 4, &state,
+                                  TB_TEMPORARY(tb_save_note, .description = "The mill")),
+        ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(
         tb_save_games_load_struct(games, "slot-1", state_members, 4, &back, &info, NULL), ==,
         TB_SAVE_OK);
@@ -517,11 +513,11 @@ TB_TEST(save_games, a_c_structure_is_saved_in_one_call_and_loaded_in_one)
     TB_TEST_EXPECT_STRING(info.description, ==, "The mill");
 
     /* A save of version 1 is migrated, and what it lacks is its default. */
-    TB_TEST_REQUIRE_UINT(
-        tb_save_write(tb_save_games_store(games), "old",
-                      &(tb_save_record){.version = 1, .body = old, .body_bytes = sizeof(old) - 1},
-                      NULL),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(tb_save_games_store(games), "old",
+                                       TB_TEMPORARY(tb_save_record, .version = 1, .body = old,
+                                                    .body_bytes = sizeof(old) - 1),
+                                       NULL),
+                         ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(
         tb_save_games_load_struct(games, "old", state_members, 4, &back, NULL, NULL), ==,
         TB_SAVE_OK);
@@ -533,19 +529,18 @@ TB_TEST(save_games, a_c_structure_is_saved_in_one_call_and_loaded_in_one)
      * which member; the structure keeps what it held. */
     static const char long_name[] = "{\"format\": \"state-save\", \"version\": 2, "
                                     "\"hero\": \"A name longer than sixteen\"}";
-    TB_TEST_REQUIRE_UINT(
-        tb_save_write(
-            tb_save_games_store(games), "long",
-            &(tb_save_record){.version = 2, .body = long_name, .body_bytes = sizeof(long_name) - 1},
-            NULL),
-        ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(tb_save_games_store(games), "long",
+                                       TB_TEMPORARY(tb_save_record, .version = 2, .body = long_name,
+                                                    .body_bytes = sizeof(long_name) - 1),
+                                       NULL),
+                         ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(
         tb_save_games_load_struct(games, "long", state_members, 4, &back, &info, diagnostics), ==,
         TB_SAVE_REFUSED);
     TB_TEST_EXPECT_UINT(info.state, ==, TB_SAVE_REFUSED);
     TB_TEST_EXPECT_INT(back.level, ==, 4);
     TB_TEST_REQUIRE_UINT(tb_data_diagnostics_errors(diagnostics), ==, 1);
-    tb_data_diagnostic first = {0};
+    tb_data_diagnostic first = TB_ZERO;
     tb_data_diagnostics_at(diagnostics, 0, &first);
     TB_TEST_EXPECT_STRING(first.reason, ==, "too long");
     TB_TEST_EXPECT_STRING(first.detail, ==, "hero");

@@ -6,8 +6,8 @@
 static void check_window(tb_window_backend backend)
 {
     tb_window_system *system = NULL;
-    if (tb_window_system_open(&(tb_window_system_options){.backend = backend}, &system, NULL) !=
-        TB_WINDOW_OK)
+    if (tb_window_system_open(TB_TEMPORARY(tb_window_system_options, .backend = backend), &system,
+                              NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no native display");
     }

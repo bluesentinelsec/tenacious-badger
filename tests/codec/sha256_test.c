@@ -55,7 +55,7 @@ TB_TEST(codec_sha256, pieces_of_any_size_hash_as_the_whole)
     pattern(input, sizeof(input));
     for (size_t split = 0; split <= sizeof(input); split++)
     {
-        tb_sha256_state hash = {0};
+        tb_sha256_state hash = TB_ZERO;
         uint8_t digest[TB_SHA256_SIZE] = {0};
         TB_TEST_CONTEXT("split at %zu", split);
         tb_sha256_init(&hash);
@@ -66,7 +66,7 @@ TB_TEST(codec_sha256, pieces_of_any_size_hash_as_the_whole)
     }
     for (size_t step = 1; step <= 130; step++)
     {
-        tb_sha256_state hash = {0};
+        tb_sha256_state hash = TB_ZERO;
         uint8_t digest[TB_SHA256_SIZE] = {0};
         TB_TEST_CONTEXT("pieces of %zu", step);
         tb_sha256_init(&hash);
@@ -82,8 +82,8 @@ TB_TEST(codec_sha256, pieces_of_any_size_hash_as_the_whole)
 
 TB_TEST(codec_sha256, a_finished_state_is_cleared_and_can_start_again)
 {
-    tb_sha256_state hash = {0};
-    static const tb_sha256_state cleared = {0};
+    tb_sha256_state hash = TB_ZERO;
+    static const tb_sha256_state cleared = TB_ZERO;
     uint8_t digest[TB_SHA256_SIZE] = {0};
     tb_sha256_init(&hash);
     tb_sha256_update(&hash, "secret", 6);
@@ -101,7 +101,7 @@ TB_TEST(codec_hmac_sha256, rfc_4231_and_keys_around_the_block_size)
     {
         const hmac_vector *const vector = &hmac_vectors[index];
         uint8_t mac[TB_SHA256_SIZE] = {0};
-        tb_hmac_sha256_state state = {0};
+        tb_hmac_sha256_state state = TB_ZERO;
         TB_TEST_CONTEXT("case %zu, key of %zu", index, vector->key_length);
         tb_hmac_sha256(vector->key, vector->key_length, vector->data, vector->data_length, mac);
         TB_TEST_EXPECT_BYTES(mac, vector->mac, vector->compared);
@@ -119,8 +119,8 @@ TB_TEST(codec_hmac_sha256, rfc_4231_and_keys_around_the_block_size)
 static void sha256_contract(void *context)
 {
     const size_t choice = *(const size_t *)context;
-    tb_sha256_state hash = {0};
-    tb_hmac_sha256_state mac = {0};
+    tb_sha256_state hash = TB_ZERO;
+    tb_hmac_sha256_state mac = TB_ZERO;
     uint8_t digest[TB_SHA256_SIZE] = {0};
     switch (choice)
     {

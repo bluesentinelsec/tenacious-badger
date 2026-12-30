@@ -12,22 +12,22 @@
 #define OPTIONS(a) .options = a, .option_count = TB_CLI_COUNT_OF(a)
 #define COMMANDS(a) .commands = a, .command_count = TB_CLI_COUNT_OF(a)
 #define PARSE(cmd, ...)                                                                            \
-    tb_cli_parse(&(cmd), TB_CLI_COUNT_OF(((const char *[]){__VA_ARGS__})),                         \
-                 (const char *[]){__VA_ARGS__}, &out)
+    tb_cli_parse(&(cmd), TB_CLI_COUNT_OF((TB_TEMPORARY_ARRAY(const char *, __VA_ARGS__))),         \
+                 TB_TEMPORARY_ARRAY(const char *, __VA_ARGS__), &out)
 
 TB_TEST(cli_ladder, compiler_and_multimedia_options)
 {
-    tb_cli_outcome out = {0};
+    tb_cli_outcome out = TB_ZERO;
     const char *includes[2] = {0}, *defines[2] = {0}, *source = NULL;
     size_t ni = 0, nd = 0;
     int64_t optimization = 0;
     bool warnings = false;
     const tb_cli_option flags[] = {
         {.short_name = 'O', .integer = &optimization},
-        {.single_dash = "Wall", .flag = &warnings},
+        {.flag = &warnings, .single_dash = "Wall"},
         {.short_name = 'I', .texts = includes, .capacity = 2, .count = &ni},
         {.short_name = 'D', .texts = defines, .capacity = 2, .count = &nd},
-        {.name = "source", .text = &source, .required = true}};
+        {.name = "source", .required = true, .text = &source}};
     const tb_cli_command compiler = {.name = "clang", OPTIONS(flags)};
     TB_TEST_REQUIRE(PARSE(compiler, "clang", "-O2", "-Wall", "-Iinclude", "-Ithirdparty",
                           "-DDEBUG=1", "src/main.c") == TB_CLI_OK);
@@ -38,8 +38,8 @@ TB_TEST(cli_ladder, compiler_and_multimedia_options)
     TB_TEST_EXPECT_STRING(source, ==, "src/main.c");
     const char *input = NULL, *filter = NULL, *codec = NULL, *output = NULL;
     const tb_cli_option media[] = {{.short_name = 'i', .text = &input},
-                                   {.single_dash = "vf", .text = &filter},
-                                   {.single_dash = "c:v", .text = &codec},
+                                   {.text = &filter, .single_dash = "vf"},
+                                   {.text = &codec, .single_dash = "c:v"},
                                    {.name = "output", .text = &output}};
     const tb_cli_command ffmpeg = {.name = "ffmpeg", OPTIONS(media)};
     TB_TEST_REQUIRE(PARSE(ffmpeg, "ffmpeg", "-i", "input.mp4", "-vf", "scale=1920:1080", "-c:v",
@@ -52,13 +52,13 @@ TB_TEST(cli_ladder, compiler_and_multimedia_options)
 
 TB_TEST(cli_ladder, git_and_docker)
 {
-    tb_cli_outcome out = {0};
+    tb_cli_outcome out = TB_ZERO;
     const char *remote = NULL, *branch = NULL, *message = NULL;
-    const tb_cli_option repo[] = {{.name = "repository", .text = &remote, .required = true}};
+    const tb_cli_option repo[] = {{.name = "repository", .required = true, .text = &remote}};
     const tb_cli_option push[] = {{.name = "remote", .text = &remote},
                                   {.name = "branch", .text = &branch}};
     const tb_cli_option commit[] = {{.short_name = 'm', .text = &message}};
-    const tb_cli_option checkout[] = {{.name = "branch", .text = &branch, .required = true}};
+    const tb_cli_option checkout[] = {{.name = "branch", .required = true, .text = &branch}};
     const tb_cli_command verbs[] = {{.name = "clone", OPTIONS(repo)},
                                     {.name = "pull", OPTIONS(push)},
                                     {.name = "push", OPTIONS(push)},
@@ -85,7 +85,7 @@ TB_TEST(cli_ladder, git_and_docker)
         {.long_name = "name", .text = &name},
         {.short_name = 'p', .texts = ports, .capacity = 2, .count = &n},
         {.short_name = 'v', .text = &volume},
-        {.name = "image", .text = &image, .required = true}};
+        {.name = "image", .required = true, .text = &image}};
     const tb_cli_command commands[] = {{.name = "run", OPTIONS(options)}};
     const tb_cli_command docker = {.name = "docker", COMMANDS(commands)};
     TB_TEST_REQUIRE(PARSE(docker, "docker", "run", "--rm", "-it", "--name", "mycontainer", "-p",
@@ -100,7 +100,7 @@ TB_TEST(cli_ladder, git_and_docker)
 
 TB_TEST(cli_ladder, gnu_tar_curl_and_cargo)
 {
-    tb_cli_outcome out = {0};
+    tb_cli_outcome out = TB_ZERO;
     bool a = false, b = false, c = false;
     const char *files[3] = {0}, *archive = NULL, *method = NULL, *url = NULL;
     size_t n = 0;
@@ -150,9 +150,9 @@ TB_TEST(cli_ladder, gnu_tar_curl_and_cargo)
 
 TB_TEST(cli_ladder, large_sorted_command_tree)
 {
-    tb_cli_outcome out = {0};
-    char names[512][16] = {0};
-    tb_cli_command resources[512] = {0};
+    tb_cli_outcome out = TB_ZERO;
+    char names[512][16] = TB_ZERO;
+    tb_cli_command resources[512] = TB_ZERO;
     const char *ns = NULL, *output = NULL, *file = NULL;
     const tb_cli_option opts[] = {{.long_name = "namespace", .text = &ns},
                                   {.long_name = "output", .text = &output}};
@@ -161,7 +161,7 @@ TB_TEST(cli_ladder, large_sorted_command_tree)
         (void)tb_fmt_buffer(names[i], sizeof(names[i]), "object-%03zu", i);
         resources[i].name = names[i];
     }
-    resources[511] = (tb_cli_command){.name = "pods", OPTIONS(opts)};
+    resources[511] = TB_LITERAL(tb_cli_command){.name = "pods", OPTIONS(opts)};
     const tb_cli_option apply[] = {{.short_name = 'f', .text = &file}};
     const tb_cli_command verbs[] = {{.name = "apply", OPTIONS(apply)},
                                     {.name = "get", COMMANDS(resources), .commands_sorted = true}};
@@ -206,7 +206,7 @@ TB_TEST(cli_ladder, random_argv)
             {.long_name = "input", .texts = inputs, .capacity = 3, .count = &count},
             {.name = "file", .text = &file}};
         const tb_cli_command app = {.name = "app", OPTIONS(opts)};
-        tb_cli_outcome out = {0};
+        tb_cli_outcome out = TB_ZERO;
         tb_cli_result result = tb_cli_parse(&app, argc, argv, &out);
         TB_TEST_REQUIRE(out.result == result && out.command == &app && count <= 3);
         TB_TEST_REQUIRE((result == TB_CLI_ERROR) == (out.message[0] != '\0'));
@@ -217,20 +217,22 @@ TB_TEST(cli_ladder, cli_over_environment_over_file_over_default)
 {
     char root[32768] = {0}, path[32768] = {0};
     size_t required = 0;
-    TB_TEST_REQUIRE(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)) == TB_FS_OK);
+    TB_TEST_REQUIRE(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)) ==
+                    TB_FS_OK);
     tb_path_view dir = {root, tb_str_length(root)};
-    TB_TEST_REQUIRE(tb_path_join(tb_fs_native_style(), dir, (tb_path_view){"config.toml", 11}, path,
-                                 sizeof(path), &required) == TB_PATH_OK);
+    TB_TEST_REQUIRE(tb_path_join(tb_fs_native_style(), dir,
+                                 TB_LITERAL(tb_path_view){"config.toml", 11}, path, sizeof(path),
+                                 &required) == TB_PATH_OK);
     tb_path_view filename = {path, tb_str_length(path)};
     const char contents[] = "# flat config\ncount = 7\nprofile = 'from file'\n";
     TB_TEST_REQUIRE(tb_fs_write_file(filename, contents, sizeof(contents) - 1) == TB_FS_OK);
     tb_fs_buffer storage = {0};
-    tb_cli_outcome out = {0};
+    tb_cli_outcome out = TB_ZERO;
     const char *config = NULL, *profile = NULL;
     int64_t count = 5;
     tb_cli_option opts[] = {{.long_name = "config", .text = &config},
-                            {.long_name = "count", .config_key = "count", .integer = &count},
-                            {.long_name = "profile", .config_key = "profile", .text = &profile}};
+                            {.long_name = "count", .integer = &count, .config_key = "count"},
+                            {.long_name = "profile", .text = &profile, .config_key = "profile"}};
     const tb_cli_command app = {
         .name = "app", OPTIONS(opts), .config_path = &config, .config_storage = &storage};
     TB_TEST_EXPECT(PARSE(app, "app") == TB_CLI_OK && count == 5);

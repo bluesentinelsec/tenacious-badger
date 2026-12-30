@@ -57,7 +57,7 @@ TB_TEST(terminal_vt, erasing)
 TB_TEST(terminal_vt, styles)
 {
     tb_text_builder output = TB_TEXT_BUILDER_INIT;
-    tb_screen_style style = {0};
+    tb_screen_style style = TB_ZERO;
     style.attributes = TB_SCREEN_BOLD | TB_SCREEN_UNDERLINE;
     style.foreground = TB_SCREEN_INDEXED(9);
     style.background = TB_SCREEN_RGB(255, 128, 0);
@@ -75,7 +75,7 @@ TB_TEST(terminal_vt, styles)
     tb_vt_style(&output, &style, TB_SCREEN_COLORS_NONE);
     TB_TEST_EXPECT(wrote(&output, "\x1b[0;1;4m"));
     tb_text_builder_truncate(&output, 0);
-    style = (tb_screen_style){0};
+    style = TB_LITERAL(tb_screen_style) TB_ZERO;
     style.attributes =
         TB_SCREEN_DIM | TB_SCREEN_ITALIC | TB_SCREEN_REVERSE | TB_SCREEN_STRIKETHROUGH;
     style.foreground = TB_SCREEN_INDEXED(2);

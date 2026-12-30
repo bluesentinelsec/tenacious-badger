@@ -26,7 +26,7 @@ typedef struct block_state
 
 static void compress_rows(void *context, size_t first, size_t count)
 {
-    const block_state *const state = context;
+    const block_state *const state = (const block_state *)context;
     const size_t pitch = (size_t)BLOCK_BENCH_SIDE * 4u;
     const size_t row = tb_block_compressed_size(BLOCK_BENCH_SIDE, 1);
 
@@ -37,7 +37,7 @@ static void compress_rows(void *context, size_t first, size_t count)
 
 static void run_compress(void *context)
 {
-    block_state *const state = context;
+    block_state *const state = (block_state *)context;
     const size_t rows = BLOCK_BENCH_SIDE / TB_BLOCK_SIDE;
 
     if (state->jobs != NULL)
@@ -53,7 +53,7 @@ static void run_compress(void *context)
 
 static void run_decompress(void *context)
 {
-    block_state *const state = context;
+    block_state *const state = (block_state *)context;
 
     tb_bench_keep(tb_block_decompress(state->format, state->blocks, state->size, BLOCK_BENCH_SIDE,
                                       BLOCK_BENCH_SIDE, state->read,
@@ -71,10 +71,10 @@ void tb_bench_block_compression(tb_bench *bench)
     {
         return;
     }
-    uint8_t *const pixels = tb_malloc(bytes);
-    uint8_t *const read = tb_malloc(bytes);
+    uint8_t *const pixels = (uint8_t *)tb_malloc(bytes);
+    uint8_t *const read = (uint8_t *)tb_malloc(bytes);
     const size_t size = tb_block_compressed_size(BLOCK_BENCH_SIDE, BLOCK_BENCH_SIDE);
-    uint8_t *const blocks = tb_malloc(size);
+    uint8_t *const blocks = (uint8_t *)tb_malloc(size);
     tb_jobs *const jobs = tb_jobs_create(NULL);
     for (size_t index = 0; index < bytes; index++)
     {
@@ -95,19 +95,19 @@ void tb_bench_block_compression(tb_bench *bench)
         const double texels = (double)BLOCK_BENCH_SIDE * BLOCK_BENCH_SIDE;
         const tb_bench_case cases[3] = {{.name = names[index],
                                          .variant = "tb_block_compress",
+                                         .operations = texels,
                                          .run = run_compress,
-                                         .context = &alone,
-                                         .operations = texels},
+                                         .context = &alone},
                                         {.name = names[index],
                                          .variant = "tb_block_compress, all threads",
+                                         .operations = texels,
                                          .run = run_compress,
-                                         .context = &together,
-                                         .operations = texels},
+                                         .context = &together},
                                         {.name = names[index],
                                          .variant = "tb_block_decompress",
+                                         .operations = texels,
                                          .run = run_decompress,
-                                         .context = &alone,
-                                         .operations = texels}};
+                                         .context = &alone}};
         run_compress(&alone);
         tb_bench_measure(bench, "block_compression", cases, 3);
     }

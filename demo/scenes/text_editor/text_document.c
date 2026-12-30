@@ -37,11 +37,11 @@ static bool text_extension_is(tb_path_view extension, const char *wanted)
 
 text_language text_language_of(const char *path)
 {
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
 
     if (path == NULL ||
-        tb_path_parse(tb_fs_native_style(), (tb_path_view){path, tb_str_length(path)}, &parts) !=
-            TB_PATH_OK)
+        tb_path_parse(tb_fs_native_style(), TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                      &parts) != TB_PATH_OK)
     {
         return TEXT_LANGUAGE_PLAIN;
     }
@@ -106,10 +106,10 @@ bool text_file_read(const char *path, text_file *file, char *reason, size_t reas
     size_t bad = 0;
     size_t kept = 0;
     bool crlf = false;
-    const tb_fs_result result =
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, TEXT_FILE_LIMIT, &bytes);
+    const tb_fs_result result = tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                                                NULL, TEXT_FILE_LIMIT, &bytes);
 
-    *file = (text_file){0};
+    *file = TB_LITERAL(text_file){0};
     if (result != TB_FS_OK)
     {
         (void)tb_fmt_buffer(reason, reason_capacity, "The file was not opened: %s.",
@@ -125,7 +125,7 @@ bool text_file_read(const char *path, text_file *file, char *reason, size_t reas
         return false;
     }
     /* A "\r" before a "\n" is the line ending's, and is left out. */
-    char *const text = tb_malloc(bytes.length + 1);
+    char *const text = (char *)tb_malloc(bytes.length + 1);
     for (size_t index = 0; index < bytes.length; index++)
     {
         if (read[index] == '\r' && index + 1 < bytes.length && read[index + 1] == '\n')
@@ -138,7 +138,7 @@ bool text_file_read(const char *path, text_file *file, char *reason, size_t reas
     }
     text[kept] = '\0';
     tb_fs_buffer_free(&bytes);
-    *file = (text_file){.text = text, .length = kept, .crlf = crlf};
+    *file = TB_LITERAL(text_file){.text = text, .length = kept, .crlf = crlf};
     return true;
 }
 
@@ -157,7 +157,7 @@ bool text_file_write(const char *path, const char *text, size_t length, bool crl
         {
             lines += text[index] == '\n' ? 1u : 0u;
         }
-        converted = tb_malloc(length + lines + 1);
+        converted = (char *)tb_malloc(length + lines + 1);
         count = 0;
         for (size_t index = 0; index < length; index++)
         {
@@ -185,18 +185,18 @@ bool text_file_write(const char *path, const char *text, size_t length, bool crl
 void text_file_free(text_file *file)
 {
     tb_free(file->text);
-    *file = (text_file){0};
+    *file = TB_LITERAL(text_file){0};
 }
 
 void text_document_title(const char *path, int32_t number, bool modified, char *title,
                          size_t capacity)
 {
     const char *const mark = modified ? "* " : "";
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
 
     if (path != NULL && path[0] != '\0' &&
-        tb_path_parse(tb_fs_native_style(), (tb_path_view){path, tb_str_length(path)}, &parts) ==
-            TB_PATH_OK &&
+        tb_path_parse(tb_fs_native_style(), TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                      &parts) == TB_PATH_OK &&
         parts.name.length > 0)
     {
         (void)tb_fmt_buffer(title, capacity, "%s%.*s", mark, (int)parts.name.length,
@@ -251,7 +251,7 @@ char *text_replace_all(const char *text, size_t length, const char *needle, cons
         return NULL;
     }
     /* Every match gives up the needle's bytes and takes the replacement's. */
-    char *const result = tb_malloc(length - count * wanted.length + count * put + 1);
+    char *const result = (char *)tb_malloc(length - count * wanted.length + count * put + 1);
     for (;;)
     {
         const size_t found = tb_gui_find_text(all, wanted, from, flags);

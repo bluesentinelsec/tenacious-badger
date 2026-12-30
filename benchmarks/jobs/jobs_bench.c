@@ -39,12 +39,12 @@ typedef struct jobs_state
 
 static void add_one(void *argument)
 {
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 static void keep_count(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     tb_bench_keep(tb_platform_atomic_size_load(&state->count));
 }
@@ -52,7 +52,7 @@ static void keep_count(void *context)
 /* The work alone, with no scheduler: what the others are compared with. */
 static void run_directly(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     for (size_t index = 0; index < state->operations; index++)
     {
@@ -62,7 +62,7 @@ static void run_directly(void *context)
 
 static void run_one_at_a_time(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     for (size_t index = 0; index < state->operations; index++)
     {
@@ -72,7 +72,7 @@ static void run_one_at_a_time(void *context)
 
 static void run_a_batch(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     for (size_t index = 0; index < state->operations; index++)
     {
@@ -83,7 +83,7 @@ static void run_a_batch(void *context)
 
 static void run_a_chain(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
     tb_job previous = {0};
 
     for (size_t index = 0; index < state->operations; index++)
@@ -106,11 +106,11 @@ typedef struct branch
 
 /* One for each depth, so that a job can name its children's without
  * allocating: every job of one depth shares one. */
-static branch jobs_branches[JOBS_TREE_DEPTH_FULL + 1] = {0};
+static branch jobs_branches[JOBS_TREE_DEPTH_FULL + 1] = TB_ZERO;
 
 static void add_one_and_branch(void *argument)
 {
-    const branch *const self = argument;
+    const branch *const self = (const branch *)argument;
 
     add_one(&self->state->count);
     if (self->depth > 0)
@@ -122,7 +122,7 @@ static void add_one_and_branch(void *argument)
 
 static void run_a_tree(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     for (size_t depth = 0; depth <= state->tree_depth; depth++)
     {
@@ -155,21 +155,21 @@ typedef struct loop_state
 
 static void reset_total(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     tb_platform_atomic_size_store(&state->total, 0);
 }
 
 static void keep_total(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     tb_bench_keep(tb_platform_atomic_size_load(&state->total));
 }
 
 static void add_a_range(void *argument, size_t first, size_t count)
 {
-    loop_state *const state = argument;
+    loop_state *const state = (loop_state *)argument;
     uint64_t part = 0;
 
     for (size_t index = first; index < first + count; index++)
@@ -181,7 +181,7 @@ static void add_a_range(void *argument, size_t first, size_t count)
 
 static void scramble_a_range(void *argument, size_t first, size_t count)
 {
-    loop_state *const state = argument;
+    loop_state *const state = (loop_state *)argument;
     uint64_t part = 0;
 
     for (size_t index = first; index < first + count; index++)
@@ -199,28 +199,28 @@ static void scramble_a_range(void *argument, size_t first, size_t count)
 
 static void run_add_plainly(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     add_a_range(state, 0, state->count);
 }
 
 static void run_add_in_parallel(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     tb_jobs_for(state->jobs, state->count, 0, add_a_range, state);
 }
 
 static void run_scramble_plainly(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     scramble_a_range(state, 0, state->count);
 }
 
 static void run_scramble_in_parallel(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     tb_jobs_for(state->jobs, state->count, 0, scramble_a_range, state);
 }
@@ -257,7 +257,7 @@ static void measure_loops(tb_bench *bench, tb_jobs *jobs)
 
     cheap.count = tb_bench_size(bench, JOBS_LOOP_CHEAP_ITEMS);
     costly.count = tb_bench_size(bench, JOBS_LOOP_COSTLY_ITEMS);
-    cheap.values = tb_calloc(cheap.count, sizeof(*cheap.values));
+    cheap.values = (uint32_t *)tb_calloc(cheap.count, sizeof(*cheap.values));
     for (size_t index = 0; index < cheap.count; index++)
     {
         cheap.values[index] = (uint32_t)(tb_bench_random(&random) & 0xFFFFu);
@@ -365,7 +365,7 @@ static const char *const jobs_scale_names[JOBS_SCALE_WORKER_COUNTS] = {
 
 static void create_scheduler(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
     const tb_jobs_options options = {.worker_count = state->workers};
 
     state->jobs = tb_jobs_create(&options);
@@ -373,7 +373,7 @@ static void create_scheduler(void *context)
 
 static void destroy_scheduler(void *context)
 {
-    jobs_state *const state = context;
+    jobs_state *const state = (jobs_state *)context;
 
     keep_count(state);
     tb_jobs_destroy(state->jobs);
@@ -382,7 +382,7 @@ static void destroy_scheduler(void *context)
 
 static void create_loop_scheduler(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
     const tb_jobs_options options = {.worker_count = state->workers};
 
     reset_total(state);
@@ -391,7 +391,7 @@ static void create_loop_scheduler(void *context)
 
 static void destroy_loop_scheduler(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     keep_total(state);
     tb_jobs_destroy(state->jobs);
@@ -402,29 +402,29 @@ static void destroy_loop_scheduler(void *context)
 static void measure_job_scaling(tb_bench *bench, const char *name, tb_bench_function *run,
                                 size_t operations, size_t tree_depth)
 {
-    jobs_state states[JOBS_SCALE_WORKER_COUNTS] = {0};
-    tb_bench_case cases[JOBS_SCALE_WORKER_COUNTS] = {0};
+    jobs_state states[JOBS_SCALE_WORKER_COUNTS] = TB_ZERO;
+    tb_bench_case cases[JOBS_SCALE_WORKER_COUNTS] = TB_ZERO;
 
     for (size_t index = 0; index < JOBS_SCALE_WORKER_COUNTS; index++)
     {
         states[index].workers = jobs_scale_workers[index];
         states[index].operations = operations;
         states[index].tree_depth = tree_depth;
-        cases[index] = (tb_bench_case){.name = name,
-                                       .variant = jobs_scale_names[index],
-                                       .operations = (double)operations,
-                                       .setup = create_scheduler,
-                                       .run = run,
-                                       .teardown = destroy_scheduler,
-                                       .context = &states[index]};
+        cases[index] = TB_LITERAL(tb_bench_case){.name = name,
+                                                 .variant = jobs_scale_names[index],
+                                                 .operations = (double)operations,
+                                                 .setup = create_scheduler,
+                                                 .run = run,
+                                                 .teardown = destroy_scheduler,
+                                                 .context = &states[index]};
     }
     tb_bench_compare(bench, "scale_jobs", cases, JOBS_SCALE_WORKER_COUNTS, 0);
 }
 
 void tb_bench_scale_jobs(tb_bench *bench)
 {
-    loop_state loops[JOBS_SCALE_WORKER_COUNTS] = {0};
-    tb_bench_case loop_cases[JOBS_SCALE_WORKER_COUNTS] = {0};
+    loop_state loops[JOBS_SCALE_WORKER_COUNTS] = TB_ZERO;
+    tb_bench_case loop_cases[JOBS_SCALE_WORKER_COUNTS] = TB_ZERO;
     size_t tree_depth = JOBS_TREE_DEPTH_FULL;
     size_t items = 0;
     uint32_t *values = NULL;
@@ -444,7 +444,7 @@ void tb_bench_scale_jobs(tb_bench *bench)
                         run_a_tree, ((size_t)1 << (tree_depth + 1)) - 1, tree_depth);
 
     items = tb_bench_size(bench, JOBS_LOOP_COSTLY_ITEMS);
-    values = tb_calloc(items, sizeof(*values));
+    values = (uint32_t *)tb_calloc(items, sizeof(*values));
     for (size_t index = 0; index < items; index++)
     {
         values[index] = (uint32_t)(tb_bench_random(&random) & 0xFFFFu);
@@ -454,14 +454,14 @@ void tb_bench_scale_jobs(tb_bench *bench)
         loops[index].workers = jobs_scale_workers[index];
         loops[index].values = values;
         loops[index].count = items;
-        loop_cases[index] =
-            (tb_bench_case){.name = "a loop of 1,000,000 iterations, 32 steps of arithmetic each",
-                            .variant = jobs_scale_names[index],
-                            .operations = (double)items,
-                            .setup = create_loop_scheduler,
-                            .run = run_scramble_in_parallel,
-                            .teardown = destroy_loop_scheduler,
-                            .context = &loops[index]};
+        loop_cases[index] = TB_LITERAL(tb_bench_case){
+            .name = "a loop of 1,000,000 iterations, 32 steps of arithmetic each",
+            .variant = jobs_scale_names[index],
+            .operations = (double)items,
+            .setup = create_loop_scheduler,
+            .run = run_scramble_in_parallel,
+            .teardown = destroy_loop_scheduler,
+            .context = &loops[index]};
     }
     tb_bench_compare(bench, "scale_jobs", loop_cases, JOBS_SCALE_WORKER_COUNTS, 0);
     tb_free(values);

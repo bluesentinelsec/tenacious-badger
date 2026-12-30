@@ -51,7 +51,7 @@ typedef struct asker
 
 static void ask(void *argument)
 {
-    asker *const self = argument;
+    asker *const self = (asker *)argument;
 
     tb_system_get_processors(&self->answer);
 }
@@ -61,8 +61,8 @@ static void ask(void *argument)
 TB_TEST(platform_system, every_thread_gets_the_same_processor_counts)
 {
     tb_system_processors expected = {0};
-    asker askers[THREAD_COUNT] = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    asker askers[THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     tb_system_get_processors(&expected);
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -178,7 +178,7 @@ typedef struct placed
 
 static void look_where_it_runs(void *argument)
 {
-    placed *const self = argument;
+    placed *const self = (placed *)argument;
 
     for (size_t look = 0; look < 64; look++)
     {
@@ -204,7 +204,7 @@ static void expect_confined(const size_t *places, size_t count, const size_t *al
                             size_t allowed_count)
 {
     const tb_thread_options options = {.processors = places, .processor_count = count};
-    placed self = {0};
+    placed self = TB_ZERO;
     tb_thread thread = {0};
 
     tb_thread_create_with_options(&thread, &options, look_where_it_runs, &self);
@@ -233,7 +233,7 @@ TB_TEST(platform_system, a_confined_thread_runs_where_it_was_put)
     if (!tb_thread_can_be_confined())
     {
         const tb_thread_options options = {.processors = first_and_last, .processor_count = 2};
-        placed self = {0};
+        placed self = TB_ZERO;
         tb_thread thread = {0};
 
         /* The option is ignored, and the thread runs all the same. */

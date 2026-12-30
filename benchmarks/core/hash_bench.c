@@ -23,7 +23,7 @@ typedef struct hash_keys
 
 static void run_bytes(void *context)
 {
-    const hash_keys *const keys = context;
+    const hash_keys *const keys = (const hash_keys *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < keys->rounds; round++)
@@ -38,7 +38,7 @@ static void run_bytes(void *context)
 
 static void run_integers(void *context)
 {
-    const hash_keys *const keys = context;
+    const hash_keys *const keys = (const hash_keys *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < keys->rounds; round++)
@@ -85,8 +85,8 @@ void tb_bench_hash(tb_bench *bench)
     {
         return;
     }
-    keys = tb_calloc(1, sizeof(*keys));
-    pool = tb_malloc(HASH_POOL_SIZE);
+    keys = (hash_keys *)tb_calloc(1, sizeof(*keys));
+    pool = (unsigned char *)tb_malloc(HASH_POOL_SIZE);
     for (size_t index = 0; index < HASH_POOL_SIZE; index++)
     {
         pool[index] = (unsigned char)(tb_bench_random(&state) & 0xFFu);

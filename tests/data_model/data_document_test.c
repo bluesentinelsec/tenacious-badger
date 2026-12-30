@@ -36,53 +36,55 @@ static tb_data_registry *test_registry(void)
         {.name = "pose", .kind = TB_DATA_KIND_STRUCT, .type = "pose"},
         {.name = "items",
          .kind = TB_DATA_KIND_MAP,
+         .flags = TB_DATA_FIELD_ID_KEYS,
          .element_kind = TB_DATA_KIND_STRUCT,
-         .type = "item",
-         .flags = TB_DATA_FIELD_ID_KEYS},
+         .type = "item"},
         {.name = "tags", .kind = TB_DATA_KIND_LIST, .element_kind = TB_DATA_KIND_STRING},
         {.name = "icon", .kind = TB_DATA_KIND_RESOURCE, .requirement = TB_DATA_REQUIRED_TO_EXPORT},
         {.name = "extra", .kind = TB_DATA_KIND_ANY},
         {.name = "parts", .kind = TB_DATA_KIND_COMPONENTS},
     };
 
-    TB_TEST_REQUIRE_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "pose"}, &pose),
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "pose"), &pose), ==,
+        TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(pose, TB_TEMPORARY(tb_data_field_info, .name = "x",
+                                             .kind = TB_DATA_KIND_FLOAT, .default_json = "0.5")),
+        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(pose, TB_TEMPORARY(tb_data_field_info, .name = "tag",
+                                                              .kind = TB_DATA_KIND_STRING)),
                          ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(pose, &(tb_data_field_info){.name = "x",
-                                                                       .kind = TB_DATA_KIND_FLOAT,
-                                                                       .default_json = "0.5"}),
-                         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(pose, &(tb_data_field_info){.name = "tag", .kind = TB_DATA_KIND_STRING}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "item", .order_field = "order"},
-                            &item),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(item, &(tb_data_field_info){.name = "order", .kind = TB_DATA_KIND_INT}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(item,
-                          &(tb_data_field_info){.name = "label", .kind = TB_DATA_KIND_STRING}),
-        ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_data_define_type(registry,
-                            &(tb_data_type_info){.name = "wheel", .role = TB_DATA_ROLE_COMPONENT},
-                            &wheel),
+                            TB_TEMPORARY(tb_data_type_info, .name = "item", .order_field = "order"),
+                            &item),
         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(wheel, &(tb_data_field_info){.name = "radius",
-                                                                        .kind = TB_DATA_KIND_FLOAT,
-                                                                        .default_json = "1"}),
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(item, TB_TEMPORARY(tb_data_field_info, .name = "order",
+                                                              .kind = TB_DATA_KIND_INT)),
                          ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "doc"}, &root),
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(item, TB_TEMPORARY(tb_data_field_info, .name = "label",
+                                                              .kind = TB_DATA_KIND_STRING)),
                          ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_define_type(registry,
+                                             TB_TEMPORARY(tb_data_type_info, .name = "wheel",
+                                                          .role = TB_DATA_ROLE_COMPONENT),
+                                             &wheel),
+                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(wheel, TB_TEMPORARY(tb_data_field_info, .name = "radius",
+                                              .kind = TB_DATA_KIND_FLOAT, .default_json = "1")),
+        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "doc"), &root), ==,
+        TB_DATA_OK);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(root_fields); index++)
     {
         TB_TEST_REQUIRE_UINT(tb_data_add_field(root, &root_fields[index]), ==, TB_DATA_OK);
     }
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry, &(tb_data_format_info){.name = "test-doc", .version = 1, .root_type = "doc"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "test-doc",
+                                                     .version = 1, .root_type = "doc")),
         ==, TB_DATA_OK);
     return registry;
 }
@@ -253,7 +255,7 @@ TB_TEST(data_document, every_error_of_a_file_is_reported_at_once)
     tb_data_registry *const registry = test_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = NULL;
-    tb_data_diagnostic found = {0};
+    tb_data_diagnostic found = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(data_load(registry, text, TB_DATA_STAGE_RUN, &document, diagnostics), ==,
                         TB_DATA_INVALID);
@@ -339,7 +341,8 @@ TB_TEST(data_document, requirements_depend_on_the_stage)
     /* Checked again, for export: the editor's document now fails. */
     tb_data_diagnostics_clear(diagnostics);
     TB_TEST_EXPECT_UINT(
-        tb_data_check_document(document, &(tb_data_load_options){.stage = TB_DATA_STAGE_EXPORT},
+        tb_data_check_document(document,
+                               TB_TEMPORARY(tb_data_load_options, .stage = TB_DATA_STAGE_EXPORT),
                                diagnostics),
         ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_UINT(tb_data_diagnostics_errors(diagnostics), ==, 3);
@@ -378,7 +381,7 @@ TB_TEST(data_document, files_that_cannot_be_read_say_why)
     };
     tb_data_registry *const registry = test_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
@@ -421,9 +424,9 @@ TB_TEST(data_document, diagnostics_stop_at_a_thousand)
     tb_data_registry *const registry = test_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = NULL;
-    tb_data_diagnostic last = {0};
+    tb_data_diagnostic last = TB_ZERO;
     const size_t faults = 1500;
-    char *const text = tb_malloc(64 + faults * 2);
+    char *const text = (char *)tb_malloc(64 + faults * 2);
     size_t used = 0;
 
     const char head[] = "{\"format\":\"test-doc\",\"version\":1,\"name\":\"n\",\"tags\":[";
@@ -471,7 +474,7 @@ static bool test_has(const test_files *files, const char *name, size_t length)
 static tb_vfs_result test_open(void *state, const char *name, size_t length,
                                const tb_allocator *allocator, tb_stream *stream)
 {
-    const test_files *const files = state;
+    const test_files *const files = (const test_files *)state;
     if (!test_has(files, name, length))
     {
         return TB_VFS_NOT_FOUND;
@@ -482,16 +485,16 @@ static tb_vfs_result test_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result test_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const test_files *const files = state;
+    const test_files *const files = (const test_files *)state;
     if (test_has(files, name, length))
     {
-        *info = (tb_vfs_info){.kind = TB_VFS_FILE,
-                              .size = files->text != NULL ? tb_str_length(files->text) : 1};
+        *info = TB_LITERAL(tb_vfs_info){
+            .kind = TB_VFS_FILE, .size = files->text != NULL ? tb_str_length(files->text) : 1};
         return TB_VFS_OK;
     }
     if (length == 0 || (length == 4 && memcmp(name, "Game", 4) == 0))
     {
-        *info = (tb_vfs_info){.kind = TB_VFS_DIRECTORY};
+        *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY};
         return TB_VFS_OK;
     }
     return TB_VFS_NOT_FOUND;
@@ -539,7 +542,8 @@ TB_TEST(data_document, references_name_files_of_the_vfs)
     tb_data_load_options options = {.vfs = vfs};
 
     TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(vfs, "", 0, (tb_vfs_source){.functions = &test_source, .state = &files}, 0),
+        tb_vfs_mount(vfs, "", 0,
+                     TB_LITERAL(tb_vfs_source){.functions = &test_source, .state = &files}, 0),
         ==, TB_VFS_OK);
     TB_TEST_EXPECT_UINT(
         tb_data_load(registry, text, sizeof(text) - 1, &options, &document, diagnostics), ==,
@@ -582,10 +586,11 @@ TB_TEST(data_document, files_are_read_through_a_vfs)
     tb_data_registry *const registry = data_engine_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = NULL;
-    tb_data_diagnostic found = {0};
+    tb_data_diagnostic found = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(vfs, "", 0, (tb_vfs_source){.functions = &test_source, .state = &files}, 0),
+        tb_vfs_mount(vfs, "", 0,
+                     TB_LITERAL(tb_vfs_source){.functions = &test_source, .state = &files}, 0),
         ==, TB_VFS_OK);
     TB_TEST_EXPECT_UINT(
         tb_data_load_file(registry, vfs, "Game/a.scene.json", NULL, &document, diagnostics), ==,
@@ -598,10 +603,11 @@ TB_TEST(data_document, files_are_read_through_a_vfs)
         TB_DATA_NOT_FOUND);
     TB_TEST_EXPECT_POINTER(document, ==, NULL);
     files.text = "{\"format\":\"badger-scene\",\"version\":1,\"id\":\"a\"}";
-    TB_TEST_EXPECT_UINT(tb_data_load_file(registry, vfs, "Game/a.scene.json",
-                                          &(tb_data_load_options){.format = "badger-scene"},
-                                          &document, diagnostics),
-                        ==, TB_DATA_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_data_load_file(registry, vfs, "Game/a.scene.json",
+                          TB_TEMPORARY(tb_data_load_options, .format = "badger-scene"), &document,
+                          diagnostics),
+        ==, TB_DATA_OK);
     tb_data_document_destroy(document);
     tb_data_diagnostics_destroy(diagnostics);
     tb_data_registry_destroy(registry);

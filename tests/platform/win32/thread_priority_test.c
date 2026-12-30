@@ -20,7 +20,7 @@ typedef struct native_report
 
 static void report_what_the_system_says(void *argument)
 {
-    native_report *const report = argument;
+    native_report *const report = (native_report *)argument;
     ULONG_PTR low = 0;
     ULONG_PTR high = 0;
 

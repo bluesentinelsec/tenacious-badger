@@ -26,8 +26,8 @@ static tb_canvas_rect column_of(tb_widget container, size_t column)
 
 static void place(tb_widget widget, int32_t row, int32_t column, uint32_t sticky)
 {
-    TB_TEST_REQUIRE(
-        tb_grid(widget, &(tb_grid_options){.row = row, .column = column, .sticky = sticky}));
+    TB_TEST_REQUIRE(tb_grid(
+        widget, TB_TEMPORARY(tb_grid_options, .row = row, .column = column, .sticky = sticky)));
 }
 
 TB_TEST(gui_grid, rows_and_columns_are_as_large_as_their_largest_widget)
@@ -75,8 +75,8 @@ TB_TEST(gui_grid, extra_space_is_shared_by_weight)
 
     place(a, 0, 0, TB_STICKY_EW);
     place(b, 0, 1, TB_STICKY_EW);
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, &(tb_grid_track){.weight = 3.0f}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, TB_TEMPORARY(tb_grid_track, .weight = 3.0f)));
     gui_update(&fixture);
 
     /* 600 units to share: 150 and 450. Rows have no weight: the row is at the top. */
@@ -134,13 +134,14 @@ TB_TEST(gui_grid, minimum_sizes_and_pads_widen_rows_and_columns)
 
     place(first, 0, 0, 0);
     place(last, 0, 2, 0);
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.minsize = 120.0f}));
-    /* An empty column takes its minimum size, and no pad: it has no widget. */
     TB_TEST_REQUIRE(
-        tb_grid_column_configure(root, 1, &(tb_grid_track){.minsize = 30.0f, .pad = 10.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 2, &(tb_grid_track){.pad = 10.0f}));
+        tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .minsize = 120.0f)));
+    /* An empty column takes its minimum size, and no pad: it has no widget. */
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        root, 1, TB_TEMPORARY(tb_grid_track, .minsize = 30.0f, .pad = 10.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 2, TB_TEMPORARY(tb_grid_track, .pad = 10.0f)));
     /* A row configured past the widgets exists, empty. */
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 3, &(tb_grid_track){.minsize = 5.0f}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 3, TB_TEMPORARY(tb_grid_track, .minsize = 5.0f)));
     gui_update(&fixture);
 
     expect_rect(column_of(root, 0), 0.0f, 0.0f, 120.0f, 10.0f);
@@ -152,9 +153,10 @@ TB_TEST(gui_grid, minimum_sizes_and_pads_widen_rows_and_columns)
     tb_grid_size(root, &columns, &rows);
     TB_TEST_EXPECT_UINT(columns, ==, 3);
     TB_TEST_EXPECT_UINT(rows, ==, 4);
-    TB_TEST_EXPECT(!tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = -1.0f}));
-    TB_TEST_EXPECT(!tb_grid_row_configure(root, 0, &(tb_grid_track){.minsize = -1.0f}));
-    TB_TEST_EXPECT(!tb_grid_row_configure(TB_WIDGET_NONE, 0, &(tb_grid_track){0}));
+    TB_TEST_EXPECT(
+        !tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = -1.0f)));
+    TB_TEST_EXPECT(!tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .minsize = -1.0f)));
+    TB_TEST_EXPECT(!tb_grid_row_configure(TB_WIDGET_NONE, 0, TB_TEMPORARY_ZERO(tb_grid_track)));
     gui_fixture_close(&fixture);
 }
 
@@ -172,8 +174,10 @@ TB_TEST(gui_grid, a_uniform_group_is_sized_in_proportion_to_its_weights)
     place(wide, 0, 1, 0);
     place(alone, 0, 2, 0);
     /* No weight counts as one: the two are as wide as each other. */
-    TB_TEST_REQUIRE(tb_grid_column_configure(frame, 0, &(tb_grid_track){.uniform = "buttons"}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(frame, 1, &(tb_grid_track){.uniform = "buttons"}));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(frame, 0, TB_TEMPORARY(tb_grid_track, .uniform = "buttons")));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(frame, 1, TB_TEMPORARY(tb_grid_track, .uniform = "buttons")));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 0).width, ==, 100.0f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 1).width, ==, 100.0f);
@@ -181,23 +185,24 @@ TB_TEST(gui_grid, a_uniform_group_is_sized_in_proportion_to_its_weights)
 
     /* Weights of 1 and 2: the narrow column is half the wide one, which
      * needs 100. Extra space keeps the proportion. */
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(frame, 0, &(tb_grid_track){.weight = 1.0f, .uniform = "buttons"}));
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(frame, 1, &(tb_grid_track){.weight = 2.0f, .uniform = "buttons"}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        frame, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "buttons")));
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        frame, 1, TB_TEMPORARY(tb_grid_track, .weight = 2.0f, .uniform = "buttons")));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 0).width, ==, 50.0f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 1).width, ==, 100.0f);
     place(frame, 0, 0, TB_STICKY_NSEW);
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(tb_gui_root(fixture.gui), 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(tb_gui_root(fixture.gui), 0,
+                                             TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_update(&fixture);
     const float ratio = column_of(frame, 1).width / column_of(frame, 0).width;
     TB_TEST_EXPECT_FLOAT_NEAR(ratio, 2.0f, 0.01f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 2).width, ==, 10.0f);
 
     /* A group of one other name is its own. */
-    TB_TEST_REQUIRE(tb_grid_column_configure(frame, 2, &(tb_grid_track){.uniform = "other"}));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(frame, 2, TB_TEMPORARY(tb_grid_track, .uniform = "other")));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 2).width, ==, 10.0f);
     gui_fixture_close(&fixture);
@@ -215,16 +220,18 @@ TB_TEST(gui_grid, a_widget_spanning_widens_its_tracks_by_weight_or_evenly)
     place(frame, 0, 0, 0);
     place(left, 0, 0, 0);
     place(right, 0, 1, 0);
-    TB_TEST_REQUIRE(tb_grid(
-        wide, &(tb_grid_options){.row = 1, .column = 0, .column_span = 2, .sticky = TB_STICKY_EW}));
+    TB_TEST_REQUIRE(tb_grid(wide, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 0,
+                                               .column_span = 2, .sticky = TB_STICKY_EW)));
     gui_update(&fixture);
     /* No weights: the 200 missing is shared evenly. */
     TB_TEST_EXPECT_FLOAT(column_of(frame, 0).width, ==, 150.0f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 1).width, ==, 150.0f);
     expect_rect(tb_widget_rect(wide), 0.0f, 10.0f, 300.0f, 10.0f);
 
-    TB_TEST_REQUIRE(tb_grid_column_configure(frame, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(frame, 1, &(tb_grid_track){.weight = 3.0f}));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(frame, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(frame, 1, TB_TEMPORARY(tb_grid_track, .weight = 3.0f)));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 0).width, ==, 100.0f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 1).width, ==, 200.0f);
@@ -232,12 +239,14 @@ TB_TEST(gui_grid, a_widget_spanning_widens_its_tracks_by_weight_or_evenly)
     /* A span that fits widens nothing, and spans are sized after the
      * widgets of one cell, narrower spans first. */
     const tb_widget three = gui_box(frame, 30.0f, 10.0f);
-    TB_TEST_REQUIRE(tb_grid(three, &(tb_grid_options){.row = 2, .column = 0, .column_span = 3}));
+    TB_TEST_REQUIRE(
+        tb_grid(three, TB_TEMPORARY(tb_grid_options, .row = 2, .column = 0, .column_span = 3)));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 0).width, ==, 100.0f);
     TB_TEST_EXPECT_FLOAT(column_of(frame, 2).width, ==, 0.0f);
     const tb_widget tall = gui_box(frame, 10.0f, 50.0f);
-    TB_TEST_REQUIRE(tb_grid(tall, &(tb_grid_options){.row = 0, .column = 2, .row_span = 2}));
+    TB_TEST_REQUIRE(
+        tb_grid(tall, TB_TEMPORARY(tb_grid_options, .row = 0, .column = 2, .row_span = 2)));
     gui_update(&fixture);
     tb_canvas_rect rows = {0};
     TB_TEST_REQUIRE(tb_grid_bbox(frame, 0, 0, 0, 1, &rows));
@@ -268,8 +277,9 @@ TB_TEST(gui_grid, sticky_edges_place_or_stretch_a_widget_in_its_cell)
         {TB_STICKY_NSEW, {0.0f, 0.0f, 100.0f, 60.0f}},
     };
 
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.minsize = 100.0f}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.minsize = 60.0f}));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .minsize = 100.0f)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .minsize = 60.0f)));
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
         TB_TEST_CONTEXT("sticky %u", (unsigned)cases[index].sticky);
@@ -289,9 +299,8 @@ TB_TEST(gui_grid, padding_is_outside_a_widget_and_inner_padding_inside_it)
     const tb_widget box = gui_box(root, 40.0f, 20.0f);
     const tb_widget next = gui_box(root, 10.0f, 10.0f);
 
-    TB_TEST_REQUIRE(tb_grid(
-        box, &(tb_grid_options){
-                 .padx = {3.0f, 7.0f}, .pady = {2.0f, 8.0f}, .ipadx = 5.0f, .ipady = 4.0f}));
+    TB_TEST_REQUIRE(tb_grid(box, TB_TEMPORARY(tb_grid_options, .padx = {3.0f, 7.0f},
+                                              .pady = {2.0f, 8.0f}, .ipadx = 5.0f, .ipady = 4.0f)));
     place(next, 1, 1, TB_STICKY_N | TB_STICKY_W);
     gui_update(&fixture);
     /* The cell is 40 + 2 * 5 + 3 + 7 across and 20 + 2 * 4 + 2 + 8 down;
@@ -315,24 +324,24 @@ TB_TEST(gui_grid, a_grid_too_large_gives_back_by_weight_then_is_cut_off)
     gui_resize(&fixture, 200, 100, 1.0f);
 
     /* Two of equal weight give back equally. */
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_update(&fixture);
     expect_rect(tb_widget_rect(a), 0.0f, 0.0f, 100.0f, 10.0f);
     expect_rect(tb_widget_rect(b), 100.0f, 0.0f, 100.0f, 10.0f);
 
     /* One of weight gives back down to its minimum size; the rest is cut off
      * at the right. */
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f, .minsize = 60.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, &(tb_grid_track){0}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .minsize = 60.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 1, TB_TEMPORARY_ZERO(tb_grid_track)));
     gui_update(&fixture);
     expect_rect(tb_widget_rect(a), 0.0f, 0.0f, 60.0f, 10.0f);
     expect_rect(tb_widget_rect(b), 60.0f, 0.0f, 150.0f, 10.0f);
 
     /* With no weight at all, nothing gives back: it starts at the anchor's
      * edge and is cut off. */
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){0}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY_ZERO(tb_grid_track)));
     tb_grid_anchor(root, TB_GUI_ANCHOR_CENTER);
     gui_update(&fixture);
     expect_rect(tb_widget_rect(a), 0.0f, 45.0f, 150.0f, 10.0f);
@@ -347,17 +356,18 @@ static void expect_whole_pixel_edges(float scale)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, scale);
     const tb_widget root = tb_gui_root(fixture.gui);
-    tb_widget boxes[7] = {0};
+    tb_widget boxes[7] = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(boxes); index++)
     {
         boxes[index] = gui_box(root, 10.0f, 10.0f);
-        TB_TEST_REQUIRE(tb_grid(boxes[index], &(tb_grid_options){.column = (int32_t)index,
-                                                                 .sticky = TB_STICKY_NSEW,
-                                                                 .padx = {0.3f, 0.0f}}));
-        TB_TEST_REQUIRE(tb_grid_column_configure(root, index, &(tb_grid_track){.weight = 1.0f}));
+        TB_TEST_REQUIRE(
+            tb_grid(boxes[index], TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                               .sticky = TB_STICKY_NSEW, .padx = {0.3f, 0.0f})));
+        TB_TEST_REQUIRE(
+            tb_grid_column_configure(root, index, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     }
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_update(&fixture);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(boxes); index++)
     {
@@ -398,7 +408,8 @@ TB_TEST(gui_grid, the_widgets_are_laid_out_only_when_something_changed)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "A"});
+    const tb_widget label =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "A"));
     tb_gui_stats before = {0};
     tb_gui_stats after = {0};
 
@@ -473,13 +484,13 @@ TB_TEST(gui_grid, grids_nest_inside_padded_frames)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget outer =
-        tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.padding = 10.0f, .border = true});
-    const tb_widget inner = tb_frame(outer, &(tb_frame_desc){.padding = 5.0f});
+    const tb_widget outer = tb_frame(tb_gui_root(fixture.gui),
+                                     TB_TEMPORARY(tb_frame_desc, .padding = 10.0f, .border = true));
+    const tb_widget inner = tb_frame(outer, TB_TEMPORARY(tb_frame_desc, .padding = 5.0f));
     const tb_widget box = gui_box(inner, 50.0f, 30.0f);
     const float border = tb_gui_theme(fixture.gui)->border;
 
-    TB_TEST_REQUIRE(tb_grid(outer, &(tb_grid_options){.padx = {20.0f, 0.0f}}));
+    TB_TEST_REQUIRE(tb_grid(outer, TB_TEMPORARY(tb_grid_options, .padx = {20.0f, 0.0f})));
     place(inner, 0, 0, 0);
     place(box, 0, 0, 0);
     gui_update(&fixture);
@@ -498,13 +509,13 @@ TB_TEST(gui_grid, places_the_grid_does_not_take_are_refused)
     const tb_widget box = gui_box(root, 10.0f, 10.0f);
     tb_grid_options options = {0};
 
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.row = -1}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.column = -3}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.sticky = 1u << 4}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.padx = {-1.0f, 0.0f}}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.pady = {0.0f, -1.0f}}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.ipadx = -1.0f}));
-    TB_TEST_EXPECT(!tb_grid(box, &(tb_grid_options){.row = INT32_MAX, .row_span = 2}));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = -1)));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .column = -3)));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .sticky = 1u << 4)));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .padx = {-1.0f, 0.0f})));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .pady = {0.0f, -1.0f})));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .ipadx = -1.0f)));
+    TB_TEST_EXPECT(!tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = INT32_MAX, .row_span = 2)));
     TB_TEST_EXPECT(!tb_grid_info(box, &options));
     TB_TEST_EXPECT(tb_grid(box, NULL));
     TB_TEST_REQUIRE(tb_grid_info(box, &options));
@@ -519,12 +530,12 @@ TB_TEST(gui_grid, a_widget_resized_by_a_layout_is_told)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget box = gui_box(root, 10.0f, 10.0f);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_bind(box, TB_GUI_EVENT_RESIZE, gui_record, &log));
     place(box, 0, 0, TB_STICKY_NSEW);
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_RESIZE, box), ==, 1);
     gui_update(&fixture);

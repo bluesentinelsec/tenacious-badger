@@ -50,13 +50,11 @@ static void close_screen(screen *opened)
 
 static void ask(screen *opened, bool bloom)
 {
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .max_lights = 16,
-                                                                     .bloom = bloom,
-                                                                     .chromatic_aberration = true,
-                                                                     .film_grain = 1.0f,
-                                                                     .depth_of_field_samples = 64u,
-                                                                     .motion_blur_samples = 24u});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .bloom = bloom,
+                                         .depth_of_field_samples = 64u, .motion_blur_samples = 24u,
+                                         .chromatic_aberration = true, .film_grain = 1.0f,
+                                         .max_lights = 16));
 }
 
 static void open_screen(screen *opened)
@@ -69,7 +67,7 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -78,7 +76,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.picture", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -101,18 +99,18 @@ static const uint8_t *draw_lamp(screen *opened, float gray, float lamp, tb_vec3 
     uint32_t width = 0;
     uint32_t height = 0;
 
-    material = tb_material_create(opened->renderer,
-                                  &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
-                                                      .roughness = 1.0f,
-                                                      .emissive_factor = {lamp, lamp, lamp}});
+    material = tb_material_create(
+        opened->renderer, TB_TEMPORARY(tb_material_desc, .base_color_factor = {0, 0, 0, 1},
+                                       .roughness = 1.0f, .emissive_factor = {lamp, lamp, lamp}));
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(
-        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                            TB_LITERAL(tb_vec4){gray, gray, gray, 1}));
     if (lamp > 0.0f)
     {
         tb_renderer_draw_mesh_material(
             opened->renderer, opened->quad,
-            tb_mat4_mul(tb_mat4_translation(at), tb_mat4_scaling((tb_vec3){0.1f, 0.1f, 1.0f})),
+            tb_mat4_mul(tb_mat4_translation(at),
+                        tb_mat4_scaling(TB_LITERAL(tb_vec3){0.1f, 0.1f, 1.0f})),
             material);
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
@@ -127,7 +125,7 @@ static const uint8_t *draw_lamp(screen *opened, float gray, float lamp, tb_vec3 
 /* The same with the lamp in the middle. */
 static const uint8_t *draw(screen *opened, float gray, float lamp)
 {
-    return draw_lamp(opened, gray, lamp, (tb_vec3){0, 0, 0});
+    return draw_lamp(opened, gray, lamp, TB_LITERAL(tb_vec3){0, 0, 0});
 }
 
 /* The green of a pixel so far right and down of the middle. */
@@ -200,19 +198,18 @@ typedef struct moving
 static const uint8_t *draw_moving(screen *opened, const moving *how)
 {
     const tb_camera camera = tb_camera_orthographic(2.0f);
-    const tb_mat4 size = tb_mat4_scaling((tb_vec3){0.1f, 0.1f, 1.0f});
+    const tb_mat4 size = tb_mat4_scaling(TB_LITERAL(tb_vec3){0.1f, 0.1f, 1.0f});
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
     tb_material *const lamp = tb_material_create(
-        opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
-                                              .roughness = 1.0f,
-                                              .emissive_factor = {0.4f, 0.4f, 0.4f}});
-    tb_material *const dark =
-        tb_material_create(opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
-                                                                 .roughness = 1.0f});
+        opened->renderer, TB_TEMPORARY(tb_material_desc, .base_color_factor = {0, 0, 0, 1},
+                                       .roughness = 1.0f, .emissive_factor = {0.4f, 0.4f, 0.4f}));
+    tb_material *const dark = tb_material_create(
+        opened->renderer,
+        TB_TEMPORARY(tb_material_desc, .base_color_factor = {0, 0, 0, 1}, .roughness = 1.0f));
 
-    tb_renderer_set_picture(opened->renderer, &(tb_picture){.shutter = how->shutter});
+    tb_renderer_set_picture(opened->renderer, TB_TEMPORARY(tb_picture, .shutter = how->shutter));
     tb_renderer_set_frame_seconds(opened->renderer, how->seconds);
     for (int frame = 0; frame < 2; frame++)
     {
@@ -225,8 +222,8 @@ static const uint8_t *draw_moving(screen *opened, const moving *how)
         {
             tb_renderer_camera_cut(opened->renderer);
         }
-        TB_TEST_REQUIRE(
-            tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.05f, 0.05f, 0.05f, 1}));
+        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                                TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.05f, 1}));
         tb_renderer_set_object(opened->renderer, 1);
         tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
                                        tb_mat4_mul(tb_mat4_translation(at), size), lamp);
@@ -235,7 +232,7 @@ static const uint8_t *draw_moving(screen *opened, const moving *how)
             tb_renderer_set_object(opened->renderer, 2);
             tb_renderer_draw_mesh_material(
                 opened->renderer, opened->quad,
-                tb_mat4_mul(tb_mat4_translation((tb_vec3){0.2f, 0, 0.5f}), size), dark);
+                tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){0.2f, 0, 0.5f}), size), dark);
         }
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     }
@@ -257,7 +254,7 @@ static void what_moves_is_drawn_along_its_way_case(void)
 
     open_screen(&opened);
     /* What is still is sharp. */
-    pixels = draw_moving(&opened, &(moving){.seconds = frame, .shutter = frame});
+    pixels = draw_moving(&opened, TB_TEMPORARY(moving, .seconds = frame, .shutter = frame));
     lit = green(pixels, 0, 0);
     unlit = green(pixels, 0, -40);
     TB_TEST_CONTEXT("lit %d, unlit %d", lit, unlit);
@@ -267,7 +264,8 @@ static void what_moves_is_drawn_along_its_way_case(void)
 
     /* What moved 9 pixels in the time the shutter is open is spread by half of them to
      * each side, and no farther, and not across its way. */
-    pixels = draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame});
+    pixels = draw_moving(&opened,
+                         TB_TEMPORARY(moving, .from = -0.1f, .seconds = frame, .shutter = frame));
     edge = green(pixels, 11, 0);
     TB_TEST_CONTEXT("edges %d and %d", edge, green(pixels, -12, 0));
     TB_TEST_EXPECT_INT(edge, >, unlit + 10);
@@ -282,31 +280,33 @@ static void what_moves_is_drawn_along_its_way_case(void)
     TB_TEST_EXPECT(abs(green(pixels, 0, -11) - unlit) <= 1);
 
     /* The same speed looks the same at twice the frame rate. */
-    pixels =
-        draw_moving(&opened, &(moving){.from = -0.05f, .seconds = frame * 0.5f, .shutter = frame});
+    pixels = draw_moving(
+        &opened, TB_TEMPORARY(moving, .from = -0.05f, .seconds = frame * 0.5f, .shutter = frame));
     TB_TEST_CONTEXT("edge %d, was %d", green(pixels, 11, 0), edge);
     TB_TEST_EXPECT(abs(green(pixels, 11, 0) - edge) <= 6);
 
     /* A shutter open for half as long spreads it half as far. */
-    pixels =
-        draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame * 0.5f});
+    pixels = draw_moving(
+        &opened, TB_TEMPORARY(moving, .from = -0.1f, .seconds = frame, .shutter = frame * 0.5f));
     TB_TEST_EXPECT(abs(green(pixels, 12, 0) - unlit) <= 1);
 
     /* What is still, and before it, stays as it was. */
-    pixels = draw_moving(&opened, &(moving){.seconds = frame, .shutter = 0.0f, .behind = true});
+    pixels = draw_moving(&opened,
+                         TB_TEMPORARY(moving, .seconds = frame, .shutter = 0.0f, .behind = true));
     const int still = green(pixels, 10, 0);
-    pixels = draw_moving(
-        &opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame, .behind = true});
+    pixels = draw_moving(&opened, TB_TEMPORARY(moving, .from = -0.1f, .seconds = frame,
+                                               .shutter = frame, .behind = true));
     TB_TEST_CONTEXT("behind %d, was %d", green(pixels, 10, 0), still);
     TB_TEST_EXPECT(abs(green(pixels, 10, 0) - still) <= 3);
 
     /* Nothing follows from what was before a cut, and a player may have none. */
-    pixels = draw_moving(&opened,
-                         &(moving){.from = -0.1f, .seconds = frame, .shutter = frame, .cut = true});
+    pixels = draw_moving(&opened, TB_TEMPORARY(moving, .from = -0.1f, .seconds = frame,
+                                               .shutter = frame, .cut = true));
     TB_TEST_EXPECT(abs(green(pixels, 11, 0) - unlit) <= 1);
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
-    pixels = draw_moving(&opened, &(moving){.from = -0.1f, .seconds = frame, .shutter = frame});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
+    pixels = draw_moving(&opened,
+                         TB_TEMPORARY(moving, .from = -0.1f, .seconds = frame, .shutter = frame));
     TB_TEST_EXPECT(abs(green(pixels, 11, 0) - unlit) <= 1);
     close_screen(&opened);
 }
@@ -338,19 +338,19 @@ static void a_grade_changes_what_it_says_case(void)
     show_gray(&opened, 0.18f, NULL, true, corner);
     TB_TEST_EXPECT_INT(corner[1], ==, plain[1]);
 
-    show_gray(&opened, 0.18f, &(tb_picture){.temperature = 0.5f}, false, shown);
+    show_gray(&opened, 0.18f, TB_TEMPORARY(tb_picture, .temperature = 0.5f), false, shown);
     TB_TEST_CONTEXT("warm %d %d %d of %d", shown[0], shown[1], shown[2], plain[1]);
     TB_TEST_EXPECT(shown[0] > plain[0] + 5 && shown[2] < plain[2] - 5);
 
     /* Contrast leaves middle gray, and parts what is over it from what is under. */
-    show_gray(&opened, 0.18f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    show_gray(&opened, 0.18f, TB_TEMPORARY(tb_picture, .contrast = 0.5f), false, shown);
     TB_TEST_EXPECT(abs(shown[1] - plain[1]) <= 1);
     show_gray(&opened, 0.05f, NULL, false, plain);
-    show_gray(&opened, 0.05f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    show_gray(&opened, 0.05f, TB_TEMPORARY(tb_picture, .contrast = 0.5f), false, shown);
     TB_TEST_CONTEXT("dark %d, was %d", shown[1], plain[1]);
     TB_TEST_EXPECT_INT(shown[1], <, plain[1] - 5);
     show_gray(&opened, 0.5f, NULL, false, plain);
-    show_gray(&opened, 0.5f, &(tb_picture){.contrast = 0.5f}, false, shown);
+    show_gray(&opened, 0.5f, TB_TEMPORARY(tb_picture, .contrast = 0.5f), false, shown);
     TB_TEST_CONTEXT("light %d, was %d", shown[1], plain[1]);
     TB_TEST_EXPECT_INT(shown[1], >, plain[1] + 5);
 
@@ -366,8 +366,8 @@ static void a_grade_changes_what_it_says_case(void)
 
     /* A vignette darkens a corner and not the middle. */
     show_gray(&opened, 0.18f, NULL, false, plain);
-    show_gray(&opened, 0.18f, &(tb_picture){.vignette = 0.8f}, false, shown);
-    show_gray(&opened, 0.18f, &(tb_picture){.vignette = 0.8f}, true, corner);
+    show_gray(&opened, 0.18f, TB_TEMPORARY(tb_picture, .vignette = 0.8f), false, shown);
+    show_gray(&opened, 0.18f, TB_TEMPORARY(tb_picture, .vignette = 0.8f), true, corner);
     TB_TEST_EXPECT(abs(shown[1] - plain[1]) <= 1);
     TB_TEST_EXPECT_INT(corner[1], <, plain[1] - 20);
     close_screen(&opened);
@@ -403,7 +403,7 @@ static void grain_and_fringes_are_a_lenss_and_a_films_case(void)
     open_screen(&opened);
     /* Grain is about the color it is on, and new in the next frame. */
     show_gray(&opened, 0.18f, NULL, false, plain);
-    tb_renderer_set_picture(opened.renderer, &(tb_picture){.film_grain = 1.0f});
+    tb_renderer_set_picture(opened.renderer, TB_TEMPORARY(tb_picture, .film_grain = 1.0f));
     pixels = draw(&opened, 0.18f, 0.0f);
     spread_of(pixels, plain[1], &mean, &apart);
     TB_TEST_CONTEXT("mean %.3f, apart %.3f", mean, apart);
@@ -422,11 +422,12 @@ static void grain_and_fringes_are_a_lenss_and_a_films_case(void)
 
     /* The fringes part red from blue at an edge away from the middle, and leave what has
      * no edge. */
-    tb_renderer_set_picture(opened.renderer, &(tb_picture){.chromatic_aberration = 1.0f});
+    tb_renderer_set_picture(opened.renderer,
+                            TB_TEMPORARY(tb_picture, .chromatic_aberration = 1.0f));
     pixels = draw(&opened, 0.18f, 0.0f);
     spread_of(pixels, plain[1], &mean, &apart);
     TB_TEST_EXPECT(apart < 0.01);
-    pixels = draw_lamp(&opened, 0.0f, 1.0f, (tb_vec3){0.9f, 0.7f, 0.0f});
+    pixels = draw_lamp(&opened, 0.0f, 1.0f, TB_LITERAL(tb_vec3){0.9f, 0.7f, 0.0f});
     for (size_t pixel = 0; pixel < (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT; pixel++)
     {
         red += abs((int)pixels[pixel * 4u] - (int)pixels[pixel * 4u + 2u]) > 40;
@@ -455,27 +456,27 @@ static const uint8_t *draw_focused(screen *opened, const focused *how)
     uint32_t width = 0;
     uint32_t height = 0;
     tb_material *const lamp = tb_material_create(
-        opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
-                                              .roughness = 1.0f,
-                                              .emissive_factor = {0.4f, 0.4f, 0.4f}});
-    tb_material *const dark =
-        tb_material_create(opened->renderer, &(tb_material_desc){.base_color_factor = {0, 0, 0, 1},
-                                                                 .roughness = 1.0f});
+        opened->renderer, TB_TEMPORARY(tb_material_desc, .base_color_factor = {0, 0, 0, 1},
+                                       .roughness = 1.0f, .emissive_factor = {0.4f, 0.4f, 0.4f}));
+    tb_material *const dark = tb_material_create(
+        opened->renderer,
+        TB_TEMPORARY(tb_material_desc, .base_color_factor = {0, 0, 0, 1}, .roughness = 1.0f));
 
-    camera.position = (tb_vec3){0, 0, 4.0f};
-    tb_renderer_set_picture(opened->renderer,
-                            &(tb_picture){.aperture = how->aperture, .focus = how->focus});
+    camera.position = TB_LITERAL(tb_vec3){0, 0, 4.0f};
+    tb_renderer_set_picture(
+        opened->renderer, TB_TEMPORARY(tb_picture, .aperture = how->aperture, .focus = how->focus));
     tb_renderer_camera_cut(opened->renderer);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(
-        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.05f, 0.05f, 0.05f, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                            TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.05f, 1}));
     tb_renderer_draw_mesh_material(opened->renderer, opened->quad, tb_mat4_scaling(size), lamp);
     if (how->before)
     {
-        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
-                                       tb_mat4_mul(tb_mat4_translation((tb_vec3){0.5f, 0, 2.0f}),
-                                                   tb_mat4_scaling((tb_vec3){0.5f, 0.5f, 1.0f})),
-                                       dark);
+        tb_renderer_draw_mesh_material(
+            opened->renderer, opened->quad,
+            tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){0.5f, 0, 2.0f}),
+                        tb_mat4_scaling(TB_LITERAL(tb_vec3){0.5f, 0.5f, 1.0f})),
+            dark);
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -500,7 +501,7 @@ static void what_is_out_of_focus_is_spread_case(void)
 
     open_screen(&opened);
     /* What the lens is focused on is as sharp as with no lens. */
-    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 4.0f});
+    pixels = draw_focused(&opened, TB_TEMPORARY(focused, .aperture = WIDE_OPEN, .focus = 4.0f));
     lit = green(pixels, 0, 0);
     unlit = green(pixels, -40, 0);
     TB_TEST_CONTEXT("lit %d, unlit %d", lit, unlit);
@@ -514,8 +515,8 @@ static void what_is_out_of_focus_is_spread_case(void)
      * is nearer than what is sharp is too, over what is behind it. */
     for (int nearer = 0; nearer < 2; nearer++)
     {
-        pixels = draw_focused(
-            &opened, &(focused){.aperture = WIDE_OPEN, .focus = nearer == 1 ? 1000.0f : 2.0f});
+        pixels = draw_focused(&opened, TB_TEMPORARY(focused, .aperture = WIDE_OPEN,
+                                                    .focus = nearer == 1 ? 1000.0f : 2.0f));
         edge = green(pixels, 13, 0);
         TB_TEST_CONTEXT("nearer %d: %d and %d, edge %d, across %d, far %d", nearer, edge,
                         green(pixels, -14, 0), green(pixels, 10, 0), green(pixels, 0, -14),
@@ -531,8 +532,8 @@ static void what_is_out_of_focus_is_spread_case(void)
     }
 
     /* What is sharp takes no light from what is spread behind it. */
-    pixels =
-        draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f, .before = true});
+    pixels = draw_focused(
+        &opened, TB_TEMPORARY(focused, .aperture = WIDE_OPEN, .focus = 2.0f, .before = true));
     dark = green(pixels, 30, 0);
     TB_TEST_CONTEXT("dark %d, by the edge %d, beside it %d", dark, green(pixels, 3, 0),
                     green(pixels, -4, 0));
@@ -541,13 +542,14 @@ static void what_is_out_of_focus_is_spread_case(void)
 
     /* No lens spreads anything with no opening, with no perspective, or where the player
      * will have none. */
-    pixels = draw_focused(&opened, &(focused){.aperture = 0.0f, .focus = 2.0f});
+    pixels = draw_focused(&opened, TB_TEMPORARY(focused, .aperture = 0.0f, .focus = 2.0f));
     TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
-    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f, .flat = true});
+    pixels = draw_focused(
+        &opened, TB_TEMPORARY(focused, .aperture = WIDE_OPEN, .focus = 2.0f, .flat = true));
     TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
-    pixels = draw_focused(&opened, &(focused){.aperture = WIDE_OPEN, .focus = 2.0f});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
+    pixels = draw_focused(&opened, TB_TEMPORARY(focused, .aperture = WIDE_OPEN, .focus = 2.0f));
     TB_TEST_EXPECT(abs(green(pixels, 13, 0) - unlit) <= 1);
     close_screen(&opened);
 }
@@ -558,19 +560,20 @@ static const uint8_t *draw_brightened(screen *opened, float brightness, float gr
 {
     const tb_camera camera = tb_camera_orthographic(2.0f);
     tb_renderer_quality quality = {
-        .render_scale = 1.0f, .max_lights = 16, .brightness = brightness};
+        .render_scale = 1.0f, .brightness = brightness, .max_lights = 16};
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
 
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(
-        tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){gray, gray, gray, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                            TB_LITERAL(tb_vec4){gray, gray, gray, 1}));
     tb_canvas_fill_rect(opened->renderer,
-                        (tb_canvas_rect){(float)GOLDEN_WIDTH / 2.0f - 8.0f,
-                                         (float)GOLDEN_HEIGHT / 2.0f - 8.0f, 16.0f, 16.0f},
-                        (tb_vec4){square, square, square, 1});
+                        TB_LITERAL(tb_canvas_rect){(float)GOLDEN_WIDTH / 2.0f - 8.0f,
+                                                   (float)GOLDEN_HEIGHT / 2.0f - 8.0f, 16.0f,
+                                                   16.0f},
+                        TB_LITERAL(tb_vec4){square, square, square, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
     TB_TEST_REQUIRE(pixels != NULL);

@@ -36,23 +36,23 @@ static void open_screen(screen *opened)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "models", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "models", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     opened->log = tb_engine_test_log("test.render_model", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
@@ -65,10 +65,10 @@ static void open_screen(screen *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
     tb_rhi_device_info_of(tb_renderer_device(opened->renderer), &info);
     if ((info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
@@ -103,12 +103,12 @@ static void draw_sample(screen *opened, const tb_render_model *model, float time
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_model(opened->renderer,
-                           &(tb_render_model_draw){.model = model,
-                                                   .transform = tb_mat4_identity(),
-                                                   .clip = tb_render_model_clip(model, "go"),
-                                                   .time = time});
+                           TB_TEMPORARY(tb_render_model_draw, .model = model,
+                                        .transform = tb_mat4_identity(),
+                                        .clip = tb_render_model_clip(model, "go"), .time = time));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     const uint8_t *const pixels = tb_renderer_captured(opened->renderer, &width, &height);
     TB_TEST_REQUIRE(pixels != NULL);

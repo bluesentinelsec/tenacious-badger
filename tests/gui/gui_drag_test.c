@@ -23,7 +23,7 @@ typedef struct drops
 
 static void take_drop(const tb_gui_event *event, void *user)
 {
-    drops *const record = user;
+    drops *const record = (drops *)user;
 
     record->count++;
     TB_TEST_REQUIRE(event->drag != NULL);
@@ -48,7 +48,7 @@ typedef struct endings
 
 static void take_end(const tb_gui_event *event, void *user)
 {
-    endings *const record = user;
+    endings *const record = (endings *)user;
 
     record->count++;
     record->dropped = event->dropped;
@@ -60,10 +60,9 @@ static void drag_on_press(const tb_gui_event *event, void *user)
     const int number = 7;
 
     (void)user;
-    TB_TEST_EXPECT(tb_widget_drag(event->widget, &(tb_gui_drag_desc){.type = "number",
-                                                                     .data = &number,
-                                                                     .size = sizeof(number),
-                                                                     .text = "Seven"}));
+    TB_TEST_EXPECT(tb_widget_drag(event->widget,
+                                  TB_TEMPORARY(tb_gui_drag_desc, .type = "number", .data = &number,
+                                               .size = sizeof(number), .text = "Seven")));
 }
 
 /* Two boxes side by side, and a third in a frame, each in its cell. */
@@ -83,11 +82,12 @@ static void open_board(board *made)
 
     made->from = gui_box(root, 100.0f, 100.0f);
     made->to = gui_box(root, 100.0f, 100.0f);
-    made->holder = tb_frame(root, &(tb_frame_desc){.padding = 10.0f, .background = true});
+    made->holder =
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 10.0f, .background = true));
     made->inner = gui_box(made->holder, 80.0f, 80.0f);
-    TB_TEST_REQUIRE(tb_grid(made->from, &(tb_grid_options){.column = 0}));
-    TB_TEST_REQUIRE(tb_grid(made->to, &(tb_grid_options){.column = 1}));
-    TB_TEST_REQUIRE(tb_grid(made->holder, &(tb_grid_options){.column = 2}));
+    TB_TEST_REQUIRE(tb_grid(made->from, TB_TEMPORARY(tb_grid_options, .column = 0)));
+    TB_TEST_REQUIRE(tb_grid(made->to, TB_TEMPORARY(tb_grid_options, .column = 1)));
+    TB_TEST_REQUIRE(tb_grid(made->holder, TB_TEMPORARY(tb_grid_options, .column = 2)));
     TB_TEST_REQUIRE(tb_grid(made->inner, NULL));
     gui_update(&made->fixture);
 }
@@ -104,11 +104,11 @@ static void move_to(board *made, tb_widget widget)
  * up over, which is entered, moved over and left as the mouse goes. */
 TB_TEST(gui_drag, what_is_dragged_is_dropped_on_the_widget_under_the_mouse)
 {
-    board made = {0};
+    board made = TB_ZERO;
     drops taken = {.accept = true};
     endings ended = {0};
-    gui_log to_log = {0};
-    gui_log from_log = {0};
+    gui_log to_log = TB_ZERO;
+    gui_log from_log = TB_ZERO;
 
     open_board(&made);
     TB_TEST_REQUIRE(tb_bind(made.from, TB_GUI_EVENT_PRESS, drag_on_press, NULL));
@@ -157,7 +157,7 @@ TB_TEST(gui_drag, what_is_dragged_is_dropped_on_the_widget_under_the_mouse)
  * until one takes it; one that none takes ends the drag not dropped. */
 TB_TEST(gui_drag, a_drop_goes_up_the_tree_until_it_is_taken)
 {
-    board made = {0};
+    board made = TB_ZERO;
     drops inner = {0};
     drops holder = {.accept = true};
     endings ended = {0};
@@ -193,16 +193,15 @@ TB_TEST(gui_drag, a_drop_goes_up_the_tree_until_it_is_taken)
  * a press and a release in place is still a click. */
 TB_TEST(gui_drag, a_drag_source_begins_once_the_mouse_has_moved)
 {
-    board made = {0};
+    board made = TB_ZERO;
     drops taken = {.accept = true};
-    gui_log from_log = {0};
+    gui_log from_log = TB_ZERO;
     const int number = 42;
 
     open_board(&made);
-    TB_TEST_REQUIRE(tb_drag_source(made.from, &(tb_gui_drag_desc){.type = "number",
-                                                                  .data = &number,
-                                                                  .size = sizeof(number),
-                                                                  .text = "Forty-two"}));
+    TB_TEST_REQUIRE(
+        tb_drag_source(made.from, TB_TEMPORARY(tb_gui_drag_desc, .type = "number", .data = &number,
+                                               .size = sizeof(number), .text = "Forty-two")));
     TB_TEST_REQUIRE(tb_bind(made.to, TB_GUI_EVENT_DROP, take_drop, &taken));
     gui_record_all(made.from, &from_log);
     const tb_vec2 start = gui_middle(tb_widget_rect(made.from));
@@ -250,7 +249,7 @@ TB_TEST(gui_drag, a_drag_source_begins_once_the_mouse_has_moved)
  * each end a drag with nothing dropped. */
 TB_TEST(gui_drag, a_drag_is_ended_without_a_drop)
 {
-    board made = {0};
+    board made = TB_ZERO;
     drops taken = {.accept = true};
     endings ended = {0};
     tb_window_event lost = {.type = TB_WINDOW_EVENT_FOCUS_LOST};
@@ -307,7 +306,7 @@ TB_TEST(gui_drag, a_drag_is_ended_without_a_drop)
 /* Only a widget that holds the mouse begins a drag, and only one at a time. */
 TB_TEST(gui_drag, only_the_widget_that_holds_the_mouse_drags)
 {
-    board made = {0};
+    board made = TB_ZERO;
     const tb_gui_drag_desc desc = {.type = "thing"};
 
     open_board(&made);

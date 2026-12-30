@@ -267,7 +267,8 @@ static const char *level_read_actor(level_world *world, const tb_json_value *obj
         {
             (void)tb_json_as_double(tb_json_at(color, index), &parts[index]);
         }
-        actor.color = (tb_vec4){(float)parts[0], (float)parts[1], (float)parts[2], (float)parts[3]};
+        actor.color =
+            TB_LITERAL(tb_vec4){(float)parts[0], (float)parts[1], (float)parts[2], (float)parts[3]};
     }
     actor.speed = level_read_number(object, "speed", actor.speed);
     actor.sight = level_read_number(object, "sight", actor.sight);
@@ -354,10 +355,11 @@ static const char *level_read(level_world *world, const tb_json_value *root)
 
 bool level_load(level_world *world, const char *text, size_t length, level_file_error *error)
 {
+    const char *reason = NULL;
     tb_arena *const arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
-    tb_json_error json_error = {0};
-    level_world read = {0};
+    tb_json_error json_error = TB_ZERO;
+    level_world read = TB_ZERO;
     char where[64] = {0};
     bool loaded = false;
 
@@ -372,7 +374,7 @@ bool level_load(level_world *world, const char *text, size_t length, level_file_
         goto cleanup;
     }
     level_world_init_empty(&read);
-    const char *const reason = level_read(&read, root);
+    reason = level_read(&read, root);
     if (reason != NULL)
     {
         level_fail(error, "The level could not be read", reason);
@@ -398,7 +400,7 @@ cleanup:
 
 static tb_path_view level_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 bool level_save_file(const level_world *world, const char *path, level_file_error *error)
@@ -463,7 +465,7 @@ bool level_file_path(const char *application, const char *name, char *path, size
     {
         return false;
     }
-    char *const base = tb_malloc(required + 1u);
+    char *const base = (char *)tb_malloc(required + 1u);
     result = tb_fs_get_location(TB_FS_USER_DATA, base, required, &required);
     (void)tb_fmt_buffer(file, sizeof(file), "%s.json", name);
     char *const program = result == TB_FS_OK ? tb_path_join_new(NULL, style, level_view(base),

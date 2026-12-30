@@ -50,7 +50,7 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -59,7 +59,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.levels", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -84,11 +84,10 @@ static const uint8_t *finish(screen *opened)
 
 static void allow(const screen *opened, float pixels)
 {
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .max_lights = 4,
-                                                                     .shadow_size = 512,
-                                                                     .shadow_distance = 60.0f,
-                                                                     .mesh_error = pixels});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 4,
+                                         .mesh_error = pixels, .shadow_size = 512,
+                                         .shadow_distance = 60.0f));
 }
 
 /* A square of 4 meters, whose coarser level is half of it, the upper left: how many pixels
@@ -107,12 +106,13 @@ static size_t draw_square(screen *opened, float pixels, bool upper)
     const uint8_t *seen = NULL;
     size_t lit = 0;
 
-    camera.position = (tb_vec3){0, 0, 10};
+    camera.position = TB_LITERAL(tb_vec3){0, 0, 10};
     allow(opened, pixels);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_shaded(opened->renderer, square, tb_mat4_identity(),
-                                 (tb_vec4){1, 1, 1, 1}, TB_MESH_FLAT);
+                                 TB_LITERAL(tb_vec4){1, 1, 1, 1}, TB_MESH_FLAT);
     seen = finish(opened);
     for (size_t index = 0; index < PIXELS; index++)
     {
@@ -132,18 +132,19 @@ static const uint8_t *draw_field(screen *opened, tb_mesh *const *meshes, const t
 {
     tb_camera camera = tb_camera_perspective(tb_radians(50.0f));
 
-    camera.position = (tb_vec3){0, 5, 4};
-    camera.orientation = tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, -0.35f);
+    camera.position = TB_LITERAL(tb_vec3){0, 5, 4};
+    camera.orientation = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, -0.35f);
     allow(opened, pixels);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh(opened->renderer, floor, tb_mat4_scaling((tb_vec3){60, 1, 60}),
-                          (tb_vec4){0.5f, 0.5f, 0.5f, 1});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, floor, tb_mat4_scaling(TB_LITERAL(tb_vec3){60, 1, 60}),
+                          TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 1});
     for (int index = 0; index < 35; index++)
     {
         const tb_vec3 at = {(float)(index % 7 - 3) * 2.2f, 1.2f, -(float)(index / 7) * 5.0f};
         tb_renderer_draw_mesh(opened->renderer, meshes[index % 3], tb_mat4_translation(at),
-                              (tb_vec4){0.9f, 0.3f + 0.1f * (float)(index % 5), 0.3f, 1});
+                              TB_LITERAL(tb_vec4){0.9f, 0.3f + 0.1f * (float)(index % 5), 0.3f, 1});
     }
     return finish(opened);
 }

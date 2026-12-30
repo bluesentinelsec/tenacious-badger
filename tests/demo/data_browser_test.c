@@ -193,7 +193,7 @@ TB_TEST(demo_data_store, records_are_exported_and_imported)
 TB_TEST(demo_data_browser, a_hundred_thousand_records_are_no_widget_each)
 {
     gui_fixture fixture = {0};
-    data_browser browser = {0};
+    data_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     data_browser_open(&browser, fixture.gui, RECORDS);
@@ -224,7 +224,7 @@ TB_TEST(demo_data_browser, a_hundred_thousand_records_are_no_widget_each)
 TB_TEST(demo_data_browser, records_are_sorted_by_a_heading_and_filtered_by_the_search)
 {
     gui_fixture fixture = {0};
-    data_browser browser = {0};
+    data_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     data_browser_open(&browser, fixture.gui, 20000);
@@ -279,7 +279,7 @@ TB_TEST(demo_data_browser, records_are_sorted_by_a_heading_and_filtered_by_the_s
 TB_TEST(demo_data_browser, a_cell_is_edited_in_place_and_checked)
 {
     gui_fixture fixture = {0};
-    data_browser browser = {0};
+    data_browser browser = TB_ZERO;
     size_t row = 0;
     size_t column = 0;
 
@@ -317,7 +317,7 @@ TB_TEST(demo_data_browser, a_cell_is_edited_in_place_and_checked)
 TB_TEST(demo_data_browser, rows_are_added_deleted_exported_and_imported)
 {
     gui_fixture fixture = {0};
-    data_browser browser = {0};
+    data_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     data_browser_open(&browser, fixture.gui, 300);
@@ -348,8 +348,8 @@ TB_TEST(demo_data_browser, rows_are_added_deleted_exported_and_imported)
     TB_TEST_REQUIRE_UINT(tb_fs_get_location(TB_FS_TEMP, directory, sizeof(directory), &required),
                          ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
-                                      (tb_path_view){directory, tb_str_length(directory)},
-                                      (tb_path_view){"badger-data-browser-test.csv", 28},
+                                      TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                      TB_LITERAL(tb_path_view){"badger-data-browser-test.csv", 28},
                                       browser.path, sizeof(browser.path), &required),
                          ==, TB_PATH_OK);
     TB_TEST_REQUIRE(data_browser_export(&browser));
@@ -359,7 +359,7 @@ TB_TEST(demo_data_browser, rows_are_added_deleted_exported_and_imported)
     TB_TEST_REQUIRE(data_browser_import(&browser));
     TB_TEST_EXPECT_UINT(browser.store.count, ==, 299);
     TB_TEST_EXPECT_UINT(tb_table_view_row_count(browser.table), ==, 299);
-    (void)tb_fs_remove((tb_path_view){browser.path, tb_str_length(browser.path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){browser.path, tb_str_length(browser.path)});
     data_browser_close(&browser);
     gui_fixture_close(&fixture);
 }

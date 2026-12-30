@@ -3,6 +3,8 @@
 
 #include "../platform.h"
 
+#include "badger/test.h"
+
 #include <errno.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -10,14 +12,14 @@
 #include <unistd.h>
 
 static const int tb_test_fatal_signals[] = {SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL};
-static struct sigaction tb_test_saved_actions[5] = {0};
+static struct sigaction tb_test_saved_actions[5] = TB_TEST_PRIVATE_ZERO;
 static bool tb_test_installed_actions[5] = {0};
 static const char *tb_test_crash_message = NULL;
 static size_t tb_test_crash_length = {0};
 
 static void tb_test_crash_signal(int number)
 {
-    struct sigaction action = {0};
+    struct sigaction action = TB_TEST_PRIVATE_ZERO;
     size_t sent = {0};
     int saved_errno = {0};
     saved_errno = errno;
@@ -52,7 +54,7 @@ static void tb_test_crash_signal(int number)
 }
 void tb_test_platform_crash_begin(const char *message, size_t length)
 {
-    struct sigaction action = {0};
+    struct sigaction action = TB_TEST_PRIVATE_ZERO;
     tb_test_crash_message = message;
     tb_test_crash_length = length;
     action.sa_handler = tb_test_crash_signal;
@@ -73,7 +75,7 @@ void tb_test_platform_crash_end(void)
 {
     for (size_t index = {0}; index < 5; index++)
     {
-        struct sigaction current = {0};
+        struct sigaction current = TB_TEST_PRIVATE_ZERO;
         if (tb_test_installed_actions[index] &&
             sigaction(tb_test_fatal_signals[index], NULL, &current) == 0 &&
             current.sa_handler == tb_test_crash_signal)

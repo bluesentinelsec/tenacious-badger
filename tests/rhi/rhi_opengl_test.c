@@ -17,11 +17,11 @@ static tb_rhi_shader make_shader(tb_rhi_device *device, tb_rhi_stage stage, cons
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_shader shader = {0};
-    const tb_rhi_result result = tb_rhi_shader_create(
-        device,
-        &(tb_rhi_shader_desc){
-            .stage = stage, .code = source, .size = tb_str_length(source), .entry = "main"},
-        &shader, &error);
+    const tb_rhi_result result =
+        tb_rhi_shader_create(device,
+                             TB_TEMPORARY(tb_rhi_shader_desc, .stage = stage, .code = source,
+                                          .size = tb_str_length(source), .entry = "main"),
+                             &shader, &error);
 
     TB_TEST_CONTEXT("shader: %s", error.message);
     TB_TEST_REQUIRE_UINT(result, ==, TB_RHI_OK);
@@ -55,38 +55,37 @@ TB_TEST(rhi_opengl, a_pipeline_without_a_pixel_shader_writes_depth)
     tb_rhi_texture color = {0};
     tb_rhi_texture depth = {0};
     tb_rhi_buffer readback = {0};
-    tb_rhi_graphics_pipeline_desc desc = {0};
-    tb_rhi_pass pass = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
+    tb_rhi_pass pass = TB_ZERO;
     uint64_t submission = 0;
     uint8_t pixels[SIDE * PITCH] = {0};
     size_t covered = 0;
 
-    if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_OPENGL}, &device,
-                             &error) != TB_RHI_OK)
+    if (tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_OPENGL),
+                             &device, &error) != TB_RHI_OK)
     {
         TB_TEST_SKIP("no OpenGL device: %s", error.message);
     }
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             device,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                   .width = SIDE,
-                                   .height = SIDE,
-                                   .usage = TB_RHI_TEXTURE_RENDER_TARGET | TB_RHI_TEXTURE_SAMPLED},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = SIDE,
+                         .height = SIDE,
+                         .usage = TB_RHI_TEXTURE_RENDER_TARGET | TB_RHI_TEXTURE_SAMPLED),
             &color, NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_D32_FLOAT,
-                                                     .width = SIDE,
-                                                     .height = SIDE,
-                                                     .usage = TB_RHI_TEXTURE_DEPTH},
+                              TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_D32_FLOAT,
+                                           .width = SIDE, .height = SIDE,
+                                           .usage = TB_RHI_TEXTURE_DEPTH),
                               &depth, NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            device, &(tb_rhi_buffer_desc){.size = sizeof(pixels), .memory = TB_RHI_MEMORY_READBACK},
-            &readback, NULL),
+        tb_rhi_buffer_create(device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(pixels),
+                                          .memory = TB_RHI_MEMORY_READBACK),
+                             &readback, NULL),
         ==, TB_RHI_OK);
     desc.vertex = make_shader(device, TB_RHI_STAGE_VERTEX, vertex);
     desc.depth_test = true;
@@ -104,20 +103,20 @@ TB_TEST(rhi_opengl, a_pipeline_without_a_pixel_shader_writes_depth)
     const tb_rhi_pipeline equal = make_pipeline(device, &desc);
 
     tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
-    pass.depth = (tb_rhi_depth_target){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
+    pass.depth = TB_LITERAL(tb_rhi_depth_target){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_pipeline(list, alone);
     tb_rhi_cmd_draw(list, 3, 1, 0, 0);
     tb_rhi_cmd_end_pass(list);
     pass.depth.load = TB_RHI_LOAD_KEEP;
-    pass.colors[0] = (tb_rhi_color_target){.texture = color, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] = TB_LITERAL(tb_rhi_color_target){.texture = color, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_pipeline(list, equal);
     tb_rhi_cmd_draw(list, 3, 1, 0, 0);
     tb_rhi_cmd_end_pass(list);
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = PITCH, .texture = color});
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .row_pitch = PITCH, .texture = color));
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     tb_rhi_buffer_read(device, readback, 0, pixels, sizeof(pixels));
@@ -155,9 +154,9 @@ static tb_rhi_device *open_device(void)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device *device = NULL;
 
-    if (tb_rhi_device_create(
-            &(tb_rhi_device_options){.backend = TB_RHI_BACKEND_OPENGL, .validation = true}, &device,
-            &error) != TB_RHI_OK)
+    if (tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_OPENGL,
+                                          .validation = true),
+                             &device, &error) != TB_RHI_OK)
     {
         TB_TEST_SKIP("no OpenGL device: %s", error.message);
     }
@@ -232,14 +231,12 @@ TB_TEST(rhi_opengl, copies_go_through_the_gpu)
     tb_rhi_cmd_copy_buffer(list, second, 4, first, 0, COPIED - 4);
     tb_rhi_cmd_copy_buffer(list, readback, 0, second, 4, COPIED - 4);
     tb_rhi_cmd_copy_buffer(list, image, 0, blank, 0, sizeof(padding));
-    tb_rhi_cmd_copy_buffer_to_texture(list, &(tb_rhi_texture_copy){.buffer = first,
-                                                                   .offset = SKIPPED,
-                                                                   .row_pitch = PITCH,
-                                                                   .texture = color,
-                                                                   .region = region});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){
-                  .buffer = image, .row_pitch = PITCH, .texture = color, .region = region});
+    tb_rhi_cmd_copy_buffer_to_texture(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = first,
+                                                         .offset = SKIPPED, .row_pitch = PITCH,
+                                                         .texture = color, .region = region));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = image,
+                                                         .row_pitch = PITCH, .texture = color,
+                                                         .region = region));
     submit(device, list);
     tb_rhi_buffer_read(device, readback, 0, received, COPIED - 4);
     tb_rhi_buffer_read(device, image, 0, pixels, sizeof(pixels));
@@ -289,7 +286,7 @@ TB_TEST(rhi_opengl, each_draw_has_its_own_constants)
         make_buffer(device, 16, TB_RHI_BUFFER_SHADER_READ, TB_RHI_MEMORY_UPLOAD);
     const tb_rhi_buffer readback = make_buffer(device, SIDE * PITCH, 0, TB_RHI_MEMORY_READBACK);
     tb_rhi_graphics_pipeline_desc desc = {
-        .colors[0] = TB_RHI_FORMAT_R8G8B8A8_UNORM, .color_count = 1, .name = "constants"};
+        .colors = {TB_RHI_FORMAT_R8G8B8A8_UNORM}, .color_count = 1, .name = "constants"};
     const uint32_t green = 77;
 
     desc.vertex = make_shader(device, TB_RHI_STAGE_VERTEX, vertex);
@@ -300,7 +297,7 @@ TB_TEST(rhi_opengl, each_draw_has_its_own_constants)
     {
         const uint32_t values[4] = {100u + round, tb_rhi_buffer_index(device, named)};
         const tb_rhi_texture color = make_color(device);
-        const tb_rhi_pass pass = {.colors[0] = {.texture = color, .load = TB_RHI_LOAD_CLEAR},
+        const tb_rhi_pass pass = {.colors = {{.texture = color, .load = TB_RHI_LOAD_CLEAR}},
                                   .color_count = 1};
         uint8_t pixels[SIDE * PITCH] = {0};
 
@@ -316,14 +313,15 @@ TB_TEST(rhi_opengl, each_draw_has_its_own_constants)
         for (uint32_t stripe = 0; stripe < STRIPES; stripe++)
         {
             const uint32_t push = 10u * (stripe + 1u) + round;
-            tb_rhi_cmd_scissor(list,
-                               (tb_rhi_rect){.x = (int32_t)stripe * 2, .width = 2, .height = SIDE});
+            tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){
+                                         .x = (int32_t)stripe * 2, .width = 2, .height = SIDE});
             tb_rhi_cmd_push_constants(list, &push, sizeof(push));
             tb_rhi_cmd_draw(list, 3, 1, 0, 0);
         }
         tb_rhi_cmd_end_pass(list);
-        tb_rhi_cmd_copy_texture_to_buffer(
-            list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = PITCH, .texture = color});
+        tb_rhi_cmd_copy_texture_to_buffer(list,
+                                          TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                       .row_pitch = PITCH, .texture = color));
         submit(device, list);
         tb_rhi_buffer_read(device, readback, 0, pixels, sizeof(pixels));
         for (uint32_t stripe = 0; stripe < STRIPES; stripe++)

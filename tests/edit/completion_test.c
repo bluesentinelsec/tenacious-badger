@@ -18,12 +18,12 @@ typedef struct offer
 
 static void give(tb_completion *completion, const tb_completion_request *request, void *user)
 {
-    offer *source = user;
+    offer *source = (offer *)user;
     (void)request;
     source->asked++;
     for (size_t index = 0; source->texts[index] != NULL; index++)
     {
-        tb_completion_candidate candidate = {0};
+        tb_completion_candidate candidate = TB_ZERO;
         candidate.text = tb_text_from_cstr(source->texts[index]);
         (void)tb_completion_add(completion, &candidate);
     }
@@ -99,11 +99,11 @@ typedef struct seen
 static void remember_request(tb_completion *completion, const tb_completion_request *request,
                              void *user)
 {
-    seen *got = user;
+    seen *got = (seen *)user;
     got->word = request->word;
     got->start = request->start;
     got->cursor = request->cursor;
-    tb_completion_candidate candidate = {0};
+    tb_completion_candidate candidate = TB_ZERO;
     candidate.text = TB_TEXT("key:value");
     tb_completion_set_start(completion, 0);
     (void)tb_completion_add(completion, &candidate);
@@ -115,7 +115,7 @@ TB_TEST(completion, a_word_function_and_a_wider_start)
     options.word = word_after_colon;
     tb_completion *completion = NULL;
     tb_completion_create(&options, &completion);
-    seen got = {0};
+    seen got = TB_ZERO;
     tb_completion_source source = {0};
     source.name = "pairs";
     source.function = remember_request;
@@ -335,19 +335,19 @@ static void methods(tb_completion *completion, const tb_completion_request *requ
     {
         return;
     }
-    tb_completion_candidate candidate = {0};
+    tb_completion_candidate candidate = TB_ZERO;
     candidate.text = TB_TEXT("length");
     candidate.display = TB_TEXT("length()");
     candidate.description = TB_TEXT("How many elements.");
     candidate.tag = TB_TEXT("method");
     (void)tb_completion_add(completion, &candidate);
     candidate.text = TB_TEXT("last");
-    candidate.display = (tb_text){0};
-    candidate.description = (tb_text){0};
+    candidate.display = TB_LITERAL(tb_text){0};
+    candidate.description = TB_LITERAL(tb_text){0};
     (void)tb_completion_add(completion, &candidate);
     candidate.text = TB_TEXT("bad\xC3");
     TB_TEST_EXPECT(!tb_completion_add(completion, &candidate));
-    candidate.text = (tb_text){0};
+    candidate.text = TB_LITERAL(tb_text){0};
     TB_TEST_EXPECT(!tb_completion_add(completion, &candidate));
 }
 
@@ -460,14 +460,14 @@ TB_TEST(completion, names)
 
 static void many(tb_completion *completion, const tb_completion_request *request, void *user)
 {
-    const size_t *count = user;
+    const size_t *count = (const size_t *)user;
     tb_text_builder text = TB_TEXT_BUILDER_INIT;
     (void)request;
     for (size_t index = 0; index < *count; index++)
     {
         tb_text_builder_truncate(&text, 0);
         (void)tb_text_builder_append_format(&text, "name_%zu", index % (*count / 2u));
-        tb_completion_candidate candidate = {0};
+        tb_completion_candidate candidate = TB_ZERO;
         candidate.text = tb_text_builder_text(&text);
         (void)tb_completion_add(completion, &candidate);
     }
@@ -479,7 +479,7 @@ static void many(tb_completion *completion, const tb_completion_request *request
  * would take minutes here. Every block goes back to the allocator. */
 TB_TEST(completion, a_hundred_thousand_candidates)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     size_t count = 100000;
     tb_completion_options options = {0};

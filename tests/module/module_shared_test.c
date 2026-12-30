@@ -45,7 +45,7 @@ static void open_case(module_case *made)
     made->profiles = tb_app_profiles_create();
     made->loads = 0;
     made->modules = tb_module_registry_create(
-        &(tb_module_host){.user = &made->loads, .profiles = made->profiles});
+        TB_TEMPORARY(tb_module_host, .user = &made->loads, .profiles = made->profiles));
 }
 
 static void close_case(module_case *made)
@@ -63,10 +63,11 @@ static bool fixture_path(char *path, size_t capacity)
 
     return tb_fs_get_location(TB_FS_EXECUTABLE, directory, sizeof(directory), &required) ==
                TB_FS_OK &&
-           tb_path_join(
-               tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-               (tb_path_view){TB_MODULE_FIXTURE_FILE, tb_str_length(TB_MODULE_FIXTURE_FILE)}, path,
-               capacity, &required) == TB_PATH_OK;
+           tb_path_join(tb_fs_native_style(),
+                        TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                        TB_LITERAL(tb_path_view){TB_MODULE_FIXTURE_FILE,
+                                                 tb_str_length(TB_MODULE_FIXTURE_FILE)},
+                        path, capacity, &required) == TB_PATH_OK;
 }
 
 /* The same source, built as a shared library, is loaded while the program

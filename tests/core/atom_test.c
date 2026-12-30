@@ -42,7 +42,7 @@ static void expect_atom(const char *atom, const char *bytes, size_t length)
 
 TB_TEST(core_atom, a_new_table_is_empty_and_holds_no_atoms)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
 
@@ -168,7 +168,7 @@ TB_TEST(core_atom, a_very_long_string_is_an_atom_like_any_other)
         LENGTH = 1024 * 1024
     };
     tb_atom_table *const table = tb_atom_table_create(NULL);
-    char *const bytes = tb_malloc(LENGTH);
+    char *const bytes = (char *)tb_malloc(LENGTH);
     const char *atom = NULL;
     const char *changed = NULL;
 
@@ -284,7 +284,7 @@ TB_TEST(core_atom, a_shared_table_gives_what_any_table_gives_on_one_thread)
  * rest when it is destroyed. */
 TB_TEST(core_atom, a_shared_table_keeps_its_outgrown_slots_until_it_is_destroyed)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create_shared(&allocator);
 
@@ -321,7 +321,7 @@ typedef struct interner
  * moment the threads are after different names and now and then the same. */
 static void intern_every_name(void *argument)
 {
-    const interner *const self = argument;
+    const interner *const self = (const interner *)argument;
 
     for (size_t step = 0; step < SHARED_NAME_COUNT; step++)
     {
@@ -339,18 +339,18 @@ static void intern_every_name(void *argument)
  * so that is no fault, and the allocator's own checks say whether it held. */
 TB_TEST(core_atom, threads_that_intern_the_same_names_at_once_get_the_same_atoms)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create_shared(&allocator);
-    interner interners[SHARED_THREAD_COUNT] = {0};
-    tb_thread threads[SHARED_THREAD_COUNT] = {0};
+    interner interners[SHARED_THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[SHARED_THREAD_COUNT] = TB_ZERO;
     size_t different_count = 0;
 
     for (size_t index = 0; index < SHARED_THREAD_COUNT; index++)
     {
         interners[index].table = table;
         interners[index].first = index * (SHARED_NAME_COUNT / SHARED_THREAD_COUNT);
-        interners[index].atoms = tb_calloc(SHARED_NAME_COUNT, sizeof(const char *));
+        interners[index].atoms = (const char **)tb_calloc(SHARED_NAME_COUNT, sizeof(const char *));
     }
     for (size_t index = 0; index < SHARED_THREAD_COUNT; index++)
     {
@@ -417,7 +417,7 @@ typedef struct reader
 
 static void add_new_names(void *argument)
 {
-    const grower *const self = argument;
+    const grower *const self = (const grower *)argument;
 
     for (size_t index = 0; index < NAMES_PER_GROWING_THREAD; index++)
     {
@@ -432,7 +432,7 @@ static void add_new_names(void *argument)
 
 static void look_up_the_known_names(void *argument)
 {
-    reader *const self = argument;
+    reader *const self = (reader *)argument;
     bool is_last_pass = false;
 
     /* Until the table has stopped growing, and once more after that. */
@@ -464,12 +464,12 @@ static void look_up_the_known_names(void *argument)
 TB_TEST(core_atom, a_name_is_found_while_other_threads_make_a_shared_table_grow)
 {
     growth shared = {.table = tb_atom_table_create_shared(NULL)};
-    grower growers[GROWING_THREAD_COUNT] = {0};
-    reader readers[READING_THREAD_COUNT] = {0};
-    tb_thread growing_threads[GROWING_THREAD_COUNT] = {0};
-    tb_thread reading_threads[READING_THREAD_COUNT] = {0};
+    grower growers[GROWING_THREAD_COUNT] = TB_ZERO;
+    reader readers[READING_THREAD_COUNT] = TB_ZERO;
+    tb_thread growing_threads[GROWING_THREAD_COUNT] = TB_ZERO;
+    tb_thread reading_threads[READING_THREAD_COUNT] = TB_ZERO;
 
-    shared.known = tb_calloc(KNOWN_NAME_COUNT, sizeof(const char *));
+    shared.known = (const char **)tb_calloc(KNOWN_NAME_COUNT, sizeof(const char *));
     for (size_t number = 0; number < KNOWN_NAME_COUNT; number++)
     {
         char name[SHARED_NAME_CAPACITY] = {0};
@@ -623,8 +623,8 @@ TB_TEST(core_atom, random_strings_agree_with_a_list_of_everything_interned)
     };
     /* Three letters and a zero byte: short strings repeat often. */
     static const char alphabet[] = {'a', 'b', 'c', '\0'};
-    static model_entry entries[MODEL_ENTRY_LIMIT] = {0};
-    tb_test_allocator tracker = {0};
+    static model_entry entries[MODEL_ENTRY_LIMIT] = TB_ZERO;
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_arena *const arena = tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE);
     const tb_allocator in_arena = tb_arena_allocator(arena);
@@ -708,7 +708,7 @@ enum
 
 TB_TEST(core_atom, all_memory_comes_from_the_allocator_and_goes_back_to_it)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
 
@@ -736,7 +736,7 @@ TB_TEST(core_atom, the_table_doubles_when_it_would_pass_three_quarters_full)
     /* The atoms that need a new block: the first, and then the one after
      * each block is full, with 42 in the first block and 84 in the second. */
     static const size_t block_atoms[] = {1, 43, 127};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
     size_t next_growth = {0};
@@ -775,7 +775,7 @@ TB_TEST(core_atom, the_table_doubles_when_it_would_pass_three_quarters_full)
  * that grew without limit would be 8. */
 TB_TEST(core_atom, blocks_double_in_size_up_to_a_limit)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
 
@@ -813,7 +813,7 @@ static const char *long_name(void)
 
 TB_TEST(core_atom, a_long_atom_gets_a_block_of_its_own_and_the_shared_block_carries_on)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
     char medium[500] = {0};
@@ -873,7 +873,7 @@ TB_TEST(core_atom, a_long_atom_gets_a_block_of_its_own_and_the_shared_block_carr
  * a multiple of 8. */
 TB_TEST(core_atom, an_atom_gets_its_own_block_only_past_a_quarter_of_the_next_one)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
     char bytes[1600] = {0};
@@ -915,17 +915,17 @@ TB_TEST(core_atom, an_atom_gets_its_own_block_only_past_a_quarter_of_the_next_on
 
 static void intern_the_long_name(void *context)
 {
-    (void)tb_atom_new(context, long_name(), LONG_NAME_LENGTH);
+    (void)tb_atom_new((tb_atom_table *)context, long_name(), LONG_NAME_LENGTH);
 }
 
 static void create_a_table(void *context)
 {
-    (void)tb_atom_table_create(context);
+    (void)tb_atom_table_create((const tb_allocator *)context);
 }
 
 TB_TEST(core_atom, an_exhausted_allocator_ends_interning_and_leaves_the_table_intact)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
     const char *atoms[40] = {0};
@@ -958,7 +958,7 @@ TB_TEST(core_atom, an_exhausted_allocator_ends_interning_and_leaves_the_table_in
 
 TB_TEST(core_atom, running_out_of_memory_after_the_table_grew_leaves_no_atom_behind)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_atom_table *const table = tb_atom_table_create(&allocator);
     const char *atoms[12] = {0};
@@ -1026,17 +1026,17 @@ static void find_in_null(void *context)
 
 static void new_without_bytes(void *context)
 {
-    (void)tb_atom_new(context, NULL, 3);
+    (void)tb_atom_new((tb_atom_table *)context, NULL, 3);
 }
 
 static void find_without_bytes(void *context)
 {
-    (void)tb_atom_find(context, NULL, 3);
+    (void)tb_atom_find((const tb_atom_table *)context, NULL, 3);
 }
 
 static void string_without_a_string(void *context)
 {
-    (void)tb_atom_string(context, NULL);
+    (void)tb_atom_string((tb_atom_table *)context, NULL);
 }
 
 static void length_of_null(void *context)

@@ -57,8 +57,8 @@ typedef struct input_scene
 
 static bool input_scene_create(tb_host_kit *box, void **state)
 {
-    input_scene *const scene = tb_calloc(1, sizeof(*scene));
-    tb_input_file_error error = {0};
+    input_scene *const scene = (input_scene *)tb_calloc(1, sizeof(*scene));
+    tb_input_file_error error = TB_ZERO;
     bool made = false;
 
     *state = scene;
@@ -87,7 +87,7 @@ static bool input_scene_create(tb_host_kit *box, void **state)
 
 static bool input_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    input_scene *const scene = state;
+    input_scene *const scene = (input_scene *)state;
 
     (void)box;
     (void)tb_input_feed_window_event(scene->input, event);
@@ -112,7 +112,7 @@ static float input_line(tb_host_kit *box, const char *text, float y, tb_vec4 col
 {
     tb_canvas_draw_text(box->renderer, box->fonts[TB_HOST_KIT_FONT_MONOSPACE],
                         tb_text_from_cstr(text), box->specs[TB_HOST_KIT_FONT_MONOSPACE].size,
-                        (tb_vec2){INPUT_MARGIN, y}, color, NULL);
+                        TB_LITERAL(tb_vec2){INPUT_MARGIN, y}, color, NULL);
     return y + INPUT_LINE;
 }
 
@@ -120,13 +120,13 @@ static tb_vec4 input_state_color(tb_input_trigger_state state)
 {
     if (state == TB_INPUT_STATE_TRIGGERED)
     {
-        return (tb_vec4){1.0f, 0.85f, 0.4f, 1};
+        return TB_LITERAL(tb_vec4){1.0f, 0.85f, 0.4f, 1};
     }
     if (state == TB_INPUT_STATE_ONGOING)
     {
-        return (tb_vec4){0.6f, 0.8f, 1.0f, 1};
+        return TB_LITERAL(tb_vec4){0.6f, 0.8f, 1.0f, 1};
     }
-    return (tb_vec4){0.8f, 0.8f, 0.8f, 1};
+    return TB_LITERAL(tb_vec4){0.8f, 0.8f, 0.8f, 1};
 }
 
 /* An action's line: its name, state, value, time under way, and the
@@ -134,7 +134,7 @@ static tb_vec4 input_state_color(tb_input_trigger_state state)
 static float input_action_line(tb_host_kit *box, input_scene *scene, size_t index, float y)
 {
     const tb_input_action action = tb_input_action_at(scene->input, index);
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
     char events[INPUT_EVENT_COUNT + 1] = {0};
     char line[INPUT_LINE_CAPACITY] = {0};
 
@@ -160,7 +160,7 @@ static float input_action_line(tb_host_kit *box, input_scene *scene, size_t inde
 
 static void input_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    input_scene *const scene = state;
+    input_scene *const scene = (input_scene *)state;
     const tb_canvas_view view = tb_canvas_view_logical(box->renderer);
     const tb_vec4 plain = {0.9f, 0.9f, 0.9f, 1};
     char line[INPUT_LINE_CAPACITY] = {0};
@@ -175,14 +175,15 @@ static void input_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_fr
     }
     tb_canvas_set_view(box->renderer, &view);
     const size_t lines = 2 + tb_input_action_count(scene->input);
-    tb_canvas_fill_rect(box->renderer,
-                        (tb_canvas_rect){INPUT_MARGIN - INPUT_PANEL_PADDING,
-                                         INPUT_MARGIN - INPUT_PANEL_PADDING, INPUT_PANEL_WIDTH,
-                                         (float)lines * INPUT_LINE + 2.0f * INPUT_PANEL_PADDING},
-                        (tb_vec4){0.05f, 0.05f, 0.07f, 0.8f});
+    tb_canvas_fill_rect(
+        box->renderer,
+        TB_LITERAL(tb_canvas_rect){INPUT_MARGIN - INPUT_PANEL_PADDING,
+                                   INPUT_MARGIN - INPUT_PANEL_PADDING, INPUT_PANEL_WIDTH,
+                                   (float)lines * INPUT_LINE + 2.0f * INPUT_PANEL_PADDING},
+        TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.07f, 0.8f});
     if (scene->error[0] != '\0')
     {
-        (void)input_line(box, scene->error, y, (tb_vec4){1.0f, 0.5f, 0.4f, 1});
+        (void)input_line(box, scene->error, y, TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.4f, 1});
         return;
     }
     (void)tb_fmt_buffer(line, sizeof(line), "contexts: gameplay%s    M: menu    events: S O T C X",
@@ -198,7 +199,7 @@ static void input_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_fr
 
 static void input_scene_destroy(tb_host_kit *box, void *state)
 {
-    input_scene *const scene = state;
+    input_scene *const scene = (input_scene *)state;
 
     if (scene == NULL)
     {
@@ -219,4 +220,4 @@ static const tb_host_kit_scene input_kit = {.create = input_scene_create,
                                             .event = input_scene_event,
                                             .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_input = {.kit = &input_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_input = {.kit = &input_kit};

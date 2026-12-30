@@ -67,19 +67,19 @@ static void open_screen(screen *opened, uint32_t atlas)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "text", .width = 160, .height = 120, .fixed_size = true},
-            &opened->window, NULL),
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "text", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     options.glyph_atlas_size = atlas;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
@@ -104,8 +104,10 @@ static void close_screen(screen *opened)
 static void begin(screen *opened)
 {
     tb_camera camera = tb_camera_perspective(1.2f);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 5}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
 }
 
 /* End a frame captured, and give its pixels; skip where there is no
@@ -204,7 +206,7 @@ static void a_string_lands_its_ink_where_its_layout_says_case(void)
     tb_renderer_capture_next_frame(opened.renderer);
     begin(&opened);
     tb_canvas_draw_text(opened.renderer, opened.roboto, TB_TEXT("Hello, AV"), 28.0f, origin,
-                        (tb_vec4){1, 1, 1, 1}, NULL);
+                        TB_LITERAL(tb_vec4){1, 1, 1, 1}, NULL);
     pixels = end_captured(&opened, &width, &height);
     ink = find_ink(pixels, width, height);
     /* A bitmap's box is around its outline's control points too, so ink
@@ -310,10 +312,11 @@ static void pixel_fonts_draw_their_exact_pixels_case(void)
     tb_renderer_capture_next_frame(opened.renderer);
     begin(&opened);
     /* A fraction of a pixel rounds to the nearest whole one. */
-    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f, (tb_vec2){10.4f, 10},
-                        (tb_vec4){1, 1, 1, 1}, &pixel);
-    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 32.0f, (tb_vec2){40, 10},
-                        (tb_vec4){1, 128.0f / 255.0f, 0, 1}, &pixel);
+    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f,
+                        TB_LITERAL(tb_vec2){10.4f, 10}, TB_LITERAL(tb_vec4){1, 1, 1, 1}, &pixel);
+    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 32.0f,
+                        TB_LITERAL(tb_vec2){40, 10}, TB_LITERAL(tb_vec4){1, 128.0f / 255.0f, 0, 1},
+                        &pixel);
     pixels = end_captured(&opened, &width, &height);
     expect_exact_glyph(pixels, width, opened.vga, 'A', 16.0f, 10, 10 + ascent, white);
     expect_exact_glyph(pixels, width, opened.vga, 'A', 32.0f, 40, 10 + doubled_ascent, amber);
@@ -370,15 +373,15 @@ static void glyphs_drawn_before_the_atlas_clears_are_drawn_right_case(void)
     /* A large glyph fills most of the atlas, far off the frame. */
     begin(&opened);
     tb_canvas_draw_text(opened.renderer, opened.roboto, TB_TEXT("@"), 100.0f,
-                        (tb_vec2){-1000, -1000}, (tb_vec4){1, 1, 1, 1}, NULL);
+                        TB_LITERAL(tb_vec2){-1000, -1000}, TB_LITERAL(tb_vec4){1, 1, 1, 1}, NULL);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     /* The A fits beside it; the next large glyph clears the atlas. */
     tb_renderer_capture_next_frame(opened.renderer);
     begin(&opened);
-    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f, (tb_vec2){20, 20},
-                        (tb_vec4){1, 1, 1, 1}, &pixel);
+    tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f,
+                        TB_LITERAL(tb_vec2){20, 20}, TB_LITERAL(tb_vec4){1, 1, 1, 1}, &pixel);
     tb_canvas_draw_text(opened.renderer, opened.roboto, TB_TEXT("@"), 90.0f,
-                        (tb_vec2){-1000, -1000}, (tb_vec4){1, 1, 1, 1}, NULL);
+                        TB_LITERAL(tb_vec2){-1000, -1000}, TB_LITERAL(tb_vec4){1, 1, 1, 1}, NULL);
     pixels = end_captured(&opened, &width, &height);
     expect_exact_glyph(pixels, width, opened.vga, 'A', 16.0f, 20, 20 + (int32_t)layout.ascent,
                        white);
@@ -433,7 +436,8 @@ static void labels_are_centered_on_their_points_case(void)
     tb_renderer_set_debug_font(opened.renderer, opened.roboto, 12.0f);
     tb_renderer_capture_next_frame(opened.renderer);
     begin(&opened);
-    tb_debug_text(opened.renderer, (tb_vec3){0, 0, 0}, TB_TEXT("HH"), (tb_vec4){1, 1, 1, 1});
+    tb_debug_text(opened.renderer, TB_LITERAL(tb_vec3){0, 0, 0}, TB_TEXT("HH"),
+                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
     pixels = end_captured(&opened, &width, &height);
     ink = find_ink(pixels, width, height);
     TB_TEST_REQUIRE_UINT(ink.right, >, ink.left);
@@ -493,11 +497,11 @@ static uint8_t *draw_captured(screen *opened, const tb_font *font, tb_text text,
     tb_renderer_capture_next_frame(opened->renderer);
     begin(opened);
     tb_canvas_set_view(opened->renderer, &view);
-    tb_canvas_draw_text(opened->renderer, font, text, size, position, (tb_vec4){1, 1, 1, 1},
-                        options);
+    tb_canvas_draw_text(opened->renderer, font, text, size, position,
+                        TB_LITERAL(tb_vec4){1, 1, 1, 1}, options);
     pixels = end_captured(opened, width, height);
     bytes = (size_t)*width * *height * 4u;
-    copy = tb_malloc(bytes);
+    copy = (uint8_t *)tb_malloc(bytes);
     memcpy(copy, pixels, bytes);
     return copy;
 }
@@ -618,11 +622,13 @@ static void text_at_a_fraction_of_a_pixel_is_drawn_on_whole_rows_case(void)
     tb_font_layout_text(opened.roboto, TB_TEXT("Hg"), 16.0f * scale, NULL, arena, &layout);
     baseline = layout.lines[0].baseline;
     row = roundf(position.y * scale + baseline);
-    fractional = draw_captured(&opened, opened.roboto, TB_TEXT("Hg"), 16.0f,
-                               (tb_canvas_view){.scale = scale}, position, NULL, &width, &height);
-    whole = draw_captured(
-        &opened, opened.roboto, TB_TEXT("Hg"), 16.0f * scale, (tb_canvas_view){.scale = 1.0f},
-        (tb_vec2){position.x * scale, row - roundf(baseline)}, NULL, &width, &height);
+    fractional =
+        draw_captured(&opened, opened.roboto, TB_TEXT("Hg"), 16.0f,
+                      TB_LITERAL(tb_canvas_view){.scale = scale}, position, NULL, &width, &height);
+    whole = draw_captured(&opened, opened.roboto, TB_TEXT("Hg"), 16.0f * scale,
+                          TB_LITERAL(tb_canvas_view){.scale = 1.0f},
+                          TB_LITERAL(tb_vec2){position.x * scale, row - roundf(baseline)}, NULL,
+                          &width, &height);
     TB_TEST_EXPECT_UINT(count_differences(fractional, whole, width, height), ==, 0);
     tb_free(fractional);
     tb_free(whole);
@@ -701,7 +707,7 @@ static void the_pixel_font_lands_on_whole_multiples_at_any_scale_case(void)
         tb_canvas_set_view(opened.renderer, &view);
         measured = tb_canvas_measure_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f, &pixel);
         tb_canvas_draw_text(opened.renderer, opened.vga, TB_TEXT("A"), 16.0f, position,
-                            (tb_vec4){1, 1, 1, 1}, &pixel);
+                            TB_LITERAL(tb_vec4){1, 1, 1, 1}, &pixel);
         pixels = end_captured(&opened, &width, &height);
         TB_TEST_EXPECT_FLOAT_NEAR(measured.x * scale, layout.width, 0.001f);
         TB_TEST_EXPECT_FLOAT_NEAR(measured.y * scale, layout.height, 0.001f);

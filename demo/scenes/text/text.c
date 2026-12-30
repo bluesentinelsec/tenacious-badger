@@ -36,9 +36,10 @@ static void text_panel(tb_host_kit *box, tb_canvas_rect inside)
                                   inside.width + TEXT_PANEL_PADDING * 2.0f,
                                   inside.height + TEXT_PANEL_PADDING * 2.0f};
 
-    tb_canvas_fill_rounded_rect(box->renderer, panel, 8.0f, (tb_vec4){0.06f, 0.07f, 0.09f, 0.88f});
+    tb_canvas_fill_rounded_rect(box->renderer, panel, 8.0f,
+                                TB_LITERAL(tb_vec4){0.06f, 0.07f, 0.09f, 0.88f});
     tb_canvas_stroke_rounded_rect(box->renderer, panel, 8.0f, 1.0f,
-                                  (tb_vec4){0.35f, 0.65f, 1.0f, 0.8f});
+                                  TB_LITERAL(tb_vec4){0.35f, 0.65f, 1.0f, 0.8f});
 }
 
 /* One line in a role's font at its own size, from the top left; gives the
@@ -51,8 +52,9 @@ static float text_role_line(tb_host_kit *box, tb_host_kit_font font, tb_text tex
     {
         return y;
     }
-    tb_canvas_draw_text(box->renderer, box->fonts[font], text, size, (tb_vec2){TEXT_MARGIN, y},
-                        (tb_vec4){0.92f, 0.94f, 0.97f, 1}, NULL);
+    tb_canvas_draw_text(box->renderer, box->fonts[font], text, size,
+                        TB_LITERAL(tb_vec2){TEXT_MARGIN, y},
+                        TB_LITERAL(tb_vec4){0.92f, 0.94f, 0.97f, 1}, NULL);
     return y + tb_canvas_measure_text(box->renderer, box->fonts[font], text, size, NULL).y;
 }
 
@@ -69,8 +71,9 @@ static void text_sizes(tb_host_kit *box, float y)
             tb_text_make(line, tb_fmt_buffer(line, sizeof(line),
                                              "%.0f: The quick brown fox jumps over the lazy dog",
                                              (double)sizes[index]));
-        tb_canvas_draw_text(box->renderer, font, text, sizes[index], (tb_vec2){TEXT_MARGIN, y},
-                            (tb_vec4){0.92f, 0.94f, 0.97f, 1}, NULL);
+        tb_canvas_draw_text(box->renderer, font, text, sizes[index],
+                            TB_LITERAL(tb_vec2){TEXT_MARGIN, y},
+                            TB_LITERAL(tb_vec4){0.92f, 0.94f, 0.97f, 1}, NULL);
         y += tb_canvas_measure_text(box->renderer, font, text, sizes[index], NULL).y;
     }
 }
@@ -85,7 +88,7 @@ static void text_paragraphs(tb_host_kit *box, float bottom, float t)
     const float size = box->specs[TB_HOST_KIT_FONT_BODY].size;
     const float width = 210.0f + 100.0f * sinf(t * 0.7f - 1.2f);
     const tb_text text = TB_TEXT(text_paragraph);
-    tb_font_layout_options options[3] = {0};
+    tb_font_layout_options options[3] = TB_ZERO;
     float tallest = 0.0f;
 
     if (font == NULL)
@@ -94,7 +97,8 @@ static void text_paragraphs(tb_host_kit *box, float bottom, float t)
     }
     for (size_t index = 0; index < 3; index++)
     {
-        options[index] = (tb_font_layout_options){.wrap_width = width, .align = aligns[index]};
+        options[index] =
+            TB_LITERAL(tb_font_layout_options){.wrap_width = width, .align = aligns[index]};
         tallest = fmaxf(tallest,
                         tb_canvas_measure_text(box->renderer, font, text, size, &options[index]).y);
     }
@@ -103,10 +107,10 @@ static void text_paragraphs(tb_host_kit *box, float bottom, float t)
         const tb_vec2 at = {TEXT_MARGIN + TEXT_PANEL_PADDING +
                                 (float)index * (340.0f + TEXT_PANEL_PADDING * 3.0f),
                             bottom - TEXT_PANEL_PADDING - tallest};
-        text_panel(box, (tb_canvas_rect){at.x, at.y, width, tallest});
+        text_panel(box, TB_LITERAL(tb_canvas_rect){at.x, at.y, width, tallest});
         tb_canvas_set_layer(box->renderer, 1);
-        tb_canvas_draw_text(box->renderer, font, text, size, at, (tb_vec4){0.85f, 0.88f, 0.92f, 1},
-                            &options[index]);
+        tb_canvas_draw_text(box->renderer, font, text, size, at,
+                            TB_LITERAL(tb_vec4){0.85f, 0.88f, 0.92f, 1}, &options[index]);
         tb_canvas_set_layer(box->renderer, 0);
     }
 }
@@ -126,7 +130,8 @@ static float text_pixel_line(tb_host_kit *box, tb_text text, float size, tb_vec2
     measured = tb_canvas_measure_text(box->renderer, font, text, size, &options);
 
     tb_canvas_draw_text(box->renderer, font, text, size,
-                        (tb_vec2){top_right.x - measured.x, top_right.y}, color, &options);
+                        TB_LITERAL(tb_vec2){top_right.x - measured.x, top_right.y}, color,
+                        &options);
     return top_right.y + measured.y;
 }
 
@@ -136,10 +141,11 @@ static void text_pixel_fonts(tb_host_kit *box, float right, float y)
 {
     const float size = box->specs[TB_HOST_KIT_FONT_PIXEL].size;
 
-    y = text_pixel_line(box, TB_TEXT("Px437 IBM VGA 8x16: C:\\> DIR /W"), size, (tb_vec2){right, y},
-                        (tb_vec4){0.65f, 1.0f, 0.65f, 1});
-    (void)text_pixel_line(box, TB_TEXT("A whole multiple larger"), size * 2.0f, (tb_vec2){right, y},
-                          (tb_vec4){1.0f, 0.75f, 0.35f, 1});
+    y = text_pixel_line(box, TB_TEXT("Px437 IBM VGA 8x16: C:\\> DIR /W"), size,
+                        TB_LITERAL(tb_vec2){right, y}, TB_LITERAL(tb_vec4){0.65f, 1.0f, 0.65f, 1});
+    (void)text_pixel_line(box, TB_TEXT("A whole multiple larger"), size * 2.0f,
+                          TB_LITERAL(tb_vec2){right, y},
+                          TB_LITERAL(tb_vec4){1.0f, 0.75f, 0.35f, 1});
 }
 
 static void text_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
@@ -153,8 +159,9 @@ static void text_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *fr
     for (int shape = 0; shape < TB_HOST_KIT_SHAPE_COUNT; shape++)
     {
         const float x = ((float)shape - (float)(TB_HOST_KIT_SHAPE_COUNT - 1) * 0.5f) * 1.6f;
-        tb_debug_text(box->renderer, (tb_vec3){x, 1.55f, 0.0f},
-                      tb_text_from_cstr(text_shape_names[shape]), (tb_vec4){1.0f, 0.9f, 0.5f, 1});
+        tb_debug_text(box->renderer, TB_LITERAL(tb_vec3){x, 1.55f, 0.0f},
+                      tb_text_from_cstr(text_shape_names[shape]),
+                      TB_LITERAL(tb_vec4){1.0f, 0.9f, 0.5f, 1});
     }
     if (box->fonts[TB_HOST_KIT_FONT_UI] == NULL)
     {
@@ -185,4 +192,4 @@ static const tb_host_kit_scene text_kit = {.create = text_create,
                                            .destroy = text_destroy,
                                            .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_text = {.kit = &text_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_text = {.kit = &text_kit};

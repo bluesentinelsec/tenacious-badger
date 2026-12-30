@@ -133,9 +133,9 @@ static void render_source(rendered_source *out, const char *main_text, const cha
     const char terminator = '\0';
     tb_array_push(out->text, &terminator);
     out->rendered.unit = &out->unit;
-    out->rendered.text = tb_array_data(out->text);
+    out->rendered.text = (const char *)tb_array_data(out->text);
     out->rendered.length = tb_array_length(out->text) - 1;
-    out->rendered.offsets = tb_array_data(out->offsets);
+    out->rendered.offsets = (const size_t *)tb_array_data(out->offsets);
     out->diagnostics = TB_ARRAY_CREATE(&allocator, tb_shader_diagnostic);
 }
 
@@ -143,7 +143,7 @@ static void render_source(rendered_source *out, const char *main_text, const cha
  * reports a read past its end. */
 static char *copy_unterminated(const char *text, size_t length)
 {
-    char *const copy = tb_malloc(length);
+    char *const copy = (char *)tb_malloc(length);
     memcpy(copy, text, length);
     return copy;
 }
@@ -296,7 +296,7 @@ TB_TEST(shader_dxc, dxc_compiles_the_rendered_text_for_the_stage_and_model)
 {
     rendered_source source = {0};
     render_source(&source, main_text, common_text);
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = MAIN_PATH;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
@@ -338,7 +338,7 @@ TB_TEST(shader_dxc, a_failed_compile_always_says_why)
 {
     rendered_source source = {0};
     render_source(&source, main_text, common_text);
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = MAIN_PATH;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;

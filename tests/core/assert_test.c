@@ -72,7 +72,7 @@ static int failing_assert_line = {0};
 
 static void fail_plain_assert(void *context)
 {
-    const int *const value = context;
+    const int *const value = (const int *)context;
 
     failing_assert_line = __LINE__ + 1;
     TB_ASSERT(*value == 2);
@@ -80,7 +80,7 @@ static void fail_plain_assert(void *context)
 
 static void fail_assert_with_message(void *context)
 {
-    const int *const value = context;
+    const int *const value = (const int *)context;
 
     failing_assert_line = __LINE__ + 1;
     TB_ASSERT_MSG(*value > 100, "value must be large");
@@ -131,7 +131,7 @@ typedef struct recorded_failure
 
 static void record_failure_then_trap(const tb_assert_failure *failure, void *context)
 {
-    recorded_failure *const record = context;
+    recorded_failure *const record = (recorded_failure *)context;
 
     record->calls++;
     record->expression = failure->expression;

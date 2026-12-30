@@ -72,8 +72,8 @@ void tb_allocator_free_array(const tb_allocator *allocator, void *memory, size_t
     }
 }
 
-_Noreturn void tb_assert_fail(const char *expression, const char *message, const char *file,
-                              int line, const char *function)
+TB_NORETURN void tb_assert_fail(const char *expression, const char *message, const char *file,
+                                int line, const char *function)
 {
     fprintf(stderr, "badger-fontpack: %s:%d: %s: assertion failed: %s%s%s\n", file, line, function,
             expression, message != NULL ? ": " : "", message != NULL ? message : "");

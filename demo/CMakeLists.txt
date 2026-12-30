@@ -58,7 +58,7 @@ set(TB_DEMO_CATEGORIES "3D Rendering" "2D Rendering" "Input Devices" "Audio" "GU
 # a directory mounted at the root of its VFS (`resources` beside its
 # CMakeLists.txt when it has one); and when its card is captured, in seconds
 # after it begins (CARD_TIME, 2 by default). Its sources define
-# `const tb_host_scene demo_scene_<NAME>` (badger/host.h). A project's title,
+# `TB_EXTERN_C const tb_host_scene demo_scene_<NAME>` (badger/host.h). A project's title,
 # description and files are found, and need not be given.
 function(badger_demo_add)
     cmake_parse_arguments(PARSE_ARGV 0 DEMO ""
@@ -159,7 +159,7 @@ foreach(name IN LISTS demo_names)
     foreach(field TITLE CATEGORY DESCRIPTION BACKENDS)
         tb_demo_c_string("${demo_${field}}" demo_${field})
     endforeach()
-    string(APPEND demo_declarations "extern const tb_host_scene demo_scene_${name};\n")
+    string(APPEND demo_declarations "TB_EXTERN const tb_host_scene demo_scene_${name};\n")
     set(demo_source_files "NULL")
     # A project names its files as they are in it: data/smoke.png.
     set(demo_root "${demo_RESOURCES}")
@@ -209,7 +209,7 @@ set(plugin_declarations "")
 set(plugin_rows "")
 set(plugin_libraries "")
 foreach(name IN LISTS plugin_names)
-    string(APPEND plugin_declarations "extern const tb_host_plugin badger_plugin_${name};\n")
+    string(APPEND plugin_declarations "TB_EXTERN const tb_host_plugin badger_plugin_${name};\n")
     string(APPEND plugin_rows "    &badger_plugin_${name},\n")
     list(APPEND plugin_libraries badger_plugin_${name})
     # Its card, captured as a demo's is, from its sources.

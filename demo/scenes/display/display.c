@@ -270,7 +270,7 @@ static const char *const display_clicks[DISPLAY_ACTION_COUNT] = {
 
 static void display_clicked(const tb_gui_event *event, void *user)
 {
-    const display_button *const button = user;
+    const display_button *const button = (const display_button *)user;
 
     (void)event;
     display_act(button->scene, button->action);
@@ -333,44 +333,40 @@ static void display_button_text(const display_scene *scene, display_action actio
 static void display_build_panel(display_scene *scene)
 {
     const tb_widget root = tb_gui_root(scene->gui);
-    const tb_widget panel = tb_frame(
-        root,
-        &(tb_frame_desc){.padding = DISPLAY_PANEL_PADDING, .background = true, .border = true});
-    const tb_widget title = tb_label(panel, &(tb_label_desc){.text = "Display policy"});
+    const tb_widget panel =
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = DISPLAY_PANEL_PADDING,
+                                    .background = true, .border = true));
+    const tb_widget title = tb_label(panel, TB_TEMPORARY(tb_label_desc, .text = "Display policy"));
 
     /* In the bottom right corner of what the viewport shows, clear of the
      * facts: the root spans the units shown, so its weighted cell pushes
      * the panel to the frame's edges in `expand`. */
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(panel, &(tb_grid_options){.row = 0,
-                                            .column = 0,
-                                            .sticky = TB_STICKY_S | TB_STICKY_E,
-                                            .padx = {0.0f, DISPLAY_PANEL_MARGIN},
-                                            .pady = {0.0f, DISPLAY_PANEL_MARGIN}});
-    (void)tb_grid(title, &(tb_grid_options){.row = 0,
-                                            .column = 0,
-                                            .sticky = TB_STICKY_W,
-                                            .pady = {0.0f, DISPLAY_PANEL_GAP}});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(panel, TB_TEMPORARY(tb_grid_options, .row = 0, .column = 0,
+                                      .sticky = TB_STICKY_S | TB_STICKY_E,
+                                      .padx = {0.0f, DISPLAY_PANEL_MARGIN},
+                                      .pady = {0.0f, DISPLAY_PANEL_MARGIN}));
+    (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .row = 0, .column = 0, .sticky = TB_STICKY_W,
+                                      .pady = {0.0f, DISPLAY_PANEL_GAP}));
     for (size_t index = 0; index < DISPLAY_ACTION_COUNT; index++)
     {
         display_button *const button = &scene->buttons[index];
         button->scene = scene;
         button->action = (display_action)index;
         display_button_text(scene, button->action, button->text, sizeof(button->text));
-        button->widget = tb_button(
-            panel,
-            &(tb_button_desc){.text = button->text, .command = display_clicked, .user = button});
-        (void)tb_grid(button->widget, &(tb_grid_options){.row = (int32_t)index + 1,
-                                                         .column = 0,
-                                                         .sticky = TB_STICKY_EW,
-                                                         .pady = {DISPLAY_PANEL_GAP, 0.0f}});
+        button->widget = tb_button(panel, TB_TEMPORARY(tb_button_desc, .text = button->text,
+                                                       .command = display_clicked, .user = button));
+        (void)tb_grid(button->widget,
+                      TB_TEMPORARY(tb_grid_options, .row = (int32_t)index + 1, .column = 0,
+                                   .sticky = TB_STICKY_EW, .pady = {DISPLAY_PANEL_GAP, 0.0f}));
     }
-    scene->clicked = tb_label(panel, &(tb_label_desc){.text = "Click a button, or press its key"});
-    (void)tb_grid(scene->clicked, &(tb_grid_options){.row = (int32_t)DISPLAY_ACTION_COUNT + 1,
-                                                     .column = 0,
-                                                     .sticky = TB_STICKY_W,
-                                                     .pady = {DISPLAY_PANEL_GAP, 0.0f}});
+    scene->clicked =
+        tb_label(panel, TB_TEMPORARY(tb_label_desc, .text = "Click a button, or press its key"));
+    (void)tb_grid(scene->clicked,
+                  TB_TEMPORARY(tb_grid_options, .row = (int32_t)DISPLAY_ACTION_COUNT + 1,
+                               .column = 0, .sticky = TB_STICKY_W,
+                               .pady = {DISPLAY_PANEL_GAP, 0.0f}));
 }
 
 /* Set each button's text again where its value changed. */
@@ -412,16 +408,15 @@ static tb_image *display_make_art(tb_renderer *renderer)
         }
     }
     return tb_image_create(renderer,
-                           &(tb_image_desc){.width = DISPLAY_ART_SIDE,
-                                            .height = DISPLAY_ART_SIDE,
-                                            .filter = TB_IMAGE_NEAREST,
-                                            .name = "display art"},
+                           TB_TEMPORARY(tb_image_desc, .width = DISPLAY_ART_SIDE,
+                                        .height = DISPLAY_ART_SIDE, .filter = TB_IMAGE_NEAREST,
+                                        .name = "display art"),
                            pixels, sizeof(pixels));
 }
 
 static bool display_scene_create(tb_host_kit *box, void **state)
 {
-    display_scene *const scene = tb_calloc(1, sizeof(*scene));
+    display_scene *const scene = (display_scene *)tb_calloc(1, sizeof(*scene));
     const tb_sky sky = TB_SKY_PROCEDURAL_INIT;
     tb_light sun = TB_LIGHT_INIT;
     tb_ui_theme theme = tb_ui_theme_dark();
@@ -446,14 +441,15 @@ static bool display_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .catalog = box->catalog});
+    scene->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme, .catalog = box->catalog));
     display_build_panel(scene);
     return true;
 }
 
 static void display_scene_destroy(tb_host_kit *box, void *state)
 {
-    display_scene *const scene = state;
+    display_scene *const scene = (display_scene *)state;
 
     if (scene == NULL)
     {
@@ -504,13 +500,13 @@ static bool display_hotkey(display_scene *scene, const tb_window_event *event)
 
 static bool display_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    display_scene *const scene = state;
+    display_scene *const scene = (display_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
     if (type == TB_WINDOW_EVENT_MOUSE_MOVED)
     {
-        scene->mouse = (tb_vec2){(float)event->pixel_x, (float)event->pixel_y};
+        scene->mouse = TB_LITERAL(tb_vec2){(float)event->pixel_x, (float)event->pixel_y};
         scene->mouse_seen = true;
     }
     if ((type == TB_WINDOW_EVENT_KEY_DOWN || type == TB_WINDOW_EVENT_KEY_UP) &&
@@ -542,10 +538,10 @@ static bool display_scene_event(tb_host_kit *box, void *state, const tb_window_e
 static void display_marker(tb_renderer *renderer, tb_vec2 corner, tb_vec2 inward, float length,
                            float width, tb_vec4 color)
 {
-    tb_canvas_line(renderer, corner, (tb_vec2){corner.x + inward.x * length, corner.y}, width,
-                   color);
-    tb_canvas_line(renderer, corner, (tb_vec2){corner.x, corner.y + inward.y * length}, width,
-                   color);
+    tb_canvas_line(renderer, corner, TB_LITERAL(tb_vec2){corner.x + inward.x * length, corner.y},
+                   width, color);
+    tb_canvas_line(renderer, corner, TB_LITERAL(tb_vec2){corner.x, corner.y + inward.y * length},
+                   width, color);
 }
 
 /* A grid centered on what the viewport shows, a design's height in cells. */
@@ -564,12 +560,14 @@ static void display_grid(tb_renderer *renderer, const tb_viewport *viewport, flo
     for (int32_t step = -across; step <= across; step++)
     {
         const float x = middle.x + (float)step * cell;
-        tb_canvas_line(renderer, (tb_vec2){x, 0.0f}, (tb_vec2){x, viewport->size.y}, width, color);
+        tb_canvas_line(renderer, TB_LITERAL(tb_vec2){x, 0.0f},
+                       TB_LITERAL(tb_vec2){x, viewport->size.y}, width, color);
     }
     for (int32_t step = -down; step <= down; step++)
     {
         const float y = middle.y + (float)step * cell;
-        tb_canvas_line(renderer, (tb_vec2){0.0f, y}, (tb_vec2){viewport->size.x, y}, width, color);
+        tb_canvas_line(renderer, TB_LITERAL(tb_vec2){0.0f, y},
+                       TB_LITERAL(tb_vec2){viewport->size.x, y}, width, color);
     }
 }
 
@@ -593,16 +591,18 @@ static void display_draw_design(tb_renderer *renderer, const tb_viewport *viewpo
     tb_canvas_set_layer(renderer, DISPLAY_LINES_LAYER);
     display_grid(renderer, viewport, cell, DISPLAY_GRID_PIXELS * pixel);
     tb_canvas_stroke_rect(
-        renderer, (tb_canvas_rect){0.0f, 0.0f, viewport->size.x, viewport->size.y}, line, shown);
-    tb_canvas_stroke_rect(renderer, (tb_canvas_rect){first.x, first.y, design.x, design.y}, line,
-                          border);
-    display_marker(renderer, first, (tb_vec2){1.0f, 1.0f}, marker, line * 2.0f, border);
-    display_marker(renderer, (tb_vec2){last.x, first.y}, (tb_vec2){-1.0f, 1.0f}, marker,
-                   line * 2.0f, border);
-    display_marker(renderer, (tb_vec2){first.x, last.y}, (tb_vec2){1.0f, -1.0f}, marker,
-                   line * 2.0f, border);
-    display_marker(renderer, last, (tb_vec2){-1.0f, -1.0f}, marker, line * 2.0f, border);
-    tb_canvas_stroke_circle(renderer, tb_viewport_design_anchor(viewport, (tb_vec2){0.5f, 0.5f}),
+        renderer, TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, viewport->size.x, viewport->size.y}, line,
+        shown);
+    tb_canvas_stroke_rect(
+        renderer, TB_LITERAL(tb_canvas_rect){first.x, first.y, design.x, design.y}, line, border);
+    display_marker(renderer, first, TB_LITERAL(tb_vec2){1.0f, 1.0f}, marker, line * 2.0f, border);
+    display_marker(renderer, TB_LITERAL(tb_vec2){last.x, first.y}, TB_LITERAL(tb_vec2){-1.0f, 1.0f},
+                   marker, line * 2.0f, border);
+    display_marker(renderer, TB_LITERAL(tb_vec2){first.x, last.y}, TB_LITERAL(tb_vec2){1.0f, -1.0f},
+                   marker, line * 2.0f, border);
+    display_marker(renderer, last, TB_LITERAL(tb_vec2){-1.0f, -1.0f}, marker, line * 2.0f, border);
+    tb_canvas_stroke_circle(renderer,
+                            tb_viewport_design_anchor(viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f}),
                             marker * 0.5f, line, border);
 }
 
@@ -613,8 +613,8 @@ static void display_text_under(tb_renderer *renderer, const tb_font *font, const
     const tb_text text = tb_text_from_cstr(line);
     const tb_vec2 measured = tb_canvas_measure_text(renderer, font, text, size, NULL);
 
-    tb_canvas_draw_text(renderer, font, text, size, (tb_vec2){at.x - measured.x * 0.5f, at.y},
-                        color, NULL);
+    tb_canvas_draw_text(renderer, font, text, size,
+                        TB_LITERAL(tb_vec2){at.x - measured.x * 0.5f, at.y}, color, NULL);
 }
 
 /* In the design's units, to the left of its middle: the pixel art, still
@@ -632,7 +632,7 @@ static void display_draw_art(display_scene *scene, const tb_viewport *viewport,
     const tb_canvas_view view = tb_canvas_view_viewport(viewport);
     const tb_vec2 design = viewport->design_size;
     /* A quarter of the way across the design, at its middle's height. */
-    const tb_vec2 at = tb_viewport_design_anchor(viewport, (tb_vec2){0.25f, 0.5f});
+    const tb_vec2 at = tb_viewport_design_anchor(viewport, TB_LITERAL(tb_vec2){0.25f, 0.5f});
     const float texel = design.y / DISPLAY_ART_DESIGN_HEIGHT;
     const float side = (float)DISPLAY_ART_SIDE * texel;
     const tb_vec2 still = {at.x - side * 0.75f, at.y};
@@ -641,23 +641,22 @@ static void display_draw_art(display_scene *scene, const tb_viewport *viewport,
 
     tb_canvas_set_view(renderer, &view);
     tb_canvas_set_layer(renderer, DISPLAY_LINES_LAYER);
-    tb_canvas_draw_sprite(renderer, &(tb_canvas_sprite){.image = scene->art,
-                                                        .position = still,
-                                                        .size = {side, side},
-                                                        .pivot = {0.5f, 1.0f},
-                                                        .tint = {1.0f, 1.0f, 1.0f, 1.0f}});
-    tb_canvas_draw_sprite(renderer, &(tb_canvas_sprite){.image = scene->art,
-                                                        .position = turning,
-                                                        .size = {side, side},
-                                                        .pivot = {0.5f, 0.5f},
-                                                        .rotation = (float)frame->seconds * 0.5f,
-                                                        .tint = {1.0f, 1.0f, 1.0f, 1.0f}});
+    tb_canvas_draw_sprite(renderer,
+                          TB_TEMPORARY(tb_canvas_sprite, .image = scene->art, .position = still,
+                                       .size = {side, side}, .pivot = {0.5f, 1.0f},
+                                       .tint = {1.0f, 1.0f, 1.0f, 1.0f}));
+    tb_canvas_draw_sprite(renderer,
+                          TB_TEMPORARY(tb_canvas_sprite, .image = scene->art, .position = turning,
+                                       .size = {side, side}, .pivot = {0.5f, 0.5f},
+                                       .rotation = (float)frame->seconds * 0.5f,
+                                       .tint = {1.0f, 1.0f, 1.0f, 1.0f}));
     if (font == NULL)
     {
         return;
     }
     display_text_under(renderer, font, "Tenacious Badger", DISPLAY_ART_TEXT_SIZE * texel,
-                       (tb_vec2){at.x, still.y + texel * 2.0f}, (tb_vec4){1.0f, 0.85f, 0.3f, 1.0f});
+                       TB_LITERAL(tb_vec2){at.x, still.y + texel * 2.0f},
+                       TB_LITERAL(tb_vec4){1.0f, 0.85f, 0.3f, 1.0f});
 }
 
 /* The facts, a line each. */
@@ -666,7 +665,7 @@ static size_t display_facts(display_scene *scene, const tb_viewport_policy *poli
 {
     tb_host_kit *const box = scene->box;
     const tb_engine_settings *const engine = box->engine;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
     size_t count = 0;
@@ -750,7 +749,7 @@ static size_t display_facts(display_scene *scene, const tb_viewport_policy *poli
 static tb_canvas_view display_facts_view(tb_renderer *renderer, const tb_viewport_policy *policy,
                                          const tb_viewport *viewport)
 {
-    tb_canvas_view view = {0};
+    tb_canvas_view view = TB_ZERO;
     const float fit = fminf((float)viewport->width / DISPLAY_FACTS_WIDTH,
                             (float)viewport->height / DISPLAY_FACTS_HEIGHT);
 
@@ -758,10 +757,10 @@ static tb_canvas_view display_facts_view(tb_renderer *renderer, const tb_viewpor
     {
         return tb_canvas_view_logical(renderer);
     }
-    view.origin = (tb_vec2){(float)viewport->x, (float)viewport->y};
+    view.origin = TB_LITERAL(tb_vec2){(float)viewport->x, (float)viewport->y};
     view.scale = fit;
-    view.clip = (tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
-                              viewport->height};
+    view.clip = TB_LITERAL(tb_rhi_rect){(int32_t)viewport->x, (int32_t)viewport->y, viewport->width,
+                                        viewport->height};
     return view;
 }
 
@@ -793,17 +792,17 @@ static void display_draw_facts(display_scene *scene, const tb_viewport_policy *p
     }
     tb_canvas_fill_rounded_rect(
         renderer,
-        (tb_canvas_rect){DISPLAY_TEXT_MARGIN, DISPLAY_TEXT_MARGIN,
-                         widest + DISPLAY_TEXT_MARGIN * 2.0f,
-                         line_height * (float)count + DISPLAY_TEXT_MARGIN * 2.0f},
-        DISPLAY_TEXT_RADIUS, (tb_vec4){0.0f, 0.0f, 0.0f, 0.65f});
+        TB_LITERAL(tb_canvas_rect){DISPLAY_TEXT_MARGIN, DISPLAY_TEXT_MARGIN,
+                                   widest + DISPLAY_TEXT_MARGIN * 2.0f,
+                                   line_height * (float)count + DISPLAY_TEXT_MARGIN * 2.0f},
+        DISPLAY_TEXT_RADIUS, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.65f});
     for (size_t index = 0; index < count; index++)
     {
-        tb_canvas_draw_text(renderer, font, tb_text_from_cstr(scene->lines[index]),
-                            DISPLAY_TEXT_SIZE,
-                            (tb_vec2){DISPLAY_TEXT_MARGIN * 2.0f,
-                                      DISPLAY_TEXT_MARGIN * 2.0f + line_height * (float)index},
-                            (tb_vec4){0.9f, 0.95f, 1.0f, 1.0f}, NULL);
+        tb_canvas_draw_text(
+            renderer, font, tb_text_from_cstr(scene->lines[index]), DISPLAY_TEXT_SIZE,
+            TB_LITERAL(tb_vec2){DISPLAY_TEXT_MARGIN * 2.0f,
+                                DISPLAY_TEXT_MARGIN * 2.0f + line_height * (float)index},
+            TB_LITERAL(tb_vec4){0.9f, 0.95f, 1.0f, 1.0f}, NULL);
     }
 }
 
@@ -832,7 +831,7 @@ static void display_draw_panel(display_scene *scene, const tb_viewport *viewport
 
 static void display_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    display_scene *const scene = state;
+    display_scene *const scene = (display_scene *)state;
     const tb_viewport viewport = tb_renderer_viewport(box->renderer);
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
@@ -855,4 +854,4 @@ static const tb_host_kit_scene display_kit = {.create = display_scene_create,
                                               .clear = {0.10f, 0.11f, 0.13f, 1},
                                               .function_keys = true};
 
-const tb_host_scene demo_scene_display = {.kit = &display_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_display = {.kit = &display_kit};

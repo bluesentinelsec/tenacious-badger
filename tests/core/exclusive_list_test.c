@@ -19,7 +19,7 @@ typedef struct list_holder
 
 static void change_the_list_until_released(void *context)
 {
-    list_holder *const holder = context;
+    list_holder *const holder = (list_holder *)context;
     TB_EXCLUSIVE_ENTER(&holder->list->check, "a list");
     tb_semaphore_signal(&holder->inside, 1);
     tb_semaphore_wait(&holder->release);
@@ -35,37 +35,37 @@ typedef struct list_call
 
 static void push_back(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     tb_list_push_back(call->list, call->link);
 }
 static void pop_front(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     (void)tb_list_pop_front(call->list);
 }
 static void append(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     tb_list_append(call->other, call->list);
 }
 static void reverse(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     tb_list_reverse(call->list);
 }
 static void first(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     (void)tb_list_first(call->list);
 }
 static void is_empty(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     (void)tb_list_is_empty(call->list);
 }
 static void length(void *context)
 {
-    const list_call *const call = context;
+    const list_call *const call = (const list_call *)context;
     (void)tb_list_length(call->list);
 }
 
@@ -127,12 +127,12 @@ typedef struct list_reading
 static void push_on_another_thread(void *context)
 {
     static tb_list_link pushed = {0};
-    tb_list_push_back(context, &pushed);
+    tb_list_push_back((tb_list *)context, &pushed);
 }
 
 static void end_reading(void *context)
 {
-    const list_reading *const reading = context;
+    const list_reading *const reading = (const list_reading *)context;
     TB_EXCLUSIVE_READ_LEAVE(&reading->list->check, reading->generation, "a list");
 }
 
@@ -161,7 +161,7 @@ TB_TEST(core_exclusive_list, a_change_during_a_read_fails_the_check_when_the_rea
  * tb_list_init() starts with no thread inside, whatever its memory held. */
 TB_TEST(core_exclusive_list, one_thread_reads_what_it_changes_and_init_clears_the_check)
 {
-    tb_list list = {0};
+    tb_list list = TB_ZERO;
     tb_list other = TB_LIST_INIT(other);
     tb_list_link member = {0};
     list.check.depth = 7;

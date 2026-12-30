@@ -170,8 +170,8 @@ static tb_stream_result read_entry(tb_zip_archive *archive, size_t index, unsign
 }
 
 /* Require an open archive to hold exactly the expected entries but those in
- * `missing`, in order; `unix` says whether it keeps modes. */
-static void expect_entries(tb_zip_archive *archive, unsigned missing, bool unix)
+ * `missing`, in order; `on_unix` says whether it keeps modes. */
+static void expect_entries(tb_zip_archive *archive, unsigned missing, bool on_unix)
 {
     static unsigned char data[LINES_SIZE + 1];
     static unsigned char expected[LINES_SIZE + 1];
@@ -195,7 +195,7 @@ static void expect_entries(tb_zip_archive *archive, unsigned missing, bool unix)
         TB_TEST_EXPECT(tb_zip_find(archive, want->name, tb_str_length(want->name), &found));
         TB_TEST_EXPECT_UINT(found, ==, position);
         TB_TEST_EXPECT_UINT(entry.type, ==, want->type);
-        TB_TEST_EXPECT_UINT(entry.mode, ==, unix ? want->mode : 0u);
+        TB_TEST_EXPECT_UINT(entry.mode, ==, on_unix ? want->mode : 0u);
         TB_TEST_EXPECT_INT(entry.modified, ==, MODIFIED);
         TB_TEST_EXPECT(!entry.encrypted);
         expected_length = content_of(want, expected);
@@ -295,7 +295,7 @@ typedef struct sink
 static tb_stream_result sink_write(void *state, const void *bytes, size_t length,
                                    size_t *transferred)
 {
-    sink *const output = state;
+    sink *const output = (sink *)state;
     size_t count = length < output->step ? length : output->step;
     *transferred = 0;
     if (output->length >= output->limit)
@@ -328,14 +328,14 @@ static tb_stream open_sink(sink *state, unsigned char *bytes, size_t capacity, s
                            size_t limit)
 {
     const tb_stream stream = {&sink_functions, state};
-    *state = (sink){.bytes = bytes, .capacity = capacity, .step = step, .limit = limit};
+    *state = TB_LITERAL(sink){.bytes = bytes, .capacity = capacity, .step = step, .limit = limit};
     return stream;
 }
 
 static tb_zip_entry entry_of(const char *name, tb_zip_type type, tb_zip_method method,
                              uint64_t size)
 {
-    return (tb_zip_entry){
+    return TB_LITERAL(tb_zip_entry){
         .name = name,
         .name_length = tb_str_length(name),
         .type = type,
@@ -475,9 +475,10 @@ TB_TEST(codec_zip, more_entries_than_sixteen_bits_count)
     tb_zip_close(archive);
     (void)tb_stream_close(&source);
     /* A limit lower than the count refuses the archive. */
-    TB_TEST_EXPECT_UINT(
-        open_bytes(bytes, state.length, &(tb_zip_options){.max_entries = 65536}, &source, &archive),
-        ==, TB_ZIP_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(open_bytes(bytes, state.length,
+                                   TB_TEMPORARY(tb_zip_options, .max_entries = 65536), &source,
+                                   &archive),
+                        ==, TB_ZIP_TOO_LARGE);
     (void)tb_stream_close(&source);
 }
 
@@ -495,9 +496,9 @@ typedef struct sparse
 static tb_stream_result sparse_read_at(void *state, uint64_t offset, void *bytes, size_t capacity,
                                        size_t *transferred)
 {
-    const sparse *const source = state;
+    const sparse *const source = (const sparse *)state;
     const uint64_t total = source->head_length + source->zeros + source->tail_length;
-    unsigned char *const output = bytes;
+    unsigned char *const output = (unsigned char *)bytes;
     size_t count = 0;
     while (count < capacity && offset + count < total)
     {
@@ -522,7 +523,7 @@ static tb_stream_result sparse_read_at(void *state, uint64_t offset, void *bytes
 
 static tb_stream_result sparse_size(void *state, uint64_t *size)
 {
-    const sparse *const source = state;
+    const sparse *const source = (const sparse *)state;
     *size = source->head_length + source->zeros + source->tail_length;
     return TB_STREAM_OK;
 }
@@ -996,7 +997,7 @@ TB_TEST(codec_zip, hostile_names_are_reported_as_they_are_and_refused_by_a_roote
         tb_zip_entry entry = {0};
         tb_stream source = {0};
         tb_zip_archive *archive = NULL;
-        copy patched = {0};
+        copy patched = TB_ZERO;
         size_t required = 0;
         TB_TEST_CONTEXT("%s", names[index]);
         memset(placeholder, 'q', length);
@@ -1012,10 +1013,11 @@ TB_TEST(codec_zip, hostile_names_are_reported_as_they_are_and_refused_by_a_roote
                              TB_ZIP_OK);
         tb_zip_entry_at(archive, 0, &entry);
         TB_TEST_EXPECT_STRING(entry.name, ==, names[index]);
-        TB_TEST_EXPECT_UINT(tb_path_rooted_join(TB_PATH_WINDOWS, (tb_path_view){"C:/out", 6},
-                                                (tb_path_view){entry.name, entry.name_length},
-                                                joined, sizeof(joined), &required),
-                            !=, TB_PATH_OK);
+        TB_TEST_EXPECT_UINT(
+            tb_path_rooted_join(TB_PATH_WINDOWS, TB_LITERAL(tb_path_view){"C:/out", 6},
+                                TB_LITERAL(tb_path_view){entry.name, entry.name_length}, joined,
+                                sizeof(joined), &required),
+            !=, TB_PATH_OK);
         tb_zip_close(archive);
         (void)tb_stream_close(&source);
     }
@@ -1079,7 +1081,7 @@ static void zip_contract(void *context)
         (void)tb_zip_open(NULL, NULL, &allocator, &archive);
         break;
     case 1:
-        (void)tb_zip_open(&source, &(tb_zip_options){.flags = 2}, &allocator, &archive);
+        (void)tb_zip_open(&source, TB_TEMPORARY(tb_zip_options, .flags = 2), &allocator, &archive);
         break;
     case 2:
         (void)tb_zip_open(&source, NULL, &allocator, &archive);

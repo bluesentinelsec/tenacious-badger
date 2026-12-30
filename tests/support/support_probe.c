@@ -8,9 +8,9 @@
 
 TB_TEST(support_probe, leaked_block_fails_the_case)
 {
-    unsigned char *const kept = tb_malloc(16);
-    unsigned char *const leaked = tb_malloc(16);
-    unsigned char *const also_leaked = tb_calloc(4, 4);
+    unsigned char *const kept = (unsigned char *)tb_malloc(16);
+    unsigned char *const leaked = (unsigned char *)tb_malloc(16);
+    unsigned char *const also_leaked = (unsigned char *)tb_calloc(4, 4);
 
     /* Every check passes; only the leak check after the case can object. */
     TB_TEST_EXPECT_POINTER(kept, !=, leaked);
@@ -20,7 +20,7 @@ TB_TEST(support_probe, leaked_block_fails_the_case)
 
 TB_TEST(support_probe, failed_case_is_not_checked_for_leaks)
 {
-    unsigned char *const block = tb_malloc(16);
+    unsigned char *const block = (unsigned char *)tb_malloc(16);
 
     /* The REQUIRE ends the case before the free below can run. Reporting that
      * as a leak would bury the real failure. */

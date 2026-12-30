@@ -8,9 +8,9 @@ static tb_rhi_device *open_device(tb_rhi_backend_table *table, tb_rhi_backend ba
     tb_rhi_device *device = NULL;
     *table = tb_rhi_null_backend;
     table->backend = backend;
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create_on(table, NULL, &(tb_rhi_device_options){0}, &device, NULL), ==,
-        TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_on(
+                             table, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, NULL),
+                         ==, TB_RHI_OK);
     return device;
 }
 
@@ -18,13 +18,13 @@ static tb_shader_compile_request shader_request(tb_shader_stage stage, const tb_
 {
     static const char text[] = "uint mode = MODE;\n";
     static const tb_shader_file file = {"/Game/Variant.hlsl", text, sizeof(text) - 1};
-    return (tb_shader_compile_request){.source = {.path = file.path,
-                                                  .files = &file,
-                                                  .file_count = 1,
-                                                  .defines = mode,
-                                                  .define_count = 1},
-                                       .entry_point = "main",
-                                       .stage = stage};
+    return TB_LITERAL(tb_shader_compile_request){.source = {.path = file.path,
+                                                            .defines = mode,
+                                                            .define_count = 1,
+                                                            .files = &file,
+                                                            .file_count = 1},
+                                                 .entry_point = "main",
+                                                 .stage = stage};
 }
 
 static void cook(tb_shader_library_writer *writer, tb_shader_compile_request request,
@@ -69,7 +69,7 @@ static tb_rhi_result reject_pixel(void *state, const tb_rhi_shader_desc *desc, v
 
 TB_TEST(rhi_shader_library, graphics_selects_the_cooked_permutation_after_original_handles_expire)
 {
-    tb_rhi_backend_table source_table = {0}, target_table = {0};
+    tb_rhi_backend_table source_table = TB_ZERO, target_table = TB_ZERO;
     tb_rhi_device *const source = open_device(&source_table, TB_RHI_BACKEND_NULL);
     tb_rhi_device *const target = open_device(&target_table, TB_RHI_BACKEND_METAL);
     tb_shader_define mode = {"MODE", "2"};
@@ -118,14 +118,14 @@ TB_TEST(rhi_shader_library, graphics_selects_the_cooked_permutation_after_origin
     const tb_rhi_pipeline_data *const kept =
         tb_rhi_slot_of(target, TB_RHI_KIND_PIPELINE, made.index, made.generation)->desc.pipeline;
     TB_TEST_EXPECT(kept->graphics.depth_write);
-    TB_TEST_EXPECT_BYTES(kept->first->desc.code, &(uint8_t){11}, 1);
-    TB_TEST_EXPECT_BYTES(kept->pixel->desc.code, &(uint8_t){17}, 1);
+    TB_TEST_EXPECT_BYTES(kept->first->desc.code, TB_TEMPORARY(uint8_t, 11), 1);
+    TB_TEST_EXPECT_BYTES(kept->pixel->desc.code, TB_TEMPORARY(uint8_t, 17), 1);
     tb_rhi_device_destroy(target);
 }
 
 TB_TEST(rhi_shader_library, a_compute_pipeline_keeps_its_identity_across_two_transfers)
 {
-    tb_rhi_backend_table first = {0}, second = {0}, third = {0};
+    tb_rhi_backend_table first = TB_ZERO, second = TB_ZERO, third = TB_ZERO;
     tb_rhi_device *const source = open_device(&first, TB_RHI_BACKEND_NULL);
     tb_rhi_device *const dx11 = open_device(&second, TB_RHI_BACKEND_D3D11);
     tb_rhi_device *const dx12 = open_device(&third, TB_RHI_BACKEND_D3D12);
@@ -155,13 +155,13 @@ TB_TEST(rhi_shader_library, a_compute_pipeline_keeps_its_identity_across_two_tra
     tb_shader_library_close(library);
     const tb_rhi_pipeline_data *const kept =
         tb_rhi_slot_of(dx12, TB_RHI_KIND_PIPELINE, result.index, result.generation)->desc.pipeline;
-    TB_TEST_EXPECT_BYTES(kept->first->desc.code, &(uint8_t){29}, 1);
+    TB_TEST_EXPECT_BYTES(kept->first->desc.code, TB_TEMPORARY(uint8_t, 29), 1);
     tb_rhi_device_destroy(dx12);
 }
 
 TB_TEST(rhi_shader_library, native_shaders_and_invalid_source_requests_report_failure)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_device(&table, TB_RHI_BACKEND_METAL);
     const tb_shader_define mode = {"MODE", "4"};
     tb_shader_compile_request request = shader_request(TB_SHADER_STAGE_COMPUTE, &mode);
@@ -182,8 +182,8 @@ TB_TEST(rhi_shader_library, native_shaders_and_invalid_source_requests_report_fa
     TB_TEST_REQUIRE_UINT(tb_rhi_shader_create(device, &raw, &shader, NULL), ==, TB_RHI_OK);
     tb_rhi_pipeline pipeline = {0}, made = {0};
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_graphics_pipeline_create(device, &(tb_rhi_graphics_pipeline_desc){.vertex = shader},
-                                        &pipeline, NULL),
+        tb_rhi_graphics_pipeline_create(
+            device, TB_TEMPORARY(tb_rhi_graphics_pipeline_desc, .vertex = shader), &pipeline, NULL),
         ==, TB_RHI_OK);
     tb_rhi_shader_destroy(device, shader);
     tb_shader_library_writer *const writer = tb_shader_library_writer_create();

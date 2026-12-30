@@ -35,14 +35,14 @@ static const tb_host_plugin plugins_test_painter = {.abi = TB_ABI_VERSION,
 
 static tb_host_program plugins_test_program(const tb_host_plugin *const *plugins, size_t count)
 {
-    return (tb_host_program){.name = "badger",
-                             .content_directory = "Demo",
-                             .entries = plugins_test_entries,
-                             .entry_count = TB_TEST_COUNT_OF(plugins_test_entries),
-                             .categories = plugins_test_categories,
-                             .category_count = TB_TEST_COUNT_OF(plugins_test_categories),
-                             .plugins = plugins,
-                             .plugin_count = count};
+    return TB_LITERAL(tb_host_program){.name = "badger",
+                                       .entries = plugins_test_entries,
+                                       .entry_count = TB_TEST_COUNT_OF(plugins_test_entries),
+                                       .categories = plugins_test_categories,
+                                       .category_count = TB_TEST_COUNT_OF(plugins_test_categories),
+                                       .content_directory = "Demo",
+                                       .plugins = plugins,
+                                       .plugin_count = count};
 }
 
 /* The plugins follow the entries, in the program's order, each in the

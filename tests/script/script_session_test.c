@@ -304,7 +304,7 @@ TB_TEST(script_session, tokens_say_what_each_part_is)
         {"@at", TB_SCRIPT_TOKEN_VARIABLE},   {"$g", TB_SCRIPT_TOKEN_VARIABLE},
         {"/", TB_SCRIPT_TOKEN_REGEXP},       {"re/i", TB_SCRIPT_TOKEN_REGEXP},
     };
-    tb_script_token tokens[64] = {0};
+    tb_script_token tokens[64] = TB_ZERO;
     const size_t count =
         tb_script_session_tokens(fixture.session, source, sizeof(source) - 1, tokens, 64);
     TB_TEST_REQUIRE_UINT(count, <=, 64u);
@@ -346,7 +346,7 @@ typedef struct session_names
 static void session_collect(void *context, tb_script_name_kind kind, const char *name,
                             size_t length)
 {
-    session_names *names = context;
+    session_names *names = (session_names *)context;
     static const char *const kinds[] = {"local", "method",  "constant", "global",
                                         "ivar",  "keyword", "file",     "directory"};
     const size_t room = sizeof(names->text) - names->length;
@@ -374,7 +374,7 @@ TB_TEST(script_session, names_in_reach_at_the_top_level)
     TB_TEST_REQUIRE_UINT(session_eval(fixture.session, "speed = 3; @hull = 9; $score = 0; "
                                                        "def launch = 1; LIMIT = 5"),
                          ==, TB_SCRIPT_OK);
-    session_names names = {0};
+    session_names names = TB_ZERO;
     tb_script_session_names(fixture.session, session_collect, &names);
     TB_TEST_CONTEXT("%s", names.text);
     TB_TEST_EXPECT(session_has(&names, "local:speed"));
@@ -400,7 +400,7 @@ TB_TEST(script_session, members_of_a_receiver_found_without_running_code)
                      "text = \"abc\"\nmodule Fleet\n  class Ship; end\n  SIZE = 3\n"
                      "  def self.launch = 1\nend"),
         ==, TB_SCRIPT_OK);
-    session_names names = {0};
+    session_names names = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_session_members(fixture.session, "text", 4,
                                                   TB_SCRIPT_MEMBER_METHODS, session_collect,
                                                   &names),
@@ -408,20 +408,20 @@ TB_TEST(script_session, members_of_a_receiver_found_without_running_code)
     TB_TEST_EXPECT(session_has(&names, "method:upcase"));
     TB_TEST_EXPECT(!session_has(&names, "method:puts"));
 
-    names = (session_names){0};
+    names = TB_LITERAL(session_names) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_session_members(fixture.session, " [1, 2] ", 8,
                                                   TB_SCRIPT_MEMBER_METHODS, session_collect,
                                                   &names),
                         ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT(session_has(&names, "method:each"));
-    names = (session_names){0};
+    names = TB_LITERAL(session_names) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_session_members(fixture.session, "2.5", 3,
                                                   TB_SCRIPT_MEMBER_METHODS, session_collect,
                                                   &names),
                         ==, TB_SCRIPT_OK);
     TB_TEST_EXPECT(session_has(&names, "method:floor"));
 
-    names = (session_names){0};
+    names = TB_LITERAL(session_names) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_session_members(fixture.session, "Fleet", 5,
                                                   TB_SCRIPT_MEMBER_CONSTANTS, session_collect,
                                                   &names),
@@ -429,7 +429,7 @@ TB_TEST(script_session, members_of_a_receiver_found_without_running_code)
     TB_TEST_EXPECT(session_has(&names, "constant:Ship"));
     TB_TEST_EXPECT(session_has(&names, "constant:SIZE"));
     TB_TEST_EXPECT(session_has(&names, "method:launch"));
-    names = (session_names){0};
+    names = TB_LITERAL(session_names) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_session_members(fixture.session, "::Fleet::Ship", 13,
                                                   TB_SCRIPT_MEMBER_METHODS, session_collect,
                                                   &names),
@@ -445,7 +445,7 @@ TB_TEST(script_session, a_receiver_that_would_run_is_not_found)
     TB_TEST_REQUIRE_UINT(session_eval(fixture.session, "$ran = false\ndef make\n  $ran = true\n"
                                                        "  \"made\"\nend"),
                          ==, TB_SCRIPT_OK);
-    session_names names = {0};
+    session_names names = TB_ZERO;
     static const char *const unfound[] = {"make", "make()",        "Nothing", "Fleet::Nope",
                                           "x.y",  "unknown_local", "@missing"};
     for (size_t index = 0; index < sizeof(unfound) / sizeof(unfound[0]); index++)
@@ -474,18 +474,19 @@ static void session_write(const char *root, const char *name, const char *text)
     slash--;
     if (slash > tb_str_length(root))
     {
-        TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){path, slash}), ==, TB_FS_OK);
+        TB_TEST_REQUIRE_UINT(tb_fs_make_directories(TB_LITERAL(tb_path_view){path, slash}), ==,
+                             TB_FS_OK);
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
 }
 
 static void session_remove(const char *root, const char *name)
 {
     char path[1024] = {0};
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", root, name);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
 }
 
 /* The scripts and directories a require may name, by directory, from a
@@ -493,8 +494,8 @@ static void session_remove(const char *root, const char *name)
 TB_TEST(script_session, the_files_a_require_may_name)
 {
     char root[1024] = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, root, sizeof(root)), ==, TB_FS_OK);
     session_write(root, "main.rb", "def main(args) = 0\n");
     session_write(root, "lib/ship.rb", "class Ship; end\n");
     session_write(root, "lib/cli/app.rb", "class App; end\n");
@@ -506,12 +507,12 @@ TB_TEST(script_session, the_files_a_require_may_name)
     tb_script *script = NULL;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &script), ==, TB_SCRIPT_OK);
 
-    session_names names = {0};
+    session_names names = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_files(script, "", 0, session_collect, &names), ==, TB_SCRIPT_OK);
     TB_TEST_CONTEXT("%s", names.text);
     TB_TEST_EXPECT(session_has(&names, "directory:lib/"));
     TB_TEST_EXPECT(session_has(&names, "file:main"));
-    names = (session_names){0};
+    names = TB_LITERAL(session_names) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_script_files(script, "lib", 3, session_collect, &names), ==,
                         TB_SCRIPT_OK);
     TB_TEST_CONTEXT("%s", names.text);
@@ -533,5 +534,5 @@ TB_TEST(script_session, the_files_a_require_may_name)
     session_remove(root, "lib/notes.txt");
     session_remove(root, "lib");
     session_remove(root, "main.rb");
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
 }

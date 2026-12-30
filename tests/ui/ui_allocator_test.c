@@ -22,7 +22,7 @@ static void busy_scene(ui_fixture *fixture)
     static const char *const choices[] = {"One", "Two", "Three"};
     tb_ui *const ui = fixture->ui;
 
-    if (!tb_ui_begin_window(ui, "Busy", (tb_canvas_rect){10, 10, 420, 560}, 0))
+    if (!tb_ui_begin_window(ui, "Busy", TB_LITERAL(tb_canvas_rect){10, 10, 420, 560}, 0))
     {
         return;
     }
@@ -60,7 +60,7 @@ static void busy_scene(ui_fixture *fixture)
  * the size it was given, and the heap gives the frame's arena alone. */
 TB_TEST(ui_allocator, an_interface_takes_its_memory_from_its_allocator)
 {
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     ui_fixture fixture = {0};
 
@@ -69,7 +69,8 @@ TB_TEST(ui_allocator, an_interface_takes_its_memory_from_its_allocator)
     const tb_ui_theme theme = *tb_ui_get_theme(fixture.ui);
     tb_ui_destroy(fixture.ui);
     const size_t heap_before = tb_memory_allocations_made();
-    fixture.ui = tb_ui_create(&(tb_ui_options){.theme = &theme, .allocator = &allocator});
+    fixture.ui =
+        tb_ui_create(TB_TEMPORARY(tb_ui_options, .theme = &theme, .allocator = &allocator));
     fixture.scene = busy_scene;
     fixture.value = 25.0f;
 

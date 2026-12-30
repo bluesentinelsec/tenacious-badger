@@ -28,19 +28,19 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "sky", .width = 160, .height = 120, .fixed_size = true},
-            &opened->window, NULL),
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "sky", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
 }
 
@@ -53,7 +53,7 @@ static void close_screen(screen *opened)
 
 static void draw_frame(tb_renderer *renderer, const tb_camera *camera)
 {
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
@@ -69,9 +69,9 @@ TB_TEST(sky_texture, a_cube_texture_has_six_faces_and_a_mip_chain)
     uint32_t mips = 0;
 
     open_screen(&opened);
-    pixels = tb_calloc(size, 1);
-    cube = tb_texture_create_cube(opened.renderer, &(tb_texture_desc){.width = 8, .height = 8},
-                                  pixels, size);
+    pixels = (uint8_t *)tb_calloc(size, 1);
+    cube = tb_texture_create_cube(
+        opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 8, .height = 8), pixels, size);
     tb_texture_size(cube, &width, &height, &mips);
     TB_TEST_EXPECT_UINT(width, ==, 8);
     TB_TEST_EXPECT_UINT(height, ==, 8);
@@ -94,11 +94,12 @@ TB_TEST(sky_frame, skies_draw_on_the_null_backend)
     const tb_camera orthographic = tb_camera_orthographic(4.0f);
 
     open_screen(&opened);
-    pixels = tb_calloc(size, 1);
-    TB_TEST_REQUIRE(tb_camera_look_at(&perspective, (tb_vec3){0, 1, 4}, (tb_vec3){0, 0, 0}));
-    cube = tb_texture_create_cube(opened.renderer,
-                                  &(tb_texture_desc){.width = 4, .height = 4, .no_mipmaps = true},
-                                  pixels, size);
+    pixels = (uint8_t *)tb_calloc(size, 1);
+    TB_TEST_REQUIRE(tb_camera_look_at(&perspective, TB_LITERAL(tb_vec3){0, 1, 4},
+                                      TB_LITERAL(tb_vec3){0, 0, 0}));
+    cube = tb_texture_create_cube(
+        opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 4, .height = 4, .no_mipmaps = true),
+        pixels, size);
     draw_frame(opened.renderer, &perspective);
     tb_renderer_set_sky(opened.renderer, &sky);
     draw_frame(opened.renderer, &perspective);
@@ -106,9 +107,9 @@ TB_TEST(sky_frame, skies_draw_on_the_null_backend)
     sky.sun_radius = 0.0f;
     tb_renderer_set_sky(opened.renderer, &sky);
     draw_frame(opened.renderer, &perspective);
-    tb_renderer_set_sky(opened.renderer, &(tb_sky){.kind = TB_SKY_CUBE, .cube = cube});
+    tb_renderer_set_sky(opened.renderer, TB_TEMPORARY(tb_sky, .kind = TB_SKY_CUBE, .cube = cube));
     draw_frame(opened.renderer, &perspective);
-    tb_renderer_set_sky(opened.renderer, &(tb_sky){0});
+    tb_renderer_set_sky(opened.renderer, TB_TEMPORARY_ZERO(tb_sky));
     draw_frame(opened.renderer, &perspective);
     tb_renderer_set_sky(opened.renderer, NULL);
     draw_frame(opened.renderer, &perspective);
@@ -128,7 +129,8 @@ TB_TEST(sky_frame, a_picture_in_a_rectangle_draws_under_a_sky)
     const tb_camera orthographic = tb_camera_orthographic(4.0f);
 
     open_screen(&opened);
-    TB_TEST_REQUIRE(tb_camera_look_at(&perspective, (tb_vec3){0, 1, 4}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_camera_look_at(&perspective, TB_LITERAL(tb_vec3){0, 1, 4},
+                                      TB_LITERAL(tb_vec3){0, 0, 0}));
     draw_frame(opened.renderer, &perspective);
     const tb_viewport viewport = tb_renderer_viewport(opened.renderer);
     tb_camera_rect rect = tb_renderer_camera_rect(opened.renderer);
@@ -166,8 +168,8 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
     static char path[33000];
     char file[1024] = {0};
     screen opened = {0};
-    tb_sky_image image = {0};
-    tb_bitmap_error error = {0};
+    tb_sky_image image = TB_ZERO;
+    tb_bitmap_error error = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t mips = 0;
@@ -178,14 +180,16 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
     for (size_t pixel = 0; pixel < 128; pixel++)
     {
         /* The sun is in the second row, right of the middle. */
-        const uint8_t texel[4] = {128, 128, 64, pixel == 28 ? 145 : 129};
+        const uint8_t texel[4] = {128, 128, 64, (uint8_t)(pixel == 28 ? 145 : 129)};
         memcpy(&file[length], texel, sizeof(texel));
         length += sizeof(texel);
     }
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     (void)tb_fmt_buffer(path, sizeof(path), "%s/sky.hdr", root);
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, file, length),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, file, length), ==,
+        TB_FS_OK);
 
     TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, NULL, &image, &error), ==,
                          TB_BITMAP_OK);
@@ -206,7 +210,7 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
     tb_renderer_set_sky(opened.renderer, NULL);
     tb_sky_unload(opened.renderer, &image);
 
-    const tb_sky_load_options half = {.brightness = 0.5f, .side = 8};
+    const tb_sky_load_options half = {.side = 8, .brightness = 0.5f};
     TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path, &half, &image, &error), ==,
                          TB_BITMAP_OK);
     TB_TEST_EXPECT_FLOAT_NEAR(image.sun.intensity, bright * 0.5f, bright * 1e-3f);
@@ -227,8 +231,8 @@ TB_TEST(sky_load, a_panorama_becomes_a_sky_and_its_sun)
     TB_TEST_EXPECT(!image.has_sun);
     tb_sky_unload(opened.renderer, &image);
 
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
     TB_TEST_EXPECT_UINT(tb_sky_load(opened.renderer, NULL, path, NULL, &image, &error), ==,
                         TB_BITMAP_NOT_FOUND);
     TB_TEST_EXPECT(image.cube == NULL);

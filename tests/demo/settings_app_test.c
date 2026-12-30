@@ -28,18 +28,19 @@ static void temp_path(const char *name, char *path, size_t capacity)
 
     TB_TEST_REQUIRE_UINT(tb_fs_get_location(TB_FS_TEMP, directory, sizeof(directory), &required),
                          ==, TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_path_join(tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-                     (tb_path_view){name, tb_str_length(name)}, path, capacity, &required),
-        ==, TB_PATH_OK);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
+                                      TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                      TB_LITERAL(tb_path_view){name, tb_str_length(name)}, path,
+                                      capacity, &required),
+                         ==, TB_PATH_OK);
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
 }
 
 static void write_file(const char *path, const char *text)
 {
     tb_stream file = {0};
 
-    TB_TEST_REQUIRE_UINT(tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
+    TB_TEST_REQUIRE_UINT(tb_stream_open_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
                                              TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE,
                                              NULL, &file),
                          ==, TB_FS_OK);
@@ -55,7 +56,7 @@ static void write_file(const char *path, const char *text)
  * are within every field's range. */
 TB_TEST(demo_prefs, the_table_names_every_field_once_and_the_defaults_fit)
 {
-    prefs values = {0};
+    prefs values = TB_ZERO;
     const char *seen[32] = {0};
     size_t total = 0;
 
@@ -137,10 +138,10 @@ TB_TEST(demo_prefs, a_name_is_checked)
  * its line and why. */
 TB_TEST(demo_prefs, preferences_are_saved_and_loaded)
 {
-    prefs values = {0};
-    prefs back = {0};
-    prefs defaults = {0};
-    tb_data_struct_error error = {0};
+    prefs values = TB_ZERO;
+    prefs back = TB_ZERO;
+    prefs defaults = TB_ZERO;
+    tb_data_struct_error error = TB_ZERO;
     char path[512] = {0};
 
     temp_path("badger-prefs-test.json", path, sizeof(path));
@@ -157,7 +158,7 @@ TB_TEST(demo_prefs, preferences_are_saved_and_loaded)
     values.autosave_minutes = 30;
     values.look = 1;
     values.dark = false;
-    values.accent = (tb_vec4){1.0f, 0.5f, 0.0f, 1.0f};
+    values.accent = TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.0f, 1.0f};
     values.wrap = 2;
     values.master = 0.25f;
     TB_TEST_EXPECT(!prefs_equal(&values, &defaults));
@@ -219,7 +220,7 @@ TB_TEST(demo_prefs, preferences_are_saved_and_loaded)
         /* Refused whole: what it was is what it is. */
         TB_TEST_EXPECT_INT(back.tab_width, ==, 8);
     }
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
 }
 
 /* ---------------------------------------------------------------------------
@@ -232,7 +233,7 @@ TB_TEST(demo_prefs, preferences_are_saved_and_loaded)
 TB_TEST(demo_settings_app, pages_are_made_from_the_table)
 {
     gui_fixture fixture = {0};
-    settings_app app = {0};
+    settings_app app = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&app, fixture.gui, NULL);
@@ -257,7 +258,7 @@ TB_TEST(demo_settings_app, pages_are_made_from_the_table)
     {
         second += 2.0f;
     }
-    gui_click(&fixture, (tb_vec2){list.x + 40.0f, second + 4.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){list.x + 40.0f, second + 4.0f});
     TB_TEST_EXPECT_INT(app.page, ==, PREFS_APPEARANCE);
     TB_TEST_EXPECT_UINT(tb_inspector_row_count(app.inspector), ==, page_rows[PREFS_APPEARANCE]);
     settings_app_close(&app);
@@ -270,7 +271,7 @@ TB_TEST(demo_settings_app, pages_are_made_from_the_table)
 TB_TEST(demo_settings_app, an_edit_is_checked_and_can_be_cancelled)
 {
     gui_fixture fixture = {0};
-    settings_app app = {0};
+    settings_app app = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&app, fixture.gui, NULL);
@@ -314,7 +315,7 @@ TB_TEST(demo_settings_app, an_edit_is_checked_and_can_be_cancelled)
 TB_TEST(demo_settings_app, what_is_applied_changes_the_window)
 {
     gui_fixture fixture = {0};
-    settings_app app = {0};
+    settings_app app = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&app, fixture.gui, NULL);
@@ -355,8 +356,8 @@ TB_TEST(demo_settings_app, what_is_applied_changes_the_window)
 TB_TEST(demo_settings_app, preferences_are_kept_between_runs)
 {
     gui_fixture fixture = {0};
-    settings_app app = {0};
-    settings_app again = {0};
+    settings_app app = TB_ZERO;
+    settings_app again = TB_ZERO;
     char path[512] = {0};
 
     temp_path("badger-settings-test.json", path, sizeof(path));
@@ -380,7 +381,7 @@ TB_TEST(demo_settings_app, preferences_are_kept_between_runs)
     gui_fixture_close(&fixture);
 
     write_file(path, "{\"tab_width\": 2,\n \"volume\": 11}\n");
-    again = (settings_app){0};
+    again = TB_LITERAL(settings_app) TB_ZERO;
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&again, fixture.gui, path);
     gui_update(&fixture);
@@ -390,5 +391,5 @@ TB_TEST(demo_settings_app, preferences_are_kept_between_runs)
                                          "this name.")));
     settings_app_close(&again);
     gui_fixture_close(&fixture);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
 }

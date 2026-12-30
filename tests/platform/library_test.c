@@ -199,7 +199,8 @@ TB_TEST(platform_library, a_file_that_is_not_a_library_is_unavailable)
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_EXPECT(starts_with(error.message, path));
     TB_TEST_EXPECT_UINT(text_length(error.message), >, text_length(path) + 20);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, text_length(path)}), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, text_length(path)}), ==,
+                        TB_FS_OK);
 }
 
 /* A name that a search cannot use is refused before anything is looked
@@ -339,7 +340,7 @@ TB_TEST(platform_library, a_long_message_is_cut_at_a_character)
     tb_library *const library = open_fixture();
     tb_library_error error = TB_LIBRARY_ERROR_INIT;
     tb_library_function functions[BINDINGS] = {0};
-    tb_library_binding bindings[BINDINGS] = {0};
+    tb_library_binding bindings[BINDINGS] = TB_ZERO;
 
     for (size_t index = 0; index < BINDINGS; index++)
     {

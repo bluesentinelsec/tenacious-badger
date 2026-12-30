@@ -2,7 +2,9 @@
  * thread's niceness: 10 for a background thread, 0 for a normal one, and -5
  * for a high one where the process is allowed to raise a priority, which
  * most are not. The thread reads its niceness from the system itself. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 
 #include "badger/thread.h"
 
@@ -21,7 +23,7 @@ typedef struct native_report
 
 static void report_what_the_system_says(void *argument)
 {
-    native_report *const report = argument;
+    native_report *const report = (native_report *)argument;
     const id_t thread = (id_t)syscall(SYS_gettid);
 
     /* -1 is a niceness, so errno is what tells a failure. */

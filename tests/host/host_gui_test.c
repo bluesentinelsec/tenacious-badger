@@ -30,7 +30,7 @@ typedef struct gui_case
  * when `drawn` asks for one, which needs a window. */
 static void open_case(gui_case *made, bool drawn)
 {
-    *made = (gui_case){0};
+    *made = TB_LITERAL(gui_case){0};
     made->catalog = tb_font_catalog_create(NULL);
     if (tb_font_catalog_count(made->catalog) == 0)
     {
@@ -48,25 +48,21 @@ static void open_case(gui_case *made, bool drawn)
         }
         TB_TEST_REQUIRE_UINT(
             tb_window_create(made->system,
-                             &(tb_window_options){
-                                 .title = "gui", .width = 320, .height = 200, .fixed_size = true},
+                             TB_TEMPORARY(tb_window_options, .title = "gui", .width = 320,
+                                          .height = 200, .fixed_size = true),
                              &made->window, NULL),
             ==, TB_WINDOW_OK);
         options.window = made->window;
-        options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+        options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
         TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &made->renderer, &error), ==, TB_RHI_OK);
     }
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){0}, &made->engine);
-    made->context = tb_host_context_create(&(tb_host_context_desc){.name = "test",
-                                                                   .renderer = made->renderer,
-                                                                   .system = made->system,
-                                                                   .window = made->window,
-                                                                   .settings = made->settings,
-                                                                   .engine = &made->engine,
-                                                                   .fonts = made->catalog,
-                                                                   .launch = {.ui_scale = 1.0f},
-                                                                   .quiet = true});
+    tb_engine_settings_add(made->settings, TB_TEMPORARY_ZERO(tb_engine_settings_options),
+                           &made->engine);
+    made->context = tb_host_context_create(TB_TEMPORARY(
+        tb_host_context_desc, .name = "test", .renderer = made->renderer, .system = made->system,
+        .window = made->window, .settings = made->settings, .engine = &made->engine,
+        .fonts = made->catalog, .launch = {.ui_scale = 1.0f}, .quiet = true));
 }
 
 static void close_case(gui_case *made)
@@ -129,7 +125,8 @@ TB_TEST(host_gui, drawing_follows_the_look_and_clears_in_its_window_color)
     TB_TEST_REQUIRE_INT(tb_setting_set_choice(made.engine.user_interface.appearance,
                                               (size_t)TB_GUI_APPEARANCE_LIGHT),
                         ==, TB_SETTING_OK);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(made.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(made.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_host_context_draw_gui(made.context, gui, &time);
     (void)tb_renderer_end_frame(made.renderer);
 

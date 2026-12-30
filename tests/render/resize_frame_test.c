@@ -26,16 +26,16 @@ typedef struct screen
 
 static void open_screen(screen *opened)
 {
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(opened->system,
-                         &(tb_window_options){.title = "resize", .width = 320, .height = 180},
-                         &opened->window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
+                                          TB_TEMPORARY(tb_window_options, .title = "resize",
+                                                       .width = 320, .height = 180),
+                                          &opened->window, NULL),
+                         ==, TB_WINDOW_OK);
 }
 
 static void close_screen(screen *opened)
@@ -47,7 +47,7 @@ static void close_screen(screen *opened)
 /* Read what the window system queued, so that the window's state is now. */
 static void drain(const screen *opened)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     while (tb_window_system_poll(opened->system, &event))
     {
@@ -69,17 +69,18 @@ static void present_cleared(tb_rhi_device *device, tb_rhi_swap_chain *chain)
     const tb_rhi_texture image = tb_rhi_swap_chain_current(chain);
     tb_rhi_pass pass = {.color_count = 1};
 
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                               .before = TB_RHI_STATE_PRESENT,
-                                               .after = TB_RHI_STATE_RENDER_TARGET});
-    pass.colors[0] = (tb_rhi_color_target){
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                          .before = TB_RHI_STATE_PRESENT,
+                                          .after = TB_RHI_STATE_RENDER_TARGET));
+    pass.colors[0] = TB_LITERAL(tb_rhi_color_target){
         .texture = image, .load = TB_RHI_LOAD_CLEAR, .clear = {0.2f, 0.4f, 0.6f, 1.0f}};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_end_pass(list);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                               .before = TB_RHI_STATE_RENDER_TARGET,
-                                               .after = TB_RHI_STATE_PRESENT});
-    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                          .before = TB_RHI_STATE_RENDER_TARGET,
+                                          .after = TB_RHI_STATE_PRESENT));
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                        TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
 }
 
@@ -91,20 +92,19 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
     tb_rhi_device *device = NULL;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
 
     open_screen(&opened);
-    if (tb_rhi_device_create(&(tb_rhi_device_options){.backend = golden_backend(),
-                                                      .adapter = golden_adapter(),
-                                                      .validation = true},
+    if (tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = golden_backend(),
+                                          .adapter = golden_adapter(), .validation = true),
                              &device, &error) != TB_RHI_OK)
     {
         close_screen(&opened);
         TB_TEST_SKIP("no device: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, opened.window,
-                                                  &(tb_rhi_swap_chain_desc){.vsync = false}, &chain,
-                                                  &error),
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
+                             device, opened.window,
+                             TB_TEMPORARY(tb_rhi_swap_chain_desc, .vsync = false), &chain, &error),
                          ==, TB_RHI_OK);
     for (uint32_t step = 0; step < RESIZES; step++)
     {
@@ -122,7 +122,8 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
     /* The window grows before its images do, as while the player drags. */
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_resize(chain, 100, 80, false, &error), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_window_configure(opened.window, &(tb_window_options){.width = 480, .height = 270}, NULL),
+        tb_window_configure(opened.window,
+                            TB_TEMPORARY(tb_window_options, .width = 480, .height = 270), NULL),
         ==, TB_WINDOW_OK);
     drain(&opened);
     present_cleared(device, chain);
@@ -167,8 +168,9 @@ static bool render_frame(tb_renderer *renderer)
 {
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 3}, (tb_vec3){0, 0, 0}));
-    if (!tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}))
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 3}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    if (!tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}))
     {
         return false;
     }
@@ -180,10 +182,9 @@ static bool render_frame(tb_renderer *renderer)
  * must have it for the frame. */
 static tb_viewport expected_viewport(const tb_viewport_policy *policy, const tb_window_state *state)
 {
-    return tb_viewport_compute(policy,
-                               &(tb_viewport_frame){.width = state->pixel_width,
+    return tb_viewport_compute(policy, TB_TEMPORARY(tb_viewport_frame, .width = state->pixel_width,
                                                     .height = state->pixel_height,
-                                                    .display_scale = (float)state->content_scale});
+                                                    .display_scale = (float)state->content_scale));
 }
 
 /* The renderer follows a window resized at every frame, with the viewport
@@ -196,8 +197,8 @@ static void follows_a_window_through_many_sizes_case(void)
     tb_renderer *renderer = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_window_state state = {0};
-    tb_window_native native = {0};
+    tb_window_state state = TB_ZERO;
+    tb_window_native native = TB_ZERO;
     const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
     tb_viewport viewport = {0};
     tb_viewport expected = {0};
@@ -206,7 +207,7 @@ static void follows_a_window_through_many_sizes_case(void)
 
     open_screen(&opened);
     options.window = opened.window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
@@ -220,7 +221,8 @@ static void follows_a_window_through_many_sizes_case(void)
         dragged_size(step, &width, &height);
         TB_TEST_REQUIRE_UINT(
             tb_window_configure(opened.window,
-                                &(tb_window_options){.width = width, .height = height}, NULL),
+                                TB_TEMPORARY(tb_window_options, .width = width, .height = height),
+                                NULL),
             ==, TB_WINDOW_OK);
         drain(&opened);
         tb_window_state_of(opened.window, &state);

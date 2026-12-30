@@ -25,7 +25,7 @@ typedef union widest_scalar {
  * block that was moved, truncated, or overlapped by another is detected. */
 static void fill_pattern(void *memory, size_t size, size_t seed)
 {
-    unsigned char *const bytes = memory;
+    unsigned char *const bytes = (unsigned char *)memory;
 
     for (size_t index = 0; index < size; index++)
     {
@@ -36,7 +36,7 @@ static void fill_pattern(void *memory, size_t size, size_t seed)
 /* Index of the first byte that does not hold the pattern, or `size`. */
 static size_t find_pattern_mismatch(const void *memory, size_t size, size_t seed)
 {
-    const unsigned char *const bytes = memory;
+    const unsigned char *const bytes = (const unsigned char *)memory;
 
     for (size_t index = 0; index < size; index++)
     {
@@ -95,7 +95,7 @@ typedef struct counting_allocator
     size_t broken_guarantees; /* A zero size or a NULL block reached a function. */
 } counting_allocator;
 
-static counting_allocator counting = {0};
+static counting_allocator counting = TB_ZERO;
 
 static void *counting_malloc_function(size_t size)
 {
@@ -163,7 +163,7 @@ TB_TEST(core_memory, malloc_returns_distinct_usable_blocks)
         TB_TEST_CONTEXT("size %zu", block_sizes[index]);
         blocks[index] = tb_malloc(block_sizes[index]);
         TB_TEST_REQUIRE_POINTER(blocks[index], !=, NULL);
-        TB_TEST_EXPECT(is_aligned(blocks[index], _Alignof(widest_scalar)));
+        TB_TEST_EXPECT(is_aligned(blocks[index], TB_ALIGN_OF(widest_scalar)));
         fill_pattern(blocks[index], block_sizes[index], index);
     }
     /* Every block still holds its own pattern, so no two of them overlap. */
@@ -186,7 +186,8 @@ TB_TEST(core_memory, calloc_returns_zero_filled_arrays)
         for (size_t size_index = 0; size_index < TB_TEST_COUNT_OF(sizes); size_index++)
         {
             const size_t total = counts[count_index] * sizes[size_index];
-            unsigned char *const bytes = tb_calloc(counts[count_index], sizes[size_index]);
+            unsigned char *const bytes =
+                (unsigned char *)tb_calloc(counts[count_index], sizes[size_index]);
             size_t nonzero = {0};
 
             TB_TEST_CONTEXT("%zu x %zu bytes", counts[count_index], sizes[size_index]);
@@ -273,7 +274,7 @@ TB_TEST(core_memory, realloc_preserves_contents_up_to_the_smaller_size)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
         size_t kept = rows[index].old_size;
-        unsigned char *block = tb_malloc(rows[index].old_size);
+        unsigned char *block = (unsigned char *)tb_malloc(rows[index].old_size);
 
         if (rows[index].new_size < kept)
         {
@@ -282,7 +283,7 @@ TB_TEST(core_memory, realloc_preserves_contents_up_to_the_smaller_size)
         TB_TEST_CONTEXT("row %zu: %zu -> %zu bytes", index, rows[index].old_size,
                         rows[index].new_size);
         fill_pattern(block, rows[index].old_size, index);
-        block = tb_realloc(block, rows[index].new_size);
+        block = (unsigned char *)tb_realloc(block, rows[index].new_size);
         TB_TEST_REQUIRE_POINTER(block, !=, NULL);
         TB_TEST_EXPECT_UINT(find_pattern_mismatch(block, kept, index), ==, kept);
         /* The whole new size is writable. */
@@ -293,8 +294,8 @@ TB_TEST(core_memory, realloc_preserves_contents_up_to_the_smaller_size)
 
 TB_TEST(core_memory, realloc_of_null_allocates)
 {
-    unsigned char *const block = tb_realloc(NULL, 48);
-    uint32_t *const numbers = tb_realloc_array(NULL, 12, sizeof(uint32_t));
+    unsigned char *const block = (unsigned char *)tb_realloc(NULL, 48);
+    uint32_t *const numbers = (uint32_t *)tb_realloc_array(NULL, 12, sizeof(uint32_t));
 
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     TB_TEST_REQUIRE_POINTER(numbers, !=, NULL);
@@ -313,7 +314,7 @@ TB_TEST(core_memory, repeated_resizing_never_loses_data)
         MAXIMUM_SIZE = 8192
     };
     size_t size = 1;
-    unsigned char *block = tb_malloc(size);
+    unsigned char *block = (unsigned char *)tb_malloc(size);
 
     fill_pattern(block, size, 0);
     for (size_t step = 1; step <= RESIZE_COUNT; step++)
@@ -328,11 +329,11 @@ TB_TEST(core_memory, repeated_resizing_never_loses_data)
         TB_TEST_CONTEXT("step %zu: %zu -> %zu bytes", step, size, new_size);
         if (tb_test_random_below(2) == 0)
         {
-            block = tb_realloc(block, new_size);
+            block = (unsigned char *)tb_realloc(block, new_size);
         }
         else
         {
-            block = tb_realloc_array(block, new_size, 1);
+            block = (unsigned char *)tb_realloc_array(block, new_size, 1);
         }
         TB_TEST_REQUIRE_UINT(find_pattern_mismatch(block, kept, step - 1), ==, kept);
         size = new_size;
@@ -364,7 +365,7 @@ TB_TEST(core_memory, overflowing_array_sizes_are_refused_before_allocating)
     /* The C library also rejects most of these, which would hide a missing
      * check. The counting allocator proves that it is never even asked. */
     install_counting_allocator();
-    existing = tb_malloc(32);
+    existing = (unsigned char *)tb_malloc(32);
     fill_pattern(existing, 32, 9);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(overflowing_arrays); index++)
     {
@@ -386,7 +387,7 @@ TB_TEST(core_memory, overflowing_array_sizes_are_refused_before_allocating)
             tb_free(from_nothing);
             if (from_existing != NULL)
             {
-                existing = from_existing;
+                existing = (unsigned char *)from_existing;
             }
             break;
         }
@@ -404,14 +405,14 @@ TB_TEST(core_memory, overflowing_array_sizes_are_refused_before_allocating)
 
 static void calloc_an_overflowing_array(void *context)
 {
-    const array_row *const row = context;
+    const array_row *const row = (const array_row *)context;
 
     (void)tb_calloc(row->count, row->size);
 }
 
 static void resize_to_an_overflowing_array(void *context)
 {
-    const array_row *const row = context;
+    const array_row *const row = (const array_row *)context;
 
     (void)tb_realloc_array(NULL, row->count, row->size);
 }
@@ -491,7 +492,7 @@ TB_TEST(core_memory, aligned_sizes_too_large_to_pad_are_refused_before_allocatin
 
 static void allocate_with_alignment(void *context)
 {
-    const size_t *const alignment = context;
+    const size_t *const alignment = (const size_t *)context;
 
     tb_aligned_free(tb_aligned_alloc(*alignment, 64));
 }
@@ -603,7 +604,7 @@ static void free_blocks(block_owner *owner)
 
 static void allocate_or_free_blocks(void *argument)
 {
-    block_owner *const owner = argument;
+    block_owner *const owner = (block_owner *)argument;
 
     if (owner->is_freeing)
     {
@@ -616,7 +617,7 @@ static void allocate_or_free_blocks(void *argument)
 /* Gives every owner a thread, all running at once. */
 static void run_a_thread_for_every_owner(block_owner *owners)
 {
-    tb_thread threads[ALLOCATING_THREAD_COUNT] = {0};
+    tb_thread threads[ALLOCATING_THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < ALLOCATING_THREAD_COUNT; index++)
     {
@@ -633,7 +634,7 @@ static void run_a_thread_for_every_owner(block_owner *owners)
  * threads is what must be exact. */
 TB_TEST(core_memory, allocation_count_is_exact_when_threads_allocate_and_free_at_once)
 {
-    block_owner owners[ALLOCATING_THREAD_COUNT] = {0};
+    block_owner owners[ALLOCATING_THREAD_COUNT] = TB_ZERO;
     const size_t start = tb_memory_allocation_count();
     const size_t half = ALLOCATING_THREAD_COUNT / 2;
 
@@ -673,7 +674,7 @@ TB_TEST(core_memory, allocation_count_is_exact_when_threads_allocate_and_free_at
 TB_TEST(core_memory, fallible_functions_return_null_when_memory_is_exhausted)
 {
     const size_t blocks_before = tb_memory_allocation_count();
-    unsigned char *const existing = tb_malloc(40);
+    unsigned char *const existing = (unsigned char *)tb_malloc(40);
 
     fill_pattern(existing, 40, 3);
     tb_engine_test_fail_allocations_after(0);
@@ -734,7 +735,7 @@ static void exhaust_new(void *context)
 
 TB_TEST(core_memory, fail_fast_functions_are_fatal_when_memory_is_exhausted)
 {
-    unsigned char *const existing = tb_malloc(24);
+    unsigned char *const existing = (unsigned char *)tb_malloc(24);
     char expected_for_new[96] = {0};
 
     fill_pattern(existing, 24, 5);
@@ -762,7 +763,7 @@ typedef struct recorded_failure
 
 static void record_failure_then_trap(const tb_memory_failure *failure, void *context)
 {
-    recorded_failure *const record = context;
+    recorded_failure *const record = (recorded_failure *)context;
 
     record->calls++;
     record->failure = *failure;
@@ -811,24 +812,24 @@ static bool build_three_buffers(void)
     unsigned char *resized = NULL;
     bool succeeded = false;
 
-    first = tb_try_malloc(100);
+    first = (unsigned char *)tb_try_malloc(100);
     if (first == NULL)
     {
         goto cleanup;
     }
-    second = tb_try_calloc(10, 10);
+    second = (unsigned char *)tb_try_calloc(10, 10);
     if (second == NULL)
     {
         goto cleanup;
     }
-    third = tb_try_aligned_alloc(64, 100);
+    third = (unsigned char *)tb_try_aligned_alloc(64, 100);
     if (third == NULL)
     {
         goto cleanup;
     }
     /* A failed resize leaves its block allocated, so the result must not
      * overwrite the only pointer to that block. */
-    resized = tb_try_realloc(second, 200);
+    resized = (unsigned char *)tb_try_realloc(second, 200);
     if (resized == NULL)
     {
         goto cleanup;
@@ -1015,13 +1016,13 @@ TB_TEST(core_memory, original_functions_are_a_working_allocator)
     /* The test executable has replaced them, so they must differ. */
     TB_TEST_EXPECT(original.malloc_function != installed.malloc_function);
 
-    block = original.malloc_function(64);
+    block = (unsigned char *)original.malloc_function(64);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     fill_pattern(block, 64, 4);
-    block = original.realloc_function(block, 4096);
+    block = (unsigned char *)original.realloc_function(block, 4096);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     TB_TEST_EXPECT_UINT(find_pattern_mismatch(block, 64, 4), ==, 64);
-    zeroed = original.calloc_function(8, 8);
+    zeroed = (unsigned char *)original.calloc_function(8, 8);
     TB_TEST_REQUIRE_POINTER(zeroed, !=, NULL);
     TB_TEST_EXPECT_UINT(zeroed[63], ==, 0);
     original.free_function(block);
@@ -1060,19 +1061,20 @@ static void allocate_random_block(tracked_block *block, size_t seed)
     switch (tb_test_random_below(5))
     {
     case 0:
-        block->memory = tb_malloc(size);
+        block->memory = (unsigned char *)tb_malloc(size);
         break;
     case 1:
-        block->memory = tb_calloc(size, 1);
+        block->memory = (unsigned char *)tb_calloc(size, 1);
         break;
     case 2:
-        block->memory = tb_realloc(NULL, size);
+        block->memory = (unsigned char *)tb_realloc(NULL, size);
         break;
     case 3:
-        block->memory = tb_try_malloc(size);
+        block->memory = (unsigned char *)tb_try_malloc(size);
         break;
     default:
-        block->memory = tb_aligned_alloc((size_t)1 << tb_test_random_below(10), size);
+        block->memory =
+            (unsigned char *)tb_aligned_alloc((size_t)1 << tb_test_random_below(10), size);
         block->is_aligned = true;
         break;
     }
@@ -1099,7 +1101,7 @@ TB_TEST(core_memory, random_operations_keep_every_block_intact)
         SLOT_COUNT = 96,
         OPERATION_COUNT = 40000
     };
-    tracked_block slots[SLOT_COUNT] = {0};
+    tracked_block slots[SLOT_COUNT] = TB_ZERO;
     const size_t blocks_before = tb_memory_allocation_count();
     size_t live = {0};
 
@@ -1128,7 +1130,7 @@ TB_TEST(core_memory, random_operations_keep_every_block_intact)
                 {
                     kept = new_size;
                 }
-                block->memory = tb_realloc(block->memory, new_size);
+                block->memory = (unsigned char *)tb_realloc(block->memory, new_size);
                 TB_TEST_REQUIRE_UINT(find_pattern_mismatch(block->memory, kept, block->seed), ==,
                                      kept);
                 block->size = new_size;

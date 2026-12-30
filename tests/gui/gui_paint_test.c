@@ -32,7 +32,7 @@ static const tb_vec4 ink = {1.0f, 1.0f, 1.0f, 1.0f};
 
 static void paint_it(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    painting *const how = user;
+    painting *const how = (painting *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
     (void)widget;
@@ -44,10 +44,10 @@ static void paint_it(tb_widget widget, tb_gui_paint *paint, void *user)
     switch (how->what)
     {
     case PAINT_CIRCLES:
-        tb_gui_paint_circle(paint, (tb_vec2){rect.x + 50.0f, rect.y + 40.0f}, 6.0f, ink);
+        tb_gui_paint_circle(paint, TB_LITERAL(tb_vec2){rect.x + 50.0f, rect.y + 40.0f}, 6.0f, ink);
         /* Wholly outside the widget: not drawn. */
-        tb_gui_paint_circle(paint, (tb_vec2){rect.x - 50.0f, rect.y + 40.0f}, 6.0f, ink);
-        tb_gui_paint_circle(paint, (tb_vec2){rect.x + 50.0f, rect.y + 900.0f}, 6.0f, ink);
+        tb_gui_paint_circle(paint, TB_LITERAL(tb_vec2){rect.x - 50.0f, rect.y + 40.0f}, 6.0f, ink);
+        tb_gui_paint_circle(paint, TB_LITERAL(tb_vec2){rect.x + 50.0f, rect.y + 900.0f}, 6.0f, ink);
         break;
     case PAINT_POLYLINE: {
         const tb_vec2 points[] = {{rect.x + 10.0f, rect.y + 10.0f},
@@ -64,30 +64,34 @@ static void paint_it(tb_widget widget, tb_gui_paint *paint, void *user)
     }
     case PAINT_CURVES:
         /* A short curve, a long one, and one outside. */
-        tb_gui_paint_curve(paint, (tb_vec2){rect.x + 10.0f, rect.y + 10.0f},
-                           (tb_vec2){rect.x + 14.0f, rect.y + 10.0f},
-                           (tb_vec2){rect.x + 16.0f, rect.y + 14.0f},
-                           (tb_vec2){rect.x + 20.0f, rect.y + 14.0f}, 2.0f, ink);
-        tb_gui_paint_curve(paint, (tb_vec2){rect.x + 10.0f, rect.y + 30.0f},
-                           (tb_vec2){rect.x + 150.0f, rect.y + 30.0f},
-                           (tb_vec2){rect.x + 150.0f, rect.y + 150.0f},
-                           (tb_vec2){rect.x + 290.0f, rect.y + 150.0f}, 2.0f, ink);
-        tb_gui_paint_curve(paint, (tb_vec2){rect.x + 10.0f, rect.y + 900.0f},
-                           (tb_vec2){rect.x + 150.0f, rect.y + 900.0f},
-                           (tb_vec2){rect.x + 150.0f, rect.y + 950.0f},
-                           (tb_vec2){rect.x + 290.0f, rect.y + 950.0f}, 2.0f, ink);
+        tb_gui_paint_curve(paint, TB_LITERAL(tb_vec2){rect.x + 10.0f, rect.y + 10.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 14.0f, rect.y + 10.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 16.0f, rect.y + 14.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 20.0f, rect.y + 14.0f}, 2.0f, ink);
+        tb_gui_paint_curve(paint, TB_LITERAL(tb_vec2){rect.x + 10.0f, rect.y + 30.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 30.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 150.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 290.0f, rect.y + 150.0f}, 2.0f, ink);
+        tb_gui_paint_curve(paint, TB_LITERAL(tb_vec2){rect.x + 10.0f, rect.y + 900.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 900.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 150.0f, rect.y + 950.0f},
+                           TB_LITERAL(tb_vec2){rect.x + 290.0f, rect.y + 950.0f}, 2.0f, ink);
         break;
     case PAINT_VIEWED: {
         const tb_gui_text_block label = {.text = TB_TEXT("Node"), .anchor = TB_GUI_ANCHOR_NW};
-        tb_gui_paint_fill(paint, (tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f}, 4.0f, ink);
-        tb_gui_paint_outline(paint, (tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f}, 4.0f, 1.0f, ink);
-        tb_gui_paint_line(paint, (tb_vec2){100.0f, 50.0f}, (tb_vec2){150.0f, 80.0f}, 3.0f, ink);
-        tb_gui_paint_circle(paint, (tb_vec2){150.0f, 70.0f}, 5.0f, ink);
-        tb_gui_paint_text(paint, &label, (tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f}, ink);
+        tb_gui_paint_fill(paint, TB_LITERAL(tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f}, 4.0f,
+                          ink);
+        tb_gui_paint_outline(paint, TB_LITERAL(tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f}, 4.0f,
+                             1.0f, ink);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){100.0f, 50.0f},
+                          TB_LITERAL(tb_vec2){150.0f, 80.0f}, 3.0f, ink);
+        tb_gui_paint_circle(paint, TB_LITERAL(tb_vec2){150.0f, 70.0f}, 5.0f, ink);
+        tb_gui_paint_text(paint, &label, TB_LITERAL(tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f},
+                          ink);
         /* Back in units of the GUI. */
         tb_gui_paint_set_view(paint, NULL);
-        tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x + 1.0f, rect.y + 2.0f, 3.0f, 4.0f}, 0.0f,
-                          ink);
+        tb_gui_paint_fill(
+            paint, TB_LITERAL(tb_canvas_rect){rect.x + 1.0f, rect.y + 2.0f, 3.0f, 4.0f}, 0.0f, ink);
         break;
     }
     default:
@@ -98,12 +102,12 @@ static void paint_it(tb_widget widget, tb_gui_paint *paint, void *user)
 static tb_widget canvas_of(gui_fixture *fixture, painting *how)
 {
     const tb_widget canvas = tb_canvas_widget(
-        tb_gui_root(fixture->gui),
-        &(tb_canvas_widget_desc){.width = 300.0f, .height = 200.0f, .draw = paint_it, .user = how});
+        tb_gui_root(fixture->gui), TB_TEMPORARY(tb_canvas_widget_desc, .width = 300.0f,
+                                                .height = 200.0f, .draw = paint_it, .user = how));
 
-    TB_TEST_REQUIRE(tb_grid(canvas, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W,
-                                                       .padx = {40.0f, 0.0f},
-                                                       .pady = {30.0f, 0.0f}}));
+    TB_TEST_REQUIRE(
+        tb_grid(canvas, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W,
+                                     .padx = {40.0f, 0.0f}, .pady = {30.0f, 0.0f})));
     gui_update(fixture);
     return canvas;
 }
@@ -134,7 +138,7 @@ static tb_ui_command first_of(const gui_fixture *fixture, tb_ui_command_type typ
         }
     }
     TB_TEST_REQUIRE(false);
-    return (tb_ui_command){0};
+    return TB_LITERAL(tb_ui_command) TB_ZERO;
 }
 
 /* A circle is drawn where it is, and not at all outside the widget. */
@@ -241,7 +245,7 @@ TB_TEST(gui_paint, a_curve_is_lines_as_many_as_its_length_asks)
 TB_TEST(gui_paint, a_view_places_and_sizes_what_is_painted)
 {
     gui_fixture fixture = {0};
-    painting how = {.what = PAINT_VIEWED, .viewed = true, .view = {{100.0f, 50.0f}, 2.0f}};
+    painting how = {.what = PAINT_VIEWED, .view = {{100.0f, 50.0f}, 2.0f}, .viewed = true};
     size_t count = 0;
 
     gui_fixture_open(&fixture, 1.0f);
@@ -293,7 +297,7 @@ TB_TEST(gui_paint, a_view_places_and_sizes_what_is_painted)
     TB_TEST_EXPECT_FLOAT_NEAR(how.bounds.x, rect.x, 1e-3);
     TB_TEST_EXPECT_FLOAT_NEAR(how.bounds.width, rect.width, 1e-3);
     how.viewed = true;
-    how.view = (tb_paint_view){{0.0f, 0.0f}, 0.0f};
+    how.view = TB_LITERAL(tb_paint_view){{0.0f, 0.0f}, 0.0f};
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT_NEAR(how.bounds.width, rect.width, 1e-3);
     gui_fixture_close(&fixture);
@@ -327,8 +331,8 @@ TB_TEST(gui_paint, a_views_points_and_a_zoom_about_one)
     const tb_vec2 far_out = tb_paint_view_point(&view, rect, mouse);
     TB_TEST_EXPECT_FLOAT_NEAR(far_out.x, held.x, 1e-2);
     /* A view of no zoom is one of 1. */
-    view = (tb_paint_view){{10.0f, 10.0f}, 0.0f};
+    view = TB_LITERAL(tb_paint_view){{10.0f, 10.0f}, 0.0f};
     TB_TEST_EXPECT_FLOAT_NEAR(tb_paint_view_point(&view, rect, mouse).x, 110.0f, 1e-4);
-    TB_TEST_EXPECT_FLOAT_NEAR(tb_paint_view_place(&view, rect, (tb_vec2){110.0f, 70.0f}).x, 140.0f,
-                              1e-4);
+    TB_TEST_EXPECT_FLOAT_NEAR(
+        tb_paint_view_place(&view, rect, TB_LITERAL(tb_vec2){110.0f, 70.0f}).x, 140.0f, 1e-4);
 }

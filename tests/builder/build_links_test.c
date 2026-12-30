@@ -113,7 +113,7 @@ static void expect_links(image_maker *make, const char *const *names, size_t cou
     for (size_t size = 0; size < sizeof(image); size += 7)
     {
         /* A block of exactly this size, past which a sanitizer sees a read. */
-        uint8_t *const cut = tb_malloc(size + 1);
+        uint8_t *const cut = (uint8_t *)tb_malloc(size + 1);
         memcpy(cut + 1, image, size);
         tb_build_strings some = {0};
         if (size < 512)

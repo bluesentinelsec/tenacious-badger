@@ -101,7 +101,7 @@ TB_TEST(foundry_map, a_walker_keeps_out_of_walls)
         {
             dice = dice * 1664525u + 1013904223u;
             const float turn = (float)(dice >> 16u) / 65536.0f * 6.2831853f;
-            way = (tb_vec2){cosf(turn) * 6.0f * TICK, sinf(turn) * 6.0f * TICK};
+            way = TB_LITERAL(tb_vec2){cosf(turn) * 6.0f * TICK, sinf(turn) * 6.0f * TICK};
         }
         foundry_walk(&walker, way, TICK);
         burns += walker.burned ? 1 : 0;
@@ -120,7 +120,7 @@ TB_TEST(foundry_map, a_walker_climbs_the_steps)
 
     for (int tick = 0; tick < 240; tick++)
     {
-        foundry_walk(&walker, (tb_vec2){0.0f, -4.0f * TICK}, TICK);
+        foundry_walk(&walker, TB_LITERAL(tb_vec2){0.0f, -4.0f * TICK}, TICK);
     }
     TB_TEST_EXPECT_FLOAT_NEAR(walker.feet.y, 1.6f, 0.001f);
 }
@@ -132,7 +132,7 @@ TB_TEST(foundry_map, lava_takes_a_walker_back)
 
     for (int tick = 0; tick < 120 && !burned; tick++)
     {
-        foundry_walk(&walker, (tb_vec2){4.0f * TICK, 0.0f}, TICK);
+        foundry_walk(&walker, TB_LITERAL(tb_vec2){4.0f * TICK, 0.0f}, TICK);
         burned = walker.burned;
     }
     TB_TEST_REQUIRE(burned);

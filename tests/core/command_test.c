@@ -23,7 +23,7 @@ typedef struct capture
 
 static void capture_write(void *context, const char *bytes, size_t length)
 {
-    capture *const into = context;
+    capture *const into = (capture *)context;
     const size_t room = CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -59,7 +59,7 @@ typedef struct recorded
 
 static int record(const tb_command_call *call)
 {
-    recorded *const into = call->context;
+    recorded *const into = (recorded *)call->context;
     into->calls++;
     (void)tb_fmt_buffer(into->name, sizeof(into->name), "%s", call->name);
     into->count = call->count;
@@ -76,7 +76,7 @@ static int record(const tb_command_call *call)
 static int greet(const tb_command_call *call)
 {
     const char *who = "world";
-    const tb_cli_option options[] = {{.name = "WHO", .text = &who, .help = "Whom to greet."}};
+    const tb_cli_option options[] = {{.name = "WHO", .help = "Whom to greet.", .text = &who}};
     const tb_cli_command command = {
         .name = call->name, .options = options, .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
@@ -304,7 +304,7 @@ typedef struct started
 
 static int start(const tb_command_program *program, void *context)
 {
-    started *const into = context;
+    started *const into = (started *)context;
     (void)program;
     into->calls++;
     return into->status;
@@ -319,8 +319,8 @@ TB_TEST(core_command, the_program_s_options_come_before_the_command)
     const char *log = NULL;
     bool quiet = false;
     const tb_cli_option options[] = {
-        {.long_name = "log-file", .name = "FILE", .text = &log, .help = "Log there."},
-        {.short_name = 'q', .flag = &quiet, .help = "Say less."},
+        {.long_name = "log-file", .name = "FILE", .help = "Log there.", .text = &log},
+        {.short_name = 'q', .help = "Say less.", .flag = &quiet},
     };
     const tb_command_program program = {.name = "tool",
                                         .options = options,
@@ -361,7 +361,7 @@ TB_TEST(core_command, a_program_option_without_its_value_is_an_error)
     streams out;
     const char *log = NULL;
     const tb_cli_option options[] = {
-        {.long_name = "log-file", .name = "FILE", .text = &log, .help = "Log there."},
+        {.long_name = "log-file", .name = "FILE", .help = "Log there.", .text = &log},
     };
     const tb_command_program program = {
         .name = "tool", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
@@ -503,9 +503,9 @@ TB_TEST(core_command, a_command_s_bad_arguments_are_its_usage_error)
                           "tool greet: error: unknown option '--loud'\n"
                           "Run 'tool greet --help' for more.\n");
     TB_TEST_EXPECT_STRING(out.output.text, ==, "");
-    TB_TEST_EXPECT_INT(
-        run_line(registry, &tool, 3, (const char *const[]){"tool", "greet", "badger"}, &out), ==,
-        EXIT_SUCCESS);
+    TB_TEST_EXPECT_INT(run_line(registry, &tool, 3,
+                                TB_TEMPORARY_ARRAY(const char *, "tool", "greet", "badger"), &out),
+                       ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_STRING(out.output.text, ==, "hello, badger\n");
     tb_command_registry_destroy(registry);
 }
@@ -513,7 +513,7 @@ TB_TEST(core_command, a_command_s_bad_arguments_are_its_usage_error)
 TB_TEST(core_command, write_help_needs_no_command_line)
 {
     recorded seen = {0};
-    capture text = {0};
+    capture text = TB_ZERO;
     tb_command_registry *const registry = make_registry(&seen);
     tb_command_write_help(registry, &tool, capture_write, &text);
     TB_TEST_EXPECT(tb_str_starts_with(text.text, "usage: tool [options] [<command> ...]\n"));
@@ -538,9 +538,9 @@ typedef struct program_arguments
 /* A command that runs a program: `--verbose`, then `--args`. */
 static int runner(const tb_command_call *call)
 {
-    program_arguments *const into = call->context;
+    program_arguments *const into = (program_arguments *)call->context;
     tb_cli_option options[2] = {
-        {.long_name = "verbose", .flag = &into->verbose, .help = "Say more."},
+        {.long_name = "verbose", .help = "Say more.", .flag = &into->verbose},
         {0},
     };
     options[1] = tb_command_args_option(&into->rest, &into->count);
@@ -703,7 +703,7 @@ TB_TEST(core_command, auto_and_never_write_no_escapes_to_a_callers_streams)
 /* What a command asks: its two streams, each on its own. */
 static int ask_colors(const tb_command_call *call)
 {
-    bool *const answers = call->context;
+    bool *const answers = (bool *)call->context;
     answers[0] = tb_command_colors(call, TB_PROCESS_OUTPUT);
     answers[1] = tb_command_colors(call, TB_PROCESS_ERROR);
     return EXIT_SUCCESS;
@@ -766,7 +766,7 @@ TB_TEST(core_command, the_program_s_help_is_spelled_in_any_case)
     recorded seen = {0};
     streams out;
     tb_command_registry *const registry = make_registry(&seen);
-    capture expected = {0};
+    capture expected = TB_ZERO;
 
     tb_command_write_help(registry, &tool, capture_write, &expected);
     for (size_t index = 0; index < TB_CLI_COUNT_OF(help_spellings); index++)

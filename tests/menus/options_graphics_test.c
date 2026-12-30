@@ -150,7 +150,8 @@ static void draw(options_case *made, int count)
 
     for (int frame = 0; frame < count; frame++)
     {
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(made->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(made->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(made->renderer), ==, TB_RHI_OK);
     }
 }
@@ -166,11 +167,11 @@ static void update(options_case *made)
 static void open_case_as(options_case *made, bool can, tb_renderer_profile profile)
 {
     tb_renderer_options options = {.profile = profile};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     size_t length = 0;
     const char *const layout = tb_options_menu_layout(&length);
 
-    *made = (options_case){0};
+    *made = TB_LITERAL(options_case) TB_ZERO;
     possible = can;
     most = 1;
     if (tb_window_system_open(NULL, &made->system, NULL) != TB_WINDOW_OK)
@@ -179,12 +180,12 @@ static void open_case_as(options_case *made, bool can, tb_renderer_profile profi
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(made->system,
-                         &(tb_window_options){
-                             .title = "options", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "options", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &made->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = made->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &made->renderer, NULL), ==, TB_RHI_OK);
     TB_TEST_REQUIRE(tb_renderer_add_upscaler(made->renderer, &upscaler));
     TB_TEST_REQUIRE(tb_renderer_add_frame_generator(made->renderer, &generator));
@@ -193,12 +194,10 @@ static void open_case_as(options_case *made, bool can, tb_renderer_profile profi
     made->settings = tb_settings_create();
     tb_engine_settings_add(made->settings, NULL, &made->engine);
     tb_gui_set_settings(made->fixture.gui, made->settings);
-    made->menu = tb_options_menu_create(made->fixture.gui,
-                                        &(tb_options_menu_desc){.settings = made->settings,
-                                                                .engine = &made->engine,
-                                                                .renderer = made->renderer,
-                                                                .displays = displays,
-                                                                .display_count = 2});
+    made->menu = tb_options_menu_create(
+        made->fixture.gui,
+        TB_TEMPORARY(tb_options_menu_desc, .settings = made->settings, .engine = &made->engine,
+                     .renderer = made->renderer, .displays = displays, .display_count = 2));
     TB_TEST_REQUIRE_UINT(tb_gui_load(tb_gui_root(made->fixture.gui), layout, length, "options.json",
                                      &made->screen, &error),
                          ==, TB_GUI_FILE_OK);
@@ -231,7 +230,7 @@ static bool shown(const options_case *made, const char *path)
 
 static void expect_values(const options_case *made, const char *path, const char *expected)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(tb_widget_find(made->screen, path), "values", &value));
     TB_TEST_EXPECT(tb_text_equal(value.text, tb_text_from_cstr(expected)));
@@ -258,7 +257,7 @@ static void expect_note(const options_case *made, const char *part)
  * without what only a vendor's has. */
 TB_TEST(options_graphics, what_cannot_run_is_not_offered)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
 
     open_case(&made, false);
     TB_TEST_EXPECT(!shown(&made, GRAPHICS "upscaler"));
@@ -278,7 +277,7 @@ TB_TEST(options_graphics, what_cannot_run_is_not_offered)
  * and Revert and Defaults move the line. */
 TB_TEST(options_graphics, a_line_is_its_choice)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
 
     open_case(&made, true);
     expect_values(&made, GRAPHICS "upscaler", "Automatic (Fake)\nBuilt-in\nNVIDIA DLSS");
@@ -303,7 +302,7 @@ TB_TEST(options_graphics, a_line_is_its_choice)
 /* Once a generator has said how many frames it makes, as many are offered. */
 TB_TEST(options_graphics, more_frames_are_offered_once_known)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
 
     open_case(&made, true);
     most = 3;
@@ -321,7 +320,7 @@ TB_TEST(options_graphics, more_frames_are_offered_once_known)
  * note says why it does not run. */
 TB_TEST(options_graphics, what_was_asked_for_and_cannot_run_is_explained)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     tb_renderer_quality quality = {0};
     tb_upscaler_error why = {0};
 
@@ -343,8 +342,8 @@ TB_TEST(options_graphics, what_was_asked_for_and_cannot_run_is_explained)
  * the row comes back, and the reason, where a file asks for rays. */
 TB_TEST(options_graphics, the_low_profile_offers_no_rays)
 {
-    options_case made = {0};
-    tb_renderer_capabilities capabilities = {0};
+    options_case made = TB_ZERO;
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_frame_generator_error why = {0};
 
     open_case_as(&made, true, TB_RENDERER_PROFILE_LOW);
@@ -367,7 +366,7 @@ TB_TEST(options_graphics, the_low_profile_offers_no_rays)
  * backend's does. */
 TB_TEST(options_graphics, high_dynamic_range_is_offered_where_it_is_shown)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
 
     open_case(&made, false);
     TB_TEST_EXPECT(shown(&made, GRAPHICS "hdr"));
@@ -380,7 +379,7 @@ TB_TEST(options_graphics, high_dynamic_range_is_offered_where_it_is_shown)
 /* A menu without a renderer, or whose screen is loaded again, goes on. */
 TB_TEST(options_graphics, it_follows_its_screen)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
 
     open_case(&made, true);
     tb_options_menu_set_screen(made.menu, made.screen);
@@ -399,7 +398,7 @@ TB_TEST(options_graphics, it_follows_its_screen)
  * whatever changes one of them; and none of the presets is the last line. */
 TB_TEST(options_graphics, a_preset_is_what_the_other_rows_are)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     size_t count = 0;
     const tb_graphics_preset *const presets = tb_graphics_presets(&count);
 

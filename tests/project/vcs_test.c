@@ -17,7 +17,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = {path, tb_str_length(path)};
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -110,7 +110,7 @@ TB_TEST(project_vcs, git_makes_a_repository_and_finds_a_path_inside_it)
     char metadata[TEST_PATH_CAPACITY] = {0};
     char message[TB_VCS_MESSAGE_CAPACITY] = {0};
     char name[TB_VCS_MESSAGE_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     TB_TEST_EXPECT_STRING(git->metadata_directory, ==, ".git");
     TB_TEST_EXPECT_STRING(git->ignore_file, ==, ".gitignore");
@@ -119,11 +119,13 @@ TB_TEST(project_vcs, git_makes_a_repository_and_finds_a_path_inside_it)
         TB_TEST_SKIP("git is not installed");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
     TB_TEST_EXPECT(git->create_repository(git->context, workspace, message, sizeof(message)));
     (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", workspace);
-    TB_TEST_EXPECT_UINT(tb_fs_query((tb_path_view){metadata, tb_str_length(metadata)}, &info), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_query(TB_LITERAL(tb_path_view){metadata, tb_str_length(metadata)}, &info), ==,
+        TB_FS_OK);
     TB_TEST_EXPECT(git->inside_repository(git->context, workspace));
     /* Whatever git knows of the user, asking never fails the run. */
     (void)git->user_name(git->context, name, sizeof(name));

@@ -45,7 +45,7 @@ static bool fixture_load(tb_module_host *host, char *error, size_t capacity)
     }
     if (host->user != NULL)
     {
-        int *const loads = host->user;
+        int *const loads = (int *)host->user;
         (*loads)++;
     }
     return true;
@@ -53,7 +53,7 @@ static bool fixture_load(tb_module_host *host, char *error, size_t capacity)
 
 static bool fixture_unload(tb_module_host *host, char *error, size_t capacity)
 {
-    int *const loads = host->user;
+    int *const loads = (int *)host->user;
 
     if (loads != NULL && *loads < 0)
     {

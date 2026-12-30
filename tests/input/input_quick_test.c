@@ -68,10 +68,10 @@ TB_TEST(input_quick, it_makes_ordinary_actions_in_a_context_every_player_has)
 {
     static const tb_input_key keys[] = {TB_INPUT_KEY_SPACE, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH};
     static const tb_input_key more[] = {TB_INPUT_KEY_SPACE, TB_INPUT_KEY_W};
-    tb_input *const input = tb_input_create(&(tb_input_options){.player_count = 2});
+    tb_input *const input = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2));
     const tb_input_action jump = tb_input_map_action(input, "jump", keys, 2);
     const tb_input_context context = tb_input_find_context(input, TB_INPUT_DEFAULT_CONTEXT);
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(jump.id, ==, tb_input_find_action(input, "jump").id);
     TB_TEST_EXPECT_INT(tb_input_action_type(input, jump), ==, TB_INPUT_VALUE_BOOL);
@@ -125,13 +125,16 @@ TB_TEST(input_quick, an_axis_is_mapped_from_keys_both_ways_and_a_stick)
     tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_LEFT, up);
 
     /* The stick: nothing inside its dead zone, the rest scaled over it. */
-    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X, (tb_input_value){0.1f, 0, 0});
+    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
+                      TB_LITERAL(tb_input_value){0.1f, 0, 0});
     tb_input_tick(input, TICK);
     TB_TEST_EXPECT_FLOAT(tb_input_value_of(input, 0, "move").x, ==, 0.0f);
-    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X, (tb_input_value){0.6f, 0, 0});
+    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
+                      TB_LITERAL(tb_input_value){0.6f, 0, 0});
     tb_input_tick(input, TICK);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_input_value_of(input, 0, "move").x, 0.5f, 1e-5f);
-    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X, (tb_input_value){-1.0f, 0, 0});
+    tb_input_feed_key(input, pad, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
+                      TB_LITERAL(tb_input_value){-1.0f, 0, 0});
     tb_input_tick(input, TICK);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_input_value_of(input, 0, "move").x, -1.0f, 1e-5f);
     tb_input_destroy(input);
@@ -176,7 +179,7 @@ TB_TEST(input_quick, what_it_makes_rebinds_and_saves_as_any_other)
 
 static void read_an_action_that_is_not_there(void *context)
 {
-    tb_input *const input = context;
+    tb_input *const input = (tb_input *)context;
 
     (void)tb_input_pressed(input, 0, "jmup");
 }
@@ -184,7 +187,7 @@ static void read_an_action_that_is_not_there(void *context)
 static void map_an_axis_as_a_bool(void *context)
 {
     static const tb_input_key keys[] = {TB_INPUT_KEY_SPACE};
-    tb_input *const input = context;
+    tb_input *const input = (tb_input *)context;
 
     (void)tb_input_map_action(input, "move", keys, 1);
 }
@@ -192,7 +195,7 @@ static void map_an_axis_as_a_bool(void *context)
 static void map_a_stick_to_a_bool(void *context)
 {
     static const tb_input_key keys[] = {TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X};
-    tb_input *const input = context;
+    tb_input *const input = (tb_input *)context;
 
     (void)tb_input_map_action(input, "fire", keys, 1);
 }

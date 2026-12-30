@@ -32,7 +32,7 @@ typedef struct run
 static void run_files(run *out, const sample_file *files, size_t count,
                       const tb_shader_define *defines, size_t define_count, unsigned flags)
 {
-    tb_shader_file entries[16] = {0};
+    tb_shader_file entries[16] = TB_ZERO;
     TB_TEST_REQUIRE_UINT(count, <=, TB_TEST_COUNT_OF(entries));
     for (size_t index = 0; index < count; index++)
     {
@@ -653,7 +653,7 @@ static tb_shader_load_result load_counted(void *context, const char *path, size_
                                           tb_arena *arena, const char **text, size_t *text_length)
 {
     (void)arena;
-    counting_loader *const loader = context;
+    counting_loader *const loader = (counting_loader *)context;
     loader->calls++;
     TB_TEST_EXPECT_UINT(length, ==, tb_str_length(path));
     if (!tb_str_equal(path, loader->path))

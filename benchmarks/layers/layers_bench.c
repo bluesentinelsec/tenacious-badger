@@ -71,12 +71,13 @@ static void make_mapped_input(input_state *state)
         tb_input_action action = {0};
 
         (void)tb_fmt_buffer(name, sizeof(name), "action_%02zu", index);
-        action = tb_input_create_action(
-            state->input, &(tb_input_action_desc){.name = name, .type = TB_INPUT_VALUE_BOOL});
-        tb_input_context_map(
-            state->input, gameplay,
-            &(tb_input_mapping_desc){
-                .action = action, .key = keys[index], .triggers = &down, .trigger_count = 1});
+        action =
+            tb_input_create_action(state->input, TB_TEMPORARY(tb_input_action_desc, .name = name,
+                                                              .type = TB_INPUT_VALUE_BOOL));
+        tb_input_context_map(state->input, gameplay,
+                             TB_TEMPORARY(tb_input_mapping_desc, .action = action,
+                                          .key = keys[index], .triggers = &down,
+                                          .trigger_count = 1));
         if (index == 0)
         {
             state->jump = action;
@@ -95,12 +96,12 @@ static void make_raw_input(input_state *state)
 /* The space bar pressed on every other tick. */
 static tb_input_value space_at(size_t tick)
 {
-    return (tb_input_value){.x = tick % 2 == 0 ? 1.0f : 0.0f};
+    return TB_LITERAL(tb_input_value){.x = tick % 2 == 0 ? 1.0f : 0.0f};
 }
 
 static void run_raw_ticks(void *context)
 {
-    const input_state *const state = context;
+    const input_state *const state = (const input_state *)context;
     float sum = 0.0f;
 
     for (size_t tick = 0; tick < state->count; tick++)
@@ -115,7 +116,7 @@ static void run_raw_ticks(void *context)
 
 static void run_mapped_ticks(void *context)
 {
-    const input_state *const state = context;
+    const input_state *const state = (const input_state *)context;
     float sum = 0.0f;
 
     for (size_t tick = 0; tick < state->count; tick++)
@@ -130,7 +131,7 @@ static void run_mapped_ticks(void *context)
 
 static void run_raw_reads(void *context)
 {
-    const input_state *const state = context;
+    const input_state *const state = (const input_state *)context;
     float sum = 0.0f;
 
     for (size_t read = 0; read < state->count; read++)
@@ -142,7 +143,7 @@ static void run_raw_reads(void *context)
 
 static void run_mapped_reads(void *context)
 {
-    const input_state *const state = context;
+    const input_state *const state = (const input_state *)context;
     float sum = 0.0f;
 
     for (size_t read = 0; read < state->count; read++)
@@ -224,14 +225,14 @@ typedef struct loop_state
 
 static uint64_t loop_now(void *context)
 {
-    const loop_state *const state = context;
+    const loop_state *const state = (const loop_state *)context;
 
     return state->now;
 }
 
 static void loop_wait_until(void *context, uint64_t nanoseconds)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     if (nanoseconds > state->now)
     {
@@ -242,7 +243,7 @@ static void loop_wait_until(void *context, uint64_t nanoseconds)
 /* The game's part, the same whoever runs the loop. */
 static void on_tick(void *context, const tb_game_time *time)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     (void)time;
     state->ticks++;
@@ -250,7 +251,7 @@ static void on_tick(void *context, const tb_game_time *time)
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     state->frames++;
     state->alpha_sum += time->alpha;
@@ -259,7 +260,7 @@ static void on_frame(void *context, const tb_game_time *time)
 
 static void reset_loop(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     state->ticks = 0;
     state->frames = 0;
@@ -268,7 +269,7 @@ static void reset_loop(void *context)
 
 static void keep_loop(void *context)
 {
-    const loop_state *const state = context;
+    const loop_state *const state = (const loop_state *)context;
 
     tb_bench_keep(state->ticks + state->frames + (uint64_t)state->alpha_sum);
 }
@@ -278,7 +279,7 @@ static void keep_loop(void *context)
  * and a frame told how far it is between two ticks. */
 static void run_loop_by_hand(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
     tb_game_time time = {.tick_seconds = (double)LAYERS_TICK_NANOSECONDS /
                                          (double)LAYERS_NANOSECONDS_PER_SECOND,
                          .focused = true,
@@ -308,7 +309,7 @@ static void run_loop_by_hand(void *context)
 
 static void run_game_loop(void *context)
 {
-    loop_state *const state = context;
+    loop_state *const state = (loop_state *)context;
 
     for (size_t frame = 0; frame < state->count; frame++)
     {
@@ -323,10 +324,10 @@ static void make_loop(loop_state *state, bool has_input)
     tb_game_loop_options options = {0};
 
     state->settings = tb_settings_create();
-    state->engine = tb_calloc(1, sizeof(*state->engine));
+    state->engine = (tb_engine_settings *)tb_calloc(1, sizeof(*state->engine));
     tb_engine_settings_add(state->settings, NULL, state->engine);
     state->clock =
-        (tb_game_clock){.now = loop_now, .wait_until = loop_wait_until, .context = state};
+        TB_LITERAL(tb_game_clock){.now = loop_now, .wait_until = loop_wait_until, .context = state};
     options.settings = state->engine;
     options.clock = &state->clock;
     options.callbacks.tick = on_tick;
@@ -407,7 +408,7 @@ typedef struct gui_state
 /* A panel of labels and buttons in a grid, as a form or a tool bar is. */
 static tb_widget build_panel(const gui_state *state)
 {
-    const tb_widget panel = tb_frame(tb_gui_root(state->gui), &(tb_frame_desc){0});
+    const tb_widget panel = tb_frame(tb_gui_root(state->gui), TB_TEMPORARY_ZERO(tb_frame_desc));
     char text[24] = {0};
 
     (void)tb_grid(panel, NULL);
@@ -418,22 +419,23 @@ static tb_widget build_panel(const gui_state *state)
         (void)tb_fmt_buffer(text, sizeof(text), "Item %zu", index);
         if (index % 2 == 0)
         {
-            widget = tb_label(panel, &(tb_label_desc){.text = text});
+            widget = tb_label(panel, TB_TEMPORARY(tb_label_desc, .text = text));
         }
         else
         {
-            widget = tb_button(panel, &(tb_button_desc){.text = text});
+            widget = tb_button(panel, TB_TEMPORARY(tb_button_desc, .text = text));
         }
-        (void)tb_grid(widget, &(tb_grid_options){.row = (int32_t)(index / LAYERS_GUI_COLUMNS),
-                                                 .column = (int32_t)(index % LAYERS_GUI_COLUMNS),
-                                                 .sticky = TB_STICKY_EW});
+        (void)tb_grid(widget,
+                      TB_TEMPORARY(tb_grid_options, .row = (int32_t)(index / LAYERS_GUI_COLUMNS),
+                                   .column = (int32_t)(index % LAYERS_GUI_COLUMNS),
+                                   .sticky = TB_STICKY_EW));
     }
     return panel;
 }
 
 static void run_build_in_code(void *context)
 {
-    const gui_state *const state = context;
+    const gui_state *const state = (const gui_state *)context;
     const tb_widget panel = build_panel(state);
 
     tb_bench_keep(tb_widget_alive(panel) ? 1 : 0);
@@ -442,7 +444,7 @@ static void run_build_in_code(void *context)
 
 static void run_build_from_file(void *context)
 {
-    const gui_state *const state = context;
+    const gui_state *const state = (const gui_state *)context;
     tb_widget panel = {0};
 
     if (tb_gui_load(tb_gui_root(state->gui), (const char *)state->text, state->length, "panel.json",
@@ -479,7 +481,8 @@ static void measure_gui(tb_bench *bench)
         return;
     }
     tb_ui_theme_set_fonts(&palette, &state.fonts);
-    state.gui = tb_gui_create(&(tb_gui_options){.theme = &palette, .catalog = state.catalog});
+    state.gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = state.catalog));
     tb_gui_resize(state.gui, LAYERS_GUI_WIDTH, LAYERS_GUI_HEIGHT, 1.0f);
     state.widgets = tb_bench_size(bench, LAYERS_GUI_WIDGETS);
     /* The file is what the GUI itself writes of the panel made in code, so

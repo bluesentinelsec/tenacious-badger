@@ -107,7 +107,7 @@ static void go(game *made, rpg_screen screen)
 /* Whether a widget's text is this. */
 static bool says(tb_widget widget, const char *text)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, "text", &value));
     return value.text.length == tb_str_length(text) &&
@@ -116,7 +116,7 @@ static bool says(tb_widget widget, const char *text)
 
 static size_t text_length(tb_widget widget)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, "text", &value));
     return value.text.length;
@@ -124,7 +124,7 @@ static size_t text_length(tb_widget widget)
 
 static float number_of(tb_widget widget, const char *property)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, property, &value));
     return value.number;
@@ -190,7 +190,7 @@ static reach walk(game *made)
 {
     static const tb_gui_nav directions[] = {TB_GUI_NAV_DOWN, TB_GUI_NAV_RIGHT, TB_GUI_NAV_UP,
                                             TB_GUI_NAV_LEFT};
-    reach found = {0};
+    reach found = TB_ZERO;
 
     note(made, &found);
     for (size_t index = 0; index < found.count; index++)
@@ -228,7 +228,7 @@ TB_TEST(rpg_screens, the_interface_starts_at_the_main_menu)
 TB_TEST(rpg_screens, every_control_is_reached_by_the_directions_alone)
 {
     static game made;
-    reach found = {0};
+    reach found = TB_ZERO;
 
     open_game(&made);
     found = walk(&made);
@@ -594,7 +594,7 @@ TB_TEST(rpg_screens, stacks_join_and_the_bag_follows_the_game)
     go(&made, RPG_SCREEN_HUD);
     go(&made, RPG_SCREEN_INVENTORY);
     TB_TEST_REQUIRE(made.state.bag[5].type == RPG_ITEM_TONIC && made.state.bag[5].count == 5);
-    made.state.bag[20] = (rpg_stack){RPG_ITEM_TONIC, 3};
+    made.state.bag[20] = TB_LITERAL(rpg_stack){RPG_ITEM_TONIC, 3};
     made.state.items_version++;
     step(&made, 1.0 / 60.0, 60.0);
     drag(&made, rpg_ui_bag_slot(made.ui, 20), rpg_ui_bag_slot(made.ui, 5));
@@ -692,8 +692,8 @@ static float ink_of(const game *made, tb_widget widget)
         tb_vec2 at = command->from;
         if (command->type == TB_UI_COMMAND_CIRCLE)
         {
-            at = (tb_vec2){command->rect.x + command->rect.width * 0.5f,
-                           command->rect.y + command->rect.height * 0.5f};
+            at = TB_LITERAL(tb_vec2){command->rect.x + command->rect.width * 0.5f,
+                                     command->rect.y + command->rect.height * 0.5f};
         }
         else if (command->type != TB_UI_COMMAND_LINE)
         {
@@ -1194,7 +1194,7 @@ static void add_parts(controls *found, const game *made, int first, int last)
 /* The controls a screen shows when it is come to. */
 static controls controls_of(const game *made, rpg_screen screen)
 {
-    controls found = {0};
+    controls found = TB_ZERO;
 
     switch (screen)
     {

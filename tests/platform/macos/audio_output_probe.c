@@ -17,7 +17,7 @@ static void count_calls(void *context, float *samples, size_t frames, uint32_t c
     (void)samples;
     (void)frames;
     (void)channels;
-    (void)tb_platform_atomic_size_add(context, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)context, 1);
 }
 
 static bool observe(tb_platform_atomic_size *calls, bool await_wake, bool await_audio)

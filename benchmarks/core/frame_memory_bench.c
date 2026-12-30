@@ -23,7 +23,7 @@ typedef struct frame_state
 
 static void run_frame_memory(void *context)
 {
-    frame_state *const state = context;
+    frame_state *const state = (frame_state *)context;
     uint64_t sum = 0;
 
     for (size_t frame = 0; frame < state->frames; frame++)
@@ -39,7 +39,7 @@ static void run_frame_memory(void *context)
 
 static void run_heap(void *context)
 {
-    frame_state *const state = context;
+    frame_state *const state = (frame_state *)context;
     uint64_t sum = 0;
 
     for (size_t frame = 0; frame < state->frames; frame++)
@@ -71,7 +71,7 @@ void tb_bench_frame_memory(tb_bench *bench)
         return;
     }
     state.memory = tb_frame_memory_create(NULL);
-    state.blocks = tb_malloc(FRAME_ALLOCATIONS * sizeof(void *));
+    state.blocks = (void **)tb_malloc(FRAME_ALLOCATIONS * sizeof(void *));
     for (size_t index = 0; index < 2; index++)
     {
         cases[index].operations = (double)state.frames * (double)FRAME_ALLOCATIONS;

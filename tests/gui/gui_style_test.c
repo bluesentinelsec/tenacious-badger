@@ -25,7 +25,8 @@ static bool same_color(tb_vec4 a, tb_vec4 b)
 /* A button in the root, laid out. */
 static tb_widget make_button(gui_fixture *fixture, const char *text)
 {
-    const tb_widget button = tb_button(tb_gui_root(fixture->gui), &(tb_button_desc){.text = text});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture->gui), TB_TEMPORARY(tb_button_desc, .text = text));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(fixture);
     return button;
@@ -40,7 +41,7 @@ static tb_widget make_button(gui_fixture *fixture, const char *text)
 TB_TEST(gui_style, themes_hold_values_by_class_name_and_states)
 {
     tb_theme *const theme = tb_theme_create();
-    tb_style_value value = {0};
+    tb_style_value value = TB_ZERO;
     const uint64_t first = tb_theme_generation(theme);
 
     TB_TEST_REQUIRE(tb_theme_set_color(theme, "Button", "background", 0, red));
@@ -70,24 +71,24 @@ TB_TEST(gui_style, themes_hold_values_by_class_name_and_states)
 TB_TEST(gui_style, themes_refuse_values_of_the_wrong_type)
 {
     tb_theme *const theme = tb_theme_create();
-    tb_style_value value = {0};
+    tb_style_value value = TB_ZERO;
 
     TB_TEST_EXPECT(!tb_theme_set_number(theme, "Button", "background", 0, 3.0f));
     TB_TEST_EXPECT(!tb_theme_set_color(theme, "Button", "padding", 0, red));
     TB_TEST_EXPECT(!tb_theme_set_color(theme, "Button", "background", 1u << 7, red));
-    TB_TEST_EXPECT(!tb_theme_set(theme, "Button", "accent", 0, &(tb_style_value){0}));
+    TB_TEST_EXPECT(!tb_theme_set(theme, "Button", "accent", 0, TB_TEMPORARY_ZERO(tb_style_value)));
     TB_TEST_EXPECT(!tb_theme_get(theme, "Button", "background", 0, &value));
     /* An element of a kind's own takes any type. */
     TB_TEST_EXPECT(tb_theme_set_number(theme, "Button", "glow", 0, 3.0f));
 
     TB_TEST_REQUIRE(tb_theme_set_font(
         theme, ".", "font", 0,
-        (tb_font_spec){.role = TB_FONT_ROLE_HEADING, .weight = TB_FONT_WEIGHT_REGULAR}));
+        TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_HEADING, .weight = TB_FONT_WEIGHT_REGULAR}));
     TB_TEST_REQUIRE(tb_theme_get(theme, ".", "font", 0, &value));
     TB_TEST_EXPECT_FLOAT(value.font.size, ==, tb_font_default_role(TB_FONT_ROLE_HEADING).size);
 
     TB_TEST_REQUIRE(tb_theme_set_image(theme, "Frame", "background_image", 0,
-                                       &(tb_style_image){.slice = {.left = 2}}));
+                                       TB_TEMPORARY(tb_style_image, .slice = {.left = 2})));
     TB_TEST_REQUIRE(tb_theme_get(theme, "Frame", "background_image", 0, &value));
     TB_TEST_EXPECT(same_color(value.image.tint, white));
     tb_theme_destroy(theme);
@@ -238,8 +239,8 @@ TB_TEST(gui_style, overrides_come_before_every_theme)
     const tb_widget other = make_button(&fixture, "Other");
     const float before = tb_widget_natural_size(button).x;
 
-    TB_TEST_REQUIRE(tb_widget_override_style(button, "text_color", 0,
-                                             &(tb_style_value){TB_STYLE_COLOR, {.color = green}}));
+    TB_TEST_REQUIRE(tb_widget_override_style(
+        button, "text_color", 0, TB_TEMPORARY(tb_style_value, TB_STYLE_COLOR, {.color = green})));
     TB_TEST_REQUIRE(tb_widget_override_style(button, "padding", 0, &padding));
     TB_TEST_REQUIRE(tb_widget_override_style(button, "background", TB_WIDGET_HOVERED, &hot));
     TB_TEST_EXPECT(!tb_widget_override_style(button, "padding", 0, &hot));
@@ -276,8 +277,9 @@ TB_TEST(gui_style, subtrees_have_themes_of_their_own)
     TB_TEST_REQUIRE(tb_theme_set_color(inner, "Label", "text_color", 0, green));
     const tb_widget panel = tb_frame(tb_gui_root(fixture.gui), NULL);
     const tb_widget nested = tb_frame(panel, NULL);
-    const tb_widget label = tb_label(nested, &(tb_label_desc){.text = "Hi"});
-    const tb_widget outside = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "Out"});
+    const tb_widget label = tb_label(nested, TB_TEMPORARY(tb_label_desc, .text = "Hi"));
+    const tb_widget outside =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "Out"));
     TB_TEST_REQUIRE(tb_widget_set_style_theme(panel, outer));
     TB_TEST_REQUIRE(tb_widget_set_style_theme(nested, inner));
     TB_TEST_EXPECT(!tb_widget_set_style_theme(TB_WIDGET_NONE, inner));
@@ -372,9 +374,11 @@ TB_TEST(gui_style, a_games_kind_reads_its_own_elements)
     TB_TEST_REQUIRE(tb_theme_set_color(theme, "Swatch", "glow", 0, red));
     TB_TEST_REQUIRE(tb_theme_set_color(theme, "Swatch", "glow", TB_WIDGET_HOVERED, green));
     TB_TEST_REQUIRE(tb_theme_set_color(theme, "Swatch", "thickness", 0, red)); /* wrong type */
-    TB_TEST_REQUIRE(tb_theme_set_edges(theme, ".", "margin", 0, (tb_gui_edges){1, 1, 1, 1}));
-    TB_TEST_REQUIRE(tb_theme_set_font(theme, "Swatch", "caption", 0,
-                                      (tb_font_spec){.role = TB_FONT_ROLE_BODY, .size = 9}));
+    TB_TEST_REQUIRE(
+        tb_theme_set_edges(theme, ".", "margin", 0, TB_LITERAL(tb_gui_edges){1, 1, 1, 1}));
+    TB_TEST_REQUIRE(
+        tb_theme_set_font(theme, "Swatch", "caption", 0,
+                          TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_BODY, .size = 9}));
     tb_gui_set_style_theme(fixture.gui, theme);
     const tb_widget swatch = tb_widget_create(tb_gui_root(fixture.gui), &swatch_kind);
     gui_update(&fixture);
@@ -388,7 +392,7 @@ TB_TEST(gui_style, a_games_kind_reads_its_own_elements)
     TB_TEST_EXPECT_FLOAT(tb_style_edges(style, 2).left, ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(tb_style_font(style, 3).size, ==, 9.0f);
     TB_TEST_EXPECT(tb_style_image_of(style, 4) == NULL);
-    TB_TEST_EXPECT(same_color(tb_style_color(style, 99), (tb_vec4){0}));
+    TB_TEST_EXPECT(same_color(tb_style_color(style, 99), TB_LITERAL(tb_vec4){0}));
     TB_TEST_EXPECT(tb_style_find(style, "glow") == &style->elements[0]);
     TB_TEST_EXPECT(tb_style_find(style, "nothing") == NULL);
     gui_fixture_close(&fixture);
@@ -440,12 +444,13 @@ TB_TEST(gui_style, text_is_measured_in_its_styles_font)
 
     gui_fixture_open(&fixture, 1.0f);
     tb_gui_set_style_theme(fixture.gui, theme);
-    const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "A"});
+    const tb_widget label =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "A"));
     TB_TEST_REQUIRE(tb_grid(label, NULL));
     gui_update(&fixture);
     const tb_vec2 plain = tb_widget_measure_text(label, &block);
-    TB_TEST_REQUIRE(
-        tb_theme_set_font(theme, "Label", "font", 0, (tb_font_spec){.size = 2.0f * GUI_FONT_SIZE}));
+    TB_TEST_REQUIRE(tb_theme_set_font(theme, "Label", "font", 0,
+                                      TB_LITERAL(tb_font_spec){.size = 2.0f * GUI_FONT_SIZE}));
     gui_update(&fixture);
     const tb_vec2 large = tb_widget_measure_text(label, &block);
     TB_TEST_EXPECT_FLOAT_NEAR(large.x, 2.0f * plain.x, 1.0f);
@@ -521,13 +526,13 @@ TB_TEST(gui_style, game_themes_draw_nine_slice_panels_on_the_canvas)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "gui", .width = 400, .height = 300, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "gui", .width = 400,
+                                      .height = 300, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
     tb_theme *const game = tb_theme_create_game(renderer, TB_THEME_GAME_FANTASY);
     tb_theme *const retro = tb_theme_create_game(renderer, TB_THEME_GAME_RETRO);
@@ -535,12 +540,12 @@ TB_TEST(gui_style, game_themes_draw_nine_slice_panels_on_the_canvas)
     gui_fixture_open(&fixture, 1.5f);
     tb_gui_set_style_theme(fixture.gui, game);
     const tb_widget frame =
-        tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.background = true});
-    const tb_widget button = tb_button(frame, &(tb_button_desc){.text = "Play"});
-    const tb_widget bar = tb_progressbar(frame, &(tb_progressbar_desc){.value = 50});
+        tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_frame_desc, .background = true));
+    const tb_widget button = tb_button(frame, TB_TEMPORARY(tb_button_desc, .text = "Play"));
+    const tb_widget bar = tb_progressbar(frame, TB_TEMPORARY(tb_progressbar_desc, .value = 50));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
-    TB_TEST_REQUIRE(tb_grid(bar, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
     /* A frame's padding is its panel's border while it draws it. */
     TB_TEST_EXPECT_FLOAT(tb_widget_rect(button).x - tb_widget_rect(frame).x, >=, 8.0f);
@@ -558,15 +563,18 @@ TB_TEST(gui_style, game_themes_draw_nine_slice_panels_on_the_canvas)
 
     tb_gui_set_style_theme(fixture.gui, retro);
     gui_update(&fixture);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 5}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_gui_draw(fixture.gui, renderer);
     const tb_style *const panel = tb_style_in(frame, 0);
     TB_TEST_REQUIRE(panel->image.slice.image != NULL);
-    tb_canvas_draw_nine_slice(renderer, &panel->image.slice, (tb_canvas_rect){10, 10, 100, 60},
-                              (tb_vec4){1, 1, 1, 1});
-    tb_canvas_draw_nine_slice(renderer, &(tb_canvas_nine_slice){0}, (tb_canvas_rect){0, 0, 9, 9},
-                              (tb_vec4){1, 1, 1, 1});
+    tb_canvas_draw_nine_slice(renderer, &panel->image.slice,
+                              TB_LITERAL(tb_canvas_rect){10, 10, 100, 60},
+                              TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_canvas_draw_nine_slice(renderer, TB_TEMPORARY_ZERO(tb_canvas_nine_slice),
+                              TB_LITERAL(tb_canvas_rect){0, 0, 9, 9},
+                              TB_LITERAL(tb_vec4){1, 1, 1, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     tb_canvas_stats_of(renderer, &stats);
     TB_TEST_EXPECT_UINT(stats.dropped, ==, 0);
@@ -586,13 +594,13 @@ TB_TEST(gui_style, game_themes_draw_nine_slice_panels_on_the_canvas)
  * together. */
 static void paint_viewed_panel(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const tb_canvas_nine_slice *const slice = user;
+    const tb_canvas_nine_slice *const slice = (const tb_canvas_nine_slice *)user;
     const tb_paint_view view = {{100.0f, 50.0f}, 2.0f};
 
     (void)widget;
     tb_gui_paint_set_view(paint, &view);
-    tb_gui_paint_nine_slice(paint, slice, (tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f},
-                            (tb_vec4){1, 1, 1, 1});
+    tb_gui_paint_nine_slice(paint, slice, TB_LITERAL(tb_canvas_rect){110.0f, 60.0f, 40.0f, 20.0f},
+                            TB_LITERAL(tb_vec4){1, 1, 1, 1});
 }
 
 TB_TEST(gui_style, a_nine_slice_is_placed_by_the_paints_view)
@@ -614,28 +622,28 @@ TB_TEST(gui_style, a_nine_slice_is_placed_by_the_paints_view)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "gui", .width = 400, .height = 300, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "gui", .width = 400,
+                                      .height = 300, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
     tb_theme *const game = tb_theme_create_game(renderer, TB_THEME_GAME_FANTASY);
     gui_fixture_open(&fixture, 1.0f);
     tb_gui_set_style_theme(fixture.gui, game);
     const tb_widget frame =
-        tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.background = true});
+        tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_frame_desc, .background = true));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     gui_update(&fixture);
     tb_canvas_nine_slice slice = tb_style_in(frame, 0)->image.slice;
     TB_TEST_REQUIRE(slice.image != NULL);
     tb_widget_destroy(frame);
-    const tb_widget canvas = tb_canvas_widget(
-        tb_gui_root(fixture.gui),
-        &(tb_canvas_widget_desc){
-            .width = 300.0f, .height = 200.0f, .draw = paint_viewed_panel, .user = &slice});
+    const tb_widget canvas =
+        tb_canvas_widget(tb_gui_root(fixture.gui),
+                         TB_TEMPORARY(tb_canvas_widget_desc, .width = 300.0f, .height = 200.0f,
+                                      .draw = paint_viewed_panel, .user = &slice));
     TB_TEST_REQUIRE(tb_grid(canvas, NULL));
     gui_update(&fixture);
     const tb_canvas_rect rect = tb_widget_rect(canvas);

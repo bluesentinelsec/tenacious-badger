@@ -38,7 +38,7 @@ typedef struct edit_case
 
 static void on_rename(const tb_gui_event *event, void *user)
 {
-    edit_case *const made = user;
+    edit_case *const made = (edit_case *)user;
 
     TB_TEST_EXPECT_UINT(event->kind, ==, TB_GUI_EVENT_CHANGED);
     made->renames++;
@@ -60,7 +60,7 @@ static void on_rename(const tb_gui_event *event, void *user)
 
 static void on_move(const tb_gui_event *event, void *user)
 {
-    edit_case *const made = user;
+    edit_case *const made = (edit_case *)user;
 
     made->moves++;
     TB_TEST_EXPECT(tb_treeview_pending_move(event->widget, &made->moved));
@@ -72,8 +72,8 @@ static void on_move(const tb_gui_event *event, void *user)
 
 static tb_tree_item insert(edit_case *made, tb_tree_item parent, const char *text, bool open)
 {
-    const tb_tree_item item = tb_treeview_insert(made->tree, parent, SIZE_MAX,
-                                                 &(tb_tree_item_desc){.text = text, .open = open});
+    const tb_tree_item item = tb_treeview_insert(
+        made->tree, parent, SIZE_MAX, TB_TEMPORARY(tb_tree_item_desc, .text = text, .open = open));
     TB_TEST_REQUIRE_UINT(item, !=, TB_TREE_ROOT);
     return item;
 }
@@ -83,13 +83,10 @@ static tb_tree_item insert(edit_case *made, tb_tree_item parent, const char *tex
 static void open_tree(edit_case *made, bool editable, bool reorderable)
 {
     gui_fixture_open(&made->fixture, 1.0f);
-    made->tree =
-        tb_treeview(tb_gui_root(made->fixture.gui), &(tb_treeview_desc){.heading = "Name",
-                                                                        .user = made,
-                                                                        .editable = editable,
-                                                                        .reorderable = reorderable,
-                                                                        .edit_command = on_rename,
-                                                                        .move_command = on_move});
+    made->tree = tb_treeview(tb_gui_root(made->fixture.gui),
+                             TB_TEMPORARY(tb_treeview_desc, .heading = "Name", .user = made,
+                                          .editable = editable, .reorderable = reorderable,
+                                          .edit_command = on_rename, .move_command = on_move));
     TB_TEST_REQUIRE(tb_grid(made->tree, NULL));
     made->world = insert(made, TB_TREE_ROOT, "World", true);
     made->lights = insert(made, made->world, "Lights", true);
@@ -105,7 +102,8 @@ static void open_tree(edit_case *made, bool editable, bool reorderable)
 static tb_vec2 row_point(const edit_case *made, size_t row, float down)
 {
     const tb_canvas_rect rect = tb_widget_rect(made->tree);
-    return (tb_vec2){rect.x + 150.0f, rect.y + 1.0f + made->row * ((float)row + 1.0f + down)};
+    return TB_LITERAL(tb_vec2){rect.x + 150.0f,
+                               rect.y + 1.0f + made->row * ((float)row + 1.0f + down)};
 }
 
 /* Press on a row, move to a point, and let go there. */
@@ -175,7 +173,7 @@ static const tb_ui_command *text_command(const gui_fixture *fixture, const char 
  * and keeps its id and its text; a move into itself is refused. */
 TB_TEST(gui_treeview_edit, a_program_moves_items_to_other_parents_and_places)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, false, false);
     TB_TEST_EXPECT_UINT(tb_treeview_index(made.tree, made.lamp), ==, 1);
@@ -220,7 +218,7 @@ TB_TEST(gui_treeview_edit, a_program_moves_items_to_other_parents_and_places)
  * move command is told, and the item is where it was dropped. */
 TB_TEST(gui_treeview_edit, items_are_dragged_to_another_parent_or_place)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, false, true);
     /* Sun onto Meshes: into it, which opens it. */
@@ -283,7 +281,7 @@ TB_TEST(gui_treeview_edit, items_are_dragged_to_another_parent_or_place)
  * refuses is not made, and a tree that is not reorderable drags nothing. */
 TB_TEST(gui_treeview_edit, a_move_into_itself_or_refused_is_not_made)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, false, true);
     /* World onto Lamp, which is in it; and Lights onto itself. */
@@ -313,7 +311,7 @@ TB_TEST(gui_treeview_edit, a_move_into_itself_or_refused_is_not_made)
 
     /* Dragged off the tree, the item stays; and a tree that is not
      * reorderable begins no drag. */
-    drag_row(&made, 1, (tb_vec2){700.0f, 500.0f});
+    drag_row(&made, 1, TB_LITERAL(tb_vec2){700.0f, 500.0f});
     TB_TEST_EXPECT_UINT(tb_treeview_parent(made.tree, made.lights), ==, made.world);
     const tb_gui_value off = tb_gui_bool(false);
     TB_TEST_REQUIRE(tb_widget_set(made.tree, "reorderable", &off));
@@ -336,7 +334,7 @@ TB_TEST(gui_treeview_edit, a_move_into_itself_or_refused_is_not_made)
  * was. */
 TB_TEST(gui_treeview_edit, an_item_is_renamed_in_place_and_the_command_may_refuse)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, true, false);
     made.refuse_empty = true;
@@ -408,7 +406,7 @@ TB_TEST(gui_treeview_edit, an_item_is_renamed_in_place_and_the_command_may_refus
  * rather than one of an item no longer there. */
 TB_TEST(gui_treeview_edit, a_rename_whose_item_the_ending_one_deleted_is_not_begun)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, true, false);
     TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
@@ -427,7 +425,7 @@ TB_TEST(gui_treeview_edit, a_rename_whose_item_the_ending_one_deleted_is_not_beg
  * begun, and the tree's memory is not touched again. */
 TB_TEST(gui_treeview_edit, a_rename_whose_tree_the_ending_one_destroyed_is_not_begun)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
 
     open_tree(&made, true, false);
     TB_TEST_REQUIRE(tb_treeview_edit(made.tree, made.sun));
@@ -443,7 +441,7 @@ TB_TEST(gui_treeview_edit, a_rename_whose_tree_the_ending_one_destroyed_is_not_b
  * nothing in a tree that is not editable, though a program may. */
 TB_TEST(gui_treeview_edit, the_mouse_edits_the_name_and_f2_needs_an_editable_tree)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
     size_t caret = 9;
     size_t anchor = 9;
 
@@ -495,15 +493,17 @@ TB_TEST(gui_treeview_edit, the_mouse_edits_the_name_and_f2_needs_an_editable_tre
 /* An item's own color is its text's, and a list box's item's likewise. */
 TB_TEST(gui_treeview_edit, an_item_of_a_tree_or_a_list_has_a_color_of_its_own)
 {
-    edit_case made = {0};
+    edit_case made = TB_ZERO;
     const tb_vec4 red = {0.9f, 0.2f, 0.1f, 1.0f};
     tb_vec4 read = {0};
 
     open_tree(&made, false, false);
     const tb_widget list = tb_listbox(
         tb_gui_root(made.fixture.gui),
-        &(tb_listbox_desc){.items = (const char *[]){"info", "warning", "error"}, .item_count = 3});
-    TB_TEST_REQUIRE(tb_grid(list, &(tb_grid_options){.column = 1}));
+        TB_TEMPORARY(tb_listbox_desc,
+                     .items = TB_TEMPORARY_ARRAY(const char *, "info", "warning", "error"),
+                     .item_count = 3));
+    TB_TEST_REQUIRE(tb_grid(list, TB_TEMPORARY(tb_grid_options, .column = 1)));
     TB_TEST_REQUIRE(tb_treeview_set_item_color(made.tree, made.lamp, &red));
     TB_TEST_REQUIRE(tb_listbox_set_item_color(list, 2, &red));
     gui_update(&made.fixture);
@@ -549,20 +549,22 @@ TB_TEST(gui_treeview_edit, ten_thousand_items_cost_what_the_window_does)
     tb_tree_item last = TB_TREE_ROOT;
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget tree =
-        tb_treeview(tb_gui_root(fixture.gui),
-                    &(tb_treeview_desc){.height = 12, .heading = "Scene", .reorderable = true});
+    const tb_widget tree = tb_treeview(
+        tb_gui_root(fixture.gui),
+        TB_TEMPORARY(tb_treeview_desc, .height = 12, .heading = "Scene", .reorderable = true));
     TB_TEST_REQUIRE(tb_grid(tree, NULL));
     for (size_t group = 0; group < 100; group++)
     {
         (void)tb_fmt_buffer(text, sizeof(text), "Group %zu", group);
-        const tb_tree_item parent = tb_treeview_insert(
-            tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = text, .open = true});
+        const tb_tree_item parent =
+            tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                               TB_TEMPORARY(tb_tree_item_desc, .text = text, .open = true));
         first = first == TB_TREE_ROOT ? parent : first;
         for (size_t item = 0; item < 99; item++)
         {
             (void)tb_fmt_buffer(text, sizeof(text), "Actor %zu", group * 99 + item);
-            last = tb_treeview_insert(tree, parent, SIZE_MAX, &(tb_tree_item_desc){.text = text});
+            last = tb_treeview_insert(tree, parent, SIZE_MAX,
+                                      TB_TEMPORARY(tb_tree_item_desc, .text = text));
         }
     }
     gui_update(&fixture);

@@ -22,7 +22,7 @@ typedef struct fmt_state
 
 static void run_integer(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -34,7 +34,7 @@ static void run_integer(void *context)
 
 static void run_integer_snprintf(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -46,7 +46,7 @@ static void run_integer_snprintf(void *context)
 
 static void run_log_line(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -59,7 +59,7 @@ static void run_log_line(void *context)
 
 static void run_log_line_snprintf(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -72,7 +72,7 @@ static void run_log_line_snprintf(void *context)
 
 static void run_padded(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -84,7 +84,7 @@ static void run_padded(void *context)
 
 static void run_padded_snprintf(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
     char buffer[FMT_BUFFER_SIZE] = {0};
 
     for (size_t line = 0; line < state->lines; line++)
@@ -97,7 +97,7 @@ static void run_padded_snprintf(void *context)
 /* The line as a string of its own, allocated and released each time. */
 static void run_new_string(void *context)
 {
-    const fmt_state *const state = context;
+    const fmt_state *const state = (const fmt_state *)context;
 
     for (size_t line = 0; line < state->lines; line++)
     {

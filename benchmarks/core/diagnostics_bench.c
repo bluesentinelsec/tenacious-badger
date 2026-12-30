@@ -32,7 +32,7 @@ static bool count_the_record(void *context, const tb_log_record *record, const c
 {
     (void)text;
     (void)text_length;
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     state->bytes += record->length;
     return true;
@@ -40,7 +40,7 @@ static bool count_the_record(void *context, const tb_log_record *record, const c
 
 static void run_log_write(void *context)
 {
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
     static const char message[] = "level loaded: 1,204 entities, 88 MiB of assets";
 
     for (size_t index = 0; index < state->records; index++)
@@ -52,7 +52,7 @@ static void run_log_write(void *context)
 
 static void run_log_printf(void *context)
 {
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     for (size_t index = 0; index < state->records; index++)
     {
@@ -69,7 +69,7 @@ static bool count_the_line(void *context, const tb_log_record *record, const cha
 {
     (void)record;
     (void)text;
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     state->bytes += text_length;
     return true;
@@ -77,7 +77,7 @@ static bool count_the_line(void *context, const tb_log_record *record, const cha
 
 static void run_log_fields(void *context)
 {
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     for (size_t index = 0; index < state->records; index++)
     {
@@ -97,7 +97,7 @@ static void run_log_fields(void *context)
 /* Two of the four fields are the logger's, set once, and two are the call's. */
 static void run_log_carried_fields(void *context)
 {
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     for (size_t index = 0; index < state->records; index++)
     {
@@ -131,7 +131,7 @@ static void log_with_formatter(log_state *state, const char *name, tb_log_format
 
 static void run_log_filtered(void *context)
 {
-    log_state *const state = context;
+    log_state *const state = (log_state *)context;
 
     /* Below the least severity that the logger accepts: the common case of a
      * trace line in a build that is not tracing. */
@@ -239,7 +239,7 @@ typedef struct vm_state
 
 static void run_reserve_and_release(void *context)
 {
-    const vm_state *const state = context;
+    const vm_state *const state = (const vm_state *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -259,8 +259,8 @@ static void run_reserve_and_release(void *context)
  * gives it back. */
 static void run_commit_and_decommit(void *context)
 {
-    vm_state *const state = context;
-    unsigned char *const bytes = state->region.address;
+    vm_state *const state = (vm_state *)context;
+    unsigned char *const bytes = (unsigned char *)state->region.address;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -279,19 +279,20 @@ static void run_commit_and_decommit(void *context)
 
 static void reset_the_arena(void *context)
 {
-    vm_state *const state = context;
+    vm_state *const state = (vm_state *)context;
 
     tb_arena_reset(state->arena);
 }
 
 static void run_arena_blocks(void *context)
 {
-    vm_state *const state = context;
+    vm_state *const state = (vm_state *)context;
     uint64_t total = 0;
 
     for (size_t index = 0; index < state->blocks; index++)
     {
-        unsigned char *const block = tb_arena_alloc(state->arena, ARENA_BLOCK_SIZE, 16);
+        unsigned char *const block =
+            (unsigned char *)tb_arena_alloc(state->arena, ARENA_BLOCK_SIZE, 16);
 
         block[0] = (unsigned char)index;
         total += block[0];
@@ -301,10 +302,10 @@ static void run_arena_blocks(void *context)
 
 void tb_bench_vm(tb_bench *bench)
 {
-    vm_state state = {0};
-    vm_state reserved = {0};
-    vm_state retaining = {0};
-    vm_state chunked = {0};
+    vm_state state = TB_ZERO;
+    vm_state reserved = TB_ZERO;
+    vm_state retaining = TB_ZERO;
+    vm_state chunked = TB_ZERO;
     tb_bench_case system[] = {
         {.name = "reserve 64 MiB of address space and release it",
          .variant = "tb_vm_reserve",
@@ -381,12 +382,12 @@ typedef struct checked_state
  * functions would ask it to. */
 static void run_blocks(void *context)
 {
-    const checked_state *const state = context;
+    const checked_state *const state = (const checked_state *)context;
     uint64_t total = 0;
 
     for (size_t index = 0; index < state->blocks; index++)
     {
-        unsigned char *const block = state->functions.malloc_function(64);
+        unsigned char *const block = (unsigned char *)state->functions.malloc_function(64);
 
         block[0] = (unsigned char)index;
         total += block[0];
@@ -397,8 +398,8 @@ static void run_blocks(void *context)
 
 void tb_bench_memory_debug(tb_bench *bench)
 {
-    checked_state plain = {0};
-    checked_state checked = {0};
+    checked_state plain = TB_ZERO;
+    checked_state checked = TB_ZERO;
     tb_bench_case cases[] = {
         {.name = "allocate 64 bytes and free them",
          .variant = "the engine's memory functions",

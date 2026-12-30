@@ -34,7 +34,7 @@ static void open_case(module_case *made)
     made->profiles = tb_app_profiles_create();
     made->loads = 0;
     made->modules = tb_module_registry_create(
-        &(tb_module_host){.user = &made->loads, .profiles = made->profiles});
+        TB_TEMPORARY(tb_module_host, .user = &made->loads, .profiles = made->profiles));
 }
 
 static void close_case(module_case *made)

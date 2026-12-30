@@ -67,35 +67,35 @@ float courtyard_render_scale(courtyard_level level)
 
 static bool courtyard_create(tb_host_context *context, void **state)
 {
-    courtyard_scene *const scene = tb_calloc(1, sizeof(*scene));
+    courtyard_scene *const scene = (courtyard_scene *)tb_calloc(1, sizeof(*scene));
     const tb_engine_settings *const engine = tb_host_context_engine_settings(context);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     *state = scene;
     tb_rhi_device_info_of(tb_renderer_device(tb_host_context_renderer(context)), &info);
     const bool has_preset = tb_graphics_preset_for_device(&info) != TB_GRAPHICS_PRESET_COUNT;
-    scene->options =
-        (courtyard_options){.shadows = COURTYARD_HIGH,
-                            .ray_tracing = COURTYARD_HIGH,
-                            .upscaling = COURTYARD_HIGH,
-                            .dlss = COURTYARD_HIGH,
-                            .reconstruction = true,
-                            .occlusion = true,
-                            .screen_reflections = true,
-                            .exposure = true,
-                            .film = true,
-                            .mist = true,
-                            .fire = true,
-                            .marks = true,
-                            .lens = true,
-                            .generation = tb_renderer_frame_generation_from_settings(engine),
-                            .latency = tb_renderer_latency_from_settings(engine),
-                            .hdr = tb_setting_boolean(engine->display.hdr),
-                            .sky = COURTYARD_SKY_DAY,
-                            .output_4k = !info.software && !has_preset,
-                            .by_settings = has_preset,
-                            .moving = true,
-                            .tour = true};
+    scene->options = TB_LITERAL(courtyard_options){
+        .shadows = COURTYARD_HIGH,
+        .ray_tracing = COURTYARD_HIGH,
+        .upscaling = COURTYARD_HIGH,
+        .dlss = COURTYARD_HIGH,
+        .reconstruction = true,
+        .generation = tb_renderer_frame_generation_from_settings(engine),
+        .latency = tb_renderer_latency_from_settings(engine),
+        .occlusion = true,
+        .screen_reflections = true,
+        .exposure = true,
+        .film = true,
+        .mist = true,
+        .fire = true,
+        .lens = true,
+        .marks = true,
+        .hdr = tb_setting_boolean(engine->display.hdr),
+        .sky = COURTYARD_SKY_DAY,
+        .by_settings = has_preset,
+        .output_4k = !info.software && !has_preset,
+        .moving = true,
+        .tour = true};
     scene->other = scene->options;
     scene->other.shadows = courtyard_presets[0].shadows;
     scene->other.ray_tracing = courtyard_presets[0].ray_tracing;
@@ -119,7 +119,7 @@ static bool courtyard_create(tb_host_context *context, void **state)
 
 static void courtyard_destroy(tb_host_context *context, void *state)
 {
-    courtyard_scene *const scene = state;
+    courtyard_scene *const scene = (courtyard_scene *)state;
 
     if (scene == NULL)
     {
@@ -140,7 +140,7 @@ static void courtyard_destroy(tb_host_context *context, void *state)
 static void courtyard_enter(tb_host_context *context, void *state)
 {
     (void)state;
-    tb_host_context_set_clear(context, (tb_vec4){0.02f, 0.02f, 0.03f, 1.0f});
+    tb_host_context_set_clear(context, TB_LITERAL(tb_vec4){0.02f, 0.02f, 0.03f, 1.0f});
 }
 
 /* Where the camera is: on its tour, or where the mouse left it. */
@@ -157,8 +157,8 @@ static void courtyard_place_camera(courtyard_scene *scene, double seconds)
         scene->pitch = 0.2f + 0.09f * (float)sin(turn * 2.0);
         scene->distance = COURTYARD_DISTANCE - 2.0f * (float)(0.5 - 0.5 * cos(turn));
     }
-    away = (tb_vec3){sinf(scene->yaw) * cosf(scene->pitch), sinf(scene->pitch),
-                     cosf(scene->yaw) * cosf(scene->pitch)};
+    away = TB_LITERAL(tb_vec3){sinf(scene->yaw) * cosf(scene->pitch), sinf(scene->pitch),
+                               cosf(scene->yaw) * cosf(scene->pitch)};
     (void)tb_camera_look_at(&scene->camera,
                             tb_vec3_add(target, tb_vec3_scale(away, scene->distance)), target);
 }
@@ -172,10 +172,11 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
     static const uint32_t lights[COURTYARD_LEVEL_COUNT] = {0, 8, 16, 32,
                                                            TB_RENDERER_MAX_LIGHT_SHADOWS};
     static const tb_upscaler_mode modes[COURTYARD_LEVEL_COUNT] = {
-        [COURTYARD_LOW] = TB_UPSCALER_MODE_PERFORMANCE,
-        [COURTYARD_MEDIUM] = TB_UPSCALER_MODE_BALANCED,
-        [COURTYARD_HIGH] = TB_UPSCALER_MODE_QUALITY,
-        [COURTYARD_ULTRA] = TB_UPSCALER_MODE_NATIVE};
+        TB_ENTRY(COURTYARD_OFF, TB_UPSCALER_MODE_NATIVE),
+        TB_ENTRY(COURTYARD_LOW, TB_UPSCALER_MODE_PERFORMANCE),
+        TB_ENTRY(COURTYARD_MEDIUM, TB_UPSCALER_MODE_BALANCED),
+        TB_ENTRY(COURTYARD_HIGH, TB_UPSCALER_MODE_QUALITY),
+        TB_ENTRY(COURTYARD_ULTRA, TB_UPSCALER_MODE_NATIVE)};
     tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
@@ -239,7 +240,7 @@ static void courtyard_apply(tb_host_context *context, const courtyard_scene *sce
         policy.design_height = COURTYARD_HEIGHT;
         policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
         policy.render_mode = TB_VIEWPORT_RENDER_VIEWPORT;
-        policy.bar_color = (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f};
+        policy.bar_color = TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f};
         tb_renderer_set_viewport_policy(renderer, &policy, 0.0f);
     }
 }
@@ -273,7 +274,7 @@ static void courtyard_measure_frame(tb_host_context *context, courtyard_scene *s
 
 static void courtyard_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    courtyard_scene *const scene = state;
+    courtyard_scene *const scene = (courtyard_scene *)state;
     double seconds = time->paused ? 0.0 : time->frame_seconds;
 
     courtyard_measure_frame(context, scene);
@@ -295,7 +296,7 @@ static void courtyard_update(tb_host_context *context, void *state, const tb_hos
 
 static void courtyard_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    courtyard_scene *const scene = state;
+    courtyard_scene *const scene = (courtyard_scene *)state;
 
     courtyard_world_draw(scene->world, scene->seconds, &scene->options);
     courtyard_panel_draw(context, scene->panel, time,
@@ -516,7 +517,7 @@ static bool courtyard_drag(courtyard_scene *scene, const tb_window_event *event)
 
 static bool courtyard_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
-    courtyard_scene *const scene = state;
+    courtyard_scene *const scene = (courtyard_scene *)state;
 
     (void)context;
     if (event->type == TB_WINDOW_EVENT_KEY_DOWN && !event->repeat &&
@@ -535,9 +536,9 @@ static bool courtyard_event(tb_host_context *context, void *state, const tb_wind
     return courtyard_drag(scene, event);
 }
 
-const tb_host_scene demo_scene_courtyard = {.create = courtyard_create,
-                                            .enter = courtyard_enter,
-                                            .update = courtyard_update,
-                                            .draw = courtyard_draw,
-                                            .event = courtyard_event,
-                                            .destroy = courtyard_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_courtyard = {.create = courtyard_create,
+                                                        .enter = courtyard_enter,
+                                                        .update = courtyard_update,
+                                                        .draw = courtyard_draw,
+                                                        .event = courtyard_event,
+                                                        .destroy = courtyard_destroy};

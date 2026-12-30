@@ -237,7 +237,7 @@ TB_TEST(soft_shader, a_vertex_shader_says_what_it_takes_and_gives)
 {
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_CornersVS;
     static const uint32_t ids[4] = {0u, 1u, 2u, 3u};
-    const tb_soft_context context = {0};
+    const tb_soft_context context = TB_ZERO;
     tb_lanes in[4] = {tb_lanes_load(ids), tb_lanes_number(1.0f), tb_lanes_number(2.0f),
                       tb_lanes_number(3.0f)};
     tb_lanes out[7] = {0};
@@ -284,7 +284,7 @@ static void bind(const tb_soft_shader *shader, quad *q, const tb_soft_texture *t
         }
         else if (slot->offset == offsetof(push_constants, buffer))
         {
-            bound->bytes = bytes;
+            bound->bytes = (const uint8_t *)bytes;
             bound->size = size;
         }
         else
@@ -348,7 +348,7 @@ TB_TEST(soft_shader, a_missing_texture_or_sampler_reads_as_zeros)
     const tb_soft_shader *const shaders[] = {
         &tb_soft_shader_SoftTest_SamplePS, &tb_soft_shader_SoftTest_SampleLevelPS,
         &tb_soft_shader_SoftTest_SampleGradPS, &tb_soft_shader_SoftTest_CubePS};
-    const tb_rhi_sampler_desc sampler = {0};
+    const tb_rhi_sampler_desc sampler = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(shaders); index++)
     {
@@ -373,7 +373,7 @@ TB_TEST(soft_shader, a_quads_steps_choose_the_level)
     const float steps[4] = {0.25f, 0.5f, 1.0f, 8.0f};
     const float wanted[4] = {10.0f, 20.0f, 30.0f, 30.0f};
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_SamplePS;
-    tb_rhi_sampler_desc sampler = {0};
+    tb_rhi_sampler_desc sampler = TB_ZERO;
 
     for (int index = 0; index < 4; index++)
     {
@@ -412,7 +412,7 @@ TB_TEST(soft_shader, steps_given_choose_the_level)
     static const float down[4] = {0.25f, 0.25f, 1.0f, 8.0f};
     static const float wanted[4] = {10.0f, 20.0f, 30.0f, 30.0f};
     const tb_soft_shader *const shader = &tb_soft_shader_SoftTest_SampleGradPS;
-    const tb_rhi_sampler_desc sampler = {0};
+    const tb_rhi_sampler_desc sampler = TB_ZERO;
     quad q = make_quad();
 
     memset(q.a, 0, sizeof(q.a));
@@ -523,7 +523,7 @@ TB_TEST(soft_shader, a_cube_is_read_on_the_face_a_direction_meets)
         {
             faces[face][texel] = (float)(face * 10 + texel);
         }
-        levels[face] = (tb_soft_level){(const uint8_t *)faces[face], 2, 2, 8};
+        levels[face] = TB_LITERAL(tb_soft_level){(const uint8_t *)faces[face], 2, 2, 8};
     }
     for (int face = 0; face < 6; face++)
     {

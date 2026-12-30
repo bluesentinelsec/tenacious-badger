@@ -54,7 +54,7 @@ TB_TEST(core_text_builder, the_zero_builder_is_empty_and_ready_on_the_heap)
 
 TB_TEST(core_text_builder, appends_of_every_kind_go_end_to_end)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
 
@@ -99,7 +99,7 @@ TB_TEST(core_text_builder, growth_is_geometric_so_appending_is_linear)
     {
         APPEND_COUNT = 100000
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
     size_t previous_capacity = 0;
@@ -135,7 +135,7 @@ TB_TEST(core_text_builder, growth_is_geometric_so_appending_is_linear)
 
 TB_TEST(core_text_builder, reserving_makes_room_so_appends_do_not_allocate)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
 
@@ -157,7 +157,7 @@ TB_TEST(core_text_builder, reserving_makes_room_so_appends_do_not_allocate)
 
 TB_TEST(core_text_builder, a_part_of_its_own_text_is_appended_safely)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
 
@@ -176,7 +176,7 @@ TB_TEST(core_text_builder, a_part_of_its_own_text_is_appended_safely)
 
 TB_TEST(core_text_builder, replace_works_in_place_and_grows_at_most_once)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
     char *bytes = NULL;
@@ -268,7 +268,7 @@ TB_TEST(core_text_builder, random_replacements_in_place_agree_with_making_a_new_
 
 TB_TEST(core_text_builder, finishing_hands_over_exactly_the_bytes_of_the_text)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
     tb_text text = {0};
@@ -339,7 +339,7 @@ TB_TEST(core_text_builder, a_builder_in_an_arena_is_released_with_the_arena)
 
 TB_TEST(core_text_builder, try_reserve_reports_what_reserve_would_end_the_process_for)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_text_builder builder = {0};
 
@@ -374,7 +374,7 @@ static void append_with_no_memory(void *context)
 {
     tb_text_builder builder = {0};
 
-    tb_text_builder_init(&builder, context);
+    tb_text_builder_init(&builder, (const tb_allocator *)context);
     tb_text_builder_append(&builder, TB_TEXT("badger"));
 }
 
@@ -382,13 +382,13 @@ static void reserve_beyond_memory(void *context)
 {
     tb_text_builder builder = {0};
 
-    tb_text_builder_init(&builder, context);
+    tb_text_builder_init(&builder, (const tb_allocator *)context);
     tb_text_builder_reserve(&builder, SIZE_MAX);
 }
 
 TB_TEST(core_text_builder, a_builder_that_cannot_grow_ends_the_process)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     TB_TEST_EXPECT_TRAP(reserve_beyond_memory, &allocator, "out of memory");

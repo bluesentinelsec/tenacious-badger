@@ -97,7 +97,7 @@ TB_TEST(jpeg, every_form_decodes_to_the_picture)
     {
         const tb_test_file *const file = file_named(forms[form].name);
         tb_bitmap *bitmap = NULL;
-        tb_bitmap_error error = {0};
+        tb_bitmap_error error = TB_ZERO;
         tb_bitmap_info info = {0};
         TB_TEST_CONTEXT("%s", file->name);
         TB_TEST_REQUIRE_UINT(
@@ -143,7 +143,7 @@ TB_TEST(jpeg, a_file_gives_the_same_pixels_everywhere)
  * sanitizer sees a read past it. */
 static tb_bitmap_result decode_exactly(const uint8_t *bytes, size_t length, tb_bitmap_error *error)
 {
-    uint8_t *const copy = tb_malloc(length > 0 ? length : 1u);
+    uint8_t *const copy = (uint8_t *)tb_malloc(length > 0 ? length : 1u);
     tb_bitmap *bitmap = NULL;
 
     memcpy(copy, bytes, length);
@@ -181,7 +181,7 @@ TB_TEST(jpeg, damage_anywhere_is_survived)
     for (size_t index = 0; index < tb_jpeg_files_count; index++)
     {
         const tb_test_file *const file = &tb_jpeg_files[index];
-        uint8_t *const damaged = tb_malloc(file->length);
+        uint8_t *const damaged = (uint8_t *)tb_malloc(file->length);
         for (size_t round = 0; round < 300; round++)
         {
             memcpy(damaged, file->bytes, file->length);
@@ -282,8 +282,8 @@ TB_TEST(jpeg, each_thing_wrong_is_named)
     {
         const change *const made = &changes[index];
         const tb_test_file *const file = file_named(made->file);
-        uint8_t *const bytes = tb_malloc(file->length);
-        tb_bitmap_error error = {0};
+        uint8_t *const bytes = (uint8_t *)tb_malloc(file->length);
+        tb_bitmap_error error = TB_ZERO;
         memcpy(bytes, file->bytes, file->length);
         bytes[segment_at(file, made->marker) + made->at] = made->to;
         TB_TEST_CONTEXT("change %zu", index);
@@ -299,7 +299,7 @@ static size_t repeat(const tb_test_file *file, size_t from, size_t to, size_t co
 {
     const size_t part = to - from;
     const size_t length = file->length + part * count;
-    uint8_t *const bytes = tb_malloc(length);
+    uint8_t *const bytes = (uint8_t *)tb_malloc(length);
 
     memcpy(bytes, file->bytes, to);
     for (size_t index = 0; index < count; index++)
@@ -318,7 +318,7 @@ TB_TEST(jpeg, parts_repeated_or_missing_are_refused)
     const size_t frame = segment_at(file, SOF0);
     const size_t scan = segment_at(file, SOS);
     uint8_t *bytes = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     size_t length = repeat(file, frame, frame + 13u, 1, &bytes);
     TB_TEST_EXPECT_UINT(decode_exactly(bytes, length, &error), ==, TB_BITMAP_MALFORMED);
@@ -330,7 +330,7 @@ TB_TEST(jpeg, parts_repeated_or_missing_are_refused)
     TB_TEST_EXPECT_STRING(error.reason, ==, "too many scans");
     tb_free(bytes);
 
-    bytes = tb_malloc(scan + 2u);
+    bytes = (uint8_t *)tb_malloc(scan + 2u);
     memcpy(bytes, file->bytes, scan);
     bytes[scan] = 0xFFu;
     bytes[scan + 1u] = 0xD9u;
@@ -342,7 +342,7 @@ TB_TEST(jpeg, parts_repeated_or_missing_are_refused)
 TB_TEST(jpeg, memory_refused_is_no_memory)
 {
     const tb_test_file *const file = file_named("gray.jpg");
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_bitmap *bitmap = NULL;
 

@@ -71,28 +71,30 @@ static void on_closed(void *user)
 
 static void on_trace(void *user, const char *what)
 {
-    options_case *const made = user;
+    options_case *const made = (options_case *)user;
 
     (void)tb_fmt_buffer(made->traced, sizeof(made->traced), "%s", what);
 }
 
 static void open_case(options_case *made, const tb_display *displays, size_t display_count)
 {
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     size_t required = 0;
 
     gui_fixture_open(&made->fixture, 1.0f);
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
-                           &made->engine);
+    tb_engine_settings_add(
+        made->settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &made->engine);
     tb_gui_set_settings(made->fixture.gui, made->settings);
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, made->root, sizeof(made->root)),
-                         ==, TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
-                                      (tb_path_view){made->root, tb_str_length(made->root)},
-                                      (tb_path_view){"settings.cfg", 12}, made->player,
-                                      sizeof(made->player), &required),
-                         ==, TB_PATH_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, made->root, sizeof(made->root)), ==,
+        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_path_join(tb_fs_native_style(),
+                     TB_LITERAL(tb_path_view){made->root, tb_str_length(made->root)},
+                     TB_LITERAL(tb_path_view){"settings.cfg", 12}, made->player,
+                     sizeof(made->player), &required),
+        ==, TB_PATH_OK);
     /* Made before its screen, as a menu whose commands the file names is. */
     const tb_options_menu_desc desc = {.settings = made->settings,
                                        .engine = &made->engine,
@@ -116,8 +118,8 @@ static void close_case(options_case *made)
     tb_options_menu_destroy(made->menu);
     gui_fixture_close(&made->fixture);
     tb_settings_destroy(made->settings);
-    (void)tb_fs_remove((tb_path_view){made->player, tb_str_length(made->player)});
-    (void)tb_fs_remove((tb_path_view){made->root, tb_str_length(made->root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){made->player, tb_str_length(made->player)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){made->root, tb_str_length(made->root)});
 }
 
 static tb_widget find(options_case *made, const char *path)
@@ -181,7 +183,7 @@ static void answer(options_case *made, const char *text)
  * and saves the player's file; Revert and Defaults put the widgets back. */
 TB_TEST(menus_options, apply_revert_and_defaults)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(find(&made, "panel/bar/status")), TB_TEXT("")));
@@ -193,9 +195,10 @@ TB_TEST(menus_options, apply_revert_and_defaults)
     TB_TEST_EXPECT_STRING(made.traced, ==, "options applied");
     TB_TEST_EXPECT_FLOAT(tb_setting_number(made.engine.graphics.field_of_view), ==, 100.0);
     tb_fs_buffer saved = {0};
-    TB_TEST_EXPECT_UINT(tb_fs_read_file((tb_path_view){made.player, tb_str_length(made.player)},
-                                        NULL, SIZE_MAX, &saved),
-                        ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_read_file(TB_LITERAL(tb_path_view){made.player, tb_str_length(made.player)}, NULL,
+                        SIZE_MAX, &saved),
+        ==, TB_FS_OK);
     tb_fs_buffer_free(&saved);
     tb_options_menu_update(made.menu);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(find(&made, "panel/bar/status")), TB_TEXT("")));
@@ -218,7 +221,7 @@ TB_TEST(menus_options, apply_revert_and_defaults)
  * GUI's navigation does the same. */
 TB_TEST(menus_options, back_asks_to_keep_changes)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_case(&made, NULL, 0);
 
     tb_options_menu_back(made.menu);
@@ -254,10 +257,10 @@ TB_TEST(menus_options, the_displays_are_named)
 {
     tb_display displays[2] = {{.primary = true}, {.primary = false}};
     (void)tb_fmt_buffer(displays[1].name, sizeof(displays[1].name), "Side");
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_case(&made, displays, 2);
 
-    tb_gui_value values = {0};
+    tb_gui_value values = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(find(&made, "panel/tabs/display/monitor"), "values", &values));
     TB_TEST_EXPECT(tb_text_equal(values.text, TB_TEXT("1: Display (primary)\n2: Side")));
     close_case(&made);

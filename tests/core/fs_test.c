@@ -9,12 +9,12 @@
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 static void make_fixture(char *root, size_t root_capacity, char *path, size_t path_capacity)
 {
     size_t required = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, root_capacity), ==,
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, root_capacity), ==,
                          TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("payload.bin"), path,
                                       path_capacity, &required),
@@ -25,7 +25,7 @@ TB_TEST(core_files, whole_file_roundtrips_limits_and_allocator_ownership)
     char root[32768] = {0};
     char path[32768] = {0};
     unsigned char payload[8193] = {0};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = {0};
     allocator = tb_test_allocator_start(&tracker);
     make_fixture(root, sizeof(root), path, sizeof(path));
@@ -86,7 +86,7 @@ static void *grow_during_allocation(void *context, void *memory, size_t old_size
                                     size_t alignment)
 {
     growing_file *state = NULL;
-    state = context;
+    state = (growing_file *)context;
     if (!state->changed && new_size != 0)
     {
         state->changed = true;
@@ -101,8 +101,8 @@ TB_TEST(core_files, growth_after_size_query_obeys_limit_and_cleans_failed_reallo
     make_fixture(root, sizeof(root), path, sizeof(path));
     for (size_t scenario = {0}; scenario < 3; scenario++)
     {
-        tb_test_allocator tracker = {0};
-        growing_file growing = {0};
+        tb_test_allocator tracker = TB_ZERO;
+        growing_file growing = TB_ZERO;
         tb_allocator allocator = {0};
         tb_fs_buffer content = {0};
         growing.delegate = tb_test_allocator_start(&tracker);
@@ -205,11 +205,11 @@ typedef struct replacement_reader
 static void read_during_replacement(void *context)
 {
     replacement_reader *reader = NULL;
-    reader = context;
+    reader = (replacement_reader *)context;
     while (tb_platform_atomic_u32_load(&reader->stop) == 0)
     {
         tb_fs_buffer content = {0};
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         result = tb_fs_read_file(view(reader->path), NULL, 4096, &content);
         if (result != TB_FS_OK)
         {
@@ -280,7 +280,7 @@ TB_TEST(core_files, concurrent_readers_never_observe_partial_atomic_replacements
      * flushed one: every fourth round is cached. */
     for (size_t round = {0}; round < 200; round++)
     {
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         memset(payload, round % 2 == 0 ? 'b' : 'a', sizeof(payload));
         if (round % 4 == 3)
         {
@@ -331,7 +331,7 @@ static void invalid_file_helper_contract(void *context)
         (void)tb_fs_replace_file(view("x"), NULL, 1);
         break;
     case 5:
-        (void)tb_fs_make_directories((tb_path_view){NULL, 1});
+        (void)tb_fs_make_directories(TB_LITERAL(tb_path_view){NULL, 1});
         break;
     case 6:
         (void)tb_fs_write_file_cached(view("x"), NULL, 1);
@@ -372,7 +372,7 @@ typedef struct late_writer
 
 static void write_late(void *context)
 {
-    late_writer *const writer = context;
+    late_writer *const writer = (late_writer *)context;
 
     tb_platform_sleep(LATE_WRITER_DELAY_NANOSECONDS);
     writer->result = tb_fs_replace_file(view(writer->path), "late", 4);

@@ -35,7 +35,8 @@ static void data_store_reserve(data_store *store, size_t count)
     if (count > store->capacity)
     {
         store->capacity = count > store->capacity * 2 ? count : store->capacity * 2;
-        store->records = tb_realloc_array(store->records, store->capacity, sizeof(*store->records));
+        store->records = (data_record *)tb_realloc_array(store->records, store->capacity,
+                                                         sizeof(*store->records));
     }
 }
 
@@ -43,7 +44,7 @@ void data_store_generate(data_store *store, size_t count, uint64_t seed)
 {
     tb_rng rng = {0};
 
-    *store = (data_store){.next_id = 1};
+    *store = TB_LITERAL(data_store){.next_id = 1};
     tb_rng_seed(&rng, seed);
     data_store_reserve(store, count);
     for (size_t index = 0; index < count; index++)
@@ -53,10 +54,10 @@ void data_store_generate(data_store *store, size_t count, uint64_t seed)
         const char *const material =
             data_materials[tb_rng_below(&rng, sizeof(data_materials) / sizeof(data_materials[0]))];
 
-        *record = (data_record){.id = store->next_id,
-                                .category = category,
-                                .quantity = (int32_t)tb_rng_below(&rng, 5000),
-                                .price = (double)tb_rng_below(&rng, 100000) / 100.0};
+        *record = TB_LITERAL(data_record){.id = store->next_id,
+                                          .category = category,
+                                          .quantity = (int32_t)tb_rng_below(&rng, 5000),
+                                          .price = (double)tb_rng_below(&rng, 100000) / 100.0};
         (void)tb_fmt_buffer(record->name, sizeof(record->name), "%s %s %u", material,
                             data_category_names[category],
                             (unsigned)tb_rng_below(&rng, 900) + 100u);
@@ -68,7 +69,7 @@ void data_store_generate(data_store *store, size_t count, uint64_t seed)
 void data_store_free(data_store *store)
 {
     tb_free(store->records);
-    *store = (data_store){0};
+    *store = TB_LITERAL(data_store){0};
 }
 
 tb_text data_store_cell(const data_store *store, size_t row, data_column column, char *buffer,
@@ -262,7 +263,7 @@ size_t data_store_add(data_store *store)
     data_store_reserve(store, store->count + 1);
     data_record *const record = &store->records[store->count];
 
-    *record = (data_record){.id = store->next_id};
+    *record = TB_LITERAL(data_record){.id = store->next_id};
     (void)tb_fmt_buffer(record->name, sizeof(record->name), "New part %u", record->id);
     store->next_id++;
     store->count++;
@@ -279,7 +280,7 @@ size_t data_store_remove(data_store *store, const size_t *rows, size_t count)
         return 0;
     }
     /* Mark, then close the gaps in one pass: the rows are in any order. */
-    bool *const gone = tb_calloc(store->count > 0 ? store->count : 1, sizeof(*gone));
+    bool *const gone = (bool *)tb_calloc(store->count > 0 ? store->count : 1, sizeof(*gone));
     for (size_t index = 0; index < count; index++)
     {
         if (rows[index] < store->count && !gone[rows[index]])

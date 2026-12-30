@@ -43,7 +43,7 @@ TB_TEST(graphics_presets, the_engines_trade_the_rate_for_the_picture)
 TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     size_t count = 0;
     const tb_graphics_preset *const presets = tb_graphics_presets(&count);
 
@@ -53,7 +53,7 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
     for (size_t index = 0; index < count; index++)
     {
         tb_renderer_quality quality = {0};
-        tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
+        tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = TB_ZERO;
 
         TB_TEST_CONTEXT("%s", presets[index].name);
         tb_graphics_preset_apply(&presets[index], &engine, NULL, 60000);
@@ -90,19 +90,21 @@ TB_TEST(graphics_presets, the_current_one_is_what_the_settings_are)
  * the software renderer, and none where it is a card or the system's imitation of one. */
 TB_TEST(graphics_presets, a_device_begins_with_what_its_gpu_can_hold)
 {
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(
+                            TB_TEMPORARY(tb_rhi_device_info, .backend = TB_RHI_BACKEND_METAL)),
+                        ==, TB_GRAPHICS_PRESET_QUALITY);
     TB_TEST_EXPECT_UINT(
-        tb_graphics_preset_for_device(&(tb_rhi_device_info){.backend = TB_RHI_BACKEND_METAL}), ==,
-        TB_GRAPHICS_PRESET_QUALITY);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true}),
-                        ==, TB_GRAPHICS_PRESET_BALANCED);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){0}), ==,
+        tb_graphics_preset_for_device(TB_TEMPORARY(tb_rhi_device_info, .integrated = true)), ==,
+        TB_GRAPHICS_PRESET_BALANCED);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(TB_TEMPORARY_ZERO(tb_rhi_device_info)), ==,
                         TB_GRAPHICS_PRESET_COUNT);
+    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(
+                            TB_TEMPORARY(tb_rhi_device_info, .software = true, .integrated = true)),
+                        ==, TB_GRAPHICS_PRESET_COUNT);
     TB_TEST_EXPECT_UINT(
-        tb_graphics_preset_for_device(&(tb_rhi_device_info){.integrated = true, .software = true}),
-        ==, TB_GRAPHICS_PRESET_COUNT);
-    TB_TEST_EXPECT_UINT(tb_graphics_preset_for_device(&(tb_rhi_device_info){
-                            .backend = TB_RHI_BACKEND_SOFTWARE, .software = true}),
-                        ==, TB_GRAPHICS_PRESET_PERFORMANCE);
+        tb_graphics_preset_for_device(
+            TB_TEMPORARY(tb_rhi_device_info, .backend = TB_RHI_BACKEND_SOFTWARE, .software = true)),
+        ==, TB_GRAPHICS_PRESET_PERFORMANCE);
 }
 
 /* The software renderer is asked for a third of each preset's frames, and may draw the
@@ -111,7 +113,7 @@ TB_TEST(graphics_presets, a_processor_is_asked_for_fewer_and_smaller_frames)
 {
     const tb_rhi_device_info processor = {.backend = TB_RHI_BACKEND_SOFTWARE, .software = true};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     for (size_t index = 0; index < TB_GRAPHICS_PRESET_COUNT; index++)
@@ -141,7 +143,7 @@ TB_TEST(graphics_presets, rays_wait_for_a_gpu_with_hardware_for_them)
     const tb_rhi_device_info slow = {.backend = TB_RHI_BACKEND_METAL, .rays_in_shaders = true};
     const tb_rhi_device_info fast = {.backend = TB_RHI_BACKEND_METAL};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_quality quality = {0};
     size_t count = 0;
     const tb_graphics_preset *const presets = tb_graphics_presets(&count);
@@ -165,7 +167,7 @@ TB_TEST(graphics_presets, rays_wait_for_a_gpu_with_hardware_for_them)
 TB_TEST(graphics_presets, one_begun_with_is_beneath_what_was_chosen)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     size_t count = 0;
     const tb_graphics_preset *const presets = tb_graphics_presets(&count);
     tb_setting *shadows = NULL;

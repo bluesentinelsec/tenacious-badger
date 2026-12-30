@@ -60,14 +60,14 @@ static void fill_file(unsigned char *bytes, size_t index)
 
 static void create_vfs(void *context)
 {
-    vfs_scale *const scale = context;
+    vfs_scale *const scale = (vfs_scale *)context;
 
     scale->vfs = tb_vfs_create(NULL);
 }
 
 static void destroy_vfs(void *context)
 {
-    vfs_scale *const scale = context;
+    vfs_scale *const scale = (vfs_scale *)context;
 
     tb_vfs_destroy(scale->vfs);
     scale->vfs = NULL;
@@ -75,7 +75,7 @@ static void destroy_vfs(void *context)
 
 static void run_mount_package(void *context)
 {
-    const vfs_scale *const scale = context;
+    const vfs_scale *const scale = (const vfs_scale *)context;
 
     tb_bench_keep(tb_vfs_mount_archive_memory(scale->vfs, "", 0, scale->package_bytes,
                                               scale->package_length, NULL, 0) == TB_VFS_OK);
@@ -83,7 +83,7 @@ static void run_mount_package(void *context)
 
 static void run_mount_directory(void *context)
 {
-    const vfs_scale *const scale = context;
+    const vfs_scale *const scale = (const vfs_scale *)context;
 
     tb_bench_keep(tb_vfs_mount_directory(scale->vfs, "", 0, scale->directory, 0) == TB_VFS_OK);
 }
@@ -102,13 +102,13 @@ static void mount_directory(void *context)
 
 static void run_query(void *context)
 {
-    const vfs_scale *const scale = context;
+    const vfs_scale *const scale = (const vfs_scale *)context;
     uint64_t found = 0;
 
     for (size_t index = 0; index < scale->files; index++)
     {
         const char *const name = scale->names[scale->order[index]];
-        tb_vfs_info info = {0};
+        tb_vfs_info info = TB_ZERO;
 
         if (tb_vfs_query(scale->vfs, name, tb_str_length(name), &info) == TB_VFS_OK)
         {
@@ -120,7 +120,7 @@ static void run_query(void *context)
 
 static void run_open(void *context)
 {
-    const vfs_scale *const scale = context;
+    const vfs_scale *const scale = (const vfs_scale *)context;
     unsigned char bytes[VFS_SCALE_FILE_SIZE] = {0};
     uint64_t total = 0;
 
@@ -197,7 +197,7 @@ static void measure_package(tb_bench *bench, vfs_scale *scale)
 
 static tb_path_view view_of(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 /* The path on disk of a name in the directory: the name's slashes are the
@@ -290,8 +290,8 @@ static void measure_directory(tb_bench *bench, vfs_scale *scale)
          .context = scale},
     };
 
-    scale->directory = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
-    scale->path = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    scale->directory = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    scale->path = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
     if (make_directory(scale))
     {
         for (size_t index = 0; index < 3; index++)
@@ -322,8 +322,8 @@ void tb_bench_scale_vfs(tb_bench *bench)
         return;
     }
     scale.files = tb_bench_size(bench, VFS_SCALE_FILES);
-    scale.names = tb_calloc(scale.files, sizeof(*scale.names));
-    scale.order = tb_calloc(scale.files, sizeof(*scale.order));
+    scale.names = (char (*)[VFS_SCALE_NAME_CAPACITY])tb_calloc(scale.files, sizeof(*scale.names));
+    scale.order = (size_t *)tb_calloc(scale.files, sizeof(*scale.order));
     for (size_t index = 0; index < scale.files; index++)
     {
         (void)tb_fmt_buffer(scale.names[index], VFS_SCALE_NAME_CAPACITY,

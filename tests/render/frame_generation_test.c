@@ -71,7 +71,7 @@ static uint32_t fake_most(void *state, uint32_t width, uint32_t height)
 
 static void fake_generate(void *state, uint32_t generated, bool automatic)
 {
-    heard *const calls = state;
+    heard *const calls = (heard *)state;
 
     calls->told++;
     calls->generated = generated;
@@ -81,7 +81,7 @@ static void fake_generate(void *state, uint32_t generated, bool automatic)
 static bool fake_record(void *state, const tb_frame_generator_frame *frame,
                         tb_frame_generator_error *error)
 {
-    heard *const calls = state;
+    heard *const calls = (heard *)state;
 
     TB_TEST_EXPECT_UINT(calls->generated, >, 0u);
     calls->recorded++;
@@ -95,7 +95,7 @@ static bool fake_record(void *state, const tb_frame_generator_frame *frame,
 
 static uint32_t fake_presented(void *state, tb_frame_generator_error *error)
 {
-    const heard *const calls = state;
+    const heard *const calls = (const heard *)state;
 
     (void)error;
     return calls->faults ? 0u : calls->generated + 1u;
@@ -125,16 +125,16 @@ static void open_screen(screen *opened, uint32_t most)
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
-    maker = (heard){.most = most};
-    *opened = (screen){0};
+    maker = TB_LITERAL(heard){.most = most};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "generated", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "generated", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
@@ -158,7 +158,8 @@ static void draw(tb_renderer *renderer, int frames)
 
     for (int frame = 0; frame < frames; frame++)
     {
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
 }
@@ -267,7 +268,8 @@ TB_TEST(frame_generation, a_held_frame_is_shown_alone)
         {
             tb_renderer_hold_frame_generation(opened.renderer);
         }
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         if (inside == 1)
         {
             tb_renderer_hold_frame_generation(opened.renderer);
@@ -396,7 +398,7 @@ TB_TEST(frame_generation, one_that_fails_leaves_the_rendered_frames)
         TB_TEST_EXPECT_UINT(status.rendered, ==, status.shown);
         TB_TEST_EXPECT_INT(maker.created, ==, maker.destroyed);
         TB_TEST_EXPECT_INT(maker.created, ==, fails < 2 ? 0 : 1);
-        maker = (heard){.most = 1};
+        maker = TB_LITERAL(heard){.most = 1};
         draw(opened.renderer, SETTLED);
         TB_TEST_EXPECT_INT(maker.created, ==, 0);
         tb_renderer_set_frame_generation(opened.renderer, TB_FRAME_GENERATION_OFF);
@@ -501,7 +503,7 @@ TB_TEST(frame_generation, low_latency_is_on_before_the_first_is_made)
 TB_TEST(frame_generation, the_setting_names_a_mode)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_EXPECT_INT(tb_renderer_frame_generation_from_settings(&engine), ==,

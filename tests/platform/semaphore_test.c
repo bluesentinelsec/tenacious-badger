@@ -18,7 +18,7 @@
 
 TB_TEST(platform_semaphore, a_signal_is_remembered_until_it_is_taken)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     /* A zeroed semaphore has no signals. */
     TB_TEST_EXPECT(!tb_semaphore_try_wait(&semaphore));
@@ -41,7 +41,7 @@ TB_TEST(platform_semaphore, a_signal_is_remembered_until_it_is_taken)
 
 TB_TEST(platform_semaphore, a_wait_with_a_time_limit_lasts_at_least_the_limit)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
     const uint64_t start = tb_platform_clock_nanoseconds();
     uint64_t waited = 0;
 
@@ -65,7 +65,7 @@ typedef struct sleeper
 
 static void wait_for_a_signal(void *argument)
 {
-    sleeper *const self = argument;
+    sleeper *const self = (sleeper *)argument;
 
     tb_platform_atomic_size_store(&self->is_started, 1);
     if (self->limit == 0)
@@ -85,7 +85,7 @@ TB_TEST(platform_semaphore, a_waiting_thread_is_woken_by_a_signal)
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(limits); index++)
     {
-        tb_semaphore semaphore = {0};
+        tb_semaphore semaphore = TB_ZERO;
         sleeper self = {.semaphore = &semaphore, .limit = limits[index]};
         tb_thread thread = {0};
         uint64_t start = 0;
@@ -121,7 +121,7 @@ typedef struct trader
 /* Signals SIGNALS_PER_TRADER times in all, in ones and in batches. */
 static void give_signals(void *argument)
 {
-    const trader *const self = argument;
+    const trader *const self = (const trader *)argument;
     size_t given = 0;
 
     while (given < SIGNALS_PER_TRADER)
@@ -141,7 +141,7 @@ static void give_signals(void *argument)
  * ways there are to take one. */
 static void take_signals(void *argument)
 {
-    const trader *const self = argument;
+    const trader *const self = (const trader *)argument;
 
     for (size_t taken = 0; taken < SIGNALS_PER_TRADER; taken++)
     {
@@ -172,11 +172,11 @@ static void take_signals(void *argument)
  * signals would be left over at the end. */
 TB_TEST(platform_semaphore, signals_are_neither_lost_nor_taken_twice)
 {
-    tb_semaphore semaphore = {0};
-    trader givers[TRADER_COUNT] = {0};
-    trader takers[TRADER_COUNT] = {0};
-    tb_thread giving[TRADER_COUNT] = {0};
-    tb_thread taking[TRADER_COUNT] = {0};
+    tb_semaphore semaphore = TB_ZERO;
+    trader givers[TRADER_COUNT] = TB_ZERO;
+    trader takers[TRADER_COUNT] = TB_ZERO;
+    tb_thread giving[TRADER_COUNT] = TB_ZERO;
+    tb_thread taking[TRADER_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < TRADER_COUNT; index++)
     {
@@ -211,7 +211,7 @@ typedef struct room
 
 static void visit_the_room(void *argument)
 {
-    room *const shared = argument;
+    room *const shared = (room *)argument;
 
     for (size_t visit = 0; visit < VISITS; visit++)
     {
@@ -230,8 +230,8 @@ static void visit_the_room(void *argument)
  * is how a pool of three things is shared between eight threads. */
 TB_TEST(platform_semaphore, no_more_threads_pass_than_there_are_signals)
 {
-    room shared = {0};
-    tb_thread threads[GUEST_COUNT] = {0};
+    room shared = TB_ZERO;
+    tb_thread threads[GUEST_COUNT] = TB_ZERO;
 
     tb_semaphore_signal(&shared.places, ROOM_SIZE);
     for (size_t index = 0; index < GUEST_COUNT; index++)
@@ -280,12 +280,12 @@ static void wait_for_null(void *context)
 
 static void signal_past_the_limit(void *context)
 {
-    tb_semaphore_signal(context, SIZE_MAX);
+    tb_semaphore_signal((tb_semaphore *)context, SIZE_MAX);
 }
 
 TB_TEST(platform_semaphore, bad_arguments_violate_the_contract)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     if (!tb_assert_library_enabled())
     {

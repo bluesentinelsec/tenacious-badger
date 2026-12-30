@@ -22,7 +22,7 @@ typedef tb_audio_device_result open_function(const tb_audio_system_ops **ops, vo
 
 static void count_calls(void *context, float *samples, size_t frame_count, uint32_t channels)
 {
-    tb_platform_atomic_size *const calls = context;
+    tb_platform_atomic_size *const calls = (tb_platform_atomic_size *)context;
 
     (void)samples;
     (void)frame_count;
@@ -37,8 +37,8 @@ static void exercise(open_function *open_backend, const char *backend)
     tb_audio_device_error error = TB_AUDIO_DEVICE_ERROR_INIT;
     tb_platform_atomic_size calls = {0};
     tb_audio_device *device = NULL;
-    tb_audio_system_info info = {0};
-    tb_audio_device_info devices[8] = {0};
+    tb_audio_system_info info = TB_ZERO;
+    tb_audio_device_info devices[8] = TB_ZERO;
     tb_audio_device_latency latency = {0};
     tb_audio_device_desc desc = {
         .format = {.sample_rate = 48000, .channels = 2}, .render = count_calls, .context = &calls};

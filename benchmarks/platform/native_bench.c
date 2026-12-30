@@ -50,7 +50,7 @@ typedef struct native_state
 
 static void run_engine_mutex(void *context)
 {
-    native_state *const state = context;
+    native_state *const state = (native_state *)context;
 
     state->guarded = 0;
     for (size_t round = 0; round < state->count; round++)
@@ -64,7 +64,7 @@ static void run_engine_mutex(void *context)
 
 static void run_native_mutex(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(state->native->lock_mutex(state->count));
 }
@@ -75,7 +75,7 @@ static void run_native_mutex(void *context)
 
 static void run_engine_clock(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
     uint64_t sum = 0;
 
     for (size_t index = 0; index < state->count; index++)
@@ -87,7 +87,7 @@ static void run_engine_clock(void *context)
 
 static void run_native_clock(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(state->native->read_clock(state->count));
 }
@@ -103,7 +103,7 @@ static void do_nothing(void *argument)
 
 static void run_engine_threads(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     for (size_t index = 0; index < state->count; index++)
     {
@@ -117,7 +117,7 @@ static void run_engine_threads(void *context)
 
 static void run_native_threads(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(state->native->run_threads(state->count));
 }
@@ -128,12 +128,12 @@ static void run_native_threads(void *context)
 
 static tb_path_view path_of(const native_state *state)
 {
-    return (tb_path_view){state->path, tb_str_length(state->path)};
+    return TB_LITERAL(tb_path_view){state->path, tb_str_length(state->path)};
 }
 
 static void run_engine_write(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
     tb_file file = {0};
     uint64_t total = 0;
 
@@ -158,7 +158,7 @@ static void run_engine_write(void *context)
 
 static void run_native_write(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(
         state->native->write_file(state->path, state->block, NATIVE_BLOCK_SIZE, state->count));
@@ -166,7 +166,7 @@ static void run_native_write(void *context)
 
 static void run_engine_read(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
     tb_file file = {0};
     uint64_t total = 0;
 
@@ -190,7 +190,7 @@ static void run_engine_read(void *context)
 
 static void run_native_read(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(state->native->read_file(state->path, state->block, NATIVE_BLOCK_SIZE));
 }
@@ -201,7 +201,7 @@ static void run_native_read(void *context)
 
 static void run_engine_commit(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
     uint64_t sum = 0;
 
     for (size_t index = 0; index < state->count; index++)
@@ -221,7 +221,7 @@ static void run_engine_commit(void *context)
 
 static void run_native_commit(void *context)
 {
-    const native_state *const state = context;
+    const native_state *const state = (const native_state *)context;
 
     tb_bench_keep(state->native->commit_memory(state->count, NATIVE_COMMIT_SIZE));
 }
@@ -261,9 +261,9 @@ static void measure_files(tb_bench *bench, native_state *state)
 {
     const tb_bench_native_table *const native = state->native;
 
-    state->directory = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
-    state->path = tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
-    state->block = tb_malloc(NATIVE_BLOCK_SIZE);
+    state->directory = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    state->path = (char *)tb_calloc(TB_BENCH_PATH_CAPACITY, 1);
+    state->block = (unsigned char *)tb_malloc(NATIVE_BLOCK_SIZE);
     memset(state->block, 0x5A, NATIVE_BLOCK_SIZE);
     state->count = tb_bench_size(bench, NATIVE_BLOCKS);
     if (state->count < NATIVE_BLOCKS)
@@ -279,7 +279,8 @@ static void measure_files(tb_bench *bench, native_state *state)
         measure_pair(bench, state, "read a file of 16 MiB, 64 KiB at a time", "tb_file_read",
                      run_engine_read, native->file_name, run_native_read);
         (void)tb_fs_remove(path_of(state));
-        (void)tb_fs_remove((tb_path_view){state->directory, tb_str_length(state->directory)});
+        (void)tb_fs_remove(
+            TB_LITERAL(tb_path_view){state->directory, tb_str_length(state->directory)});
     }
     else
     {

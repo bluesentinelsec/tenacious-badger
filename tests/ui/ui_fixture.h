@@ -16,7 +16,7 @@
 #define UI_FONT_SIZE 14.0f
 
 /* Where the tests' windows begin, in units. */
-#define UI_WINDOW_RECT ((tb_canvas_rect){40.0f, 40.0f, 360.0f, 300.0f})
+#define UI_WINDOW_RECT (TB_LITERAL(tb_canvas_rect){40.0f, 40.0f, 360.0f, 300.0f})
 
 typedef struct ui_fixture ui_fixture;
 

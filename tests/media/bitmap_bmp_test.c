@@ -103,7 +103,7 @@ static void build(const bmp_spec *spec, bmp_file *file)
 static tb_bitmap *decode_ok(const bmp_file *file)
 {
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_result result =
         tb_bitmap_decode(file->bytes, file->length, NULL, NULL, &bitmap, &error);
     TB_TEST_CONTEXT("%s", error.message);
@@ -131,7 +131,7 @@ static void expect_pixels(const tb_bitmap *bitmap, uint32_t width, uint32_t heig
 static void expect_decoded(const bmp_spec *spec, uint32_t width, uint32_t height,
                            const uint8_t *rgba)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     build(spec, &file);
     tb_bitmap *const bitmap = decode_ok(&file);
     expect_pixels(bitmap, width, height, rgba);
@@ -476,7 +476,7 @@ TB_TEST(media_bitmap_bmp, reads_rle4)
 
 static void write_to_buffer(const tb_bitmap *bitmap, tb_bitmap_bmp_depth depth, tb_stream *sink)
 {
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     tb_stream_open_buffer(NULL, sink);
     TB_TEST_REQUIRE_UINT(tb_bitmap_write_bmp(bitmap, depth, sink, &error), ==, TB_BITMAP_OK);
     TB_TEST_EXPECT_STRING(error.message, ==, "");
@@ -548,8 +548,8 @@ TB_TEST(media_bitmap_bmp, writing_makes_pixels_straight)
     tb_bitmap *const gray = tb_bitmap_create(1, 1, TB_BITMAP_GRAY8, NULL);
     tb_stream sink = {0};
 
-    tb_bitmap_set_pixel(premultiplied, 0, 0, (tb_bitmap_color){255, 0, 0, 255});
-    tb_bitmap_set_pixel(premultiplied, 1, 0, (tb_bitmap_color){255, 128, 0, 128});
+    tb_bitmap_set_pixel(premultiplied, 0, 0, TB_LITERAL(tb_bitmap_color){255, 0, 0, 255});
+    tb_bitmap_set_pixel(premultiplied, 1, 0, TB_LITERAL(tb_bitmap_color){255, 128, 0, 128});
     tb_bitmap_premultiply(premultiplied);
     write_to_buffer(premultiplied, TB_BITMAP_BMP_32, &sink);
     tb_bitmap *const copy = read_back(&sink);
@@ -558,7 +558,7 @@ TB_TEST(media_bitmap_bmp, writing_makes_pixels_straight)
     tb_bitmap_destroy(copy);
     (void)tb_stream_close(&sink);
 
-    tb_bitmap_fill(gray, (tb_bitmap_color){100, 100, 100, 255});
+    tb_bitmap_fill(gray, TB_LITERAL(tb_bitmap_color){100, 100, 100, 255});
     write_to_buffer(gray, TB_BITMAP_BMP_24, &sink);
     tb_bitmap *const gray_copy = read_back(&sink);
     static const uint8_t expected_gray[] = {100, 100, 100, 255};
@@ -599,7 +599,7 @@ TB_TEST(media_bitmap_bmp, writing_fails_cleanly)
 {
     tb_bitmap *const empty = tb_bitmap_create(0, 4, TB_BITMAP_RGBA8, NULL);
     tb_bitmap *const bitmap = tb_bitmap_create(2, 2, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     tb_stream sink = {0};
     tb_stream read_only = {0};
     static const uint8_t nothing[1] = {0};
@@ -630,7 +630,7 @@ typedef struct short_sink
 static tb_stream_result short_sink_write(void *state, const void *bytes, size_t length,
                                          size_t *transferred)
 {
-    short_sink *const sink = state;
+    short_sink *const sink = (short_sink *)state;
     (void)bytes;
     *transferred = 0;
     if (length > sink->room)
@@ -655,7 +655,7 @@ TB_TEST(media_bitmap_bmp, a_sink_that_fills_fails_the_pixels)
     short_sink state = {.room = 138};
     tb_stream sink = {.functions = &functions, .state = &state};
     tb_bitmap *const bitmap = tb_bitmap_create(2, 2, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_bitmap_write_bmp(bitmap, TB_BITMAP_BMP_32, &sink, &error), ==,
                         TB_BITMAP_OUTPUT_FAILED);
@@ -688,7 +688,7 @@ static void expect_refused(const bmp_file *file, const tb_bitmap_decode_options 
                            tb_bitmap_result result, size_t offset, const char *reason)
 {
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file->bytes, file->length, options, NULL, &bitmap, &error),
                         ==, result);
     TB_TEST_EXPECT_POINTER(bitmap, ==, NULL);
@@ -737,7 +737,7 @@ TB_TEST(media_bitmap_bmp, damaged_headers_are_refused)
     };
     for (size_t row = 0; row < TB_TEST_COUNT_OF(rows); row++)
     {
-        bmp_file file = {0};
+        bmp_file file = TB_ZERO;
         valid_palettized(&file);
         if (rows[row].width == 2)
         {
@@ -767,7 +767,7 @@ TB_TEST(media_bitmap_bmp, damaged_headers_are_refused)
 /* Compressed rows go from the bottom; compression and depth go together. */
 TB_TEST(media_bitmap_bmp, compressions_that_cannot_be)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     valid_palettized(&file);
     put_u32(file.bytes + 30, 1);
     put_u32(file.bytes + 22, (uint32_t)-2);
@@ -780,7 +780,7 @@ TB_TEST(media_bitmap_bmp, compressions_that_cannot_be)
 
 TB_TEST(media_bitmap_bmp, a_file_too_short_for_its_headers)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     valid_palettized(&file);
     file.length = 17;
     expect_refused(&file, NULL, TB_BITMAP_MALFORMED, 17, "the file header ends early");
@@ -790,7 +790,7 @@ TB_TEST(media_bitmap_bmp, a_file_too_short_for_its_headers)
 
 TB_TEST(media_bitmap_bmp, a_pixel_past_its_palette)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     valid_palettized(&file);
     file.bytes[62 + 4] = 2;
     expect_refused(&file, NULL, TB_BITMAP_MALFORMED, 66, "a pixel's index past the palette");
@@ -809,7 +809,7 @@ TB_TEST(media_bitmap_bmp, damaged_masks_are_refused)
                      .trailing_masks = 3,
                      .pixels = pixels,
                      .pixel_bytes = sizeof(pixels)};
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
 
     build(&spec, &file);
     expect_refused(&file, NULL, TB_BITMAP_MALFORMED, 54, "a mask outside the pixel's bits");
@@ -863,7 +863,7 @@ TB_TEST(media_bitmap_bmp, damaged_runs_are_refused)
                                .palette_bytes = sizeof(palette),
                                .pixels = rows[row].pixels,
                                .pixel_bytes = rows[row].length};
-        bmp_file file = {0};
+        bmp_file file = TB_ZERO;
         build(&spec, &file);
         TB_TEST_CONTEXT("row %zu", row);
         expect_refused(&file, NULL, TB_BITMAP_MALFORMED, 62 + rows[row].offset, rows[row].reason);
@@ -875,7 +875,7 @@ TB_TEST(media_bitmap_bmp, unknown_formats_and_bad_options)
 {
     static const uint8_t gif[] = {'G', 'I', 'F', '8', '9', 'a', 1, 0};
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_decode_options options = {.name = "logo.gif"};
     const tb_bitmap_decode_options too_wide = {.max_side = TB_BITMAP_MAX_DIMENSION + 1u};
 
@@ -893,9 +893,9 @@ TB_TEST(media_bitmap_bmp, unknown_formats_and_bad_options)
 /* The message names the file and the byte, as a log wants it. */
 TB_TEST(media_bitmap_bmp, errors_say_where_and_why)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_decode_options options = {.name = "hero.bmp"};
 
     valid_palettized(&file);
@@ -936,11 +936,11 @@ TB_TEST(media_bitmap_bmp, results_have_names)
 /* An allocator that refuses the pixels is NO_MEMORY, and nothing leaks. */
 TB_TEST(media_bitmap_bmp, no_memory_for_the_pixels)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     valid_palettized(&file);
     tb_test_allocator_fail_after(&tracker, 0);
@@ -1029,7 +1029,7 @@ TB_TEST(media_bitmap_bmp, random_damage_never_faults)
     tb_rng_seed(&rng, 0xB17A9u);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(specs); index++)
     {
-        bmp_file original = {0};
+        bmp_file original = TB_ZERO;
         build(&specs[index], &original);
         tb_bitmap *bitmap = NULL;
         TB_TEST_CONTEXT("file %zu", index);
@@ -1066,10 +1066,10 @@ TB_TEST(media_bitmap_bmp, random_damage_never_faults)
 
 TB_TEST(media_bitmap_bmp, reads_from_a_stream)
 {
-    bmp_file file = {0};
+    bmp_file file = TB_ZERO;
     tb_stream stream = {0};
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_decode_options small = {.max_bytes = 20, .name = "small.bmp"};
     const tb_bitmap_decode_options too_wide = {.max_side = TB_BITMAP_MAX_DIMENSION + 1u};
 
@@ -1127,7 +1127,7 @@ TB_TEST(media_bitmap_bmp, a_stream_that_fails_to_read)
                                                   .release = short_sink_release};
     tb_stream stream = {.functions = &functions};
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_bitmap_read(&stream, NULL, NULL, &bitmap, &error), ==,
                         TB_BITMAP_INPUT_FAILED);
@@ -1138,7 +1138,7 @@ TB_TEST(media_bitmap_bmp, a_stream_that_fails_to_read)
 static tb_vfs_result images_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    const bmp_file *const files = state;
+    const bmp_file *const files = (const bmp_file *)state;
     if (tb_str_equal(name, "sprites/good.bmp") && length == 16)
     {
         tb_stream_open_memory(files[0].bytes, files[0].length, allocator, stream);
@@ -1185,16 +1185,16 @@ TB_TEST(media_bitmap_bmp, loads_through_a_vfs)
 {
     static const tb_vfs_source_functions functions = {images_open, images_query, images_list,
                                                       images_release};
-    bmp_file files[2] = {0};
+    bmp_file files[2] = TB_ZERO;
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     valid_palettized(&files[0]);
     valid_palettized(&files[1]);
     put_u16(files[1].bytes + 26, 4);
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&functions, files}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&functions, files}, 0),
+                         ==, TB_VFS_OK);
     TB_TEST_REQUIRE_UINT(tb_bitmap_load(vfs, "sprites/good.bmp", NULL, NULL, &bitmap, &error), ==,
                          TB_BITMAP_OK);
     TB_TEST_EXPECT_STRING(error.message, ==, "");

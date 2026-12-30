@@ -24,7 +24,7 @@ static void text_emit(text_scan *scan, size_t begin, size_t end, text_token_kind
     {
         return;
     }
-    scan->tokens[scan->count] = (text_token){.begin = begin, .end = cut, .kind = kind};
+    scan->tokens[scan->count] = TB_LITERAL(text_token){.begin = begin, .end = cut, .kind = kind};
     scan->count++;
 }
 
@@ -379,7 +379,7 @@ size_t text_highlight_range(text_language language, const char *text, size_t len
     }
     if (!cache->valid || cache->offset > line)
     {
-        *cache = (text_highlight_cache){.valid = true};
+        *cache = TB_LITERAL(text_highlight_cache){.valid = true};
     }
     /* From the line kept to the line asked about, for the state alone. */
     (void)text_highlight_scan(language, text, length, cache->offset, line, line, &cache->state,

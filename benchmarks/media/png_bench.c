@@ -41,19 +41,19 @@ static void run_decode(void *context, const uint8_t *bytes, size_t length)
 
 static void run_decode_png(void *context)
 {
-    const png_bench_state *const state = context;
+    const png_bench_state *const state = (const png_bench_state *)context;
     run_decode(context, state->png, state->png_length);
 }
 
 static void run_decode_bmp(void *context)
 {
-    const png_bench_state *const state = context;
+    const png_bench_state *const state = (const png_bench_state *)context;
     run_decode(context, state->bmp, state->bmp_length);
 }
 
 static void run_inflate(void *context)
 {
-    const png_bench_state *const state = context;
+    const png_bench_state *const state = (const png_bench_state *)context;
     size_t written = 0;
     (void)tb_inflate(TB_DEFLATE_ZLIB, state->idat, state->idat_length, state->rows,
                      state->rows_length, &written);
@@ -62,7 +62,7 @@ static void run_inflate(void *context)
 
 static void run_encode(void *context)
 {
-    const png_bench_state *const state = context;
+    const png_bench_state *const state = (const png_bench_state *)context;
     tb_stream sink = {0};
     size_t length = 0;
     tb_stream_open_buffer(NULL, &sink);
@@ -82,7 +82,7 @@ static void png_bench_join_idat(png_bench_state *state)
 {
     size_t at = 8;
 
-    state->idat = tb_malloc(state->png_length);
+    state->idat = (uint8_t *)tb_malloc(state->png_length);
     while (at + 12u <= state->png_length)
     {
         const size_t length = png_bench_u32(state->png + at);
@@ -120,7 +120,7 @@ void tb_bench_png(tb_bench *bench)
     png_bench_state state = {0};
     tb_stream png = {0};
     tb_stream bmp = {0};
-    tb_bench_case cases[4] = {0};
+    tb_bench_case cases[4] = TB_ZERO;
 
     if (!tb_bench_wants(bench, "png"))
     {
@@ -137,7 +137,7 @@ void tb_bench_png(tb_bench *bench)
     state.bmp = tb_stream_buffer_bytes(&bmp, &state.bmp_length);
     png_bench_join_idat(&state);
     state.rows_length = side * (side * 4u + 1u);
-    state.rows = tb_malloc(state.rows_length);
+    state.rows = (uint8_t *)tb_malloc(state.rows_length);
 
     const double pixels = (double)(side * side);
     const char *const names[4] = {"2048 square RGBA8: decode PNG",
@@ -146,11 +146,11 @@ void tb_bench_png(tb_bench *bench)
     tb_bench_function *const runs[4] = {run_decode_png, run_inflate, run_decode_bmp, run_encode};
     for (size_t index = 0; index < 4u; index++)
     {
-        cases[index] = (tb_bench_case){.name = names[index],
-                                       .variant = "badger",
-                                       .run = runs[index],
-                                       .context = &state,
-                                       .operations = pixels};
+        cases[index] = TB_LITERAL(tb_bench_case){.name = names[index],
+                                                 .variant = "badger",
+                                                 .operations = pixels,
+                                                 .run = runs[index],
+                                                 .context = &state};
     }
     tb_bench_measure(bench, "png", cases, 4);
     tb_free(state.rows);

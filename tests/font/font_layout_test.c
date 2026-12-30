@@ -304,7 +304,7 @@ TB_TEST(font_layout, empty_text_and_empty_sizes)
     tb_font_caret caret = {0};
     tb_font_text_size measured = {0};
 
-    tb_font_layout_text(font, (tb_text){0}, 16.0f, NULL, arena, &layout);
+    tb_font_layout_text(font, TB_LITERAL(tb_text){0}, 16.0f, NULL, arena, &layout);
     TB_TEST_EXPECT_UINT(layout.glyph_count, ==, 0);
     TB_TEST_EXPECT_UINT(layout.line_count, ==, 1);
     TB_TEST_EXPECT_FLOAT(layout.width, ==, 0.0f);
@@ -456,7 +456,7 @@ TB_TEST(font_layout, pixel_fonts_lay_out_on_whole_pixels_at_whole_multiples)
     tb_arena *const arena = tb_arena_create(0);
     tb_font_layout layout = {0};
     const tb_font_layout_options options = {
-        .pixel_size = 16.0f, .align = TB_FONT_ALIGN_CENTER, .wrap_width = 101.0f};
+        .wrap_width = 101.0f, .align = TB_FONT_ALIGN_CENTER, .pixel_size = 16.0f};
 
     tb_font_layout_text(font, TB_TEXT("VGA text"), 20.0f, &options, arena, &layout);
     TB_TEST_EXPECT_FLOAT(layout.pixels_per_em, ==, 16.0f);

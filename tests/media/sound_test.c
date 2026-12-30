@@ -14,7 +14,7 @@ static const tb_sound_spec stereo16 = {
 
 static tb_sound_spec spec_of(tb_sound_format format, uint32_t channels)
 {
-    return (tb_sound_spec){.format = format, .sample_rate = 44100, .channels = channels};
+    return TB_LITERAL(tb_sound_spec){.format = format, .sample_rate = 44100, .channels = channels};
 }
 
 /* Silence is 128 for U8 and zero bytes for every other format. */
@@ -27,7 +27,7 @@ TB_TEST(media_sound, a_new_sound_is_silent_in_every_format)
         size_t length = 0;
         TB_TEST_CONTEXT("format %d", format);
         TB_TEST_REQUIRE_UINT(tb_sound_create(&spec, 10, NULL, &sound), ==, TB_SOUND_OK);
-        const unsigned char *const bytes = tb_sound_samples(sound, &length);
+        const unsigned char *const bytes = (const unsigned char *)tb_sound_samples(sound, &length);
         TB_TEST_EXPECT_UINT(length, ==, 30 * tb_sound_format_size(spec.format));
         TB_TEST_EXPECT_UINT(tb_sound_frame_count(sound), ==, 10);
         TB_TEST_EXPECT_UINT(tb_sound_frame_size(sound), ==, 3 * tb_sound_format_size(spec.format));
@@ -102,7 +102,7 @@ TB_TEST(media_sound, a_copy_is_independent_of_its_source)
     TB_TEST_REQUIRE_UINT(tb_sound_create_copy(&stereo16, samples, sizeof(samples), NULL, &sound),
                          ==, TB_SOUND_OK);
     samples[0] = 99;
-    const int16_t *const kept = tb_sound_samples(sound, &length);
+    const int16_t *const kept = (const int16_t *)tb_sound_samples(sound, &length);
     TB_TEST_EXPECT_UINT(length, ==, sizeof(samples));
     TB_TEST_EXPECT_INT(kept[0], ==, 1);
     TB_TEST_EXPECT_INT(kept[3], ==, -400);
@@ -133,7 +133,7 @@ TB_TEST(media_sound, a_borrowed_sound_never_writes_the_callers_samples)
     TB_TEST_REQUIRE_UINT(
         tb_sound_create_borrowed(&stereo16, samples, sizeof(samples), NULL, &sound), ==,
         TB_SOUND_OK);
-    int16_t *const edited = tb_sound_edit_samples(sound, &length);
+    int16_t *const edited = (int16_t *)tb_sound_edit_samples(sound, &length);
     TB_TEST_EXPECT_POINTER(edited, !=, samples);
     TB_TEST_EXPECT_UINT(length, ==, sizeof(samples));
     edited[1] = 7;
@@ -160,7 +160,7 @@ TB_TEST(media_sound, duplicates_and_ranges_copy_frames_and_the_loops_within)
     TB_TEST_EXPECT_UINT(tb_sound_loop_count(whole), ==, 2);
 
     tb_sound *const range = tb_sound_copy_range(sound, 2, 4, NULL);
-    const int16_t *const part = tb_sound_samples(range, &length);
+    const int16_t *const part = (const int16_t *)tb_sound_samples(range, &length);
     TB_TEST_EXPECT_UINT(length, ==, 8);
     TB_TEST_EXPECT_INT(part[0], ==, 2);
     TB_TEST_EXPECT_INT(part[3], ==, 5);
@@ -233,7 +233,7 @@ TB_TEST(media_sound, s24_is_packed_little_endian)
     TB_TEST_EXPECT_FLOAT(tb_sound_get_sample(sound, 0, 0), ==, -8388607.0f / 8388608.0f);
     TB_TEST_EXPECT_FLOAT(tb_sound_get_sample(sound, 0, 1), ==, 8388607.0f / 8388608.0f);
     tb_sound_set_sample(sound, 0, 1, -1.0f / 8388608.0f);
-    const unsigned char *const stored = tb_sound_samples(sound, &length);
+    const unsigned char *const stored = (const unsigned char *)tb_sound_samples(sound, &length);
     TB_TEST_EXPECT_UINT(stored[3], ==, 0xFF);
     TB_TEST_EXPECT_UINT(stored[4], ==, 0xFF);
     TB_TEST_EXPECT_UINT(stored[5], ==, 0xFF);
@@ -293,7 +293,7 @@ TB_TEST(media_sound, queries_describe_the_sound)
 {
     const tb_sound_spec spec = {
         .format = TB_SOUND_FORMAT_F32, .sample_rate = 22050, .channels = 6, .channel_mask = 0x3F};
-    tb_sound_spec got = {0};
+    tb_sound_spec got = TB_ZERO;
     tb_sound *sound = NULL;
     TB_TEST_REQUIRE_UINT(tb_sound_create(&spec, 44100, NULL, &sound), ==, TB_SOUND_OK);
     tb_sound_get_spec(sound, &got);
@@ -342,7 +342,7 @@ TB_TEST(media_sound, loops_are_checked_kept_and_cleared)
     for (size_t index = 0; index < TB_SOUND_MAX_LOOPS; index++)
     {
         const tb_sound_loop good = {
-            .start = index, .end = 100, .kind = TB_SOUND_LOOP_BACKWARD, .play_count = 3};
+            .start = index, .end = 100, .play_count = 3, .kind = TB_SOUND_LOOP_BACKWARD};
         TB_TEST_REQUIRE_UINT(tb_sound_add_loop(sound, &good), ==, TB_SOUND_OK);
     }
     const tb_sound_loop more = {.start = 0, .end = 1};
@@ -359,7 +359,7 @@ TB_TEST(media_sound, loops_are_checked_kept_and_cleared)
 /* Every block a sound allocates comes from its allocator and goes back to it. */
 TB_TEST(media_sound, sounds_live_in_their_allocator)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const int16_t samples[4] = {1, 2, 3, 4};
     tb_sound *sound = NULL;

@@ -38,4 +38,4 @@ static const tb_host_kit_scene clear_kit = {.create = clear_create,
                                             .destroy = clear_destroy,
                                             .clear = {0.20f, 0.35f, 0.55f, 1}};
 
-const tb_host_scene demo_scene_clear = {.kit = &clear_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_clear = {.kit = &clear_kit};

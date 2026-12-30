@@ -17,4 +17,4 @@ static const tb_host_kit_scene sky_cube_kit = {.create = sky_cube_create,
                                                .destroy = sky_destroy,
                                                .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_sky_cube = {.kit = &sky_cube_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_sky_cube = {.kit = &sky_cube_kit};

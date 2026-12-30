@@ -106,7 +106,7 @@ static bool is_aligned(const void *memory, size_t alignment)
 
 TB_TEST(core_ring, a_new_ring_is_empty_and_has_no_storage)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_ring *const ring = TB_RING_CREATE(&allocator, double);
 
@@ -197,7 +197,7 @@ TB_TEST(core_ring, each_end_is_also_a_stack)
 
 TB_TEST(core_ring, a_queue_that_stays_short_goes_round_its_storage_without_growing)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_ring *const ring = TB_RING_CREATE(&allocator, int);
     size_t requests = {0};
@@ -240,7 +240,7 @@ TB_TEST(core_ring, growing_keeps_the_order_wherever_the_front_is)
     {
         for (size_t end = 0; end < 2; end++)
         {
-            ring_model model = {0};
+            ring_model model = TB_ZERO;
             tb_ring *const ring = create_ring(NULL, CAPACITY, head, CAPACITY, &model);
 
             TB_TEST_CONTEXT("front at storage position %zu, pushing at end %zu", head, end);
@@ -291,7 +291,7 @@ TB_TEST(core_ring, get_and_put_reach_every_element_across_the_wrap)
 
     for (size_t head = 0; head < CAPACITY; head++)
     {
-        ring_model model = {0};
+        ring_model model = TB_ZERO;
         tb_ring *const ring = create_ring(NULL, CAPACITY, head, LENGTH, &model);
 
         TB_TEST_CONTEXT("front at storage position %zu", head);
@@ -326,10 +326,10 @@ TB_TEST(core_ring, insert_places_an_element_at_any_index_wherever_the_front_is)
         {
             for (size_t index = 0; index <= length; index++)
             {
-                ring_model model = {0};
+                ring_model model = TB_ZERO;
                 tb_ring *const ring = create_ring(NULL, CAPACITY, head, length, &model);
                 static const int inserted = -7;
-                int *const slot = tb_ring_insert(ring, index, &inserted);
+                int *const slot = (int *)tb_ring_insert(ring, index, &inserted);
 
                 model_insert(&model, index, inserted);
                 if (count_differences(ring, &model) != 0 || slot != tb_ring_at(ring, index))
@@ -357,7 +357,7 @@ TB_TEST(core_ring, remove_takes_out_any_element_wherever_the_front_is)
         {
             for (size_t index = 0; index < length; index++)
             {
-                ring_model model = {0};
+                ring_model model = TB_ZERO;
                 tb_ring *const ring = create_ring(NULL, CAPACITY, head, length, &model);
                 int removed = -1;
 
@@ -398,8 +398,8 @@ TB_TEST(core_ring, rotate_moves_elements_from_one_end_to_the_other)
         {
             for (size_t count = 0; count <= 2 * length + 1; count++)
             {
-                ring_model model = {0};
-                ring_model original = {0};
+                ring_model model = TB_ZERO;
+                ring_model original = TB_ZERO;
                 tb_ring *const ring = create_ring(NULL, CAPACITY, head, length, &model);
 
                 original = model;
@@ -425,7 +425,7 @@ TB_TEST(core_ring, rotate_moves_elements_from_one_end_to_the_other)
 
 TB_TEST(core_ring, rotating_by_a_huge_count_wraps_around)
 {
-    ring_model model = {0};
+    ring_model model = TB_ZERO;
     tb_ring *const ring = create_ring(NULL, 16, 5, 7, &model);
 
     tb_ring_rotate_left(ring, SIZE_MAX);
@@ -447,7 +447,7 @@ TB_TEST(core_ring, capacity_doubles_so_that_adding_is_cheap)
         /* The first capacity of eight, then fifteen doublings. */
         GROWTH_LIMIT = 16
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_ring *const ring = TB_RING_CREATE(&allocator, int);
     size_t capacity = {0};
@@ -484,9 +484,9 @@ TB_TEST(core_ring, capacity_doubles_so_that_adding_is_cheap)
 
 TB_TEST(core_ring, reserve_clear_and_shrink_control_the_storage)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
-    ring_model model = {0};
+    ring_model model = TB_ZERO;
     tb_ring *const ring = create_ring(&allocator, 16, 11, 9, &model);
     size_t requests = {0};
 
@@ -523,12 +523,12 @@ TB_TEST(core_ring, reserve_clear_and_shrink_control_the_storage)
 
 typedef struct wide_vector
 {
-    _Alignas(64) float lanes[16];
+    TB_ALIGN_AS(64) float lanes[16];
 } wide_vector;
 
 TB_TEST(core_ring, the_storage_is_requested_at_the_alignment_of_the_elements)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_ring *const vectors = TB_RING_CREATE(&allocator, wide_vector);
     size_t aligned_block_count = {0};
@@ -537,7 +537,7 @@ TB_TEST(core_ring, the_storage_is_requested_at_the_alignment_of_the_elements)
     /* A lucky address proves nothing, so the request itself is checked. */
     for (size_t index = 0; index < tracker.live_block_count; index++)
     {
-        if (tracker.blocks[index].alignment == _Alignof(wide_vector))
+        if (tracker.blocks[index].alignment == TB_ALIGN_OF(wide_vector))
         {
             aligned_block_count++;
             TB_TEST_EXPECT_UINT(tracker.blocks[index].size, ==,
@@ -560,7 +560,7 @@ TB_TEST(core_ring, inserting_and_removing_move_only_the_shorter_side)
 
     for (size_t head = 0; head < CAPACITY; head++)
     {
-        ring_model model = {0};
+        ring_model model = TB_ZERO;
         tb_ring *const ring = create_ring(NULL, CAPACITY, head, LENGTH, &model);
         static const int inserted = -3;
         const int *back = TB_RING_AT(ring, int, LENGTH - 1);
@@ -628,29 +628,29 @@ static void push_front_one(void *context)
 
 static void insert_one(void *context)
 {
-    (void)tb_ring_insert(context, 1, NULL);
+    (void)tb_ring_insert((tb_ring *)context, 1, NULL);
 }
 
 static void reserve_a_thousand(void *context)
 {
-    tb_ring_reserve(context, 1000);
+    tb_ring_reserve((tb_ring *)context, 1000);
 }
 
 static void reserve_more_than_memory_can_hold(void *context)
 {
-    tb_ring_reserve(context, SIZE_MAX / sizeof(int) + 1);
+    tb_ring_reserve((tb_ring *)context, SIZE_MAX / sizeof(int) + 1);
 }
 
 static void create_a_ring(void *context)
 {
-    (void)TB_RING_CREATE(context, int);
+    (void)TB_RING_CREATE((const tb_allocator *)context, int);
 }
 
 TB_TEST(core_ring, an_exhausted_allocator_ends_growth_and_leaves_the_ring_intact)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
-    ring_model model = {0};
+    ring_model model = TB_ZERO;
     tb_ring *const ring = create_ring(&allocator, 8, 5, 8, &model);
     size_t requests = {0};
 
@@ -696,7 +696,7 @@ typedef struct limited_allocator
 static void *limited_function(void *context, void *memory, size_t old_size, size_t new_size,
                               size_t alignment)
 {
-    limited_allocator *const limited = context;
+    limited_allocator *const limited = (limited_allocator *)context;
     const tb_allocator heap = tb_allocator_heap();
 
     if (new_size > limited->size_limit)
@@ -711,7 +711,7 @@ TB_TEST(core_ring, growth_settles_for_what_it_needs_when_double_cannot_be_had)
 {
     limited_allocator limited = {.size_limit = 100 * sizeof(int)};
     const tb_allocator allocator = {.function = limited_function, .context = &limited};
-    ring_model model = {0};
+    ring_model model = TB_ZERO;
     tb_ring *const ring = create_ring(&allocator, 64, 40, 64, &model);
 
     TB_RING_PUSH_FRONT(ring, int, -1);
@@ -730,7 +730,7 @@ static void run_model(const tb_allocator *allocator)
     {
         OPERATION_COUNT = 30000
     };
-    static ring_model model = {0};
+    static ring_model model = TB_ZERO;
     tb_ring *const ring = TB_RING_CREATE(allocator, int);
     size_t removal_count = {0};
     size_t rotation_count = {0};
@@ -828,7 +828,7 @@ static void run_model(const tb_allocator *allocator)
 
 TB_TEST(core_ring, random_operations_agree_with_a_plain_array)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     run_model(&allocator);
@@ -970,42 +970,42 @@ typedef struct element_request
 
 static void at_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)tb_ring_at(request->ring, request->index);
 }
 
 static void typed_at_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)TB_RING_AT(request->ring, int, request->index);
 }
 
 static void get_index(void *context)
 {
-    element_request *const request = context;
+    element_request *const request = (element_request *)context;
 
     tb_ring_get(request->ring, request->index, &request->element);
 }
 
 static void put_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     tb_ring_put(request->ring, request->index, &request->element);
 }
 
 static void remove_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     tb_ring_remove(request->ring, request->index, NULL);
 }
 
 static void insert_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)tb_ring_insert(request->ring, request->index, &request->element);
 }
@@ -1021,7 +1021,7 @@ TB_TEST(core_ring, an_index_outside_the_ring_violates_the_contract)
     }
     for (size_t row = 0; row < TB_TEST_COUNT_OF(lengths); row++)
     {
-        ring_model model = {0};
+        ring_model model = TB_ZERO;
         element_request request = {.ring = create_ring(NULL, 8, 6, lengths[row], &model),
                                    .index = lengths[row]};
 
@@ -1043,22 +1043,22 @@ TB_TEST(core_ring, an_index_outside_the_ring_violates_the_contract)
 
 static void pop_back_from(void *context)
 {
-    tb_ring_pop_back(context, NULL);
+    tb_ring_pop_back((tb_ring *)context, NULL);
 }
 
 static void pop_front_from(void *context)
 {
-    tb_ring_pop_front(context, NULL);
+    tb_ring_pop_front((tb_ring *)context, NULL);
 }
 
 static void get_into_null(void *context)
 {
-    tb_ring_get(context, 0, NULL);
+    tb_ring_get((const tb_ring *)context, 0, NULL);
 }
 
 static void put_from_null(void *context)
 {
-    tb_ring_put(context, 0, NULL);
+    tb_ring_put((tb_ring *)context, 0, NULL);
 }
 
 static void at_as_another_type(void *context)
@@ -1096,7 +1096,7 @@ static void create_with_a_size_that_does_not_fit_its_alignment(void *context)
 
 TB_TEST(core_ring, misuse_of_elements_violates_the_contract)
 {
-    ring_model model = {0};
+    ring_model model = TB_ZERO;
     tb_ring *ring = NULL;
     tb_ring *empty = NULL;
 

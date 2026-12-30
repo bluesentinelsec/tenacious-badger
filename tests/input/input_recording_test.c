@@ -34,7 +34,8 @@ static tb_input *make_input(size_t players)
     static const tb_input_key jump[] = {TB_INPUT_KEY_SPACE, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH};
     static const tb_input_key left[] = {TB_INPUT_KEY_LEFT};
     static const tb_input_key right[] = {TB_INPUT_KEY_RIGHT, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X};
-    tb_input *const input = tb_input_create(&(tb_input_options){.player_count = players});
+    tb_input *const input =
+        tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = players));
 
     tb_input_map_action(input, "jump", jump, 2);
     tb_input_map_axis(input, "move", left, 1, right, 2);
@@ -88,7 +89,7 @@ static void play(tb_input *input, size_t tick)
     if (tick >= 100 && tick < 140)
     {
         tb_input_feed_key(input, TB_INPUT_DEVICE_GAMEPAD(0), TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
-                          (tb_input_value){(float)(tick - 100) / 40.0f, 0.0f, 0.0f});
+                          TB_LITERAL(tb_input_value){(float)(tick - 100) / 40.0f, 0.0f, 0.0f});
     }
     if (tick == 140)
     {
@@ -122,7 +123,7 @@ static uint8_t *save(const tb_input_recording *recording, size_t *length)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_input_recording_save(recording, &stream), ==, TB_INPUT_RECORDING_OK);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&stream, length);
-    uint8_t *const copy = tb_malloc(*length);
+    uint8_t *const copy = (uint8_t *)tb_malloc(*length);
     memcpy(copy, bytes, *length);
     (void)tb_stream_close(&stream);
     return copy;
@@ -198,7 +199,7 @@ TB_TEST(input_recording, the_file_is_the_same_on_every_machine)
 
     tb_input_record(input, recording);
     tb_input_feed_key(input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_SPACE,
-                      (tb_input_value){1.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){1.0f, 0.0f, 0.0f});
     tb_input_tick(input, 0.25);
     tb_input_tick(input, 0.25);
     tb_input_record(input, NULL);
@@ -241,7 +242,7 @@ TB_TEST(input_recording, a_damaged_file_is_refused_with_its_reason)
     tb_input_recording *loaded = (tb_input_recording *)saw;
     size_t length = 0;
     uint8_t *const bytes = save(recording, &length);
-    uint8_t *const changed = tb_malloc(length);
+    uint8_t *const changed = (uint8_t *)tb_malloc(length);
 
     /* Cut short: in the header, after it, in the ticks, and by one byte. */
     const size_t cuts[] = {0, 3, 43, 44, 45, length / 2, length - 5, length - 1};

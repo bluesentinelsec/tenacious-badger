@@ -58,20 +58,20 @@ typedef struct fixture
 static fixture open_window(void)
 {
     fixture made = {0};
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
 
     if (tb_window_system_open(NULL, &made.system, &error) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(made.system,
-                         &(tb_window_options){.title = "messages", .width = 320, .height = 180},
-                         &made.window, &error),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(made.system,
+                                          TB_TEMPORARY(tb_window_options, .title = "messages",
+                                                       .width = 320, .height = 180),
+                                          &made.window, &error),
+                         ==, TB_WINDOW_OK);
     tb_window_native_of(made.window, &native);
-    made.handle = native.window;
+    made.handle = (HWND)native.window;
     return made;
 }
 
@@ -85,7 +85,7 @@ static void close_window(fixture *made)
  * one is kept. */
 static bool received(tb_window_system *system, tb_window_event_type type, tb_window_event *kept)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     bool found = false;
 
     while (tb_window_system_poll(system, &event))
@@ -105,7 +105,7 @@ static bool received(tb_window_system *system, tb_window_event_type type, tb_win
 TB_TEST(platform_win32_window, keys_are_named_by_their_scancodes)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     static const struct
     {
         UINT message;
@@ -167,7 +167,7 @@ TB_TEST(platform_win32_window, closing_is_a_request_that_leaves_the_window_open)
 TB_TEST(platform_win32_window, alt_with_a_key_is_a_key_and_no_menu)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     (void)SendMessageW(made.handle, WM_SYSKEYDOWN, VK_RETURN, key_parameter(0x1C, false, true));
     TB_TEST_REQUIRE(received(made.system, TB_WINDOW_EVENT_KEY_DOWN, &event));
@@ -208,24 +208,24 @@ TB_TEST(platform_win32_window, the_least_size_limits_dragging)
     TB_TEST_EXPECT_INT(limits.ptMinTrackSize.y, ==, frame.bottom - frame.top);
 
     TB_TEST_REQUIRE_UINT(
-        tb_window_configure(
-            made.window,
-            &(tb_window_options){.width = 640, .height = 360, .min_width = 400, .min_height = 300},
-            NULL),
+        tb_window_configure(made.window,
+                            TB_TEMPORARY(tb_window_options, .width = 640, .height = 360,
+                                         .min_width = 400, .min_height = 300),
+                            NULL),
         ==, TB_WINDOW_OK);
     frame = least_frame(made.handle, 400, 300);
-    limits = (MINMAXINFO){0};
+    limits = TB_LITERAL(MINMAXINFO){0};
     (void)SendMessageW(made.handle, WM_GETMINMAXINFO, 0, (LPARAM)&limits);
     TB_TEST_EXPECT_INT(limits.ptMinTrackSize.x, ==, frame.right - frame.left);
     TB_TEST_EXPECT_INT(limits.ptMinTrackSize.y, ==, frame.bottom - frame.top);
 
-    TB_TEST_REQUIRE_UINT(tb_window_configure(made.window,
-                                             &(tb_window_options){.mode = TB_WINDOW_MODE_BORDERLESS,
-                                                                  .min_width = 400,
-                                                                  .min_height = 300},
-                                             NULL),
-                         ==, TB_WINDOW_OK);
-    limits = (MINMAXINFO){0};
+    TB_TEST_REQUIRE_UINT(
+        tb_window_configure(made.window,
+                            TB_TEMPORARY(tb_window_options, .mode = TB_WINDOW_MODE_BORDERLESS,
+                                         .min_width = 400, .min_height = 300),
+                            NULL),
+        ==, TB_WINDOW_OK);
+    limits = TB_LITERAL(MINMAXINFO){0};
     (void)SendMessageW(made.handle, WM_GETMINMAXINFO, 0, (LPARAM)&limits);
     TB_TEST_EXPECT_INT(limits.ptMinTrackSize.x, !=, frame.right - frame.left);
     close_window(&made);
@@ -242,22 +242,21 @@ TB_TEST(platform_win32_window, dragging_keeps_the_aspect)
     const LONG border_width = border.right - border.left;
     const LONG border_height = border.bottom - border.top;
 
-    proposed = (RECT){100, 100, 100 + 1000 + border_width, 100 + 300 + border_height};
+    proposed = TB_LITERAL(RECT){100, 100, 100 + 1000 + border_width, 100 + 300 + border_height};
     TB_TEST_EXPECT_INT(SendMessageW(made.handle, WM_SIZING, WMSZ_RIGHT, (LPARAM)&proposed), ==,
                        FALSE);
     TB_TEST_EXPECT_INT(proposed.bottom, ==, 100 + 300 + border_height);
 
-    TB_TEST_REQUIRE_UINT(tb_window_configure(made.window,
-                                             &(tb_window_options){.width = 640,
-                                                                  .height = 360,
-                                                                  .aspect_width = 16,
-                                                                  .aspect_height = 9},
-                                             NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_configure(made.window,
+                            TB_TEMPORARY(tb_window_options, .width = 640, .height = 360,
+                                         .aspect_width = 16, .aspect_height = 9),
+                            NULL),
+        ==, TB_WINDOW_OK);
     TB_TEST_EXPECT_INT(SendMessageW(made.handle, WM_SIZING, WMSZ_RIGHT, (LPARAM)&proposed), ==,
                        TRUE);
-    client = (RECT){proposed.left, proposed.top, proposed.right - border_width,
-                    proposed.bottom - border_height};
+    client = TB_LITERAL(RECT){proposed.left, proposed.top, proposed.right - border_width,
+                              proposed.bottom - border_height};
     TB_TEST_EXPECT_INT(proposed.left, ==, 100);
     TB_TEST_EXPECT_INT(proposed.top, ==, 100);
     TB_TEST_EXPECT_INT(client.right - client.left, ==, 1000);
@@ -265,7 +264,7 @@ TB_TEST(platform_win32_window, dragging_keeps_the_aspect)
 
     /* Dragging the top-left corner keeps the bottom-right one: 1050 wide
      * and 583 high follows the width. */
-    proposed = (RECT){50, 80, 100 + 1000 + border_width, 100 + 563 + border_height};
+    proposed = TB_LITERAL(RECT){50, 80, 100 + 1000 + border_width, 100 + 563 + border_height};
     TB_TEST_EXPECT_INT(SendMessageW(made.handle, WM_SIZING, WMSZ_TOPLEFT, (LPARAM)&proposed), ==,
                        TRUE);
     TB_TEST_EXPECT_INT(proposed.right, ==, 100 + 1000 + border_width);
@@ -280,14 +279,14 @@ TB_TEST(platform_win32_window, dragging_keeps_the_aspect)
 TB_TEST(platform_win32_window, a_windowed_window_takes_the_frame_a_new_scale_suggests)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     RECT frame = {0};
     RECT suggested = {0};
     const UINT dpi = GetDpiForWindow(made.handle);
 
     (void)received(made.system, TB_WINDOW_EVENT_RESIZED, NULL);
     (void)GetWindowRect(made.handle, &frame);
-    suggested = (RECT){frame.left, frame.top, frame.right + 40, frame.bottom + 20};
+    suggested = TB_LITERAL(RECT){frame.left, frame.top, frame.right + 40, frame.bottom + 20};
     TB_TEST_EXPECT_INT(
         SendMessageW(made.handle, WM_DPICHANGED, MAKEWPARAM(dpi, dpi), (LPARAM)&suggested), ==, 0);
     TB_TEST_REQUIRE(received(made.system, TB_WINDOW_EVENT_RESIZED, &event));
@@ -301,11 +300,11 @@ TB_TEST(platform_win32_window, a_windowed_window_takes_the_frame_a_new_scale_sug
 TB_TEST(platform_win32_window, fullscreen_gives_the_display_back_while_away)
 {
     fixture made = open_window();
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
-        tb_window_configure(made.window, &(tb_window_options){.mode = TB_WINDOW_MODE_FULLSCREEN},
-                            NULL),
+        tb_window_configure(
+            made.window, TB_TEMPORARY(tb_window_options, .mode = TB_WINDOW_MODE_FULLSCREEN), NULL),
         ==, TB_WINDOW_OK);
     tb_window_state_of(made.window, &state);
     if (state.mode != TB_WINDOW_MODE_FULLSCREEN)
@@ -320,8 +319,8 @@ TB_TEST(platform_win32_window, fullscreen_gives_the_display_back_while_away)
     TB_TEST_EXPECT_UINT(state.mode, ==, TB_WINDOW_MODE_FULLSCREEN);
     /* A borderless window is not affected. */
     TB_TEST_REQUIRE_UINT(
-        tb_window_configure(made.window, &(tb_window_options){.mode = TB_WINDOW_MODE_BORDERLESS},
-                            NULL),
+        tb_window_configure(
+            made.window, TB_TEMPORARY(tb_window_options, .mode = TB_WINDOW_MODE_BORDERLESS), NULL),
         ==, TB_WINDOW_OK);
     (void)SendMessageW(made.handle, WM_ACTIVATEAPP, FALSE, 0);
     TB_TEST_EXPECT(!IsIconic(made.handle));
@@ -334,7 +333,7 @@ TB_TEST(platform_win32_window, fullscreen_gives_the_display_back_while_away)
 static bool received_at(tb_window_system *system, tb_window_event_type type, double pixel_x,
                         tb_window_event *kept)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     bool found = false;
 
     while (tb_window_system_poll(system, &event))
@@ -359,8 +358,8 @@ static LPARAM position(int x, int y)
 TB_TEST(platform_win32_window, mouse_buttons_are_events_with_a_position)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
-    tb_window_state state = {0};
+    tb_window_event event = TB_ZERO;
+    tb_window_state state = TB_ZERO;
     static const struct
     {
         UINT message;
@@ -419,7 +418,7 @@ TB_TEST(platform_win32_window, mouse_buttons_are_events_with_a_position)
 TB_TEST(platform_win32_window, the_mouse_moves_enters_and_leaves)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     size_t entered = 0;
     size_t left = 0;
     bool moved = false;
@@ -451,7 +450,7 @@ TB_TEST(platform_win32_window, the_mouse_moves_enters_and_leaves)
 TB_TEST(platform_win32_window, the_wheel_turns_in_notches)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     POINT point = {7, 9};
 
     (void)ClientToScreen(made.handle, &point);
@@ -476,7 +475,7 @@ TB_TEST(platform_win32_window, the_wheel_turns_in_notches)
 /* Drain the queue, joining the text of its text events. */
 static void received_text(tb_window_system *system, char *text, size_t capacity)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     size_t length = 0;
 
     text[0] = '\0';
@@ -547,8 +546,8 @@ TB_TEST(platform_win32_window, the_cursor_takes_its_shape_over_the_client_area)
 TB_TEST(platform_win32_window, relative_mouse_mode_hides_positions)
 {
     fixture made = open_window();
-    tb_window_state state = {0};
-    tb_window_event event = {0};
+    tb_window_state state = TB_ZERO;
+    tb_window_event event = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
 
     TB_TEST_REQUIRE_UINT(tb_window_set_relative_mouse(made.window, true, &error), ==, TB_WINDOW_OK);
@@ -584,19 +583,19 @@ TB_TEST(platform_win32_window, titles_are_utf8)
     fixture made = open_window();
     wchar_t title[32] = {0};
 
-    TB_TEST_REQUIRE_UINT(
-        tb_window_configure(
-            made.window, &(tb_window_options){.title = "caf\xC3\xA9", .width = 320, .height = 180},
-            NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_configure(made.window,
+                                             TB_TEMPORARY(tb_window_options, .title = "caf\xC3\xA9",
+                                                          .width = 320, .height = 180),
+                                             NULL),
+                         ==, TB_WINDOW_OK);
     (void)GetWindowTextW(made.handle, title, 32);
     TB_TEST_EXPECT(title[0] == L'c' && title[3] == 0x00E9 && title[4] == 0);
     /* Text that is not UTF-8 leaves no title. */
-    TB_TEST_REQUIRE_UINT(
-        tb_window_configure(made.window,
-                            &(tb_window_options){.title = "\xC3\x28", .width = 320, .height = 180},
-                            NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_configure(made.window,
+                                             TB_TEMPORARY(tb_window_options, .title = "\xC3\x28",
+                                                          .width = 320, .height = 180),
+                                             NULL),
+                         ==, TB_WINDOW_OK);
     (void)GetWindowTextW(made.handle, title, 32);
     TB_TEST_EXPECT(title[0] == 0);
     close_window(&made);
@@ -610,7 +609,7 @@ TB_TEST(platform_win32_window, an_image_is_seen_in_the_window)
     const tb_window_pixels image = {pixels, 2, 2, 12};
     fixture made = open_window();
     const HDC context = GetDC(made.handle);
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     /* The window is painted black before it shows an image. */
     while (tb_window_system_poll(made.system, &event))
@@ -634,7 +633,7 @@ TB_TEST(platform_win32_window, an_image_is_seen_in_the_window)
 
 static void count_refresh(void *context)
 {
-    size_t *const refreshes = context;
+    size_t *const refreshes = (size_t *)context;
     (*refreshes)++;
 }
 
@@ -643,7 +642,7 @@ static bool refreshed_by_the_timer(fixture *made, const size_t *refreshes)
 {
     const size_t before = *refreshes;
     const uint64_t give_up = tb_platform_clock_nanoseconds() + TIMER_NANOSECONDS;
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     while (*refreshes == before && tb_platform_clock_nanoseconds() < give_up)
     {
@@ -704,8 +703,8 @@ typedef struct frames_seen
 
 static void seen_frame(void *context, const tb_game_time *time)
 {
-    frames_seen *const seen = context;
-    tb_window_state state = {0};
+    frames_seen *const seen = (frames_seen *)context;
+    tb_window_state state = TB_ZERO;
 
     (void)time;
     tb_window_state_of(seen->window, &state);
@@ -716,7 +715,7 @@ static void seen_frame(void *context, const tb_game_time *time)
 
 static bool seen_event(void *context, const tb_window_event *event)
 {
-    frames_seen *const seen = context;
+    frames_seen *const seen = (frames_seen *)context;
 
     if (event->type == TB_WINDOW_EVENT_RESIZED)
     {
@@ -732,18 +731,18 @@ TB_TEST(platform_win32_window, the_game_loop_runs_frames_during_a_drag)
 {
     fixture made = open_window();
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings *const engine = tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings *const engine =
+        (tb_engine_settings *)tb_calloc(1, sizeof(tb_engine_settings));
     frames_seen seen = {.window = made.window};
     tb_game_loop *loop = NULL;
     RECT frame = {0};
     RECT client = {0};
 
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, engine);
-    loop = tb_game_loop_create(&(tb_game_loop_options){
-        .system = made.system,
-        .window = made.window,
-        .settings = engine,
-        .callbacks = {.frame = seen_frame, .event = seen_event, .context = &seen}});
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           engine);
+    loop = tb_game_loop_create(TB_TEMPORARY(
+        tb_game_loop_options, .system = made.system, .window = made.window, .settings = engine,
+        .callbacks = {.frame = seen_frame, .event = seen_event, .context = &seen}));
     TB_TEST_REQUIRE(tb_game_loop_step(loop));
     TB_TEST_REQUIRE_UINT(seen.frames, ==, 1);
 

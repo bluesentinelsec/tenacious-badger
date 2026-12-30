@@ -37,7 +37,7 @@ typedef struct menus
 
 static void count_call(const tb_gui_event *event, void *user)
 {
-    int *const calls = user;
+    int *const calls = (int *)user;
 
     TB_TEST_EXPECT_UINT(event->kind, ==, TB_GUI_EVENT_COMMAND);
     (*calls)++;
@@ -55,28 +55,31 @@ static void open_menus(menus *made)
     gui_fixture_open(&made->fixture, 1.0f);
     const tb_widget root = tb_gui_root(made->fixture.gui);
     made->bar = tb_menubar(root);
-    TB_TEST_REQUIRE(tb_grid(made->bar, &(tb_grid_options){.sticky = TB_STICKY_EW}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1}));
+    TB_TEST_REQUIRE(tb_grid(made->bar, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1)));
     made->file = tb_menu(made->bar);
     made->recent = tb_menu(made->file);
     made->edit = tb_menu(made->bar);
-    add(made, made->file, OPEN, (tb_menu_item_desc){.label = "&Open", .accelerator = "Ctrl+O"});
-    add(made, made->file, SAVE, (tb_menu_item_desc){.label = "&Save", .accelerator = "Ctrl+S"});
-    add(made, made->file, SEPARATOR, (tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
+    add(made, made->file, OPEN,
+        TB_LITERAL(tb_menu_item_desc){.label = "&Open", .accelerator = "Ctrl+O"});
+    add(made, made->file, SAVE,
+        TB_LITERAL(tb_menu_item_desc){.label = "&Save", .accelerator = "Ctrl+S"});
+    add(made, made->file, SEPARATOR, TB_LITERAL(tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
     add(made, made->file, RECENT,
-        (tb_menu_item_desc){
+        TB_LITERAL(tb_menu_item_desc){
             .kind = TB_MENU_ITEM_CASCADE, .label = "Re&cent", .submenu = made->recent});
-    add(made, made->file, GRID, (tb_menu_item_desc){.kind = TB_MENU_ITEM_CHECK, .label = "&Grid"});
+    add(made, made->file, GRID,
+        TB_LITERAL(tb_menu_item_desc){.kind = TB_MENU_ITEM_CHECK, .label = "&Grid"});
     add(made, made->file, WIRE,
-        (tb_menu_item_desc){
-            .kind = TB_MENU_ITEM_RADIO, .label = "&Wire && lit", .group = 1, .checked = true});
+        TB_LITERAL(tb_menu_item_desc){
+            .kind = TB_MENU_ITEM_RADIO, .label = "&Wire && lit", .checked = true, .group = 1});
     add(made, made->file, LIT,
-        (tb_menu_item_desc){.kind = TB_MENU_ITEM_RADIO, .label = "&Lit", .group = 1});
-    add(made, made->file, QUIT, (tb_menu_item_desc){.label = "&Quit", .disabled = true});
-    add(made, made->recent, LEVEL_ONE, (tb_menu_item_desc){.label = "Level &1"});
-    add(made, made->recent, LEVEL_TWO, (tb_menu_item_desc){.label = "Level &2"});
-    add(made, made->edit, UNDO, (tb_menu_item_desc){.label = "&Undo"});
-    add(made, made->edit, REDO, (tb_menu_item_desc){.label = "&Redo"});
+        TB_LITERAL(tb_menu_item_desc){.kind = TB_MENU_ITEM_RADIO, .label = "&Lit", .group = 1});
+    add(made, made->file, QUIT, TB_LITERAL(tb_menu_item_desc){.label = "&Quit", .disabled = true});
+    add(made, made->recent, LEVEL_ONE, TB_LITERAL(tb_menu_item_desc){.label = "Level &1"});
+    add(made, made->recent, LEVEL_TWO, TB_LITERAL(tb_menu_item_desc){.label = "Level &2"});
+    add(made, made->edit, UNDO, TB_LITERAL(tb_menu_item_desc){.label = "&Undo"});
+    add(made, made->edit, REDO, TB_LITERAL(tb_menu_item_desc){.label = "&Redo"});
     TB_TEST_REQUIRE_UINT(tb_menubar_add(made->bar, "&File", made->file), ==, 0);
     TB_TEST_REQUIRE_UINT(tb_menubar_add(made->bar, "&Edit", made->edit), ==, 1);
     gui_update(&made->fixture);
@@ -91,8 +94,8 @@ static tb_vec2 title(const menus *made, int index)
     const float width = tb_gui_measure_text(made->fixture.gui, &file).x + 16.0f;
     const tb_canvas_rect bar = tb_widget_rect(made->bar);
 
-    return (tb_vec2){bar.x + width * ((float)index + 0.5f) + (index > 0 ? 4.0f : 0.0f),
-                     bar.y + bar.height * 0.5f};
+    return TB_LITERAL(tb_vec2){bar.x + width * ((float)index + 0.5f) + (index > 0 ? 4.0f : 0.0f),
+                               bar.y + bar.height * 0.5f};
 }
 
 /* The middle of an item of a menu shown, its separator at SEPARATOR. */
@@ -105,7 +108,7 @@ static tb_vec2 item(const menus *made, tb_widget menu, int index)
     {
         top += tb_widget_equal(menu, made->file) && at == SEPARATOR ? made->separator : made->row;
     }
-    return (tb_vec2){rect.x + rect.width * 0.5f, top + made->row * 0.5f};
+    return TB_LITERAL(tb_vec2){rect.x + rect.width * 0.5f, top + made->row * 0.5f};
 }
 
 static void press_title(menus *made, int index)
@@ -118,7 +121,7 @@ static void press_title(menus *made, int index)
 
 TB_TEST(gui_menu, a_title_opens_its_menu_below_it_and_a_click_chooses_an_item)
 {
-    menus made = {0};
+    menus made = TB_ZERO;
     open_menus(&made);
 
     TB_TEST_EXPECT_UINT(tb_menu_item_count(made.file), ==, 8);
@@ -156,7 +159,7 @@ TB_TEST(gui_menu, a_title_opens_its_menu_below_it_and_a_click_chooses_an_item)
 
 TB_TEST(gui_menu, a_cascade_opens_beside_its_item_and_its_items_are_chosen)
 {
-    menus made = {0};
+    menus made = TB_ZERO;
     open_menus(&made);
 
     press_title(&made, 0);
@@ -194,7 +197,7 @@ TB_TEST(gui_menu, a_cascade_opens_beside_its_item_and_its_items_are_chosen)
 
 TB_TEST(gui_menu, the_keyboard_moves_opens_and_chooses)
 {
-    menus made = {0};
+    menus made = TB_ZERO;
     open_menus(&made);
 
     press_title(&made, 0);
@@ -243,7 +246,7 @@ TB_TEST(gui_menu, the_keyboard_moves_opens_and_chooses)
 
 TB_TEST(gui_menu, check_and_radio_items_turn_as_they_are_chosen)
 {
-    menus made = {0};
+    menus made = TB_ZERO;
     open_menus(&made);
 
     TB_TEST_EXPECT(tb_menu_item_checked(made.file, WIRE));
@@ -275,7 +278,7 @@ TB_TEST(gui_menu, check_and_radio_items_turn_as_they_are_chosen)
     TB_TEST_EXPECT(!tb_menu_invoke(made.file, SEPARATOR));
     TB_TEST_EXPECT(!tb_menu_invoke(made.file, 40));
     TB_TEST_EXPECT(!tb_menu_item_checked(made.file, 40));
-    TB_TEST_EXPECT_UINT(tb_menu_add(made.bar, &(tb_menu_item_desc){0}), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_menu_add(made.bar, TB_TEMPORARY_ZERO(tb_menu_item_desc)), ==, SIZE_MAX);
     TB_TEST_EXPECT_UINT(tb_menubar_add(made.file, "x", made.edit), ==, SIZE_MAX);
     TB_TEST_EXPECT_UINT(tb_menu_item_count(made.bar), ==, 0);
     TB_TEST_EXPECT_UINT(tb_menu_active(made.bar), ==, SIZE_MAX);
@@ -284,7 +287,7 @@ TB_TEST(gui_menu, check_and_radio_items_turn_as_they_are_chosen)
 
 TB_TEST(gui_menu, with_a_menu_open_the_mouse_and_the_arrows_go_from_title_to_title)
 {
-    menus made = {0};
+    menus made = TB_ZERO;
     open_menus(&made);
 
     press_title(&made, 0);
@@ -315,7 +318,7 @@ TB_TEST(gui_menu, with_a_menu_open_the_mouse_and_the_arrows_go_from_title_to_tit
 
 static void open_context(const tb_gui_event *event, void *user)
 {
-    const tb_widget *const menu = user;
+    const tb_widget *const menu = (const tb_widget *)user;
 
     if (event->button == TB_MOUSE_BUTTON_RIGHT)
     {
@@ -332,10 +335,10 @@ TB_TEST(gui_menu, a_context_menu_opens_at_the_mouse_and_closes_when_pressed_away
     int deletes = 0;
 
     TB_TEST_REQUIRE(tb_grid(area, NULL));
-    TB_TEST_REQUIRE_UINT(tb_menu_add(context, &(tb_menu_item_desc){.label = "&Delete",
-                                                                   .command = count_call,
-                                                                   .user = &deletes}),
-                         ==, 0);
+    TB_TEST_REQUIRE_UINT(
+        tb_menu_add(context, TB_TEMPORARY(tb_menu_item_desc, .label = "&Delete",
+                                          .command = count_call, .user = &deletes)),
+        ==, 0);
     TB_TEST_REQUIRE(tb_bind(area, TB_GUI_EVENT_PRESS, open_context, &context));
     gui_move(&fixture, 100.0f, 120.0f);
     gui_press(&fixture, TB_MOUSE_BUTTON_RIGHT);
@@ -344,15 +347,15 @@ TB_TEST(gui_menu, a_context_menu_opens_at_the_mouse_and_closes_when_pressed_away
     TB_TEST_EXPECT_FLOAT(tb_widget_rect(context).x, ==, 100.0f);
     TB_TEST_EXPECT_FLOAT(tb_widget_rect(context).y, ==, 120.0f);
     /* A press away closes it, and is used by it. */
-    gui_click(&fixture, (tb_vec2){300.0f, 300.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){300.0f, 300.0f});
     TB_TEST_EXPECT(!tb_widget_is_popup(context));
     gui_move(&fixture, 50.0f, 50.0f);
     gui_press(&fixture, TB_MOUSE_BUTTON_RIGHT);
     gui_release(&fixture, TB_MOUSE_BUTTON_RIGHT);
-    gui_click(&fixture, (tb_vec2){60.0f, 60.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){60.0f, 60.0f});
     TB_TEST_EXPECT_INT(deletes, ==, 1);
     TB_TEST_EXPECT(!tb_widget_is_popup(context));
-    TB_TEST_EXPECT(!tb_menu_popup(area, (tb_vec2){0}));
+    TB_TEST_EXPECT(!tb_menu_popup(area, TB_LITERAL(tb_vec2){0}));
     TB_TEST_EXPECT_POINTER(tb_gui_find_class(fixture.gui, "menu"), ==, tb_menu_class());
     TB_TEST_EXPECT_POINTER(tb_gui_find_class(fixture.gui, "menubar"), ==, tb_menubar_class());
     gui_fixture_close(&fixture);

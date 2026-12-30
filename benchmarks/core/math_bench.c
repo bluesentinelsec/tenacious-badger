@@ -33,7 +33,7 @@ static void keep_float(float value)
 
 static void run_mat4_mul(void *context)
 {
-    math_state *const state = context;
+    math_state *const state = (math_state *)context;
     tb_mat4 product = tb_mat4_identity();
 
     for (size_t index = 0; index < state->operations; index++)
@@ -46,7 +46,7 @@ static void run_mat4_mul(void *context)
 
 static void run_mat4_inverse(void *context)
 {
-    math_state *const state = context;
+    math_state *const state = (math_state *)context;
     tb_mat4 inverse = tb_mat4_identity();
     float sum = 0.0f;
 
@@ -65,7 +65,7 @@ static void run_mat4_inverse(void *context)
 
 static void run_transform_points(void *context)
 {
-    math_state *const state = context;
+    math_state *const state = (math_state *)context;
 
     for (size_t round = 0; round < state->rounds; round++)
     {
@@ -76,7 +76,7 @@ static void run_transform_points(void *context)
 
 static void run_transform_point_each(void *context)
 {
-    math_state *const state = context;
+    math_state *const state = (math_state *)context;
 
     for (size_t round = 0; round < state->rounds; round++)
     {
@@ -90,9 +90,9 @@ static void run_transform_point_each(void *context)
 
 static void run_slerp(void *context)
 {
-    math_state *const state = context;
-    const tb_quat from = tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, 0.2f);
-    const tb_quat to = tb_quat_from_axis_angle((tb_vec3){1.0f, 1.0f, 0.0f}, 2.0f);
+    math_state *const state = (math_state *)context;
+    const tb_quat from = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, 0.2f);
+    const tb_quat to = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 1.0f, 0.0f}, 2.0f);
     float sum = 0.0f;
 
     for (size_t index = 0; index < state->operations; index++)
@@ -105,7 +105,7 @@ static void run_slerp(void *context)
 
 static void run_frustum_cull(void *context)
 {
-    math_state *const state = context;
+    math_state *const state = (math_state *)context;
     size_t visible = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -113,8 +113,9 @@ static void run_frustum_cull(void *context)
         for (size_t index = 0; index < MATH_POINTS; index++)
         {
             const tb_vec3 center = state->points[index];
-            const tb_aabb box = {.minimum = tb_vec3_sub(center, (tb_vec3){1.0f, 1.0f, 1.0f}),
-                                 .maximum = tb_vec3_add(center, (tb_vec3){1.0f, 1.0f, 1.0f})};
+            const tb_aabb box = {
+                .minimum = tb_vec3_sub(center, TB_LITERAL(tb_vec3){1.0f, 1.0f, 1.0f}),
+                .maximum = tb_vec3_add(center, TB_LITERAL(tb_vec3){1.0f, 1.0f, 1.0f})};
 
             if (tb_frustum_test_aabb(&state->frustum, box) != TB_CONTAINMENT_OUTSIDE)
             {
@@ -134,11 +135,13 @@ void tb_bench_math(tb_bench *bench)
 
     state.operations = operations;
     state.rounds = operations / MATH_POINTS + 1;
-    state.transform = tb_mat4_from_trs((tb_vec3){1.0f, 2.0f, 3.0f},
-                                       tb_quat_from_axis_angle((tb_vec3){1.0f, 2.0f, 3.0f}, 0.5f),
-                                       (tb_vec3){1.0f, 2.0f, 0.5f});
-    (void)tb_mat4_look_at((tb_vec3){0.0f, 0.0f, 0.0f}, (tb_vec3){0.0f, 0.0f, -1.0f},
-                          (tb_vec3){0.0f, 1.0f, 0.0f}, &view);
+    state.transform =
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f},
+                         tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f}, 0.5f),
+                         TB_LITERAL(tb_vec3){1.0f, 2.0f, 0.5f});
+    (void)tb_mat4_look_at(TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f},
+                          TB_LITERAL(tb_vec3){0.0f, 0.0f, -1.0f},
+                          TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, &view);
     state.frustum = tb_frustum_from_matrix(
         tb_mat4_mul(tb_mat4_perspective(1.2f, 16.0f / 9.0f, 0.1f, 500.0f), view));
     for (size_t index = 0; index < MATH_POINTS; index++)
@@ -146,7 +149,7 @@ void tb_bench_math(tb_bench *bench)
         const float x = (float)(tb_bench_random(&random) % 2001u) / 10.0f - 100.0f;
         const float y = (float)(tb_bench_random(&random) % 2001u) / 10.0f - 100.0f;
         const float z = (float)(tb_bench_random(&random) % 2001u) / 10.0f - 100.0f;
-        state.points[index] = (tb_vec3){x, y, z};
+        state.points[index] = TB_LITERAL(tb_vec3){x, y, z};
     }
 
     tb_bench_case cases[6] = {

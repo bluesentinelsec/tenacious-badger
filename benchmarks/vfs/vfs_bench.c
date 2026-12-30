@@ -38,7 +38,7 @@ static void write_package(tb_stream *sink, size_t first, size_t count)
 
 static void run_open(void *context)
 {
-    const vfs_bench_state *const state = context;
+    const vfs_bench_state *const state = (const vfs_bench_state *)context;
     char name[64] = {0};
     uint64_t total = 0;
     for (size_t index = 0; index < state->files; index++)
@@ -61,7 +61,7 @@ static void run_open(void *context)
 void tb_bench_vfs(tb_bench *bench)
 {
     vfs_bench_state state = {0};
-    tb_stream buffers[1 + VFS_MODS] = {0};
+    tb_stream buffers[1 + VFS_MODS] = TB_ZERO;
     tb_bench_case open = {
         .name = "open a file across ten mounts", .variant = "tb_vfs_open", .run = run_open};
     if (!tb_bench_wants(bench, "vfs"))

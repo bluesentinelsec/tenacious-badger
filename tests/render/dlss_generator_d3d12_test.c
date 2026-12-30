@@ -97,7 +97,7 @@ static void draw_frames(const screen *opened, int count, bool hold)
 
     for (int frame = 0; frame < count; frame++)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
 
         while (tb_window_system_poll(opened->system, &event))
         {
@@ -112,11 +112,12 @@ static void draw_frames(const screen *opened, int count, bool hold)
          * for one between. */
         tb_platform_sleep(FRAME_NANOSECONDS);
         tb_renderer_wait_for_input(renderer);
-        if (!tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0.2f, 0, 1}))
+        if (!tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0.2f, 0, 1}))
         {
             continue;
         }
-        tb_canvas_fill_rect(renderer, (tb_canvas_rect){20, 20, 100, 40}, (tb_vec4){1, 1, 1, 1});
+        tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){20, 20, 100, 40},
+                            TB_LITERAL(tb_vec4){1, 1, 1, 1});
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
 }
@@ -124,7 +125,7 @@ static void draw_frames(const screen *opened, int count, bool hold)
 /* NVIDIA makes frames for the window in front alone. */
 static void skip_if_behind(screen *opened)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
 
     tb_window_native_of(opened->window, &native);
     if (GetForegroundWindow() != (HWND)native.window)
@@ -138,7 +139,7 @@ static void skip_if_behind(screen *opened)
  * skipped case. */
 static void open_screen(screen *opened, bool with_reflex)
 {
-    tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL, .log = tb_log_get(LOGGER)};
+    tb_renderer_options options = {.log = tb_log_get(LOGGER), .profile = TB_RENDERER_PROFILE_FULL};
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
@@ -146,23 +147,22 @@ static void open_screen(screen *opened, bool with_reflex)
     watched = *tb_frame_generator_dlss();
     watched.most = watched_most;
     most_of_too_small = UINT32_MAX;
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "generated", .width = WIDTH, .height = HEIGHT},
-            &opened->window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
+                                          TB_TEMPORARY(tb_window_options, .title = "generated",
+                                                       .width = WIDTH, .height = HEIGHT),
+                                          &opened->window, NULL),
+                         ==, TB_WINDOW_OK);
     opened->handler = tb_log_handler_create(hear, NULL, NULL);
     TB_TEST_REQUIRE_INT(tb_log_add_handler(tb_log_get(LOGGER), opened->handler), ==, TB_LOG_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
-                                             .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                             .validation = true};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
+                                                       .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE,
+                                                       .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         close_screen(opened);
@@ -254,7 +254,7 @@ TB_TEST(dlss_generator_d3d12, it_is_turned_off_and_on)
  * vertical sync and without. */
 TB_TEST(dlss_generator_d3d12, it_outlives_a_window_that_changes)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     screen opened = {0};
 
     open_screen(&opened, true);

@@ -13,6 +13,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
+#define CINTERFACE
 #include <windows.h>
 
 #include <d3d12.h>
@@ -40,7 +41,7 @@ static copier copies;
 static bool copier_available(tb_rhi_device *device, tb_upscaler_error *error)
 {
     (void)error;
-    return tb_rhi_native_device_of(device, &(tb_rhi_native_device){0});
+    return tb_rhi_native_device_of(device, TB_TEMPORARY_ZERO(tb_rhi_native_device));
 }
 
 static bool copier_create(tb_rhi_device *device, struct tb_log *log, void **state,
@@ -50,17 +51,16 @@ static bool copier_create(tb_rhi_device *device, struct tb_log *log, void **stat
     (void)error;
     copies.device = device;
     *state = &copies;
-    return tb_rhi_buffer_create(
-               device,
-               &(tb_rhi_buffer_desc){.size = (uint64_t)copies.pitch * copies.height,
-                                     .memory = TB_RHI_MEMORY_READBACK,
-                                     .name = "motion"},
-               &copies.motion, NULL) == TB_RHI_OK;
+    return tb_rhi_buffer_create(device,
+                                TB_TEMPORARY(tb_rhi_buffer_desc,
+                                             .size = (uint64_t)copies.pitch * copies.height,
+                                             .memory = TB_RHI_MEMORY_READBACK, .name = "motion"),
+                                &copies.motion, NULL) == TB_RHI_OK;
 }
 
 static void copier_destroy(void *state)
 {
-    copier *const made = state;
+    copier *const made = (copier *)state;
     tb_rhi_buffer_destroy(made->device, made->motion);
 }
 
@@ -94,15 +94,18 @@ static bool copier_denoises(void *state)
 
 static bool copier_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
 {
-    copier *const made = state;
+    copier *const made = (copier *)state;
     const tb_rhi_texture guides[] = {frame->diffuse_albedo, frame->specular_albedo,
                                      frame->normal_roughness};
     const tb_rhi_texture read_back = frame->noisy ? guides[made->guide] : frame->motion;
     const uint32_t read = tb_rhi_native_state(made->device, TB_RHI_STATE_SHADER_READ);
     const uint32_t storage = tb_rhi_native_state(made->device, TB_RHI_STATE_STORAGE);
-    ID3D12Resource *const color = tb_rhi_native_texture(made->device, frame->color);
-    ID3D12Resource *const output = tb_rhi_native_texture(made->device, frame->output);
-    ID3D12GraphicsCommandList *const commands = tb_rhi_cmd_begin_native(frame->list);
+    ID3D12Resource *const color =
+        (ID3D12Resource *)tb_rhi_native_texture(made->device, frame->color);
+    ID3D12Resource *const output =
+        (ID3D12Resource *)tb_rhi_native_texture(made->device, frame->output);
+    ID3D12GraphicsCommandList *const commands =
+        (ID3D12GraphicsCommandList *)tb_rhi_cmd_begin_native(frame->list);
 
     (void)error;
     made->noisy = frame->noisy;
@@ -114,15 +117,15 @@ static bool copier_record(void *state, const tb_upscaler_frame *frame, tb_upscal
     transition(commands, output, D3D12_RESOURCE_STATE_COPY_DEST, storage);
     tb_rhi_cmd_end_native(frame->list);
 
-    tb_rhi_cmd_barrier(frame->list, &(tb_rhi_barrier){.texture = read_back,
-                                                      .before = TB_RHI_STATE_SHADER_READ,
-                                                      .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(frame->list, &(tb_rhi_texture_copy){.buffer = made->motion,
-                                                                          .row_pitch = made->pitch,
-                                                                          .texture = read_back});
-    tb_rhi_cmd_barrier(frame->list, &(tb_rhi_barrier){.texture = read_back,
-                                                      .before = TB_RHI_STATE_COPY_SOURCE,
-                                                      .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(frame->list, TB_TEMPORARY(tb_rhi_barrier, .texture = read_back,
+                                                 .before = TB_RHI_STATE_SHADER_READ,
+                                                 .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(frame->list,
+                                      TB_TEMPORARY(tb_rhi_texture_copy, .buffer = made->motion,
+                                                   .row_pitch = made->pitch, .texture = read_back));
+    tb_rhi_cmd_barrier(frame->list, TB_TEMPORARY(tb_rhi_barrier, .texture = read_back,
+                                                 .before = TB_RHI_STATE_COPY_SOURCE,
+                                                 .after = TB_RHI_STATE_SHADER_READ));
     return true;
 }
 
@@ -169,15 +172,14 @@ static tb_renderer *open_renderer(tb_window_system **system, tb_window **window)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(*system,
-                                          &(tb_window_options){.title = "upscaler",
-                                                               .width = WIDTH,
-                                                               .height = HEIGHT,
-                                                               .fixed_size = true},
-                                          window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(*system,
+                         TB_TEMPORARY(tb_window_options, .title = "upscaler", .width = WIDTH,
+                                      .height = HEIGHT, .fixed_size = true),
+                         window, NULL),
+        ==, TB_WINDOW_OK);
     options.window = *window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = TB_RHI_BACKEND_D3D12, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
@@ -215,11 +217,13 @@ TB_TEST(upscaler_d3d12, the_frame_shows_what_the_upscaler_wrote)
     for (int frame = 0; frame < 3; frame++)
     {
         tb_camera camera = tb_camera_perspective(fov);
-        camera.position = (tb_vec3){0, 0, 3};
-        camera.orientation = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, turn * (float)(frame - 2));
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-        tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(), (tb_vec4){1, 0, 0, 1},
-                                     TB_MESH_FLAT);
+        camera.position = TB_LITERAL(tb_vec3){0, 0, 3};
+        camera.orientation =
+            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, turn * (float)(frame - 2));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+        tb_renderer_draw_mesh_shaded(renderer, cube, tb_mat4_identity(),
+                                     TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
         tb_renderer_capture_next_frame(renderer);
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
@@ -260,8 +264,8 @@ static void read_guide(tb_renderer *renderer, const tb_mesh *cube, const tb_mate
     uint32_t height = 0;
 
     copies.guide = guide;
-    camera.position = (tb_vec3){0, 0, 3};
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    camera.position = TB_LITERAL(tb_vec3){0, 0, 3};
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(renderer, cube, tb_mat4_identity(), material);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait_idle(tb_renderer_device(renderer)), ==, TB_RHI_OK);
@@ -282,7 +286,7 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     tb_window_system *system = NULL;
     tb_window *window = NULL;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_upscaler_status status = {0};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
     uint32_t width = 0;
@@ -306,7 +310,7 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     quality.ray_reflections = true;
     tb_renderer_set_quality(renderer, &quality);
     tb_mesh *const cube = tb_mesh_create_shape(renderer, TB_MESH_CUBE, 1);
-    desc.base_color_factor = (tb_vec4){0.5f, 0.25f, 0.125f, 1.0f};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.5f, 0.25f, 0.125f, 1.0f};
     desc.roughness = 0.75f;
     tb_material *const matte = tb_material_create(renderer, &desc);
     desc.metallic = 1.0f;
@@ -347,7 +351,8 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     copies.guide = 0;
     {
         tb_camera camera = tb_camera_perspective(1.0f);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
     TB_TEST_EXPECT(!copies.noisy);
@@ -356,7 +361,8 @@ TB_TEST(upscaler_d3d12, one_that_denoises_is_told_what_each_surface_is)
     tb_renderer_set_quality(renderer, &quality);
     {
         tb_camera camera = tb_camera_perspective(1.0f);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         tb_renderer_draw_mesh_material(renderer, cube, tb_mat4_identity(), matte);
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }

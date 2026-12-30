@@ -148,13 +148,13 @@ struct tb_bench
 static tb_platform_atomic_size tb_bench_kept = {0};
 
 /* Which of a case's threads the calling thread is. */
-static _Thread_local size_t tb_bench_thread_index = 0;
+static TB_THREAD_LOCAL size_t tb_bench_thread_index = 0;
 
 /* The nanoseconds each run of each case of the group being measured took,
  * in the order they ran; one case's, sorted; and one case's beside the
  * reference's. One group is measured at a time, on the thread that runs
  * the benchmarks. */
-static uint64_t tb_bench_samples[TB_BENCH_GROUP_CAPACITY][TB_BENCH_SAMPLES_MAX] = {0};
+static uint64_t tb_bench_samples[TB_BENCH_GROUP_CAPACITY][TB_BENCH_SAMPLES_MAX] = TB_ZERO;
 static uint64_t tb_bench_sorted[TB_BENCH_SAMPLES_MAX] = {0};
 static double tb_bench_ratios[TB_BENCH_SAMPLES_MAX] = {0};
 
@@ -230,7 +230,7 @@ typedef struct tb_bench_member
 
 static void tb_bench_run_member(void *argument)
 {
-    const tb_bench_member *const member = argument;
+    const tb_bench_member *const member = (const tb_bench_member *)argument;
     tb_bench_team *const team = member->team;
 
     tb_bench_thread_index = member->number;
@@ -258,7 +258,7 @@ static void tb_bench_time_team(const tb_bench_case *measured, tb_bench_run *run)
     const tb_thread_options options = {.name = "tb_bench",
                                        .stack_size = TB_THREAD_STACK_SIZE_DEFAULT};
     tb_bench_team team = {.measured = measured};
-    tb_bench_member members[TB_BENCH_THREADS_MAX] = {0};
+    tb_bench_member members[TB_BENCH_THREADS_MAX] = TB_ZERO;
     tb_bench_reading before = {0};
     tb_bench_reading after = {0};
     uint64_t start = {0};
@@ -786,7 +786,7 @@ static void tb_bench_conclude(const tb_bench *bench, const char *module,
 static void tb_bench_measure_group(tb_bench *bench, const char *module, const tb_bench_case *cases,
                                    size_t count, size_t reference)
 {
-    tb_bench_tally tallies[TB_BENCH_GROUP_CAPACITY] = {0};
+    tb_bench_tally tallies[TB_BENCH_GROUP_CAPACITY] = TB_ZERO;
     size_t rounds = 0;
     uint64_t elapsed = 0;
 
@@ -891,7 +891,8 @@ void tb_bench_report(tb_bench *bench, const char *module, const char *name, cons
 bool tb_bench_temp_directory(char *directory)
 {
     TB_ASSERT(directory != NULL);
-    return tb_fs_temp_directory((tb_path_view){0}, directory, TB_BENCH_PATH_CAPACITY) == TB_FS_OK;
+    return tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, TB_BENCH_PATH_CAPACITY) ==
+           TB_FS_OK;
 }
 
 bool tb_bench_temp_path(const char *directory, const char *name, char *path)
@@ -901,9 +902,10 @@ bool tb_bench_temp_path(const char *directory, const char *name, char *path)
     TB_ASSERT(directory != NULL);
     TB_ASSERT(name != NULL);
     TB_ASSERT(path != NULL);
-    return tb_path_join(tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-                        (tb_path_view){name, tb_str_length(name)}, path, TB_BENCH_PATH_CAPACITY,
-                        &required) == TB_PATH_OK;
+    return tb_path_join(tb_fs_native_style(),
+                        TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                        TB_LITERAL(tb_path_view){name, tb_str_length(name)}, path,
+                        TB_BENCH_PATH_CAPACITY, &required) == TB_PATH_OK;
 }
 
 void tb_bench_keep(uint64_t value)
@@ -1174,7 +1176,7 @@ static bool tb_bench_asks_for_memory(int argument_count, char **arguments)
 
 int tb_bench_main(int argument_count, char **arguments)
 {
-    tb_bench bench = {0};
+    tb_bench bench = TB_ZERO;
     tb_bench_request request = {0};
 
     if (tb_bench_asks_for_memory(argument_count, arguments) && !tb_bench_memory_track())

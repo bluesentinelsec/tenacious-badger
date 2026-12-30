@@ -20,7 +20,7 @@ const char *level_severity_name(level_severity severity)
 void level_console_init(level_console *console)
 {
     TB_ASSERT(console != NULL);
-    *console = (level_console){0};
+    *console = TB_LITERAL(level_console){0};
 }
 
 void level_console_free(level_console *console)
@@ -28,7 +28,7 @@ void level_console_free(level_console *console)
     TB_ASSERT(console != NULL);
     tb_free(console->lines);
     tb_free(console->text);
-    *console = (level_console){0};
+    *console = TB_LITERAL(level_console){0};
 }
 
 void level_console_clear(level_console *console)
@@ -77,24 +77,24 @@ void level_console_log(level_console *console, level_severity severity, double t
     {
         console->line_capacity =
             console->line_capacity == 0 ? LEVEL_CONSOLE_FIRST_LINES : console->line_capacity * 2;
-        console->lines =
-            tb_realloc_array(console->lines, console->line_capacity, sizeof(*console->lines));
+        console->lines = (level_console_line *)tb_realloc_array(
+            console->lines, console->line_capacity, sizeof(*console->lines));
     }
     if (console->text_length + length > console->text_capacity)
     {
         console->text_capacity =
             console->text_capacity == 0 ? LEVEL_CONSOLE_FIRST_TEXT : console->text_capacity * 2;
-        console->text = tb_realloc(console->text, console->text_capacity);
+        console->text = (char *)tb_realloc(console->text, console->text_capacity);
     }
     if (length > 0)
     {
         memcpy(console->text + console->text_length, text, length);
     }
     console->lines[console->line_count] =
-        (level_console_line){.time = time,
-                             .offset = (uint32_t)console->text_length,
-                             .length = (uint32_t)length,
-                             .severity = (uint8_t)severity};
+        TB_LITERAL(level_console_line){.time = time,
+                                       .offset = (uint32_t)console->text_length,
+                                       .length = (uint32_t)length,
+                                       .severity = (uint8_t)severity};
     console->text_length += length;
     console->line_count++;
     console->counts[severity]++;
@@ -262,7 +262,7 @@ bool level_console_run(level_console *console, const level_command *commands, si
                        const char *text, double time, void *user)
 {
     char line[LEVEL_CONSOLE_LINE + 48u] = {0};
-    tb_text words[LEVEL_CONSOLE_WORDS] = {0};
+    tb_text words[LEVEL_CONSOLE_WORDS] = TB_ZERO;
 
     TB_ASSERT(console != NULL && text != NULL);
     TB_ASSERT(commands != NULL || count == 0);

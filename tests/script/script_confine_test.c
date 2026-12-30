@@ -84,7 +84,7 @@ static bool confine_make(const char *name, size_t length, char *text, size_t cap
 static tb_vfs_result confine_open(void *state, const char *name, size_t length,
                                   const tb_allocator *allocator, tb_stream *stream)
 {
-    confine_made *made = state;
+    confine_made *made = (confine_made *)state;
     uint64_t size = 0;
     if (!confine_make(name, length, made->text, sizeof(made->text), &size))
     {
@@ -96,13 +96,13 @@ static tb_vfs_result confine_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result confine_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    confine_made *made = state;
+    confine_made *made = (confine_made *)state;
     uint64_t size = 0;
     if (!confine_make(name, length, made->text, sizeof(made->text), &size))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = size};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = size};
     return TB_VFS_OK;
 }
 
@@ -140,9 +140,10 @@ static confine_fixture confine_start(void)
     confine_fixture fixture = {tb_vfs_create(NULL), NULL};
     script_fixture_mount(fixture.vfs, "project", "Game");
     static const char point[] = "Game/scripts/gen";
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(fixture.vfs, point, sizeof(point) - 1,
-                                      (tb_vfs_source){&confine_functions, TB_NEW(confine_made)}, 1),
-                         ==, TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(fixture.vfs, point, sizeof(point) - 1,
+                     TB_LITERAL(tb_vfs_source){&confine_functions, TB_NEW(confine_made)}, 1),
+        ==, TB_VFS_OK);
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture.vfs;
     config.roots = confine_roots;
@@ -295,7 +296,7 @@ TB_TEST(script_confine, names_that_mean_something_else_are_refused)
     {
         confine_refused(fixture.script, cases[index].name, TB_SCRIPT_INVALID, cases[index].reason);
     }
-    char *long_name = tb_calloc(TB_SCRIPT_MOST_NAME + 2, 1);
+    char *long_name = (char *)tb_calloc(TB_SCRIPT_MOST_NAME + 2, 1);
     for (size_t index = 0; index < TB_SCRIPT_MOST_NAME + 1; index++)
     {
         long_name[index] = 'a';

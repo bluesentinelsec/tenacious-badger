@@ -42,7 +42,7 @@ typedef struct layout_check
 
 static void check_widget(const tb_accessible *accessible, void *user)
 {
-    layout_check *const check = user;
+    layout_check *const check = (layout_check *)user;
     const tb_canvas_rect rect = accessible->rect;
     /* A pixel of slack at the largest scale. */
     const float slack = 0.51f;
@@ -89,7 +89,7 @@ static void check_size(gui_fixture *fixture, const window_size *size, tb_widget 
 TB_TEST(demo_tools_layout, the_data_browser_fills_every_size_of_window)
 {
     gui_fixture fixture = {0};
-    data_browser browser = {0};
+    data_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     data_browser_open(&browser, fixture.gui, 1000);
@@ -106,7 +106,7 @@ TB_TEST(demo_tools_layout, the_data_browser_fills_every_size_of_window)
 TB_TEST(demo_tools_layout, the_graph_editor_fills_every_size_of_window)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     gui_resize(&fixture, sizes[0].width, sizes[0].height, sizes[0].scale);
@@ -132,7 +132,7 @@ TB_TEST(demo_tools_layout, the_graph_editor_fills_every_size_of_window)
 TB_TEST(demo_tools_layout, the_file_browser_fills_every_size_of_window)
 {
     gui_fixture fixture = {0};
-    file_browser browser = {0};
+    file_browser browser = TB_ZERO;
     size_t narrow = 0;
     size_t wide = 0;
 
@@ -164,7 +164,7 @@ TB_TEST(demo_tools_layout, the_file_browser_fills_every_size_of_window)
 TB_TEST(demo_tools_layout, the_settings_window_holds_every_size_of_window)
 {
     gui_fixture fixture = {0};
-    settings_app app = {0};
+    settings_app app = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     settings_app_open(&app, fixture.gui, NULL);

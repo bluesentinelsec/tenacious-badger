@@ -19,7 +19,7 @@
 
 static tb_path_view view_of(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* A file of the test's own, in a directory of its own. */
@@ -27,8 +27,8 @@ static void temp_file(char *directory, char *path, const char *name)
 {
     size_t required = 0;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, PATH_CAPACITY), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, PATH_CAPACITY), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view_of(directory), view_of(name), path,
                                       PATH_CAPACITY, &required),
                          ==, TB_PATH_OK);
@@ -213,7 +213,7 @@ TB_TEST(text_highlight, c_is_read_into_tokens)
                                "/* a block */ static const size_t count = 10; // the rest\n"
                                "char *name = \"a \\\"quoted\\\" word\"; char letter = '\\'';\n"
                                "if (count > 1.5e-3f) { return NULL; }\n";
-    text_token tokens[64] = {0};
+    text_token tokens[64] = TB_ZERO;
     text_scan_state state = {0};
     const size_t length = sizeof(text) - 1;
     const size_t count =
@@ -271,7 +271,7 @@ TB_TEST(text_highlight, a_block_comment_is_followed_across_lines)
     const size_t three = tb_str_find(text, 0, TB_STR_END, "   three");
     const size_t last = tb_str_find(text, 0, TB_STR_END, "int c");
     text_highlight_cache cache = {0};
-    text_token tokens[16] = {0};
+    text_token tokens[16] = TB_ZERO;
 
     /* The line "two": all of it is comment, and its "int" no type. */
     size_t count =
@@ -296,7 +296,7 @@ TB_TEST(text_highlight, a_block_comment_is_followed_across_lines)
     TB_TEST_EXPECT_UINT(cache.offset, ==, 0);
     TB_TEST_EXPECT(!cache.state.in_comment);
     /* The last line, from nothing kept. */
-    cache = (text_highlight_cache){0};
+    cache = TB_LITERAL(text_highlight_cache){0};
     count = text_highlight_range(TEXT_LANGUAGE_C, text, length, last, length, &cache, tokens, 16);
     TB_TEST_REQUIRE_UINT(count, ==, 1);
     TB_TEST_EXPECT(tokens[0].kind == TEXT_TOKEN_TYPE);
@@ -319,7 +319,7 @@ TB_TEST(text_highlight, json_is_read_into_tokens)
                                "}\n";
     const size_t length = sizeof(text) - 1;
     text_highlight_cache cache = {0};
-    text_token tokens[32] = {0};
+    text_token tokens[32] = TB_ZERO;
     const size_t count =
         text_highlight_range(TEXT_LANGUAGE_JSON, text, length, 0, length, &cache, tokens, 32);
 
@@ -335,7 +335,7 @@ TB_TEST(text_highlight, json_is_read_into_tokens)
     TB_TEST_EXPECT_UINT(count, ==, 9);
     /* A key whose colon is past the range asked for is a key all the same. */
     const size_t name_end = tb_str_find(text, 0, TB_STR_END, "\"name\"") + 6;
-    cache = (text_highlight_cache){0};
+    cache = TB_LITERAL(text_highlight_cache){0};
     TB_TEST_REQUIRE_UINT(
         text_highlight_range(TEXT_LANGUAGE_JSON, text, length, 0, name_end, &cache, tokens, 32), ==,
         1);

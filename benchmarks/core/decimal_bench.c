@@ -38,21 +38,21 @@ static uint64_t write_shortest(const double *values, size_t count)
 
 static void run_shortest_any(void *context)
 {
-    const decimal_state *const state = context;
+    const decimal_state *const state = (const decimal_state *)context;
 
     tb_bench_keep(write_shortest(state->any, state->count));
 }
 
 static void run_shortest_typical(void *context)
 {
-    const decimal_state *const state = context;
+    const decimal_state *const state = (const decimal_state *)context;
 
     tb_bench_keep(write_shortest(state->typical, state->count));
 }
 
 static void run_parse(void *context)
 {
-    const decimal_state *const state = context;
+    const decimal_state *const state = (const decimal_state *)context;
     uint64_t sum = 0;
 
     for (size_t index = 0; index < state->count; index++)
@@ -82,14 +82,14 @@ static uint64_t format_all(const double *values, size_t count, const char *forma
 
 static void run_seventeen_digits(void *context)
 {
-    const decimal_state *const state = context;
+    const decimal_state *const state = (const decimal_state *)context;
 
     tb_bench_keep(format_all(state->any, state->count, "%.17g"));
 }
 
 static void run_fixed(void *context)
 {
-    const decimal_state *const state = context;
+    const decimal_state *const state = (const decimal_state *)context;
 
     tb_bench_keep(format_all(state->typical, state->count, "%.3f"));
 }

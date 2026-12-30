@@ -51,7 +51,7 @@ typedef struct worker
 
 static void run_on_every_thread(tb_thread_function *function, worker *workers, const char *root)
 {
-    tb_thread threads[THREAD_COUNT] = {0};
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {
@@ -77,7 +77,7 @@ static void expect_no_wrong_answer(const worker *workers)
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void count_unless(worker *self, bool is_right)
@@ -227,7 +227,7 @@ static bool uses_codecs(size_t number, size_t round)
  * wrong answer. */
 static void use_the_functions_that_keep_no_state(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     char tangled[64] = {0};
     char expected[64] = {0};
     const size_t tangled_length = tb_fmt_buffer(
@@ -275,7 +275,7 @@ static void use_the_functions_that_keep_no_state(void *argument)
 
 TB_TEST(core_thread_safety, functions_that_keep_no_state_agree_on_every_thread)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
 
     run_on_every_thread(use_the_functions_that_keep_no_state, workers, NULL);
     expect_no_wrong_answer(workers);
@@ -291,7 +291,7 @@ TB_TEST(core_thread_safety, functions_that_keep_no_state_agree_on_every_thread)
  * commits it as it grows, and the system is all that two of them share. */
 static void fill_and_reset_arenas_of_its_own(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     tb_arena *const arenas[] = {tb_arena_create_reserved(ARENA_RESERVE),
                                 tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE)};
 
@@ -303,7 +303,7 @@ static void fill_and_reset_arenas_of_its_own(void *argument)
 
             for (size_t index = 0; index < ARENA_BLOCKS; index++)
             {
-                blocks[index] = tb_arena_alloc(arenas[kind], 100 + index, 16);
+                blocks[index] = (unsigned char *)tb_arena_alloc(arenas[kind], 100 + index, 16);
                 memset(blocks[index], (int)(self->number * 31 + index), 100 + index);
             }
             for (size_t index = 0; index < ARENA_BLOCKS; index++)
@@ -320,7 +320,7 @@ static void fill_and_reset_arenas_of_its_own(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_can_fill_arenas_of_its_own)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
 
     run_on_every_thread(fill_and_reset_arenas_of_its_own, workers, NULL);
     expect_no_wrong_answer(workers);
@@ -336,9 +336,9 @@ TB_TEST(core_thread_safety, every_thread_can_fill_arenas_of_its_own)
  * time. Handles are independent, and so are calls that name different paths. */
 static void write_read_and_replace_a_file_of_its_own(void *argument)
 {
-    worker *const self = argument;
-    static _Thread_local char path[PATH_CAPACITY] = {0};
-    static _Thread_local unsigned char content[FILE_SIZE] = {0};
+    worker *const self = (worker *)argument;
+    static TB_THREAD_LOCAL char path[PATH_CAPACITY] = {0};
+    static TB_THREAD_LOCAL unsigned char content[FILE_SIZE] = {0};
     char name[32] = {0};
     size_t required = 0;
 
@@ -349,7 +349,7 @@ static void write_read_and_replace_a_file_of_its_own(void *argument)
     {
         const unsigned char fill = (unsigned char)(self->number * 16 + round);
         tb_fs_buffer whole = {0};
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         tb_file file = {0};
         unsigned char piece[512] = {0};
         size_t transferred = 0;
@@ -383,9 +383,10 @@ static void write_read_and_replace_a_file_of_its_own(void *argument)
 TB_TEST(core_thread_safety, every_thread_can_use_files_of_its_own)
 {
     static char root[PATH_CAPACITY] = {0};
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     run_on_every_thread(write_read_and_replace_a_file_of_its_own, workers, root);
     expect_no_wrong_answer(workers);
     TB_TEST_EXPECT_UINT(tb_fs_remove(view(root)), ==, TB_FS_OK);
@@ -423,9 +424,9 @@ static bool is_one_whole_version(const tb_fs_buffer *whole)
  * as access denied, and that is no wrong answer; half a file is. */
 static void replace_or_read_the_one_file(void *argument)
 {
-    worker *const self = argument;
-    static _Thread_local char path[PATH_CAPACITY] = {0};
-    static _Thread_local unsigned char version[VERSION_SIZE] = {0};
+    worker *const self = (worker *)argument;
+    static TB_THREAD_LOCAL char path[PATH_CAPACITY] = {0};
+    static TB_THREAD_LOCAL unsigned char version[VERSION_SIZE] = {0};
     size_t required = 0;
 
     count_unless(self, tb_path_join(tb_fs_native_style(), view(self->root), view("shared.bin"),
@@ -453,11 +454,12 @@ TB_TEST(core_thread_safety, a_file_replaced_by_several_threads_is_always_one_who
     static char root[PATH_CAPACITY] = {0};
     static char path[PATH_CAPACITY] = {0};
     static unsigned char first[VERSION_SIZE] = {0};
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
     tb_fs_buffer whole = {0};
     size_t required = 0;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("shared.bin"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
@@ -486,7 +488,7 @@ static const tb_font *shared_font;
  * glyph, and every glyph an outline. */
 static void read_the_one_font(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     tb_arena *const arena = tb_arena_create(0);
     for (size_t round = 0; round < 4; round++)
     {
@@ -508,7 +510,7 @@ static void read_the_one_font(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_can_read_one_font)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
     const tb_test_file *file = NULL;
     for (size_t index = 0; index < tb_font_files_count; index++)
     {
@@ -539,7 +541,7 @@ static const void *font_bytes_seen[THREAD_COUNT][FONT_SLOTS];
  * and finds each role; each records the bytes it was given. */
 static void ask_for_every_font(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     const size_t count = tb_font_embedded_count();
     for (size_t step = 0; step < count && count <= FONT_SLOTS; step++)
     {
@@ -560,7 +562,7 @@ static void ask_for_every_font(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_gets_the_same_embedded_fonts)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
     tb_font_catalog *catalog = tb_font_catalog_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_font_embedded_count(), <=, FONT_SLOTS);
     for (size_t thread = 0; thread < THREAD_COUNT; thread++)
@@ -594,7 +596,7 @@ static const tb_json_value *shared_document;
 /* Every thread looks up every member of one document, and reads each value. */
 static void read_the_one_document(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     for (size_t round = 0; round < 20; round++)
     {
         for (size_t index = 0; index < DOCUMENT_KEYS; index++)
@@ -612,9 +614,9 @@ static void read_the_one_document(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_can_read_one_json_document)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
-    char *const text = tb_malloc(DOCUMENT_KEYS * 32 + 2);
+    char *const text = (char *)tb_malloc(DOCUMENT_KEYS * 32 + 2);
     size_t length = 0;
     text[length++] = '{';
     for (size_t key = 0; key < DOCUMENT_KEYS; key++)
@@ -663,7 +665,7 @@ static void make_shared_text(void)
  * be the same text. */
 static void read_one_text(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     const tb_text text = tb_text_make(shared_text, shared_text_length);
     char wanted[16] = {0};
     const size_t wanted_length = tb_fmt_buffer(wanted, sizeof(wanted), "LINE %02zu:", self->number);
@@ -710,7 +712,7 @@ static void read_one_text(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_can_read_one_text_and_build_its_own)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
 
     make_shared_text();
     run_on_every_thread(read_one_text, workers, NULL);
@@ -730,7 +732,7 @@ static tb_regex *shared_regex;
  * own for each call. */
 static void match_one_pattern(void *argument)
 {
-    worker *const self = argument;
+    worker *const self = (worker *)argument;
     const tb_text text = tb_text_make(shared_text, shared_text_length);
     tb_regex_matcher *const matcher = tb_regex_matcher_create(NULL, shared_regex);
     tb_regex_span groups[3] = {{0, 0}};
@@ -757,7 +759,7 @@ static void match_one_pattern(void *argument)
 
 TB_TEST(core_thread_safety, every_thread_can_match_one_compiled_pattern)
 {
-    worker workers[THREAD_COUNT] = {0};
+    worker workers[THREAD_COUNT] = TB_ZERO;
     tb_regex_error error = TB_REGEX_ERROR_INIT;
 
     make_shared_text();

@@ -77,7 +77,7 @@ static tb_rhi_command_list *record(const machine *opened, uint32_t first, tb_rhi
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened->device);
     const tb_rhi_barrier barrier = {
         .texture = opened->target, .before = before, .after = TB_RHI_STATE_RENDER_TARGET};
-    const tb_rhi_pass pass = {.colors[0] = {.texture = opened->target, .load = TB_RHI_LOAD_CLEAR},
+    const tb_rhi_pass pass = {.colors = {{.texture = opened->target, .load = TB_RHI_LOAD_CLEAR}},
                               .color_count = 1};
 
     if (before != TB_RHI_STATE_RENDER_TARGET)

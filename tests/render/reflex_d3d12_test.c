@@ -52,7 +52,8 @@ static void draw_frames(tb_renderer *renderer, int count)
     for (int frame = 0; frame < count; frame++)
     {
         tb_renderer_wait_for_input(renderer);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
 }
@@ -65,20 +66,20 @@ static void open_screen(screen *opened, const tb_latency_reducer *reflex)
     tb_renderer_latency_status status = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "reflex", .width = 320, .height = 240, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "reflex", .width = 320,
+                                      .height = 240, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
-                                             .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
+                                                       .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         close_screen(opened);
@@ -109,7 +110,7 @@ TB_TEST(reflex_d3d12, the_driver_measures_every_frame)
         tb_renderer_latency_status status = {0};
 
         TB_TEST_CONTEXT("mode %d", mode);
-        seen = (witness){0};
+        seen = TB_LITERAL(witness){0};
         tb_renderer_set_latency(opened.renderer, (tb_latency_mode)mode);
         draw_frames(opened.renderer, FRAMES);
         tb_renderer_latency_status_of(opened.renderer, &status);

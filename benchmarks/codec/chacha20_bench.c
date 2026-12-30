@@ -23,14 +23,14 @@ static const uint8_t bench_nonce[TB_CHACHA20_NONCE_SIZE] = {9};
 
 static void run_xor(void *context)
 {
-    const chacha20_bench_state *const state = context;
+    const chacha20_bench_state *const state = (const chacha20_bench_state *)context;
     tb_chacha20_xor(bench_key, bench_nonce, 0, state->input, state->output, state->size);
     tb_bench_keep(state->output[0]);
 }
 
 static void run_stream(void *context)
 {
-    const chacha20_bench_state *const state = context;
+    const chacha20_bench_state *const state = (const chacha20_bench_state *)context;
     tb_stream source = {0};
     tb_stream stream = {0};
     tb_stream_open_memory(state->input, state->size, NULL, &source);
@@ -54,8 +54,8 @@ void tb_bench_chacha20(tb_bench *bench)
         return;
     }
     state.size = tb_bench_size(bench, CHACHA20_SIZE);
-    state.input = tb_malloc(state.size);
-    state.output = tb_malloc(state.size);
+    state.input = (unsigned char *)tb_malloc(state.size);
+    state.output = (unsigned char *)tb_malloc(state.size);
     for (size_t index = 0; index < state.size; index++)
     {
         state.input[index] = (unsigned char)tb_bench_random(&random);

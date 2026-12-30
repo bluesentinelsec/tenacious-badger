@@ -242,7 +242,7 @@ static bool script_capture_write(void *context, const tb_log_record *record, con
 {
     (void)text;
     (void)text_length;
-    script_log_capture *capture = context;
+    script_log_capture *capture = (script_log_capture *)context;
     if (!tb_str_equal(record->name, "test.script"))
     {
         capture->wrong_category = true;
@@ -262,7 +262,7 @@ static bool script_capture_write(void *context, const tb_log_record *record, con
 
 TB_TEST(script, scripts_log_through_the_engine)
 {
-    script_log_capture capture = {0};
+    script_log_capture capture = TB_ZERO;
     tb_log *log = tb_engine_test_log("test.script", script_capture_write, &capture);
     script_fixture fixture = script_start(log, NULL);
     TB_TEST_EXPECT_UINT(tb_script_require(fixture.script, "logs"), ==, TB_SCRIPT_OK);
@@ -297,7 +297,7 @@ typedef struct script_counting
 static void *script_counting_function(void *context, void *memory, size_t old_size, size_t new_size,
                                       size_t alignment)
 {
-    script_counting *counting = context;
+    script_counting *counting = (script_counting *)context;
     tb_allocator heap = tb_allocator_heap();
     if (new_size == 0)
     {
@@ -473,7 +473,7 @@ typedef struct interrupter
 
 static void interrupt_later(void *argument)
 {
-    interrupter *from = argument;
+    interrupter *from = (interrupter *)argument;
     /* Long enough that the loop runs first, on any machine. */
     tb_platform_sleep(20u * 1000u * 1000u);
     tb_script_interrupt(from->script);

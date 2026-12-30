@@ -23,7 +23,7 @@ static char *saved_text(tb_widget widget)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_gui_save(widget, &stream, NULL), ==, TB_GUI_FILE_OK);
     bytes = tb_stream_buffer_bytes(&stream, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(text, bytes, length);
@@ -96,16 +96,15 @@ static tb_settings *volume_settings(void)
 {
     tb_settings *const settings = tb_settings_create();
 
-    tb_settings_add_family(
-        settings, &(tb_settings_family){.name = "test", .title = "Test", .for_players = true});
-    (void)tb_settings_add(settings,
-                          &(tb_setting_definition){
-                              .name = "test.volume",
-                              .type = TB_SETTING_NUMBER,
-                              .number = {.default_value = 0.25, .minimum = 0.0, .maximum = 1.0}});
-    (void)tb_settings_add(settings, &(tb_setting_definition){.name = "test.vsync",
-                                                             .type = TB_SETTING_BOOLEAN,
-                                                             .boolean = {.default_value = true}});
+    tb_settings_add_family(settings, TB_TEMPORARY(tb_settings_family, .name = "test",
+                                                  .title = "Test", .for_players = true));
+    (void)tb_settings_add(
+        settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "test.volume", .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = 0.25, .minimum = 0.0, .maximum = 1.0}));
+    (void)tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "test.vsync",
+                                                 .type = TB_SETTING_BOOLEAN,
+                                                 .boolean = {.default_value = true}));
     return settings;
 }
 
@@ -117,8 +116,8 @@ TB_TEST(gui_file_kinds, a_file_declares_and_names_its_variables)
     gui_fixture_open(&fixture, 1.0f);
     tb_settings *const settings = volume_settings();
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
-    tb_gui_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
 
     tb_gui_set_settings(fixture.gui, settings);
     TB_TEST_CONTEXT("%s", error.message);
@@ -162,8 +161,8 @@ TB_TEST(gui_file_kinds, a_file_names_a_variable_the_game_made)
     gui_fixture_open(&fixture, 1.0f);
     const tb_var vsync = tb_var_bool(fixture.gui, true);
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
-    tb_gui_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(load(tb_gui_root(fixture.gui), text, &made, &error), ==,
                         TB_GUI_FILE_INVALID);
@@ -186,8 +185,8 @@ TB_TEST(gui_file_kinds, a_file_names_a_variable_the_game_made)
     /* A variable with no name, or a name another holds first, cannot be
      * written: saving fails, rather than lose it. */
     const tb_var unnamed = tb_var_bool(fixture.gui, false);
-    TB_TEST_REQUIRE(tb_widget_set(made, "variable",
-                                  &(tb_gui_value){TB_GUI_TYPE_VARIABLE, {.variable = unnamed}}));
+    TB_TEST_REQUIRE(tb_widget_set(
+        made, "variable", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_VARIABLE, {.variable = unnamed})));
     tb_stream stream = {0};
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_EXPECT_UINT(tb_gui_save(made, &stream, &error), ==, TB_GUI_FILE_INVALID);
@@ -251,7 +250,7 @@ TB_TEST(gui_file_kinds, a_declaration_that_fails_says_where_and_leaves_nothing)
                                          "\"variables\": %s, \"root\": {\"kind\": \"%s\"}}",
                                          cases[index].variables, last ? "nope" : "frame");
         tb_widget made = TB_WIDGET_NONE;
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         tb_gui_set_settings(fixture.gui, settings);
         TB_TEST_CONTEXT("%s", text);
         TB_TEST_EXPECT_UINT(load(tb_gui_root(fixture.gui), text, &made, &error), ==,
@@ -269,7 +268,7 @@ TB_TEST(gui_file_kinds, a_declaration_that_fails_says_where_and_leaves_nothing)
                                 "[{\"name\": \"a\", \"type\": \"float\", \"setting\": "
                                 "\"test.volume\"}], \"root\": {\"kind\": \"frame\"}}";
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_gui_set_settings(fixture.gui, NULL);
     TB_TEST_EXPECT_UINT(load(tb_gui_root(fixture.gui), unset, &made, &error), ==,
                         TB_GUI_FILE_INVALID);
@@ -321,11 +320,11 @@ static bool changed_value(tb_gui *gui, const tb_gui_property *property, const tb
     }
     else if (property->type == TB_GUI_TYPE_VEC2)
     {
-        changed->vec2 = (tb_vec2){now->vec2.x + 1.5f, now->vec2.y + 3.0f};
+        changed->vec2 = TB_LITERAL(tb_vec2){now->vec2.x + 1.5f, now->vec2.y + 3.0f};
     }
     else if (property->type == TB_GUI_TYPE_COLOR)
     {
-        changed->color = (tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
+        changed->color = TB_LITERAL(tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
     }
     else if (property->type == TB_GUI_TYPE_TEXT)
     {
@@ -333,7 +332,8 @@ static bool changed_value(tb_gui *gui, const tb_gui_property *property, const tb
     }
     else if (property->type == TB_GUI_TYPE_FONT)
     {
-        changed->font = (tb_font_spec){.role = TB_FONT_ROLE_BODY, .weight = 600, .size = 17.0f};
+        changed->font =
+            TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_BODY, .weight = 600, .size = 17.0f};
     }
     else if (property->type == TB_GUI_TYPE_COMMAND)
     {
@@ -386,7 +386,8 @@ TB_TEST(gui_file_kinds, every_registered_kind_comes_back_the_same)
         const tb_widget_class *const kind = tb_gui_class_at(gui, kind_index);
         const tb_widget made = tb_widget_create(root, kind);
         size_t changed_count = 0;
-        TB_TEST_REQUIRE(tb_grid(made, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_EW}));
+        TB_TEST_REQUIRE(
+            tb_grid(made, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_EW)));
         /* Common properties changed on every kind, those with none of their
          * own too: the style, and navigation's, its neighbours by path and
          * by handle. */
@@ -396,13 +397,14 @@ TB_TEST(gui_file_kinds, every_registered_kind_comes_back_the_same)
         TB_TEST_REQUIRE(tb_widget_set(made, "focus_down", &below));
         TB_TEST_REQUIRE(tb_widget_set_focus_neighbor(made, TB_GUI_NAV_NEXT, target));
         /* And a style override, which every kind has. */
-        TB_TEST_REQUIRE(tb_widget_override_style(
-            made, "text_color", TB_WIDGET_HOVERED,
-            &(tb_style_value){.type = TB_STYLE_COLOR, .color = {1.0f, 0.0f, 0.0f, 1.0f}}));
+        TB_TEST_REQUIRE(
+            tb_widget_override_style(made, "text_color", TB_WIDGET_HOVERED,
+                                     TB_TEMPORARY(tb_style_value, .type = TB_STYLE_COLOR,
+                                                  .color = {1.0f, 0.0f, 0.0f, 1.0f})));
         for (size_t index = 0; index < kind->property_count; index++)
         {
             const tb_gui_property *const property = &kind->properties[index];
-            tb_gui_value now = {0};
+            tb_gui_value now = TB_ZERO;
             if ((property->flags & TB_GUI_PROPERTY_READ_ONLY) != 0 ||
                 !tb_widget_get(made, property->name, &now))
             {
@@ -410,7 +412,7 @@ TB_TEST(gui_file_kinds, every_registered_kind_comes_back_the_same)
             }
             for (size_t attempt = 0; attempt < 4; attempt++)
             {
-                tb_gui_value changed = {0};
+                tb_gui_value changed = TB_ZERO;
                 if (changed_value(gui, property, &now, attempt, &changed) &&
                     tb_widget_set(made, property->name, &changed))
                 {
@@ -423,7 +425,7 @@ TB_TEST(gui_file_kinds, every_registered_kind_comes_back_the_same)
         TB_TEST_CONTEXT("kind %s", kind->name);
         char *const first = saved_text(made);
         tb_widget again = TB_WIDGET_NONE;
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         TB_TEST_CONTEXT("kind %s: %s", kind->name, first);
         TB_TEST_REQUIRE_UINT(load(root, first, &again, &error), ==, TB_GUI_FILE_OK);
         gui_update(&fixture);
@@ -464,7 +466,7 @@ static size_t no_rows(void *user)
 static void expect_unsaved(tb_widget widget, const char *path, const char *what)
 {
     tb_stream stream = {0};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_CONTEXT("%s", what);
@@ -489,7 +491,7 @@ TB_TEST(gui_file_kinds, content_files_cannot_hold_yet_fails_rather_than_vanish)
     const tb_widget menu = tb_menu(holder);
     char *const empty_menu = saved_text(menu);
     tb_free(empty_menu);
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "&Open"});
+    (void)tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .label = "&Open"));
     expect_unsaved(menu, "$.root", "menu items");
     /* Inside another, the path says where. */
     expect_unsaved(holder, "$.root.children[0]", "menu items");
@@ -501,10 +503,11 @@ TB_TEST(gui_file_kinds, content_files_cannot_hold_yet_fails_rather_than_vanish)
     const tb_widget tree = tb_treeview(root, NULL);
     char *const empty_tree = saved_text(tree);
     tb_free(empty_tree);
-    (void)tb_treeview_add_column(tree, &(tb_treeview_column_desc){.heading = "Type"});
+    (void)tb_treeview_add_column(tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Type"));
     expect_unsaved(tree, "$.root", "tree columns");
     const tb_widget items = tb_treeview(root, NULL);
-    (void)tb_treeview_insert(items, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "a"});
+    (void)tb_treeview_insert(items, TB_TREE_ROOT, SIZE_MAX,
+                             TB_TEMPORARY(tb_tree_item_desc, .text = "a"));
     expect_unsaved(items, "$.root", "tree items");
 
     /* A notebook's tabs are its children, so a child that is no tab has no
@@ -529,14 +532,17 @@ TB_TEST(gui_file_kinds, content_files_cannot_hold_yet_fails_rather_than_vanish)
     const tb_widget table = tb_table_view(root, NULL);
     char *const empty_table = saved_text(table);
     tb_free(empty_table);
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Name"});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Name"));
     expect_unsaved(table, "$.root", "table columns");
-    TB_TEST_REQUIRE(tb_table_view_set_source(table, &(tb_table_view_source){.row_count = no_rows}));
+    TB_TEST_REQUIRE(
+        tb_table_view_set_source(table, TB_TEMPORARY(tb_table_view_source, .row_count = no_rows)));
     expect_unsaved(table, "$.root", "table source");
     const tb_widget icons = tb_iconview(root, NULL);
     char *const empty_icons = saved_text(icons);
     tb_free(empty_icons);
-    TB_TEST_REQUIRE(tb_iconview_set_source(icons, &(tb_iconview_source){.count = no_rows}));
+    TB_TEST_REQUIRE(
+        tb_iconview_set_source(icons, TB_TEMPORARY(tb_iconview_source, .count = no_rows)));
     expect_unsaved(icons, "$.root", "icon grid source");
     gui_fixture_close(&fixture);
 }

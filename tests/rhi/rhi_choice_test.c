@@ -34,7 +34,7 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
 {
     (void)text;
     (void)text_length;
-    transcript *const log = context;
+    transcript *const log = (transcript *)context;
     const size_t room = sizeof(log->text) - log->length - 1;
     const size_t length = record->length < room ? record->length : room;
 
@@ -58,7 +58,7 @@ typedef struct listener
 static void start_listening(listener *opened)
 {
 
-    *opened = (listener){0};
+    *opened = TB_LITERAL(listener){0};
     opened->log = tb_engine_test_log("test.rhi_choice", hear, &opened->heard);
 }
 
@@ -119,16 +119,17 @@ static void make_testland(testland *platform, bool opengl_available)
 {
     platform->d3d12 = made_up(TB_RHI_BACKEND_D3D12, false);
     platform->opengl = made_up(TB_RHI_BACKEND_OPENGL, opengl_available);
-    platform->entries[0] = (tb_rhi_backend_entry){TB_RHI_BACKEND_VULKAN, NULL};
-    platform->entries[1] = (tb_rhi_backend_entry){TB_RHI_BACKEND_D3D12, &platform->d3d12};
-    platform->entries[2] = (tb_rhi_backend_entry){TB_RHI_BACKEND_OPENGL, &platform->opengl};
-    platform->list = (tb_rhi_backend_list){"Testland", platform->entries, 3};
+    platform->entries[0] = TB_LITERAL(tb_rhi_backend_entry){TB_RHI_BACKEND_VULKAN, NULL};
+    platform->entries[1] = TB_LITERAL(tb_rhi_backend_entry){TB_RHI_BACKEND_D3D12, &platform->d3d12};
+    platform->entries[2] =
+        TB_LITERAL(tb_rhi_backend_entry){TB_RHI_BACKEND_OPENGL, &platform->opengl};
+    platform->list = TB_LITERAL(tb_rhi_backend_list){"Testland", platform->entries, 3};
     forget_attempts();
 }
 
 static tb_rhi_backend backend_of(const tb_rhi_device *device)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(device, &info);
     return info.backend;
@@ -136,7 +137,7 @@ static tb_rhi_backend backend_of(const tb_rhi_device *device)
 
 TB_TEST(rhi_choice, auto_falls_back_in_order_and_says_why)
 {
-    testland platform = {0};
+    testland platform = TB_ZERO;
     listener heard = {0};
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
@@ -162,7 +163,7 @@ TB_TEST(rhi_choice, auto_falls_back_in_order_and_says_why)
  * back to the null backend, which draws nothing. */
 TB_TEST(rhi_choice, auto_without_a_working_backend_is_unavailable)
 {
-    testland platform = {0};
+    testland platform = TB_ZERO;
     listener heard = {0};
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
@@ -195,7 +196,7 @@ TB_TEST(rhi_choice, auto_without_a_working_backend_is_unavailable)
  * order is not, and an unavailable one is reported, not passed over. */
 TB_TEST(rhi_choice, a_named_backend_is_the_only_one_tried)
 {
-    testland platform = {0};
+    testland platform = TB_ZERO;
     listener heard = {0};
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
@@ -244,7 +245,7 @@ typedef struct named
 
 static void create_named(void *context)
 {
-    const named *const choice = context;
+    const named *const choice = (const named *)context;
     const tb_rhi_device_options options = {.backend = choice->backend};
     tb_rhi_device *device = NULL;
 
@@ -257,7 +258,7 @@ static void create_named(void *context)
  * backend, the platform, and the next step, for a setting and a flag. */
 TB_TEST(rhi_choice, a_backend_the_platform_lacks_is_not_implemented)
 {
-    testland platform = {0};
+    testland platform = TB_ZERO;
     named choice = {0};
 
     make_testland(&platform, true);

@@ -30,7 +30,7 @@ static bool scene_capture(void *context, const tb_log_record *record, const char
 {
     (void)text;
     (void)text_length;
-    scene_log *log = context;
+    scene_log *log = (scene_log *)context;
     log->errors += record->level == TB_LOG_ERROR ? 1 : 0;
     if (record->length + 1 < sizeof(log->text) - log->length)
     {
@@ -67,7 +67,7 @@ TB_TEST(script_scene, script_components_run_in_the_scene_lifecycle)
     script_fixture_mount(vfs, "fleet", "Game");
     tb_data_registry *registry = tb_data_registry_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(registry), ==, TB_DATA_OK);
-    scene_log captured = {0};
+    scene_log captured = TB_ZERO;
     tb_log *log = tb_engine_test_log("test.script_scene", scene_capture, &captured);
 
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;

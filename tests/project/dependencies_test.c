@@ -27,7 +27,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = tb_path_from_string(path);
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -53,8 +53,8 @@ static void remove_tree(const char *path)
 
 static void make_temporary(char *path, size_t capacity)
 {
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, path, capacity), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, path, capacity),
+                         ==, TB_FS_OK);
 }
 
 static void write_text(const char *directory, const char *name, const char *text)
@@ -148,8 +148,9 @@ typedef struct test_graph
 static void graph_add(test_graph *graph, const char *module, const char *version, const char *rest)
 {
     TB_TEST_REQUIRE_UINT(graph->count, <, TEST_GRAPH_MOST);
-    graph->versions[graph->count] = (test_version){
-        module, version, rest, (tb_dependency_manifest)TB_DEPENDENCY_MANIFEST_INIT, false};
+    graph->versions[graph->count] = TB_LITERAL(test_version){
+        module, version, rest, TB_LITERAL(tb_dependency_manifest) TB_DEPENDENCY_MANIFEST_INIT,
+        false};
     graph->count++;
 }
 
@@ -157,7 +158,7 @@ static tb_dependencies_result graph_versions(void *context, const char *module,
                                              tb_dependency_version_visitor *visit,
                                              void *visit_context, char *message, size_t capacity)
 {
-    const test_graph *const graph = context;
+    const test_graph *const graph = (const test_graph *)context;
     (void)message;
     (void)capacity;
     for (size_t index = 0; index < graph->count; index++)
@@ -175,7 +176,7 @@ static tb_dependencies_result graph_manifest(void *context, const char *module, 
                                              const tb_dependency_manifest **manifest, char *message,
                                              size_t capacity)
 {
-    test_graph *const graph = context;
+    test_graph *const graph = (test_graph *)context;
 
     graph->manifests_asked++;
     if (directory != NULL)
@@ -415,7 +416,7 @@ TB_TEST(project_dependencies, a_version_2_manifest_is_migrated_and_faults_have_t
     tb_data_registry *const registry = make_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_dependency_manifest manifest = TB_DEPENDENCY_MANIFEST_INIT;
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
     const char version_2[] =
         "{\"format\": \"badger-project\", \"version\": 2, \"type\": \"tool\", \"name\": \"Old\",\n"
         " \"id\": \"io.github.test.old\",\n"
@@ -504,7 +505,7 @@ TB_TEST(project_dependencies, a_checksum_is_the_same_whatever_the_platform_and_l
     char checksum[TB_DEPENDENCIES_CHECKSUM_CAPACITY] = {0};
     char other[TB_DEPENDENCIES_CHECKSUM_CAPACITY] = {0};
     char message[TB_DEPENDENCIES_MESSAGE_CAPACITY] = {0};
-    tb_dependency_file files[2] = {0};
+    tb_dependency_file files[2] = TB_ZERO;
 
     /* A listing of two files, a script executable, sorted by path whatever
      * their order: the value is fixed, so every platform must give it. */
@@ -635,7 +636,7 @@ TB_TEST(project_dependencies, a_retracted_version_is_passed_over_with_its_reason
 
     /* With no later version of the major, it is refused with the reason. */
     graph_release(&graph);
-    graph = (test_graph){.registry = make_registry()};
+    graph = TB_LITERAL(test_graph){.registry = make_registry()};
     graph_add(&graph, "github.com/x/c", "1.1.0",
               "\"retract\": [{\"version\": \"1.1.0\", \"reason\": \"it deletes saves\"}]");
     TB_TEST_EXPECT_UINT(graph_select(&graph, asks, NULL, &selection, message, sizeof(message)), ==,
@@ -920,7 +921,7 @@ static void fixture_open(resolve_fixture *fixture)
     TB_TEST_REQUIRE_UINT(tb_fs_make_directory(tb_path_from_string(fixture->project)), ==, TB_FS_OK);
     fixture->memory = tb_dependencies_memory_create();
     add_kit(fixture->memory);
-    fixture->options = (tb_dependencies_options)TB_DEPENDENCIES_OPTIONS_INIT;
+    fixture->options = TB_LITERAL(tb_dependencies_options) TB_DEPENDENCIES_OPTIONS_INIT;
     fixture->options.cache = fixture->cache;
     fixture->options.source = tb_dependencies_memory_source(fixture->memory);
 }
@@ -955,7 +956,7 @@ static const tb_dependency_resolved *resolved_of(const tb_dependencies_resolutio
 
 TB_TEST(project_dependencies, a_project_is_resolved_locked_and_then_left_alone)
 {
-    resolve_fixture fixture = {0};
+    resolve_fixture fixture = TB_ZERO;
     tb_dependencies_resolution *resolution = NULL;
     char text[TEST_PATH_CAPACITY] = {0};
     char lock[8192] = {0};
@@ -1008,7 +1009,7 @@ TB_TEST(project_dependencies, a_project_is_resolved_locked_and_then_left_alone)
 
 TB_TEST(project_dependencies, a_retracted_version_moves_and_a_dropped_one_is_removed)
 {
-    resolve_fixture fixture = {0};
+    resolve_fixture fixture = TB_ZERO;
     tb_dependencies_resolution *resolution = NULL;
 
     fixture_open(&fixture);
@@ -1038,7 +1039,7 @@ TB_TEST(project_dependencies, a_retracted_version_moves_and_a_dropped_one_is_rem
 
 TB_TEST(project_dependencies, locked_refuses_a_change_and_update_moves_the_manifest)
 {
-    resolve_fixture fixture = {0};
+    resolve_fixture fixture = TB_ZERO;
     tb_dependencies_resolution *resolution = NULL;
     char before[8192] = {0};
     char after[8192] = {0};
@@ -1102,7 +1103,7 @@ TB_TEST(project_dependencies, locked_refuses_a_change_and_update_moves_the_manif
 
 TB_TEST(project_dependencies, a_moved_tag_or_a_changed_source_is_never_accepted)
 {
-    resolve_fixture fixture = {0};
+    resolve_fixture fixture = TB_ZERO;
     tb_dependencies_resolution *resolution = NULL;
     char lock[8192] = {0};
     char fresh[TEST_PATH_CAPACITY] = {0};
@@ -1142,7 +1143,7 @@ TB_TEST(project_dependencies, a_moved_tag_or_a_changed_source_is_never_accepted)
 
 TB_TEST(project_dependencies, offline_without_the_cache_says_what_to_do)
 {
-    resolve_fixture fixture = {0};
+    resolve_fixture fixture = TB_ZERO;
     tb_dependencies_resolution *resolution = NULL;
 
     fixture_open(&fixture);

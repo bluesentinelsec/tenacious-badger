@@ -58,7 +58,7 @@ static bool repl_plugin_history_path(tb_host_context *context, char *path, size_
 
 static bool repl_plugin_create(tb_host_context *context, void **state)
 {
-    repl_plugin *const plugin = tb_calloc(1, sizeof(*plugin));
+    repl_plugin *const plugin = (repl_plugin *)tb_calloc(1, sizeof(*plugin));
     char directory[REPL_PLUGIN_PATH_CAPACITY] = {0};
     char history[REPL_PLUGIN_PATH_CAPACITY] = {0};
 
@@ -68,7 +68,7 @@ static bool repl_plugin_create(tb_host_context *context, void **state)
     {
         return false;
     }
-    tb_ruby_repl_view_options options = {0};
+    tb_ruby_repl_view_options options = TB_ZERO;
     const size_t length = tb_process_current_directory(directory, sizeof(directory));
     if (length > 0 && length < sizeof(directory))
     {
@@ -86,12 +86,12 @@ static bool repl_plugin_create(tb_host_context *context, void **state)
                             tb_script_result_name(made));
         return false;
     }
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_grid(tb_ruby_repl_view_widget(plugin->view),
-                  &(tb_grid_options){.sticky = TB_STICKY_NSEW,
-                                     .padx = {REPL_PLUGIN_MARGIN, REPL_PLUGIN_MARGIN},
-                                     .pady = {REPL_PLUGIN_MARGIN, REPL_PLUGIN_MARGIN}});
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW,
+                               .padx = {REPL_PLUGIN_MARGIN, REPL_PLUGIN_MARGIN},
+                               .pady = {REPL_PLUGIN_MARGIN, REPL_PLUGIN_MARGIN}));
     (void)tb_widget_focus(tb_ruby_repl_view_input(plugin->view));
     return true;
 }
@@ -107,7 +107,7 @@ static void repl_plugin_enter(tb_host_context *context, void *state)
 
 static bool repl_plugin_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
-    repl_plugin *const plugin = state;
+    repl_plugin *const plugin = (repl_plugin *)state;
     const tb_window_event_type type = event->type;
 
     (void)context;
@@ -125,7 +125,7 @@ static bool repl_plugin_event(tb_host_context *context, void *state, const tb_wi
 
 static void repl_plugin_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    repl_plugin *const plugin = state;
+    repl_plugin *const plugin = (repl_plugin *)state;
     int status = 0;
 
     tb_host_context_draw_gui(context, plugin->gui, time);
@@ -138,7 +138,7 @@ static void repl_plugin_draw(tb_host_context *context, void *state, const tb_hos
 
 static void repl_plugin_destroy(tb_host_context *context, void *state)
 {
-    repl_plugin *const plugin = state;
+    repl_plugin *const plugin = (repl_plugin *)state;
     tb_window *const window = tb_host_context_window(context);
 
     if (plugin == NULL)
@@ -162,7 +162,7 @@ static const tb_host_scene repl_plugin_scene = {.create = repl_plugin_create,
                                                 .destroy = repl_plugin_destroy};
 
 /* The plugin's descriptor, which badger's registry lists. */
-const tb_host_plugin badger_plugin_repl = {
+TB_EXTERN_C const tb_host_plugin badger_plugin_repl = {
     .abi = TB_ABI_VERSION,
     .name = "repl",
     .title = "Ruby REPL",

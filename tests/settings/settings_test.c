@@ -17,7 +17,7 @@
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 /* A registry with one family for players, one not, and a setting of every
@@ -40,38 +40,32 @@ static fixture make_fixture(void)
     fixture made = {0};
 
     made.settings = tb_settings_create();
-    tb_settings_add_family(
+    tb_settings_add_family(made.settings, TB_TEMPORARY(tb_settings_family, .name = "video",
+                                                       .title = "Video", .for_players = true));
+    tb_settings_add_family(made.settings, TB_TEMPORARY(tb_settings_family, .name = "engine"));
+    made.fullscreen = tb_settings_add(
         made.settings,
-        &(tb_settings_family){.name = "video", .title = "Video", .for_players = true});
-    tb_settings_add_family(made.settings, &(tb_settings_family){.name = "engine"});
-    made.fullscreen =
-        tb_settings_add(made.settings, &(tb_setting_definition){.name = "video.fullscreen",
-                                                                .description = "Fill the display.",
-                                                                .type = TB_SETTING_BOOLEAN});
+        TB_TEMPORARY(tb_setting_definition, .name = "video.fullscreen",
+                     .description = "Fill the display.", .type = TB_SETTING_BOOLEAN));
     made.frame_limit = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "video.frame_limit",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 0, .minimum = 0, .maximum = 1000}});
+        TB_TEMPORARY(tb_setting_definition, .name = "video.frame_limit", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 0, .minimum = 0, .maximum = 1000}));
     made.volume = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "video.sound.volume",
-                                 .type = TB_SETTING_NUMBER,
-                                 .number = {.default_value = 0.8, .minimum = 0.0, .maximum = 1.0}});
+        TB_TEMPORARY(tb_setting_definition, .name = "video.sound.volume", .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = 0.8, .minimum = 0.0, .maximum = 1.0}));
     made.quality = tb_settings_add(
-        made.settings, &(tb_setting_definition){
-                           .name = "video.quality",
-                           .type = TB_SETTING_CHOICE,
-                           .choice = {.names = quality_names, .count = 3, .default_value = 2}});
+        made.settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "video.quality", .type = TB_SETTING_CHOICE,
+                     .choice = {.names = quality_names, .count = 3, .default_value = 2}));
     made.language =
-        tb_settings_add(made.settings, &(tb_setting_definition){.name = "video.language",
-                                                                .type = TB_SETTING_TEXT,
-                                                                .text = {.limit = 8}});
+        tb_settings_add(made.settings, TB_TEMPORARY(tb_setting_definition, .name = "video.language",
+                                                    .type = TB_SETTING_TEXT, .text = {.limit = 8}));
     made.tick_rate = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "engine.tick_rate",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 60, .minimum = 1, .maximum = 1000}});
+        TB_TEMPORARY(tb_setting_definition, .name = "engine.tick_rate", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 60, .minimum = 1, .maximum = 1000}));
     return made;
 }
 
@@ -158,11 +152,10 @@ TB_TEST(settings_registry, a_text_setting_without_a_limit_has_the_default_limit)
     tb_settings *const settings = tb_settings_create();
     tb_setting *text = NULL;
 
-    tb_settings_add_family(settings, &(tb_settings_family){.name = "audio"});
-    text =
-        tb_settings_add(settings, &(tb_setting_definition){.name = "audio.device",
-                                                           .type = TB_SETTING_TEXT,
-                                                           .text = {.default_value = "Speakers"}});
+    tb_settings_add_family(settings, TB_TEMPORARY(tb_settings_family, .name = "audio"));
+    text = tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "audio.device",
+                                                  .type = TB_SETTING_TEXT,
+                                                  .text = {.default_value = "Speakers"}));
     TB_TEST_EXPECT_UINT(tb_setting_text_limit(text), ==, TB_SETTING_DEFAULT_TEXT_LIMIT);
     expect_format(text, TB_SETTING_LAYER_COUNT, "\"Speakers\"");
     tb_settings_destroy(settings);
@@ -323,11 +316,11 @@ TB_TEST(settings_text, integers_are_decimal_and_every_64_bit_value_reads_exactly
     tb_settings *const settings = tb_settings_create();
     tb_setting *wide = NULL;
 
-    tb_settings_add_family(settings, &(tb_settings_family){.name = "test"});
-    wide = tb_settings_add(settings, &(tb_setting_definition){
-                                         .name = "test.wide",
-                                         .type = TB_SETTING_INTEGER,
-                                         .integer = {.minimum = INT64_MIN, .maximum = INT64_MAX}});
+    tb_settings_add_family(settings, TB_TEMPORARY(tb_settings_family, .name = "test"));
+    wide = tb_settings_add(settings,
+                           TB_TEMPORARY(tb_setting_definition, .name = "test.wide",
+                                        .type = TB_SETTING_INTEGER,
+                                        .integer = {.minimum = INT64_MIN, .maximum = INT64_MAX}));
     TB_TEST_EXPECT_UINT(parse(wide, "9223372036854775807"), ==, TB_SETTING_OK);
     TB_TEST_EXPECT_INT(tb_setting_integer(wide), ==, INT64_MAX);
     TB_TEST_EXPECT_UINT(parse(wide, "-9223372036854775808"), ==, TB_SETTING_OK);
@@ -406,7 +399,7 @@ TB_TEST(settings_text, a_refused_value_says_why)
     TB_TEST_EXPECT_UINT(error.result, ==, TB_SETTING_INVALID);
     TB_TEST_EXPECT_STRING(error.message, ==,
                           "'video.language': quoted text without its closing quote");
-    error = (tb_setting_error)TB_SETTING_ERROR_INIT;
+    error = TB_LITERAL(tb_setting_error) TB_SETTING_ERROR_INIT;
     TB_TEST_EXPECT_UINT(
         tb_setting_parse(made.frame_limit, TB_SETTING_LAYER_COMMAND_LINE, "many", 4, &error), ==,
         TB_SETTING_INVALID);
@@ -422,7 +415,7 @@ TB_TEST(settings_text, a_refused_value_says_why)
     TB_TEST_EXPECT_STRING(error.message, ==, "'video.missing' is not a setting");
 
     /* Success leaves the error as it was, and NULL takes none. */
-    error = (tb_setting_error)TB_SETTING_ERROR_INIT;
+    error = TB_LITERAL(tb_setting_error) TB_SETTING_ERROR_INIT;
     TB_TEST_EXPECT_UINT(
         tb_setting_parse(made.frame_limit, TB_SETTING_LAYER_COMMAND_LINE, "30", 2, &error), ==,
         TB_SETTING_OK);
@@ -497,7 +490,7 @@ typedef struct problems
 
 static void collect(void *context, const tb_settings_problem *problem)
 {
-    problems *const found = context;
+    problems *const found = (problems *)context;
 
     if (found->count < 8)
     {
@@ -649,17 +642,15 @@ TB_TEST(settings_load, unknown_names_are_reported_kept_and_applied_when_added)
 
     later = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "video.later",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 1, .minimum = 0, .maximum = 10}});
+        TB_TEMPORARY(tb_setting_definition, .name = "video.later", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 1, .minimum = 0, .maximum = 10}));
     TB_TEST_EXPECT_INT(tb_setting_integer(later), ==, 9);
     TB_TEST_EXPECT_UINT(tb_setting_source(later), ==, TB_SETTING_LAYER_PLAYER_FILE);
     /* A kept value that does not fit is dropped. */
     wrong = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "video.wrong",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 1, .minimum = 0, .maximum = 10}});
+        TB_TEMPORARY(tb_setting_definition, .name = "video.wrong", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 1, .minimum = 0, .maximum = 10}));
     TB_TEST_EXPECT_INT(tb_setting_integer(wrong), ==, 1);
     tb_settings_destroy(made.settings);
 }
@@ -809,9 +800,10 @@ TB_TEST(settings_files, saving_creates_the_directory_and_loading_reads_it_back)
     char aside[4096] = {0};
     size_t required = 0;
     problems found = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("Game"), directory,
                                       sizeof(directory), &required),
                          ==, TB_PATH_OK);
@@ -867,11 +859,12 @@ TB_TEST(settings_files, a_file_too_large_is_not_read)
     size_t required = 0;
     char *large = NULL;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("large.cfg"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
-    large = tb_calloc(TB_SETTINGS_FILE_LIMIT + 1, 1);
+    large = (char *)tb_calloc(TB_SETTINGS_FILE_LIMIT + 1, 1);
     memset(large, '#', TB_SETTINGS_FILE_LIMIT + 1);
     TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), large, TB_SETTINGS_FILE_LIMIT + 1), ==,
                          TB_FS_OK);
@@ -938,7 +931,7 @@ typedef struct thread_work
  * never a mixture. */
 static void change_settings(void *argument)
 {
-    thread_work *const work = argument;
+    thread_work *const work = (thread_work *)argument;
     static const char *const names[WRITERS] = {"aaaa", "bbbb", "cccc"};
 
     for (size_t change = 0; change < CHANGES; change++)
@@ -964,12 +957,12 @@ static void change_settings(void *argument)
 TB_TEST(settings_threads, settings_change_and_read_safely_on_many_threads)
 {
     fixture made = make_fixture();
-    thread_work work[WRITERS] = {0};
-    tb_thread threads[WRITERS] = {0};
+    thread_work work[WRITERS] = TB_ZERO;
+    tb_thread threads[WRITERS] = TB_ZERO;
 
     for (size_t index = 0; index < WRITERS; index++)
     {
-        work[index] = (thread_work){.made = &made, .identity = index};
+        work[index] = TB_LITERAL(thread_work){.made = &made, .identity = index};
         tb_thread_create(&threads[index], change_settings, &work[index]);
     }
     for (size_t index = 0; index < WRITERS; index++)
@@ -989,27 +982,27 @@ static tb_settings *contract_registry(void)
 {
     tb_settings *const settings = tb_settings_create();
 
-    tb_settings_add_family(settings, &(tb_settings_family){.name = "video"});
+    tb_settings_add_family(settings, TB_TEMPORARY(tb_settings_family, .name = "video"));
     return settings;
 }
 
 static void add_bad_name(void *context)
 {
-    tb_settings *const settings = context;
-    (void)tb_settings_add(settings,
-                          &(tb_setting_definition){.name = "video..x", .type = TB_SETTING_BOOLEAN});
+    tb_settings *const settings = (tb_settings *)context;
+    (void)tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "video..x",
+                                                 .type = TB_SETTING_BOOLEAN));
 }
 
 static void add_without_family(void *context)
 {
-    tb_settings *const settings = context;
-    (void)tb_settings_add(
-        settings, &(tb_setting_definition){.name = "audio.volume", .type = TB_SETTING_BOOLEAN});
+    tb_settings *const settings = (tb_settings *)context;
+    (void)tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "audio.volume",
+                                                 .type = TB_SETTING_BOOLEAN));
 }
 
 static void add_twice(void *context)
 {
-    tb_settings *const settings = context;
+    tb_settings *const settings = (tb_settings *)context;
     const tb_setting_definition definition = {.name = "video.twice", .type = TB_SETTING_BOOLEAN};
     (void)tb_settings_add(settings, &definition);
     (void)tb_settings_add(settings, &definition);
@@ -1017,48 +1010,48 @@ static void add_twice(void *context)
 
 static void add_empty_range(void *context)
 {
-    tb_settings *const settings = context;
-    (void)tb_settings_add(settings,
-                          &(tb_setting_definition){.name = "video.range",
-                                                   .type = TB_SETTING_INTEGER,
-                                                   .integer = {.minimum = 2, .maximum = 1}});
+    tb_settings *const settings = (tb_settings *)context;
+    (void)tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "video.range",
+                                                 .type = TB_SETTING_INTEGER,
+                                                 .integer = {.minimum = 2, .maximum = 1}));
 }
 
 static void add_family_twice(void *context)
 {
-    tb_settings *const settings = context;
-    tb_settings_add_family(settings, &(tb_settings_family){.name = "video"});
+    tb_settings *const settings = (tb_settings *)context;
+    tb_settings_add_family(settings, TB_TEMPORARY(tb_settings_family, .name = "video"));
 }
 
 static void read_as_wrong_type(void *context)
 {
-    tb_settings *const settings = context;
-    tb_setting *const setting = tb_settings_add(
-        settings, &(tb_setting_definition){.name = "video.flag", .type = TB_SETTING_BOOLEAN});
+    tb_settings *const settings = (tb_settings *)context;
+    tb_setting *const setting =
+        tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "video.flag",
+                                               .type = TB_SETTING_BOOLEAN));
     (void)tb_setting_integer(setting);
 }
 
 static void add_duplicate_choices(void *context)
 {
     static const char *const names[] = {"same", "same"};
-    tb_settings *const settings = context;
-    (void)tb_settings_add(settings,
-                          &(tb_setting_definition){.name = "video.choice",
-                                                   .type = TB_SETTING_CHOICE,
-                                                   .choice = {.names = names, .count = 2}});
+    tb_settings *const settings = (tb_settings *)context;
+    (void)tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "video.choice",
+                                                 .type = TB_SETTING_CHOICE,
+                                                 .choice = {.names = names, .count = 2}));
 }
 
 static void set_the_built_in_layer(void *context)
 {
-    tb_settings *const settings = context;
-    tb_setting *const setting = tb_settings_add(
-        settings, &(tb_setting_definition){.name = "video.layer", .type = TB_SETTING_BOOLEAN});
+    tb_settings *const settings = (tb_settings *)context;
+    tb_setting *const setting =
+        tb_settings_add(settings, TB_TEMPORARY(tb_setting_definition, .name = "video.layer",
+                                               .type = TB_SETTING_BOOLEAN));
     (void)tb_setting_parse(setting, TB_SETTING_LAYER_BUILT_IN, "true", 4, NULL);
 }
 
 static void restore_unknown_family(void *context)
 {
-    tb_settings *const settings = context;
+    tb_settings *const settings = (tb_settings *)context;
     tb_settings_restore_family(settings, "audio");
 }
 

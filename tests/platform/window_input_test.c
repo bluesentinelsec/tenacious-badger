@@ -28,10 +28,10 @@ static fixture open_window(void)
     {
         TB_TEST_SKIP("no windowing here: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(made.system,
-                                          &(tb_window_options){.width = 320, .height = 180},
-                                          &made.window, &error),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(made.system, TB_TEMPORARY(tb_window_options, .width = 320, .height = 180),
+                         &made.window, &error),
+        ==, TB_WINDOW_OK);
     return made;
 }
 
@@ -63,7 +63,7 @@ static bool next(fixture *made, tb_window_event *event)
 TB_TEST(platform_window_input, text_comes_in_whole_characters_without_controls)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     /* 40 bytes: 20 of "e" with an acute accent, which a 31-byte event cannot
      * hold, and which it must not cut in two. */
     char long_text[41] = {0};
@@ -107,7 +107,7 @@ TB_TEST(platform_window_input, text_comes_in_whole_characters_without_controls)
 TB_TEST(platform_window_input, positions_are_in_logical_units_and_pixels)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     const bool in_pixels = made.system->pointer_in_pixels;
 
     drain(&made);
@@ -136,7 +136,7 @@ TB_TEST(platform_window_input, positions_are_in_logical_units_and_pixels)
 TB_TEST(platform_window_input, relative_motion_replaces_positions_in_relative_mode)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     drain(&made);
     tb_window_mouse_relative(made.window, 1.0, 2.0);
@@ -159,7 +159,7 @@ TB_TEST(platform_window_input, relative_motion_replaces_positions_in_relative_mo
 TB_TEST(platform_window_input, entering_and_leaving_are_reported_once)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     drain(&made);
     made.window->mouse_inside = false;
@@ -177,7 +177,7 @@ TB_TEST(platform_window_input, entering_and_leaving_are_reported_once)
 
 static bool layout_label(tb_window_system *system, tb_key key, char *label, size_t capacity)
 {
-    const char *const letter = system->native;
+    const char *const letter = (const char *)system->native;
     if (key != TB_KEY_A || capacity < 2)
     {
         return false;
@@ -192,8 +192,8 @@ TB_TEST(platform_window_input, layout_changes_only_the_displayed_keyboard_label)
     const tb_window_ops ops = {.key_label = layout_label};
     char letter = 'q';
     tb_window_system system = {.ops = &ops, .native = &letter};
-    tb_input_window_prompt first = {0};
-    tb_input_window_prompt second = {0};
+    tb_input_window_prompt first = TB_ZERO;
+    tb_input_window_prompt second = TB_ZERO;
     tb_input_key_prompt_for_window(&system, TB_INPUT_KEY_A, TB_GAMEPAD_FAMILY_GENERIC, &first);
     letter = 'a';
     tb_input_key_prompt_for_window(&system, TB_INPUT_KEY_A, TB_GAMEPAD_FAMILY_GENERIC, &second);
@@ -211,9 +211,9 @@ TB_TEST(platform_window_input, layout_changes_only_the_displayed_keyboard_label)
 TB_TEST(platform_window_input, the_native_layout_names_keys_or_uses_the_portable_prompt)
 {
     fixture made = open_window();
-    for (tb_key key = TB_KEY_A; key < TB_KEY_COUNT; key++)
+    for (tb_key key = TB_KEY_A; key < TB_KEY_COUNT; key = (tb_key)(key + 1))
     {
-        tb_input_window_prompt prompt = {0};
+        tb_input_window_prompt prompt = TB_ZERO;
         tb_input_prompt portable = {0};
         const tb_input_key physical = tb_input_key_from_window(key);
         tb_input_key_prompt(physical, TB_GAMEPAD_FAMILY_GENERIC, &portable);

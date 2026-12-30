@@ -68,7 +68,7 @@ static uint32_t read_u32(const unsigned char *bytes)
  * container of the size it says, which ends the code. */
 static void expect_dxbc(const tb_shader_compiled *compiled)
 {
-    const unsigned char *const code = compiled->code;
+    const unsigned char *const code = (const unsigned char *)compiled->code;
     const size_t size = compiled->code_size;
     TB_TEST_REQUIRE_POINTER(code, !=, NULL);
     TB_TEST_REQUIRE_UINT(size, >, TABLE_HEADER_SIZE);
@@ -96,7 +96,7 @@ static void compile_text(compiled *out, const char *text, size_t length, const c
     file.path = MAIN_PATH;
     file.text = text;
     file.length = length;
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = MAIN_PATH;
     request.source.files = &file;
     request.source.file_count = 1;
@@ -299,8 +299,8 @@ TB_TEST(shader_dxbc, a_request_without_d3dcompiler_or_for_another_model_is_inval
 {
     static const char text[] = "float4 main() : SV_Target { return 1; }";
     tb_shader_file file = {MAIN_PATH, text, sizeof(text) - 1};
-    tb_shader_compile_request request = {0};
-    tb_shader_compiled output = {0};
+    tb_shader_compile_request request = TB_ZERO;
+    tb_shader_compiled output = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     request.source.path = MAIN_PATH;
     request.source.files = &file;

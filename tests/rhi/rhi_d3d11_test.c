@@ -42,22 +42,22 @@ TB_TEST(rhi_d3d11, a_swap_chain_presents)
     tb_window *window = NULL;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
     tb_rhi_texture first = {0};
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(system,
-                         &(tb_window_options){.title = "d3d11", .width = 320, .height = 180},
-                         &window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(system,
+                                          TB_TEMPORARY(tb_window_options, .title = "d3d11",
+                                                       .width = 320, .height = 180),
+                                          &window, NULL),
+                         ==, TB_WINDOW_OK);
     rig_open(&opened, TB_RHI_BACKEND_D3D11);
-    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(opened.device, window,
-                                                  &(tb_rhi_swap_chain_desc){.vsync = false}, &chain,
-                                                  &error),
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
+                             opened.device, window,
+                             TB_TEMPORARY(tb_rhi_swap_chain_desc, .vsync = false), &chain, &error),
                          ==, TB_RHI_OK);
     first = tb_rhi_swap_chain_current(chain);
     for (int frame = 0; frame < 6; frame++)
@@ -65,14 +65,16 @@ TB_TEST(rhi_d3d11, a_swap_chain_presents)
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
         const tb_rhi_texture image = tb_rhi_swap_chain_current(chain);
         tb_rhi_pass pass = {.color_count = 1};
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                                   .before = TB_RHI_STATE_PRESENT,
-                                                   .after = TB_RHI_STATE_RENDER_TARGET});
-        pass.colors[0] = (tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                              .before = TB_RHI_STATE_PRESENT,
+                                              .after = TB_RHI_STATE_RENDER_TARGET));
+        pass.colors[0] =
+            TB_LITERAL(tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
         memcpy(pass.colors[0].clear, colors[frame % 3], sizeof(colors[0]));
         tb_rhi_cmd_begin_pass(list, &pass);
         tb_rhi_cmd_end_pass(list);
-        TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+        TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                            TB_RHI_OK);
         TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         if (frame == 0)
         {
@@ -104,7 +106,7 @@ TB_TEST(rhi_d3d11, a_hardware_device_or_a_reason)
                                      .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device *device = NULL;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     const tb_rhi_result result = tb_rhi_device_create(&options, &device, &error);
 
     if (result != TB_RHI_OK)
@@ -131,7 +133,7 @@ static bool count_warnings(void *context, const tb_log_record *record, const cha
 {
     (void)text;
     (void)text_length;
-    warnings *const heard = context;
+    warnings *const heard = (warnings *)context;
     heard->count += record->level == TB_LOG_WARNING ? 1u : 0u;
     return true;
 }
@@ -149,25 +151,25 @@ TB_TEST(rhi_d3d11, what_it_cannot_copy_is_said_once)
     TB_TEST_REQUIRE_UINT(tb_log_set_propagate(opened.log, false), ==, TB_LOG_OK);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(opened.log, counter), ==, TB_LOG_OK);
     tb_log_handler_release(counter);
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = RIG_PITCH * 4,
-                                                                    .usage = TB_RHI_BUFFER_STORAGE},
-                                              &source, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(
+            opened.device,
+            TB_TEMPORARY(tb_rhi_buffer_desc, .size = RIG_PITCH * 4, .usage = TB_RHI_BUFFER_STORAGE),
+            &source, NULL),
+        ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(opened.device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = 4,
-                                                     .height = 4,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED},
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 4,
+                                           .height = 4, .usage = TB_RHI_TEXTURE_SAMPLED),
                               &texture, NULL),
         ==, TB_RHI_OK);
     for (int round = 0; round < 2; round++)
     {
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-        tb_rhi_cmd_copy_buffer_to_texture(
-            list,
-            &(tb_rhi_texture_copy){.buffer = source, .row_pitch = RIG_PITCH, .texture = texture});
+        tb_rhi_cmd_copy_buffer_to_texture(list,
+                                          TB_TEMPORARY(tb_rhi_texture_copy, .buffer = source,
+                                                       .row_pitch = RIG_PITCH, .texture = texture));
         rig_run(&opened, list);
     }
     TB_TEST_EXPECT_UINT(heard.count, ==, 1);
@@ -184,7 +186,7 @@ TB_TEST(rhi_d3d11, the_renderer_setting_names_d3d11)
     tb_rhi_device_options options = {.adapter = TB_RHI_ADAPTER_SOFTWARE};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device *device = NULL;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_REQUIRE_UINT(tb_settings_set(settings, TB_SETTING_LAYER_COMMAND_LINE,

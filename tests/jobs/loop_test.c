@@ -37,7 +37,7 @@ typedef struct visits
 
 static void visit_a_range(void *argument, size_t first, size_t count)
 {
-    visits *const seen = argument;
+    visits *const seen = (visits *)argument;
     const bool is_too_long = seen->grain != 0 && count > seen->grain;
 
     (void)tb_platform_atomic_size_add(&seen->range_count, 1);
@@ -74,7 +74,7 @@ static size_t run_and_check_a_loop(tb_jobs *jobs, size_t count, size_t grain)
     visits seen = {.count = count, .grain = grain};
     size_t range_count = 0;
 
-    seen.by_iteration = tb_calloc(count, sizeof(*seen.by_iteration));
+    seen.by_iteration = (tb_platform_atomic_size *)tb_calloc(count, sizeof(*seen.by_iteration));
     tb_jobs_for(jobs, count, grain, visit_a_range, &seen);
     range_count = tb_platform_atomic_size_load(&seen.range_count);
     TB_TEST_EXPECT_UINT(tb_platform_atomic_size_load(&seen.bad_range_count), ==, 0);
@@ -165,7 +165,7 @@ static void count_a_call(void *argument, size_t first, size_t count)
 {
     (void)first;
     (void)count;
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 TB_TEST(jobs_loop, a_loop_of_no_iterations_calls_nothing)
@@ -200,7 +200,7 @@ typedef struct sum
 
 static void add_a_range(void *argument, size_t first, size_t count)
 {
-    sum *const whole = argument;
+    sum *const whole = (sum *)argument;
     size_t part = 0;
 
     for (size_t index = first; index < first + count; index++)
@@ -216,7 +216,7 @@ static void add_a_range(void *argument, size_t first, size_t count)
 TB_TEST(jobs_loop, the_work_is_done_when_the_loop_returns)
 {
     tb_jobs *const jobs = create_with_workers(4);
-    uint32_t *const values = tb_calloc(SUM_COUNT, sizeof(*values));
+    uint32_t *const values = (uint32_t *)tb_calloc(SUM_COUNT, sizeof(*values));
     size_t expected = 0;
     size_t wrong_count = 0;
 
@@ -259,7 +259,7 @@ typedef struct meeting
 
 static void meet_the_other_ranges(void *argument, size_t first, size_t count)
 {
-    meeting *const all = argument;
+    meeting *const all = (meeting *)argument;
     const uint64_t start = tb_platform_clock_nanoseconds();
 
     (void)count;
@@ -281,7 +281,7 @@ static void meet_the_other_ranges(void *argument, size_t first, size_t count)
 TB_TEST(jobs_loop, ranges_run_at_the_same_time_on_the_workers_and_the_caller)
 {
     tb_jobs *const jobs = create_with_workers(MEETING_SIZE - 1);
-    meeting all = {0};
+    meeting all = TB_ZERO;
     const uint64_t own_id = tb_thread_current_id();
     size_t own_count = 0;
 
@@ -324,7 +324,7 @@ typedef struct grid_row
 
 static void visit_cells_of_a_row(void *argument, size_t first, size_t count)
 {
-    const grid_row *const row = argument;
+    const grid_row *const row = (const grid_row *)argument;
 
     for (size_t index = first; index < first + count; index++)
     {
@@ -334,7 +334,7 @@ static void visit_cells_of_a_row(void *argument, size_t first, size_t count)
 
 static void loop_over_rows(void *argument, size_t first, size_t count)
 {
-    grid *const whole = argument;
+    grid *const whole = (grid *)argument;
 
     for (size_t row = first; row < first + count; row++)
     {
@@ -369,7 +369,8 @@ TB_TEST(jobs_loop, a_loop_inside_a_loop_finishes)
         grid whole = {.jobs = create_with_workers(worker_counts[index])};
 
         TB_TEST_CONTEXT("%zu workers", worker_counts[index]);
-        whole.cells = tb_calloc(OUTER_COUNT * INNER_COUNT, sizeof(*whole.cells));
+        whole.cells =
+            (tb_platform_atomic_size *)tb_calloc(OUTER_COUNT * INNER_COUNT, sizeof(*whole.cells));
         tb_jobs_for(whole.jobs, OUTER_COUNT, 1, loop_over_rows, &whole);
         TB_TEST_EXPECT_UINT(count_cells_that_are_not_one(&whole), ==, 0);
         tb_jobs_destroy(whole.jobs);
@@ -379,7 +380,7 @@ TB_TEST(jobs_loop, a_loop_inside_a_loop_finishes)
 
 static void loop_over_the_grid_from_a_job(void *argument)
 {
-    grid *const whole = argument;
+    grid *const whole = (grid *)argument;
 
     tb_jobs_for(whole->jobs, OUTER_COUNT, 2, loop_over_rows, whole);
 }
@@ -388,7 +389,8 @@ TB_TEST(jobs_loop, a_loop_runs_from_inside_a_job)
 {
     grid whole = {.jobs = create_with_workers(2)};
 
-    whole.cells = tb_calloc(OUTER_COUNT * INNER_COUNT, sizeof(*whole.cells));
+    whole.cells =
+        (tb_platform_atomic_size *)tb_calloc(OUTER_COUNT * INNER_COUNT, sizeof(*whole.cells));
     tb_jobs_wait(whole.jobs, tb_jobs_run(whole.jobs, loop_over_the_grid_from_a_job, &whole));
     TB_TEST_EXPECT_UINT(count_cells_that_are_not_one(&whole), ==, 0);
     tb_jobs_destroy(whole.jobs);
@@ -406,12 +408,12 @@ static void loop_with_null_jobs(void *context)
 
 static void loop_with_no_body(void *context)
 {
-    tb_jobs_for(context, 10, 1, NULL, NULL);
+    tb_jobs_for((tb_jobs *)context, 10, 1, NULL, NULL);
 }
 
 static void loop_of_nothing_with_no_body(void *context)
 {
-    tb_jobs_for(context, 0, 1, NULL, NULL);
+    tb_jobs_for((tb_jobs *)context, 0, 1, NULL, NULL);
 }
 
 TB_TEST(jobs_loop, bad_arguments_violate_the_contract)

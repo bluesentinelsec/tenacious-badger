@@ -31,7 +31,7 @@ bool graph_kind_has_output(graph_kind kind)
 
 void graph_init(graph_model *graph)
 {
-    *graph = (graph_model){.next_id = 1};
+    *graph = TB_LITERAL(graph_model){.next_id = 1};
 }
 
 void graph_free(graph_model *graph)
@@ -40,7 +40,7 @@ void graph_free(graph_model *graph)
     tb_free(graph->groups);
     tb_free(graph->slots);
     tb_free(graph->copied);
-    *graph = (graph_model){0};
+    *graph = TB_LITERAL(graph_model){0};
 }
 
 /* ---------------------------------------------------------------------------
@@ -77,19 +77,20 @@ static graph_node *graph_add_node(graph_model *graph, graph_kind kind, tb_vec2 p
     if (graph->count == graph->capacity)
     {
         graph->capacity = graph->capacity > 0 ? graph->capacity * 2 : 64;
-        graph->nodes = tb_realloc_array(graph->nodes, graph->capacity, sizeof(*graph->nodes));
+        graph->nodes =
+            (graph_node *)tb_realloc_array(graph->nodes, graph->capacity, sizeof(*graph->nodes));
     }
     if ((size_t)id >= graph->slot_capacity)
     {
         const size_t grown = graph->slot_capacity > 0 ? graph->slot_capacity * 2 : 128;
 
-        graph->slots = tb_realloc_array(graph->slots, grown, sizeof(*graph->slots));
+        graph->slots = (uint32_t *)tb_realloc_array(graph->slots, grown, sizeof(*graph->slots));
         memset(graph->slots + graph->slot_capacity, 0,
                (grown - graph->slot_capacity) * sizeof(*graph->slots));
         graph->slot_capacity = grown;
     }
     graph_node *const node = &graph->nodes[graph->count];
-    *node = (graph_node){.id = id, .kind = kind, .position = position};
+    *node = TB_LITERAL(graph_node){.id = id, .kind = kind, .position = position};
     (void)tb_fmt_buffer(node->title, sizeof(node->title), "%s", graph_kind_name(kind));
     graph->count++;
     graph->slots[id] = (uint32_t)graph->count;
@@ -112,20 +113,20 @@ tb_canvas_rect graph_node_rect(const graph_node *node)
     const size_t inputs = graph_kind_inputs(node->kind);
     const float rows = inputs > 1 ? (float)inputs : 1.0f;
 
-    return (tb_canvas_rect){node->position.x, node->position.y, GRAPH_NODE_WIDTH,
-                            GRAPH_NODE_HEADING + rows * GRAPH_NODE_ROW + GRAPH_NODE_FOOT};
+    return TB_LITERAL(tb_canvas_rect){node->position.x, node->position.y, GRAPH_NODE_WIDTH,
+                                      GRAPH_NODE_HEADING + rows * GRAPH_NODE_ROW + GRAPH_NODE_FOOT};
 }
 
 tb_vec2 graph_input_place(const graph_node *node, size_t input)
 {
-    return (tb_vec2){node->position.x, node->position.y + GRAPH_NODE_HEADING +
-                                           GRAPH_NODE_ROW * ((float)input + 0.5f)};
+    return TB_LITERAL(tb_vec2){node->position.x, node->position.y + GRAPH_NODE_HEADING +
+                                                     GRAPH_NODE_ROW * ((float)input + 0.5f)};
 }
 
 tb_vec2 graph_output_place(const graph_node *node)
 {
-    return (tb_vec2){node->position.x + GRAPH_NODE_WIDTH,
-                     node->position.y + GRAPH_NODE_HEADING + GRAPH_NODE_ROW * 0.5f};
+    return TB_LITERAL(tb_vec2){node->position.x + GRAPH_NODE_WIDTH,
+                               node->position.y + GRAPH_NODE_HEADING + GRAPH_NODE_ROW * 0.5f};
 }
 
 static bool graph_rect_holds(tb_canvas_rect rect, tb_vec2 point)
@@ -226,10 +227,10 @@ bool graph_group_rect(const graph_model *graph, uint32_t group, tb_canvas_rect *
     {
         return false;
     }
-    *rect =
-        (tb_canvas_rect){left - GRAPH_GROUP_MARGIN, top - GRAPH_GROUP_MARGIN - GRAPH_GROUP_HEADING,
-                         right - left + GRAPH_GROUP_MARGIN * 2.0f,
-                         bottom - top + GRAPH_GROUP_MARGIN * 2.0f + GRAPH_GROUP_HEADING};
+    *rect = TB_LITERAL(tb_canvas_rect){
+        left - GRAPH_GROUP_MARGIN, top - GRAPH_GROUP_MARGIN - GRAPH_GROUP_HEADING,
+        right - left + GRAPH_GROUP_MARGIN * 2.0f,
+        bottom - top + GRAPH_GROUP_MARGIN * 2.0f + GRAPH_GROUP_HEADING};
     return true;
 }
 
@@ -295,8 +296,8 @@ static bool graph_depends(const graph_model *graph, uint32_t node, uint32_t on)
 {
     bool found = false;
     size_t waiting = 0;
-    uint32_t *const list = tb_calloc(graph->count + 1, sizeof(*list));
-    bool *const seen = tb_calloc(graph->slot_capacity + 1, sizeof(*seen));
+    uint32_t *const list = (uint32_t *)tb_calloc(graph->count + 1, sizeof(*list));
+    bool *const seen = (bool *)tb_calloc(graph->slot_capacity + 1, sizeof(*seen));
 
     list[waiting] = node;
     waiting++;
@@ -552,9 +553,9 @@ size_t graph_copy(graph_model *graph)
         return 0;
     }
     /* Where each selected node is in the copy, plus one, by its id. */
-    uint32_t *const places = tb_calloc(graph->slot_capacity + 1, sizeof(*places));
+    uint32_t *const places = (uint32_t *)tb_calloc(graph->slot_capacity + 1, sizeof(*places));
     tb_free(graph->copied);
-    graph->copied = tb_calloc(selected, sizeof(*graph->copied));
+    graph->copied = (graph_node *)tb_calloc(selected, sizeof(*graph->copied));
     for (size_t index = 0; index < graph->count; index++)
     {
         if (graph->nodes[index].selected)
@@ -600,7 +601,7 @@ tb_vec2 graph_paste_place(const graph_model *graph)
     const tb_vec2 corner = graph_copied_corner(graph);
     const float along = GRAPH_PASTE_STEP * (float)(graph->pastes + 1u);
 
-    return (tb_vec2){corner.x + along, corner.y + along};
+    return TB_LITERAL(tb_vec2){corner.x + along, corner.y + along};
 }
 
 size_t graph_paste(graph_model *graph, tb_vec2 at)
@@ -649,11 +650,11 @@ uint32_t graph_group_selected(graph_model *graph, const char *title)
     if (graph->group_count == graph->group_capacity)
     {
         graph->group_capacity = graph->group_capacity > 0 ? graph->group_capacity * 2 : 8;
-        graph->groups =
-            tb_realloc_array(graph->groups, graph->group_capacity, sizeof(*graph->groups));
+        graph->groups = (graph_group *)tb_realloc_array(graph->groups, graph->group_capacity,
+                                                        sizeof(*graph->groups));
     }
     graph_group *const group = &graph->groups[graph->group_count];
-    *group = (graph_group){.id = id};
+    *group = TB_LITERAL(graph_group){.id = id};
     (void)tb_fmt_buffer(group->title, sizeof(group->title), "%s", title);
     graph->group_count++;
     graph->next_id++;
@@ -753,8 +754,8 @@ void graph_evaluate(graph_model *graph)
     }
     /* Each node after its inputs, with a list in place of recursion: a
      * node is opened, its inputs are worked out, and then it is. */
-    uint8_t *const state = tb_calloc(graph->count, sizeof(*state));
-    size_t *const open = tb_calloc(graph->count, sizeof(*open));
+    uint8_t *const state = (uint8_t *)tb_calloc(graph->count, sizeof(*state));
+    size_t *const open = (size_t *)tb_calloc(graph->count, sizeof(*open));
     for (size_t index = 0; index < graph->count; index++)
     {
         graph->nodes[index].feeds = false;
@@ -852,8 +853,8 @@ void graph_generate(graph_model *graph, size_t count, uint64_t seed)
             /* Its second input is a number of its own, below the node
              * before it, so that the link to it runs forward. Adding it may
              * move the nodes, so the node is the one before the last. */
-            graph_node *const number =
-                graph_add_node(graph, GRAPH_NUMBER, (tb_vec2){place.x - across, place.y + 100.0f});
+            graph_node *const number = graph_add_node(
+                graph, GRAPH_NUMBER, TB_LITERAL(tb_vec2){place.x - across, place.y + 100.0f});
 
             number->number = (float)tb_rng_below(&rng, 9) + 1.0f;
             graph->nodes[graph->count - 2].inputs[1] = number->id;

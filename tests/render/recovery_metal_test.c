@@ -1,4 +1,5 @@
 #include "badger/canvas.h"
+#include "badger/language.h"
 #include "badger/test.h"
 #include "badger/window.h"
 #include "render/renderer_internal.h"
@@ -8,8 +9,8 @@ static tb_rhi_result fail_upload(tb_renderer_upload_target target, tb_renderer_s
 {
     (void)target;
     (void)source;
-    *error = (tb_rhi_error){.result = TB_RHI_OUT_OF_MEMORY,
-                            .message = "injected staging allocation failure"};
+    *error = TB_LITERAL(tb_rhi_error){.result = TB_RHI_OUT_OF_MEMORY,
+                                      .message = "injected staging allocation failure"};
     return error->result;
 }
 
@@ -22,13 +23,14 @@ TB_TEST(renderer_metal, recovery_keeps_canvas_edits_and_restarts_temporal_histor
     }
     tb_window *window = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 80, .height = 60),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     tb_renderer *renderer = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_renderer_options options = {.window = window,
-                                         .profile = TB_RENDERER_PROFILE_FULL,
-                                         .device = {.backend = TB_RHI_BACKEND_METAL}};
+                                         .device = {.backend = TB_RHI_BACKEND_METAL},
+                                         .profile = TB_RENDERER_PROFILE_FULL};
     const tb_rhi_result opened = tb_renderer_create(&options, &renderer, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
@@ -39,9 +41,10 @@ TB_TEST(renderer_metal, recovery_keeps_canvas_edits_and_restarts_temporal_histor
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
     tb_image *const image = tb_image_create(
-        renderer, &(tb_image_desc){.width = 2, .height = 2, .filter = TB_IMAGE_NEAREST}, NULL, 0);
+        renderer, TB_TEMPORARY(tb_image_desc, .width = 2, .height = 2, .filter = TB_IMAGE_NEAREST),
+        NULL, 0);
     uint8_t patch[4] = {0, 255, 0, 255};
-    tb_image_update(renderer, image, (tb_rhi_rect){1, 1, 1, 1}, patch, sizeof(patch));
+    tb_image_update(renderer, image, TB_LITERAL(tb_rhi_rect){1, 1, 1, 1}, patch, sizeof(patch));
     patch[1] = 0; /* the caller's pixels can now be reused */
     const tb_camera camera = tb_camera_orthographic(1);
     for (unsigned frame = 0; frame < 2; frame++)
@@ -63,9 +66,10 @@ TB_TEST(renderer_metal, recovery_keeps_canvas_edits_and_restarts_temporal_histor
             TB_TEST_EXPECT_UINT(renderer->jitter_frame, ==, 0);
         }
         tb_renderer_capture_next_frame(renderer);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-        tb_canvas_draw_sprite(
-            renderer, &(tb_canvas_sprite){.image = image, .size = {32, 32}, .tint = {1, 1, 1, 1}});
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+        tb_canvas_draw_sprite(renderer, TB_TEMPORARY(tb_canvas_sprite, .image = image,
+                                                     .size = {32, 32}, .tint = {1, 1, 1, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
         uint32_t width = 0, height = 0;
         const uint8_t *const pixels = tb_renderer_captured(renderer, &width, &height);

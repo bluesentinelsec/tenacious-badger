@@ -19,7 +19,7 @@ typedef struct levels_state
 
 static void run_make(void *context)
 {
-    const levels_state *const state = context;
+    const levels_state *const state = (const levels_state *)context;
     tb_mesh_levels levels = TB_MESH_LEVELS_INIT;
 
     tb_mesh_levels_make(state->vertices, state->vertex_count, state->indices, state->index_count,
@@ -45,9 +45,9 @@ void tb_bench_mesh_levels(tb_bench *bench)
                          &state.indices, &state.index_count);
         const tb_bench_case one = {.name = names[index],
                                    .variant = "tb_mesh_levels_make",
+                                   .operations = (double)(state.index_count / 3u),
                                    .run = run_make,
-                                   .context = &state,
-                                   .operations = (double)(state.index_count / 3u)};
+                                   .context = &state};
         tb_bench_measure(bench, "mesh_levels", &one, 1);
         tb_free(state.vertices);
         tb_free(state.indices);

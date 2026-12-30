@@ -30,17 +30,18 @@ typedef struct view_fixture
 
 static void view_open_with(view_fixture *fixture, tb_ruby_repl_view_options *options)
 {
-    *fixture = (view_fixture){0};
+    *fixture = TB_LITERAL(view_fixture) TB_ZERO;
     gui_fixture_open(&fixture->gui, 1.0f);
     options->repl.banner = "";
     TB_TEST_REQUIRE_UINT(
         tb_ruby_repl_view_create(tb_gui_root(fixture->gui.gui), options, &fixture->view), ==,
         TB_SCRIPT_OK);
     const tb_widget widget = tb_ruby_repl_view_widget(fixture->view);
-    TB_TEST_REQUIRE(tb_grid(widget, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
-    (void)tb_grid_row_configure(tb_gui_root(fixture->gui.gui), 0, &(tb_grid_track){.weight = 1.0f});
+    TB_TEST_REQUIRE(tb_grid(widget, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
+    (void)tb_grid_row_configure(tb_gui_root(fixture->gui.gui), 0,
+                                TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_grid_column_configure(tb_gui_root(fixture->gui.gui), 0,
-                                   &(tb_grid_track){.weight = 1.0f});
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     gui_update(&fixture->gui);
     TB_TEST_REQUIRE(tb_widget_focus(tb_ruby_repl_view_input(fixture->view)));
     gui_update(&fixture->gui);
@@ -48,7 +49,7 @@ static void view_open_with(view_fixture *fixture, tb_ruby_repl_view_options *opt
 
 static void view_open(view_fixture *fixture)
 {
-    tb_ruby_repl_view_options options = {0};
+    tb_ruby_repl_view_options options = TB_ZERO;
     view_open_with(fixture, &options);
 }
 
@@ -60,7 +61,7 @@ static void view_close(view_fixture *fixture)
 
 static tb_text view_transcript(const view_fixture *fixture)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(tb_ruby_repl_view_transcript(fixture->view), "text", &value));
     return value.text;
 }
@@ -84,7 +85,7 @@ static void view_press(view_fixture *fixture, const char *keys)
     tb_text word = {0};
     while (tb_text_split_next(&words, &word))
     {
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t count = 0;
         if (word.length > 1 && tb_keystroke_parse(word, &key, 1, &count, NULL))
         {
@@ -114,7 +115,7 @@ static void view_wait(view_fixture *fixture)
  * after =>, and the input is empty for the next. */
 TB_TEST(ruby_repl_view, an_entry_typed_into_the_input_runs_and_its_value_is_in_the_transcript)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     gui_type(&fixture.gui, "x = 40 + 2");
     TB_TEST_EXPECT(tb_text_equal(view_entry(&fixture), TB_TEXT("x = 40 + 2")));
@@ -135,7 +136,7 @@ TB_TEST(ruby_repl_view, an_entry_typed_into_the_input_runs_and_its_value_is_in_t
  * with a letter is the REPL's key, not text: Ctrl+A goes to the start. */
 TB_TEST(ruby_repl_view, tab_completes_and_control_keys_edit_the_entry)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     gui_type(&fixture.gui, "[3].fir");
     gui_key(&fixture.gui, TB_KEY_TAB, 0);
@@ -155,7 +156,7 @@ TB_TEST(ruby_repl_view, tab_completes_and_control_keys_edit_the_entry)
  * otherwise, which a host takes to pause. */
 TB_TEST(ruby_repl_view, escape_ends_a_search_and_is_otherwise_not_the_views)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     TB_TEST_EXPECT(!tb_ruby_repl_view_wants_escape(fixture.view));
     view_press(&fixture, "C-r");
@@ -169,7 +170,7 @@ TB_TEST(ruby_repl_view, escape_ends_a_search_and_is_otherwise_not_the_views)
  * meanwhile; keys typed while it ran are typed once it has ended. */
 TB_TEST(ruby_repl_view, ctrl_c_interrupts_a_running_entry_and_keys_typed_meanwhile_wait)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "while Space true; Space end Enter");
     TB_TEST_EXPECT(tb_ruby_repl_view_running(fixture.view));
@@ -194,7 +195,7 @@ TB_TEST(ruby_repl_view, ctrl_c_interrupts_a_running_entry_and_keys_typed_meanwhi
  * on an empty one is the end of the input. */
 TB_TEST(ruby_repl_view, gets_reads_a_line_typed_into_the_input)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "name Space = Space gets Enter");
     view_wait(&fixture);
@@ -217,7 +218,7 @@ TB_TEST(ruby_repl_view, gets_reads_a_line_typed_into_the_input)
 /* Ctrl+C while an entry reads a line ends the read and interrupts it. */
 TB_TEST(ruby_repl_view, ctrl_c_while_a_line_is_read_interrupts_the_entry)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "loop Space { Space gets Space } Enter");
     view_wait(&fixture);
@@ -232,7 +233,7 @@ TB_TEST(ruby_repl_view, ctrl_c_while_a_line_is_read_interrupts_the_entry)
 /* `exit` ends the REPL with its status; the input then takes no keys. */
 TB_TEST(ruby_repl_view, exit_ends_the_repl_with_its_status)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "exit(3) Enter");
     view_wait(&fixture);
@@ -247,7 +248,7 @@ TB_TEST(ruby_repl_view, exit_ends_the_repl_with_its_status)
 /* Ctrl+L empties the transcript; what is printed after it is all it holds. */
 TB_TEST(ruby_repl_view, ctrl_l_clears_the_transcript)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "1 Enter");
     view_wait(&fixture);
@@ -263,8 +264,8 @@ TB_TEST(ruby_repl_view, ctrl_l_clears_the_transcript)
 /* A transcript past its limit drops its oldest lines, whole. */
 TB_TEST(ruby_repl_view, the_transcript_keeps_within_its_limit)
 {
-    view_fixture fixture = {0};
-    tb_ruby_repl_view_options options = {0};
+    view_fixture fixture = TB_ZERO;
+    tb_ruby_repl_view_options options = TB_ZERO;
     options.transcript_limit = 4096;
     view_open_with(&fixture, &options);
     view_press(&fixture, "500.times Space do Space |i| Space puts(\"line Space #{i}\") Space end "
@@ -280,7 +281,7 @@ TB_TEST(ruby_repl_view, the_transcript_keeps_within_its_limit)
 /* A paste goes into the entry whole, newlines and all. */
 TB_TEST(ruby_repl_view, a_paste_goes_into_the_entry)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     tb_gui_set_clipboard(fixture.gui.gui, TB_TEXT("def double(n)\n  n * 2\nend"));
     gui_key(&fixture.gui, TB_KEY_V, TB_MODIFIER_CONTROL);
@@ -297,7 +298,7 @@ TB_TEST(ruby_repl_view, a_paste_goes_into_the_entry)
  * whenever the entry ends. */
 TB_TEST(ruby_repl_view, what_is_typed_as_an_entry_ends_stays_in_order)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "while Space true; Space end Enter");
     view_press(&fixture, "7 Space");
@@ -324,7 +325,7 @@ TB_TEST(ruby_repl_view, what_is_typed_as_an_entry_ends_stays_in_order)
  * runs; the view is then only freed. */
 TB_TEST(ruby_repl_view, a_gui_destroyed_first_stops_the_views_thread)
 {
-    view_fixture fixture = {0};
+    view_fixture fixture = TB_ZERO;
     view_open(&fixture);
     view_press(&fixture, "while Space true; Space end Enter");
     TB_TEST_EXPECT(tb_ruby_repl_view_running(fixture.view));

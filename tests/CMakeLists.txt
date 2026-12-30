@@ -936,8 +936,14 @@ add_test(NAME source_checks.foundation_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_foundation.py" --self-test)
 add_test(NAME source_checks.analyzer_driver_self_test
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/analyze_with_clang.py" --self-test)
-add_test(NAME source_checks.sources_as_cpp_self_test
-    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_sources_as_cpp.py" --self-test)
+add_test(NAME source_checks.tables
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_tables.py")
+add_test(NAME source_checks.tables_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_tables.py" --self-test)
+add_test(NAME source_checks.type_names
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_type_names.py")
+add_test(NAME source_checks.type_names_self_test
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_type_names.py" --self-test)
 add_test(NAME source_checks.contracts
     COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/check_contracts.py")
 add_test(NAME source_checks.contracts_self_test
@@ -1391,6 +1397,7 @@ endif()
 # It is built into the directory of the test executables, where a library
 # that ships with a program is found.
 add_library(tb_library_fixture MODULE platform/library_fixture.c)
+target_include_directories(tb_library_fixture PRIVATE "${PROJECT_SOURCE_DIR}/include")
 set_target_properties(tb_library_fixture PROPERTIES PREFIX "" WINDOWS_EXPORT_ALL_SYMBOLS ON)
 tb_configure_target(tb_library_fixture)
 

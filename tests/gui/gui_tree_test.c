@@ -14,7 +14,7 @@ TB_TEST(gui_tree, a_stale_handle_is_detected_and_never_reused)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget label = tb_label(root, &(tb_label_desc){.text = "Hello"});
+    const tb_widget label = tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Hello"));
 
     TB_TEST_REQUIRE(tb_widget_alive(label));
     TB_TEST_EXPECT(tb_widget_alive(root));
@@ -124,7 +124,7 @@ static const char *const every_bits[] = {"a", "b"};
 
 static void every_init(tb_widget widget, void *data)
 {
-    every_data *const every = data;
+    every_data *const every = (every_data *)data;
 
     (void)widget;
     every->fixed = 7;
@@ -199,7 +199,7 @@ TB_TEST(gui_tree, a_game_registers_a_kind_found_by_its_name)
     every_destroys = 0;
     const tb_widget widget = tb_widget_create(tb_gui_root(fixture.gui), &every_kind);
     TB_TEST_EXPECT_INT(every_inits, ==, 1);
-    const every_data *const every = tb_widget_data(widget);
+    const every_data *const every = (const every_data *)tb_widget_data(widget);
     TB_TEST_REQUIRE_POINTER(every, !=, NULL);
     TB_TEST_EXPECT_INT(every->fixed, ==, 7);
     tb_widget_destroy(widget);
@@ -212,15 +212,15 @@ TB_TEST(gui_tree, every_type_of_property_is_read_and_set_by_name)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget widget = tb_widget_create(tb_gui_root(fixture.gui), &every_kind);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     size_t common = 0;
     const tb_font_spec face = {.role = TB_FONT_ROLE_HEADING, .weight = 700, .size = 20.0f};
     const tb_gui_value values[] = {
         tb_gui_bool(true),
         tb_gui_int(-12),
         tb_gui_float(2.5f),
-        tb_gui_vec2((tb_vec2){3.0f, 4.0f}),
-        tb_gui_color((tb_vec4){0.1f, 0.2f, 0.3f, 0.4f}),
+        tb_gui_vec2(TB_LITERAL(tb_vec2){3.0f, 4.0f}),
+        tb_gui_color(TB_LITERAL(tb_vec4){0.1f, 0.2f, 0.3f, 0.4f}),
         tb_gui_text(TB_TEXT("caption")),
         tb_gui_enum(2),
         tb_gui_flags(3u),
@@ -247,7 +247,7 @@ TB_TEST(gui_tree, every_type_of_property_is_read_and_set_by_name)
         TB_TEST_REQUIRE(tb_widget_get(widget, names[index], &value));
         TB_TEST_EXPECT_UINT(value.type, ==, values[index].type);
     }
-    const every_data *const every = tb_widget_data(widget);
+    const every_data *const every = (const every_data *)tb_widget_data(widget);
     TB_TEST_EXPECT(every->flag);
     TB_TEST_EXPECT_INT(every->number, ==, -12);
     TB_TEST_EXPECT_FLOAT(every->amount, ==, 2.5f);
@@ -294,8 +294,9 @@ TB_TEST(gui_tree, the_common_properties_are_every_widgets)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "Hi"});
-    tb_gui_value value = {0};
+    const tb_widget label =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "Hi"));
+    tb_gui_value value = TB_ZERO;
     size_t count = 0;
     const tb_gui_property *const common = tb_gui_common_properties(&count);
 
@@ -347,8 +348,8 @@ TB_TEST(gui_tree, the_common_properties_are_every_widgets)
     const tb_gui_value column = tb_gui_int(1);
     const tb_gui_value span = tb_gui_int(3);
     const tb_gui_value sticky = tb_gui_flags(TB_STICKY_EW);
-    const tb_gui_value padx = tb_gui_vec2((tb_vec2){2.0f, 5.0f});
-    const tb_gui_value pady = tb_gui_vec2((tb_vec2){1.0f, 6.0f});
+    const tb_gui_value padx = tb_gui_vec2(TB_LITERAL(tb_vec2){2.0f, 5.0f});
+    const tb_gui_value pady = tb_gui_vec2(TB_LITERAL(tb_vec2){1.0f, 6.0f});
     const tb_gui_value ipad = tb_gui_float(4.0f);
     TB_TEST_EXPECT(tb_widget_set(label, "column", &column));
     TB_TEST_EXPECT(tb_widget_set(label, "row_span", &span));
@@ -378,7 +379,7 @@ TB_TEST(gui_tree, the_common_properties_are_every_widgets)
     /* Places the grid does not take are refused. */
     const tb_gui_value below = tb_gui_int(-1);
     const tb_gui_value no_span = tb_gui_int(0);
-    const tb_gui_value negative = tb_gui_vec2((tb_vec2){-1.0f, 0.0f});
+    const tb_gui_value negative = tb_gui_vec2(TB_LITERAL(tb_vec2){-1.0f, 0.0f});
     TB_TEST_EXPECT(!tb_widget_set(label, "row", &below));
     TB_TEST_EXPECT(!tb_widget_set(label, "row_span", &no_span));
     TB_TEST_EXPECT(!tb_widget_set(label, "column_span", &no_span));
@@ -398,15 +399,15 @@ TB_TEST(gui_tree, the_engines_kinds_take_their_options_as_properties)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget frame =
-        tb_frame(root, &(tb_frame_desc){.padding = 6.0f, .background = true, .border = true});
-    const tb_widget label = tb_label(root, &(tb_label_desc){.text = "Text",
-                                                            .wrap_length = 40.0f,
-                                                            .justify = TB_FONT_ALIGN_RIGHT,
-                                                            .anchor = TB_GUI_ANCHOR_W});
-    const tb_widget button = tb_button(
-        root, &(tb_button_desc){.text = "OK", .command = ignore_event, .is_default = true});
-    tb_gui_value value = {0};
+    const tb_widget frame = tb_frame(
+        root, TB_TEMPORARY(tb_frame_desc, .padding = 6.0f, .background = true, .border = true));
+    const tb_widget label =
+        tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Text", .wrap_length = 40.0f,
+                                    .justify = TB_FONT_ALIGN_RIGHT, .anchor = TB_GUI_ANCHOR_W));
+    const tb_widget button =
+        tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "OK", .command = ignore_event,
+                                     .is_default = true));
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(frame, "padding", &value));
     TB_TEST_EXPECT_FLOAT(value.number, ==, 6.0f);

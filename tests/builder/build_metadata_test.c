@@ -18,12 +18,12 @@ static char publisher[] = "someone";
 
 static tb_build_project a_project(void)
 {
-    return (tb_build_project){.name = name,
-                              .binary = binary,
-                              .version = version,
-                              .description = description,
-                              .id = id,
-                              .publisher = publisher};
+    return TB_LITERAL(tb_build_project){.name = name,
+                                        .binary = binary,
+                                        .version = version,
+                                        .description = description,
+                                        .publisher = publisher,
+                                        .id = id};
 }
 
 static void expect_holds(const char *text, const char *part)

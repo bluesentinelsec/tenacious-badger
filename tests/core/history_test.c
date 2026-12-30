@@ -23,7 +23,7 @@ static size_t released = 0;
 
 static void change_back(const void *data, void *user)
 {
-    const change *const made = data;
+    const change *const made = (const change *)data;
 
     (void)user;
     *made->target = made->from;
@@ -31,7 +31,7 @@ static void change_back(const void *data, void *user)
 
 static void change_again(const void *data, void *user)
 {
-    const change *const made = data;
+    const change *const made = (const change *)data;
 
     (void)user;
     *made->target = made->to;
@@ -46,8 +46,8 @@ static void change_released(const void *data, void *user)
 
 static void change_merge(void *into, const void *from, void *user)
 {
-    change *const earlier = into;
-    const change *const later = from;
+    change *const earlier = (change *)into;
+    const change *const later = (const change *)from;
 
     (void)user;
     earlier->to = later->to;
@@ -60,14 +60,10 @@ static void set(tb_history *history, int32_t *target, int32_t value, const char 
     const change made = {.target = target, .from = *target, .to = value};
 
     *target = value;
-    tb_history_push(history, &(tb_history_action){.name = name,
-                                                  .data = &made,
-                                                  .size = sizeof(made),
-                                                  .undo = change_back,
-                                                  .redo = change_again,
-                                                  .release = change_released,
-                                                  .merge = merge,
-                                                  .merge_into = change_merge});
+    tb_history_push(history, TB_TEMPORARY(tb_history_action, .name = name, .data = &made,
+                                          .size = sizeof(made), .undo = change_back,
+                                          .redo = change_again, .release = change_released,
+                                          .merge = merge, .merge_into = change_merge));
 }
 
 /* Actions are taken back last first and made again first first, and a new
@@ -200,7 +196,7 @@ TB_TEST(core_history, the_actions_of_a_gesture_merge)
 
 static void merged_away(const void *data, void *user)
 {
-    int32_t *const count = user;
+    int32_t *const count = (int32_t *)user;
 
     (void)data;
     (*count)++;
@@ -211,29 +207,25 @@ static void merged_away(const void *data, void *user)
 TB_TEST(core_history, a_merge_without_a_function_keeps_the_earlier_action)
 {
     int32_t dropped = 0;
-    tb_history *const history = tb_history_create(&(tb_history_options){.user = &dropped});
+    tb_history *const history =
+        tb_history_create(TB_TEMPORARY(tb_history_options, .user = &dropped));
     const int32_t small = 1;
     const int64_t large = 2;
 
     for (int32_t index = 0; index < 3; index++)
     {
-        tb_history_push(history, &(tb_history_action){.data = &small,
-                                                      .size = sizeof(small),
-                                                      .undo = merged_away,
-                                                      .redo = merged_away,
-                                                      .release = merged_away,
-                                                      .merge = 7});
+        tb_history_push(history,
+                        TB_TEMPORARY(tb_history_action, .data = &small, .size = sizeof(small),
+                                     .undo = merged_away, .redo = merged_away,
+                                     .release = merged_away, .merge = 7));
     }
     TB_TEST_EXPECT_UINT(tb_history_undo_count(history), ==, 1);
     TB_TEST_EXPECT_INT(dropped, ==, 2);
-    tb_history_push(history, &(tb_history_action){.data = &large,
-                                                  .size = sizeof(large),
-                                                  .undo = merged_away,
-                                                  .redo = merged_away,
-                                                  .merge = 7});
+    tb_history_push(history, TB_TEMPORARY(tb_history_action, .data = &large, .size = sizeof(large),
+                                          .undo = merged_away, .redo = merged_away, .merge = 7));
     /* An action of no bytes is one too. */
-    tb_history_push(history,
-                    &(tb_history_action){.undo = merged_away, .redo = merged_away, .merge = 7});
+    tb_history_push(history, TB_TEMPORARY(tb_history_action, .undo = merged_away,
+                                          .redo = merged_away, .merge = 7));
     TB_TEST_EXPECT_UINT(tb_history_undo_count(history), ==, 3);
     tb_history_destroy(history);
 }
@@ -291,7 +283,7 @@ TB_TEST(core_history, a_saved_mark_follows_the_user_back_and_forth)
  * before them can no longer be reached. */
 TB_TEST(core_history, a_history_keeps_its_newest_steps)
 {
-    tb_history *const history = tb_history_create(&(tb_history_options){.limit = 4});
+    tb_history *const history = tb_history_create(TB_TEMPORARY(tb_history_options, .limit = 4));
     int32_t value = 0;
 
     released = 0;
@@ -318,10 +310,9 @@ static void pushes_again(const void *data, void *user)
     (void)user;
     /* Taking a change back through the code that makes changes must not
      * make history, nor take more back. */
-    tb_history_push(history, &(tb_history_action){.data = &nothing,
-                                                  .size = sizeof(nothing),
-                                                  .undo = change_released,
-                                                  .redo = change_released});
+    tb_history_push(history,
+                    TB_TEMPORARY(tb_history_action, .data = &nothing, .size = sizeof(nothing),
+                                 .undo = change_released, .redo = change_released));
     TB_TEST_EXPECT(!tb_history_undo(history));
     TB_TEST_EXPECT(!tb_history_redo(history));
 }
@@ -332,10 +323,9 @@ TB_TEST(core_history, an_action_taken_back_makes_no_history_of_its_own)
 {
     tb_history *const history = tb_history_create(NULL);
 
-    tb_history_push(history, &(tb_history_action){.data = &history,
-                                                  .size = sizeof(history),
-                                                  .undo = pushes_again,
-                                                  .redo = pushes_again});
+    tb_history_push(history,
+                    TB_TEMPORARY(tb_history_action, .data = &history, .size = sizeof(history),
+                                 .undo = pushes_again, .redo = pushes_again));
     TB_TEST_EXPECT(tb_history_undo(history));
     TB_TEST_EXPECT_UINT(tb_history_undo_count(history), ==, 0);
     TB_TEST_EXPECT_UINT(tb_history_redo_count(history), ==, 1);

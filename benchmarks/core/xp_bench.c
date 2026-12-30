@@ -27,7 +27,7 @@ typedef struct xp_state
 
 static void run_add(void *context)
 {
-    xp_state *const state = context;
+    xp_state *const state = (xp_state *)context;
     unsigned carry = 0;
 
     for (size_t call = 0; call < state->calls; call++)
@@ -39,7 +39,7 @@ static void run_add(void *context)
 
 static void run_multiply(void *context)
 {
-    xp_state *const state = context;
+    xp_state *const state = (xp_state *)context;
 
     for (size_t call = 0; call < state->calls; call++)
     {
@@ -50,7 +50,7 @@ static void run_multiply(void *context)
 
 static void run_divide(void *context)
 {
-    xp_state *const state = context;
+    xp_state *const state = (xp_state *)context;
 
     for (size_t call = 0; call < state->calls; call++)
     {
@@ -62,7 +62,7 @@ static void run_divide(void *context)
 
 static void run_to_decimal(void *context)
 {
-    xp_state *const state = context;
+    xp_state *const state = (xp_state *)context;
     size_t required = 0;
 
     for (size_t call = 0; call < state->calls; call++)

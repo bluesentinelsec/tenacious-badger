@@ -306,7 +306,7 @@ TB_TEST(media_wav_malformed, each_fault_is_named_with_its_chunk)
     {
         static wav_builder file;
         tb_sound *sound = NULL;
-        tb_wav_error error = {0};
+        tb_wav_error error = TB_ZERO;
         TB_TEST_CONTEXT("%s", cases[index].name);
         memset(&file, 0, sizeof(file));
         cases[index].build(&file);
@@ -325,9 +325,9 @@ TB_TEST(media_wav_malformed, each_fault_is_named_with_its_chunk)
 
 TB_TEST(media_wav_malformed, the_message_says_where)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     build_no_channels(&file);
     TB_TEST_EXPECT_UINT(tb_wav_read(file.bytes, file.length, NULL, &sound, &error), ==,
                         TB_WAV_MALFORMED);
@@ -348,7 +348,7 @@ typedef struct failing_stream
 
 static tb_stream_result failing_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    failing_stream *const stream = state;
+    failing_stream *const stream = (failing_stream *)state;
     *transferred = 0;
     if (stream->left == 0)
     {
@@ -377,14 +377,14 @@ TB_TEST(media_wav_malformed, a_stream_that_fails_is_input_that_failed)
 {
     static const size_t failures[] = {0, 12, 20, 44, 45};
     static const char *const chunks[] = {"", "", "fmt ", "data", "data"};
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     put_pcm16_mono(&file);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(failures); index++)
     {
         failing_stream state = {.bytes = file.bytes, .left = failures[index]};
         tb_stream stream = {.functions = &failing_functions, .state = &state};
         tb_sound *sound = NULL;
-        tb_wav_error error = {0};
+        tb_wav_error error = TB_ZERO;
         TB_TEST_CONTEXT("after %zu bytes", failures[index]);
         TB_TEST_EXPECT_UINT(tb_wav_read_stream(&stream, NULL, &sound, &error), ==,
                             TB_WAV_INPUT_FAILED);
@@ -399,7 +399,7 @@ static void *refusing_allocate(void *context, void *memory, size_t old_size, siz
                                size_t alignment)
 {
     const tb_allocator heap = tb_allocator_heap();
-    const size_t *const limit = context;
+    const size_t *const limit = (const size_t *)context;
     if (new_size > *limit)
     {
         return NULL;
@@ -409,11 +409,11 @@ static void *refusing_allocate(void *context, void *memory, size_t old_size, siz
 
 TB_TEST(media_wav_malformed, samples_without_memory_are_reported)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     size_t limit = 1024;
     const tb_allocator allocator = {.function = refusing_allocate, .context = &limit};
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     const unsigned char samples[4000] = {0};
     wav_begin(&file, "RIFF");
     wav_fmt(&file, 1, 1, 8000, 1, 8);
@@ -495,7 +495,7 @@ static void read_every_way(const unsigned char *bytes, size_t length)
     {
         unsigned char block[100] = {0};
         size_t frames = 0;
-        tb_wav_info info = {0};
+        tb_wav_info info = TB_ZERO;
         tb_wav_reader_info(reader, &info);
         while (tb_wav_reader_read(reader, block, sizeof(block), &frames, NULL) == TB_WAV_OK &&
                frames != 0)
@@ -517,7 +517,7 @@ TB_TEST(media_wav_malformed, the_seeds_read)
     {
         static wav_builder file;
         tb_sound *sound = NULL;
-        tb_wav_error error = {0};
+        tb_wav_error error = TB_ZERO;
         TB_TEST_CONTEXT("seed %zu", kind);
         memset(&file, 0, sizeof(file));
         build_seed(&file, kind);
@@ -542,7 +542,7 @@ TB_TEST(media_wav_malformed, mutations_never_read_out_of_bounds)
         for (size_t length = 0; length < seed.length; length++)
         {
             /* A copy of exactly the length, so a read past it is caught. */
-            unsigned char *const cut = tb_allocator_alloc(NULL, length + 1, 1);
+            unsigned char *const cut = (unsigned char *)tb_allocator_alloc(NULL, length + 1, 1);
             memcpy(cut, seed.bytes, length);
             read_every_way(cut, length);
             tb_allocator_free(NULL, cut, length + 1, 1);
@@ -571,7 +571,7 @@ TB_TEST(media_wav_malformed, mutations_never_read_out_of_bounds)
                     break;
                 }
             }
-            unsigned char *const copy = tb_allocator_alloc(NULL, length, 1);
+            unsigned char *const copy = (unsigned char *)tb_allocator_alloc(NULL, length, 1);
             memcpy(copy, mutated, length);
             read_every_way(copy, length);
             tb_allocator_free(NULL, copy, length, 1);

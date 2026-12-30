@@ -37,7 +37,7 @@ static const tb_vec3 shapes_lamp_colors[SHAPES_LAMP_COUNT] = {{1.0f, 0.55f, 0.25
 static bool shapes_create(tb_host_context *context, void **state)
 {
     tb_renderer *const renderer = tb_host_context_renderer(context);
-    shapes_scene *const scene = tb_calloc(1, sizeof(*scene));
+    shapes_scene *const scene = (shapes_scene *)tb_calloc(1, sizeof(*scene));
 
     *state = scene;
     scene->cube = tb_mesh_create_shape(renderer, TB_MESH_CUBE, 0);
@@ -56,20 +56,20 @@ static tb_light shapes_lamp(size_t index, float angle)
     lamp.color = shapes_lamp_colors[index];
     lamp.intensity = 6.0f;
     lamp.range = 8.0f;
-    lamp.position = (tb_vec3){SHAPES_LAMP_RADIUS * cosf(around), SHAPES_LAMP_HEIGHT,
-                              SHAPES_LAMP_RADIUS * sinf(around)};
+    lamp.position = TB_LITERAL(tb_vec3){SHAPES_LAMP_RADIUS * cosf(around), SHAPES_LAMP_HEIGHT,
+                                        SHAPES_LAMP_RADIUS * sinf(around)};
     return lamp;
 }
 
 static void shapes_enter(tb_host_context *context, void *state)
 {
-    shapes_scene *const scene = state;
+    shapes_scene *const scene = (shapes_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
     tb_light sun = TB_LIGHT_INIT;
     tb_camera camera = tb_camera_perspective(tb_radians(55.0f));
 
     sun.kind = TB_LIGHT_DIRECTIONAL;
-    sun.direction = (tb_vec3){-0.4f, -1.0f, -0.3f};
+    sun.direction = TB_LITERAL(tb_vec3){-0.4f, -1.0f, -0.3f};
     sun.intensity = 1.5f;
     scene->sun = tb_renderer_add_light(renderer, &sun);
     for (size_t index = 0; index < SHAPES_LAMP_COUNT; index++)
@@ -77,14 +77,15 @@ static void shapes_enter(tb_host_context *context, void *state)
         const tb_light lamp = shapes_lamp(index, 0.0f);
         scene->lamps[index] = tb_renderer_add_light(renderer, &lamp);
     }
-    (void)tb_camera_look_at(&camera, (tb_vec3){0.0f, 2.4f, 6.0f}, (tb_vec3){0.0f, 0.5f, 0.0f});
+    (void)tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0.0f, 2.4f, 6.0f},
+                            TB_LITERAL(tb_vec3){0.0f, 0.5f, 0.0f});
     tb_host_context_set_camera(context, &camera);
-    tb_host_context_set_clear(context, (tb_vec4){0.08f, 0.09f, 0.12f, 1.0f});
+    tb_host_context_set_clear(context, TB_LITERAL(tb_vec4){0.08f, 0.09f, 0.12f, 1.0f});
 }
 
 static void shapes_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    shapes_scene *const scene = state;
+    shapes_scene *const scene = (shapes_scene *)state;
 
     (void)context;
     scene->last_angle = scene->angle;
@@ -93,12 +94,12 @@ static void shapes_tick(tb_host_context *context, void *state, const tb_host_tim
 
 static void shapes_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    shapes_scene *const scene = state;
+    shapes_scene *const scene = (shapes_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
     const float angle = scene->last_angle + (scene->angle - scene->last_angle) * (float)time->alpha;
-    const tb_quat spin = tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, angle);
-    const tb_quat tumble =
-        tb_quat_mul(spin, tb_quat_from_axis_angle((tb_vec3){1.0f, 0.0f, 0.0f}, angle * 0.7f));
+    const tb_quat spin = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, angle);
+    const tb_quat tumble = tb_quat_mul(
+        spin, tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 0.0f, 0.0f}, angle * 0.7f));
 
     for (size_t index = 0; index < SHAPES_LAMP_COUNT; index++)
     {
@@ -106,26 +107,27 @@ static void shapes_draw(tb_host_context *context, void *state, const tb_host_tim
         (void)tb_renderer_set_light(renderer, scene->lamps[index], &lamp);
     }
     tb_renderer_draw_mesh(renderer, scene->floor,
-                          tb_mat4_from_trs((tb_vec3){0.0f, 0.0f, 0.0f}, tb_quat_identity(),
-                                           (tb_vec3){10.0f, 1.0f, 10.0f}),
-                          (tb_vec4){0.5f, 0.5f, 0.52f, 1.0f});
-    tb_renderer_draw_mesh(
-        renderer, scene->cube,
-        tb_mat4_from_trs((tb_vec3){-1.8f, 0.6f, 0.0f}, tumble, (tb_vec3){1.0f, 1.0f, 1.0f}),
-        (tb_vec4){0.85f, 0.3f, 0.25f, 1.0f});
-    tb_renderer_draw_mesh(
-        renderer, scene->sphere,
-        tb_mat4_from_trs((tb_vec3){0.0f, 0.7f, 0.0f}, spin, (tb_vec3){1.3f, 1.3f, 1.3f}),
-        (tb_vec4){0.9f, 0.85f, 0.75f, 1.0f});
-    tb_renderer_draw_mesh(
-        renderer, scene->torus,
-        tb_mat4_from_trs((tb_vec3){1.8f, 0.7f, 0.0f}, tumble, (tb_vec3){1.2f, 1.2f, 1.2f}),
-        (tb_vec4){0.25f, 0.6f, 0.4f, 1.0f});
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f},
+                                           tb_quat_identity(),
+                                           TB_LITERAL(tb_vec3){10.0f, 1.0f, 10.0f}),
+                          TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.52f, 1.0f});
+    tb_renderer_draw_mesh(renderer, scene->cube,
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){-1.8f, 0.6f, 0.0f}, tumble,
+                                           TB_LITERAL(tb_vec3){1.0f, 1.0f, 1.0f}),
+                          TB_LITERAL(tb_vec4){0.85f, 0.3f, 0.25f, 1.0f});
+    tb_renderer_draw_mesh(renderer, scene->sphere,
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.0f, 0.7f, 0.0f}, spin,
+                                           TB_LITERAL(tb_vec3){1.3f, 1.3f, 1.3f}),
+                          TB_LITERAL(tb_vec4){0.9f, 0.85f, 0.75f, 1.0f});
+    tb_renderer_draw_mesh(renderer, scene->torus,
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){1.8f, 0.7f, 0.0f}, tumble,
+                                           TB_LITERAL(tb_vec3){1.2f, 1.2f, 1.2f}),
+                          TB_LITERAL(tb_vec4){0.25f, 0.6f, 0.4f, 1.0f});
 }
 
 static void shapes_leave(tb_host_context *context, void *state)
 {
-    shapes_scene *const scene = state;
+    shapes_scene *const scene = (shapes_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
 
     tb_renderer_remove_light(renderer, scene->sun);
@@ -137,7 +139,7 @@ static void shapes_leave(tb_host_context *context, void *state)
 
 static void shapes_destroy(tb_host_context *context, void *state)
 {
-    shapes_scene *const scene = state;
+    shapes_scene *const scene = (shapes_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
 
     if (scene == NULL)
@@ -151,9 +153,9 @@ static void shapes_destroy(tb_host_context *context, void *state)
     tb_free(scene);
 }
 
-const tb_host_scene demo_scene_spinning_shapes = {.create = shapes_create,
-                                                  .enter = shapes_enter,
-                                                  .tick = shapes_tick,
-                                                  .draw = shapes_draw,
-                                                  .leave = shapes_leave,
-                                                  .destroy = shapes_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_spinning_shapes = {.create = shapes_create,
+                                                              .enter = shapes_enter,
+                                                              .tick = shapes_tick,
+                                                              .draw = shapes_draw,
+                                                              .leave = shapes_leave,
+                                                              .destroy = shapes_destroy};

@@ -138,14 +138,14 @@ static foundry_face level_face(int column, int row, float height, bool faces_up,
     const float south = north + FOUNDRY_CELL;
     foundry_face face = {.normal = {0.0f, faces_up ? 1.0f : -1.0f, 0.0f}, .surface = surface};
 
-    face.corners[0] = (tb_vec3){west, height, faces_up ? south : north};
-    face.corners[1] = (tb_vec3){east, height, faces_up ? south : north};
-    face.corners[2] = (tb_vec3){east, height, faces_up ? north : south};
-    face.corners[3] = (tb_vec3){west, height, faces_up ? north : south};
+    face.corners[0] = TB_LITERAL(tb_vec3){west, height, faces_up ? south : north};
+    face.corners[1] = TB_LITERAL(tb_vec3){east, height, faces_up ? south : north};
+    face.corners[2] = TB_LITERAL(tb_vec3){east, height, faces_up ? north : south};
+    face.corners[3] = TB_LITERAL(tb_vec3){west, height, faces_up ? north : south};
     for (int corner = 0; corner < 4; corner++)
     {
         const tb_vec3 at = face.corners[corner];
-        face.across[corner] = (tb_vec2){at.x, faces_up ? at.z : -at.z};
+        face.across[corner] = TB_LITERAL(tb_vec2){at.x, faces_up ? at.z : -at.z};
     }
     return face;
 }
@@ -167,8 +167,8 @@ static foundry_face side_face(int column, int row, tb_vec2 toward, float low, fl
         const float side = corner == 1 || corner == 2 ? half : -half;
         const float height = corner >= 2 ? high : low;
         const tb_vec3 at = tb_vec3_add(middle, tb_vec3_scale(right, side));
-        face.corners[corner] = (tb_vec3){at.x, height, at.z};
-        face.across[corner] = (tb_vec2){at.x * right.x + at.z * right.z, -height};
+        face.corners[corner] = TB_LITERAL(tb_vec3){at.x, height, at.z};
+        face.across[corner] = TB_LITERAL(tb_vec2){at.x * right.x + at.z * right.z, -height};
     }
     return face;
 }
@@ -250,7 +250,7 @@ foundry_walker foundry_start(float *yaw)
     const tb_vec3 feet = {32.0f, 0.0f, 53.0f};
 
     *yaw = 0.0f;
-    return (foundry_walker){.feet = feet, .safe = feet};
+    return TB_LITERAL(foundry_walker){.feet = feet, .safe = feet};
 }
 
 static int cell_of(float place)
@@ -290,9 +290,9 @@ void foundry_walk(foundry_walker *walker, tb_vec2 motion, float seconds)
 {
     const int column = cell_of(walker->feet.x);
     const int row = cell_of(walker->feet.z);
-    tb_aabb2d walls[MOST_WALLS] = {0};
+    tb_aabb2d walls[MOST_WALLS] = TB_ZERO;
     size_t wall_count = 0;
-    tb_move_and_slide2d_result moved = {0};
+    tb_move_and_slide2d_result moved = TB_ZERO;
     foundry_surface surface = FOUNDRY_TREAD;
 
     for (int down = -REACH; down <= REACH; down++)
@@ -309,12 +309,10 @@ void foundry_walk(foundry_walker *walker, tb_vec2 motion, float seconds)
         }
     }
     tb_move_and_slide2d(
-        &(tb_move_and_slide2d_desc){
-            .position = {walker->feet.x - WALKER_HALF, walker->feet.z - WALKER_HALF},
-            .size = {WALKER_HALF * 2.0f, WALKER_HALF * 2.0f},
-            .motion = motion,
-            .boxes = walls,
-            .box_count = wall_count},
+        TB_TEMPORARY(tb_move_and_slide2d_desc,
+                     .position = {walker->feet.x - WALKER_HALF, walker->feet.z - WALKER_HALF},
+                     .size = {WALKER_HALF * 2.0f, WALKER_HALF * 2.0f}, .motion = motion,
+                     .boxes = walls, .box_count = wall_count),
         &moved);
     walker->feet.x = moved.position.x + WALKER_HALF;
     walker->feet.z = moved.position.y + WALKER_HALF;
@@ -394,7 +392,7 @@ static tb_vec3 way_at(double passed)
     const float x = curve(a.x, b.x, c.x, d.x, t) * FOUNDRY_CELL;
     const float z = curve(a.y, b.y, c.y, d.y, t) * FOUNDRY_CELL;
 
-    return (tb_vec3){x, FOUNDRY_EYES + slope_at(x, z), z};
+    return TB_LITERAL(tb_vec3){x, FOUNDRY_EYES + slope_at(x, z), z};
 }
 
 /* From one of the way's points to the next, in cells. */

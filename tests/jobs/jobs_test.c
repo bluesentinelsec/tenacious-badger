@@ -42,7 +42,7 @@ static tb_jobs *create_with_workers(size_t worker_count)
 
 static void count_one(void *argument)
 {
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 static void do_nothing(void *argument)
@@ -102,7 +102,7 @@ static void pass_the_time(uint64_t nanoseconds)
 static void take_a_long_time(void *argument)
 {
     pass_the_time(LONG_ENOUGH_TO_FALL_ASLEEP);
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 /* A place where jobs stop until the case lets them go. */
@@ -116,7 +116,7 @@ typedef struct gate
 
 static void wait_at_the_gate(void *argument)
 {
-    gate *const barrier = argument;
+    gate *const barrier = (gate *)argument;
 
     (void)tb_platform_atomic_size_add(&barrier->arrived, 1);
     tb_mutex_lock(&barrier->lock);
@@ -243,7 +243,8 @@ TB_TEST(jobs, every_job_runs_once_whatever_the_number_of_workers)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(counts); index++)
     {
         tb_jobs *const jobs = create_with_workers(counts[index]);
-        tb_platform_atomic_size *const cells = tb_calloc(MANY_JOBS, sizeof(*cells));
+        tb_platform_atomic_size *const cells =
+            (tb_platform_atomic_size *)tb_calloc(MANY_JOBS, sizeof(*cells));
 
         TB_TEST_CONTEXT("%zu workers", counts[index]);
         for (size_t job = 0; job < MANY_JOBS; job++)
@@ -268,7 +269,7 @@ typedef struct submitter
 
 static void submit_many(void *argument)
 {
-    const submitter *const self = argument;
+    const submitter *const self = (const submitter *)argument;
 
     for (size_t job = 0; job < JOBS_PER_SUBMITTER; job++)
     {
@@ -280,9 +281,9 @@ TB_TEST(jobs, every_job_runs_once_when_many_threads_submit)
 {
     tb_jobs *const jobs = create_with_workers(4);
     tb_platform_atomic_size *const cells =
-        tb_calloc(SUBMITTER_COUNT * JOBS_PER_SUBMITTER, sizeof(*cells));
-    submitter submitters[SUBMITTER_COUNT] = {0};
-    tb_thread threads[SUBMITTER_COUNT] = {0};
+        (tb_platform_atomic_size *)tb_calloc(SUBMITTER_COUNT * JOBS_PER_SUBMITTER, sizeof(*cells));
+    submitter submitters[SUBMITTER_COUNT] = TB_ZERO;
+    tb_thread threads[SUBMITTER_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < SUBMITTER_COUNT; index++)
     {
@@ -320,7 +321,7 @@ typedef struct tree_node
 
 static void visit_and_branch(void *argument)
 {
-    const tree_node *const node = argument;
+    const tree_node *const node = (const tree_node *)argument;
     tree *const whole = node->whole;
     const size_t first_child = node->index * 2 + 1;
 
@@ -340,8 +341,8 @@ static size_t grow_a_tree(const tb_jobs_options *options, bool waits_before_dest
     size_t wrong_count = 0;
 
     whole.jobs = tb_jobs_create(options);
-    whole.visits = tb_calloc(TREE_NODE_COUNT, sizeof(*whole.visits));
-    whole.nodes = tb_calloc(TREE_NODE_COUNT, sizeof(*whole.nodes));
+    whole.visits = (tb_platform_atomic_size *)tb_calloc(TREE_NODE_COUNT, sizeof(*whole.visits));
+    whole.nodes = (tree_node *)tb_calloc(TREE_NODE_COUNT, sizeof(*whole.nodes));
     for (size_t index = 0; index < TREE_NODE_COUNT; index++)
     {
         whole.nodes[index].whole = &whole;
@@ -394,7 +395,7 @@ typedef struct meeting
 
 static void come_to_the_meeting(void *argument)
 {
-    meeting *const all = argument;
+    meeting *const all = (meeting *)argument;
     const uint64_t start = tb_platform_clock_nanoseconds();
 
     (void)tb_platform_atomic_size_add(&all->arrived, 1);
@@ -489,7 +490,7 @@ typedef struct graph_node
 
 static void check_dependencies_and_finish(void *argument)
 {
-    const graph_node *const node = argument;
+    const graph_node *const node = (const graph_node *)argument;
     graph *const whole = node->whole;
 
     for (size_t index = 0; index < node->dependency_count; index++)
@@ -512,13 +513,14 @@ static size_t run_a_random_graph(size_t worker_count, bool holds_them_back)
 {
     tb_jobs *const jobs = create_with_workers(worker_count);
     graph whole = {0};
-    gate barrier = {0};
-    graph_node *const nodes = tb_calloc(GRAPH_JOB_COUNT, sizeof(*nodes));
-    tb_job *const handles = tb_calloc(GRAPH_JOB_COUNT, sizeof(*handles));
+    gate barrier = TB_ZERO;
+    graph_node *const nodes = (graph_node *)tb_calloc(GRAPH_JOB_COUNT, sizeof(*nodes));
+    tb_job *const handles = (tb_job *)tb_calloc(GRAPH_JOB_COUNT, sizeof(*handles));
     tb_job held = {0};
     size_t wrong_count = 0;
 
-    whole.is_finished = tb_calloc(GRAPH_JOB_COUNT, sizeof(*whole.is_finished));
+    whole.is_finished =
+        (tb_platform_atomic_size *)tb_calloc(GRAPH_JOB_COUNT, sizeof(*whole.is_finished));
     if (holds_them_back)
     {
         held = tb_jobs_run(jobs, wait_at_the_gate, &barrier);
@@ -526,7 +528,7 @@ static size_t run_a_random_graph(size_t worker_count, bool holds_them_back)
     for (size_t index = 0; index < GRAPH_JOB_COUNT; index++)
     {
         graph_node *const node = &nodes[index];
-        tb_job needs[GRAPH_DEPENDENCIES_MAX + 1] = {0};
+        tb_job needs[GRAPH_DEPENDENCIES_MAX + 1] = TB_ZERO;
         tb_job_description description = {
             .function = check_dependencies_and_finish, .argument = node, .dependencies = needs};
 
@@ -575,7 +577,7 @@ TB_TEST(jobs, a_dependency_that_has_finished_or_names_no_job_is_not_waited_for)
     tb_platform_atomic_size count = {0};
     const tb_job finished = tb_jobs_run(jobs, count_one, &count);
     const tb_job none = {0};
-    tb_job needs[4] = {0};
+    tb_job needs[4] = TB_ZERO;
     tb_job_description description = {
         .function = count_one, .argument = &count, .dependencies = needs, .dependency_count = 4};
 
@@ -594,7 +596,7 @@ TB_TEST(jobs, a_dependency_that_has_finished_or_names_no_job_is_not_waited_for)
 TB_TEST(jobs, depending_on_one_job_several_times_waits_for_it_once)
 {
     tb_jobs *const jobs = create_with_workers(2);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
     const tb_job held = tb_jobs_run(jobs, wait_at_the_gate, &barrier);
     const tb_job needs[3] = {held, held, held};
@@ -618,8 +620,8 @@ TB_TEST(jobs, depending_on_one_job_several_times_waits_for_it_once)
 TB_TEST(jobs, a_job_with_no_function_finishes_when_its_dependencies_have)
 {
     tb_jobs *const jobs = create_with_workers(4);
-    tb_platform_atomic_size cells[GROUP_SIZE] = {0};
-    tb_job members[GROUP_SIZE] = {0};
+    tb_platform_atomic_size cells[GROUP_SIZE] = TB_ZERO;
+    tb_job members[GROUP_SIZE] = TB_ZERO;
     tb_job_description group = {.dependencies = members, .dependency_count = GROUP_SIZE};
     const tb_job_description alone = {0};
 
@@ -649,7 +651,7 @@ TB_TEST(jobs, a_job_with_no_function_finishes_when_its_dependencies_have)
 TB_TEST(jobs, a_handle_to_a_finished_job_is_not_a_handle_to_the_job_in_its_slot)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size later_count = {0};
     tb_platform_atomic_size dependent_count = {0};
     const tb_job held = tb_jobs_run(jobs, wait_at_the_gate, &barrier);
@@ -699,7 +701,7 @@ typedef struct turn_taker
 
 static void take_a_turn(void *argument)
 {
-    turn_taker *const self = argument;
+    turn_taker *const self = (turn_taker *)argument;
 
     self->turn = tb_platform_atomic_size_add(self->next_turn, 1);
 }
@@ -710,9 +712,9 @@ static void take_a_turn(void *argument)
 TB_TEST(jobs, a_foreground_job_runs_before_background_jobs_that_were_ready_first)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size next_turn = {0};
-    turn_taker background[BACKLOG_SIZE] = {0};
+    turn_taker background[BACKLOG_SIZE] = TB_ZERO;
     turn_taker foreground = {.next_turn = &next_turn};
     tb_job_description description = {.function = take_a_turn,
                                       .priority = TB_JOB_PRIORITY_BACKGROUND};
@@ -786,7 +788,7 @@ typedef struct nest
  * it had finished when the wait returned. */
 static void wait_for_a_job_of_its_own(void *argument)
 {
-    const nest *const self = argument;
+    const nest *const self = (const nest *)argument;
     tb_platform_atomic_size child_ran = {0};
     nest child = *self;
     tb_job job = {0};
@@ -831,7 +833,7 @@ TB_TEST(jobs, a_job_can_wait_for_jobs_it_submitted_with_every_worker_waiting)
         tb_jobs *const jobs = create_with_workers(counts[index]);
         tb_platform_atomic_size levels_run = {0};
         tb_platform_atomic_size unfinished = {0};
-        nest parents[WAITING_PARENTS] = {0};
+        nest parents[WAITING_PARENTS] = TB_ZERO;
 
         TB_TEST_CONTEXT("%zu workers", counts[index]);
         for (size_t parent = 0; parent < WAITING_PARENTS; parent++)
@@ -867,7 +869,7 @@ TB_TEST(jobs, waits_nest_as_deep_as_jobs_submit_jobs)
 TB_TEST(jobs, waiting_for_no_job_returns_at_once)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     const tb_job none = {0};
     const tb_job held = tb_jobs_run(jobs, wait_at_the_gate, &barrier);
     const bool has_arrived = have_arrived(&barrier, 1);
@@ -965,7 +967,7 @@ typedef struct relay
  * running at the same time. */
 static void leave_three_for_the_meeting(void *argument)
 {
-    relay *const shared = argument;
+    relay *const shared = (relay *)argument;
     tb_job_description description = {.function = come_to_the_meeting};
 
     while (tb_platform_atomic_size_load(&shared->has_maker) == 0)
@@ -1007,7 +1009,7 @@ typedef struct left_behind
 
 static void run_the_one_left_behind(void *argument)
 {
-    left_behind *const shared = argument;
+    left_behind *const shared = (left_behind *)argument;
 
     tb_platform_atomic_size_store(&shared->has_run, 1);
 }
@@ -1025,7 +1027,7 @@ static void finish_first(void *argument)
  * stays on this thread until the second has run, without running jobs. */
 static void wait_and_then_stay(void *argument)
 {
-    left_behind *const shared = argument;
+    left_behind *const shared = (left_behind *)argument;
     const tb_job first = tb_jobs_run(shared->jobs, finish_first, NULL);
     const tb_job_description second = {.function = run_the_one_left_behind,
                                        .argument = shared,
@@ -1082,7 +1084,7 @@ TB_TEST(jobs, a_job_left_behind_by_a_worker_that_returns_to_a_wait_is_run)
  * running jobs: the job has to be run by another worker, at the same time. */
 static void submit_one_and_stay(void *argument)
 {
-    left_behind *const shared = argument;
+    left_behind *const shared = (left_behind *)argument;
     const uint64_t start = tb_platform_clock_nanoseconds();
 
     (void)tb_jobs_run(shared->jobs, run_the_one_left_behind, shared);
@@ -1272,7 +1274,7 @@ static void submit_to_null(void *context)
 
 static void submit_no_description(void *context)
 {
-    (void)tb_jobs_submit(context, NULL);
+    (void)tb_jobs_submit((tb_jobs *)context, NULL);
 }
 
 static void submit_a_priority_that_is_none(void *context)
@@ -1280,14 +1282,14 @@ static void submit_a_priority_that_is_none(void *context)
     tb_job_description description = {.function = do_nothing};
 
     description.priority = (tb_job_priority)7;
-    (void)tb_jobs_submit(context, &description);
+    (void)tb_jobs_submit((tb_jobs *)context, &description);
 }
 
 static void submit_counted_dependencies_that_are_missing(void *context)
 {
     const tb_job_description description = {.function = do_nothing, .dependency_count = 2};
 
-    (void)tb_jobs_submit(context, &description);
+    (void)tb_jobs_submit((tb_jobs *)context, &description);
 }
 
 static void submit_a_dependency_from_nowhere(void *context)
@@ -1296,12 +1298,12 @@ static void submit_a_dependency_from_nowhere(void *context)
     const tb_job_description description = {
         .function = do_nothing, .dependencies = &stranger, .dependency_count = 1};
 
-    (void)tb_jobs_submit(context, &description);
+    (void)tb_jobs_submit((tb_jobs *)context, &description);
 }
 
 static void run_no_function(void *context)
 {
-    (void)tb_jobs_run(context, NULL, NULL);
+    (void)tb_jobs_run((tb_jobs *)context, NULL, NULL);
 }
 
 static void wait_with_null(void *context)
@@ -1316,14 +1318,14 @@ static void wait_for_a_job_from_nowhere(void *context)
 {
     const tb_job stranger = {.slot = UINT32_MAX, .generation = 1};
 
-    tb_jobs_wait(context, stranger);
+    tb_jobs_wait((tb_jobs *)context, stranger);
 }
 
 static void ask_about_a_job_from_nowhere(void *context)
 {
     const tb_job stranger = {.slot = UINT32_MAX, .generation = 1};
 
-    (void)tb_jobs_is_finished(context, stranger);
+    (void)tb_jobs_is_finished((tb_jobs *)context, stranger);
 }
 
 static void wait_for_all_of_null(void *context)

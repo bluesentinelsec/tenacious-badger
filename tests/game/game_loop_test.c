@@ -32,13 +32,13 @@ typedef struct fake_clock
 
 static uint64_t fake_now(void *context)
 {
-    const fake_clock *const clock = context;
+    const fake_clock *const clock = (const fake_clock *)context;
     return clock->now;
 }
 
 static void fake_wait_until(void *context, uint64_t nanoseconds)
 {
-    fake_clock *const clock = context;
+    fake_clock *const clock = (fake_clock *)context;
     clock->waits++;
     clock->last_target = nanoseconds;
     if (nanoseconds > clock->now)
@@ -64,14 +64,14 @@ typedef struct game
 
 static void on_tick(void *context, const tb_game_time *time)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     TB_TEST_EXPECT_UINT(time->tick, ==, state->ticks);
     state->ticks++;
 }
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     if (state->frames < 16)
     {
         state->alphas[state->frames] = time->alpha;
@@ -84,14 +84,14 @@ static void on_frame(void *context, const tb_game_time *time)
 
 static bool on_event(void *context, const tb_window_event *event)
 {
-    const game *const state = context;
+    const game *const state = (const game *)context;
     return state->take_escape && event->type == TB_WINDOW_EVENT_KEY_DOWN &&
            event->key == TB_KEY_ESCAPE;
 }
 
 static bool on_confirm(void *context, tb_game_quit_reason reason)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     (void)reason;
     state->confirms++;
     return state->confirm_answer > 0;
@@ -113,8 +113,9 @@ static fixture make_loop(game *state, bool developer, const char *values)
     tb_game_loop_options options = {0};
 
     made.settings = tb_settings_create();
-    made.engine = tb_calloc(1, sizeof(tb_engine_settings));
-    tb_engine_settings_add(made.settings, &(tb_engine_settings_options){.developer = developer},
+    made.engine = (tb_engine_settings *)tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings_add(made.settings,
+                           TB_TEMPORARY(tb_engine_settings_options, .developer = developer),
                            made.engine);
     if (values != NULL)
     {
@@ -122,16 +123,16 @@ static fixture make_loop(game *state, bool developer, const char *values)
                                                    values, tb_str_length(values), NULL, NULL),
                              ==, 0);
     }
-    made.clock =
-        (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = &state->clock};
-    options = (tb_game_loop_options){
+    made.clock = TB_LITERAL(tb_game_clock){
+        .now = fake_now, .wait_until = fake_wait_until, .context = &state->clock};
+    options = TB_LITERAL(tb_game_loop_options){
         .settings = made.engine,
-        .clock = &made.clock,
         .callbacks = {.tick = on_tick,
                       .frame = on_frame,
                       .event = on_event,
                       .confirm_quit = state->confirm_answer >= 0 ? on_confirm : NULL,
-                      .context = state}};
+                      .context = state},
+        .clock = &made.clock};
     made.loop = tb_game_loop_create(&options);
     return made;
 }
@@ -192,7 +193,7 @@ TB_TEST(game_loop, ticks_follow_the_tick_rate_whatever_the_frame_rate)
  * quarter further between two ticks. */
 TB_TEST(game_loop, a_frame_stands_between_two_ticks)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 25 * MILLISECOND};
+    game state = {.frame_cost = 25 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, "engine.tick_rate = 10\n");
 
     step(&made, 6);
@@ -221,7 +222,7 @@ TB_TEST(game_loop, a_long_frame_counts_for_the_longest_a_frame_may)
 
 TB_TEST(game_loop, time_scale_slows_or_speeds_simulated_time)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    game state = {.frame_cost = 10 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, "engine.tick_rate = 100\ndeveloper.time_scale = 2\n");
 
     step(&made, 101);
@@ -235,7 +236,7 @@ TB_TEST(game_loop, time_scale_slows_or_speeds_simulated_time)
 
 TB_TEST(game_loop, a_paused_game_ticks_no_more_and_its_frames_go_on)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 25 * MILLISECOND};
+    game state = {.frame_cost = 25 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, "engine.tick_rate = 10\n");
     uint64_t ticks = 0;
     uint64_t frames = 0;
@@ -261,7 +262,7 @@ TB_TEST(game_loop, a_paused_game_ticks_no_more_and_its_frames_go_on)
 
 TB_TEST(game_loop, losing_the_focus_pauses_when_the_settings_say_so)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    game state = {.frame_cost = 10 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, NULL);
 
     send(&made, TB_WINDOW_EVENT_FOCUS_LOST);
@@ -279,7 +280,7 @@ TB_TEST(game_loop, losing_the_focus_pauses_when_the_settings_say_so)
  * focus was not asked. A pause menu shows itself for the first alone. */
 TB_TEST(game_loop, a_pause_the_game_asked_for_is_told_from_one_for_the_focus)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    game state = {.frame_cost = 10 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, NULL);
 
     TB_TEST_EXPECT(tb_game_loop_focused(made.loop));
@@ -309,7 +310,7 @@ TB_TEST(game_loop, a_pause_the_game_asked_for_is_told_from_one_for_the_focus)
  * the focus, at the background limit of 25, forty apart. */
 TB_TEST(game_loop, frames_are_paced_by_the_frame_limits)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 1 * MILLISECOND};
+    game state = {.frame_cost = 1 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true,
                              "display.frame_limit = 100\ndisplay.background_frame_limit = 25\n"
                              "gameplay.pause_when_unfocused = false\n");
@@ -335,7 +336,7 @@ TB_TEST(game_loop, frames_are_paced_by_the_frame_limits)
 
 TB_TEST(game_loop, without_a_limit_frames_never_wait)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 1 * MILLISECOND};
+    game state = {.frame_cost = 1 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, "display.frame_limit = 0\n");
 
     step(&made, 50);
@@ -352,21 +353,19 @@ static fixture make_timed_loop(game *state, const char *values, uint32_t tick_ra
     fixture made = {0};
 
     made.settings = tb_settings_create();
-    made.engine = tb_calloc(1, sizeof(tb_engine_settings));
-    tb_engine_settings_add(made.settings, &(tb_engine_settings_options){.developer = true},
-                           made.engine);
+    made.engine = (tb_engine_settings *)tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings_add(
+        made.settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), made.engine);
     TB_TEST_REQUIRE_UINT(tb_settings_load_text(made.settings, TB_SETTING_LAYER_COMMAND_LINE, values,
                                                tb_str_length(values), NULL, NULL),
                          ==, 0);
-    made.clock =
-        (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = &state->clock};
+    made.clock = TB_LITERAL(tb_game_clock){
+        .now = fake_now, .wait_until = fake_wait_until, .context = &state->clock};
     made.loop = tb_game_loop_create(
-        &(tb_game_loop_options){.settings = made.engine,
-                                .clock = &made.clock,
-                                .callbacks = {.tick = on_tick, .frame = on_frame, .context = state},
-                                .tick_rate = tick_rate,
-                                .max_frame_seconds = max_frame_seconds,
-                                .disable_pacing = disable_pacing});
+        TB_TEMPORARY(tb_game_loop_options, .settings = made.engine,
+                     .callbacks = {.tick = on_tick, .frame = on_frame, .context = state},
+                     .clock = &made.clock, .tick_rate = tick_rate,
+                     .max_frame_seconds = max_frame_seconds, .disable_pacing = disable_pacing));
     return made;
 }
 
@@ -405,7 +404,7 @@ TB_TEST(game_loop, a_longest_frame_of_the_games_own_replaces_the_settings)
  * limit says, and its ticks go on following the clock. */
 TB_TEST(game_loop, a_game_that_paces_itself_is_never_made_to_wait)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 10 * MILLISECOND};
+    game state = {.frame_cost = 10 * MILLISECOND, .confirm_answer = -1};
     fixture made =
         make_timed_loop(&state, "engine.tick_rate = 100\ndisplay.frame_limit = 30\n", 0, 0.0, true);
 
@@ -419,7 +418,7 @@ TB_TEST(game_loop, a_game_that_paces_itself_is_never_made_to_wait)
  * running the frames it missed back to back. */
 TB_TEST(game_loop, a_late_frame_does_not_make_later_frames_rush)
 {
-    game state = {.confirm_answer = -1, .frame_cost = 1 * MILLISECOND};
+    game state = {.frame_cost = 1 * MILLISECOND, .confirm_answer = -1};
     fixture made = make_loop(&state, true, "display.frame_limit = 100\n");
     uint64_t start = 0;
 
@@ -506,7 +505,7 @@ TB_TEST(game_loop, without_a_dialog_asking_twice_quits)
  * leaves it alone. */
 TB_TEST(game_loop, a_game_may_take_escape_for_itself)
 {
-    game state = {.confirm_answer = -1, .take_escape = true};
+    game state = {.take_escape = true, .confirm_answer = -1};
     fixture made = make_loop(&state, true, NULL);
 
     press(&made, TB_KEY_ESCAPE, false);
@@ -522,7 +521,8 @@ TB_TEST(game_loop, a_game_may_take_escape_for_itself)
 
 static tb_window_event key_down(tb_key key, uint32_t modifiers)
 {
-    return (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = key, .modifiers = modifiers};
+    return TB_LITERAL(tb_window_event){
+        .type = TB_WINDOW_EVENT_KEY_DOWN, .key = key, .modifiers = modifiers};
 }
 
 /* Each platform's own shortcut, pressed, not repeated, with exactly its
@@ -595,13 +595,14 @@ TB_TEST(game_loop, alt_enter_switches_the_window_mode_setting)
 TB_TEST(game_loop, a_game_may_turn_the_fullscreen_shortcut_off)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_game_loop *loop = NULL;
     const tb_window_event alt_enter = key_down(TB_KEY_ENTER, TB_MODIFIER_ALT);
 
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
-    loop = tb_game_loop_create(
-        &(tb_game_loop_options){.settings = &engine, .disable_fullscreen_shortcut = true});
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           &engine);
+    loop = tb_game_loop_create(TB_TEMPORARY(tb_game_loop_options, .settings = &engine,
+                                            .disable_fullscreen_shortcut = true));
     tb_game_loop_inject(loop, &alt_enter);
     TB_TEST_EXPECT_UINT(tb_setting_choice(engine.display.window_mode), ==, TB_WINDOW_MODE_WINDOWED);
     tb_game_loop_destroy(loop);
@@ -618,7 +619,7 @@ static void step_until(tb_game_loop *loop, tb_window_system *system, tb_window *
                        tb_window_mode mode, uint32_t width, uint32_t height)
 {
     const uint64_t deadline = tb_platform_clock_nanoseconds() + SETTLE_NANOSECONDS;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     do
     {
@@ -656,12 +657,12 @@ TB_TEST(game_loop, back_from_fullscreen_a_window_has_its_size_again)
     tb_window_system *system = NULL;
     tb_window *window = NULL;
     tb_window_options options = {0};
-    tb_window_state state = {0};
-    tb_window_event shortcut = {0};
+    tb_window_state state = TB_ZERO;
+    tb_window_event shortcut = TB_ZERO;
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_game_loop *loop = NULL;
-    tb_display display = {0};
+    tb_display display = TB_ZERO;
     static const uint32_t sizes[][2] = {{800, 450}, {768, 432}};
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
@@ -669,13 +670,14 @@ TB_TEST(game_loop, back_from_fullscreen_a_window_has_its_size_again)
         tb_settings_destroy(settings);
         TB_TEST_SKIP("no windowing here");
     }
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           &engine);
     (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640", NULL);
     (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360", NULL);
     tb_engine_settings_window_options(&engine, "loop", &options);
     TB_TEST_REQUIRE_UINT(tb_window_create(system, &options, &window, NULL), ==, TB_WINDOW_OK);
-    loop = tb_game_loop_create(
-        &(tb_game_loop_options){.system = system, .window = window, .settings = &engine});
+    loop = tb_game_loop_create(TB_TEMPORARY(tb_game_loop_options, .system = system,
+                                            .window = window, .settings = &engine));
     TB_TEST_EXPECT(tb_game_loop_step(loop));
     tb_window_state_of(window, &state);
     tb_window_system_display(system, state.display, &display);
@@ -735,9 +737,9 @@ TB_TEST(game_loop, changed_display_settings_reconfigure_the_window)
     tb_window_system *system = NULL;
     tb_window *window = NULL;
     tb_window_options options = {0};
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_game_loop *loop = NULL;
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
@@ -745,13 +747,14 @@ TB_TEST(game_loop, changed_display_settings_reconfigure_the_window)
         tb_settings_destroy(settings);
         TB_TEST_SKIP("no windowing here");
     }
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           &engine);
     (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_width", "640", NULL);
     (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_height", "360", NULL);
     tb_engine_settings_window_options(&engine, "loop", &options);
     TB_TEST_REQUIRE_UINT(tb_window_create(system, &options, &window, NULL), ==, TB_WINDOW_OK);
-    loop = tb_game_loop_create(
-        &(tb_game_loop_options){.system = system, .window = window, .settings = &engine});
+    loop = tb_game_loop_create(TB_TEMPORARY(tb_game_loop_options, .system = system,
+                                            .window = window, .settings = &engine));
     TB_TEST_EXPECT(tb_game_loop_step(loop));
     (void)tb_settings_set(settings, TB_SETTING_LAYER_RUNTIME, "display.window_mode", "borderless",
                           NULL);
@@ -771,7 +774,7 @@ TB_TEST(game_loop, changed_display_settings_reconfigure_the_window)
 static void create_without_settings(void *context)
 {
     (void)context;
-    (void)tb_game_loop_create(&(tb_game_loop_options){0});
+    (void)tb_game_loop_create(TB_TEMPORARY_ZERO(tb_game_loop_options));
 }
 
 TB_TEST(game_loop, a_loop_without_settings_violates_the_contract)

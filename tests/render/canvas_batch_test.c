@@ -8,7 +8,7 @@
 
 static tb_canvas_shape solid(tb_vec2 position, tb_vec2 size, tb_vec4 color)
 {
-    tb_canvas_shape shape = {0};
+    tb_canvas_shape shape = TB_ZERO;
     shape.position = position;
     shape.size = size;
     shape.color = color;
@@ -22,10 +22,11 @@ static tb_canvas_shape solid(tb_vec2 position, tb_vec2 size, tb_vec4 color)
 TB_TEST(canvas_batch, a_quad_lands_where_its_view_and_pivot_put_it)
 {
     const tb_canvas_view view = {.origin = {1, 1}, .scale = 2.0f};
-    tb_canvas_shape shape = solid((tb_vec2){10, 20}, (tb_vec2){4, 2}, (tb_vec4){1, 1, 1, 1});
-    tb_canvas_quad quad = {0};
+    tb_canvas_shape shape = solid(TB_LITERAL(tb_vec2){10, 20}, TB_LITERAL(tb_vec2){4, 2},
+                                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_canvas_quad quad = TB_ZERO;
 
-    shape.pivot = (tb_vec2){0.5f, 0.5f};
+    shape.pivot = TB_LITERAL(tb_vec2){0.5f, 0.5f};
     shape.radius = 1.5f;
     shape.thickness = 0.5f;
     quad = tb_canvas_quad_of(&shape, &view, 100, 50);
@@ -50,8 +51,9 @@ TB_TEST(canvas_batch, a_quad_lands_where_its_view_and_pivot_put_it)
 TB_TEST(canvas_batch, a_stretched_view_stretches_edges_but_not_radii)
 {
     const tb_canvas_view view = {.origin = {0, 0}, .scale = 1.0f, .stretch = {2.0f, 1.0f}};
-    tb_canvas_shape shape = solid((tb_vec2){10, 20}, (tb_vec2){4, 2}, (tb_vec4){1, 1, 1, 1});
-    tb_canvas_quad quad = {0};
+    tb_canvas_shape shape = solid(TB_LITERAL(tb_vec2){10, 20}, TB_LITERAL(tb_vec2){4, 2},
+                                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_canvas_quad quad = TB_ZERO;
 
     shape.radius = 1.5f;
     quad = tb_canvas_quad_of(&shape, &view, 100, 50);
@@ -67,8 +69,9 @@ TB_TEST(canvas_batch, a_stretched_view_stretches_edges_but_not_radii)
 TB_TEST(canvas_batch, a_positive_rotation_turns_clockwise_on_the_screen)
 {
     const tb_canvas_view view = tb_canvas_view_pixels();
-    tb_canvas_shape shape = solid((tb_vec2){50, 50}, (tb_vec2){20, 10}, (tb_vec4){1, 1, 1, 1});
-    tb_canvas_quad quad = {0};
+    tb_canvas_shape shape = solid(TB_LITERAL(tb_vec2){50, 50}, TB_LITERAL(tb_vec2){20, 10},
+                                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
+    tb_canvas_quad quad = TB_ZERO;
 
     shape.rotation = TB_PI * 0.5f;
     quad = tb_canvas_quad_of(&shape, &view, 100, 100);
@@ -80,7 +83,7 @@ TB_TEST(canvas_batch, a_positive_rotation_turns_clockwise_on_the_screen)
     TB_TEST_EXPECT_FLOAT_NEAR(quad.axis_y[1], 0.0f, 1e-4f);
 
     /* Turning around its middle keeps the middle where it was. */
-    shape.pivot = (tb_vec2){0.5f, 0.5f};
+    shape.pivot = TB_LITERAL(tb_vec2){0.5f, 0.5f};
     quad = tb_canvas_quad_of(&shape, &view, 100, 100);
     TB_TEST_EXPECT_FLOAT_NEAR(quad.corner[0] + (quad.axis_x[0] + quad.axis_y[0]) * 0.5f, 50.0f,
                               1e-4f);
@@ -93,8 +96,9 @@ TB_TEST(canvas_batch, a_positive_rotation_turns_clockwise_on_the_screen)
 TB_TEST(canvas_batch, a_negative_size_mirrors_and_colors_are_premultiplied)
 {
     const tb_canvas_view view = tb_canvas_view_pixels();
-    tb_canvas_shape shape = solid((tb_vec2){0, 0}, (tb_vec2){-8, -4}, (tb_vec4){1, 0.5f, 0, 0.5f});
-    tb_canvas_quad quad = {0};
+    tb_canvas_shape shape = solid(TB_LITERAL(tb_vec2){0, 0}, TB_LITERAL(tb_vec2){-8, -4},
+                                  TB_LITERAL(tb_vec4){1, 0.5f, 0, 0.5f});
+    tb_canvas_quad quad = TB_ZERO;
 
     shape.uv[0] = 0.25f;
     shape.uv[1] = 0.5f;
@@ -117,7 +121,8 @@ TB_TEST(canvas_batch, a_negative_size_mirrors_and_colors_are_premultiplied)
 TB_TEST(canvas_batch, a_view_clips_to_its_rectangle)
 {
     const tb_canvas_view view = {.scale = 1.0f, .clip = {-5, 10, 20, 30}};
-    const tb_canvas_shape shape = solid((tb_vec2){0, 0}, (tb_vec2){1, 1}, (tb_vec4){1, 1, 1, 1});
+    const tb_canvas_shape shape = solid(TB_LITERAL(tb_vec2){0, 0}, TB_LITERAL(tb_vec2){1, 1},
+                                        TB_LITERAL(tb_vec4){1, 1, 1, 1});
     const tb_canvas_quad quad = tb_canvas_quad_of(&shape, &view, 100, 100);
 
     TB_TEST_EXPECT_FLOAT(quad.clip[0], ==, -5.0f);
@@ -141,7 +146,8 @@ TB_TEST(canvas_batch, quads_are_ordered_by_layer_then_as_they_were_drawn)
     {
         /* Each quad's place in the drawing order is its x. */
         const tb_canvas_shape shape =
-            solid((tb_vec2){(float)index, 0}, (tb_vec2){1, 1}, (tb_vec4){1, 1, 1, 1});
+            solid(TB_LITERAL(tb_vec2){(float)index, 0}, TB_LITERAL(tb_vec2){1, 1},
+                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
         batch.layer = layers[index];
         TB_TEST_REQUIRE(tb_canvas_batch_add(&batch, &shape));
     }
@@ -166,15 +172,16 @@ TB_TEST(canvas_batch, empty_shapes_add_nothing_and_a_batch_grows)
     size_t counts[TB_CANVAS_TARGET_COUNT] = {0};
 
     tb_canvas_batch_begin(&batch, 64, 64, 0, 0);
-    TB_TEST_EXPECT(
-        !tb_canvas_batch_add(&batch, &(tb_canvas_shape){.size = {0, 4}, .color = {1, 1, 1, 1}}));
-    TB_TEST_EXPECT(
-        !tb_canvas_batch_add(&batch, &(tb_canvas_shape){.size = {4, 4}, .color = {1, 1, 1, 0}}));
+    TB_TEST_EXPECT(!tb_canvas_batch_add(
+        &batch, TB_TEMPORARY(tb_canvas_shape, .size = {0, 4}, .color = {1, 1, 1, 1})));
+    TB_TEST_EXPECT(!tb_canvas_batch_add(
+        &batch, TB_TEMPORARY(tb_canvas_shape, .size = {4, 4}, .color = {1, 1, 1, 0})));
     TB_TEST_EXPECT_UINT(batch.count, ==, 0);
     for (size_t index = 0; index < 3000; index++)
     {
         const tb_canvas_shape shape =
-            solid((tb_vec2){(float)index, 0}, (tb_vec2){1, 1}, (tb_vec4){1, 1, 1, 1});
+            solid(TB_LITERAL(tb_vec2){(float)index, 0}, TB_LITERAL(tb_vec2){1, 1},
+                  TB_LITERAL(tb_vec4){1, 1, 1, 1});
         TB_TEST_REQUIRE(tb_canvas_batch_add(&batch, &shape));
     }
     sorted = tb_canvas_batch_sort(&batch, counts);
@@ -203,19 +210,23 @@ TB_TEST(canvas_batch, the_viewport_targets_quads_come_before_the_frames)
     /* Each quad's x is its place in the order expected. */
     tb_canvas_batch_set_view(&batch, &frame);
     batch.layer = -5;
-    TB_TEST_REQUIRE(tb_canvas_batch_add(
-        &batch, &(tb_canvas_shape){.position = {2, 0}, .size = {1, 1}, .color = {1, 1, 1, 1}}));
+    TB_TEST_REQUIRE(
+        tb_canvas_batch_add(&batch, TB_TEMPORARY(tb_canvas_shape, .position = {2, 0},
+                                                 .size = {1, 1}, .color = {1, 1, 1, 1})));
     tb_canvas_batch_set_view(&batch, &target);
     batch.layer = 7;
-    TB_TEST_REQUIRE(tb_canvas_batch_add(
-        &batch, &(tb_canvas_shape){.position = {1, 0}, .size = {1, 1}, .color = {1, 1, 1, 1}}));
+    TB_TEST_REQUIRE(
+        tb_canvas_batch_add(&batch, TB_TEMPORARY(tb_canvas_shape, .position = {1, 0},
+                                                 .size = {1, 1}, .color = {1, 1, 1, 1})));
     batch.layer = 3;
-    TB_TEST_REQUIRE(tb_canvas_batch_add(
-        &batch, &(tb_canvas_shape){.position = {0, 0}, .size = {1, 1}, .color = {1, 1, 1, 1}}));
+    TB_TEST_REQUIRE(
+        tb_canvas_batch_add(&batch, TB_TEMPORARY(tb_canvas_shape, .position = {0, 0},
+                                                 .size = {1, 1}, .color = {1, 1, 1, 1})));
     tb_canvas_batch_set_view(&batch, &frame);
     batch.layer = 0;
-    TB_TEST_REQUIRE(tb_canvas_batch_add(
-        &batch, &(tb_canvas_shape){.position = {3, 0}, .size = {1, 1}, .color = {1, 1, 1, 1}}));
+    TB_TEST_REQUIRE(
+        tb_canvas_batch_add(&batch, TB_TEMPORARY(tb_canvas_shape, .position = {3, 0},
+                                                 .size = {1, 1}, .color = {1, 1, 1, 1})));
     sorted = tb_canvas_batch_sort(&batch, counts);
     TB_TEST_EXPECT_UINT(counts[TB_CANVAS_TARGET_VIEWPORT], ==, 2);
     TB_TEST_EXPECT_UINT(counts[TB_CANVAS_TARGET_FRAME], ==, 2);
@@ -245,8 +256,8 @@ TB_TEST(canvas_batch, a_view_of_a_target_there_is_not_draws_over_the_frame)
     tb_canvas_batch_begin(&batch, 64, 32, 0, 0);
     tb_canvas_batch_set_view(&batch, &target);
     TB_TEST_EXPECT_INT(batch.view.target, ==, TB_CANVAS_TARGET_FRAME);
-    TB_TEST_REQUIRE(
-        tb_canvas_batch_add(&batch, &(tb_canvas_shape){.size = {1, 1}, .color = {1, 1, 1, 1}}));
+    TB_TEST_REQUIRE(tb_canvas_batch_add(
+        &batch, TB_TEMPORARY(tb_canvas_shape, .size = {1, 1}, .color = {1, 1, 1, 1})));
     (void)tb_canvas_batch_sort(&batch, counts);
     TB_TEST_EXPECT_UINT(counts[TB_CANVAS_TARGET_FRAME], ==, 1);
     TB_TEST_EXPECT_UINT(counts[TB_CANVAS_TARGET_VIEWPORT], ==, 0);

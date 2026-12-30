@@ -34,7 +34,7 @@ static bool memory_is_panel(const char *name, size_t length)
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
 
     if (file->missing || !memory_is_panel(name, length))
     {
@@ -51,13 +51,13 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = state;
+    const memory_file *const file = (const memory_file *)state;
 
     if (file->missing || !memory_is_panel(name, length))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
     return TB_VFS_OK;
 }
 
@@ -83,8 +83,9 @@ static const tb_vfs_source_functions memory_functions = {memory_open, memory_que
 static tb_vfs *memory_vfs(memory_file *file)
 {
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, file}, 0), ==,
+        TB_VFS_OK);
     return vfs;
 }
 
@@ -121,7 +122,7 @@ typedef struct reloads
 
 static void on_reload(tb_widget widget, const tb_gui_file_error *error, void *user)
 {
-    reloads *const seen = user;
+    reloads *const seen = (reloads *)user;
 
     seen->widget = widget;
     if (error == NULL)
@@ -153,7 +154,7 @@ TB_TEST(gui_watch, a_file_is_read_through_the_vfs)
     memory_file file = {0};
     tb_vfs *const vfs = memory_vfs(&file);
     tb_widget panel = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     set_bytes(&file, panel_hello);
     TB_TEST_REQUIRE_UINT(
@@ -200,7 +201,7 @@ TB_TEST(gui_watch, a_watched_file_is_loaded_again_when_it_changes)
     const tb_widget after = tb_label(root, NULL);
     TB_TEST_REQUIRE(tb_gui_watch(
         panel, vfs, PANEL_PATH,
-        &(tb_gui_watch_options){.interval = 0.1, .callback = on_reload, .user = &seen}));
+        TB_TEMPORARY(tb_gui_watch_options, .interval = 0.1, .callback = on_reload, .user = &seen)));
 
     /* Unchanged, it is looked at, and nothing happens. */
     run_updates(&fixture, UPDATES_PAST_INTERVAL);

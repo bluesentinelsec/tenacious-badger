@@ -70,13 +70,13 @@ static void read_package(const unsigned char *bytes, size_t length, const uint8_
 
 static void run_plain(void *context)
 {
-    const package_bench_state *const state = context;
+    const package_bench_state *const state = (const package_bench_state *)context;
     read_package(state->plain, state->plain_length, NULL);
 }
 
 static void run_obfuscated(void *context)
 {
-    const package_bench_state *const state = context;
+    const package_bench_state *const state = (const package_bench_state *)context;
     read_package(state->obfuscated, state->obfuscated_length, bench_key);
 }
 
@@ -95,7 +95,7 @@ void tb_bench_package(tb_bench *bench)
         return;
     }
     state.entries = tb_bench_size(bench, PACKAGE_ENTRIES);
-    data = tb_malloc(PACKAGE_ENTRY_SIZE);
+    data = (unsigned char *)tb_malloc(PACKAGE_ENTRY_SIZE);
     for (size_t index = 0; index < PACKAGE_ENTRY_SIZE; index++)
     {
         data[index] = (unsigned char)("a quick brown fox jumps over the lazy dog\n"[index % 42]);

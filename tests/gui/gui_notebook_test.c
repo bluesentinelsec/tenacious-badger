@@ -16,7 +16,7 @@ typedef struct book_case
 
 static void count_switch(const tb_gui_event *event, void *user)
 {
-    int *const switches = user;
+    int *const switches = (int *)user;
 
     (void)event;
     (*switches)++;
@@ -27,8 +27,9 @@ static void open_book(book_case *made)
     static const char *const titles[] = {"General", "Graphics", "Audio"};
 
     gui_fixture_open(&made->fixture, 1.0f);
-    made->book = tb_notebook(tb_gui_root(made->fixture.gui),
-                             &(tb_notebook_desc){.command = count_switch, .user = &made->switches});
+    made->book = tb_notebook(
+        tb_gui_root(made->fixture.gui),
+        TB_TEMPORARY(tb_notebook_desc, .command = count_switch, .user = &made->switches));
     TB_TEST_REQUIRE(tb_grid(made->book, NULL));
     for (size_t index = 0; index < 3; index++)
     {
@@ -55,14 +56,14 @@ static tb_vec2 tab_point(const book_case *made, size_t index)
     {
         left += tb_gui_measure_text(made->fixture.gui, &blocks[at]).x + 2.0f * padding;
     }
-    return (tb_vec2){left + padding + 2.0f, rect.y + 4.0f};
+    return TB_LITERAL(tb_vec2){left + padding + 2.0f, rect.y + 4.0f};
 }
 
 TB_TEST(gui_notebook, a_click_on_a_tab_shows_its_page_alone)
 {
-    book_case made = {0};
+    book_case made = TB_ZERO;
     open_book(&made);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_notebook_tab_count(made.book), ==, 3);
     TB_TEST_EXPECT_UINT(tb_notebook_selected(made.book), ==, 0);
@@ -106,7 +107,7 @@ TB_TEST(gui_notebook, a_click_on_a_tab_shows_its_page_alone)
 
 TB_TEST(gui_notebook, control_tab_from_inside_and_the_arrows_on_it_go_from_tab_to_tab)
 {
-    book_case made = {0};
+    book_case made = TB_ZERO;
     open_book(&made);
 
     /* From a field in the page: Control+Tab, Control+Shift+Tab around. */
@@ -136,7 +137,7 @@ TB_TEST(gui_notebook, control_tab_from_inside_and_the_arrows_on_it_go_from_tab_t
 
 TB_TEST(gui_notebook, a_page_destroyed_takes_its_tab)
 {
-    book_case made = {0};
+    book_case made = TB_ZERO;
     open_book(&made);
 
     TB_TEST_EXPECT(tb_notebook_select(made.book, 1));
@@ -181,24 +182,26 @@ typedef struct paned_case
 static void open_paned(paned_case *made, tb_gui_orient orient)
 {
     gui_fixture_open(&made->fixture, 1.0f);
-    made->paned =
-        tb_panedwindow(tb_gui_root(made->fixture.gui),
-                       &(tb_panedwindow_desc){.orient = orient, .width = 408.0f, .height = 408.0f});
+    made->paned = tb_panedwindow(
+        tb_gui_root(made->fixture.gui),
+        TB_TEMPORARY(tb_panedwindow_desc, .orient = orient, .width = 408.0f, .height = 408.0f));
     TB_TEST_REQUIRE(tb_grid(made->paned, NULL));
     made->left = gui_box(made->paned, 50.0f, 50.0f);
     made->right = gui_box(made->paned, 300.0f, 50.0f);
-    TB_TEST_REQUIRE_UINT(tb_panedwindow_add(made->paned, made->left,
-                                            &(tb_pane_options){.weight = 1.0f, .minsize = 40.0f}),
-                         ==, 0);
-    TB_TEST_REQUIRE_UINT(tb_panedwindow_add(made->paned, made->right,
-                                            &(tb_pane_options){.weight = 3.0f, .minsize = 60.0f}),
-                         ==, 1);
+    TB_TEST_REQUIRE_UINT(
+        tb_panedwindow_add(made->paned, made->left,
+                           TB_TEMPORARY(tb_pane_options, .weight = 1.0f, .minsize = 40.0f)),
+        ==, 0);
+    TB_TEST_REQUIRE_UINT(
+        tb_panedwindow_add(made->paned, made->right,
+                           TB_TEMPORARY(tb_pane_options, .weight = 3.0f, .minsize = 60.0f)),
+        ==, 1);
     gui_update(&made->fixture);
 }
 
 TB_TEST(gui_paned, panes_share_the_space_by_their_weights_whatever_they_want)
 {
-    paned_case made = {0};
+    paned_case made = TB_ZERO;
     open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
     const float sash = tb_gui_theme(made.fixture.gui)->item_spacing.x;
 
@@ -225,7 +228,7 @@ TB_TEST(gui_paned, panes_share_the_space_by_their_weights_whatever_they_want)
 
 TB_TEST(gui_paned, a_sash_is_dragged_and_placed_its_panes_kept_at_their_least)
 {
-    paned_case made = {0};
+    paned_case made = TB_ZERO;
     open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
     const float sash = tb_gui_theme(made.fixture.gui)->item_spacing.x;
     const float start = tb_panedwindow_sash(made.paned, 0);
@@ -257,13 +260,13 @@ TB_TEST(gui_paned, a_sash_is_dragged_and_placed_its_panes_kept_at_their_least)
  * space, and leaves no sash; the panes after it close up (#722). */
 TB_TEST(gui_paned, a_destroyed_pane_leaves_no_gap)
 {
-    paned_case made = {0};
+    paned_case made = TB_ZERO;
     open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
     const float sash = tb_gui_theme(made.fixture.gui)->item_spacing.x;
     const tb_widget last = gui_box(made.paned, 50.0f, 50.0f);
 
-    TB_TEST_REQUIRE_UINT(tb_panedwindow_add(made.paned, last, &(tb_pane_options){.weight = 1.0f}),
-                         ==, 2);
+    TB_TEST_REQUIRE_UINT(
+        tb_panedwindow_add(made.paned, last, TB_TEMPORARY(tb_pane_options, .weight = 1.0f)), ==, 2);
     gui_update(&made.fixture);
     tb_widget_destroy(made.right);
     TB_TEST_EXPECT_UINT(tb_panedwindow_pane_count(made.paned), ==, 2);
@@ -292,7 +295,7 @@ TB_TEST(gui_paned, a_destroyed_pane_leaves_no_gap)
  * read for it. */
 TB_TEST(gui_paned, the_largest_index_is_no_sash)
 {
-    paned_case made = {0};
+    paned_case made = TB_ZERO;
     open_paned(&made, TB_GUI_ORIENT_HORIZONTAL);
     const float width = tb_widget_rect(made.left).width;
 
@@ -305,10 +308,10 @@ TB_TEST(gui_paned, the_largest_index_is_no_sash)
 
 TB_TEST(gui_paned, a_vertical_window_stacks_its_panes)
 {
-    paned_case made = {0};
+    paned_case made = TB_ZERO;
     open_paned(&made, TB_GUI_ORIENT_VERTICAL);
     const float sash = tb_gui_theme(made.fixture.gui)->item_spacing.x;
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(made.left).height, (408.0f - sash) * 0.25f, 1.0f);
     TB_TEST_EXPECT_FLOAT(tb_widget_rect(made.left).width, ==, 408.0f);
@@ -338,10 +341,11 @@ TB_TEST(gui_paned, a_vertical_window_stacks_its_panes)
     TB_TEST_EXPECT_UINT(tb_panedwindow_add(made.left, made.left, NULL), ==, SIZE_MAX);
     TB_TEST_EXPECT_UINT(tb_panedwindow_pane_count(made.left), ==, 0);
     const tb_widget pane = gui_box(empty, 30.0f, 20.0f);
-    TB_TEST_EXPECT_UINT(tb_panedwindow_add(empty, pane, &(tb_pane_options){.weight = -1.0f}), ==,
-                        SIZE_MAX);
+    TB_TEST_EXPECT_UINT(
+        tb_panedwindow_add(empty, pane, TB_TEMPORARY(tb_pane_options, .weight = -1.0f)), ==,
+        SIZE_MAX);
     TB_TEST_EXPECT_UINT(tb_panedwindow_add(empty, pane, NULL), ==, 0);
-    TB_TEST_REQUIRE(tb_grid(empty, &(tb_grid_options){.column = 1}));
+    TB_TEST_REQUIRE(tb_grid(empty, TB_TEMPORARY(tb_grid_options, .column = 1)));
     gui_update(&made.fixture);
     TB_TEST_EXPECT_FLOAT(tb_widget_natural_size(empty).x, ==, 30.0f);
     TB_TEST_EXPECT_FLOAT(tb_widget_natural_size(empty).y, ==, 20.0f);

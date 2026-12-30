@@ -33,7 +33,7 @@ typedef struct holding_allocator
 static void *hold_then_allocate(void *context, void *memory, size_t old_size, size_t new_size,
                                 size_t alignment)
 {
-    holding_allocator *const holder = context;
+    holding_allocator *const holder = (holding_allocator *)context;
     const tb_allocator heap = tb_allocator_resolve(NULL);
     if (new_size != 0 && tb_platform_atomic_u32_exchange(&holder->armed, 0) != 0)
     {
@@ -64,28 +64,28 @@ typedef struct object_kind
 
 static void *create_array(const tb_allocator *allocator)
 {
-    return tb_array_create(allocator, sizeof(uint32_t), _Alignof(uint32_t));
+    return tb_array_create(allocator, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
 }
 static void grow_array(void *object)
 {
-    tb_array_reserve(object, tb_array_capacity(object) * 2 + 64);
+    tb_array_reserve((tb_array *)object, tb_array_capacity((const tb_array *)object) * 2 + 64);
 }
 static void change_array(void *object)
 {
     const uint32_t value = 7;
-    (void)tb_array_push(object, &value);
+    (void)tb_array_push((tb_array *)object, &value);
 }
 static size_t read_array(void *object)
 {
-    return tb_array_length(object);
+    return tb_array_length((const tb_array *)object);
 }
 static void look_array(void *object)
 {
-    tb_array_destroy(tb_array_copy(object, NULL));
+    tb_array_destroy(tb_array_copy((const tb_array *)object, NULL));
 }
 static void destroy_array(void *object)
 {
-    tb_array_destroy(object);
+    tb_array_destroy((tb_array *)object);
 }
 
 static void *create_table(const tb_allocator *allocator)
@@ -94,25 +94,25 @@ static void *create_table(const tb_allocator *allocator)
 }
 static void grow_table(void *object)
 {
-    tb_table_reserve(object, tb_table_capacity(object) * 2 + 64);
+    tb_table_reserve((tb_table *)object, tb_table_capacity((const tb_table *)object) * 2 + 64);
 }
 static void change_table(void *object)
 {
     static int key = 0;
-    (void)tb_table_put(object, &key, NULL);
+    (void)tb_table_put((tb_table *)object, &key, NULL);
 }
 static size_t read_table(void *object)
 {
-    return tb_table_length(object);
+    return tb_table_length((const tb_table *)object);
 }
 static void look_table(void *object)
 {
     static int key = 0;
-    (void)tb_table_contains(object, &key);
+    (void)tb_table_contains((const tb_table *)object, &key);
 }
 static void destroy_table(void *object)
 {
-    tb_table_destroy(object);
+    tb_table_destroy((tb_table *)object);
 }
 
 static void *create_set(const tb_allocator *allocator)
@@ -121,53 +121,53 @@ static void *create_set(const tb_allocator *allocator)
 }
 static void grow_set(void *object)
 {
-    tb_set_reserve(object, tb_set_capacity(object) * 2 + 64);
+    tb_set_reserve((tb_set *)object, tb_set_capacity((const tb_set *)object) * 2 + 64);
 }
 static void change_set(void *object)
 {
     static int member = 0;
-    (void)tb_set_put(object, &member);
+    (void)tb_set_put((tb_set *)object, &member);
 }
 static size_t read_set(void *object)
 {
-    return tb_set_length(object);
+    return tb_set_length((const tb_set *)object);
 }
 static void look_set(void *object)
 {
     static int member = 0;
-    (void)tb_set_contains(object, &member);
+    (void)tb_set_contains((const tb_set *)object, &member);
 }
 static void destroy_set(void *object)
 {
-    tb_set_destroy(object);
+    tb_set_destroy((tb_set *)object);
 }
 
 static void *create_ring(const tb_allocator *allocator)
 {
-    return tb_ring_create(allocator, sizeof(uint32_t), _Alignof(uint32_t));
+    return tb_ring_create(allocator, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
 }
 static void grow_ring(void *object)
 {
-    tb_ring_reserve(object, tb_ring_capacity(object) * 2 + 64);
+    tb_ring_reserve((tb_ring *)object, tb_ring_capacity((const tb_ring *)object) * 2 + 64);
 }
 static void change_ring(void *object)
 {
     const uint32_t value = 7;
-    (void)tb_ring_push_back(object, &value);
+    (void)tb_ring_push_back((tb_ring *)object, &value);
 }
 static size_t read_ring(void *object)
 {
-    return tb_ring_length(object);
+    return tb_ring_length((const tb_ring *)object);
 }
 /* The ring may be empty: the check comes before the index's own, so the
  * read is only ever made where it fails the check. */
 static void look_ring(void *object)
 {
-    (void)tb_ring_at(object, 0);
+    (void)tb_ring_at((const tb_ring *)object, 0);
 }
 static void destroy_ring(void *object)
 {
-    tb_ring_destroy(object);
+    tb_ring_destroy((tb_ring *)object);
 }
 
 static const object_kind kinds[] = {
@@ -185,13 +185,13 @@ typedef struct grower
 
 static void grow_on_a_thread(void *context)
 {
-    const grower *const work = context;
+    const grower *const work = (const grower *)context;
     work->kind->grow(work->object);
 }
 
 static void change_from_the_test(void *context)
 {
-    const grower *const work = context;
+    const grower *const work = (const grower *)context;
     work->kind->change(work->object);
 }
 
@@ -203,7 +203,7 @@ TB_TEST(core_exclusive, two_threads_changing_one_container_fail_the_check)
     }
     for (size_t index = 0; index < TB_TEST_COUNT_OF(kinds); index++)
     {
-        holding_allocator holder = {0};
+        holding_allocator holder = TB_ZERO;
         const tb_allocator allocator = holding(&holder);
         grower work = {&kinds[index], NULL};
         tb_thread thread = {0};
@@ -234,7 +234,7 @@ typedef struct taking_turns
 
 static void change_in_turn(void *context)
 {
-    taking_turns *const turns = context;
+    taking_turns *const turns = (taking_turns *)context;
     for (size_t round = 0; round < 200; round++)
     {
         tb_mutex_lock(&turns->lock);
@@ -278,7 +278,7 @@ typedef struct reading
 
 static void read_many_times(void *context)
 {
-    reading *const reader = context;
+    reading *const reader = (reading *)context;
     for (size_t round = 0; round < 2000; round++)
     {
         reader->kind->look(reader->object);
@@ -297,7 +297,7 @@ TB_TEST(core_exclusive, readers_together_pass_the_check)
         kinds[index].change(object);
         for (size_t thread = 0; thread < TB_TEST_COUNT_OF(threads); thread++)
         {
-            readers[thread] = (reading){&kinds[index], object, 0};
+            readers[thread] = TB_LITERAL(reading){&kinds[index], object, 0};
             tb_thread_create(&threads[thread], read_many_times, &readers[thread]);
         }
         for (size_t thread = 0; thread < TB_TEST_COUNT_OF(threads); thread++)
@@ -316,7 +316,7 @@ TB_TEST(core_exclusive, a_container_in_an_arena_passes_the_check)
 {
     tb_arena *const arena = tb_arena_create(0);
     const tb_allocator allocator = tb_arena_allocator(arena);
-    tb_array *const array = tb_array_create(&allocator, sizeof(uint32_t), _Alignof(uint32_t));
+    tb_array *const array = tb_array_create(&allocator, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     for (uint32_t value = 0; value < 1000; value++)
     {
         (void)tb_array_push(array, &value);
@@ -328,7 +328,7 @@ TB_TEST(core_exclusive, a_container_in_an_arena_passes_the_check)
 
 static void look_from_the_test(void *context)
 {
-    const grower *const work = context;
+    const grower *const work = (const grower *)context;
     work->kind->look(work->object);
 }
 
@@ -344,7 +344,7 @@ TB_TEST(core_exclusive, a_read_while_another_thread_changes_the_object_fails_the
     }
     for (size_t index = 0; index < TB_TEST_COUNT_OF(kinds); index++)
     {
-        holding_allocator holder = {0};
+        holding_allocator holder = TB_ZERO;
         const tb_allocator allocator = holding(&holder);
         grower work = {&kinds[index], NULL};
         tb_thread thread = {0};
@@ -379,7 +379,7 @@ typedef struct interrupting_allocator
 static void *interrupt_then_allocate(void *context, void *memory, size_t old_size, size_t new_size,
                                      size_t alignment)
 {
-    interrupting_allocator *const interrupter = context;
+    interrupting_allocator *const interrupter = (interrupting_allocator *)context;
     if (new_size != 0 && tb_platform_atomic_u32_exchange(&interrupter->armed, 0) != 0)
     {
         tb_thread thread = {0};
@@ -393,21 +393,21 @@ static void *interrupt_then_allocate(void *context, void *memory, size_t old_siz
 static void put_first_element(void *object)
 {
     const uint32_t value = 9;
-    tb_array_put(object, 0, &value);
+    tb_array_put((tb_array *)object, 0, &value);
 }
 static void put_the_same_key(void *object)
 {
     static int key = 0;
-    (void)tb_table_put(object, &key, NULL);
+    (void)tb_table_put((tb_table *)object, &key, NULL);
 }
 static void put_the_same_member(void *object)
 {
     static int member = 0;
-    (void)tb_set_put(object, &member);
+    (void)tb_set_put((tb_set *)object, &member);
 }
 static void set_the_first_bit(void *object)
 {
-    tb_bit_set(object, 0, 1);
+    tb_bit_set((tb_bit *)object, 0, 1);
 }
 
 typedef struct copying
@@ -419,25 +419,25 @@ typedef struct copying
 
 static void copy_from_the_test(void *context)
 {
-    const copying *const work = context;
+    const copying *const work = (const copying *)context;
     (void)work->copy(work->object, work->allocator);
 }
 
 static void *copy_array(const void *object, const tb_allocator *allocator)
 {
-    return tb_array_copy(object, allocator);
+    return tb_array_copy((const tb_array *)object, allocator);
 }
 static void *copy_table(const void *object, const tb_allocator *allocator)
 {
-    return tb_table_copy(object, allocator);
+    return tb_table_copy((const tb_table *)object, allocator);
 }
 static void *copy_set(const void *object, const tb_allocator *allocator)
 {
-    return tb_set_copy(object, allocator);
+    return tb_set_copy((const tb_set *)object, allocator);
 }
 static void *copy_bits(const void *object, const tb_allocator *allocator)
 {
-    return tb_bit_copy(object, allocator);
+    return tb_bit_copy((const tb_bit *)object, allocator);
 }
 
 TB_TEST(core_exclusive, a_change_that_begins_during_a_read_fails_the_check)
@@ -466,7 +466,7 @@ TB_TEST(core_exclusive, a_change_that_begins_during_a_read_fails_the_check)
             tb_arena_allocator(arena), cases[index].change, NULL, {0}};
         const tb_allocator allocator = {.function = interrupt_then_allocate,
                                         .context = &interrupter};
-        tb_array *const array = tb_array_create(NULL, sizeof(uint32_t), _Alignof(uint32_t));
+        tb_array *const array = tb_array_create(NULL, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
         tb_table *const table = tb_table_create(NULL, 0, NULL, NULL);
         tb_set *const set = tb_set_create(NULL, 0, NULL, NULL);
         tb_bit *const bits = tb_bit_create(NULL, 64);

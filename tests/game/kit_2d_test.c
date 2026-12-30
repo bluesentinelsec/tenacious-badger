@@ -73,7 +73,7 @@ static void game_start(game *made)
     static const tb_sprite_step run[] = {{2, 80}, {3, 80}, {4, 80}, {5, 80}};
     static const tb_sprite_step air[] = {{6, 100}};
 
-    *made = (game){.position = {40.0f, 100.0f}};
+    *made = TB_LITERAL(game){.position = {40.0f, 100.0f}};
     made->input = tb_input_create(NULL);
     tb_input_map_action(made->input, "jump", jump, 2);
     tb_input_map_axis(made->input, "move", left, 2, right, 3);
@@ -96,23 +96,22 @@ static void game_start(game *made)
             made->cells[row * COLUMNS + column] = flags;
         }
     }
-    made->tiles =
-        (tb_tiles2d){.cell = {TILE, TILE}, .columns = COLUMNS, .rows = ROWS, .cells = made->cells};
+    made->tiles = TB_LITERAL(tb_tiles2d){
+        .cell = {TILE, TILE}, .columns = COLUMNS, .rows = ROWS, .cells = made->cells};
 
     made->sheet = tb_sprite_sheet_create(NULL);
-    (void)tb_sprite_sheet_add_grid(
-        made->sheet,
-        &(tb_sprite_grid){
-            .name = "hero", .cell_width = 16, .cell_height = 16, .columns = 7, .rows = 1},
-        NULL, NULL);
+    (void)tb_sprite_sheet_add_grid(made->sheet,
+                                   TB_TEMPORARY(tb_sprite_grid, .name = "hero", .cell_width = 16,
+                                                .cell_height = 16, .columns = 7, .rows = 1),
+                                   NULL, NULL);
     (void)tb_sprite_sheet_add_animation(made->sheet, "idle", idle, 2, TB_SPRITE_LOOP, NULL);
     (void)tb_sprite_sheet_add_animation(made->sheet, "run", run, 4, TB_SPRITE_LOOP, NULL);
     (void)tb_sprite_sheet_add_animation(made->sheet, "air", air, 1, TB_SPRITE_LOOP, NULL);
-    made->sprite = (tb_sprite_player)TB_SPRITE_PLAYER_INIT;
+    made->sprite = TB_LITERAL(tb_sprite_player) TB_SPRITE_PLAYER_INIT;
     /* The frame a foot lands in. */
     made->sprite.mark = tb_sprite_sheet_find_frame(made->sheet, "hero_3");
 
-    made->camera = (tb_camera2d){.zoom = 1.0f, .viewport = {0.0f, 0.0f, 320.0f, 180.0f}};
+    made->camera = TB_LITERAL(tb_camera2d){.zoom = 1.0f, .viewport = {0.0f, 0.0f, 320.0f, 180.0f}};
     tb_camera2d_follow(&made->camera, made->position, NULL, 0.0);
 }
 
@@ -140,12 +139,10 @@ static void game_tick(game *made)
         made->facing_left = move < 0.0f;
     }
 
-    tb_move_and_slide2d_result moved = {0};
+    tb_move_and_slide2d_result moved = TB_ZERO;
     tb_move_and_slide2d(
-        &(tb_move_and_slide2d_desc){.position = made->position,
-                                    .size = hero_size,
-                                    .motion = tb_vec2_scale(made->velocity, seconds),
-                                    .tiles = &made->tiles},
+        TB_TEMPORARY(tb_move_and_slide2d_desc, .position = made->position, .size = hero_size,
+                     .motion = tb_vec2_scale(made->velocity, seconds), .tiles = &made->tiles),
         &moved);
     made->position = moved.position;
     if (moved.on_floor && !made->on_floor)
@@ -177,11 +174,11 @@ static void game_tick(game *made)
     }
 
     const tb_vec2 middle = tb_vec2_add(made->position, tb_vec2_scale(hero_size, 0.5f));
-    tb_camera2d_follow(&made->camera, middle,
-                       &(tb_camera2d_follow_desc){.dead_zone = {48.0f, 32.0f}, .half_life = 0.1},
-                       TICK);
-    tb_camera2d_clamp(&made->camera,
-                      (tb_canvas_rect){0.0f, 0.0f, (float)COLUMNS * TILE, (float)ROWS * TILE});
+    tb_camera2d_follow(
+        &made->camera, middle,
+        TB_TEMPORARY(tb_camera2d_follow_desc, .dead_zone = {48.0f, 32.0f}, .half_life = 0.1), TICK);
+    tb_camera2d_clamp(&made->camera, TB_LITERAL(tb_canvas_rect){0.0f, 0.0f, (float)COLUMNS * TILE,
+                                                                (float)ROWS * TILE});
     tb_camera2d_shake_advance(&made->shake, TICK);
     made->tick++;
 }
@@ -234,7 +231,7 @@ typedef struct moment
 
 static moment moment_of(const game *made)
 {
-    moment now = {0};
+    moment now = TB_ZERO;
 
     now.position = made->position;
     now.camera = made->camera.position;

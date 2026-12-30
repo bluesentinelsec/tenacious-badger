@@ -129,7 +129,7 @@ TB_TEST(ui_button, the_interface_is_laid_out_at_the_display_scale_of_each_frame)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(scales); index++)
     {
         fixture.input.scale = scales[index];
-        fixture.input.size = (tb_vec2){800.0f * scales[index], 600.0f * scales[index]};
+        fixture.input.size = TB_LITERAL(tb_vec2){800.0f * scales[index], 600.0f * scales[index]};
         ui_frame(&fixture);
         expect_button_at_scale(&fixture, scales[index]);
     }
@@ -186,7 +186,7 @@ TB_TEST(ui_values, a_value_only_kept_in_range_is_not_a_change)
     TB_TEST_EXPECT_INT(fixture.choice, ==, 5);
 
     fixture.scene = gallery_scene;
-    fixture.color = (tb_vec4){1.5f, 0.5f, -0.25f, 1.0f};
+    fixture.color = TB_LITERAL(tb_vec4){1.5f, 0.5f, -0.25f, 1.0f};
     ui_frame(&fixture);
     TB_TEST_EXPECT(!fixture.returned[3]);
     TB_TEST_EXPECT_FLOAT(fixture.color.x, ==, 1.0f);
@@ -272,7 +272,7 @@ TB_TEST(ui_slider, a_whole_slider_rounds)
     fixture.scene = values_scene;
     ui_frame(&fixture);
     const tb_canvas_rect field = ui_rect_of(&fixture, fixture.ids[5]);
-    ui_click(&fixture, (tb_vec2){field.x + field.width * 0.32f, field.y + 4.0f});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){field.x + field.width * 0.32f, field.y + 4.0f});
     TB_TEST_EXPECT(fixture.returned[5]);
     TB_TEST_EXPECT_INT(fixture.number, ==, 3);
     ui_fixture_close(&fixture);
@@ -333,7 +333,7 @@ TB_TEST(ui_drag, a_whole_number_rounds_and_steps)
     ui_frame(&fixture);
 
     /* Shift+Tab from no focus is the last widget: this one. */
-    ui_click(&fixture, (tb_vec2){700.0f, 550.0f});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){700.0f, 550.0f});
     ui_key(&fixture, TB_KEY_TAB, TB_MODIFIER_SHIFT);
     ui_frame(&fixture);
     TB_TEST_EXPECT_UINT(ui_stats(&fixture).focus, ==, fixture.ids[6]);
@@ -476,7 +476,7 @@ TB_TEST(ui_focus, a_click_focuses_without_taking_the_keyboard)
     ui_key(&fixture, TB_KEY_SPACE, 0);
     ui_frame(&fixture);
     TB_TEST_EXPECT(!fixture.returned[0]);
-    ui_click(&fixture, (tb_vec2){700.0f, 550.0f});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){700.0f, 550.0f});
     TB_TEST_EXPECT_UINT(ui_stats(&fixture).focus, ==, 0);
     ui_fixture_close(&fixture);
 }
@@ -618,7 +618,7 @@ TB_TEST(ui_window, it_moves_resizes_and_collapses)
     TB_TEST_EXPECT_FLOAT(fixture.rect.width, ==, 120.0f);
     TB_TEST_EXPECT_FLOAT(fixture.rect.height, ==, start.height + 20.0f);
 
-    ui_click(&fixture, (tb_vec2){fixture.rect.x + 10.0f, fixture.rect.y + 10.0f});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){fixture.rect.x + 10.0f, fixture.rect.y + 10.0f});
     TB_TEST_EXPECT(!fixture.open);
     ui_frame(&fixture);
     TB_TEST_EXPECT(!fixture.open);
@@ -650,12 +650,12 @@ TB_TEST(ui_window, it_stays_on_the_frame)
 
 static void two_windows_scene(ui_fixture *fixture)
 {
-    if (tb_ui_begin_window(fixture->ui, "Back", (tb_canvas_rect){20, 20, 300, 200}, 0))
+    if (tb_ui_begin_window(fixture->ui, "Back", TB_LITERAL(tb_canvas_rect){20, 20, 300, 200}, 0))
     {
         fixture->returned[0] = tb_ui_button(fixture->ui, "In the back");
         tb_ui_end_window(fixture->ui);
     }
-    if (tb_ui_begin_window(fixture->ui, "Front", (tb_canvas_rect){120, 60, 300, 200},
+    if (tb_ui_begin_window(fixture->ui, "Front", TB_LITERAL(tb_canvas_rect){120, 60, 300, 200},
                            TB_UI_WINDOW_NO_COLLAPSE))
     {
         fixture->returned[1] = tb_ui_button(fixture->ui, "In the front");
@@ -679,7 +679,7 @@ TB_TEST(ui_window, a_click_brings_a_window_in_front)
     ui_move(&fixture, 200.0f, 150.0f);
     ui_frame(&fixture);
     TB_TEST_EXPECT_UINT(ui_stats(&fixture).hovered_window, ==, tb_ui_get_id(fixture.ui, "Front"));
-    ui_click(&fixture, (tb_vec2){60.0f, 150.0f});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){60.0f, 150.0f});
     ui_frame(&fixture);
     TB_TEST_EXPECT_INT(ui_text_command(&fixture, "Back")->layer, >,
                        ui_text_command(&fixture, "Front")->layer);
@@ -715,7 +715,7 @@ static void plain_scene(ui_fixture *fixture)
 {
     static const char *const items[] = {"Low", "Medium", "High", "Ultra"};
 
-    if (tb_ui_begin_window(fixture->ui, "Plain", (tb_canvas_rect){40, 480, 300, 100},
+    if (tb_ui_begin_window(fixture->ui, "Plain", TB_LITERAL(tb_canvas_rect){40, 480, 300, 100},
                            TB_UI_WINDOW_NO_TITLE | TB_UI_WINDOW_NO_RESIZE |
                                TB_UI_WINDOW_NO_SCROLLBAR))
     {
@@ -728,8 +728,8 @@ static void plain_scene(ui_fixture *fixture)
         }
         tb_ui_end_window(fixture->ui);
     }
-    fixture->open = tb_ui_begin_window(fixture->ui, "Pinned", (tb_canvas_rect){400, 40, 300, 200},
-                                       TB_UI_WINDOW_NO_MOVE);
+    fixture->open = tb_ui_begin_window(
+        fixture->ui, "Pinned", TB_LITERAL(tb_canvas_rect){400, 40, 300, 200}, TB_UI_WINDOW_NO_MOVE);
     if (fixture->open)
     {
         fixture->other = tb_ui_window_rect(fixture->ui).x;
@@ -784,7 +784,7 @@ TB_TEST(ui_window, flags_leave_out_what_a_window_does)
 
 static void scroll_scene(ui_fixture *fixture)
 {
-    if (tb_ui_begin_window(fixture->ui, "Scrolling", (tb_canvas_rect){0, 0, 300, 200}, 0))
+    if (tb_ui_begin_window(fixture->ui, "Scrolling", TB_LITERAL(tb_canvas_rect){0, 0, 300, 200}, 0))
     {
         for (int line = 0; line < 30; line++)
         {
@@ -995,12 +995,12 @@ static void gallery_scene(ui_fixture *fixture)
     static const float widths[] = {80.0f, 0.0f};
     tb_ui *const ui = fixture->ui;
 
-    if (!tb_ui_begin_window(ui, "Gallery", (tb_canvas_rect){10, 10, 420, 560}, 0))
+    if (!tb_ui_begin_window(ui, "Gallery", TB_LITERAL(tb_canvas_rect){10, 10, 420, 560}, 0))
     {
         return;
     }
     tb_ui_heading(ui, "Heading");
-    tb_ui_text_colored(ui, (tb_vec4){1, 0.5f, 0.5f, 1}, "Colored");
+    tb_ui_text_colored(ui, TB_LITERAL(tb_vec4){1, 0.5f, 0.5f, 1}, "Colored");
     tb_ui_text_wrapped(ui, "Wrapped text that is long enough to need more than a line in the "
                            "window, which is not very wide.");
     tb_ui_text(ui, "Two\nlines");
@@ -1023,7 +1023,8 @@ static void gallery_scene(ui_fixture *fixture)
         tb_ui_text(ui, "Child");
         tb_ui_tree_pop(ui);
     }
-    fixture->returned[2] = tb_ui_color_swatch(ui, "Swatch", (tb_vec4){0.2f, 0.6f, 0.9f, 0.5f});
+    fixture->returned[2] =
+        tb_ui_color_swatch(ui, "Swatch", TB_LITERAL(tb_vec4){0.2f, 0.6f, 0.9f, 0.5f});
     fixture->ids[2] = tb_ui_last_id(ui);
     fixture->returned[3] = tb_ui_color_edit(ui, "Tint", &fixture->color);
     tb_ui_row(ui, 3, NULL);
@@ -1051,7 +1052,7 @@ TB_TEST(ui_gallery, every_widget_draws_and_opens)
 
     ui_fixture_open(&fixture, 1.5f, 0);
     fixture.scene = gallery_scene;
-    fixture.color = (tb_vec4){0.5f, 0.5f, 0.5f, 1.0f};
+    fixture.color = TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 1.0f};
     ui_frame(&fixture);
     TB_TEST_EXPECT(fixture.open);
     TB_TEST_EXPECT(!fixture.returned[1]);
@@ -1133,7 +1134,7 @@ TB_TEST(ui_gallery, a_color_edit_drags_its_channels)
 
     ui_fixture_open(&fixture, 1.0f, 0);
     fixture.scene = gallery_scene;
-    fixture.color = (tb_vec4){0.5f, 0.5f, 0.5f, 1.0f};
+    fixture.color = TB_LITERAL(tb_vec4){0.5f, 0.5f, 0.5f, 1.0f};
     ui_frame(&fixture);
     /* The first of the channels' values is red's. */
     const tb_ui_command *const red = ui_text_command(&fixture, "0.50");
@@ -1204,16 +1205,17 @@ TB_TEST(ui_gallery, a_tooltip_shows_after_a_rest)
 TB_TEST(ui_input, window_events_become_a_frames_input)
 {
     tb_ui_input input = {0};
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .pixel_x = 30, .pixel_y = 40};
+    event = TB_LITERAL(tb_window_event){
+        .type = TB_WINDOW_EVENT_MOUSE_MOVED, .pixel_x = 30, .pixel_y = 40};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_FLOAT(input.mouse.x, ==, 30.0f);
     TB_TEST_EXPECT_FLOAT(input.mouse.y, ==, 40.0f);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                              .button = TB_MOUSE_BUTTON_LEFT,
-                              .pixel_x = 31,
-                              .pixel_y = 41};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                        .button = TB_MOUSE_BUTTON_LEFT,
+                                        .pixel_x = 31,
+                                        .pixel_y = 41};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_UINT(input.buttons, ==, left_button);
     TB_TEST_EXPECT_UINT(input.pressed, ==, left_button);
@@ -1221,45 +1223,45 @@ TB_TEST(ui_input, window_events_become_a_frames_input)
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_UINT(input.buttons, ==, 0);
     TB_TEST_EXPECT_UINT(input.released, ==, left_button);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                              .button = TB_MOUSE_BUTTON_NONE};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                        .button = TB_MOUSE_BUTTON_NONE};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_UINT(input.pressed, ==, left_button);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = -1.5};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = -1.5};
     tb_ui_input_add_event(&input, &event);
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_FLOAT(input.wheel.y, ==, -3.0f);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "ab"};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "ab"};
     tb_ui_input_add_event(&input, &event);
-    event = (tb_window_event){
+    event = TB_LITERAL(tb_window_event){
         .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_BACKSPACE, .modifiers = TB_MODIFIER_SHIFT};
     tb_ui_input_add_event(&input, &event);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_LEFT_SHIFT};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_LEFT_SHIFT};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_UINT(input.modifiers, ==, 0);
     TB_TEST_EXPECT_UINT(input.key_count, ==, 1);
     TB_TEST_EXPECT_UINT(input.keys[0].text_offset, ==, 2);
     TB_TEST_EXPECT_UINT(input.keys[0].modifiers, ==, TB_MODIFIER_SHIFT);
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT(input.mouse_outside);
 
     /* A focus lost lets go of every button. */
     input.buttons = left_button;
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST};
     tb_ui_input_add_event(&input, &event);
     TB_TEST_EXPECT_UINT(input.buttons, ==, 0);
 
     /* Too many keys, or too much text, are dropped. */
     for (int key = 0; key < TB_UI_MOST_KEYS + 4; key++)
     {
-        event = (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_A};
+        event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_A};
         tb_ui_input_add_event(&input, &event);
     }
     TB_TEST_EXPECT_UINT(input.key_count, ==, TB_UI_MOST_KEYS);
     for (int text = 0; text < TB_UI_TEXT_CAPACITY; text++)
     {
-        event = (tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "xyz"};
+        event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "xyz"};
         tb_ui_input_add_event(&input, &event);
     }
     TB_TEST_EXPECT_UINT(input.text_length, <=, TB_UI_TEXT_CAPACITY);
@@ -1276,7 +1278,7 @@ TB_TEST(ui_input, window_events_become_a_frames_input)
 TB_TEST(ui_theme, fonts_come_from_the_catalogs_roles)
 {
     tb_font_catalog *const catalog = tb_font_catalog_create(NULL);
-    tb_ui_fonts fonts = {0};
+    tb_ui_fonts fonts = TB_ZERO;
     tb_ui_theme theme = tb_ui_theme_dark();
     tb_ui *ui = NULL;
     size_t index = 0;
@@ -1318,7 +1320,7 @@ static uint16_t weight_of(const tb_font *font)
 TB_TEST(ui_theme, fonts_are_bold_only_when_the_caller_asks)
 {
     tb_font_catalog *const catalog = tb_font_catalog_create(NULL);
-    tb_ui_fonts fonts = {0};
+    tb_ui_fonts fonts = TB_ZERO;
     size_t index = 0;
 
     if (!tb_font_catalog_find_role(catalog, TB_FONT_ROLE_HEADING, &index))
@@ -1336,10 +1338,10 @@ TB_TEST(ui_theme, fonts_are_bold_only_when_the_caller_asks)
 
     const tb_font_spec heading = tb_font_spec_of_role(catalog, TB_FONT_ROLE_HEADING);
     const tb_font_spec specs[TB_UI_FONT_COUNT] = {
-        [TB_UI_FONT_REGULAR] =
-            tb_font_spec_sized(tb_font_spec_of_role(catalog, TB_FONT_ROLE_UI), 13.0f),
-        [TB_UI_FONT_HEADING] = tb_font_spec_bold(heading),
-        [TB_UI_FONT_MONO] = tb_font_spec_of_role(catalog, TB_FONT_ROLE_MONOSPACE)};
+        TB_ENTRY(TB_UI_FONT_REGULAR,
+                 tb_font_spec_sized(tb_font_spec_of_role(catalog, TB_FONT_ROLE_UI), 13.0f)),
+        TB_ENTRY(TB_UI_FONT_HEADING, tb_font_spec_bold(heading)),
+        TB_ENTRY(TB_UI_FONT_MONO, tb_font_spec_of_role(catalog, TB_FONT_ROLE_MONOSPACE))};
     TB_TEST_REQUIRE(tb_ui_fonts_open(catalog, specs, &fonts));
     TB_TEST_EXPECT_UINT(weight_of(fonts.fonts[TB_UI_FONT_HEADING]), ==, TB_FONT_WEIGHT_BOLD);
     TB_TEST_EXPECT_UINT(weight_of(fonts.fonts[TB_UI_FONT_REGULAR]), ==, TB_FONT_WEIGHT_REGULAR);
@@ -1351,42 +1353,42 @@ TB_TEST(ui_theme, fonts_are_bold_only_when_the_caller_asks)
 static void plot_in_no_ui(void *context)
 {
     static const float values[] = {1.0f, 2.0f};
-    tb_ui_plot(context, "plot", values, 2, 0.0f, 2.0f, 0.0f);
+    tb_ui_plot((tb_ui *)context, "plot", values, 2, 0.0f, 2.0f, 0.0f);
 }
 
 static void select_in_no_ui(void *context)
 {
-    (void)tb_ui_selectable(context, "item", false);
+    (void)tb_ui_selectable((tb_ui *)context, "item", false);
 }
 
 static void tooltip_in_no_ui(void *context)
 {
-    tb_ui_tooltip(context, "tip");
+    tb_ui_tooltip((tb_ui *)context, "tip");
 }
 
 static void wrap_text_in_no_ui(void *context)
 {
-    tb_ui_text_wrapped(context, "text");
+    tb_ui_text_wrapped((tb_ui *)context, "text");
 }
 
 static void begin_a_table_in_no_ui(void *context)
 {
-    tb_ui_begin_table(context, "table", 1, NULL, NULL);
+    tb_ui_begin_table((tb_ui *)context, "table", 1, NULL, NULL);
 }
 
 static void begin_a_panel_in_no_ui(void *context)
 {
-    tb_ui_begin_panel(context, "panel", 0.0f);
+    tb_ui_begin_panel((tb_ui *)context, "panel", 0.0f);
 }
 
 static void lay_a_row_in_no_ui(void *context)
 {
-    tb_ui_row(context, 2, NULL);
+    tb_ui_row((tb_ui *)context, 2, NULL);
 }
 
 static void add_no_event(void *context)
 {
-    tb_ui_input_add_event(context, NULL);
+    tb_ui_input_add_event((tb_ui_input *)context, NULL);
 }
 
 /* A required pointer that is NULL is caught by the function's own

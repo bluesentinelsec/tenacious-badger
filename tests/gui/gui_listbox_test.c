@@ -22,7 +22,7 @@ typedef struct list_case
 
 static void count_change(const tb_gui_event *event, void *user)
 {
-    int *const changes = user;
+    int *const changes = (int *)user;
 
     (void)event;
     (*changes)++;
@@ -31,14 +31,10 @@ static void count_change(const tb_gui_event *event, void *user)
 static void open_list(list_case *made, tb_listbox_selectmode mode, int32_t height)
 {
     gui_fixture_open(&made->fixture, 1.0f);
-    made->list =
-        tb_listbox(tb_gui_root(made->fixture.gui), &(tb_listbox_desc){.selectmode = mode,
-                                                                      .width = 200.0f,
-                                                                      .height = height,
-                                                                      .command = count_change,
-                                                                      .user = &made->changes,
-                                                                      .items = fruits,
-                                                                      .item_count = 6});
+    made->list = tb_listbox(tb_gui_root(made->fixture.gui),
+                            TB_TEMPORARY(tb_listbox_desc, .selectmode = mode, .width = 200.0f,
+                                         .height = height, .command = count_change,
+                                         .user = &made->changes, .items = fruits, .item_count = 6));
     TB_TEST_REQUIRE(tb_grid(made->list, NULL));
     gui_update(&made->fixture);
     const size_t rows = height > 0 ? (size_t)height : 6u;
@@ -49,11 +45,11 @@ static void open_list(list_case *made, tb_listbox_selectmode mode, int32_t heigh
 static tb_vec2 row_middle(const list_case *made, size_t row)
 {
     const tb_canvas_rect rect = tb_widget_rect(made->list);
-    tb_gui_value offset = {0};
+    tb_gui_value offset = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(made->list, "offset", &offset));
-    return (tb_vec2){rect.x + 50.0f,
-                     rect.y + 1.0f + ((float)row + 0.5f) * made->row - offset.number};
+    return TB_LITERAL(tb_vec2){rect.x + 50.0f,
+                               rect.y + 1.0f + ((float)row + 0.5f) * made->row - offset.number};
 }
 
 static void click_row(list_case *made, size_t row, uint32_t modifiers)
@@ -80,9 +76,9 @@ static size_t selection_of(const list_case *made, size_t *indices, size_t capaci
 
 TB_TEST(gui_listbox, items_are_inserted_deleted_and_read_as_one_text)
 {
-    list_case made = {0};
+    list_case made = TB_ZERO;
     open_list(&made, TB_LISTBOX_BROWSE, 0);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_listbox_size(made.list), ==, 6);
     TB_TEST_EXPECT(tb_text_equal(tb_listbox_get(made.list, 2), TB_TEXT("Cherry")));
@@ -126,7 +122,7 @@ TB_TEST(gui_listbox, items_are_inserted_deleted_and_read_as_one_text)
 
 TB_TEST(gui_listbox, a_browse_list_chooses_one_by_click_drag_and_arrows)
 {
-    list_case made = {0};
+    list_case made = TB_ZERO;
     open_list(&made, TB_LISTBOX_BROWSE, 0);
     size_t chosen[8] = {0};
     tb_gui_stats stats = {0};
@@ -182,7 +178,7 @@ TB_TEST(gui_listbox, a_browse_list_chooses_one_by_click_drag_and_arrows)
 
 TB_TEST(gui_listbox, an_extended_list_chooses_ranges_with_shift_and_toggles_with_control)
 {
-    list_case made = {0};
+    list_case made = TB_ZERO;
     open_list(&made, TB_LISTBOX_EXTENDED, 0);
     size_t chosen[8] = {0};
 
@@ -230,7 +226,7 @@ TB_TEST(gui_listbox, an_extended_list_chooses_ranges_with_shift_and_toggles_with
 
 TB_TEST(gui_listbox, a_multiple_list_toggles_each_click_and_space)
 {
-    list_case made = {0};
+    list_case made = TB_ZERO;
     open_list(&made, TB_LISTBOX_MULTIPLE, 0);
     size_t chosen[8] = {0};
 
@@ -252,9 +248,9 @@ TB_TEST(gui_listbox, a_multiple_list_toggles_each_click_and_space)
 
 TB_TEST(gui_listbox, a_short_list_scrolls_itself_by_wheel_bar_and_see)
 {
-    list_case made = {0};
+    list_case made = TB_ZERO;
     open_list(&made, TB_LISTBOX_SINGLE, 3);
-    tb_gui_value offset = {0};
+    tb_gui_value offset = TB_ZERO;
     /* As far as it scrolls: its rows past its view, on whole pixels. */
     const float most = 6.0f * made.row - (tb_widget_rect(made.list).height - 2.0f);
 
@@ -287,7 +283,7 @@ TB_TEST(gui_listbox, a_short_list_scrolls_itself_by_wheel_bar_and_see)
 
     /* The bar: paged up by a press above its thumb, then dragged down. */
     const float bar_x = rect.x + rect.width - 6.0f;
-    gui_click(&made.fixture, (tb_vec2){bar_x, rect.y + 3.0f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){bar_x, rect.y + 3.0f});
     TB_TEST_REQUIRE(tb_widget_get(made.list, "offset", &offset));
     TB_TEST_EXPECT_FLOAT_NEAR(offset.number, most - (rect.height - 2.0f), 1e-3);
     gui_wheel(&made.fixture, 1.0f);
@@ -344,7 +340,8 @@ TB_TEST(gui_listbox, a_list_of_many_draws_only_the_rows_seen)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget list = tb_listbox(tb_gui_root(fixture.gui), &(tb_listbox_desc){.height = 10});
+    const tb_widget list =
+        tb_listbox(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_listbox_desc, .height = 10));
     char text[32] = {0};
 
     for (int index = 0; index < 10000; index++)
@@ -365,8 +362,8 @@ TB_TEST(gui_listbox, a_list_of_many_draws_only_the_rows_seen)
     /* In a scroll frame, a list as tall as its rows draws those the frame
      * shows, and see scrolls the frame. */
     tb_widget_destroy(list);
-    const tb_widget frame =
-        tb_scrollframe(tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.height = 200.0f});
+    const tb_widget frame = tb_scrollframe(tb_gui_root(fixture.gui),
+                                           TB_TEMPORARY(tb_scrollframe_desc, .height = 200.0f));
     const tb_widget tall = tb_listbox(frame, NULL);
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     TB_TEST_REQUIRE(tb_grid(tall, NULL));

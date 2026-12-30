@@ -31,14 +31,14 @@ static uint64_t fake_clock(void)
 
 static void fake_close(void *native)
 {
-    fake_child *const child = native;
+    fake_child *const child = (fake_child *)native;
 
     child->closed = true;
 }
 
 static void fake_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    fake_child *const child = native;
+    fake_child *const child = (fake_child *)native;
 
     (void)now;
     child->polls++;
@@ -48,7 +48,7 @@ static void fake_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 static void fake_rumble(void *native, size_t slot, float low_frequency, float high_frequency,
                         double seconds)
 {
-    fake_child *const child = native;
+    fake_child *const child = (fake_child *)native;
 
     (void)high_frequency;
     (void)seconds;
@@ -59,7 +59,7 @@ static void fake_rumble(void *native, size_t slot, float low_frequency, float hi
 
 static void fake_player(void *native, size_t slot, size_t player)
 {
-    fake_child *const child = native;
+    fake_child *const child = (fake_child *)native;
 
     child->players++;
     child->player_slot = slot;
@@ -74,14 +74,14 @@ static const tb_gamepad_ops fake_lit_ops = {
 
 static void plug(fake_child *child, size_t slot, uint64_t serial, uint16_t product)
 {
-    child->pads[slot] = (tb_gamepad_pad){.serial = serial};
+    child->pads[slot] = TB_LITERAL(tb_gamepad_pad){.serial = serial};
     child->pads[slot].info.product = product;
     child->pads[slot].info.capabilities = TB_GAMEPAD_CAPABILITY_RUMBLE;
 }
 
 static uint16_t product_at(const tb_gamepad_system *system, size_t slot)
 {
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     tb_gamepad_get_info(system, slot, &info);
     return info.product;
@@ -100,12 +100,12 @@ static bool connected_at(const tb_gamepad_system *system, size_t slot)
  * it is the only pad. */
 TB_TEST(platform_gamepad_mux, pads_take_the_lowest_free_slots)
 {
-    fake_child first = {0};
-    fake_child second = {0};
+    fake_child first = TB_ZERO;
+    fake_child second = TB_ZERO;
     const tb_gamepad_mux_child children[2] = {{&fake_ops, &first}, {&fake_ops, &second}};
     tb_gamepad_system *const system =
         tb_gamepad_system_make(&tb_gamepad_mux_ops, tb_gamepad_mux_make(children, 2), fake_clock);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     plug(&first, 2, 1, 0x0a);
     plug(&second, 0, 1, 0x0b);
@@ -123,7 +123,7 @@ TB_TEST(platform_gamepad_mux, pads_take_the_lowest_free_slots)
 
     /* The first child's pad goes: its slot empties, and the other pad keeps
      * its own. A pad that comes next takes the freed slot. */
-    first.pads[2] = (tb_gamepad_pad){0};
+    first.pads[2] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT(!connected_at(system, 0));
     TB_TEST_EXPECT_HEX(product_at(system, 1), ==, 0x0b);
@@ -149,8 +149,8 @@ TB_TEST(platform_gamepad_mux, pads_take_the_lowest_free_slots)
  * never asked. */
 TB_TEST(platform_gamepad_mux, the_player_reaches_the_child)
 {
-    fake_child unlit = {0};
-    fake_child lit = {0};
+    fake_child unlit = TB_ZERO;
+    fake_child lit = TB_ZERO;
     const tb_gamepad_mux_child children[2] = {{&fake_ops, &unlit}, {&fake_lit_ops, &lit}};
     tb_gamepad_system *const system =
         tb_gamepad_system_make(&tb_gamepad_mux_ops, tb_gamepad_mux_make(children, 2), fake_clock);
@@ -173,11 +173,11 @@ TB_TEST(platform_gamepad_mux, the_player_reaches_the_child)
  * and another came. */
 TB_TEST(platform_gamepad_mux, a_replaced_pad_is_a_new_connection)
 {
-    fake_child child = {0};
+    fake_child child = TB_ZERO;
     const tb_gamepad_mux_child children[1] = {{&fake_ops, &child}};
     tb_gamepad_system *const system =
         tb_gamepad_system_make(&tb_gamepad_mux_ops, tb_gamepad_mux_make(children, 1), fake_clock);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     plug(&child, 0, 1, 0x0a);
     tb_gamepad_system_poll(system);
@@ -196,8 +196,8 @@ TB_TEST(platform_gamepad_mux, a_replaced_pad_is_a_new_connection)
 /* With every slot taken, a pad waits for one to free. */
 TB_TEST(platform_gamepad_mux, a_pad_waits_for_a_free_slot)
 {
-    fake_child first = {0};
-    fake_child second = {0};
+    fake_child first = TB_ZERO;
+    fake_child second = TB_ZERO;
     const tb_gamepad_mux_child children[2] = {{&fake_ops, &first}, {&fake_ops, &second}};
     tb_gamepad_system *const system =
         tb_gamepad_system_make(&tb_gamepad_mux_ops, tb_gamepad_mux_make(children, 2), fake_clock);
@@ -212,7 +212,7 @@ TB_TEST(platform_gamepad_mux, a_pad_waits_for_a_free_slot)
     {
         TB_TEST_EXPECT_HEX(product_at(system, slot), ==, 0x0a);
     }
-    first.pads[3] = (tb_gamepad_pad){0};
+    first.pads[3] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT_HEX(product_at(system, 3), ==, 0x0b);
     tb_gamepad_system_close(system);
@@ -222,8 +222,8 @@ TB_TEST(platform_gamepad_mux, a_pad_waits_for_a_free_slot)
  * slot. */
 TB_TEST(platform_gamepad_mux, rumble_reaches_the_child)
 {
-    fake_child first = {0};
-    fake_child second = {0};
+    fake_child first = TB_ZERO;
+    fake_child second = TB_ZERO;
     const tb_gamepad_mux_child children[2] = {{&fake_ops, &first}, {&fake_ops, &second}};
     tb_gamepad_system *const system =
         tb_gamepad_system_make(&tb_gamepad_mux_ops, tb_gamepad_mux_make(children, 2), fake_clock);
@@ -231,12 +231,14 @@ TB_TEST(platform_gamepad_mux, rumble_reaches_the_child)
     plug(&first, 3, 1, 0x0a);
     plug(&second, 6, 1, 0x0b);
     tb_gamepad_system_poll(system);
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 1, &(tb_gamepad_rumble_desc){0.5f, 0.5f, 1.0}));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 1, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.5f, 0.5f, 1.0)));
     TB_TEST_EXPECT_UINT(second.rumbles, ==, 1u);
     TB_TEST_EXPECT_UINT(second.rumble_slot, ==, 6u);
     TB_TEST_EXPECT_FLOAT(second.low, ==, 0.5f);
     TB_TEST_EXPECT_UINT(first.rumbles, ==, 0u);
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.25f, 0.0f, 1.0}));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.25f, 0.0f, 1.0)));
     TB_TEST_EXPECT_UINT(first.rumble_slot, ==, 3u);
     tb_gamepad_system_close(system);
     /* Closing stopped both. */

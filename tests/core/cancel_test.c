@@ -57,7 +57,7 @@ TB_TEST(core_cancel, an_application_reason_is_kept_as_given)
  * it. */
 TB_TEST(core_cancel, a_token_is_made_from_and_returned_to_its_allocator)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const tb_cancel_options options = {.allocator = &allocator};
     tb_cancel *token = tb_cancel_create(&options);
@@ -93,7 +93,7 @@ typedef struct waiter
 
 static void wait_on_the_token(void *argument)
 {
-    waiter *waiting = argument;
+    waiter *waiting = (waiter *)argument;
     tb_platform_atomic_size_store(&waiting->started, 1);
     waiting->woken = tb_cancel_wait(waiting->token, TB_CANCEL_WAIT_FOREVER);
 }
@@ -107,7 +107,7 @@ TB_TEST(core_cancel, cancelling_wakes_the_threads_that_wait_on_it_and_on_its_chi
     const tb_cancel_options under_parent = {.parent = parent};
     tb_cancel *child = tb_cancel_create(&under_parent);
     waiter waiters[3] = {{.token = parent}, {.token = parent}, {.token = child}};
-    tb_thread threads[3] = {0};
+    tb_thread threads[3] = TB_ZERO;
 
     for (size_t index = 0; index < 3; index++)
     {
@@ -198,7 +198,7 @@ TB_TEST(core_cancel, a_destroyed_child_is_forgotten_by_its_parent)
 
 static void destroy_it(void *context)
 {
-    tb_cancel_destroy(context);
+    tb_cancel_destroy((tb_cancel *)context);
 }
 
 /* A parent destroyed first would leave its children pointing at freed
@@ -226,7 +226,7 @@ typedef struct asker
 
 static void ask_until_cancelled(void *argument)
 {
-    asker *asking = argument;
+    asker *asking = (asker *)argument;
     while (!tb_cancel_is_cancelled(asking->token))
     {
         asking->asked += 1;
@@ -241,7 +241,7 @@ TB_TEST(core_cancel, threads_that_ask_a_token_all_see_it_cancelled)
 {
     tb_cancel *token = tb_cancel_create(NULL);
     asker askers[4] = {{.token = token}, {.token = token}, {.token = token}, {.token = token}};
-    tb_thread threads[4] = {0};
+    tb_thread threads[4] = TB_ZERO;
 
     for (size_t index = 0; index < 4; index++)
     {

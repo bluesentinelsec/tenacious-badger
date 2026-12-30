@@ -60,13 +60,13 @@ static void check_manifest(tb_shader_target target, const char *library_name)
         count++;
         TB_TEST_CONTEXT("%s %s", entry->path, entry->entry_point);
         tb_shader_compile_request request = {.source = {.path = entry->path,
-                                                        .loader = &loader,
                                                         .defines = entry->defines,
-                                                        .define_count = entry->define_count},
-                                             .stage = entry->stage,
+                                                        .define_count = entry->define_count,
+                                                        .loader = &loader},
                                              .entry_point = entry->entry_point,
+                                             .stage = entry->stage,
                                              .target = target};
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
         TB_TEST_REQUIRE_UINT(compiled.code_size, >, 0);
         if (target == TB_SHADER_TARGET_SPIRV)

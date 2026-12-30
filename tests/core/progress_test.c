@@ -28,14 +28,14 @@ typedef struct fixture
 
 static void write_to_terminal(void *context, const char *bytes, size_t length)
 {
-    fixture *shown = context;
+    fixture *shown = (fixture *)context;
     shown->writes += 1;
     (void)tb_terminal_write(shown->terminal, bytes, length, NULL);
 }
 
 static uint64_t read_clock(void *context)
 {
-    const fixture *shown = context;
+    const fixture *shown = (const fixture *)context;
     return shown->now;
 }
 
@@ -319,7 +319,7 @@ TB_TEST(core_progress, progress_on_a_standard_stream_is_a_line_only_on_a_termina
 
 static void update_it(void *context)
 {
-    tb_progress_update(context, 1);
+    tb_progress_update((tb_progress *)context, 1);
 }
 
 /* Progress that was not begun has nowhere to draw. */

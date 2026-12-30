@@ -29,7 +29,7 @@ static tb_gui_stats stats_of(const gui_fixture *fixture)
 
 static tb_path_view view_of(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* A path in a directory. */
@@ -63,7 +63,7 @@ static void make_tree(char *directory, size_t capacity)
 {
     char sub[FILE_PATH_SIZE] = {0};
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, capacity), ==,
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, capacity), ==,
                          TB_FS_OK);
     make_file(directory, "notes.txt", 12);
     make_file(directory, "Art.png", 40);
@@ -164,9 +164,10 @@ TB_TEST(demo_file_list, generated_entries_are_ordered_and_named_by_kind)
                         ==, 0);
     TB_TEST_EXPECT_UINT(
         file_list_cell(&first, 9999, FILE_COLUMN_NAME, buffer, sizeof(buffer)).length, ==, 0);
-    TB_TEST_EXPECT_STRING(file_entry_kind(&(file_entry){.name = "a.PNG"}), ==, "File");
-    TB_TEST_EXPECT_STRING(file_entry_kind(&(file_entry){.name = "a.png"}), ==, "Image");
-    TB_TEST_EXPECT_STRING(file_entry_kind(&(file_entry){.name = "main.c"}), ==, "Source");
+    TB_TEST_EXPECT_STRING(file_entry_kind(TB_TEMPORARY(file_entry, .name = "a.PNG")), ==, "File");
+    TB_TEST_EXPECT_STRING(file_entry_kind(TB_TEMPORARY(file_entry, .name = "a.png")), ==, "Image");
+    TB_TEST_EXPECT_STRING(file_entry_kind(TB_TEMPORARY(file_entry, .name = "main.c")), ==,
+                          "Source");
     TB_TEST_EXPECT_STRING(file_column_name(FILE_COLUMN_MODIFIED), ==, "Modified");
     TB_TEST_EXPECT_STRING(file_column_name(FILE_COLUMN_COUNT), ==, "");
     /* Generated entries are on no disk: they have no path. */
@@ -223,7 +224,7 @@ TB_TEST(demo_file_list, a_directory_is_read_renamed_in_and_moved_within)
     char path[FILE_PATH_SIZE] = {0};
     char buffer[64] = {0};
     file_list list = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const char *reason = NULL;
 
     make_tree(directory, sizeof(directory));
@@ -272,7 +273,7 @@ TB_TEST(demo_file_list, a_directory_is_read_renamed_in_and_moved_within)
 TB_TEST(demo_file_browser, ten_thousand_entries_are_no_widget_each_in_either_view)
 {
     gui_fixture fixture = {0};
-    file_browser browser = {0};
+    file_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     gui_resize(&fixture, 1280, 720, 1.0f);
@@ -317,7 +318,7 @@ TB_TEST(demo_file_browser, ten_thousand_entries_are_no_widget_each_in_either_vie
 TB_TEST(demo_file_browser, entries_are_searched_and_renamed_in_place)
 {
     gui_fixture fixture = {0};
-    file_browser browser = {0};
+    file_browser browser = TB_ZERO;
     size_t row = 0;
     size_t column = 0;
 
@@ -371,7 +372,7 @@ TB_TEST(demo_file_browser, entries_are_searched_and_renamed_in_place)
 TB_TEST(demo_file_browser, an_entry_dragged_onto_a_folder_moves_into_it)
 {
     gui_fixture fixture = {0};
-    file_browser browser = {0};
+    file_browser browser = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     gui_resize(&fixture, 1280, 720, 1.0f);
@@ -417,7 +418,7 @@ TB_TEST(demo_file_browser, an_entry_dragged_onto_a_folder_moves_into_it)
 TB_TEST(demo_file_browser, folders_of_the_disk_are_entered_and_left)
 {
     gui_fixture fixture = {0};
-    file_browser browser = {0};
+    file_browser browser = TB_ZERO;
     char directory[FILE_PATH_SIZE] = {0};
     char missing[FILE_PATH_SIZE] = {0};
 

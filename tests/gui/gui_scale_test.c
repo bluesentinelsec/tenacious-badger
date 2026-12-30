@@ -26,9 +26,9 @@ static void expect_view(tb_gui_view view, float x, float y, float scale, float w
 static void place(gui_fixture *fixture, const tb_viewport_policy *policy, uint32_t width,
                   uint32_t height, float display_scale)
 {
-    const tb_viewport viewport = tb_viewport_compute(
-        policy,
-        &(tb_viewport_frame){.width = width, .height = height, .display_scale = display_scale});
+    const tb_viewport viewport =
+        tb_viewport_compute(policy, TB_TEMPORARY(tb_viewport_frame, .width = width,
+                                                 .height = height, .display_scale = display_scale));
 
     fixture->scale = display_scale;
     tb_gui_set_viewport(fixture->gui, &viewport);
@@ -114,14 +114,14 @@ TB_TEST(gui_scale, a_press_on_the_bars_reaches_no_widget)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget button = tb_button(root, &(tb_button_desc){.text = "Fill"});
+    const tb_widget button = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Fill"));
     const tb_viewport_policy keep =
         design(400, 300, TB_VIEWPORT_ASPECT_KEEP, TB_VIEWPORT_SCALE_FRACTIONAL);
     tb_gui_stats stats = {0};
 
-    TB_TEST_REQUIRE(tb_grid(button, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid(button, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     /* Pillarboxed: 400 by 300 in the middle of 800 by 300. */
     place(&fixture, &keep, 800, 300, 1.0f);
     gui_update(&fixture);
@@ -147,9 +147,9 @@ TB_TEST(gui_scale, expand_scales_by_the_smaller_axis_and_gives_the_rest_to_the_r
     const tb_viewport_policy expand =
         design(1920, 1080, TB_VIEWPORT_ASPECT_EXPAND, TB_VIEWPORT_SCALE_FRACTIONAL);
 
-    TB_TEST_REQUIRE(tb_grid(box, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid(box, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     place(&fixture, &expand, 2000, 1000, 1.0f);
     const float fit = 1000.0f / 1080.0f;
     expect_view(tb_gui_view_of(fixture.gui), 0.0f, 0.0f, fit, 2000.0f / fit, 1080.0f);
@@ -181,22 +181,24 @@ TB_TEST(gui_scale, expand_pins_corners_to_the_frames_edges_and_centers_the_middl
     const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
 
     TB_TEST_REQUIRE(policy.aspect == TB_VIEWPORT_ASPECT_EXPAND);
-    TB_TEST_REQUIRE(tb_grid(
-        top_left, &(tb_grid_options){.row = 0, .column = 0, .sticky = TB_STICKY_N | TB_STICKY_W}));
-    TB_TEST_REQUIRE(tb_grid(middle, &(tb_grid_options){.row = 1, .column = 1}));
-    TB_TEST_REQUIRE(
-        tb_grid(bottom_right,
-                &(tb_grid_options){.row = 2, .column = 2, .sticky = TB_STICKY_S | TB_STICKY_E}));
+    TB_TEST_REQUIRE(tb_grid(top_left, TB_TEMPORARY(tb_grid_options, .row = 0, .column = 0,
+                                                   .sticky = TB_STICKY_N | TB_STICKY_W)));
+    TB_TEST_REQUIRE(tb_grid(middle, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1)));
+    TB_TEST_REQUIRE(tb_grid(bottom_right, TB_TEMPORARY(tb_grid_options, .row = 2, .column = 2,
+                                                       .sticky = TB_STICKY_S | TB_STICKY_E)));
     for (size_t track = 0; track < 3u; track += 2u)
     {
-        TB_TEST_REQUIRE(tb_grid_column_configure(root, track, &(tb_grid_track){.weight = 1.0f}));
-        TB_TEST_REQUIRE(tb_grid_row_configure(root, track, &(tb_grid_track){.weight = 1.0f}));
+        TB_TEST_REQUIRE(
+            tb_grid_column_configure(root, track, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+        TB_TEST_REQUIRE(
+            tb_grid_row_configure(root, track, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     }
     for (size_t index = 0; index < TB_TEST_COUNT_OF(frames); index++)
     {
         TB_TEST_CONTEXT("frame %u by %u", frames[index][0], frames[index][1]);
-        const tb_viewport viewport = tb_viewport_compute(
-            &policy, &(tb_viewport_frame){.width = frames[index][0], .height = frames[index][1]});
+        const tb_viewport viewport =
+            tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = frames[index][0],
+                                                      .height = frames[index][1]));
         place(&fixture, &policy, frames[index][0], frames[index][1], 1.0f);
         gui_update(&fixture);
         const tb_gui_view view = tb_gui_view_of(fixture.gui);
@@ -209,12 +211,13 @@ TB_TEST(gui_scale, expand_pins_corners_to_the_frames_edges_and_centers_the_middl
         TB_TEST_EXPECT_FLOAT_NEAR(first.y, 0.0f, 1e-2f);
         TB_TEST_EXPECT_FLOAT_NEAR(last.x + last.width, viewport.size.x, 1e-2f);
         TB_TEST_EXPECT_FLOAT_NEAR(last.y + last.height, viewport.size.y, 1e-2f);
-        const tb_vec2 design_middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
+        const tb_vec2 design_middle =
+            tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
         TB_TEST_EXPECT_FLOAT_NEAR(center.x + center.width * 0.5f, design_middle.x, 1.0f);
         TB_TEST_EXPECT_FLOAT_NEAR(center.y + center.height * 0.5f, design_middle.y, 1.0f);
         /* The frame's corners are the root's. */
-        const tb_vec2 corner =
-            tb_viewport_to_pixels(&viewport, (tb_vec2){last.x + last.width, last.y + last.height});
+        const tb_vec2 corner = tb_viewport_to_pixels(
+            &viewport, TB_LITERAL(tb_vec2){last.x + last.width, last.y + last.height});
         TB_TEST_EXPECT_FLOAT_NEAR(corner.x, (float)frames[index][0], 0.5f);
         TB_TEST_EXPECT_FLOAT_NEAR(corner.y, (float)frames[index][1], 0.5f);
     }
@@ -326,7 +329,8 @@ TB_TEST(gui_scale, text_is_measured_at_the_frames_own_pixels)
         const float scale = scales[index];
         TB_TEST_CONTEXT("scale %.2f", (double)scale);
         gui_fixture_open(&fixture, scale);
-        const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = text});
+        const tb_widget label =
+            tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = text));
         TB_TEST_REQUIRE(tb_grid(label, NULL));
         gui_update(&fixture);
         tb_font_measure_text(fixture.font, tb_text_from_cstr(text), GUI_FONT_SIZE * scale, NULL,
@@ -345,7 +349,8 @@ TB_TEST(gui_scale, a_new_scale_lays_out_again)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "Scaled"});
+    const tb_widget label =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "Scaled"));
     tb_gui_stats before = {0};
     tb_gui_stats after = {0};
 

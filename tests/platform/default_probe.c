@@ -135,7 +135,7 @@ TB_TEST(platform_default, tb_audio_system_close)
 
 TB_TEST(platform_default, tb_audio_system_get_info)
 {
-    tb_audio_system_info info = {0};
+    tb_audio_system_info info = TB_ZERO;
 
     tb_audio_system_get_info(NULL, &info);
 }
@@ -184,7 +184,7 @@ TB_TEST(platform_default, tb_audio_device_get_latency)
 
 TB_TEST(platform_default, tb_audio_device_next_event)
 {
-    tb_audio_device_event event = {0};
+    tb_audio_device_event event = TB_ZERO;
 
     (void)tb_audio_device_next_event(NULL, &event);
 }
@@ -208,7 +208,7 @@ TB_TEST(platform_default, tb_gamepad_system_poll)
 
 TB_TEST(platform_default, tb_gamepad_system_next_event)
 {
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     (void)tb_gamepad_system_next_event(NULL, &event);
 }
@@ -237,7 +237,7 @@ TB_TEST(platform_default, tb_gamepad_get_state)
 
 TB_TEST(platform_default, tb_gamepad_get_info)
 {
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     tb_gamepad_get_info(NULL, 0, &info);
 }
@@ -637,7 +637,7 @@ TB_TEST(platform_default, tb_system_list_processes)
 
 TB_TEST(platform_default, tb_system_get_os)
 {
-    tb_system_os os = {0};
+    tb_system_os os = TB_ZERO;
 
     (void)tb_system_get_os(&os);
 }
@@ -745,28 +745,28 @@ TB_TEST(platform_default, tb_condition_wake_all)
 
 TB_TEST(platform_default, tb_semaphore_signal)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     tb_semaphore_signal(&semaphore, 1);
 }
 
 TB_TEST(platform_default, tb_semaphore_wait)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     tb_semaphore_wait(&semaphore);
 }
 
 TB_TEST(platform_default, tb_semaphore_try_wait)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     (void)tb_semaphore_try_wait(&semaphore);
 }
 
 TB_TEST(platform_default, tb_semaphore_wait_for)
 {
-    tb_semaphore semaphore = {0};
+    tb_semaphore semaphore = TB_ZERO;
 
     (void)tb_semaphore_wait_for(&semaphore, 0);
 }
@@ -813,7 +813,7 @@ TB_TEST(platform_default, tb_thread_yield)
 
 TB_TEST(platform_default, tb_file_open)
 {
-    (void)tb_file_open((tb_path_view){0}, 0, NULL);
+    (void)tb_file_open(TB_LITERAL(tb_path_view){0}, 0, NULL);
 }
 
 TB_TEST(platform_default, tb_file_read)
@@ -838,7 +838,7 @@ TB_TEST(platform_default, tb_file_write_at)
 
 TB_TEST(platform_default, tb_file_seek)
 {
-    (void)tb_file_seek(NULL, 0, 0, NULL);
+    (void)tb_file_seek(NULL, 0, (tb_file_origin)0, NULL);
 }
 
 TB_TEST(platform_default, tb_file_tell)
@@ -863,32 +863,32 @@ TB_TEST(platform_default, tb_file_close)
 
 TB_TEST(platform_default, tb_fs_query)
 {
-    (void)tb_fs_query((tb_path_view){0}, NULL);
+    (void)tb_fs_query(TB_LITERAL(tb_path_view){0}, NULL);
 }
 
 TB_TEST(platform_default, tb_fs_make_directory)
 {
-    (void)tb_fs_make_directory((tb_path_view){0});
+    (void)tb_fs_make_directory(TB_LITERAL(tb_path_view){0});
 }
 
 TB_TEST(platform_default, tb_fs_remove)
 {
-    (void)tb_fs_remove((tb_path_view){0});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){0});
 }
 
 TB_TEST(platform_default, tb_fs_rename)
 {
-    (void)tb_fs_rename((tb_path_view){0}, (tb_path_view){0});
+    (void)tb_fs_rename(TB_LITERAL(tb_path_view){0}, TB_LITERAL(tb_path_view){0});
 }
 
 TB_TEST(platform_default, tb_fs_set_read_only)
 {
-    (void)tb_fs_set_read_only((tb_path_view){0}, true);
+    (void)tb_fs_set_read_only(TB_LITERAL(tb_path_view){0}, true);
 }
 
 TB_TEST(platform_default, tb_directory_open)
 {
-    (void)tb_directory_open((tb_path_view){0}, NULL);
+    (void)tb_directory_open(TB_LITERAL(tb_path_view){0}, NULL);
 }
 
 TB_TEST(platform_default, tb_directory_next)
@@ -903,17 +903,17 @@ TB_TEST(platform_default, tb_directory_close)
 
 TB_TEST(platform_default, tb_fs_get_location)
 {
-    (void)tb_fs_get_location(0, NULL, 0, NULL);
+    (void)tb_fs_get_location((tb_fs_location)0, NULL, 0, NULL);
 }
 
 TB_TEST(platform_default, tb_fs_temp_file)
 {
-    (void)tb_fs_temp_file((tb_path_view){0}, NULL, 0, NULL);
+    (void)tb_fs_temp_file(TB_LITERAL(tb_path_view){0}, NULL, 0, NULL);
 }
 
 TB_TEST(platform_default, tb_fs_temp_directory)
 {
-    (void)tb_fs_temp_directory((tb_path_view){0}, NULL, 0);
+    (void)tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, NULL, 0);
 }
 
 TB_TEST(platform_default, tb_fs_native_style)
@@ -977,14 +977,14 @@ TB_TEST(platform_default, tb_window_system_display_count)
 
 TB_TEST(platform_default, tb_window_system_display)
 {
-    tb_display display = {0};
+    tb_display display = TB_ZERO;
 
     tb_window_system_display(NULL, 0, &display);
 }
 
 TB_TEST(platform_default, tb_window_system_poll)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     (void)tb_window_system_poll(NULL, &event);
 }
@@ -1025,14 +1025,14 @@ TB_TEST(platform_default, tb_window_configure)
 
 TB_TEST(platform_default, tb_window_state_of)
 {
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     tb_window_state_of(NULL, &state);
 }
 
 TB_TEST(platform_default, tb_window_native_of)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
 
     tb_window_native_of(NULL, &native);
 }
@@ -1091,7 +1091,7 @@ TB_TEST(platform_default, tb_watch_open)
 {
     tb_watch *watch = NULL;
 
-    (void)tb_watch_open((tb_path_view){".", 1}, NULL, &watch);
+    (void)tb_watch_open(TB_LITERAL(tb_path_view){".", 1}, NULL, &watch);
 }
 
 TB_TEST(platform_default, tb_watch_close)
@@ -1101,7 +1101,7 @@ TB_TEST(platform_default, tb_watch_close)
 
 TB_TEST(platform_default, tb_watch_next)
 {
-    tb_watch_event event = {0};
+    tb_watch_event event = TB_ZERO;
 
     (void)tb_watch_next(NULL, 0, &event);
 }

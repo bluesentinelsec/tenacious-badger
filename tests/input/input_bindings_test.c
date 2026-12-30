@@ -51,7 +51,7 @@ static char *save(const tb_input_player *player)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_input_save_bindings(player, &stream, NULL), ==, TB_INPUT_FILE_OK);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&stream, &length);
-    char *const text = tb_malloc(length + 1);
+    char *const text = (char *)tb_malloc(length + 1);
     memcpy(text, bytes, length);
     text[length] = '\0';
     (void)tb_stream_close(&stream);
@@ -69,7 +69,7 @@ TB_TEST(input_bindings, rebinds_round_trip_as_differences)
     tb_input_player *const loaded = tb_input_player_at(second, 0);
     const tb_input_context gameplay = tb_input_find_context(first, "gameplay");
     const tb_input_context menu = tb_input_find_context(first, "menu");
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     tb_input_rebind(player, menu, 0, TB_INPUT_KEY_E);
     tb_input_rebind(player, gameplay, 3, TB_INPUT_KEY_NONE);
@@ -124,7 +124,7 @@ TB_TEST(input_bindings, loading_replaces_and_passes_over_what_is_gone)
     tb_input *const input = make_input();
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_context gameplay = tb_input_find_context(input, "gameplay");
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     tb_input_rebind(player, gameplay, 1, TB_INPUT_KEY_GAMEPAD_FACE_EAST);
     TB_TEST_REQUIRE_UINT(
@@ -221,7 +221,7 @@ TB_TEST(input_bindings, broken_files_are_refused_and_change_nothing)
     tb_input *const input = make_input();
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_context menu = tb_input_find_context(input, "menu");
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     tb_input_rebind(player, menu, 0, TB_INPUT_KEY_E);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
@@ -258,7 +258,7 @@ typedef struct memory_file
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
 
     if (file->missing || length != tb_str_length(BINDINGS_PATH) ||
         memcmp(name, BINDINGS_PATH, length) != 0)
@@ -271,7 +271,7 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = state;
+    const memory_file *const file = (const memory_file *)state;
 
     (void)name;
     (void)length;
@@ -279,7 +279,7 @@ static tb_vfs_result memory_query(void *state, const char *name, size_t length, 
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
     return TB_VFS_OK;
 }
 
@@ -311,10 +311,11 @@ TB_TEST(input_bindings, files_load_through_a_vfs)
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_input *const input = make_input();
     tb_input_player *const player = tb_input_player_at(input, 0);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, &file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, &file}, 0), ==,
+        TB_VFS_OK);
     TB_TEST_REQUIRE_UINT(tb_input_load_bindings_file(player, vfs, BINDINGS_PATH, &error), ==,
                          TB_INPUT_FILE_OK);
     TB_TEST_EXPECT_UINT(tb_input_binding_key(player, tb_input_find_context(input, "menu"), 0), ==,
@@ -351,7 +352,7 @@ TB_TEST(input_bindings, saving_fails_when_the_stream_refuses)
                                                            .release = nothing_to_release};
     tb_stream refusing = {&refusing_functions, NULL};
     tb_input *const input = make_input();
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_input_save_bindings(tb_input_player_at(input, 0), &refusing, &error), ==,
                         TB_INPUT_FILE_OUTPUT_FAILED);

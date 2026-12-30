@@ -79,7 +79,7 @@ static void browser_make_icons(browser_scene *scene)
                                 .filter = TB_IMAGE_LINEAR,
                                 .name = "file browser icon"};
     const size_t size = (size_t)BROWSER_ICON * BROWSER_ICON * 4;
-    uint8_t *const pixels = tb_calloc(size, 1);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(size, 1);
 
     browser_icon_fill(pixels, 4, 8, 22, 16, tab);
     browser_icon_fill(pixels, 4, 14, 44, 40, folder);
@@ -98,7 +98,7 @@ static void browser_make_icons(browser_scene *scene)
 
 static bool file_browser_create(tb_host_kit *box, void **state)
 {
-    browser_scene *const scene = tb_calloc(1, sizeof(*scene));
+    browser_scene *const scene = (browser_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -109,8 +109,8 @@ static bool file_browser_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     browser_follow_look(scene);
     file_browser_open(&scene->browser, scene->gui, BROWSER_ENTRIES);
     browser_make_icons(scene);
@@ -126,7 +126,7 @@ static bool file_browser_create(tb_host_kit *box, void **state)
 
 static void file_browser_destroy(tb_host_kit *box, void *state)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
 
     if (scene == NULL)
     {
@@ -158,7 +158,7 @@ static void file_browser_destroy(tb_host_kit *box, void *state)
 
 static bool file_browser_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -175,14 +175,15 @@ static bool file_browser_event(tb_host_kit *box, void *state, const tb_window_ev
     {
         /* Escape is the host's, and pauses, unless a name is being edited. */
         return event->key != TB_KEY_ESCAPE ||
-               tb_table_view_editing(scene->browser.table, &(size_t){0}, &(size_t){0});
+               tb_table_view_editing(scene->browser.table, TB_TEMPORARY_ZERO(size_t),
+                                     TB_TEMPORARY_ZERO(size_t));
     }
     return false;
 }
 
 static void file_browser_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -203,4 +204,4 @@ static const tb_host_kit_scene file_browser_kit = {.create = file_browser_create
                                                    .clear = {0.10f, 0.11f, 0.13f, 1},
                                                    .whole_window = true};
 
-const tb_host_scene demo_scene_file_browser = {.kit = &file_browser_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_file_browser = {.kit = &file_browser_kit};

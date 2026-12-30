@@ -284,7 +284,7 @@ TB_TEST(core_naming, results_have_reasons)
 
 static void check_no_module(void *context)
 {
-    (void)tb_name_check_module(context);
+    (void)tb_name_check_module((const char *)context);
 }
 
 /* NULL is no module path: the function's own assertion says so, before the

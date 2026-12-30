@@ -84,7 +84,7 @@ static void gui_set_status(gui_scene *scene, const char *text)
 
 static void gui_on_rename(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     scene->name_index = (scene->name_index + 1) % (sizeof(gui_names) / sizeof(gui_names[0]));
@@ -94,7 +94,7 @@ static void gui_on_rename(const tb_gui_event *event, void *user)
 
 static void gui_on_difficulty(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
     const tb_text chosen = tb_widget_text(event->widget);
 
     (void)tb_fmt_buffer(scene->text, sizeof(scene->text), "Difficulty: %.*s.", (int)chosen.length,
@@ -110,7 +110,7 @@ static void gui_show_volume(gui_scene *scene)
 
 static void gui_on_quieter(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     scene->volume_percent = scene->volume_percent >= 10 ? scene->volume_percent - 10 : 0;
@@ -119,7 +119,7 @@ static void gui_on_quieter(const tb_gui_event *event, void *user)
 
 static void gui_on_louder(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     scene->volume_percent = scene->volume_percent <= 90 ? scene->volume_percent + 10 : 100;
@@ -128,7 +128,7 @@ static void gui_on_louder(const tb_gui_event *event, void *user)
 
 static void gui_on_apply(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     scene->applies++;
@@ -140,7 +140,7 @@ static void gui_on_apply(const tb_gui_event *event, void *user)
 /* Draw the GUI by the theme chosen, from the next update on. */
 static void gui_on_theme(tb_var var, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
     const int32_t chosen = tb_var_get_int(var);
 
     if (chosen < 0 || chosen >= GUI_THEME_COUNT)
@@ -154,7 +154,7 @@ static void gui_on_theme(tb_var var, void *user)
 
 static void gui_on_show_dialog(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     tb_widget_set_visible(scene->dialog, true);
@@ -170,7 +170,7 @@ static void gui_close_dialog(gui_scene *scene, const char *status)
 
 static void gui_on_reset(const tb_gui_event *event, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)event;
     scene->name_index = 0;
@@ -184,14 +184,14 @@ static void gui_on_reset(const tb_gui_event *event, void *user)
 static void gui_on_cancel(const tb_gui_event *event, void *user)
 {
     (void)event;
-    gui_close_dialog(user, "Nothing was reset.");
+    gui_close_dialog((gui_scene *)user, "Nothing was reset.");
 }
 
 /* Back, Escape or a gamepad's B, cancels. */
 static void gui_on_dialog_back(const tb_gui_event *event, void *user)
 {
     tb_gui_accept_event(event);
-    gui_close_dialog(user, "Nothing was reset.");
+    gui_close_dialog((gui_scene *)user, "Nothing was reset.");
 }
 
 /* Mark the widget a screen gives the focus first. */
@@ -204,13 +204,13 @@ static void gui_set_default_focus(tb_widget widget)
 static void gui_on_hello(const tb_gui_event *event, void *user)
 {
     (void)event;
-    gui_set_status(user, "Hello from the panel's file.");
+    gui_set_status((gui_scene *)user, "Hello from the panel's file.");
 }
 
 /* The panel's file was saved: built again, or kept as it was. */
 static void gui_on_panel_reload(tb_widget panel, const tb_gui_file_error *error, void *user)
 {
-    gui_scene *const scene = user;
+    gui_scene *const scene = (gui_scene *)user;
 
     (void)panel;
     if (error == NULL)
@@ -231,9 +231,9 @@ static void gui_on_panel_reload(tb_widget panel, const tb_gui_file_error *error,
 static tb_widget gui_button(tb_widget parent, const char *text, tb_gui_callback *command,
                             void *user, bool is_default)
 {
-    const tb_widget button = tb_button(
-        parent, &(tb_button_desc){
-                    .text = text, .command = command, .user = user, .is_default = is_default});
+    const tb_widget button =
+        tb_button(parent, TB_TEMPORARY(tb_button_desc, .text = text, .command = command,
+                                       .user = user, .is_default = is_default));
     tb_widget_set_cursor(button, TB_CURSOR_HAND);
     return button;
 }
@@ -241,12 +241,10 @@ static tb_widget gui_button(tb_widget parent, const char *text, tb_gui_callback 
 /* A field's label, on the right of the first column. */
 static void gui_field_label(tb_widget form, int32_t row, const char *text)
 {
-    const tb_widget label = tb_label(form, &(tb_label_desc){.text = text});
+    const tb_widget label = tb_label(form, TB_TEMPORARY(tb_label_desc, .text = text));
 
-    (void)tb_grid(label, &(tb_grid_options){.row = row,
-                                            .sticky = TB_STICKY_E,
-                                            .padx = {0.0f, GUI_GAP},
-                                            .pady = {GUI_ROW_GAP, GUI_ROW_GAP}});
+    (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_E,
+                                      .padx = {0.0f, GUI_GAP}, .pady = {GUI_ROW_GAP, GUI_ROW_GAP}));
 }
 
 /* A row of buttons of one width, in a frame of its own grid. */
@@ -259,11 +257,10 @@ static tb_widget gui_button_row(tb_widget parent, const char *const *texts, size
     {
         const tb_widget button = gui_button(row, texts[index], command, user, false);
         const float gap = index > 0 ? GUI_ROW_GAP : 0.0f;
-        (void)tb_grid(button, &(tb_grid_options){.column = (int32_t)index,
-                                                 .sticky = TB_STICKY_EW,
-                                                 .padx = {gap, 0.0f}});
-        (void)tb_grid_column_configure(row, index,
-                                       &(tb_grid_track){.weight = 1.0f, .uniform = "buttons"});
+        (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                           .sticky = TB_STICKY_EW, .padx = {gap, 0.0f}));
+        (void)tb_grid_column_configure(
+            row, index, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "buttons"));
     }
     return row;
 }
@@ -274,10 +271,12 @@ static void gui_build_fields(gui_scene *scene, tb_widget form)
         .column = 1, .column_span = 2, .sticky = TB_STICKY_W, .pady = {GUI_ROW_GAP, GUI_ROW_GAP}};
 
     gui_field_label(form, 2, "Name");
-    scene->name = tb_label(form, &(tb_label_desc){.text = gui_names[0]});
-    (void)tb_grid(scene->name, &(tb_grid_options){.row = 2, .column = 1, .sticky = TB_STICKY_W});
+    scene->name = tb_label(form, TB_TEMPORARY(tb_label_desc, .text = gui_names[0]));
+    (void)tb_grid(scene->name,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .column = 1, .sticky = TB_STICKY_W));
     const tb_widget rename = gui_button(form, "Rename", gui_on_rename, scene, false);
-    (void)tb_grid(rename, &(tb_grid_options){.row = 2, .column = 2, .sticky = TB_STICKY_EW});
+    (void)tb_grid(rename,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .column = 2, .sticky = TB_STICKY_EW));
     /* The first arrow pressed with nothing focused comes here. */
     gui_set_default_focus(rename);
 
@@ -295,13 +294,14 @@ static void gui_build_fields(gui_scene *scene, tb_widget form)
     placed.row = 4;
     (void)tb_grid(volume, &placed);
     const tb_widget quieter = gui_button(volume, "-", gui_on_quieter, scene, false);
-    scene->volume = tb_label(volume, &(tb_label_desc){.text = "70%"});
+    scene->volume = tb_label(volume, TB_TEMPORARY(tb_label_desc, .text = "70%"));
     const tb_widget louder = gui_button(volume, "+", gui_on_louder, scene, false);
-    (void)tb_grid(quieter, &(tb_grid_options){.column = 0, .ipadx = 6.0f});
-    (void)tb_grid(scene->volume, &(tb_grid_options){.column = 1, .padx = {GUI_GAP, GUI_GAP}});
-    (void)tb_grid(louder, &(tb_grid_options){.column = 2, .ipadx = 6.0f});
+    (void)tb_grid(quieter, TB_TEMPORARY(tb_grid_options, .column = 0, .ipadx = 6.0f));
+    (void)tb_grid(scene->volume,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .padx = {GUI_GAP, GUI_GAP}));
+    (void)tb_grid(louder, TB_TEMPORARY(tb_grid_options, .column = 2, .ipadx = 6.0f));
     /* The number's column is as wide as "100%", so the buttons stay still. */
-    (void)tb_grid_column_configure(volume, 1, &(tb_grid_track){.minsize = 44.0f});
+    (void)tb_grid_column_configure(volume, 1, TB_TEMPORARY(tb_grid_track, .minsize = 44.0f));
 
     gui_field_label(form, 5, "Theme");
     const tb_widget themes = tb_frame(form, NULL);
@@ -310,90 +310,88 @@ static void gui_build_fields(gui_scene *scene, tb_widget form)
     (void)tb_grid(themes, &row);
     for (size_t index = 0; index < GUI_THEME_COUNT; index++)
     {
-        const tb_widget choice =
-            tb_radiobutton(themes, &(tb_radiobutton_desc){.text = gui_theme_names[index],
-                                                          .variable = scene->theme,
-                                                          .value = gui_theme_values[index]});
-        (void)tb_grid(choice, &(tb_grid_options){.column = (int32_t)index,
-                                                 .padx = {index > 0 ? GUI_GAP : 0.0f, 0.0f}});
+        const tb_widget choice = tb_radiobutton(
+            themes, TB_TEMPORARY(tb_radiobutton_desc, .text = gui_theme_names[index],
+                                 .variable = scene->theme, .value = gui_theme_values[index]));
+        (void)tb_grid(choice, TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                           .padx = {index > 0 ? GUI_GAP : 0.0f, 0.0f}));
     }
 }
 
 static void gui_build_form(gui_scene *scene, tb_widget root)
 {
     static const char *const actions[] = {"Reset...", "Apply"};
-    const tb_widget form = tb_frame(
-        root, &(tb_frame_desc){.padding = GUI_PADDING, .background = true, .border = true});
+    const tb_widget form = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = GUI_PADDING,
+                                                       .background = true, .border = true));
     /* Below, room for the kit's frame time. */
-    (void)tb_grid(form, &(tb_grid_options){.sticky = TB_STICKY_NSEW,
-                                           .padx = {GUI_MARGIN, 0.0f},
-                                           .pady = {GUI_MARGIN, GUI_BOTTOM_MARGIN}});
+    (void)tb_grid(form, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW,
+                                     .padx = {GUI_MARGIN, 0.0f},
+                                     .pady = {GUI_MARGIN, GUI_BOTTOM_MARGIN}));
 
     /* A title's family is its style's: the size alone is asked for. */
-    const tb_widget title = tb_label(
-        form, &(tb_label_desc){.text = "Player settings", .font = {.size = GUI_TITLE_SIZE}});
+    const tb_widget title = tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "Player settings",
+                                                        .font = {.size = GUI_TITLE_SIZE}));
     tb_widget_set_style(title, "Title.Label");
-    (void)tb_grid(title, &(tb_grid_options){.column_span = 3, .sticky = TB_STICKY_W});
+    (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .column_span = 3, .sticky = TB_STICKY_W));
     const tb_widget paragraph = tb_label(
-        form, &(tb_label_desc){.text = "A form laid out by grid. Resize the window: the middle "
-                                       "column takes the extra width, and an empty row the extra "
-                                       "height. The arrows and Tab move the focus, Enter or "
-                                       "Space presses, and Escape goes back.",
-                               .wrap_length = GUI_WRAP});
-    (void)tb_grid(paragraph, &(tb_grid_options){.row = 1,
-                                                .column_span = 3,
-                                                .sticky = TB_STICKY_W,
-                                                .pady = {GUI_ROW_GAP, GUI_GAP}});
+        form, TB_TEMPORARY(tb_label_desc,
+                           .text = "A form laid out by grid. Resize the window: the middle "
+                                   "column takes the extra width, and an empty row the extra "
+                                   "height. The arrows and Tab move the focus, Enter or "
+                                   "Space presses, and Escape goes back.",
+                           .wrap_length = GUI_WRAP));
+    (void)tb_grid(paragraph, TB_TEMPORARY(tb_grid_options, .row = 1, .column_span = 3,
+                                          .sticky = TB_STICKY_W, .pady = {GUI_ROW_GAP, GUI_GAP}));
     gui_build_fields(scene, form);
 
     /* The empty row takes the height; the middle column the width. */
-    (void)tb_grid_row_configure(form, 6, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(form, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(form, 6, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(form, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 
-    scene->status = tb_label(form, &(tb_label_desc){.text = "Ready."});
+    scene->status = tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "Ready."));
     (void)tb_grid(scene->status,
-                  &(tb_grid_options){.row = 7, .column_span = 2, .sticky = TB_STICKY_W});
+                  TB_TEMPORARY(tb_grid_options, .row = 7, .column_span = 2, .sticky = TB_STICKY_W));
     const tb_widget bar = tb_frame(form, NULL);
-    (void)tb_grid(bar, &(tb_grid_options){.row = 7, .column = 2, .sticky = TB_STICKY_E});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 7, .column = 2, .sticky = TB_STICKY_E));
     const tb_widget reset = gui_button(bar, actions[0], gui_on_show_dialog, scene, false);
     const tb_widget apply = gui_button(bar, actions[1], gui_on_apply, scene, true);
-    (void)tb_grid(reset, &(tb_grid_options){.column = 0, .sticky = TB_STICKY_EW});
-    (void)tb_grid(apply, &(tb_grid_options){
-                             .column = 1, .sticky = TB_STICKY_EW, .padx = {GUI_ROW_GAP, 0.0f}});
-    (void)tb_grid_column_configure(bar, 0, &(tb_grid_track){.uniform = "actions"});
-    (void)tb_grid_column_configure(bar, 1, &(tb_grid_track){.uniform = "actions"});
+    (void)tb_grid(reset, TB_TEMPORARY(tb_grid_options, .column = 0, .sticky = TB_STICKY_EW));
+    (void)tb_grid(apply, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW,
+                                      .padx = {GUI_ROW_GAP, 0.0f}));
+    (void)tb_grid_column_configure(bar, 0, TB_TEMPORARY(tb_grid_track, .uniform = "actions"));
+    (void)tb_grid_column_configure(bar, 1, TB_TEMPORARY(tb_grid_track, .uniform = "actions"));
 }
 
 static void gui_build_dialog(gui_scene *scene, tb_widget root)
 {
-    scene->dialog = tb_frame(
-        root, &(tb_frame_desc){.padding = GUI_PADDING, .background = true, .border = true});
+    scene->dialog = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = GUI_PADDING,
+                                                .background = true, .border = true));
     /* Over the whole root, in the middle of it, shown only when asked. */
-    (void)tb_grid(scene->dialog, &(tb_grid_options){.column_span = 2});
+    (void)tb_grid(scene->dialog, TB_TEMPORARY(tb_grid_options, .column_span = 2));
     tb_widget_set_visible(scene->dialog, false);
     (void)tb_bind(scene->dialog, TB_GUI_EVENT_BACK, gui_on_dialog_back, scene);
 
-    const tb_widget question =
-        tb_label(scene->dialog, &(tb_label_desc){.text = "Reset every setting to its default?",
-                                                 .wrap_length = 280.0f});
-    (void)tb_grid(question, &(tb_grid_options){.pady = {0.0f, GUI_GAP}});
+    const tb_widget question = tb_label(
+        scene->dialog, TB_TEMPORARY(tb_label_desc, .text = "Reset every setting to its default?",
+                                    .wrap_length = 280.0f));
+    (void)tb_grid(question, TB_TEMPORARY(tb_grid_options, .pady = {0.0f, GUI_GAP}));
     const tb_widget buttons = tb_frame(scene->dialog, NULL);
-    (void)tb_grid(buttons, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_E});
+    (void)tb_grid(buttons, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_E));
     const tb_widget cancel = gui_button(buttons, "Cancel", gui_on_cancel, scene, false);
     gui_set_default_focus(cancel);
     const tb_widget reset = gui_button(buttons, "Reset", gui_on_reset, scene, true);
-    (void)tb_grid(cancel, &(tb_grid_options){.column = 0, .sticky = TB_STICKY_EW});
-    (void)tb_grid(reset, &(tb_grid_options){
-                             .column = 1, .sticky = TB_STICKY_EW, .padx = {GUI_ROW_GAP, 0.0f}});
-    (void)tb_grid_column_configure(buttons, 0, &(tb_grid_track){.uniform = "answers"});
-    (void)tb_grid_column_configure(buttons, 1, &(tb_grid_track){.uniform = "answers"});
+    (void)tb_grid(cancel, TB_TEMPORARY(tb_grid_options, .column = 0, .sticky = TB_STICKY_EW));
+    (void)tb_grid(reset, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW,
+                                      .padx = {GUI_ROW_GAP, 0.0f}));
+    (void)tb_grid_column_configure(buttons, 0, TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
+    (void)tb_grid_column_configure(buttons, 1, TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
 }
 
 /* The panel from its file, watched for changes: its commands by name. */
 static void gui_build_panel(gui_scene *scene, tb_widget root)
 {
     tb_widget panel = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     (void)tb_gui_register_command(scene->gui, "say_hello", gui_on_hello, scene);
     (void)tb_gui_register_command(scene->gui, "show_reset_dialog", gui_on_show_dialog, scene);
@@ -402,8 +400,9 @@ static void gui_build_panel(gui_scene *scene, tb_widget root)
         (void)tb_fmt_print("badger: gui: %s\n", error.message);
         return;
     }
-    (void)tb_gui_watch(panel, scene->resources, GUI_PANEL_PATH,
-                       &(tb_gui_watch_options){.callback = gui_on_panel_reload, .user = scene});
+    (void)tb_gui_watch(
+        panel, scene->resources, GUI_PANEL_PATH,
+        TB_TEMPORARY(tb_gui_watch_options, .callback = gui_on_panel_reload, .user = scene));
 }
 
 /* ---------------------------------------------------------------------------
@@ -412,7 +411,7 @@ static void gui_build_panel(gui_scene *scene, tb_widget root)
 
 static bool gui_scene_create(tb_host_kit *box, void **state)
 {
-    gui_scene *const scene = tb_calloc(1, sizeof(*scene));
+    gui_scene *const scene = (gui_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -426,8 +425,8 @@ static bool gui_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     const tb_widget root = tb_gui_root(scene->gui);
     scene->themes[GUI_THEME_LIGHT] = tb_theme_create_light();
     scene->themes[GUI_THEME_GAME] = tb_theme_create_game(box->renderer, TB_THEME_GAME_FANTASY);
@@ -436,9 +435,9 @@ static bool gui_scene_create(tb_host_kit *box, void **state)
     (void)tb_var_trace(scene->theme, gui_on_theme, scene);
     /* The form on the left, the shapes on the right: the form takes the
      * width it wants and half of what is left. */
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(root, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(root, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     gui_build_form(scene, root);
     scene->options = gui_options_create(root, 1, box->engine);
     gui_build_panel(scene, root);
@@ -448,7 +447,7 @@ static bool gui_scene_create(tb_host_kit *box, void **state)
 
 static void gui_scene_destroy(tb_host_kit *box, void *state)
 {
-    gui_scene *const scene = state;
+    gui_scene *const scene = (gui_scene *)state;
 
     if (scene == NULL)
     {
@@ -485,7 +484,7 @@ static void gui_scene_destroy(tb_host_kit *box, void *state)
 
 static bool gui_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    gui_scene *const scene = state;
+    gui_scene *const scene = (gui_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -512,7 +511,7 @@ static bool gui_scene_event(tb_host_kit *box, void *state, const tb_window_event
 
 static void gui_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    gui_scene *const scene = state;
+    gui_scene *const scene = (gui_scene *)state;
 
     tb_host_kit_shapes_draw(box, scene->shapes, frame);
     if (scene->gui == NULL)
@@ -537,4 +536,4 @@ static const tb_host_kit_scene gui_kit = {.create = gui_scene_create,
                                           .clear = {0.10f, 0.11f, 0.13f, 1},
                                           .whole_window = true};
 
-const tb_host_scene demo_scene_gui = {.kit = &gui_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_gui = {.kit = &gui_kit};

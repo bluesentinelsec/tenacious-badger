@@ -66,10 +66,10 @@ static table_keys make_keys(const tb_bench *bench, size_t full_count, bool are_s
     {
         keys.rounds = 1;
     }
-    keys.keys = tb_calloc(keys.count, sizeof(*keys.keys));
-    keys.probes = tb_calloc(keys.count, sizeof(*keys.probes));
-    keys.absent = tb_calloc(keys.count, sizeof(*keys.absent));
-    keys.storage = tb_calloc(keys.count * 2, TABLE_OBJECT_SIZE);
+    keys.keys = (void **)tb_calloc(keys.count, sizeof(*keys.keys));
+    keys.probes = (void **)tb_calloc(keys.count, sizeof(*keys.probes));
+    keys.absent = (void **)tb_calloc(keys.count, sizeof(*keys.absent));
+    keys.storage = (char *)tb_calloc(keys.count * 2, TABLE_OBJECT_SIZE);
     for (size_t index = 0; index < keys.count * 2; index++)
     {
         char *const object = keys.storage + index * TABLE_OBJECT_SIZE;
@@ -131,14 +131,14 @@ static tb_table *create_table(const table_case *measured)
 
 static void set_up_empty(void *context)
 {
-    table_case *const measured = context;
+    table_case *const measured = (table_case *)context;
 
     measured->table = create_table(measured);
 }
 
 static void set_up_full(void *context)
 {
-    table_case *const measured = context;
+    table_case *const measured = (table_case *)context;
     const table_keys *const keys = measured->keys;
 
     measured->table = create_table(measured);
@@ -150,7 +150,7 @@ static void set_up_full(void *context)
 
 static void tear_down(void *context)
 {
-    table_case *const measured = context;
+    table_case *const measured = (table_case *)context;
 
     tb_table_destroy(measured->table);
     measured->table = NULL;
@@ -159,7 +159,7 @@ static void tear_down(void *context)
 /* Fills a table from empty; a small table is made and filled again and again. */
 static void run_insert(void *context)
 {
-    table_case *const measured = context;
+    table_case *const measured = (table_case *)context;
     const table_keys *const keys = measured->keys;
 
     for (size_t round = 0; round < keys->rounds; round++)
@@ -179,7 +179,7 @@ static void run_insert(void *context)
 
 static void run_hit(void *context)
 {
-    const table_case *const measured = context;
+    const table_case *const measured = (const table_case *)context;
     const table_keys *const keys = measured->keys;
     uint64_t sum = 0;
 
@@ -195,7 +195,7 @@ static void run_hit(void *context)
 
 static void run_miss(void *context)
 {
-    const table_case *const measured = context;
+    const table_case *const measured = (const table_case *)context;
     const table_keys *const keys = measured->keys;
     uint64_t found = 0;
 
@@ -217,7 +217,7 @@ static void run_miss(void *context)
  * round to the next. */
 static void run_churn(void *context)
 {
-    table_case *const measured = context;
+    table_case *const measured = (table_case *)context;
     const table_keys *const keys = measured->keys;
 
     for (size_t round = 0; round < keys->rounds; round++)
@@ -241,7 +241,7 @@ static void run_churn(void *context)
 
 static void run_iterate(void *context)
 {
-    const table_case *const measured = context;
+    const table_case *const measured = (const table_case *)context;
     const table_keys *const keys = measured->keys;
     uint64_t sum = 0;
 

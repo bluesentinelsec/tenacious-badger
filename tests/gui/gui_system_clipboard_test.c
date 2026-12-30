@@ -24,7 +24,7 @@ typedef struct fake_clipboard
 static tb_clipboard_result fake_query(tb_window_system *system, tb_clipboard_id id,
                                       const char *format)
 {
-    const fake_clipboard *const fake = system->native;
+    const fake_clipboard *const fake = (const fake_clipboard *)system->native;
 
     (void)id;
     return fake->failing != TB_CLIPBOARD_OK ? fake->failing
@@ -34,7 +34,7 @@ static tb_clipboard_result fake_query(tb_window_system *system, tb_clipboard_id 
 static tb_clipboard_result fake_read(tb_window_system *system, tb_clipboard_id id,
                                      const char *format, void **bytes, size_t *length)
 {
-    const fake_clipboard *const fake = system->native;
+    const fake_clipboard *const fake = (const fake_clipboard *)system->native;
 
     (void)id;
     return fake->failing != TB_CLIPBOARD_OK
@@ -45,7 +45,7 @@ static tb_clipboard_result fake_read(tb_window_system *system, tb_clipboard_id i
 static tb_clipboard_result fake_write(tb_window_system *system, tb_clipboard_id id,
                                       const tb_clipboard_item *items, size_t count)
 {
-    fake_clipboard *const fake = system->native;
+    fake_clipboard *const fake = (fake_clipboard *)system->native;
 
     (void)id;
     if (fake->failing != TB_CLIPBOARD_OK)
@@ -79,7 +79,7 @@ static const char *fake_text(const fake_clipboard *fake)
     const tb_clipboard_stored *const text =
         tb_clipboard_store_find(&fake->store, TB_CLIPBOARD_TEXT);
 
-    return text != NULL ? text->bytes : "(none)";
+    return (const char *)(text != NULL ? text->bytes : "(none)");
 }
 
 TB_TEST(gui_system_clipboard, line_endings_become_unix_ones)
@@ -105,7 +105,7 @@ TB_TEST(gui_system_clipboard, line_endings_become_unix_ones)
  * copied is what the GUI pastes, with its line endings made the GUI's. */
 TB_TEST(gui_system_clipboard, a_gui_copies_to_and_pastes_from_the_systems)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     tb_gui *const gui = tb_gui_create(NULL);
 
@@ -143,7 +143,7 @@ TB_TEST(gui_system_clipboard, a_clipboard_that_cannot_be_used_falls_back_to_the_
                                                   TB_CLIPBOARD_TIMED_OUT, TB_CLIPBOARD_OS_ERROR,
                                                   TB_CLIPBOARD_TOO_LARGE};
     /* A window system whose backend has no clipboard at all. */
-    tb_window_system bare = {0};
+    tb_window_system bare = TB_ZERO;
     tb_gui *gui = tb_gui_create(NULL);
 
     tb_gui_use_system_clipboard(gui, &bare);
@@ -155,7 +155,7 @@ TB_TEST(gui_system_clipboard, a_clipboard_that_cannot_be_used_falls_back_to_the_
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(reasons); index++)
     {
-        fake_clipboard fake = {0};
+        fake_clipboard fake = TB_ZERO;
         tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
         TB_TEST_CONTEXT("%s", tb_clipboard_result_name(reasons[index]));
         gui = tb_gui_create(NULL);
@@ -188,7 +188,7 @@ TB_TEST(gui_system_clipboard, a_clipboard_that_cannot_be_used_falls_back_to_the_
  * it is not UTF-8, as a widget's text never is, but a program's may be. */
 TB_TEST(gui_system_clipboard, text_the_system_refuses_is_still_pasted)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     tb_gui *const gui = tb_gui_create(NULL);
 
@@ -203,10 +203,10 @@ TB_TEST(gui_system_clipboard, text_the_system_refuses_is_still_pasted)
 /* The immediate interface has the same clipboard, by the same functions. */
 TB_TEST(gui_system_clipboard, an_immediate_interface_uses_the_systems_too)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     tb_ui *const ui = tb_ui_create(NULL);
-    char *const long_text = tb_malloc(20000);
+    char *const long_text = (char *)tb_malloc(20000);
 
     /* Its own clipboard holds text of any length. */
     memset(long_text, 'x', 20000);

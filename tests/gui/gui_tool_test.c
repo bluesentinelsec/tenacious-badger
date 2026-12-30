@@ -26,7 +26,7 @@ typedef struct ticker
 
 static void tick_later(tb_gui *gui, double seconds, void *user)
 {
-    ticker *const state = user;
+    ticker *const state = (ticker *)user;
 
     (void)gui;
     (void)seconds;
@@ -35,7 +35,7 @@ static void tick_later(tb_gui *gui, double seconds, void *user)
 
 static void tick(tb_gui *gui, double seconds, void *user)
 {
-    ticker *const state = user;
+    ticker *const state = (ticker *)user;
 
     state->calls++;
     state->waited = seconds;
@@ -159,15 +159,15 @@ typedef struct overlay_paint
 
 static void paint_over(tb_widget surface, tb_gui_paint *paint, void *user)
 {
-    overlay_paint *const seen = user;
+    overlay_paint *const seen = (overlay_paint *)user;
 
     (void)surface;
     seen->calls++;
     seen->rect = tb_gui_paint_rect(paint);
     seen->clip = tb_gui_paint_clip(paint);
-    tb_gui_paint_line(paint, (tb_vec2){seen->rect.x, seen->rect.y},
-                      (tb_vec2){seen->rect.x + 50.0f, seen->rect.y + 50.0f}, 2.0f,
-                      (tb_vec4){1.0f, 0.0f, 0.0f, 1.0f});
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){seen->rect.x, seen->rect.y},
+                      TB_LITERAL(tb_vec2){seen->rect.x + 50.0f, seen->rect.y + 50.0f}, 2.0f,
+                      TB_LITERAL(tb_vec4){1.0f, 0.0f, 0.0f, 1.0f});
 }
 
 /* A surface in the right of the frame, beside a box 200 units wide. */
@@ -177,10 +177,10 @@ static tb_widget open_surface(gui_fixture *fixture, const tb_surface_desc *desc)
     const tb_widget side = gui_box(root, 200.0f, 10.0f);
     const tb_widget surface = tb_surface(root, desc);
 
-    (void)tb_grid_column_configure(root, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(side, &(tb_grid_options){.sticky = TB_STICKY_NS});
-    (void)tb_grid(surface, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid_column_configure(root, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(side, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NS));
+    (void)tb_grid(surface, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NSEW));
     gui_update(fixture);
     return surface;
 }
@@ -212,9 +212,9 @@ TB_TEST(gui_tool, a_surface_paints_over_its_scene)
     tb_gui_stats_of(fixture.gui, &after);
     TB_TEST_EXPECT(tb_widget_equal(after.hovered, surface));
     /* Given when it is made, too; and taken away. */
-    const tb_widget other =
-        tb_surface(tb_gui_root(fixture.gui), &(tb_surface_desc){.draw = paint_over, .user = &seen});
-    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1, .column = 1}));
+    const tb_widget other = tb_surface(
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_surface_desc, .draw = paint_over, .user = &seen));
+    TB_TEST_REQUIRE(tb_grid(other, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1)));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(seen.calls, ==, 3);
     TB_TEST_EXPECT(tb_surface_set_draw(other, NULL, NULL));
@@ -238,8 +238,8 @@ TB_TEST(gui_tool, a_point_of_the_scene_has_a_place_over_a_surface)
     const tb_vec3 points[] = {{0.0f, 0.0f, 0.0f}, {3.0f, 1.0f, -2.0f}, {-4.0f, 0.5f, 2.5f}};
     tb_vec2 place = {0};
 
-    TB_TEST_REQUIRE(
-        tb_camera_look_at(&camera, (tb_vec3){6.0f, 9.0f, 14.0f}, (tb_vec3){0.0f, 0.0f, 0.0f}));
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){6.0f, 9.0f, 14.0f},
+                                      TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f}));
     /* What the camera looks at is in the middle. */
     TB_TEST_REQUIRE(tb_surface_place(surface, &camera, points[0], &place));
     TB_TEST_EXPECT_FLOAT_NEAR(place.x, rect.x + rect.width * 0.5f, 1e-2f);
@@ -256,7 +256,8 @@ TB_TEST(gui_tool, a_point_of_the_scene_has_a_place_over_a_surface)
     }
     /* A point behind the camera has no place; nor has one through a widget
      * that is no surface. */
-    TB_TEST_EXPECT(!tb_surface_place(surface, &camera, (tb_vec3){12.0f, 18.0f, 28.0f}, &place));
+    TB_TEST_EXPECT(
+        !tb_surface_place(surface, &camera, TB_LITERAL(tb_vec3){12.0f, 18.0f, 28.0f}, &place));
     TB_TEST_EXPECT_FLOAT(place.x, ==, 0.0f);
     TB_TEST_EXPECT(!tb_surface_place(tb_gui_root(fixture.gui), &camera, points[0], &place));
     gui_fixture_close(&fixture);
@@ -269,23 +270,25 @@ TB_TEST(gui_tool, widgets_over_a_surface_leave_the_rest_of_it_the_mouse)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     tb_gui_stats stats = {0};
     const tb_widget surface = open_surface(&fixture, NULL);
     const tb_widget overlay = tb_surface_overlay(surface);
-    const tb_widget button = tb_button(overlay, &(tb_button_desc){.text = "Frame"});
-    const tb_widget label = tb_label(overlay, &(tb_label_desc){.text = "60 fps"});
+    const tb_widget button = tb_button(overlay, TB_TEMPORARY(tb_button_desc, .text = "Frame"));
+    const tb_widget label = tb_label(overlay, TB_TEMPORARY(tb_label_desc, .text = "60 fps"));
 
     TB_TEST_REQUIRE(tb_widget_alive(overlay));
     TB_TEST_EXPECT(tb_widget_equal(tb_surface_overlay(surface), overlay));
     TB_TEST_EXPECT(!tb_widget_alive(tb_surface_overlay(tb_gui_root(fixture.gui))));
     /* The button in the top left, the label in the bottom left, and an
      * empty row and column between them and the other edges. */
-    TB_TEST_REQUIRE(tb_grid(button, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
     TB_TEST_REQUIRE(
-        tb_grid(label, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_S | TB_STICKY_W}));
-    TB_TEST_REQUIRE(tb_grid_row_configure(overlay, 1, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(overlay, 1, &(tb_grid_track){.weight = 1.0f}));
+        tb_grid(button, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
+    TB_TEST_REQUIRE(tb_grid(
+        label, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_S | TB_STICKY_W)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(overlay, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(
+        tb_grid_column_configure(overlay, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_record_all(surface, &log);
     gui_record_all(button, &log);
     gui_update(&fixture);
@@ -312,7 +315,8 @@ TB_TEST(gui_tool, widgets_over_a_surface_leave_the_rest_of_it_the_mouse)
     gui_wheel(&fixture, 1.0f);
     TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_WHEEL, surface), ==, 1);
     /* What is dragged from the button is dropped on the surface. */
-    TB_TEST_REQUIRE(tb_drag_source(button, &(tb_gui_drag_desc){.type = "thing", .text = "Thing"}));
+    TB_TEST_REQUIRE(
+        tb_drag_source(button, TB_TEMPORARY(tb_gui_drag_desc, .type = "thing", .text = "Thing")));
     gui_move(&fixture, pressed.x + 4.0f, pressed.y + 4.0f);
     gui_press(&fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&fixture, rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f);
@@ -333,14 +337,15 @@ TB_TEST(gui_tool, a_menu_item_is_given_another_label)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget menu = tb_menu(tb_gui_root(fixture.gui));
-    const size_t undo = tb_menu_add(menu, &(tb_menu_item_desc){.label = "&Undo"});
-    const size_t line = tb_menu_add(menu, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
+    const size_t undo = tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .label = "&Undo"));
+    const size_t line =
+        tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_SEPARATOR));
 
     TB_TEST_EXPECT(tb_text_equal(tb_menu_item_label(menu, undo), TB_TEXT("Undo")));
     TB_TEST_EXPECT(tb_menu_set_item_label(menu, undo, "&Undo Move Crate"));
     TB_TEST_EXPECT(tb_text_equal(tb_menu_item_label(menu, undo), TB_TEXT("Undo Move Crate")));
     /* It is laid out again at its new width. */
-    TB_TEST_REQUIRE(tb_menu_popup(menu, (tb_vec2){10.0f, 10.0f}));
+    TB_TEST_REQUIRE(tb_menu_popup(menu, TB_LITERAL(tb_vec2){10.0f, 10.0f}));
     gui_update(&fixture);
     const float wide = tb_widget_rect(menu).width;
     TB_TEST_EXPECT(tb_menu_set_item_label(menu, undo, "&Undo"));
@@ -376,15 +381,17 @@ TB_TEST(gui_tool, a_tables_chosen_rows_are_copied)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget table = tb_table_view(
-        tb_gui_root(fixture.gui),
-        &(tb_table_view_desc){.source = {.row_count = lines_count, .cell_text = lines_cell},
-                              .selectmode = TB_LISTBOX_EXTENDED,
-                              .height = 8});
+    const tb_widget table =
+        tb_table_view(tb_gui_root(fixture.gui),
+                      TB_TEMPORARY(tb_table_view_desc,
+                                   .source = {.row_count = lines_count, .cell_text = lines_cell},
+                                   .selectmode = TB_LISTBOX_EXTENDED, .height = 8));
 
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Line"});
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Number"});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Line"));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Number"));
     gui_update(&fixture);
     /* Nothing chosen copies nothing, and leaves the clipboard alone. */
     tb_gui_set_clipboard(fixture.gui, TB_TEXT("before"));
@@ -418,7 +425,8 @@ TB_TEST(gui_tool, a_tree_takes_ten_thousand_items_at_its_end)
     };
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget tree = tb_treeview(tb_gui_root(fixture.gui), &(tb_treeview_desc){.height = 10});
+    const tb_widget tree =
+        tb_treeview(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_treeview_desc, .height = 10));
     char name[32] = {0};
     tb_tree_item first = TB_TREE_ROOT;
     tb_tree_item last = TB_TREE_ROOT;
@@ -428,7 +436,8 @@ TB_TEST(gui_tool, a_tree_takes_ten_thousand_items_at_its_end)
     for (size_t index = 0; index < MANY; index++)
     {
         (void)tb_fmt_buffer(name, sizeof(name), "Item %zu", index);
-        last = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = name});
+        last = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                                  TB_TEMPORARY(tb_tree_item_desc, .text = name));
         first = index == 0 ? last : first;
     }
     gui_update(&fixture);
@@ -437,10 +446,10 @@ TB_TEST(gui_tool, a_tree_takes_ten_thousand_items_at_its_end)
     TB_TEST_EXPECT(tb_treeview_next_sibling(tree, last) == TB_TREE_ROOT);
     TB_TEST_EXPECT(tb_text_equal(tb_treeview_text(tree, last), TB_TEXT("Item 9999")));
     /* One in the middle, and one before the first, still go where asked. */
-    const tb_tree_item middle =
-        tb_treeview_insert(tree, TB_TREE_ROOT, 5, &(tb_tree_item_desc){.text = "Middle"});
+    const tb_tree_item middle = tb_treeview_insert(
+        tree, TB_TREE_ROOT, 5, TB_TEMPORARY(tb_tree_item_desc, .text = "Middle"));
     const tb_tree_item front =
-        tb_treeview_insert(tree, TB_TREE_ROOT, 0, &(tb_tree_item_desc){.text = "Front"});
+        tb_treeview_insert(tree, TB_TREE_ROOT, 0, TB_TEMPORARY(tb_tree_item_desc, .text = "Front"));
     TB_TEST_EXPECT_UINT(tb_treeview_index(tree, front), ==, 0);
     TB_TEST_EXPECT_UINT(tb_treeview_index(tree, middle), ==, 6);
     /* It draws the rows in view, and no more for being long. */
@@ -467,7 +476,7 @@ typedef struct tool_keys
 
 static void on_delete(const tb_gui_event *event, void *user)
 {
-    tool_keys *const keys = user;
+    tool_keys *const keys = (tool_keys *)user;
 
     (void)event;
     keys->deleted++;
@@ -475,7 +484,7 @@ static void on_delete(const tb_gui_event *event, void *user)
 
 static void on_frame(const tb_gui_event *event, void *user)
 {
-    tool_keys *const keys = user;
+    tool_keys *const keys = (tool_keys *)user;
 
     (void)event;
     keys->framed++;
@@ -483,7 +492,7 @@ static void on_frame(const tb_gui_event *event, void *user)
 
 static void on_entry_key(const tb_gui_event *event, void *user)
 {
-    tool_keys *const keys = user;
+    tool_keys *const keys = (tool_keys *)user;
 
     if (event->key == TB_KEY_TAB && keys->takes_tab)
     {
@@ -500,14 +509,12 @@ static tb_widget open_tool_menus(gui_fixture *fixture, tool_keys *keys)
     const tb_widget bar = tb_menubar(root);
     const tb_widget edit = tb_menu(bar);
 
-    (void)tb_menu_add(
-        edit, &(tb_menu_item_desc){
-                  .label = "&Delete", .accelerator = "Del", .command = on_delete, .user = keys});
-    (void)tb_menu_add(
-        edit, &(tb_menu_item_desc){
-                  .label = "&Frame", .accelerator = "F", .command = on_frame, .user = keys});
+    (void)tb_menu_add(edit, TB_TEMPORARY(tb_menu_item_desc, .label = "&Delete",
+                                         .accelerator = "Del", .command = on_delete, .user = keys));
+    (void)tb_menu_add(edit, TB_TEMPORARY(tb_menu_item_desc, .label = "&Frame", .accelerator = "F",
+                                         .command = on_frame, .user = keys));
     (void)tb_menubar_add(bar, "&Edit", edit);
-    (void)tb_grid(bar, &(tb_grid_options){.sticky = TB_STICKY_EW});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW));
     return root;
 }
 
@@ -520,18 +527,22 @@ TB_TEST(gui_tool, a_widget_that_is_not_typed_in_leaves_plain_keys_to_the_menus)
     gui_fixture_open(&fixture, 1.0f);
     tool_keys keys = {0};
     const tb_widget root = open_tool_menus(&fixture, &keys);
-    const tb_widget surface = tb_surface(root, &(tb_surface_desc){.width = 80.0f, .height = 40.0f});
-    const tb_widget canvas =
-        tb_canvas_widget(root, &(tb_canvas_widget_desc){.width = 80.0f, .height = 40.0f});
-    const tb_widget entry = tb_entry(root, &(tb_entry_desc){.text = "name", .width = 10});
-    const tb_widget tree = tb_treeview(root, &(tb_treeview_desc){.height = 3, .editable = true});
-    const tb_tree_item item =
-        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "Crate"});
+    const tb_widget surface =
+        tb_surface(root, TB_TEMPORARY(tb_surface_desc, .width = 80.0f, .height = 40.0f));
+    const tb_widget canvas = tb_canvas_widget(
+        root, TB_TEMPORARY(tb_canvas_widget_desc, .width = 80.0f, .height = 40.0f));
+    const tb_widget entry =
+        tb_entry(root, TB_TEMPORARY(tb_entry_desc, .text = "name", .width = 10));
+    const tb_widget tree =
+        tb_treeview(root, TB_TEMPORARY(tb_treeview_desc, .height = 3, .editable = true));
+    const tb_tree_item item = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                                                 TB_TEMPORARY(tb_tree_item_desc, .text = "Crate"));
     const tb_widget widgets[] = {surface, canvas, entry, tree};
 
     for (size_t index = 0; index < sizeof(widgets) / sizeof(widgets[0]); index++)
     {
-        TB_TEST_REQUIRE(tb_grid(widgets[index], &(tb_grid_options){.row = (int32_t)index + 1}));
+        TB_TEST_REQUIRE(
+            tb_grid(widgets[index], TB_TEMPORARY(tb_grid_options, .row = (int32_t)index + 1)));
     }
     gui_update(&fixture);
     /* In the scene and in a canvas, Del and F are the menu's. */
@@ -577,11 +588,11 @@ TB_TEST(gui_tool, a_binding_may_use_tab_before_it_moves_the_focus)
     tool_keys keys = {.takes_tab = true};
     tb_gui_stats stats = {0};
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget line = tb_entry(root, &(tb_entry_desc){.width = 10});
-    const tb_widget other = tb_entry(root, &(tb_entry_desc){.width = 10});
+    const tb_widget line = tb_entry(root, TB_TEMPORARY(tb_entry_desc, .width = 10));
+    const tb_widget other = tb_entry(root, TB_TEMPORARY(tb_entry_desc, .width = 10));
 
     TB_TEST_REQUIRE(tb_grid(line, NULL));
-    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(other, TB_TEMPORARY(tb_grid_options, .row = 1)));
     TB_TEST_REQUIRE(tb_bind(line, TB_GUI_EVENT_KEY, on_entry_key, &keys));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(line));

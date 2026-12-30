@@ -29,12 +29,14 @@ static void release(tb_input *input, tb_input_key key)
 
 static tb_input_action make_action(tb_input *input, const char *name, tb_input_value_type type)
 {
-    return tb_input_create_action(input, &(tb_input_action_desc){.name = name, .type = type});
+    return tb_input_create_action(input,
+                                  TB_TEMPORARY(tb_input_action_desc, .name = name, .type = type));
 }
 
 static void map(tb_input *input, tb_input_context context, tb_input_action action, tb_input_key key)
 {
-    tb_input_context_map(input, context, &(tb_input_mapping_desc){.action = action, .key = key});
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = action, .key = key));
 }
 
 /* ---------------------------------------------------------------------------
@@ -71,9 +73,9 @@ TB_TEST(input_contexts, higher_priority_consumes_keys_from_lower)
     TB_TEST_EXPECT_UINT(tb_input_action_events(player, select), ==, TB_INPUT_EVENT_COMPLETED);
 
     /* A mapping that passes its key through lets lower contexts see it. */
-    tb_input_context_map(
-        input, overlay,
-        &(tb_input_mapping_desc){.action = select, .key = TB_INPUT_KEY_E, .pass_through = true});
+    tb_input_context_map(input, overlay,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = select,
+                                      .key = TB_INPUT_KEY_E, .pass_through = true));
     tb_input_add_context(player, overlay, 5);
     release(input, TB_INPUT_KEY_E);
     tb_input_tick(input, 0.1);
@@ -153,27 +155,22 @@ TB_TEST(input_contexts, wasd_makes_an_axis2d_by_swizzle_and_negate)
     tb_input *const input = tb_input_create(NULL);
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_action move = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "move",
-                                       .type = TB_INPUT_VALUE_AXIS2D,
-                                       .accumulation = TB_INPUT_ACCUMULATE_CUMULATIVE});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "move", .type = TB_INPUT_VALUE_AXIS2D,
+                            .accumulation = TB_INPUT_ACCUMULATE_CUMULATIVE));
     const tb_input_context context = tb_input_create_context(input, "play");
     const tb_input_modifier swizzle = {.type = TB_INPUT_MODIFIER_SWIZZLE};
     const tb_input_modifier negate = {.type = TB_INPUT_MODIFIER_NEGATE};
     const tb_input_modifier swizzle_negate[] = {swizzle, negate};
 
-    tb_input_context_map(
-        input, context,
-        &(tb_input_mapping_desc){
-            .action = move, .key = TB_INPUT_KEY_W, .modifiers = &swizzle, .modifier_count = 1});
     tb_input_context_map(input, context,
-                         &(tb_input_mapping_desc){.action = move,
-                                                  .key = TB_INPUT_KEY_S,
-                                                  .modifiers = swizzle_negate,
-                                                  .modifier_count = 2});
-    tb_input_context_map(
-        input, context,
-        &(tb_input_mapping_desc){
-            .action = move, .key = TB_INPUT_KEY_A, .modifiers = &negate, .modifier_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = move, .key = TB_INPUT_KEY_W,
+                                      .modifiers = &swizzle, .modifier_count = 1));
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = move, .key = TB_INPUT_KEY_S,
+                                      .modifiers = swizzle_negate, .modifier_count = 2));
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = move, .key = TB_INPUT_KEY_A,
+                                      .modifiers = &negate, .modifier_count = 1));
     map(input, context, move, TB_INPUT_KEY_D);
     tb_input_add_context(player, context, 0);
 
@@ -261,10 +258,10 @@ TB_TEST(input_ticks, a_tap_between_ticks_is_not_lost)
     const tb_input_context context = tb_input_create_context(input, "play");
     const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
 
-    tb_input_context_map(
-        input, context,
-        &(tb_input_mapping_desc){
-            .action = jump, .key = TB_INPUT_KEY_SPACE, .triggers = &pressed, .trigger_count = 1});
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = jump,
+                                      .key = TB_INPUT_KEY_SPACE, .triggers = &pressed,
+                                      .trigger_count = 1));
     tb_input_add_context(player, context, 0);
     press(input, TB_INPUT_KEY_SPACE);
     release(input, TB_INPUT_KEY_SPACE);
@@ -292,15 +289,15 @@ TB_TEST(input_ticks, relative_keys_add_up_and_axes_keep_their_last)
     tb_input_player *const player = tb_input_player_at(input, 0);
 
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_X,
-                      (tb_input_value){2.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){2.0f, 0.0f, 0.0f});
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){3.0f, -1.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){3.0f, -1.0f, 0.0f});
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
-                      (tb_input_value){0.5f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){0.5f, 0.0f, 0.0f});
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_X,
-                      (tb_input_value){0.25f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){0.25f, 0.0f, 0.0f});
     tb_input_feed_key(input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_TOUCH_2_POSITION,
-                      (tb_input_value){10.0f, 20.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){10.0f, 20.0f, 0.0f});
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_X).x, ==, 5.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_XY).y, ==, -1.0f);
@@ -322,12 +319,12 @@ TB_TEST(input_ticks, statuses_keep_times)
     const tb_input_action charge = make_action(input, "charge", TB_INPUT_VALUE_BOOL);
     const tb_input_context context = tb_input_create_context(input, "play");
     const tb_input_trigger hold = {.type = TB_INPUT_TRIGGER_HOLD, .seconds = 0.5};
-    tb_input_action_status status = {0};
+    tb_input_action_status status = TB_ZERO;
 
-    tb_input_context_map(
-        input, context,
-        &(tb_input_mapping_desc){
-            .action = charge, .key = TB_INPUT_KEY_R, .triggers = &hold, .trigger_count = 1});
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = charge,
+                                      .key = TB_INPUT_KEY_R, .triggers = &hold,
+                                      .trigger_count = 1));
     tb_input_add_context(player, context, 0);
     tb_input_get_action_status(player, charge, &status);
     TB_TEST_EXPECT_FLOAT(status.last_triggered_at, <, 0.0);
@@ -359,7 +356,7 @@ TB_TEST(input_ticks, statuses_keep_times)
  * no player is ignored. */
 TB_TEST(input_players, devices_feed_their_players)
 {
-    tb_input *const input = tb_input_create(&(tb_input_options){.player_count = 2});
+    tb_input *const input = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2));
     tb_input_player *const one = tb_input_player_at(input, 0);
     tb_input_player *const two = tb_input_player_at(input, 1);
     const tb_input_action jump = make_action(input, "jump", TB_INPUT_VALUE_BOOL);
@@ -394,7 +391,7 @@ TB_TEST(input_players, devices_feed_their_players)
 /* Each player has its own state of the same action. */
 TB_TEST(input_players, players_have_their_own_states)
 {
-    tb_input *const input = tb_input_create(&(tb_input_options){.player_count = 2});
+    tb_input *const input = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2));
     tb_input_player *const one = tb_input_player_at(input, 0);
     tb_input_player *const two = tb_input_player_at(input, 1);
     const tb_input_context context = tb_input_create_context(input, "play");
@@ -427,27 +424,32 @@ TB_TEST(input_window, keys_and_buttons_become_keys)
     tb_input *const input = tb_input_create(NULL);
     tb_input_player *const player = tb_input_player_at(input, 0);
 
-    TB_TEST_EXPECT(
-        window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W}));
+    TB_TEST_EXPECT(window_event(
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W}));
     TB_TEST_EXPECT(!window_event(
-        input,
-        (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W, .repeat = true}));
-    TB_TEST_EXPECT(!window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_UNKNOWN}));
-    TB_TEST_EXPECT(window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                                                         .button = TB_MOUSE_BUTTON_X2}));
-    TB_TEST_EXPECT(!window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                                                          .button = TB_MOUSE_BUTTON_NONE}));
+        input, TB_LITERAL(tb_window_event){
+                   .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W, .repeat = true}));
     TB_TEST_EXPECT(
-        !window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "w"}));
-    TB_TEST_EXPECT(!window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_RESIZED}));
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN,
+                                                         .key = TB_KEY_UNKNOWN}));
+    TB_TEST_EXPECT(
+        window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                                        .button = TB_MOUSE_BUTTON_X2}));
+    TB_TEST_EXPECT(
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                                         .button = TB_MOUSE_BUTTON_NONE}));
+    TB_TEST_EXPECT(!window_event(
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "w"}));
+    TB_TEST_EXPECT(
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_RESIZED}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_W).x, ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_THUMB_2).x, ==, 1.0f);
+    TB_TEST_EXPECT(window_event(
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_W}));
     TB_TEST_EXPECT(
-        window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_W}));
-    TB_TEST_EXPECT(window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_UP,
-                                                         .button = TB_MOUSE_BUTTON_X2}));
+        window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_UP,
+                                                        .button = TB_MOUSE_BUTTON_X2}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_W).x, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_THUMB_2).x, ==, 0.0f);
@@ -463,7 +465,7 @@ TB_TEST(input_window, the_mouse_moves_and_scrolls)
     tb_input_player *const player = tb_input_player_at(input, 0);
 
     TB_TEST_EXPECT(window_event(
-        input, (tb_window_event){
+        input, TB_LITERAL(tb_window_event){
                    .type = TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION, .delta_x = 3.0, .delta_y = 4.0}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_X).x, ==, 3.0f);
@@ -471,32 +473,39 @@ TB_TEST(input_window, the_mouse_moves_and_scrolls)
 
     /* The first position is where the cursor is, not a motion. */
     TB_TEST_EXPECT(!window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 10.0, .y = 10.0}));
+        input,
+        TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 10.0, .y = 10.0}));
     TB_TEST_EXPECT(window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 15.0, .y = 8.0}));
+        input,
+        TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 15.0, .y = 8.0}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_XY).x, ==, 5.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_XY).y, ==, 2.0f);
     /* Leaving forgets the place; entering gives it again. */
-    TB_TEST_EXPECT(!window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT}));
+    TB_TEST_EXPECT(
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT}));
     TB_TEST_EXPECT(!window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 50.0, .y = 50.0}));
-    TB_TEST_EXPECT(!window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT}));
+        input,
+        TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 50.0, .y = 50.0}));
+    TB_TEST_EXPECT(
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_LEFT}));
     TB_TEST_EXPECT(!window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_ENTERED, .x = 0.0, .y = 0.0}));
+        input,
+        TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_ENTERED, .x = 0.0, .y = 0.0}));
     TB_TEST_EXPECT(window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 1.0, .y = 0.0}));
+        input,
+        TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_MOVED, .x = 1.0, .y = 0.0}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_X).x, ==, 1.0f);
 
     TB_TEST_EXPECT(window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = 2.0}));
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = 2.0}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_WHEEL_UP).x, ==, 2.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_WHEEL_DOWN).x, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_WHEEL).x, ==, 2.0f);
     TB_TEST_EXPECT(window_event(
-        input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = -1.0}));
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = -1.0}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_WHEEL_UP).x, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_WHEEL_DOWN).x, ==, 1.0f);
@@ -511,12 +520,15 @@ TB_TEST(input_window, losing_the_focus_releases_everything)
     tb_input *const input = tb_input_create(NULL);
     tb_input_player *const player = tb_input_player_at(input, 0);
 
-    TB_TEST_EXPECT(!window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
-    (void)window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_A});
-    (void)window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                                                .button = TB_MOUSE_BUTTON_LEFT});
+    TB_TEST_EXPECT(
+        !window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
+    (void)window_event(
+        input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_A});
+    (void)window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                                          .button = TB_MOUSE_BUTTON_LEFT});
     tb_input_tick(input, 0.1);
-    TB_TEST_EXPECT(window_event(input, (tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
+    TB_TEST_EXPECT(
+        window_event(input, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_A).x, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(tb_input_key_value(player, TB_INPUT_KEY_MOUSE_LEFT).x, ==, 0.0f);
@@ -580,13 +592,13 @@ typedef struct calls
 
 typedef struct call_site
 {
-    calls *calls;
+    struct calls *calls;
     char name;
 } call_site;
 
 static void record_call(void *user, const tb_input_action_event *event)
 {
-    const call_site *const site = user;
+    const call_site *const site = (const call_site *)user;
     calls *const made = site->calls;
 
     if (made->count < MOST_CALLS)
@@ -598,7 +610,7 @@ static void record_call(void *user, const tb_input_action_event *event)
     if (made->unbind.id != 0)
     {
         tb_input_unbind(made->player, made->unbind);
-        made->unbind = (tb_input_binding){0};
+        made->unbind = TB_LITERAL(tb_input_binding){0};
     }
     if (made->bind.id != 0)
     {
@@ -675,9 +687,9 @@ TB_TEST(input_callbacks, callbacks_may_bind_unbind_and_change_contexts)
     /* The second "a" is bound to every event, so it saw the completion. */
     TB_TEST_EXPECT_UINT(made.count, ==, 4);
     TB_TEST_EXPECT_UINT(made.events[3], ==, TB_INPUT_EVENT_COMPLETED);
-    tb_input_unbind(made.player, (tb_input_binding){0});
-    tb_input_unbind(made.player, (tb_input_binding){1});
-    tb_input_unbind(made.player, (tb_input_binding){1});
+    tb_input_unbind(made.player, TB_LITERAL(tb_input_binding){0});
+    tb_input_unbind(made.player, TB_LITERAL(tb_input_binding){1});
+    tb_input_unbind(made.player, TB_LITERAL(tb_input_binding){1});
     tb_input_destroy(input);
 }
 
@@ -690,7 +702,7 @@ TB_TEST(input_callbacks, callbacks_may_bind_unbind_and_change_contexts)
 TB_TEST(input_settings, the_engine_settings_apply_at_the_next_tick)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_input *const input = tb_input_create(NULL);
     tb_input_settings read = {0};
     const tb_input_settings defaults = TB_INPUT_SETTINGS_DEFAULT;
@@ -773,9 +785,8 @@ TB_TEST(input_definitions, actions_and_contexts_are_found)
 static void define(tb_input *input)
 {
     const tb_input_action move = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "move",
-                                       .type = TB_INPUT_VALUE_AXIS2D,
-                                       .accumulation = TB_INPUT_ACCUMULATE_CUMULATIVE});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "move", .type = TB_INPUT_VALUE_AXIS2D,
+                            .accumulation = TB_INPUT_ACCUMULATE_CUMULATIVE));
     const tb_input_action look = make_action(input, "look", TB_INPUT_VALUE_AXIS2D);
     const tb_input_action fire = make_action(input, "fire", TB_INPUT_VALUE_BOOL);
     const tb_input_action charge = make_action(input, "charge", TB_INPUT_VALUE_BOOL);
@@ -791,31 +802,26 @@ static void define(tb_input *input)
     const tb_input_trigger dodge_triggers[] = {{.type = TB_INPUT_TRIGGER_TAP, .seconds = 0.15},
                                                {.type = TB_INPUT_TRIGGER_CHORDED, .chord = sprint}};
 
-    tb_input_context_map(
-        input, context,
-        &(tb_input_mapping_desc){
-            .action = move, .key = TB_INPUT_KEY_W, .modifiers = &swizzle, .modifier_count = 1});
+    tb_input_context_map(input, context,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = move, .key = TB_INPUT_KEY_W,
+                                      .modifiers = &swizzle, .modifier_count = 1));
     map(input, context, move, TB_INPUT_KEY_D);
     tb_input_context_map(input, context,
-                         &(tb_input_mapping_desc){.action = look,
-                                                  .key = TB_INPUT_KEY_MOUSE_XY,
-                                                  .modifiers = look_modifiers,
-                                                  .modifier_count = 2});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = look,
+                                      .key = TB_INPUT_KEY_MOUSE_XY, .modifiers = look_modifiers,
+                                      .modifier_count = 2));
     tb_input_context_map(input, context,
-                         &(tb_input_mapping_desc){.action = fire,
-                                                  .key = TB_INPUT_KEY_MOUSE_LEFT,
-                                                  .triggers = &pulse,
-                                                  .trigger_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = fire,
+                                      .key = TB_INPUT_KEY_MOUSE_LEFT, .triggers = &pulse,
+                                      .trigger_count = 1));
     tb_input_context_map(input, context,
-                         &(tb_input_mapping_desc){.action = charge,
-                                                  .key = TB_INPUT_KEY_MOUSE_RIGHT,
-                                                  .triggers = &hold,
-                                                  .trigger_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = charge,
+                                      .key = TB_INPUT_KEY_MOUSE_RIGHT, .triggers = &hold,
+                                      .trigger_count = 1));
     tb_input_context_map(input, context,
-                         &(tb_input_mapping_desc){.action = dodge,
-                                                  .key = TB_INPUT_KEY_SPACE,
-                                                  .triggers = dodge_triggers,
-                                                  .trigger_count = 2});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = dodge,
+                                      .key = TB_INPUT_KEY_SPACE, .triggers = dodge_triggers,
+                                      .trigger_count = 2));
     map(input, context, sprint, TB_INPUT_KEY_LEFT_SHIFT);
     tb_input_add_context(tb_input_player_at(input, 0), context, 0);
 }
@@ -842,7 +848,7 @@ static bool same_status(const tb_input_action_status *left, const tb_input_actio
 
 static void count_call(void *user, const tb_input_action_event *event)
 {
-    trace *const traced = user;
+    trace *const traced = (trace *)user;
     (void)event;
     traced->calls++;
 }
@@ -878,22 +884,22 @@ static void play(tb_input *input, size_t tick)
     (void)tb_input_feed_window_event(input, &event);
     if (tick % 3 == 0)
     {
-        event = (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_SPACE};
+        event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_SPACE};
         (void)tb_input_feed_window_event(input, &event);
         event.type = TB_WINDOW_EVENT_KEY_UP;
         (void)tb_input_feed_window_event(input, &event);
     }
-    event = (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION,
-                              .delta_x = (double)(tick % 5) - 2.0,
-                              .delta_y = (double)(tick % 7) * 0.5};
+    event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION,
+                                        .delta_x = (double)(tick % 5) - 2.0,
+                                        .delta_y = (double)(tick % 7) * 0.5};
     (void)tb_input_feed_window_event(input, &event);
-    event = (tb_window_event){
+    event = TB_LITERAL(tb_window_event){
         .type = tick % 8 < 5 ? TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN : TB_WINDOW_EVENT_MOUSE_BUTTON_UP,
         .button = tick % 16 < 8 ? TB_MOUSE_BUTTON_LEFT : TB_MOUSE_BUTTON_RIGHT};
     (void)tb_input_feed_window_event(input, &event);
     if (tick == 30)
     {
-        event = (tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST};
+        event = TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST};
         (void)tb_input_feed_window_event(input, &event);
     }
 }
@@ -911,8 +917,8 @@ TB_TEST(input_recording, a_replay_gives_the_same_actions)
     tb_input *const recorded = tb_input_create(NULL);
     tb_input *const replayed = tb_input_create(NULL);
     tb_input_recording *const recording = tb_input_recording_create();
-    trace *const first = tb_calloc(1, sizeof(trace));
-    trace *const second = tb_calloc(1, sizeof(trace));
+    trace *const first = (trace *)tb_calloc(1, sizeof(trace));
+    trace *const second = (trace *)tb_calloc(1, sizeof(trace));
     tb_input_settings settings = TB_INPUT_SETTINGS_DEFAULT;
 
     define(recorded);

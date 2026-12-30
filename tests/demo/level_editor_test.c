@@ -31,11 +31,12 @@ typedef struct editor_case
 /* An editor with the sample level, laid out and updated. */
 static void open_editor(editor_case *made, const char *level_path)
 {
-    *made = (editor_case){0};
+    *made = TB_LITERAL(editor_case) TB_ZERO;
     gui_fixture_open(&made->fixture, 1.0f);
     gui_resize(&made->fixture, EDITOR_WIDTH, EDITOR_HEIGHT, 1.0f);
-    made->editor = level_editor_create(&(level_editor_desc){
-        .gui = made->fixture.gui, .level_path = level_path, .generated_assets = 1000});
+    made->editor =
+        level_editor_create(TB_TEMPORARY(level_editor_desc, .gui = made->fixture.gui,
+                                         .level_path = level_path, .generated_assets = 1000));
     made->widgets = level_editor_widgets_of(made->editor);
     made->world = level_editor_world(made->editor);
     gui_update(&made->fixture);
@@ -99,7 +100,7 @@ static tb_vec2 row_middle(editor_case *made, tb_widget tree, tb_tree_item item)
         }
     }
     TB_TEST_REQUIRE(first >= 0.0f);
-    return (tb_vec2){rect.x + 70.0f, (first + last) * 0.5f};
+    return TB_LITERAL(tb_vec2){rect.x + 70.0f, (first + last) * 0.5f};
 }
 
 static const level_actor *actor_named(editor_case *made, const char *name)
@@ -134,7 +135,7 @@ static void drag(editor_case *made, tb_vec2 from, tb_vec2 to)
  * level is in the hierarchy; and an update at rest allocates nothing. */
 TB_TEST(level_editor, the_editor_opens_with_every_panel_docked)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_gui_stats stats = {0};
     tb_dock_panel_info info = {0};
 
@@ -209,7 +210,7 @@ static void type_command(editor_case *made, const char *command)
  * the hierarchy and the inspector show the level after each. */
 TB_TEST(level_editor, an_actor_is_added_chosen_renamed_and_deleted_and_each_is_undone)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
 
     open_editor(&made, NULL);
     const tb_widget tree = made.widgets->hierarchy;
@@ -310,7 +311,7 @@ TB_TEST(level_editor, an_actor_is_added_chosen_renamed_and_deleted_and_each_is_u
  * actors whose names hold it. */
 TB_TEST(level_editor, an_actor_is_dragged_into_another_in_the_hierarchy)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
 
     open_editor(&made, NULL);
     const tb_widget tree = made.widgets->hierarchy;
@@ -396,7 +397,7 @@ TB_TEST(level_editor, an_actor_is_dragged_into_another_in_the_hierarchy)
  * typed in is the actor's, and a step that is taken back. */
 TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
 
     open_editor(&made, NULL);
     const tb_widget inspector = made.widgets->inspector;
@@ -414,7 +415,7 @@ TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
     /* Speed, typed over. */
     const tb_canvas_rect speed = tb_widget_rect(tb_inspector_editor(inspector, 6));
     const float before = level_find_actor(made.world, enemy)->speed;
-    gui_click(&made.fixture, (tb_vec2){speed.x + 14.0f, speed.y + speed.height * 0.5f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){speed.x + 14.0f, speed.y + speed.height * 0.5f});
     gui_key(&made.fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&made.fixture, "5");
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
@@ -436,7 +437,8 @@ TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
     /* Hidden, by its check: the hierarchy lists it again. */
     const uint64_t version = made.world->actors_version;
     const tb_canvas_rect hidden = tb_widget_rect(tb_inspector_editor(inspector, 1));
-    gui_click(&made.fixture, (tb_vec2){hidden.x + 10.0f, hidden.y + hidden.height * 0.5f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){hidden.x + 10.0f, hidden.y + hidden.height * 0.5f});
     gui_update(&made.fixture);
     TB_TEST_EXPECT(level_find_actor(made.world, enemy)->hidden);
     TB_TEST_EXPECT(made.world->actors_version > version);
@@ -447,7 +449,7 @@ TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
 
     /* Its name, which the hierarchy shows when it is taken. */
     const tb_canvas_rect name = tb_widget_rect(tb_inspector_editor(inspector, 0));
-    gui_click(&made.fixture, (tb_vec2){name.x + 14.0f, name.y + name.height * 0.5f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){name.x + 14.0f, name.y + name.height * 0.5f});
     gui_key(&made.fixture, TB_KEY_A, TB_MODIFIER_CONTROL);
     gui_type(&made.fixture, "Sentry");
     gui_key(&made.fixture, TB_KEY_ENTER, 0);
@@ -469,7 +471,7 @@ TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
     gui_update(&made.fixture);
     level_find_actor(made.world, enemy)->sight = 3.0f;
     gui_update(&made.fixture);
-    tb_gui_value shown = {0};
+    tb_gui_value shown = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(tb_inspector_editor(inspector, 7), "value", &shown));
     TB_TEST_EXPECT_FLOAT(shown.number, ==, 3.0f);
     close_editor(&made);
@@ -479,7 +481,7 @@ TB_TEST(level_editor, a_property_is_edited_in_the_inspector_and_undone)
  * it along the handle's axis, and nowhere else; and the move is a step. */
 TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_vec2 middle = {0};
     tb_vec2 tip = {0};
 
@@ -497,14 +499,16 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(level_editor_primary(made.editor), ==, crate);
     /* The X handle, taken near its tip and dragged its own length on. */
-    TB_TEST_REQUIRE(tb_surface_place(surface, &camera,
-                                     tb_vec3_add(center, (tb_vec3){length, 0.0f, 0.0f}), &tip));
+    TB_TEST_REQUIRE(tb_surface_place(
+        surface, &camera, tb_vec3_add(center, TB_LITERAL(tb_vec3){length, 0.0f, 0.0f}), &tip));
     tb_vec2 taken = {0};
     tb_vec2 let_go = {0};
     TB_TEST_REQUIRE(tb_surface_place(
-        surface, &camera, tb_vec3_add(center, (tb_vec3){length * 0.85f, 0.0f, 0.0f}), &taken));
+        surface, &camera, tb_vec3_add(center, TB_LITERAL(tb_vec3){length * 0.85f, 0.0f, 0.0f}),
+        &taken));
     TB_TEST_REQUIRE(tb_surface_place(
-        surface, &camera, tb_vec3_add(center, (tb_vec3){length * 1.85f, 0.0f, 0.0f}), &let_go));
+        surface, &camera, tb_vec3_add(center, TB_LITERAL(tb_vec3){length * 1.85f, 0.0f, 0.0f}),
+        &let_go));
     TB_TEST_EXPECT_FLOAT(hypotf(tip.x - middle.x, tip.y - middle.y), >, 20.0f);
     gui_move(&made.fixture, taken.x, taken.y);
     TB_TEST_EXPECT_UINT(made.editor->hot, ==, EDITOR_HANDLE_X);
@@ -522,9 +526,11 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
 
     /* The Y handle lifts it off the ground. */
     TB_TEST_REQUIRE(tb_surface_place(
-        surface, &camera, tb_vec3_add(center, (tb_vec3){0.0f, length * 0.85f, 0.0f}), &taken));
+        surface, &camera, tb_vec3_add(center, TB_LITERAL(tb_vec3){0.0f, length * 0.85f, 0.0f}),
+        &taken));
     TB_TEST_REQUIRE(tb_surface_place(
-        surface, &camera, tb_vec3_add(center, (tb_vec3){0.0f, length * 1.85f, 0.0f}), &let_go));
+        surface, &camera, tb_vec3_add(center, TB_LITERAL(tb_vec3){0.0f, length * 1.85f, 0.0f}),
+        &let_go));
     drag(&made, taken, let_go);
     moved = level_find_actor(made.world, crate);
     TB_TEST_EXPECT_FLOAT_NEAR(moved->lift, length, 0.05f);
@@ -535,7 +541,7 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
     gui_update(&made.fixture);
 
     /* Dragged by its middle, it follows the mouse over the ground. */
-    drag(&made, middle, (tb_vec2){middle.x - 120.0f, middle.y - 40.0f});
+    drag(&made, middle, TB_LITERAL(tb_vec2){middle.x - 120.0f, middle.y - 40.0f});
     moved = level_find_actor(made.world, crate);
     TB_TEST_EXPECT(moved->x != placed.x && moved->z != placed.z);
     TB_TEST_EXPECT_FLOAT(moved->lift, ==, 0.0f);
@@ -544,16 +550,16 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
     TB_TEST_EXPECT_FLOAT(level_find_actor(made.world, crate)->z, ==, placed.z);
     /* A click on the ground chooses nothing. */
     const tb_canvas_rect scene = tb_widget_rect(surface);
-    gui_click(&made.fixture, (tb_vec2){scene.x + 30.0f, scene.y + scene.height * 0.5f});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){scene.x + 30.0f, scene.y + scene.height * 0.5f});
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(level_editor_primary(made.editor), ==, 0);
     /* The gizmo, over the scene, takes its own clicks: its Y looks down. */
     const tb_canvas_rect gizmo = tb_widget_rect(made.widgets->gizmo);
     const tb_vec3 seen =
-        tb_mat4_transform_direction(tb_camera_view(&camera), (tb_vec3){0.0f, 1.0f, 0.0f});
+        tb_mat4_transform_direction(tb_camera_view(&camera), TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f});
     const float reach = gizmo.width * 0.5f - 9.0f - 2.0f;
-    gui_click(&made.fixture, (tb_vec2){gizmo.x + gizmo.width * 0.5f + seen.x * reach,
-                                       gizmo.y + gizmo.height * 0.5f - seen.y * reach});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){gizmo.x + gizmo.width * 0.5f + seen.x * reach,
+                                                 gizmo.y + gizmo.height * 0.5f - seen.y * reach});
     TB_TEST_EXPECT_FLOAT(made.editor->pitch, >, 1.4f);
     close_editor(&made);
 }
@@ -563,7 +569,7 @@ TB_TEST(level_editor, a_handle_over_the_scene_moves_the_actor_along_its_axis)
  * the mouse is mapped exactly at another zoom. */
 TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
 
     open_editor(&made, NULL);
     const uint32_t crate = actor_named(&made, "Crate 3")->id;
@@ -581,13 +587,14 @@ TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
     TB_TEST_EXPECT_UINT(made.editor->track_count, ==, 3);
 
     /* A click in the ruler at one second. */
-    gui_click(&made.fixture, (tb_vec2){level_timeline_x(timeline, rect, 1.0f), rect.y + 8.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 1.0f), rect.y + 8.0f});
     gui_update(&made.fixture);
     TB_TEST_EXPECT_FLOAT_NEAR(made.world->time, 1.0f, 0.01f);
     TB_TEST_EXPECT_FLOAT_NEAR(level_find_actor(made.world, crate)->x, 5.0f, 0.06f);
     /* Dragged along the ruler, the time follows the mouse. */
-    drag(&made, (tb_vec2){level_timeline_x(timeline, rect, 0.5f), rect.y + 8.0f},
-         (tb_vec2){level_timeline_x(timeline, rect, 1.5f), rect.y + 8.0f});
+    drag(&made, TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 0.5f), rect.y + 8.0f},
+         TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 1.5f), rect.y + 8.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(made.world->time, 1.5f, 0.01f);
     TB_TEST_EXPECT_FLOAT_NEAR(level_find_actor(made.world, crate)->x, 7.5f, 0.06f);
     TB_TEST_EXPECT(
@@ -595,8 +602,8 @@ TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
 
     /* The key at two seconds, dragged to three: chosen, moved, a step. */
     const float row = level_timeline_row_y(timeline, rect, 0) + timeline->row * 0.5f;
-    drag(&made, (tb_vec2){level_timeline_x(timeline, rect, 2.0f), row},
-         (tb_vec2){level_timeline_x(timeline, rect, 3.0f), row});
+    drag(&made, TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 2.0f), row},
+         TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 3.0f), row});
     TB_TEST_EXPECT_UINT(level_editor_key(made.editor), ==, second);
     TB_TEST_EXPECT_FLOAT_NEAR(level_find_key(made.world, second)->time, 3.0f, 0.011f);
     TB_TEST_EXPECT(
@@ -616,17 +623,18 @@ TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
     gui_wheel(&made.fixture, 4.0f);
     TB_TEST_EXPECT_FLOAT(timeline->view.zoom, >, 1.9f);
     TB_TEST_EXPECT_FLOAT_NEAR(level_timeline_time(timeline, rect, under), 1.0f, 2e-3f);
-    gui_click(&made.fixture, (tb_vec2){level_timeline_x(timeline, rect, 1.25f), rect.y + 8.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 1.25f), rect.y + 8.0f});
     gui_update(&made.fixture);
     TB_TEST_EXPECT_FLOAT_NEAR(made.world->time, 1.25f, 0.005f);
 
     /* The fold mark folds the X and Z tracks away. */
-    gui_click(&made.fixture, (tb_vec2){rect.x + 10.0f, row});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){rect.x + 10.0f, row});
     gui_update(&made.fixture);
     TB_TEST_EXPECT_UINT(made.editor->track_count, ==, 1);
     /* Delete, with a key chosen in the timeline, deletes the key and not
      * the actor. */
-    gui_click(&made.fixture, (tb_vec2){level_timeline_x(timeline, rect, 2.0f), row});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 2.0f), row});
     TB_TEST_EXPECT_UINT(level_editor_key(made.editor), ==, second);
     gui_key(&made.fixture, TB_KEY_DELETE, 0);
     gui_update(&made.fixture);
@@ -638,7 +646,8 @@ TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
     TB_TEST_EXPECT_UINT(made.world->key_count, ==, 2);
 
     /* Play moves the time on with each update, and the actor with it. */
-    gui_click(&made.fixture, (tb_vec2){level_timeline_x(timeline, rect, 0.0f), rect.y + 8.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){level_timeline_x(timeline, rect, 0.0f), rect.y + 8.0f});
     gui_click(&made.fixture, gui_middle(tb_widget_rect(made.widgets->timeline_play)));
     TB_TEST_EXPECT(made.editor->animating);
     for (int frame = 0; frame < 30; frame++)
@@ -658,7 +667,7 @@ TB_TEST(level_editor, the_timeline_is_scrubbed_and_a_key_dragged)
  * thousand lines that cost what the window shows of them. */
 TB_TEST(level_editor, the_console_is_filtered_searched_and_typed_in)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_gui_stats stats = {0};
 
     open_editor(&made, NULL);
@@ -757,14 +766,14 @@ TB_TEST(level_editor, the_console_is_filtered_searched_and_typed_in)
  * dropped on an actor colors it. */
 TB_TEST(level_editor, an_asset_is_dragged_into_the_scene)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_gui_stats before = {0};
     tb_gui_stats after = {0};
     tb_vec2 place = {0};
 
     gui_fixture_open(&made.fixture, 1.0f);
     gui_resize(&made.fixture, EDITOR_WIDTH, EDITOR_HEIGHT, 1.0f);
-    made.editor = level_editor_create(&(level_editor_desc){.gui = made.fixture.gui});
+    made.editor = level_editor_create(TB_TEMPORARY(level_editor_desc, .gui = made.fixture.gui));
     made.widgets = level_editor_widgets_of(made.editor);
     made.world = level_editor_world(made.editor);
     const level_assets *const assets = level_editor_assets(made.editor);
@@ -862,20 +871,20 @@ static bool choose_other(void *user, bool saving, char *path, size_t capacity)
 
 static bool file_exists(const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
-    return tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
+    return tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
 }
 
 /* A level is saved, a new one begun, and the saved one opened again; the
  * modified mark follows; and the workspace is saved and read. */
 TB_TEST(level_editor, a_level_and_a_workspace_are_saved_and_read)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     char directory[512] = {0};
     char path[600] = {0};
     char other[600] = {0};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_stream first = {0};
     tb_stream second = {0};
     tb_stream third = {0};
@@ -883,8 +892,9 @@ TB_TEST(level_editor, a_level_and_a_workspace_are_saved_and_read)
     size_t second_length = 0;
     size_t third_length = 0;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     (void)tb_fmt_buffer(path, sizeof(path), "%s/first.json", directory);
     (void)tb_fmt_buffer(other, sizeof(other), "%s/other.json", directory);
     open_editor(&made, path);
@@ -957,25 +967,27 @@ TB_TEST(level_editor, a_level_and_a_workspace_are_saved_and_read)
     TB_TEST_EXPECT(!level_editor_save(made.editor));
     TB_TEST_EXPECT(!level_editor_open(made.editor));
     close_editor(&made);
-    made = (editor_case){0};
+    made = TB_LITERAL(editor_case) TB_ZERO;
     gui_fixture_open(&made.fixture, 1.0f);
-    made.editor = level_editor_create(
-        &(level_editor_desc){.gui = made.fixture.gui, .choose_path = choose_other, .user = other});
+    made.editor = level_editor_create(TB_TEMPORARY(level_editor_desc, .gui = made.fixture.gui,
+                                                   .choose_path = choose_other, .user = other));
     TB_TEST_EXPECT(level_editor_save(made.editor));
     TB_TEST_EXPECT(file_exists(other));
     TB_TEST_EXPECT(level_editor_open(made.editor));
     close_editor(&made);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){other, tb_str_length(other)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){other, tb_str_length(other)}), ==,
+                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
 }
 
 /* The level is played from the tool bar: the keys move the player, and
  * nothing is edited or taken back meanwhile. */
 TB_TEST(level_editor, the_level_is_played_and_stopped)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
 
     open_editor(&made, NULL);
     const uint32_t player = level_first_of(made.world, LEVEL_PLAYER)->id;
@@ -1011,7 +1023,7 @@ TB_TEST(level_editor, the_level_is_played_and_stopped)
  * allocations, not ten thousand. */
 TB_TEST(level_editor, ten_thousand_actors_are_listed_and_edited)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_gui_stats stats = {0};
     size_t regions = 0;
     size_t resting = SIZE_MAX;
@@ -1057,7 +1069,7 @@ TB_TEST(level_editor, ten_thousand_actors_are_listed_and_edited)
     TB_TEST_EXPECT_UINT(count_items(tree, TB_TREE_ROOT), ==, 10416);
 
     /* All chosen and deleted is one step, and comes back whole. */
-    uint32_t *const ids = tb_calloc(made.world->actor_count, sizeof(*ids));
+    uint32_t *const ids = (uint32_t *)tb_calloc(made.world->actor_count, sizeof(*ids));
     for (size_t index = 0; index < made.world->actor_count; index++)
     {
         ids[index] = made.world->actors[index].id;

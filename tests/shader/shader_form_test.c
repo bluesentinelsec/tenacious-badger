@@ -1134,7 +1134,7 @@ static tb_shader_form_function *function_of(built *b)
 static uint32_t expression(built *b, tb_shader_form_expression_kind kind, uint32_t type,
                            uint32_t first, uint32_t second)
 {
-    tb_shader_form_expression made = {0};
+    tb_shader_form_expression made = TB_ZERO;
     made.kind = kind;
     made.type = type;
     made.operands[0] = first;
@@ -1145,7 +1145,7 @@ static uint32_t expression(built *b, tb_shader_form_expression_kind kind, uint32
 
 static uint32_t constant(built *b, uint32_t type, uint64_t bits)
 {
-    tb_shader_form_expression made = {0};
+    tb_shader_form_expression made = TB_ZERO;
     made.kind = TB_SHADER_FORM_LITERAL;
     made.type = type;
     made.value.bits = bits;
@@ -1154,7 +1154,7 @@ static uint32_t constant(built *b, uint32_t type, uint64_t bits)
 
 static tb_shader_form_statement statement_of(tb_shader_form_statement_kind kind)
 {
-    tb_shader_form_statement made = {0};
+    tb_shader_form_statement made = TB_ZERO;
     made.kind = kind;
     made.next = TB_SHADER_FORM_NONE;
     made.operands[0] = TB_SHADER_FORM_NONE;
@@ -1230,7 +1230,7 @@ TB_TEST(shader_form, the_verifier_accepts_a_sound_form)
     built b = {0};
     start(&b, true);
     const uint32_t local = tb_shader_form_add_local(function_of(&b), "x", b.f32);
-    tb_shader_form_expression pointer = {0};
+    tb_shader_form_expression pointer = TB_ZERO;
     pointer.kind = TB_SHADER_FORM_LOCAL;
     pointer.type = b.f32;
     pointer.space = TB_SHADER_FORM_FUNCTION;
@@ -1352,7 +1352,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
 
     start(&b, false);
     const uint32_t r = constant(&b, b.f32, 0);
-    tb_shader_form_expression choice = {0};
+    tb_shader_form_expression choice = TB_ZERO;
     choice.kind = TB_SHADER_FORM_SELECT;
     choice.type = b.f32;
     choice.operands[0] = r;
@@ -1363,7 +1363,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
 
     start(&b, false);
     const uint32_t s = constant(&b, b.f32, 0);
-    tb_shader_form_expression picked = {0};
+    tb_shader_form_expression picked = TB_ZERO;
     picked.kind = TB_SHADER_FORM_SWIZZLE;
     picked.type = b.f32;
     picked.operands[0] = s;
@@ -1374,7 +1374,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
     start(&b, false);
     const uint32_t t = constant(&b, b.f32, 0);
     const uint32_t parts[1] = {t};
-    tb_shader_form_expression made = {0};
+    tb_shader_form_expression made = TB_ZERO;
     made.kind = TB_SHADER_FORM_COMPOSE;
     made.type = b.float2;
     made.first_operand = tb_shader_form_add_operands(function_of(&b), parts, 1);
@@ -1384,7 +1384,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
 
     start(&b, false);
     const uint32_t u = constant(&b, b.f32, 0);
-    tb_shader_form_expression element = {0};
+    tb_shader_form_expression element = TB_ZERO;
     element.kind = TB_SHADER_FORM_ACCESS_INDEX;
     element.type = b.f32;
     element.operands[0] = u;
@@ -1392,7 +1392,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
     expect_broken(&b, "%1: 'float' cannot be indexed");
 
     start(&b, false);
-    tb_shader_form_expression local = {0};
+    tb_shader_form_expression local = TB_ZERO;
     local.kind = TB_SHADER_FORM_LOCAL;
     local.type = b.f32;
     local.space = TB_SHADER_FORM_FUNCTION;
@@ -1401,7 +1401,7 @@ TB_TEST(shader_form, the_verifier_checks_the_types_of_expressions)
     expect_broken(&b, "%0: no local 4");
 
     start(&b, false);
-    tb_shader_form_expression pointer = {0};
+    tb_shader_form_expression pointer = TB_ZERO;
     pointer.kind = TB_SHADER_FORM_UNARY;
     pointer.type = b.f32;
     pointer.space = TB_SHADER_FORM_FUNCTION;
@@ -1509,7 +1509,7 @@ TB_TEST(shader_form, the_verifier_checks_statements)
                                    .space = TB_SHADER_FORM_UNIFORM,
                                    .binding = {.register_class = 'b'}};
     (void)tb_shader_form_add_global(&b.form, &input);
-    tb_shader_form_expression pointer = {0};
+    tb_shader_form_expression pointer = TB_ZERO;
     pointer.kind = TB_SHADER_FORM_GLOBAL;
     pointer.type = b.f32;
     pointer.space = TB_SHADER_FORM_UNIFORM;
@@ -1528,7 +1528,7 @@ TB_TEST(shader_form, the_verifier_checks_statements)
 /* A texel of a resource's handle `resource`, at `location`. */
 static uint32_t texel_of(built *b, uint32_t resource, uint32_t location, uint32_t type)
 {
-    tb_shader_form_expression made = {0};
+    tb_shader_form_expression made = TB_ZERO;
     made.kind = TB_SHADER_FORM_TEXEL;
     made.type = type;
     made.space = TB_SHADER_FORM_ELEMENT;
@@ -1546,7 +1546,7 @@ static uint32_t handle_of(built *b, tb_shader_object object, bool global_handle)
                                     .space = TB_SHADER_FORM_HANDLE,
                                     .binding = {.register_class = 't'}};
     const uint32_t index = tb_shader_form_add_global(&b->form, &global);
-    tb_shader_form_expression pointer = {0};
+    tb_shader_form_expression pointer = TB_ZERO;
     pointer.kind = TB_SHADER_FORM_GLOBAL;
     pointer.type = type;
     pointer.space = TB_SHADER_FORM_HANDLE;
@@ -1607,7 +1607,7 @@ TB_TEST(shader_form, the_verifier_checks_texels)
     expect_sound(&b);
 
     start(&b, false);
-    tb_shader_form_expression method = {0};
+    tb_shader_form_expression method = TB_ZERO;
     method.kind = TB_SHADER_FORM_INTRINSIC;
     method.type = b.f32;
     method.method = 1;
@@ -1617,7 +1617,7 @@ TB_TEST(shader_form, the_verifier_checks_texels)
 
 static uint32_t heap_of(built *b, tb_shader_form_heap heap, uint32_t index, uint32_t type)
 {
-    tb_shader_form_expression made = {0};
+    tb_shader_form_expression made = TB_ZERO;
     made.kind = TB_SHADER_FORM_HEAP;
     made.type = type;
     made.operands[0] = index;

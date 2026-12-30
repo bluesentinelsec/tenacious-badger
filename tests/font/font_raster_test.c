@@ -168,7 +168,7 @@ TB_TEST(font_raster, a_blank_glyph_has_an_advance_and_no_bitmap)
     tb_font_get_glyph_metrics(roboto, space, &metrics);
     const tb_font_raster_options options = {32.0f, 0.5f, TB_FONT_RASTER_SMOOTH};
     tb_font_glyph_image image = {0};
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_rasterize_glyph(roboto, space, &options, arena, &image, &error),
                          ==, TB_FONT_OK);
     TB_TEST_EXPECT_STRING(error.reason, ==, "");
@@ -422,7 +422,8 @@ static void reference_span(double *row, uint32_t width, double from, double to, 
 static void reference_coverage(const reference *made, uint32_t width, uint32_t height,
                                double *coverage)
 {
-    reference_crossing *crossings = tb_calloc(made->count + 1, sizeof(reference_crossing));
+    reference_crossing *crossings =
+        (reference_crossing *)tb_calloc(made->count + 1, sizeof(reference_crossing));
     for (uint32_t row = 0; row < height; row++)
     {
         for (int sample = 0; sample < REFERENCE_SAMPLES_PER_ROW; sample++)
@@ -500,13 +501,13 @@ TB_TEST(font_raster, the_coverage_of_each_pixel_matches_a_reference_rasterizer)
             {
                 made.capacity += outline.contours[index].segment_count * REFERENCE_CURVE_LINES;
             }
-            made.lines = tb_calloc(made.capacity + 1, sizeof(reference_line));
+            made.lines = (reference_line *)tb_calloc(made.capacity + 1, sizeof(reference_line));
             made.scale = scale;
             made.x = (double)fractions[size] - (double)image.left;
             made.y = image.top;
             reference_lines(&made, &outline);
             const size_t pixels = (size_t)image.width * image.height;
-            double *expected = tb_calloc(pixels + 1, sizeof(double));
+            double *expected = (double *)tb_calloc(pixels + 1, sizeof(double));
             reference_coverage(&made, image.width, image.height, expected);
             for (size_t index = 0; index < pixels; index++)
             {
@@ -786,14 +787,14 @@ typedef struct hand_contour
 static void make_polygon(hand_contour *made, const float (*points)[2], size_t count)
 {
     TB_TEST_REQUIRE_UINT(count, <=, 17);
-    made->contour.start = (tb_font_point){points[0][0], -points[0][1]};
+    made->contour.start = TB_LITERAL(tb_font_point){points[0][0], -points[0][1]};
     for (size_t index = 1; index < count; index++)
     {
         const tb_font_point end = {points[index][0], -points[index][1]};
-        made->segments[index - 1] = (tb_font_segment){TB_FONT_LINE, end, end};
+        made->segments[index - 1] = TB_LITERAL(tb_font_segment){TB_FONT_LINE, end, end};
     }
     made->segments[count - 1] =
-        (tb_font_segment){TB_FONT_LINE, made->contour.start, made->contour.start};
+        TB_LITERAL(tb_font_segment){TB_FONT_LINE, made->contour.start, made->contour.start};
     made->contour.segments = made->segments;
     made->contour.segment_count = count;
 }
@@ -821,7 +822,7 @@ TB_TEST(font_raster, the_coverage_of_a_pixel_is_the_area_of_it_inside_the_outlin
     /* A triangle with a right angle at the bottom left, 4 by 4, and a
      * rectangle whose sides cut pixels in half. */
     const float triangle[][2] = {{0, 0}, {4, 4}, {0, 4}};
-    hand_contour made = {0};
+    hand_contour made = TB_ZERO;
     make_polygon(&made, triangle, 3);
     uint8_t pixels[4 * 4] = {0};
     TB_TEST_REQUIRE_UINT(draw_by_hand(&made.contour, 1, TB_FONT_RASTER_SMOOTH, pixels, 4, 4), ==,
@@ -867,7 +868,7 @@ TB_TEST(font_raster, contours_fill_by_the_non_zero_rule)
     const float outer[][2] = {{0, 0}, {6, 0}, {6, 6}, {0, 6}};
     const float overlapping[][2] = {{3, 3}, {9, 3}, {9, 9}, {3, 9}};
     const float hole[][2] = {{1, 1}, {1, 2}, {2, 2}, {2, 1}};
-    hand_contour made[3] = {0};
+    hand_contour made[3] = TB_ZERO;
     make_polygon(&made[0], outer, 4);
     make_polygon(&made[1], overlapping, 4);
     make_polygon(&made[2], hole, 4);
@@ -897,7 +898,7 @@ TB_TEST(font_raster, what_falls_outside_the_bitmap_is_clipped)
     const float left_of[][2] = {{-9, 0}, {-7, 0}, {-7, 4}, {-9, 4}};
     const float right_of[][2] = {{5, 0}, {9, 0}, {9, 4}, {5, 4}};
     const float below[][2] = {{0, 5}, {4, 5}, {4, 9}, {0, 9}};
-    hand_contour made[4] = {0};
+    hand_contour made[4] = TB_ZERO;
     make_polygon(&made[0], across_left, 4);
     make_polygon(&made[1], left_of, 4);
     make_polygon(&made[2], right_of, 4);
@@ -922,11 +923,11 @@ TB_TEST(font_raster, degenerate_outlines_draw_nothing_or_what_they_cover)
     const float point[][2] = {{2, 2}};
     const float back_and_forth[][2] = {{0, 0}, {3, 3}};
     const float level[][2] = {{0, 2}, {4, 2}};
-    hand_contour made[3] = {0};
+    hand_contour made[3] = TB_ZERO;
     make_polygon(&made[0], point, 1);
     make_polygon(&made[1], back_and_forth, 2);
     make_polygon(&made[2], level, 2);
-    hand_contour broken = {0};
+    hand_contour broken = TB_ZERO;
     const float square[][2] = {{0, 0}, {4, 0}, {4, 4}, {0, 4}};
     make_polygon(&broken, square, 4);
     broken.segments[1].end.x = NAN;
@@ -960,12 +961,12 @@ TB_TEST(font_raster, an_outline_of_too_many_lines_is_too_large_and_draws_nothing
     /* Each curve bends so far that it is cut into the most lines a curve
      * is; one more curve than the limit allows of those is too many. */
     const size_t curves = TB_FONT_RASTER_MAX_EDGES / 64 + 1;
-    tb_font_segment *segments = tb_calloc(curves, sizeof(tb_font_segment));
+    tb_font_segment *segments = (tb_font_segment *)tb_calloc(curves, sizeof(tb_font_segment));
     for (size_t index = 0; index < curves; index++)
     {
         segments[index].type = TB_FONT_QUADRATIC;
-        segments[index].control = (tb_font_point){1.0e6f, 1.0e6f};
-        segments[index].end = (tb_font_point){0.0f, 0.0f};
+        segments[index].control = TB_LITERAL(tb_font_point){1.0e6f, 1.0e6f};
+        segments[index].end = TB_LITERAL(tb_font_point){0.0f, 0.0f};
     }
     const tb_font_contour contour = {{0.0f, 0.0f}, segments, curves};
     uint8_t pixels[4 * 4] = {0};
@@ -982,7 +983,7 @@ TB_TEST(font_raster, a_glyph_larger_than_the_limit_is_too_large)
     /* A font of 1000 units to the em whose glyph 1 spans 32000 units: at
      * 2000 pixels to the em that is 64000 pixels. */
     test_font *made = test_font_create();
-    test_glyph glyphs[3] = {0};
+    test_glyph glyphs[3] = TB_ZERO;
     const test_point points[] = {
         {-16000, -16000, true}, {-16000, 16000, true}, {16000, 16000, true}, {16000, -16000, true}};
     const uint16_t ends[] = {3};
@@ -991,7 +992,7 @@ TB_TEST(font_raster, a_glyph_larger_than_the_limit_is_too_large)
     const uint16_t bad_ends[] = {3, 1};
     test_simple_glyph(&glyphs[2], points, 4, bad_ends, 2);
     test_font_set_glyphs(made, glyphs, 3);
-    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    uint8_t *bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, bytes, FONT_BUFFER);
     tb_font *font = NULL;
     TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &font, NULL), ==, TB_FONT_OK);
@@ -999,7 +1000,7 @@ TB_TEST(font_raster, a_glyph_larger_than_the_limit_is_too_large)
     const size_t remaining = tb_arena_remaining(arena);
     const tb_font_raster_options huge = {2000.0f, 0.0f, TB_FONT_RASTER_SMOOTH};
     tb_font_glyph_image image = {0};
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_font_rasterize_glyph(font, 1, &huge, arena, &image, &error), ==,
                         TB_FONT_TOO_LARGE);
     TB_TEST_EXPECT_STRING(error.reason, ==, "the glyph's bitmap is larger than the limit");

@@ -118,7 +118,7 @@ static const tb_data_member editor_fields[] = {
 
 static bool editor_field_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
-    graph_editor *const editor = object;
+    graph_editor *const editor = (graph_editor *)object;
     const graph_node *const node = graph_find(&editor->graph, editor->shown);
 
     if (node == NULL)
@@ -155,7 +155,7 @@ static bool editor_field_get(void *object, const tb_data_member *field, tb_data_
 
 static bool editor_field_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
-    graph_editor *const editor = object;
+    graph_editor *const editor = (graph_editor *)object;
     graph_node *const node = graph_find(&editor->graph, editor->shown);
 
     if (node == NULL)
@@ -233,7 +233,8 @@ static tb_vec2 editor_middle(const graph_editor *editor)
 {
     const tb_canvas_rect rect = tb_widget_rect(editor->canvas);
 
-    return editor_point(editor, (tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f});
+    return editor_point(
+        editor, TB_LITERAL(tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f});
 }
 
 uint32_t graph_editor_add(graph_editor *editor, graph_kind kind, tb_vec2 at)
@@ -319,8 +320,9 @@ void graph_editor_frame_all(graph_editor *editor)
     zoom = zoom < EDITOR_LEAST_ZOOM ? EDITOR_LEAST_ZOOM : zoom;
     editor->view.zoom = zoom;
     /* The graph's middle at the canvas's. */
-    editor->view.origin = (tb_vec2){bounds.x + bounds.width * 0.5f - rect.width * 0.5f / zoom,
-                                    bounds.y + bounds.height * 0.5f - rect.height * 0.5f / zoom};
+    editor->view.origin =
+        TB_LITERAL(tb_vec2){bounds.x + bounds.width * 0.5f - rect.width * 0.5f / zoom,
+                            bounds.y + bounds.height * 0.5f - rect.height * 0.5f / zoom};
     editor_changed(editor);
 }
 
@@ -351,13 +353,15 @@ static void editor_paint_grid(const graph_editor *editor, tb_gui_paint *paint,
     }
     for (float x = floorf(bounds.x / step) * step; x < bounds.x + bounds.width; x += step)
     {
-        tb_gui_paint_line(paint, (tb_vec2){x, bounds.y}, (tb_vec2){x, bounds.y + bounds.height},
-                          editor_hairline(editor), colors->grid);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){x, bounds.y},
+                          TB_LITERAL(tb_vec2){x, bounds.y + bounds.height}, editor_hairline(editor),
+                          colors->grid);
     }
     for (float y = floorf(bounds.y / step) * step; y < bounds.y + bounds.height; y += step)
     {
-        tb_gui_paint_line(paint, (tb_vec2){bounds.x, y}, (tb_vec2){bounds.x + bounds.width, y},
-                          editor_hairline(editor), colors->grid);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){bounds.x, y},
+                          TB_LITERAL(tb_vec2){bounds.x + bounds.width, y}, editor_hairline(editor),
+                          colors->grid);
     }
 }
 
@@ -376,12 +380,12 @@ static void editor_paint_groups(const graph_editor *editor, tb_gui_paint *paint,
         }
         tb_gui_paint_fill(paint, rect, 10.0f, colors->group);
         tb_gui_paint_outline(paint, rect, 10.0f, editor_hairline(editor), colors->border);
-        tb_gui_paint_text(
-            paint,
-            &(tb_gui_text_block){.text = tb_text_from_cstr(group->title),
-                                 .anchor = TB_GUI_ANCHOR_W},
-            (tb_canvas_rect){rect.x + 12.0f, rect.y, rect.width - 24.0f, GRAPH_GROUP_HEADING},
-            colors->faint);
+        tb_gui_paint_text(paint,
+                          TB_TEMPORARY(tb_gui_text_block, .text = tb_text_from_cstr(group->title),
+                                       .anchor = TB_GUI_ANCHOR_W),
+                          TB_LITERAL(tb_canvas_rect){rect.x + 12.0f, rect.y, rect.width - 24.0f,
+                                                     GRAPH_GROUP_HEADING},
+                          colors->faint);
     }
 }
 
@@ -393,8 +397,8 @@ static void editor_paint_link(tb_gui_paint *paint, tb_vec2 from, tb_vec2 to, flo
     const float across = fabsf(to.x - from.x) * 0.5f;
     const float pull = across > 48.0f ? across : 48.0f;
 
-    tb_gui_paint_curve(paint, from, (tb_vec2){from.x + pull, from.y}, (tb_vec2){to.x - pull, to.y},
-                       to, thickness, color);
+    tb_gui_paint_curve(paint, from, TB_LITERAL(tb_vec2){from.x + pull, from.y},
+                       TB_LITERAL(tb_vec2){to.x - pull, to.y}, to, thickness, color);
 }
 
 static size_t editor_paint_links(const graph_editor *editor, tb_gui_paint *paint,
@@ -454,11 +458,12 @@ static void editor_paint_node(const graph_editor *editor, tb_gui_paint *paint,
 
     tb_gui_paint_fill(paint, rect, 7.0f, colors->body);
     /* The heading: a band with the node's corners above and square below. */
-    tb_gui_paint_fill(paint, (tb_canvas_rect){rect.x, rect.y, rect.width, GRAPH_NODE_HEADING}, 7.0f,
-                      heading);
     tb_gui_paint_fill(paint,
-                      (tb_canvas_rect){rect.x, rect.y + GRAPH_NODE_HEADING * 0.5f, rect.width,
-                                       GRAPH_NODE_HEADING * 0.5f},
+                      TB_LITERAL(tb_canvas_rect){rect.x, rect.y, rect.width, GRAPH_NODE_HEADING},
+                      7.0f, heading);
+    tb_gui_paint_fill(paint,
+                      TB_LITERAL(tb_canvas_rect){rect.x, rect.y + GRAPH_NODE_HEADING * 0.5f,
+                                                 rect.width, GRAPH_NODE_HEADING * 0.5f},
                       0.0f, heading);
     tb_gui_paint_outline(paint, rect, 7.0f, node->selected ? 2.0f : editor_hairline(editor),
                          node->selected ? colors->accent : colors->border);
@@ -468,18 +473,20 @@ static void editor_paint_node(const graph_editor *editor, tb_gui_paint *paint,
     }
     tb_gui_paint_text(
         paint,
-        &(tb_gui_text_block){.text = tb_text_from_cstr(node->title), .anchor = TB_GUI_ANCHOR_W},
-        (tb_canvas_rect){rect.x + 10.0f, rect.y, rect.width - 20.0f, GRAPH_NODE_HEADING},
+        TB_TEMPORARY(tb_gui_text_block, .text = tb_text_from_cstr(node->title),
+                     .anchor = TB_GUI_ANCHOR_W),
+        TB_LITERAL(tb_canvas_rect){rect.x + 10.0f, rect.y, rect.width - 20.0f, GRAPH_NODE_HEADING},
         colors->text);
     if (node->valued)
     {
         (void)tb_fmt_buffer(value, sizeof(value), "%g", (double)node->value);
     }
     tb_gui_paint_text(paint,
-                      &(tb_gui_text_block){.text = tb_text_from_cstr(node->valued ? value : "?"),
-                                           .anchor = TB_GUI_ANCHOR_E},
-                      (tb_canvas_rect){rect.x + 14.0f, rect.y + GRAPH_NODE_HEADING,
-                                       rect.width - 28.0f, GRAPH_NODE_ROW},
+                      TB_TEMPORARY(tb_gui_text_block,
+                                   .text = tb_text_from_cstr(node->valued ? value : "?"),
+                                   .anchor = TB_GUI_ANCHOR_E),
+                      TB_LITERAL(tb_canvas_rect){rect.x + 14.0f, rect.y + GRAPH_NODE_HEADING,
+                                                 rect.width - 28.0f, GRAPH_NODE_ROW},
                       node->valued ? colors->text : colors->faint);
     for (size_t input = 0; input < graph_kind_inputs(node->kind); input++)
     {
@@ -494,13 +501,13 @@ static void editor_paint_node(const graph_editor *editor, tb_gui_paint *paint,
 /* The rectangle between two points, whichever way it was dragged. */
 static tb_canvas_rect editor_band(tb_vec2 from, tb_vec2 to)
 {
-    return (tb_canvas_rect){from.x < to.x ? from.x : to.x, from.y < to.y ? from.y : to.y,
-                            fabsf(to.x - from.x), fabsf(to.y - from.y)};
+    return TB_LITERAL(tb_canvas_rect){from.x < to.x ? from.x : to.x, from.y < to.y ? from.y : to.y,
+                                      fabsf(to.x - from.x), fabsf(to.y - from.y)};
 }
 
 static void editor_draw(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
     const editor_colors *const colors =
         tb_gui_appearance_of(editor->gui) == TB_GUI_APPEARANCE_DARK ? &editor_dark : &editor_light;
     const bool detailed = editor->view.zoom >= EDITOR_DETAIL_ZOOM;
@@ -616,7 +623,7 @@ static void editor_press_left(graph_editor *editor, tb_vec2 point, uint32_t modi
 
 static void editor_on_press(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
     const tb_vec2 point = editor_point(editor, event->position);
 
     (void)tb_widget_focus(editor->canvas);
@@ -640,7 +647,7 @@ static void editor_on_press(const tb_gui_event *event, void *user)
 
 static void editor_on_motion(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
     const tb_vec2 point = editor_point(editor, event->position);
 
     switch (editor->drag)
@@ -651,8 +658,8 @@ static void editor_on_motion(const tb_gui_event *event, void *user)
         editor->drag_at = event->position;
         break;
     case GRAPH_DRAG_MOVE:
-        graph_move_selected(&editor->graph,
-                            (tb_vec2){point.x - editor->drag_at.x, point.y - editor->drag_at.y});
+        graph_move_selected(&editor->graph, TB_LITERAL(tb_vec2){point.x - editor->drag_at.x,
+                                                                point.y - editor->drag_at.y});
         editor->drag_at = point;
         break;
     case GRAPH_DRAG_LINK:
@@ -694,7 +701,7 @@ static void editor_drop_link(graph_editor *editor, tb_vec2 point)
 
 static void editor_on_release(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
     const tb_vec2 point = editor_point(editor, event->position);
     const graph_drag drag = editor->drag;
 
@@ -718,7 +725,7 @@ static void editor_on_release(const tb_gui_event *event, void *user)
 /* The right button, clicked: the menu, for the node under it. */
 static void editor_on_click(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
 
     if (event->button != TB_MOUSE_BUTTON_RIGHT)
     {
@@ -737,7 +744,7 @@ static void editor_on_click(const tb_gui_event *event, void *user)
 
 static void editor_on_wheel(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
 
     tb_paint_view_zoom_about(&editor->view, tb_widget_rect(editor->canvas), event->position,
                              powf(EDITOR_ZOOM_STEP, event->wheel.y), EDITOR_LEAST_ZOOM,
@@ -747,7 +754,7 @@ static void editor_on_wheel(const tb_gui_event *event, void *user)
 
 static void editor_on_key(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
     const bool control = (event->modifiers & TB_MODIFIER_CONTROL) != 0;
     const bool shift = (event->modifiers & TB_MODIFIER_SHIFT) != 0;
 
@@ -798,7 +805,7 @@ static void editor_on_key(const tb_gui_event *event, void *user)
 
 static void editor_on_add(const tb_gui_event *event, void *user)
 {
-    const graph_adder *const adder = user;
+    const graph_adder *const adder = (const graph_adder *)user;
     tb_vec2 at = adder->at_menu ? adder->editor->menu_at : editor_middle(adder->editor);
 
     (void)event;
@@ -814,18 +821,18 @@ static void editor_on_add(const tb_gui_event *event, void *user)
 static void editor_on_delete(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)graph_editor_delete(user);
+    (void)graph_editor_delete((graph_editor *)user);
 }
 
 static void editor_on_copy(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)graph_editor_copy(user);
+    (void)graph_editor_copy((graph_editor *)user);
 }
 
 static void editor_on_paste_here(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
 
     (void)event;
     (void)graph_editor_paste(editor, &editor->menu_at);
@@ -834,24 +841,24 @@ static void editor_on_paste_here(const tb_gui_event *event, void *user)
 static void editor_on_group(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)graph_editor_group(user);
+    (void)graph_editor_group((graph_editor *)user);
 }
 
 static void editor_on_ungroup(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)graph_editor_ungroup(user);
+    (void)graph_editor_ungroup((graph_editor *)user);
 }
 
 static void editor_on_frame(const tb_gui_event *event, void *user)
 {
     (void)event;
-    graph_editor_frame_all(user);
+    graph_editor_frame_all((graph_editor *)user);
 }
 
 static void editor_on_select_all(const tb_gui_event *event, void *user)
 {
-    graph_editor *const editor = user;
+    graph_editor *const editor = (graph_editor *)user;
 
     (void)event;
     graph_select_all(&editor->graph, true);
@@ -862,7 +869,7 @@ static void editor_on_select_all(const tb_gui_event *event, void *user)
 static void editor_on_inspect(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_changed(user);
+    editor_changed((graph_editor *)user);
 }
 
 /* ---------------------------------------------------------------------------
@@ -875,11 +882,13 @@ static void editor_build_bar(graph_editor *editor, tb_widget bar)
 
     for (int32_t kind = 0; kind < GRAPH_KIND_COUNT; kind++)
     {
-        editor->adders[0][kind] = (graph_adder){.editor = editor, .kind = (graph_kind)kind};
-        (void)tb_grid(tb_button(bar, &(tb_button_desc){.text = graph_kind_name((graph_kind)kind),
-                                                       .command = editor_on_add,
-                                                       .user = &editor->adders[0][kind]}),
-                      &(tb_grid_options){.column = column, .padx = {0.0f, 6.0f}});
+        editor->adders[0][kind] =
+            TB_LITERAL(graph_adder){.editor = editor, .kind = (graph_kind)kind};
+        (void)tb_grid(
+            tb_button(bar,
+                      TB_TEMPORARY(tb_button_desc, .text = graph_kind_name((graph_kind)kind),
+                                   .command = editor_on_add, .user = &editor->adders[0][kind])),
+            TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, 6.0f}));
         column++;
     }
     static const struct
@@ -891,15 +900,16 @@ static void editor_build_bar(graph_editor *editor, tb_widget bar)
                    {"Delete", editor_on_delete},
                    {"Frame all", editor_on_frame}};
     (void)tb_grid(
-        tb_separator(bar, &(tb_separator_desc){.orient = TB_GUI_ORIENT_VERTICAL}),
-        &(tb_grid_options){.column = column, .sticky = TB_STICKY_NS, .padx = {6.0f, 12.0f}});
+        tb_separator(bar, TB_TEMPORARY(tb_separator_desc, .orient = TB_GUI_ORIENT_VERTICAL)),
+        TB_TEMPORARY(tb_grid_options, .column = column, .sticky = TB_STICKY_NS,
+                     .padx = {6.0f, 12.0f}));
     column++;
     for (size_t action = 0; action < sizeof(actions) / sizeof(actions[0]); action++)
     {
-        (void)tb_grid(tb_button(bar, &(tb_button_desc){.text = actions[action].text,
-                                                       .command = actions[action].command,
-                                                       .user = editor}),
-                      &(tb_grid_options){.column = column, .padx = {0.0f, 6.0f}});
+        (void)tb_grid(
+            tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = actions[action].text,
+                                        .command = actions[action].command, .user = editor)),
+            TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, 6.0f}));
         column++;
     }
 }
@@ -912,11 +922,11 @@ static void editor_build_menu(graph_editor *editor, tb_widget root)
         char label[48] = {0};
 
         editor->adders[1][kind] =
-            (graph_adder){.editor = editor, .kind = (graph_kind)kind, .at_menu = true};
+            TB_LITERAL(graph_adder){.editor = editor, .kind = (graph_kind)kind, .at_menu = true};
         (void)tb_fmt_buffer(label, sizeof(label), "Add %s", graph_kind_name((graph_kind)kind));
-        (void)tb_menu_add(editor->menu, &(tb_menu_item_desc){.label = label,
-                                                             .command = editor_on_add,
-                                                             .user = &editor->adders[1][kind]});
+        (void)tb_menu_add(editor->menu,
+                          TB_TEMPORARY(tb_menu_item_desc, .label = label, .command = editor_on_add,
+                                       .user = &editor->adders[1][kind]));
     }
     static const struct
     {
@@ -935,13 +945,13 @@ static void editor_build_menu(graph_editor *editor, tb_widget root)
                  {"Frame all", "F", editor_on_frame}};
     for (size_t item = 0; item < sizeof(items) / sizeof(items[0]); item++)
     {
-        (void)tb_menu_add(editor->menu, &(tb_menu_item_desc){.kind = items[item].label != NULL
-                                                                         ? TB_MENU_ITEM_COMMAND
+        (void)tb_menu_add(editor->menu,
+                          TB_TEMPORARY(tb_menu_item_desc,
+                                       .kind = items[item].label != NULL ? TB_MENU_ITEM_COMMAND
                                                                          : TB_MENU_ITEM_SEPARATOR,
-                                                             .label = items[item].label,
-                                                             .accelerator = items[item].accelerator,
-                                                             .command = items[item].command,
-                                                             .user = editor});
+                                       .label = items[item].label,
+                                       .accelerator = items[item].accelerator,
+                                       .command = items[item].command, .user = editor));
     }
 }
 
@@ -949,24 +959,28 @@ void graph_editor_open(graph_editor *editor, tb_gui *gui, size_t count)
 {
     const tb_widget root = tb_gui_root(gui);
     const tb_widget bar = tb_toolbar(root);
-    const tb_widget side = tb_frame(root, &(tb_frame_desc){.padding = 10.0f, .background = true});
+    const tb_widget side =
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 10.0f, .background = true));
     const tb_widget status = tb_statusbar(root);
 
     editor->gui = gui;
-    editor->view = (tb_paint_view){.origin = {-48.0f, -48.0f}, .zoom = 1.0f};
+    editor->view = TB_LITERAL(tb_paint_view){.origin = {-48.0f, -48.0f}, .zoom = 1.0f};
     graph_init(&editor->graph);
     graph_generate(&editor->graph, count, 20261217u);
 
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(bar, &(tb_grid_options){.row = 0, .column_span = 2, .sticky = TB_STICKY_EW});
-    (void)tb_grid(status, &(tb_grid_options){.row = 2, .column_span = 2, .sticky = TB_STICKY_EW});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(
+        bar, TB_TEMPORARY(tb_grid_options, .row = 0, .column_span = 2, .sticky = TB_STICKY_EW));
+    (void)tb_grid(
+        status, TB_TEMPORARY(tb_grid_options, .row = 2, .column_span = 2, .sticky = TB_STICKY_EW));
     editor_build_bar(editor, bar);
 
-    editor->canvas = tb_canvas_widget(
-        root, &(tb_canvas_widget_desc){
-                  .width = 640.0f, .height = 400.0f, .draw = editor_draw, .user = editor});
-    (void)tb_grid(editor->canvas, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
+    editor->canvas =
+        tb_canvas_widget(root, TB_TEMPORARY(tb_canvas_widget_desc, .width = 640.0f,
+                                            .height = 400.0f, .draw = editor_draw, .user = editor));
+    (void)tb_grid(editor->canvas,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
     (void)tb_widget_set_accessible_name(editor->canvas, "Node graph");
     (void)tb_bind(editor->canvas, TB_GUI_EVENT_PRESS, editor_on_press, editor);
     (void)tb_bind(editor->canvas, TB_GUI_EVENT_MOTION, editor_on_motion, editor);
@@ -976,22 +990,28 @@ void graph_editor_open(graph_editor *editor, tb_gui *gui, size_t count)
     (void)tb_bind(editor->canvas, TB_GUI_EVENT_KEY, editor_on_key, editor);
     editor_build_menu(editor, root);
 
-    (void)tb_grid(side, &(tb_grid_options){.row = 1, .column = 1, .sticky = TB_STICKY_NS});
-    (void)tb_grid(tb_label(side, &(tb_label_desc){.text = "Node"}),
-                  &(tb_grid_options){.row = 0, .sticky = TB_STICKY_W, .pady = {0.0f, 8.0f}});
-    editor->inspector = tb_inspector(
-        side,
-        &(tb_inspector_desc){.label_width = 70.0f, .command = editor_on_inspect, .user = editor});
-    (void)tb_grid(editor->inspector, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(side, 0, &(tb_grid_track){.minsize = 260.0f});
+    (void)tb_grid(side,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1, .sticky = TB_STICKY_NS));
+    (void)tb_grid(
+        tb_label(side, TB_TEMPORARY(tb_label_desc, .text = "Node")),
+        TB_TEMPORARY(tb_grid_options, .row = 0, .sticky = TB_STICKY_W, .pady = {0.0f, 8.0f}));
+    editor->inspector =
+        tb_inspector(side, TB_TEMPORARY(tb_inspector_desc, .label_width = 70.0f,
+                                        .command = editor_on_inspect, .user = editor));
+    (void)tb_grid(editor->inspector,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(side, 0, TB_TEMPORARY(tb_grid_track, .minsize = 260.0f));
 
-    editor->status = tb_label(status, &(tb_label_desc){.text = ""});
+    editor->status = tb_label(status, TB_TEMPORARY(tb_label_desc, .text = ""));
     editor->message = tb_label(
-        status, &(tb_label_desc){.text = "Drag from a port to join. The wheel zooms; the middle "
-                                         "button pans. A right click has more."});
-    (void)tb_grid_column_configure(status, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(editor->status, &(tb_grid_options){.column = 0, .sticky = TB_STICKY_W});
-    (void)tb_grid(editor->message, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_E});
+        status,
+        TB_TEMPORARY(tb_label_desc, .text = "Drag from a port to join. The wheel zooms; the middle "
+                                            "button pans. A right click has more."));
+    (void)tb_grid_column_configure(status, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(editor->status,
+                  TB_TEMPORARY(tb_grid_options, .column = 0, .sticky = TB_STICKY_W));
+    (void)tb_grid(editor->message,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_E));
     editor_changed(editor);
 }
 

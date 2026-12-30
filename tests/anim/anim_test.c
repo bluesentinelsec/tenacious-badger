@@ -33,7 +33,7 @@ static void expect_rotation(tb_quat actual, tb_quat expected)
 
 static tb_quat turn_about_z(float angle)
 {
-    return tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, angle);
+    return tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, angle);
 }
 
 /* An arm of two joints along +Y: a shoulder at the origin, and an elbow one
@@ -44,8 +44,8 @@ static tb_skeleton *make_arm(void)
         {.name = "shoulder", .parent = TB_SKELETON_NO_PARENT, .rest = TB_ANIM_TRANSFORM_INIT},
         {.name = "elbow", .parent = 0, .rest = TB_ANIM_TRANSFORM_INIT}};
 
-    joints[1].rest.translation = (tb_vec3){0, 1, 0};
-    return tb_skeleton_create(&(tb_skeleton_desc){joints, ARM_JOINTS, NULL});
+    joints[1].rest.translation = TB_LITERAL(tb_vec3){0, 1, 0};
+    return tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, ARM_JOINTS, NULL));
 }
 
 /* The elbow bends a quarter turn about Z over a second, its shoulder rises
@@ -78,7 +78,7 @@ static tb_anim_clip *make_bend(tb_anim_interpolation rise)
                                           .key_count = 2}};
 
     return tb_anim_clip_create(
-        &(tb_anim_clip_desc){.channels = channels, .channel_count = 3, .name = "bend"});
+        TB_TEMPORARY(tb_anim_clip_desc, .channels = channels, .channel_count = 3, .name = "bend"));
 }
 
 /* Halfway between keys, a translation is halfway, a rotation has turned
@@ -87,22 +87,22 @@ TB_TEST(anim_clip, sampling_between_keys_blends_linearly_and_steps)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_clip *const bend = make_bend(TB_ANIM_LINEAR);
-    tb_anim_transform pose[ARM_JOINTS] = {0};
+    tb_anim_transform pose[ARM_JOINTS] = TB_ZERO;
 
     TB_TEST_REQUIRE(arm != NULL && bend != NULL);
     TB_TEST_EXPECT_STRING(tb_anim_clip_name(bend), ==, "bend");
     TB_TEST_EXPECT_FLOAT(tb_anim_clip_duration(bend), ==, 2.0f);
     tb_anim_clip_sample(bend, arm, 0.5f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 0.5f, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 0.5f, 0});
     expect_rotation(pose[1].rotation, turn_about_z(TB_PI * 0.25f));
-    expect_vec3(pose[1].scale, (tb_vec3){1, 1, 1});
+    expect_vec3(pose[1].scale, TB_LITERAL(tb_vec3){1, 1, 1});
     /* The elbow's rest translation stays: no channel moves it. */
-    expect_vec3(pose[1].translation, (tb_vec3){0, 1, 0});
+    expect_vec3(pose[1].translation, TB_LITERAL(tb_vec3){0, 1, 0});
     tb_anim_clip_sample(bend, arm, 1.5f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 1.5f, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 1.5f, 0});
     /* Past its last key, a channel holds it. */
     expect_rotation(pose[1].rotation, turn_about_z(TB_PI * 0.5f));
-    expect_vec3(pose[1].scale, (tb_vec3){2, 2, 2});
+    expect_vec3(pose[1].scale, TB_LITERAL(tb_vec3){2, 2, 2});
     tb_anim_clip_destroy(bend);
     tb_skeleton_destroy(arm);
 }
@@ -112,13 +112,13 @@ TB_TEST(anim_clip, a_step_channel_holds_each_key)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_clip *const bend = make_bend(TB_ANIM_STEP);
-    tb_anim_transform pose[ARM_JOINTS] = {0};
+    tb_anim_transform pose[ARM_JOINTS] = TB_ZERO;
 
     TB_TEST_REQUIRE(arm != NULL && bend != NULL);
     tb_anim_clip_sample(bend, arm, 1.9f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 0, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 0, 0});
     tb_anim_clip_sample(bend, arm, 2.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 2, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 2, 0});
     tb_anim_clip_destroy(bend);
     tb_skeleton_destroy(arm);
 }
@@ -145,20 +145,20 @@ TB_TEST(anim_clip, a_cubic_channel_follows_its_tangents)
                                           .values = turns[0],
                                           .key_count = 2}};
     tb_skeleton *const arm = make_arm();
-    tb_anim_clip *const clip =
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = channels, .channel_count = 2});
-    tb_anim_transform pose[ARM_JOINTS] = {0};
+    tb_anim_clip *const clip = tb_anim_clip_create(
+        TB_TEMPORARY(tb_anim_clip_desc, .channels = channels, .channel_count = 2));
+    tb_anim_transform pose[ARM_JOINTS] = TB_ZERO;
 
     TB_TEST_REQUIRE(arm != NULL && clip != NULL);
     tb_anim_clip_sample(clip, arm, 0.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 0, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 0, 0});
     /* Halfway: half the values, and an eighth of 2 s of the tangents' difference. */
     tb_anim_clip_sample(clip, arm, 1.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 2.0f + (1.0f - 3.0f) * 2.0f / 8.0f, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 2.0f + (1.0f - 3.0f) * 2.0f / 8.0f, 0});
     /* Values are brought to length 1, so the halves weigh alike. */
     expect_rotation(pose[1].rotation, turn_about_z(TB_PI * 0.5f));
     tb_anim_clip_sample(clip, arm, 2.0f, TB_ANIM_CLAMP, pose, ARM_JOINTS);
-    expect_vec3(pose[0].translation, (tb_vec3){0, 4, 0});
+    expect_vec3(pose[0].translation, TB_LITERAL(tb_vec3){0, 4, 0});
     expect_rotation(pose[1].rotation, turn_about_z(TB_PI));
     tb_anim_clip_destroy(clip);
     tb_skeleton_destroy(arm);
@@ -173,10 +173,10 @@ TB_TEST(anim_clip, time_loops_and_clamps)
     const tb_anim_channel still = {
         .path = TB_ANIM_TRANSLATION, .times = times, .values = values, .key_count = 1};
     tb_anim_clip *const bend = make_bend(TB_ANIM_LINEAR);
-    tb_anim_clip *const held =
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = &still, .channel_count = 1});
+    tb_anim_clip *const held = tb_anim_clip_create(
+        TB_TEMPORARY(tb_anim_clip_desc, .channels = &still, .channel_count = 1));
     tb_anim_clip *const longer = tb_anim_clip_create(
-        &(tb_anim_clip_desc){.channels = &still, .channel_count = 1, .duration = 3.0f});
+        TB_TEMPORARY(tb_anim_clip_desc, .channels = &still, .channel_count = 1, .duration = 3.0f));
 
     TB_TEST_REQUIRE(bend != NULL && held != NULL && longer != NULL);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_anim_clip_time(bend, 2.5f, TB_ANIM_LOOP), 0.5f, TOLERANCE);
@@ -208,34 +208,35 @@ TB_TEST(anim_clip, a_description_that_breaks_a_rule_makes_nothing)
         .path = TB_ANIM_ROTATION, .times = increasing, .values = values, .key_count = 2};
     tb_anim_channel channels[2] = {good, good};
 
-    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(&(tb_anim_clip_desc){.channel_count = 1}), ==, NULL);
-    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(&(tb_anim_clip_desc){
-                               .channels = &good, .channel_count = 1, .duration = -1.0f}),
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(tb_anim_clip_desc, .channel_count = 1)),
+                           ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(tb_anim_clip_desc, .channels = &good,
+                                                            .channel_count = 1, .duration = -1.0f)),
                            ==, NULL);
     /* Two rotations of one joint. */
-    TB_TEST_EXPECT_POINTER(
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = channels, .channel_count = 2}), ==,
-        NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(tb_anim_clip_desc, .channels = channels,
+                                                            .channel_count = 2)),
+                           ==, NULL);
     channels[1].times = repeated;
-    TB_TEST_EXPECT_POINTER(
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = &channels[1], .channel_count = 1}), ==,
-        NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(
+                               tb_anim_clip_desc, .channels = &channels[1], .channel_count = 1)),
+                           ==, NULL);
     channels[1].times = not_finite;
-    TB_TEST_EXPECT_POINTER(
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = &channels[1], .channel_count = 1}), ==,
-        NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(
+                               tb_anim_clip_desc, .channels = &channels[1], .channel_count = 1)),
+                           ==, NULL);
     channels[1] = good;
     channels[1].key_count = 0;
-    TB_TEST_EXPECT_POINTER(
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = &channels[1], .channel_count = 1}), ==,
-        NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(
+                               tb_anim_clip_desc, .channels = &channels[1], .channel_count = 1)),
+                           ==, NULL);
     channels[1] = good;
     channels[1].joint = TB_SKELETON_MAX_JOINTS;
-    TB_TEST_EXPECT_POINTER(
-        tb_anim_clip_create(&(tb_anim_clip_desc){.channels = channels, .channel_count = 2}), ==,
-        NULL);
+    TB_TEST_EXPECT_POINTER(tb_anim_clip_create(TB_TEMPORARY(tb_anim_clip_desc, .channels = channels,
+                                                            .channel_count = 2)),
+                           ==, NULL);
     /* A clip of no channels is a clip that moves nothing. */
-    tb_anim_clip_destroy(tb_anim_clip_create(&(tb_anim_clip_desc){0}));
+    tb_anim_clip_destroy(tb_anim_clip_create(TB_TEMPORARY_ZERO(tb_anim_clip_desc)));
     tb_anim_clip_destroy(NULL);
 }
 
@@ -246,23 +247,23 @@ TB_TEST(anim_blend, weights_are_normalized)
     tb_anim_transform a[1] = {TB_ANIM_TRANSFORM_INIT};
     tb_anim_transform b[1] = {TB_ANIM_TRANSFORM_INIT};
     const tb_anim_transform *const poses[2] = {a, b};
-    tb_anim_transform result[1] = {0};
+    tb_anim_transform result[1] = TB_ZERO;
 
-    b[0].translation = (tb_vec3){4, 0, 0};
-    b[0].scale = (tb_vec3){3, 3, 3};
+    b[0].translation = TB_LITERAL(tb_vec3){4, 0, 0};
+    b[0].scale = TB_LITERAL(tb_vec3){3, 3, 3};
     b[0].rotation = turn_about_z(TB_PI * 0.5f);
-    tb_anim_blend(poses, (const float[2]){1.0f, 3.0f}, 2, result, 1);
-    expect_vec3(result[0].translation, (tb_vec3){3, 0, 0});
-    expect_vec3(result[0].scale, (tb_vec3){2.5f, 2.5f, 2.5f});
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 1.0f, 3.0f), 2, result, 1);
+    expect_vec3(result[0].translation, TB_LITERAL(tb_vec3){3, 0, 0});
+    expect_vec3(result[0].scale, TB_LITERAL(tb_vec3){2.5f, 2.5f, 2.5f});
     /* The normalized blend of rotations lies between them. */
     TB_TEST_EXPECT_FLOAT_NEAR(tb_quat_dot(result[0].rotation, result[0].rotation), 1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT(tb_quat_dot(result[0].rotation, b[0].rotation), >,
                          tb_quat_dot(result[0].rotation, a[0].rotation));
-    tb_anim_blend(poses, (const float[2]){0.0f, 0.0f}, 2, result, 1);
-    expect_vec3(result[0].translation, (tb_vec3){0, 0, 0});
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 0.0f, 0.0f), 2, result, 1);
+    expect_vec3(result[0].translation, TB_LITERAL(tb_vec3){0, 0, 0});
     /* Equal weights of the same pose are that pose. */
-    tb_anim_blend(poses, (const float[2]){0.0f, 2.0f}, 2, result, 1);
-    expect_vec3(result[0].translation, (tb_vec3){4, 0, 0});
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 0.0f, 2.0f), 2, result, 1);
+    expect_vec3(result[0].translation, TB_LITERAL(tb_vec3){4, 0, 0});
     expect_rotation(result[0].rotation, b[0].rotation);
 }
 
@@ -274,14 +275,14 @@ TB_TEST(anim_blend, opposite_signs_of_one_rotation_blend_to_it)
     tb_anim_transform a[1] = {TB_ANIM_TRANSFORM_INIT};
     tb_anim_transform b[1] = {TB_ANIM_TRANSFORM_INIT};
     const tb_anim_transform *const poses[2] = {a, b};
-    tb_anim_transform result[1] = {0};
+    tb_anim_transform result[1] = TB_ZERO;
 
     a[0].rotation = turned;
-    b[0].rotation = (tb_quat){-turned.x, -turned.y, -turned.z, -turned.w};
-    tb_anim_blend(poses, (const float[2]){0.5f, 0.5f}, 2, result, 1);
+    b[0].rotation = TB_LITERAL(tb_quat){-turned.x, -turned.y, -turned.z, -turned.w};
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 0.5f, 0.5f), 2, result, 1);
     expect_rotation(result[0].rotation, turned);
     /* The result may be the first pose itself. */
-    tb_anim_blend(poses, (const float[2]){0.5f, 0.5f}, 2, a, 1);
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 0.5f, 0.5f), 2, a, 1);
     expect_rotation(a[0].rotation, turned);
 }
 
@@ -294,11 +295,11 @@ TB_TEST(anim_blend, rotations_join_the_sum_so_far)
     tb_anim_transform half[1] = {TB_ANIM_TRANSFORM_INIT};
     tb_anim_transform opposite[1] = {TB_ANIM_TRANSFORM_INIT};
     const tb_anim_transform *const poses[3] = {faint, half, opposite};
-    tb_anim_transform result[1] = {0};
+    tb_anim_transform result[1] = TB_ZERO;
 
-    half[0].rotation = (tb_quat){1, 0, 0, 0};
-    opposite[0].rotation = (tb_quat){-1, 0, 0, 0};
-    tb_anim_blend(poses, (const float[3]){1e-7f, 0.5f, 0.5f}, 3, result, 1);
+    half[0].rotation = TB_LITERAL(tb_quat){1, 0, 0, 0};
+    opposite[0].rotation = TB_LITERAL(tb_quat){-1, 0, 0, 0};
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 1e-7f, 0.5f, 0.5f), 3, result, 1);
     expect_rotation(result[0].rotation, half[0].rotation);
 }
 
@@ -309,24 +310,24 @@ TB_TEST(anim_blend, an_additive_pose_adds_its_difference)
     tb_anim_transform base[1] = {TB_ANIM_TRANSFORM_INIT};
     tb_anim_transform reference[1] = {TB_ANIM_TRANSFORM_INIT};
     tb_anim_transform additive[1] = {TB_ANIM_TRANSFORM_INIT};
-    tb_anim_transform result[1] = {0};
+    tb_anim_transform result[1] = TB_ZERO;
 
-    base[0].translation = (tb_vec3){1, 0, 0};
+    base[0].translation = TB_LITERAL(tb_vec3){1, 0, 0};
     base[0].rotation = turn_about_z(0.5f);
-    base[0].scale = (tb_vec3){2, 2, 2};
-    reference[0].translation = (tb_vec3){0, 1, 0};
-    reference[0].scale = (tb_vec3){2, 2, 2};
-    additive[0].translation = (tb_vec3){0, 3, 0};
+    base[0].scale = TB_LITERAL(tb_vec3){2, 2, 2};
+    reference[0].translation = TB_LITERAL(tb_vec3){0, 1, 0};
+    reference[0].scale = TB_LITERAL(tb_vec3){2, 2, 2};
+    additive[0].translation = TB_LITERAL(tb_vec3){0, 3, 0};
     additive[0].rotation = turn_about_z(1.0f);
-    additive[0].scale = (tb_vec3){4, 4, 4};
+    additive[0].scale = TB_LITERAL(tb_vec3){4, 4, 4};
     tb_anim_add(base, additive, reference, 0.0f, result, 1);
     expect_vec3(result[0].translation, base[0].translation);
     expect_rotation(result[0].rotation, base[0].rotation);
     expect_vec3(result[0].scale, base[0].scale);
     tb_anim_add(base, additive, reference, 1.0f, result, 1);
-    expect_vec3(result[0].translation, (tb_vec3){1, 2, 0});
+    expect_vec3(result[0].translation, TB_LITERAL(tb_vec3){1, 2, 0});
     expect_rotation(result[0].rotation, turn_about_z(1.5f));
-    expect_vec3(result[0].scale, (tb_vec3){4, 4, 4});
+    expect_vec3(result[0].scale, TB_LITERAL(tb_vec3){4, 4, 4});
     tb_anim_add(base, additive, reference, 0.5f, base, 1);
     expect_rotation(base[0].rotation, turn_about_z(1.0f));
 }
@@ -338,22 +339,25 @@ TB_TEST(anim_hierarchy, model_matrices_accumulate_down_the_hierarchy)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_transform pose[ARM_JOINTS] = {TB_ANIM_TRANSFORM_INIT, TB_ANIM_TRANSFORM_INIT};
-    tb_mat4 model[ARM_JOINTS] = {0};
-    tb_mat4 skinning[ARM_JOINTS] = {0};
+    tb_mat4 model[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 skinning[ARM_JOINTS] = TB_ZERO;
 
     TB_TEST_REQUIRE(arm != NULL);
     tb_anim_model_pose(arm, tb_skeleton_rest_pose(arm), model, ARM_JOINTS);
     tb_anim_skinning_matrices(arm, model, skinning, ARM_JOINTS);
     for (size_t joint = 0; joint < ARM_JOINTS; joint++)
     {
-        expect_vec3(tb_mat4_transform_point(skinning[joint], (tb_vec3){0.3f, 0.7f, -0.2f}),
-                    (tb_vec3){0.3f, 0.7f, -0.2f});
+        expect_vec3(
+            tb_mat4_transform_point(skinning[joint], TB_LITERAL(tb_vec3){0.3f, 0.7f, -0.2f}),
+            TB_LITERAL(tb_vec3){0.3f, 0.7f, -0.2f});
     }
     pose[0].rotation = turn_about_z(TB_PI * 0.5f);
-    pose[1].translation = (tb_vec3){0, 1, 0};
+    pose[1].translation = TB_LITERAL(tb_vec3){0, 1, 0};
     tb_anim_model_pose(arm, pose, model, ARM_JOINTS);
-    expect_vec3(tb_mat4_transform_point(model[1], (tb_vec3){0, 0, 0}), (tb_vec3){-1, 0, 0});
-    expect_vec3(tb_mat4_transform_point(model[1], (tb_vec3){0, 1, 0}), (tb_vec3){-2, 0, 0});
+    expect_vec3(tb_mat4_transform_point(model[1], TB_LITERAL(tb_vec3){0, 0, 0}),
+                TB_LITERAL(tb_vec3){-1, 0, 0});
+    expect_vec3(tb_mat4_transform_point(model[1], TB_LITERAL(tb_vec3){0, 1, 0}),
+                TB_LITERAL(tb_vec3){-2, 0, 0});
     tb_skeleton_destroy(arm);
 }
 
@@ -365,30 +369,33 @@ TB_TEST(anim_skinning, a_vertex_lands_where_its_joints_take_it)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_transform pose[ARM_JOINTS] = {TB_ANIM_TRANSFORM_INIT, TB_ANIM_TRANSFORM_INIT};
-    tb_mat4 model[ARM_JOINTS] = {0};
-    tb_mat4 skinning[ARM_JOINTS] = {0};
+    tb_mat4 model[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 skinning[ARM_JOINTS] = TB_ZERO;
     const tb_vec3 tip = {0, 2, 0};
 
     TB_TEST_REQUIRE(arm != NULL);
-    pose[1].translation = (tb_vec3){0, 1, 0};
+    pose[1].translation = TB_LITERAL(tb_vec3){0, 1, 0};
     pose[1].rotation = turn_about_z(-TB_PI * 0.5f);
     tb_anim_model_pose(arm, pose, model, ARM_JOINTS);
     tb_anim_skinning_matrices(arm, model, skinning, ARM_JOINTS);
-    expect_vec3(tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
-                                                            (const uint16_t[4]){1, 0, 0, 0},
-                                                            (const float[4]){1, 0, 0, 0}),
-                                        tip),
-                (tb_vec3){1, 1, 0});
-    expect_vec3(tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
-                                                            (const uint16_t[4]){0, 1, 0, 0},
-                                                            (const float[4]){0.5f, 0.5f, 0, 0}),
-                                        tip),
-                (tb_vec3){0.5f, 1.5f, 0});
-    expect_vec3(tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
-                                                            (const uint16_t[4]){9, 0, 0, 0},
-                                                            (const float[4]){1, 0, 0, 0}),
-                                        tip),
-                (tb_vec3){1, 1, 0});
+    expect_vec3(
+        tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
+                                                    TB_TEMPORARY_ARRAY(uint16_t, 1, 0, 0, 0),
+                                                    TB_TEMPORARY_ARRAY(float, 1, 0, 0, 0)),
+                                tip),
+        TB_LITERAL(tb_vec3){1, 1, 0});
+    expect_vec3(
+        tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
+                                                    TB_TEMPORARY_ARRAY(uint16_t, 0, 1, 0, 0),
+                                                    TB_TEMPORARY_ARRAY(float, 0.5f, 0.5f, 0, 0)),
+                                tip),
+        TB_LITERAL(tb_vec3){0.5f, 1.5f, 0});
+    expect_vec3(
+        tb_mat4_transform_point(tb_anim_skin_matrix(skinning, ARM_JOINTS,
+                                                    TB_TEMPORARY_ARRAY(uint16_t, 9, 0, 0, 0),
+                                                    TB_TEMPORARY_ARRAY(float, 1, 0, 0, 0)),
+                                tip),
+        TB_LITERAL(tb_vec3){1, 1, 0});
     tb_skeleton_destroy(arm);
 }
 
@@ -398,13 +405,13 @@ TB_TEST(anim_instance, evaluating_blends_layers_and_skins)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_clip *const bend = make_bend(TB_ANIM_LINEAR);
-    tb_anim_transform first[ARM_JOINTS] = {0};
-    tb_anim_transform second[ARM_JOINTS] = {0};
-    tb_anim_transform expected[ARM_JOINTS] = {0};
+    tb_anim_transform first[ARM_JOINTS] = TB_ZERO;
+    tb_anim_transform second[ARM_JOINTS] = TB_ZERO;
+    tb_anim_transform expected[ARM_JOINTS] = TB_ZERO;
     const tb_anim_transform *const poses[2] = {first, second};
-    tb_anim_transform local[ARM_JOINTS] = {0};
-    tb_mat4 model[ARM_JOINTS] = {0};
-    tb_mat4 skinning[ARM_JOINTS] = {0};
+    tb_anim_transform local[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 model[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 skinning[ARM_JOINTS] = TB_ZERO;
     const tb_anim_layer layers[3] = {{bend, 0.25f, TB_ANIM_LOOP, 1.0f},
                                      {bend, 1.0f, TB_ANIM_LOOP, 2.0f},
                                      {bend, 1.5f, TB_ANIM_LOOP, 0.0f}};
@@ -413,7 +420,7 @@ TB_TEST(anim_instance, evaluating_blends_layers_and_skins)
     TB_TEST_REQUIRE(arm != NULL && bend != NULL);
     tb_anim_clip_sample(bend, arm, 0.25f, TB_ANIM_LOOP, first, ARM_JOINTS);
     tb_anim_clip_sample(bend, arm, 1.0f, TB_ANIM_LOOP, second, ARM_JOINTS);
-    tb_anim_blend(poses, (const float[2]){1.0f, 2.0f}, 2, expected, ARM_JOINTS);
+    tb_anim_blend(poses, TB_TEMPORARY_ARRAY(float, 1.0f, 2.0f), 2, expected, ARM_JOINTS);
     tb_anim_evaluate(&instance);
     for (size_t joint = 0; joint < ARM_JOINTS; joint++)
     {
@@ -421,13 +428,13 @@ TB_TEST(anim_instance, evaluating_blends_layers_and_skins)
         expect_rotation(local[joint].rotation, expected[joint].rotation);
         expect_vec3(local[joint].scale, expected[joint].scale);
     }
-    expect_vec3(tb_mat4_transform_point(skinning[1], (tb_vec3){0, 1, 0}),
-                tb_mat4_transform_point(model[1], (tb_vec3){0, 0, 0}));
+    expect_vec3(tb_mat4_transform_point(skinning[1], TB_LITERAL(tb_vec3){0, 1, 0}),
+                tb_mat4_transform_point(model[1], TB_LITERAL(tb_vec3){0, 0, 0}));
     /* No layers, or no weight, is the rest pose. */
     instance.layer_count = 0;
     instance.skinning = NULL;
     tb_anim_evaluate(&instance);
-    expect_vec3(local[1].translation, (tb_vec3){0, 1, 0});
+    expect_vec3(local[1].translation, TB_LITERAL(tb_vec3){0, 1, 0});
     instance.layers = &layers[2];
     instance.layer_count = 1;
     tb_anim_evaluate(&instance);
@@ -444,27 +451,28 @@ TB_TEST(anim_instance, many_instances_on_the_job_system_match_one_at_a_time)
 {
     tb_skeleton *const arm = make_arm();
     tb_anim_clip *const bend = make_bend(TB_ANIM_LINEAR);
-    tb_jobs *const jobs = tb_jobs_create(&(tb_jobs_options){.worker_count = 3});
-    tb_anim_layer *const layers = tb_calloc(CROWD, sizeof(*layers));
-    tb_anim_instance *const instances = tb_calloc(CROWD, sizeof(*instances));
-    tb_anim_transform *const local = tb_calloc(CROWD * ARM_JOINTS, sizeof(*local));
-    tb_mat4 *const model = tb_calloc(CROWD * ARM_JOINTS, sizeof(*model));
-    tb_mat4 *const skinning = tb_calloc(CROWD * ARM_JOINTS, sizeof(*skinning));
-    tb_anim_transform alone_local[ARM_JOINTS] = {0};
-    tb_mat4 alone_model[ARM_JOINTS] = {0};
-    tb_mat4 alone_skinning[ARM_JOINTS] = {0};
+    tb_jobs *const jobs = tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 3));
+    tb_anim_layer *const layers = (tb_anim_layer *)tb_calloc(CROWD, sizeof(*layers));
+    tb_anim_instance *const instances = (tb_anim_instance *)tb_calloc(CROWD, sizeof(*instances));
+    tb_anim_transform *const local =
+        (tb_anim_transform *)tb_calloc(CROWD * ARM_JOINTS, sizeof(*local));
+    tb_mat4 *const model = (tb_mat4 *)tb_calloc(CROWD * ARM_JOINTS, sizeof(*model));
+    tb_mat4 *const skinning = (tb_mat4 *)tb_calloc(CROWD * ARM_JOINTS, sizeof(*skinning));
+    tb_anim_transform alone_local[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 alone_model[ARM_JOINTS] = TB_ZERO;
+    tb_mat4 alone_skinning[ARM_JOINTS] = TB_ZERO;
     size_t different = 0;
 
     TB_TEST_REQUIRE(arm != NULL && bend != NULL);
     for (size_t index = 0; index < CROWD; index++)
     {
-        layers[index] = (tb_anim_layer){bend, (float)index * 0.1f, TB_ANIM_LOOP, 1.0f};
-        instances[index] = (tb_anim_instance){arm,
-                                              &layers[index],
-                                              1,
-                                              &local[index * ARM_JOINTS],
-                                              &model[index * ARM_JOINTS],
-                                              &skinning[index * ARM_JOINTS]};
+        layers[index] = TB_LITERAL(tb_anim_layer){bend, (float)index * 0.1f, TB_ANIM_LOOP, 1.0f};
+        instances[index] = TB_LITERAL(tb_anim_instance){arm,
+                                                        &layers[index],
+                                                        1,
+                                                        &local[index * ARM_JOINTS],
+                                                        &model[index * ARM_JOINTS],
+                                                        &skinning[index * ARM_JOINTS]};
     }
     tb_anim_evaluate_many(jobs, instances, CROWD);
     for (size_t index = 0; index < CROWD; index++)
@@ -498,14 +506,14 @@ TB_TEST(anim_skeleton, a_skeleton_keeps_its_joints)
         {.name = "root", .parent = TB_SKELETON_NO_PARENT, .rest = TB_ANIM_TRANSFORM_INIT},
         {.parent = 0, .rest = TB_ANIM_TRANSFORM_INIT},
         {.name = "tip", .parent = 1, .rest = TB_ANIM_TRANSFORM_INIT}};
-    tb_mat4 inverse_bind[3] = {0};
+    tb_mat4 inverse_bind[3] = TB_ZERO;
     tb_skeleton *skeleton = NULL;
 
     for (size_t joint = 0; joint < 3; joint++)
     {
-        inverse_bind[joint] = tb_mat4_translation((tb_vec3){0, -(float)joint, 0});
+        inverse_bind[joint] = tb_mat4_translation(TB_LITERAL(tb_vec3){0, -(float)joint, 0});
     }
-    skeleton = tb_skeleton_create(&(tb_skeleton_desc){joints, 3, inverse_bind});
+    skeleton = tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, 3, inverse_bind));
     TB_TEST_REQUIRE(skeleton != NULL);
     TB_TEST_EXPECT_UINT(tb_skeleton_joint_count(skeleton), ==, 3);
     TB_TEST_EXPECT_UINT(tb_skeleton_parent(skeleton, 0), ==, TB_SKELETON_NO_PARENT);
@@ -527,11 +535,15 @@ TB_TEST(anim_skeleton, a_description_that_breaks_a_rule_makes_nothing)
         {.parent = 1, .rest = TB_ANIM_TRANSFORM_INIT},
         {.parent = TB_SKELETON_NO_PARENT, .rest = TB_ANIM_TRANSFORM_INIT}};
 
-    TB_TEST_EXPECT_POINTER(tb_skeleton_create(&(tb_skeleton_desc){joints, 0, NULL}), ==, NULL);
-    TB_TEST_EXPECT_POINTER(tb_skeleton_create(&(tb_skeleton_desc){NULL, 2, NULL}), ==, NULL);
-    TB_TEST_EXPECT_POINTER(tb_skeleton_create(&(tb_skeleton_desc){joints, 2, NULL}), ==, NULL);
+    TB_TEST_EXPECT_POINTER(tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, 0, NULL)), ==,
+                           NULL);
+    TB_TEST_EXPECT_POINTER(tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, NULL, 2, NULL)), ==,
+                           NULL);
+    TB_TEST_EXPECT_POINTER(tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, 2, NULL)), ==,
+                           NULL);
     joints[0].parent = TB_SKELETON_NO_PARENT;
     joints[1].parent = 0;
-    joints[1].rest.scale = (tb_vec3){0, 1, 1};
-    TB_TEST_EXPECT_POINTER(tb_skeleton_create(&(tb_skeleton_desc){joints, 2, NULL}), ==, NULL);
+    joints[1].rest.scale = TB_LITERAL(tb_vec3){0, 1, 1};
+    TB_TEST_EXPECT_POINTER(tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, 2, NULL)), ==,
+                           NULL);
 }

@@ -9,6 +9,7 @@
 #include "badger/platform.h"
 #include "badger/window.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <stdint.h>
@@ -134,19 +135,19 @@ static void send_event(const fixture *made, id receiver, const char *selector, i
 
 static fixture open_window(void)
 {
-    fixture made = {0};
-    tb_window_native native = {0};
-    tb_window_state state = {0};
+    fixture made = TB_ZERO;
+    tb_window_native native = TB_ZERO;
+    tb_window_state state = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
 
     if (tb_window_system_open(NULL, &made.system, &error) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(made.system,
-                                          &(tb_window_options){.width = 320, .height = 180},
-                                          &made.window, &error),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(made.system, TB_TEMPORARY(tb_window_options, .width = 320, .height = 180),
+                         &made.window, &error),
+        ==, TB_WINDOW_OK);
     load_runtime(&made.objc);
     tb_window_native_of(made.window, &native);
     made.handle = native.window;
@@ -204,7 +205,7 @@ static id from_graphics(const fixture *made, void *event)
  * methods queue events as they are called. */
 static bool received(fixture *made, tb_window_event_type type, tb_window_event *kept)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     bool found = false;
 
     while (tb_window_system_poll(made->system, &event))
@@ -257,7 +258,7 @@ TB_TEST(platform_cocoa_window, an_image_is_the_contents_of_the_view)
 TB_TEST(platform_cocoa_window, mouse_buttons_are_events_with_a_position)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     void *fourth = NULL;
 
     send_event(&made, made.view,
@@ -275,7 +276,7 @@ TB_TEST(platform_cocoa_window, mouse_buttons_are_events_with_a_position)
     TB_TEST_REQUIRE(received(&made, TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN, &event));
     TB_TEST_EXPECT_UINT(event.button, ==, TB_MOUSE_BUTTON_RIGHT);
     TB_TEST_EXPECT_UINT(event.modifiers, ==, TB_MODIFIER_ALT);
-    fourth = made.objc.event_create_mouse(NULL, CG_OTHER_MOUSE_DOWN, (point){0.0, 0.0},
+    fourth = made.objc.event_create_mouse(NULL, CG_OTHER_MOUSE_DOWN, TB_LITERAL(point){0.0, 0.0},
                                           CG_BUTTON_FOURTH);
     send_event(&made, made.view, "otherMouseDown:", from_graphics(&made, fourth));
     TB_TEST_REQUIRE(received(&made, TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN, &event));
@@ -293,7 +294,7 @@ TB_TEST(platform_cocoa_window, mouse_buttons_are_events_with_a_position)
 TB_TEST(platform_cocoa_window, the_mouse_moves_enters_and_leaves)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     send_event(&made, made.view, "mouseEntered:", crossing_event(&made, MOUSE_ENTERED, 5.0, 6.0));
     TB_TEST_REQUIRE(received(&made, TB_WINDOW_EVENT_MOUSE_ENTERED, &event));
@@ -316,7 +317,7 @@ TB_TEST(platform_cocoa_window, the_mouse_moves_enters_and_leaves)
 TB_TEST(platform_cocoa_window, the_wheel_turns_in_notches)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     void *lines = made.objc.event_create_scroll(NULL, CG_SCROLL_LINE, 2, 3, -2);
     void *pixels = made.objc.event_create_scroll(NULL, CG_SCROLL_PIXEL, 1, 40);
 
@@ -337,7 +338,7 @@ TB_TEST(platform_cocoa_window, the_wheel_turns_in_notches)
 TB_TEST(platform_cocoa_window, inserted_text_is_text)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     const range nowhere = {NOT_FOUND, 0};
     const id composed = ((id (*)(id, sel, const char *))made.objc.send)(
         made.objc.get_class("NSString"), made.objc.register_name("stringWithUTF8String:"),
@@ -352,7 +353,7 @@ TB_TEST(platform_cocoa_window, inserted_text_is_text)
 
     ((void (*)(id, sel, id, range, range))made.objc.send)(
         made.view, made.objc.register_name("setMarkedText:selectedRange:replacementRange:"), accent,
-        (range){1, 0}, nowhere);
+        TB_LITERAL(range){1, 0}, nowhere);
     TB_TEST_EXPECT(
         ((bool (*)(id, sel))made.objc.send)(made.view, made.objc.register_name("hasMarkedText")));
     ((void (*)(id, sel))made.objc.send)(made.view, made.objc.register_name("unmarkText"));
@@ -383,10 +384,10 @@ TB_TEST(platform_cocoa_window, inserted_text_is_text)
             made.view, made.objc.register_name("attributedSubstringForProposedRange:actualRange:"),
             nowhere, &actual),
         ==, NULL);
-    TB_TEST_EXPECT_UINT(
-        ((unsigned long (*)(id, sel, point))made.objc.send)(
-            made.view, made.objc.register_name("characterIndexForPoint:"), (point){0.0, 0.0}),
-        ==, 0);
+    TB_TEST_EXPECT_UINT(((unsigned long (*)(id, sel, point))made.objc.send)(
+                            made.view, made.objc.register_name("characterIndexForPoint:"),
+                            TB_LITERAL(point){0.0, 0.0}),
+                        ==, 0);
     ((void (*)(id, sel, sel))made.objc.send)(made.view,
                                              made.objc.register_name("doCommandBySelector:"),
                                              made.objc.register_name("moveLeft:"));
@@ -413,8 +414,9 @@ TB_TEST(platform_cocoa_window, inserted_text_is_text)
 TB_TEST(platform_cocoa_window, relative_mouse_mode_reports_deltas)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
-    void *moved = made.objc.event_create_mouse(NULL, CG_MOUSE_MOVED, (point){0.0, 0.0}, 0);
+    tb_window_event event = TB_ZERO;
+    void *moved =
+        made.objc.event_create_mouse(NULL, CG_MOUSE_MOVED, TB_LITERAL(point){0.0, 0.0}, 0);
     const id delegate = send(&made, made.handle, "delegate");
 
     made.objc.event_set_integer(moved, CG_DELTA_X, 6);
@@ -447,14 +449,15 @@ TB_TEST(platform_cocoa_window, the_cursor_takes_each_shape)
 
 static void count_refresh(void *context)
 {
-    size_t *const refreshes = context;
+    size_t *const refreshes = (size_t *)context;
     (*refreshes)++;
 }
 
 static void set_content_size(const fixture *made, double width, double height)
 {
-    ((void (*)(id, sel, extent))made->objc.send)(
-        made->handle, made->objc.register_name("setContentSize:"), (extent){width, height});
+    ((void (*)(id, sel, extent))made->objc.send)(made->handle,
+                                                 made->objc.register_name("setContentSize:"),
+                                                 TB_LITERAL(extent){width, height});
 }
 
 /* Run the current run loop in AppKit's tracking mode, as it runs while the

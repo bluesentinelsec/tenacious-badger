@@ -49,7 +49,7 @@ typedef struct textured_scene
 /* Fill the texture through a staging buffer, once, before any frame uses it. */
 static bool textured_upload(tb_host_kit *box, textured_scene *scene)
 {
-    uint8_t *texels = tb_calloc(CHECKER_SIZE * CHECKER_PITCH, 1);
+    uint8_t *texels = (uint8_t *)tb_calloc(CHECKER_SIZE * CHECKER_PITCH, 1);
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
 
@@ -66,8 +66,8 @@ static bool textured_upload(tb_host_kit *box, textured_scene *scene)
         }
     }
     if (tb_rhi_buffer_create(box->device,
-                             &(tb_rhi_buffer_desc){.size = CHECKER_SIZE * CHECKER_PITCH,
-                                                   .memory = TB_RHI_MEMORY_UPLOAD},
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = CHECKER_SIZE * CHECKER_PITCH,
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
                              &staging, NULL) != TB_RHI_OK)
     {
         tb_free(texels);
@@ -76,15 +76,15 @@ static bool textured_upload(tb_host_kit *box, textured_scene *scene)
     tb_rhi_buffer_write(box->device, staging, 0, texels, CHECKER_SIZE * CHECKER_PITCH);
     tb_free(texels);
     list = tb_rhi_command_list_begin(box->device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = scene->texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
-    tb_rhi_cmd_copy_buffer_to_texture(list, &(tb_rhi_texture_copy){.buffer = staging,
-                                                                   .row_pitch = CHECKER_PITCH,
-                                                                   .texture = scene->texture});
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = scene->texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = scene->texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
+    tb_rhi_cmd_copy_buffer_to_texture(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                                         .row_pitch = CHECKER_PITCH,
+                                                         .texture = scene->texture));
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = scene->texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(box->device, &list, 1, &submission);
     tb_rhi_buffer_destroy(box->device, staging);
@@ -93,20 +93,19 @@ static bool textured_upload(tb_host_kit *box, textured_scene *scene)
 
 static bool textured_create(tb_host_kit *box, void **state)
 {
-    textured_scene *const scene = tb_calloc(1, sizeof(*scene));
+    textured_scene *const scene = (textured_scene *)tb_calloc(1, sizeof(*scene));
     tb_rhi_graphics_pipeline_desc desc = tb_host_kit_pipeline_desc(box);
 
     *state = scene;
     if (tb_rhi_texture_create(box->device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = CHECKER_SIZE,
-                                                     .height = CHECKER_SIZE,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED,
-                                                     .name = "checkerboard"},
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                           .width = CHECKER_SIZE, .height = CHECKER_SIZE,
+                                           .usage = TB_RHI_TEXTURE_SAMPLED, .name = "checkerboard"),
                               &scene->texture, NULL) != TB_RHI_OK ||
         tb_rhi_sampler_create(box->device,
-                              &(tb_rhi_sampler_desc){.min_filter = TB_RHI_FILTER_NEAREST,
-                                                     .mag_filter = TB_RHI_FILTER_NEAREST},
+                              TB_TEMPORARY(tb_rhi_sampler_desc, .min_filter = TB_RHI_FILTER_NEAREST,
+                                           .mag_filter = TB_RHI_FILTER_NEAREST),
                               &scene->sampler, NULL) != TB_RHI_OK ||
         !textured_upload(box, scene))
     {
@@ -122,7 +121,7 @@ static bool textured_create(tb_host_kit *box, void **state)
 
 static void textured_record(const tb_renderer_draw_context *draw)
 {
-    const textured_scene *const scene = draw->context;
+    const textured_scene *const scene = (const textured_scene *)draw->context;
     const struct
     {
         uint32_t texture;
@@ -139,7 +138,7 @@ static void textured_record(const tb_renderer_draw_context *draw)
 
 static void textured_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    textured_scene *const scene = state;
+    textured_scene *const scene = (textured_scene *)state;
 
     scene->angle = (float)frame->seconds * 0.5f;
     tb_renderer_draw_custom(box->renderer, textured_record, scene);
@@ -147,7 +146,7 @@ static void textured_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
 
 static void textured_destroy(tb_host_kit *box, void *state)
 {
-    textured_scene *const scene = state;
+    textured_scene *const scene = (textured_scene *)state;
 
     tb_rhi_pipeline_destroy(box->device, scene->pipeline);
     tb_rhi_texture_destroy(box->device, scene->texture);
@@ -171,4 +170,4 @@ static const tb_host_kit_scene textured_kit = {.create = textured_create,
                                                .forget = textured_forget,
                                                .clear = {0.08f, 0.09f, 0.11f, 1}};
 
-const tb_host_scene demo_scene_textured = {.kit = &textured_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_textured = {.kit = &textured_kit};

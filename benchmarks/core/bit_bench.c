@@ -26,7 +26,7 @@ typedef struct bit_state
 
 static void run_count(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     for (size_t round = 0; round < BIT_COUNT_ROUNDS; round++)
     {
@@ -54,14 +54,14 @@ static uint64_t walk_set_bits(const tb_bit *bits, size_t rounds)
 
 static void run_walk_sparse(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     tb_bench_keep(walk_set_bits(state->sparse, BIT_SPARSE_ROUNDS));
 }
 
 static void run_walk_dense(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     tb_bench_keep(walk_set_bits(state->dense, BIT_DENSE_ROUNDS));
 }
@@ -86,21 +86,21 @@ static uint64_t step_through_set_bits(const tb_bit *bits, size_t rounds)
 
 static void run_step_sparse(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     tb_bench_keep(step_through_set_bits(state->sparse, BIT_SPARSE_ROUNDS));
 }
 
 static void run_step_dense(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     tb_bench_keep(step_through_set_bits(state->dense, BIT_DENSE_ROUNDS));
 }
 
 static void run_single_bits(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
     uint64_t sequence = 11;
     uint64_t set = 0;
 
@@ -116,7 +116,7 @@ static void run_single_bits(void *context)
 
 static void run_union(void *context)
 {
-    const bit_state *const state = context;
+    const bit_state *const state = (const bit_state *)context;
 
     for (size_t round = 0; round < BIT_COMBINE_ROUNDS; round++)
     {

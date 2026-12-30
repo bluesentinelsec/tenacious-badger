@@ -26,7 +26,7 @@
 
 static tb_gamepad_mapping parse(const char *line)
 {
-    tb_gamepad_mapping_line parsed = {0};
+    tb_gamepad_mapping_line parsed = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_gamepad_mapping_parse(line, tb_str_length(line), &parsed));
     return parsed.mapping;
@@ -55,7 +55,7 @@ static tb_gamepad_guid device(uint16_t vendor, uint16_t product, uint16_t versio
  * never reads, as the guide button, makes no binding. */
 TB_TEST(platform_gamepad_mapping, a_line_gives_a_guid_a_name_a_platform_and_bindings)
 {
-    tb_gamepad_mapping_line parsed = {0};
+    tb_gamepad_mapping_line parsed = TB_ZERO;
     char text[TB_GAMEPAD_GUID_CAPACITY] = {0};
 
     TB_TEST_REQUIRE(tb_gamepad_mapping_parse(XBOX_360_LINE, sizeof(XBOX_360_LINE) - 1u, &parsed));
@@ -84,7 +84,7 @@ TB_TEST(platform_gamepad_mapping, what_is_no_mapping_is_not_read)
         XBOX_360_GUID ",Only the system's buttons,guide:b8,misc1:b9,touchpad:b10,platform:Linux,",
         XBOX_360_GUID ",Sources nobody has,a:c0,b:b,x:h0,y:h0.0,leftx:a,lefty:b99999,",
     };
-    tb_gamepad_mapping_line parsed = {0};
+    tb_gamepad_mapping_line parsed = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(lines); index++)
     {
@@ -107,7 +107,7 @@ TB_TEST(platform_gamepad_mapping, what_is_no_mapping_is_not_read)
 TB_TEST(platform_gamepad_mapping, buttons_hats_and_axes_become_the_standard_layout)
 {
     const tb_gamepad_mapping mapping = parse(XBOX_360_LINE);
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
     tb_gamepad_state state = {0};
 
     /* At rest: the triggers' axes at their least. */
@@ -141,7 +141,7 @@ TB_TEST(platform_gamepad_mapping, buttons_hats_and_axes_become_the_standard_layo
     TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_RIGHT_TRIGGER], ==, 1.0f);
 
     /* Released again: a state is made whole each time. */
-    joystick = (tb_joystick_state){0};
+    joystick = TB_LITERAL(tb_joystick_state) TB_ZERO;
     state = apply(&mapping, &joystick);
     TB_TEST_EXPECT_HEX(state.buttons, ==, 0);
 }
@@ -171,7 +171,7 @@ TB_TEST(platform_gamepad_mapping, names_are_places_and_paddles_are_the_elites)
     TB_TEST_EXPECT_UINT(TB_TEST_COUNT_OF(buttons), ==, TB_GAMEPAD_BUTTON_COUNT);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(buttons); index++)
     {
-        tb_joystick_state joystick = {0};
+        tb_joystick_state joystick = TB_ZERO;
         TB_TEST_CONTEXT("b%zu", index);
         tb_joystick_set_button(&joystick, index, true);
         TB_TEST_EXPECT_HEX(apply(&mapping, &joystick).buttons, ==,
@@ -187,7 +187,7 @@ TB_TEST(platform_gamepad_mapping, half_axes_and_axes_turned_round)
     const tb_gamepad_mapping halves =
         parse(XBOX_360_GUID ",Shared triggers,lefttrigger:+a2,righttrigger:-a2,");
     const tb_gamepad_mapping turned = parse(XBOX_360_GUID ",Turned,lefty:a1~,lefttrigger:a2~,");
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
     tb_gamepad_state state = {0};
 
     joystick.axes[2] = 0.25f;
@@ -201,7 +201,7 @@ TB_TEST(platform_gamepad_mapping, half_axes_and_axes_turned_round)
 
     /* An axis turned round is up positive already, and a trigger turned
      * round rests at its axis's most. */
-    joystick = (tb_joystick_state){0};
+    joystick = TB_LITERAL(tb_joystick_state) TB_ZERO;
     joystick.axes[1] = 1.0f;
     joystick.axes[2] = 1.0f;
     state = apply(&turned, &joystick);
@@ -218,7 +218,7 @@ TB_TEST(platform_gamepad_mapping, an_axis_is_a_button_past_its_middle)
 {
     const tb_gamepad_mapping mapping =
         parse(XBOX_360_GUID ",Axes as buttons,dpleft:-a0,dpright:+a0,leftshoulder:a2,");
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
     const uint32_t left = 1u << TB_GAMEPAD_BUTTON_DPAD_LEFT;
     const uint32_t right = 1u << TB_GAMEPAD_BUTTON_DPAD_RIGHT;
     const uint32_t shoulder = 1u << TB_GAMEPAD_BUTTON_LEFT_SHOULDER;
@@ -243,7 +243,7 @@ TB_TEST(platform_gamepad_mapping, a_button_is_the_far_end_of_an_axis)
     const tb_gamepad_mapping mapping =
         parse(XBOX_360_GUID ",Buttons as axes,lefttrigger:b6,righttrigger:h0.2,-leftx:b0,"
                             "+leftx:b1,-lefty:b2,+lefty:b3,");
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
     tb_gamepad_state state = apply(&mapping, &joystick);
 
     TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_TRIGGER], ==, 0.0f);
@@ -269,7 +269,7 @@ TB_TEST(platform_gamepad_mapping, a_source_past_the_joystick_is_never_down)
 {
     const tb_gamepad_mapping mapping =
         parse(XBOX_360_GUID ",Far sources,a:b9000,b:h9.1,leftx:a900,x:b0,");
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
 
     memset(joystick.buttons, 0xff, sizeof(joystick.buttons));
     memset(joystick.hats, 0xff, sizeof(joystick.hats));
@@ -292,7 +292,7 @@ TB_TEST(platform_gamepad_mapping, labelled_lines_are_read_by_place)
     const tb_gamepad_mapping gamecube =
         parse(XBOX_360_GUID ",GameCube,a:b0,b:b1,x:b2,y:b3,"
                             "hint:SDL_GAMECONTROLLER_USE_GAMECUBE_LABELS:=1,");
-    tb_joystick_state joystick = {0};
+    tb_joystick_state joystick = TB_ZERO;
 
     tb_joystick_set_button(&joystick, 0, true);
     TB_TEST_EXPECT_HEX(apply(&labelled, &joystick).buttons, ==, 1u << TB_GAMEPAD_BUTTON_EAST);
@@ -367,8 +367,8 @@ TB_TEST(platform_gamepad_mapping, a_device_finds_its_versions_line_first)
                                "03000000000000008e02000014010000,No vendor,a:b4,platform:Linux,\n";
     tb_gamepad_mappings *mappings = tb_gamepad_mappings_create("Linux");
     tb_gamepad_guid guid = device(0x045e, 0x028e, 0x0114, "Microsoft X-Box 360 pad");
-    tb_gamepad_mapping mapping = {0};
-    tb_gamepad_mapping_match match = {0};
+    tb_gamepad_mapping mapping = TB_ZERO;
+    tb_gamepad_mapping_match match = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(add(mappings, text, TB_GAMEPAD_MAPPING_DATABASE), ==, 4);
     TB_TEST_REQUIRE(tb_gamepad_mappings_find(mappings, &guid, true, &mapping, &match));
@@ -407,7 +407,7 @@ TB_TEST(platform_gamepad_mapping, a_lines_crc_names_one_device_of_several)
     tb_gamepad_mappings *mappings = tb_gamepad_mappings_create("Linux");
     tb_gamepad_guid clone = device(0x0079, 0x0006, 0x0110, "Clone Pad");
     const tb_gamepad_guid other = device(0x0079, 0x0006, 0x0110, "Another Pad");
-    tb_gamepad_mapping mapping = {0};
+    tb_gamepad_mapping mapping = TB_ZERO;
     char field[160] = {0};
     char in_guid[160] = {0};
 
@@ -457,8 +457,8 @@ TB_TEST(platform_gamepad_mapping, an_added_line_takes_the_databases_place)
     static const char second[] = XBOX_360_GUID ",The player's second,a:b2,\n";
     tb_gamepad_mappings *mappings = tb_gamepad_mappings_create("Linux");
     const tb_gamepad_guid guid = device(0x045e, 0x028e, 0x0114, "Microsoft X-Box 360 pad");
-    tb_gamepad_mapping mapping = {0};
-    tb_gamepad_mapping_match match = {0};
+    tb_gamepad_mapping mapping = TB_ZERO;
+    tb_gamepad_mapping_match match = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(add(mappings, first, TB_GAMEPAD_MAPPING_ADDED), ==, 1);
     /* The database's line, read after the player's, does not replace it. */
@@ -527,15 +527,15 @@ TB_TEST(platform_gamepad_mapping, every_line_of_the_database_is_read)
     size_t named_xinput = 0;
     size_t number = 0;
 
-    TB_TEST_REQUIRE_INT(
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 4u * 1024u * 1024u, &file),
-        ==, TB_FS_OK);
+    TB_TEST_REQUIRE_INT(tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
+                                        4u * 1024u * 1024u, &file),
+                        ==, TB_FS_OK);
     line = (const char *)file.data;
     end = line + file.length;
     while (line < end)
     {
-        const char *line_end = memchr(line, '\n', (size_t)(end - line));
-        tb_gamepad_mapping_line parsed = {0};
+        const char *line_end = (const char *)memchr(line, '\n', (size_t)(end - line));
+        tb_gamepad_mapping_line parsed = TB_ZERO;
         if (line_end == NULL)
         {
             line_end = end;

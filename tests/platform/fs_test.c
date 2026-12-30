@@ -34,8 +34,9 @@ TB_TEST(platform_files, binary_roundtrips_cursor_sizes_and_eof)
     unsigned char source[8192] = {0};
     unsigned char output[8192] = {0};
     tb_file file = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     child_name(path, sizeof(path), directory, "space \xE6\x97\xA5\xF0\x9F\x98\x80.bin");
     tb_test_random_bytes(source, sizeof(source));
     for (size_t row = {0}; row < TB_TEST_COUNT_OF(lengths); row++)
@@ -44,7 +45,7 @@ TB_TEST(platform_files, binary_roundtrips_cursor_sizes_and_eof)
         size_t count = {0};
         uint64_t position = {0};
         uint64_t size = {0};
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         TB_TEST_REQUIRE_UINT(
             tb_file_open(path_view(path),
                          TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, &file),
@@ -117,8 +118,9 @@ TB_TEST(platform_files, positional_transfers_ignore_the_cursor_and_extend_the_fi
     size_t count = {0};
     uint64_t position = {0};
     uint64_t size = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     child_name(path, sizeof(path), directory, "positional.bin");
     TB_TEST_REQUIRE_UINT(
         tb_file_open(path_view(path), TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE, &file), ==,
@@ -225,7 +227,7 @@ static uint64_t positional_next(uint64_t *state)
 
 static void positional_write_blocks(void *argument)
 {
-    positional_worker *const worker = argument;
+    positional_worker *const worker = (positional_worker *)argument;
     unsigned char block[POSITIONAL_BLOCK] = {0};
     for (size_t step = {0}; step < POSITIONAL_BLOCKS_PER_THREAD; step++)
     {
@@ -254,7 +256,7 @@ static void positional_write_blocks(void *argument)
 
 static void positional_read_ranges(void *argument)
 {
-    positional_worker *const worker = argument;
+    positional_worker *const worker = (positional_worker *)argument;
     unsigned char buffer[POSITIONAL_BLOCK] = {0};
     uint64_t state = worker->seed;
     for (size_t read = {0}; read < POSITIONAL_READS; read++)
@@ -285,10 +287,10 @@ static void positional_read_ranges(void *argument)
 static void positional_run(tb_thread_function *entry, tb_file *file,
                            positional_worker workers[POSITIONAL_THREADS])
 {
-    tb_thread threads[POSITIONAL_THREADS] = {0};
+    tb_thread threads[POSITIONAL_THREADS] = TB_ZERO;
     for (size_t index = {0}; index < POSITIONAL_THREADS; index++)
     {
-        workers[index] = (positional_worker){0};
+        workers[index] = TB_LITERAL(positional_worker){0};
         workers[index].file = file;
         workers[index].index = index;
         workers[index].seed = UINT64_C(0x9E3779B97F4A7C15) * (index + 1);
@@ -306,11 +308,12 @@ TB_TEST(platform_files, positional_transfers_run_together_on_one_handle)
 {
     char directory[32768] = {0};
     char path[32768] = {0};
-    positional_worker workers[POSITIONAL_THREADS] = {0};
+    positional_worker workers[POSITIONAL_THREADS] = TB_ZERO;
     tb_file file = {0};
     uint64_t size = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     child_name(path, sizeof(path), directory, "shared.bin");
     TB_TEST_REQUIRE_UINT(
         tb_file_open(path_view(path), TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE, &file), ==,
@@ -341,9 +344,10 @@ TB_TEST(platform_files, errors_rename_and_long_paths)
     char nested[32768] = {0};
     size_t marks[6] = {0};
     tb_file file = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_directory iterator = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     child_name(path, sizeof(path), root, "one");
     child_name(renamed, sizeof(renamed), root, "two");
     TB_TEST_EXPECT_UINT(tb_file_open(path_view(path), TB_FILE_READ, &file), ==, TB_FS_NOT_FOUND);
@@ -397,7 +401,8 @@ TB_TEST(platform_files, enumeration_retains_short_entries_and_visits_every_name_
     tb_directory iterator = {0};
     size_t required = {0};
     size_t count = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_directory_open(path_view(root), &iterator), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_directory_next(&iterator, name, sizeof(name), &required), ==, TB_FS_END);
     TB_TEST_EXPECT_UINT(required, ==, 0);
@@ -423,7 +428,7 @@ TB_TEST(platform_files, enumeration_retains_short_entries_and_visits_every_name_
     TB_TEST_REQUIRE_UINT(tb_directory_open(path_view(root), &iterator), ==, TB_FS_OK);
     for (;;)
     {
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         size_t value = {0};
         result = tb_directory_next(&iterator, NULL, 0, &required);
         if (result == TB_FS_END)
@@ -475,7 +480,7 @@ TB_TEST(platform_files, locations_validate_text_and_never_partially_write)
     char path[32768] = {0};
     size_t required = {0};
     tb_file file = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     static const char *const invalid[] = {"",
                                           "a\xFF",
                                           "\xC0\xAF",
@@ -491,7 +496,7 @@ TB_TEST(platform_files, locations_validate_text_and_never_partially_write)
                             TB_FS_INVALID);
         TB_TEST_EXPECT_UINT(tb_fs_query(path_view(invalid[index]), &info), ==, TB_FS_INVALID);
     }
-    TB_TEST_EXPECT_UINT(tb_fs_query((tb_path_view){"a\0b", 3}, &info), ==, TB_FS_INVALID);
+    TB_TEST_EXPECT_UINT(tb_fs_query(TB_LITERAL(tb_path_view){"a\0b", 3}, &info), ==, TB_FS_INVALID);
     TB_TEST_EXPECT_UINT(tb_file_open(path_view("x"), 0, &file), ==, TB_FS_INVALID);
     TB_TEST_EXPECT_UINT(tb_file_open(path_view("x"), TB_FILE_READ | TB_FILE_TRUNCATE, &file), ==,
                         TB_FS_INVALID);
@@ -516,7 +521,7 @@ TB_TEST(platform_files, locations_validate_text_and_never_partially_write)
                         TB_FS_INVALID);
     TB_TEST_EXPECT_UINT(required, ==, 0);
     path[0] = 42;
-    TB_TEST_EXPECT_UINT(tb_fs_temp_file((tb_path_view){0}, path, 1, &file), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_temp_file(TB_LITERAL(tb_path_view){0}, path, 1, &file), ==,
                         TB_FS_BUFFER_TOO_SMALL);
     TB_TEST_EXPECT_INT(path[0], ==, 42);
     TB_TEST_EXPECT_UINT(file.value, ==, 0);
@@ -532,8 +537,9 @@ TB_TEST(platform_files, failures_preserve_outputs_and_case_behavior_is_native)
     tb_directory directory = {0};
     size_t transferred = {0};
     char byte = {0};
-    tb_fs_info info = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    tb_fs_info info = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     child_name(path, sizeof(path), root, "missing/child");
     child_name(other, sizeof(other), root, "another/child");
     TB_TEST_EXPECT_UINT(tb_file_open(path_view(path), TB_FILE_WRITE | TB_FILE_CREATE, &file), ==,
@@ -559,13 +565,13 @@ TB_TEST(platform_files, failures_preserve_outputs_and_case_behavior_is_native)
     TB_TEST_EXPECT_UINT(tb_fs_rename(path_view(path), path_view(other)), ==, TB_FS_NOT_FOUND);
     child_name(nested, sizeof(nested), path, "child");
     {
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         result = tb_fs_query(path_view(nested), &info);
         TB_TEST_EXPECT(result == TB_FS_NOT_DIRECTORY || result == TB_FS_NOT_FOUND);
     }
     child_name(other, sizeof(other), root, "com10");
     {
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         result = tb_file_open(path_view(other), TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_EXCLUSIVE,
                               &file);
         TB_TEST_REQUIRE(result == TB_FS_OK || result == TB_FS_EXISTS);
@@ -587,7 +593,7 @@ TB_TEST(platform_files, windows_reserved_names_and_extended_paths)
     char root[32768] = {0};
     char extended[32768] = {0};
     char file_path[32768] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_file file = {0};
     if (tb_fs_native_style() != TB_PATH_WINDOWS)
     {
@@ -597,7 +603,8 @@ TB_TEST(platform_files, windows_reserved_names_and_extended_paths)
     {
         TB_TEST_EXPECT_UINT(tb_fs_query(path_view(reserved[index]), &info), ==, TB_FS_INVALID);
     }
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_INT(root[1], ==, ':');
     memcpy(extended, "//?/", 4);
     memcpy(extended + 4, root, path_view(root).length + 1);
@@ -624,7 +631,7 @@ static void invalid_file_contract(void *context)
         (void)tb_file_open(path_view("x"), TB_FILE_READ, NULL);
         break;
     case 1:
-        (void)tb_file_open((tb_path_view){NULL, 1}, TB_FILE_READ, &file);
+        (void)tb_file_open(TB_LITERAL(tb_path_view){NULL, 1}, TB_FILE_READ, &file);
         break;
     case 2:
         (void)tb_file_read(&file, &byte, 1, &count);
@@ -681,10 +688,10 @@ static void invalid_file_contract(void *context)
         (void)tb_fs_get_location(TB_FS_TEMP, &byte, 1, NULL);
         break;
     case 20:
-        (void)tb_fs_temp_file((tb_path_view){0}, &byte, 1, NULL);
+        (void)tb_fs_temp_file(TB_LITERAL(tb_path_view){0}, &byte, 1, NULL);
         break;
     case 21:
-        (void)tb_fs_temp_directory((tb_path_view){0}, NULL, 0);
+        (void)tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, NULL, 0);
         break;
     case 22:
         (void)tb_file_read_at(&file, 0, &byte, 1, &count);
@@ -729,7 +736,8 @@ TB_TEST(platform_files, replacement_keeps_open_readers_on_the_previous_file)
     tb_file new_file = {0};
     size_t count = {0};
     char byte = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_fs_temp_file(path_view(root), old_path, sizeof(old_path), &old_file),
                          ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_fs_temp_file(path_view(root), new_path, sizeof(new_path), &new_file),
@@ -763,7 +771,8 @@ TB_TEST(platform_files, flushing_a_handle_opened_to_read_succeeds_and_does_nothi
     tb_file file = {0};
     size_t count = {0};
     char byte = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_fs_temp_file(path_view(root), path, sizeof(path), &file), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_file_write(&file, "r", 1, &count), ==, TB_FS_OK);
     TB_TEST_EXPECT_UINT(tb_file_close(&file), ==, TB_FS_OK);

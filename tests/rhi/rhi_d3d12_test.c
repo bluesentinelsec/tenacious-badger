@@ -41,38 +41,40 @@ TB_TEST(rhi_d3d12, a_swap_chain_presents)
     tb_window *window = NULL;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
 
     if (tb_window_system_open(NULL, &system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(system,
-                         &(tb_window_options){.title = "d3d12", .width = 320, .height = 180},
-                         &window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(system,
+                                          TB_TEMPORARY(tb_window_options, .title = "d3d12",
+                                                       .width = 320, .height = 180),
+                                          &window, NULL),
+                         ==, TB_WINDOW_OK);
     rig_open(&opened, TB_RHI_BACKEND_D3D12);
-    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(opened.device, window,
-                                                  &(tb_rhi_swap_chain_desc){.vsync = false}, &chain,
-                                                  &error),
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
+                             opened.device, window,
+                             TB_TEMPORARY(tb_rhi_swap_chain_desc, .vsync = false), &chain, &error),
                          ==, TB_RHI_OK);
     for (int frame = 0; frame < 6; frame++)
     {
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
         const tb_rhi_texture image = tb_rhi_swap_chain_current(chain);
         tb_rhi_pass pass = {.color_count = 1};
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                                   .before = TB_RHI_STATE_PRESENT,
-                                                   .after = TB_RHI_STATE_RENDER_TARGET});
-        pass.colors[0] = (tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                              .before = TB_RHI_STATE_PRESENT,
+                                              .after = TB_RHI_STATE_RENDER_TARGET));
+        pass.colors[0] =
+            TB_LITERAL(tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
         memcpy(pass.colors[0].clear, colors[frame % 3], sizeof(colors[0]));
         tb_rhi_cmd_begin_pass(list, &pass);
         tb_rhi_cmd_end_pass(list);
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                                   .before = TB_RHI_STATE_RENDER_TARGET,
-                                                   .after = TB_RHI_STATE_PRESENT});
-        TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                              .before = TB_RHI_STATE_RENDER_TARGET,
+                                              .after = TB_RHI_STATE_PRESENT));
+        TB_TEST_EXPECT_UINT(tb_rhi_submit(opened.device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                            TB_RHI_OK);
         TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         if (frame == 2)
         {
@@ -138,15 +140,16 @@ TB_TEST(rhi_d3d12, a_hook_stands_in_front_of_each_swap_chain)
     TB_TEST_EXPECT(native.device != NULL && native.queue != NULL);
     for (int index = 0; index < 2; index++)
     {
+        TB_TEST_REQUIRE_UINT(tb_window_create(system,
+                                              TB_TEMPORARY(tb_window_options, .title = "hooked",
+                                                           .width = 64, .height = 64),
+                                              &windows[index], NULL),
+                             ==, TB_WINDOW_OK);
         TB_TEST_REQUIRE_UINT(
-            tb_window_create(system,
-                             &(tb_window_options){.title = "hooked", .width = 64, .height = 64},
-                             &windows[index], NULL),
-            ==, TB_WINDOW_OK);
-        TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(opened.device, windows[index],
-                                                      &(tb_rhi_swap_chain_desc){.vsync = false},
-                                                      &chains[index], NULL),
-                             ==, TB_RHI_OK);
+            tb_rhi_swap_chain_create(opened.device, windows[index],
+                                     TB_TEMPORARY(tb_rhi_swap_chain_desc, .vsync = false),
+                                     &chains[index], NULL),
+            ==, TB_RHI_OK);
         if (index == 0)
         {
             TB_TEST_REQUIRE(tb_rhi_device_hook_swap_chains(opened.device, &hook));
@@ -181,7 +184,7 @@ static bool remember_first(void *context, const tb_log_record *record, const cha
 {
     (void)text;
     (void)text_length;
-    first_record *const first = context;
+    first_record *const first = (first_record *)context;
     const size_t length =
         record->length < sizeof(first->text) - 1 ? record->length : sizeof(first->text) - 1;
 
@@ -228,7 +231,7 @@ TB_TEST(rhi_d3d12, auto_chooses_d3d12_on_windows)
 {
     first_record first = {0};
     tb_rhi_device *const device = open_chosen("auto", &first);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(device, &info);
     TB_TEST_EXPECT_UINT(info.backend, ==, TB_RHI_BACKEND_D3D12);
@@ -243,7 +246,7 @@ TB_TEST(rhi_d3d12, the_renderer_setting_names_d3d12)
 {
     first_record first = {0};
     tb_rhi_device *const device = open_chosen("d3d12", &first);
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(device, &info);
     TB_TEST_EXPECT_UINT(info.backend, ==, TB_RHI_BACKEND_D3D12);

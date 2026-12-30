@@ -48,8 +48,9 @@ static tb_bitmap *numbered(uint32_t width, uint32_t height, tb_bitmap_format for
     {
         for (uint32_t x = 0; x < width; x++)
         {
-            tb_bitmap_set_pixel(bitmap, x, y,
-                                (tb_bitmap_color){(uint8_t)x, (uint8_t)y, (uint8_t)(x + y), 255});
+            tb_bitmap_set_pixel(
+                bitmap, x, y,
+                TB_LITERAL(tb_bitmap_color){(uint8_t)x, (uint8_t)y, (uint8_t)(x + y), 255});
         }
     }
     return bitmap;
@@ -138,8 +139,8 @@ TB_TEST(media_bitmap, pixels_are_copied_from_the_caller)
 
     TB_TEST_EXPECT_UINT(info_of(bitmap).stride, ==, 8);
     pixels[0] = 50;
-    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 0, 0), ((tb_bitmap_color){1, 2, 3, 4}));
-    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 1, 1), ((tb_bitmap_color){13, 14, 15, 16}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 0, 0), (TB_LITERAL(tb_bitmap_color){1, 2, 3, 4}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 1, 1), (TB_LITERAL(tb_bitmap_color){13, 14, 15, 16}));
     tb_bitmap_destroy(bitmap);
 }
 
@@ -147,7 +148,7 @@ TB_TEST(media_bitmap, pixels_are_copied_from_the_caller)
  * that memory alone: only the bitmap's own block goes back. */
 TB_TEST(media_bitmap, a_wrapped_bitmap_borrows_the_callers_pixels)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     uint8_t pixels[3 * 5] = {0};
     tb_bitmap *const bitmap =
@@ -173,7 +174,8 @@ TB_TEST(media_bitmap, a_wrapped_bitmap_borrows_the_callers_pixels)
 TB_TEST(media_bitmap, a_region_borrows_its_parents_pixels)
 {
     tb_bitmap *const sheet = tb_bitmap_create(4, 4, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap *const cell = tb_bitmap_wrap_region(sheet, (tb_bitmap_rect){2, 1, 5, 2}, NULL);
+    tb_bitmap *const cell =
+        tb_bitmap_wrap_region(sheet, TB_LITERAL(tb_bitmap_rect){2, 1, 5, 2}, NULL);
     const tb_bitmap_info cell_info = info_of(cell);
 
     TB_TEST_EXPECT_UINT(cell_info.width, ==, 2);
@@ -190,7 +192,8 @@ TB_TEST(media_bitmap, a_region_borrows_its_parents_pixels)
             EXPECT_COLOR(tb_bitmap_get_pixel(sheet, x, y), inside ? red : clear);
         }
     }
-    tb_bitmap *const outside = tb_bitmap_wrap_region(sheet, (tb_bitmap_rect){-9, 0, 3, 3}, NULL);
+    tb_bitmap *const outside =
+        tb_bitmap_wrap_region(sheet, TB_LITERAL(tb_bitmap_rect){-9, 0, 3, 3}, NULL);
     TB_TEST_EXPECT_UINT(info_of(outside).width, ==, 0);
     TB_TEST_EXPECT_POINTER(tb_bitmap_pixels(outside), ==, NULL);
     tb_bitmap_destroy(outside);
@@ -202,8 +205,10 @@ TB_TEST(media_bitmap, copies_of_a_bitmap_and_of_a_rectangle)
 {
     tb_bitmap *const source = numbered(5, 4, TB_BITMAP_BGRA8);
     tb_bitmap *const copy = tb_bitmap_duplicate(source, NULL);
-    tb_bitmap *const part = tb_bitmap_copy_rect(source, (tb_bitmap_rect){3, -1, 4, 3}, NULL);
-    tb_bitmap *const none = tb_bitmap_copy_rect(source, (tb_bitmap_rect){5, 0, 2, 2}, NULL);
+    tb_bitmap *const part =
+        tb_bitmap_copy_rect(source, TB_LITERAL(tb_bitmap_rect){3, -1, 4, 3}, NULL);
+    tb_bitmap *const none =
+        tb_bitmap_copy_rect(source, TB_LITERAL(tb_bitmap_rect){5, 0, 2, 2}, NULL);
 
     TB_TEST_EXPECT(tb_bitmap_equal(source, copy));
     TB_TEST_EXPECT_UINT(info_of(part).width, ==, 2);
@@ -222,7 +227,8 @@ TB_TEST(media_bitmap, equality_ignores_the_stride)
 {
     tb_bitmap *const source = numbered(3, 3, TB_BITMAP_RGBA8);
     tb_bitmap *const wide = tb_bitmap_create(5, 3, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap *const region = tb_bitmap_wrap_region(wide, (tb_bitmap_rect){1, 0, 3, 3}, NULL);
+    tb_bitmap *const region =
+        tb_bitmap_wrap_region(wide, TB_LITERAL(tb_bitmap_rect){1, 0, 3, 3}, NULL);
 
     tb_bitmap_blit(region, 0, 0, source, NULL, TB_BITMAP_BLEND_NONE);
     TB_TEST_EXPECT(tb_bitmap_equal(source, region));
@@ -268,7 +274,7 @@ TB_TEST(media_bitmap, pixels_are_stored_in_their_formats_order)
     TB_TEST_EXPECT_UINT(tb_bitmap_const_pixels(gray)[0], ==, 182);
     tb_bitmap_set_pixel(gray, 0, 0, blue);
     TB_TEST_EXPECT_UINT(tb_bitmap_const_pixels(gray)[0], ==, 19);
-    tb_bitmap_set_pixel(gray, 0, 0, (tb_bitmap_color){255, 255, 255, 0});
+    tb_bitmap_set_pixel(gray, 0, 0, TB_LITERAL(tb_bitmap_color){255, 255, 255, 0});
     EXPECT_COLOR(tb_bitmap_get_pixel(gray, 0, 0), white);
     tb_bitmap_destroy(gray);
     tb_bitmap_destroy(bgra);
@@ -305,10 +311,10 @@ TB_TEST(media_bitmap, rectangles_are_clipped_to_the_bitmap)
         TB_TEST_EXPECT_UINT(clipped.width, ==, rows[row].clipped.width);
         TB_TEST_EXPECT_UINT(clipped.height, ==, rows[row].clipped.height);
     }
-    tb_bitmap_fill_rect(bitmap, (tb_bitmap_rect){-1, 1, 3, 9}, white);
+    tb_bitmap_fill_rect(bitmap, TB_LITERAL(tb_bitmap_rect){-1, 1, 3, 9}, white);
     static const uint8_t expected[12] = {0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0};
     TB_TEST_EXPECT_BYTES(tb_bitmap_const_pixels(bitmap), expected, sizeof(expected));
-    tb_bitmap_fill_rect(bitmap, (tb_bitmap_rect){4, 0, 2, 2}, white);
+    tb_bitmap_fill_rect(bitmap, TB_LITERAL(tb_bitmap_rect){4, 0, 2, 2}, white);
     TB_TEST_EXPECT_BYTES(tb_bitmap_const_pixels(bitmap), expected, sizeof(expected));
     tb_bitmap_destroy(bitmap);
 }
@@ -409,25 +415,28 @@ TB_TEST(media_bitmap, alpha_blending_is_source_over)
     tb_bitmap *const premultiplied = tb_bitmap_create(1, 1, TB_BITMAP_BGRA8, NULL);
     tb_bitmap *const nothing = tb_bitmap_create(1, 1, TB_BITMAP_RGBA8, NULL);
 
-    tb_bitmap_set_pixel(source, 0, 0, (tb_bitmap_color){255, 0, 0, 128});
+    tb_bitmap_set_pixel(source, 0, 0, TB_LITERAL(tb_bitmap_color){255, 0, 0, 128});
     tb_bitmap_fill(straight, blue);
     tb_bitmap_fill(premultiplied, blue);
     tb_bitmap_premultiply(premultiplied);
     tb_bitmap_blit(straight, 0, 0, source, NULL, TB_BITMAP_BLEND_ALPHA);
     tb_bitmap_blit(premultiplied, 0, 0, source, NULL, TB_BITMAP_BLEND_ALPHA);
     tb_bitmap_blit(nothing, 0, 0, source, NULL, TB_BITMAP_BLEND_ALPHA);
-    EXPECT_COLOR(tb_bitmap_get_pixel(straight, 0, 0), ((tb_bitmap_color){128, 0, 127, 255}));
-    EXPECT_COLOR(tb_bitmap_get_pixel(premultiplied, 0, 0), ((tb_bitmap_color){128, 0, 127, 255}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(straight, 0, 0),
+                 (TB_LITERAL(tb_bitmap_color){128, 0, 127, 255}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(premultiplied, 0, 0),
+                 (TB_LITERAL(tb_bitmap_color){128, 0, 127, 255}));
     /* Over nothing, the source is itself, straight. */
-    EXPECT_COLOR(tb_bitmap_get_pixel(nothing, 0, 0), ((tb_bitmap_color){255, 0, 0, 128}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(nothing, 0, 0), (TB_LITERAL(tb_bitmap_color){255, 0, 0, 128}));
     /* A premultiplied source keeps its meaning over a straight destination. */
     tb_bitmap_premultiply(source);
     tb_bitmap_fill(straight, blue);
     tb_bitmap_blit(straight, 0, 0, source, NULL, TB_BITMAP_BLEND_ALPHA);
-    EXPECT_COLOR(tb_bitmap_get_pixel(straight, 0, 0), ((tb_bitmap_color){128, 0, 127, 255}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(straight, 0, 0),
+                 (TB_LITERAL(tb_bitmap_color){128, 0, 127, 255}));
     /* Copying it to a straight bitmap makes it straight again. */
     tb_bitmap_blit(nothing, 0, 0, source, NULL, TB_BITMAP_BLEND_NONE);
-    EXPECT_COLOR(tb_bitmap_get_pixel(nothing, 0, 0), ((tb_bitmap_color){255, 0, 0, 128}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(nothing, 0, 0), (TB_LITERAL(tb_bitmap_color){255, 0, 0, 128}));
     tb_bitmap_destroy(nothing);
     tb_bitmap_destroy(premultiplied);
     tb_bitmap_destroy(straight);
@@ -513,9 +522,10 @@ TB_TEST(media_bitmap, premultiplying_rounds_as_the_canvas_does)
     {
         for (uint32_t channel = 0; channel < 256; channel++)
         {
-            tb_bitmap_set_pixel(
-                bitmap, channel, alpha,
-                (tb_bitmap_color){(uint8_t)channel, (uint8_t)(255u - channel), 0, (uint8_t)alpha});
+            tb_bitmap_set_pixel(bitmap, channel, alpha,
+                                TB_LITERAL(tb_bitmap_color){(uint8_t)channel,
+                                                            (uint8_t)(255u - channel), 0,
+                                                            (uint8_t)alpha});
         }
     }
     tb_bitmap_premultiply(bitmap);
@@ -539,8 +549,9 @@ TB_TEST(media_bitmap, premultiplying_rounds_as_the_canvas_does)
     TB_TEST_EXPECT(!info_of(bitmap).premultiplied);
     for (uint32_t channel = 0; channel < 256; channel++)
     {
-        EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, channel, 255),
-                     ((tb_bitmap_color){(uint8_t)channel, (uint8_t)(255u - channel), 0, 255}));
+        EXPECT_COLOR(
+            tb_bitmap_get_pixel(bitmap, channel, 255),
+            (TB_LITERAL(tb_bitmap_color){(uint8_t)channel, (uint8_t)(255u - channel), 0, 255}));
         EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, channel, 0), clear);
     }
     tb_bitmap_unpremultiply(bitmap);
@@ -552,11 +563,12 @@ TB_TEST(media_bitmap, unpremultiplying_divides_by_alpha)
 {
     tb_bitmap *const bitmap = tb_bitmap_create(2, 1, TB_BITMAP_BGRA8, NULL);
     tb_bitmap_set_premultiplied(bitmap, true);
-    tb_bitmap_set_pixel(bitmap, 0, 0, (tb_bitmap_color){64, 32, 128, 128});
-    tb_bitmap_set_pixel(bitmap, 1, 0, (tb_bitmap_color){200, 0, 0, 100});
+    tb_bitmap_set_pixel(bitmap, 0, 0, TB_LITERAL(tb_bitmap_color){64, 32, 128, 128});
+    tb_bitmap_set_pixel(bitmap, 1, 0, TB_LITERAL(tb_bitmap_color){200, 0, 0, 100});
     tb_bitmap_unpremultiply(bitmap);
-    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 0, 0), ((tb_bitmap_color){128, 64, 255, 128}));
-    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 1, 0), ((tb_bitmap_color){255, 0, 0, 100}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 0, 0),
+                 (TB_LITERAL(tb_bitmap_color){128, 64, 255, 128}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(bitmap, 1, 0), (TB_LITERAL(tb_bitmap_color){255, 0, 0, 100}));
     tb_bitmap_destroy(bitmap);
 
     tb_bitmap *const gray = tb_bitmap_create(1, 1, TB_BITMAP_GRAY8, NULL);
@@ -575,9 +587,10 @@ TB_TEST(media_bitmap, a_color_key_becomes_transparent)
         tb_bitmap *const sheet = tb_bitmap_create(3, 2, formats[index], NULL);
         tb_bitmap_fill(sheet, magenta);
         tb_bitmap_set_pixel(sheet, 1, 0, red);
-        tb_bitmap_set_pixel(sheet, 2, 1, (tb_bitmap_color){255, 0, 255, 7});
+        tb_bitmap_set_pixel(sheet, 2, 1, TB_LITERAL(tb_bitmap_color){255, 0, 255, 7});
         TB_TEST_CONTEXT("%s", tb_bitmap_format_name(formats[index]));
-        TB_TEST_EXPECT_UINT(tb_bitmap_color_key(sheet, (tb_bitmap_color){255, 0, 255, 0}), ==, 5);
+        TB_TEST_EXPECT_UINT(tb_bitmap_color_key(sheet, TB_LITERAL(tb_bitmap_color){255, 0, 255, 0}),
+                            ==, 5);
         EXPECT_COLOR(tb_bitmap_get_pixel(sheet, 0, 0), clear);
         EXPECT_COLOR(tb_bitmap_get_pixel(sheet, 1, 0), red);
         EXPECT_COLOR(tb_bitmap_get_pixel(sheet, 2, 1), clear);
@@ -591,7 +604,7 @@ TB_TEST(media_bitmap, a_color_key_becomes_transparent)
 TB_TEST(media_bitmap, converting_keeps_what_pixels_are)
 {
     tb_bitmap *const rgba = numbered(4, 3, TB_BITMAP_RGBA8);
-    tb_bitmap_set_pixel(rgba, 0, 0, (tb_bitmap_color){1, 2, 3, 4});
+    tb_bitmap_set_pixel(rgba, 0, 0, TB_LITERAL(tb_bitmap_color){1, 2, 3, 4});
     tb_bitmap_premultiply(rgba);
     tb_bitmap *const bgra = tb_bitmap_convert(rgba, TB_BITMAP_BGRA8, NULL);
     tb_bitmap *const back = tb_bitmap_convert(bgra, TB_BITMAP_RGBA8, NULL);
@@ -612,7 +625,7 @@ TB_TEST(media_bitmap, converting_keeps_what_pixels_are)
                 (uint8_t)((54u * pixel.r + 183u * pixel.g + 19u * pixel.b + 128u) >> 8);
             EXPECT_COLOR(tb_bitmap_get_pixel(bgra, x, y), pixel);
             EXPECT_COLOR(tb_bitmap_get_pixel(colored, x, y),
-                         ((tb_bitmap_color){luminance, luminance, luminance, 255}));
+                         (TB_LITERAL(tb_bitmap_color){luminance, luminance, luminance, 255}));
         }
     }
     tb_bitmap_destroy(colored);
@@ -650,14 +663,14 @@ TB_TEST(media_bitmap, nearest_scaling_repeats_and_picks_pixels)
 TB_TEST(media_bitmap, bilinear_scaling_blends_by_alpha)
 {
     tb_bitmap *const flat = tb_bitmap_create(3, 3, TB_BITMAP_BGRA8, NULL);
-    tb_bitmap_fill(flat, (tb_bitmap_color){10, 200, 30, 255});
+    tb_bitmap_fill(flat, TB_LITERAL(tb_bitmap_color){10, 200, 30, 255});
     tb_bitmap *const flat_scaled = tb_bitmap_scale(flat, 7, 5, TB_BITMAP_BILINEAR, NULL);
     for (uint32_t y = 0; y < 5; y++)
     {
         for (uint32_t x = 0; x < 7; x++)
         {
             EXPECT_COLOR(tb_bitmap_get_pixel(flat_scaled, x, y),
-                         ((tb_bitmap_color){10, 200, 30, 255}));
+                         (TB_LITERAL(tb_bitmap_color){10, 200, 30, 255}));
         }
     }
     tb_bitmap *const numbers = numbered(4, 4, TB_BITMAP_RGBA8);
@@ -667,17 +680,17 @@ TB_TEST(media_bitmap, bilinear_scaling_blends_by_alpha)
     /* Opaque red beside transparent green: the middle is red, half covered. */
     tb_bitmap *const pair = tb_bitmap_create(2, 1, TB_BITMAP_RGBA8, NULL);
     tb_bitmap_set_pixel(pair, 0, 0, red);
-    tb_bitmap_set_pixel(pair, 1, 0, (tb_bitmap_color){0, 255, 0, 0});
+    tb_bitmap_set_pixel(pair, 1, 0, TB_LITERAL(tb_bitmap_color){0, 255, 0, 0});
     tb_bitmap *const wide = tb_bitmap_scale(pair, 4, 1, TB_BITMAP_BILINEAR, NULL);
     EXPECT_COLOR(tb_bitmap_get_pixel(wide, 0, 0), red);
-    EXPECT_COLOR(tb_bitmap_get_pixel(wide, 1, 0), ((tb_bitmap_color){255, 0, 0, 191}));
-    EXPECT_COLOR(tb_bitmap_get_pixel(wide, 2, 0), ((tb_bitmap_color){255, 0, 0, 64}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(wide, 1, 0), (TB_LITERAL(tb_bitmap_color){255, 0, 0, 191}));
+    EXPECT_COLOR(tb_bitmap_get_pixel(wide, 2, 0), (TB_LITERAL(tb_bitmap_color){255, 0, 0, 64}));
     EXPECT_COLOR(tb_bitmap_get_pixel(wide, 3, 0), clear);
     tb_bitmap_premultiply(pair);
     tb_bitmap *const wide_premultiplied = tb_bitmap_scale(pair, 4, 1, TB_BITMAP_BILINEAR, NULL);
     TB_TEST_EXPECT(info_of(wide_premultiplied).premultiplied);
     EXPECT_COLOR(tb_bitmap_get_pixel(wide_premultiplied, 1, 0),
-                 ((tb_bitmap_color){191, 0, 0, 191}));
+                 (TB_LITERAL(tb_bitmap_color){191, 0, 0, 191}));
     tb_bitmap *const gray = tb_bitmap_convert(numbers, TB_BITMAP_GRAY8, NULL);
     tb_bitmap *const gray_scaled = tb_bitmap_scale(gray, 1, 1, TB_BITMAP_BILINEAR, NULL);
     TB_TEST_EXPECT_UINT(info_of(gray_scaled).format, ==, TB_BITMAP_GRAY8);
@@ -696,17 +709,17 @@ TB_TEST(media_bitmap, bilinear_scaling_blends_by_alpha)
  * goes back to it. */
 TB_TEST(media_bitmap, every_block_comes_from_the_allocator_given)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_bitmap *const source = tb_bitmap_create(8, 8, TB_BITMAP_RGBA8, &allocator);
     tb_bitmap *made[7] = {0};
 
     tb_bitmap_fill(source, white);
     made[0] = tb_bitmap_duplicate(source, &allocator);
-    made[1] = tb_bitmap_copy_rect(source, (tb_bitmap_rect){1, 1, 3, 3}, &allocator);
+    made[1] = tb_bitmap_copy_rect(source, TB_LITERAL(tb_bitmap_rect){1, 1, 3, 3}, &allocator);
     made[2] = tb_bitmap_convert(source, TB_BITMAP_GRAY8, &allocator);
     made[3] = tb_bitmap_scale(source, 3, 3, TB_BITMAP_BILINEAR, &allocator);
-    made[4] = tb_bitmap_wrap_region(source, (tb_bitmap_rect){0, 0, 2, 2}, &allocator);
+    made[4] = tb_bitmap_wrap_region(source, TB_LITERAL(tb_bitmap_rect){0, 0, 2, 2}, &allocator);
     made[5] = tb_bitmap_create_from(tb_bitmap_const_pixels(source), 256, 8, 8, 32, TB_BITMAP_RGBA8,
                                     &allocator);
     made[6] = tb_bitmap_create(0, 0, TB_BITMAP_GRAY8, &allocator);
@@ -739,31 +752,31 @@ static void create_too_wide(void *context)
 
 static void read_outside(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     (void)tb_bitmap_get_pixel(bitmaps->rgba, 2, 0);
 }
 
 static void write_outside(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     tb_bitmap_set_pixel(bitmaps->rgba, 0, 1, white);
 }
 
 static void row_outside(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     (void)tb_bitmap_row(bitmaps->rgba, 1);
 }
 
 static void premultiply_gray(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     tb_bitmap_set_premultiplied(bitmaps->gray, true);
 }
 
 static void key_gray(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     (void)tb_bitmap_color_key(bitmaps->gray, white);
 }
 
@@ -783,7 +796,7 @@ static void narrow_stride(void *context)
 
 static void scale_to_nothing(void *context)
 {
-    const trap_bitmaps *const bitmaps = context;
+    const trap_bitmaps *const bitmaps = (const trap_bitmaps *)context;
     (void)tb_bitmap_scale(bitmaps->rgba, 0, 1, TB_BITMAP_NEAREST, NULL);
 }
 

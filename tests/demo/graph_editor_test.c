@@ -26,7 +26,7 @@ static tb_gui_stats stats_of(const gui_fixture *fixture)
 /* A Number node holding a number. */
 static uint32_t number_at(graph_model *graph, float number, float x, float y)
 {
-    const uint32_t id = graph_add(graph, GRAPH_NUMBER, (tb_vec2){x, y});
+    const uint32_t id = graph_add(graph, GRAPH_NUMBER, TB_LITERAL(tb_vec2){x, y});
 
     graph_find(graph, id)->number = number;
     return id;
@@ -45,10 +45,10 @@ TB_TEST(demo_graph_model, nodes_are_joined_and_worked_out)
     graph_init(&graph);
     const uint32_t two = number_at(&graph, 2.0f, 0.0f, 0.0f);
     const uint32_t three = number_at(&graph, 3.0f, 0.0f, 100.0f);
-    const uint32_t sum = graph_add(&graph, GRAPH_ADD, (tb_vec2){300.0f, 0.0f});
-    const uint32_t product = graph_add(&graph, GRAPH_MULTIPLY, (tb_vec2){600.0f, 0.0f});
-    const uint32_t negated = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){900.0f, 0.0f});
-    const uint32_t result = graph_add(&graph, GRAPH_RESULT, (tb_vec2){1200.0f, 0.0f});
+    const uint32_t sum = graph_add(&graph, GRAPH_ADD, TB_LITERAL(tb_vec2){300.0f, 0.0f});
+    const uint32_t product = graph_add(&graph, GRAPH_MULTIPLY, TB_LITERAL(tb_vec2){600.0f, 0.0f});
+    const uint32_t negated = graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){900.0f, 0.0f});
+    const uint32_t result = graph_add(&graph, GRAPH_RESULT, TB_LITERAL(tb_vec2){1200.0f, 0.0f});
 
     TB_TEST_EXPECT(graph_connect(&graph, two, sum, 0, NULL));
     TB_TEST_EXPECT(graph_connect(&graph, three, sum, 1, NULL));
@@ -93,10 +93,10 @@ TB_TEST(demo_graph_model, a_link_that_cannot_be_is_refused)
     const char *reason = NULL;
 
     graph_init(&graph);
-    const uint32_t first = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){0.0f, 0.0f});
-    const uint32_t second = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){300.0f, 0.0f});
-    const uint32_t third = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){600.0f, 0.0f});
-    const uint32_t result = graph_add(&graph, GRAPH_RESULT, (tb_vec2){900.0f, 0.0f});
+    const uint32_t first = graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){0.0f, 0.0f});
+    const uint32_t second = graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){300.0f, 0.0f});
+    const uint32_t third = graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){600.0f, 0.0f});
+    const uint32_t result = graph_add(&graph, GRAPH_RESULT, TB_LITERAL(tb_vec2){900.0f, 0.0f});
 
     TB_TEST_REQUIRE(graph_connect(&graph, first, second, 0, &reason));
     TB_TEST_REQUIRE(graph_connect(&graph, second, third, 0, &reason));
@@ -129,7 +129,8 @@ TB_TEST(demo_graph_model, a_long_chain_is_walked_without_recursion)
     const uint32_t first = before;
     for (size_t index = 0; index < LENGTH; index++)
     {
-        const uint32_t next = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){(float)index, 0.0f});
+        const uint32_t next =
+            graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){(float)index, 0.0f});
         graph_find(&graph, next)->inputs[0] = before;
         before = next;
     }
@@ -149,24 +150,25 @@ TB_TEST(demo_graph_model, a_point_finds_the_node_and_the_port_under_it)
     size_t input = 9;
 
     graph_init(&graph);
-    const uint32_t under = graph_add(&graph, GRAPH_ADD, (tb_vec2){100.0f, 100.0f});
-    const uint32_t over = graph_add(&graph, GRAPH_RESULT, (tb_vec2){160.0f, 120.0f});
+    const uint32_t under = graph_add(&graph, GRAPH_ADD, TB_LITERAL(tb_vec2){100.0f, 100.0f});
+    const uint32_t over = graph_add(&graph, GRAPH_RESULT, TB_LITERAL(tb_vec2){160.0f, 120.0f});
     const tb_canvas_rect rect = graph_node_rect(graph_find(&graph, under));
 
     TB_TEST_EXPECT_FLOAT_NEAR(rect.width, GRAPH_NODE_WIDTH, 1e-6);
     TB_TEST_EXPECT_FLOAT_NEAR(rect.height,
                               GRAPH_NODE_HEADING + 2.0f * GRAPH_NODE_ROW + GRAPH_NODE_FOOT, 1e-6);
-    TB_TEST_EXPECT_UINT(graph_node_at(&graph, (tb_vec2){110.0f, 110.0f}), ==, under);
+    TB_TEST_EXPECT_UINT(graph_node_at(&graph, TB_LITERAL(tb_vec2){110.0f, 110.0f}), ==, under);
     /* Where they overlap, the one added last is on top. */
-    TB_TEST_EXPECT_UINT(graph_node_at(&graph, (tb_vec2){200.0f, 130.0f}), ==, over);
-    TB_TEST_EXPECT_UINT(graph_node_at(&graph, (tb_vec2){0.0f, 0.0f}), ==, 0);
+    TB_TEST_EXPECT_UINT(graph_node_at(&graph, TB_LITERAL(tb_vec2){200.0f, 130.0f}), ==, over);
+    TB_TEST_EXPECT_UINT(graph_node_at(&graph, TB_LITERAL(tb_vec2){0.0f, 0.0f}), ==, 0);
 
     const tb_vec2 second = graph_input_place(graph_find(&graph, under), 1);
-    TB_TEST_EXPECT(
-        graph_input_at(&graph, (tb_vec2){second.x + 3.0f, second.y - 3.0f}, &node, &input));
+    TB_TEST_EXPECT(graph_input_at(&graph, TB_LITERAL(tb_vec2){second.x + 3.0f, second.y - 3.0f},
+                                  &node, &input));
     TB_TEST_EXPECT_UINT(node, ==, under);
     TB_TEST_EXPECT_UINT(input, ==, 1);
-    TB_TEST_EXPECT(!graph_input_at(&graph, (tb_vec2){second.x - 40.0f, second.y}, &node, &input));
+    TB_TEST_EXPECT(
+        !graph_input_at(&graph, TB_LITERAL(tb_vec2){second.x - 40.0f, second.y}, &node, &input));
     const tb_vec2 output = graph_output_place(graph_find(&graph, under));
     TB_TEST_EXPECT_UINT(graph_output_at(&graph, output), ==, under);
     /* A result has no output to find. */
@@ -186,8 +188,8 @@ TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
 
     graph_init(&graph);
     const uint32_t a = number_at(&graph, 4.0f, 0.0f, 0.0f);
-    const uint32_t b = graph_add(&graph, GRAPH_NEGATE, (tb_vec2){300.0f, 0.0f});
-    const uint32_t c = graph_add(&graph, GRAPH_RESULT, (tb_vec2){600.0f, 0.0f});
+    const uint32_t b = graph_add(&graph, GRAPH_NEGATE, TB_LITERAL(tb_vec2){300.0f, 0.0f});
+    const uint32_t c = graph_add(&graph, GRAPH_RESULT, TB_LITERAL(tb_vec2){600.0f, 0.0f});
     TB_TEST_REQUIRE(graph_connect(&graph, a, b, 0, NULL));
     TB_TEST_REQUIRE(graph_connect(&graph, b, c, 0, NULL));
 
@@ -198,7 +200,7 @@ TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
     TB_TEST_EXPECT_UINT(graph_selected_count(&graph), ==, 2);
     /* Several selected are not one. */
     TB_TEST_EXPECT_UINT(graph_selected_one(&graph), ==, 0);
-    graph_move_selected(&graph, (tb_vec2){10.0f, -5.0f});
+    graph_move_selected(&graph, TB_LITERAL(tb_vec2){10.0f, -5.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&graph, a)->position.x, 0.0, 1e-6);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&graph, b)->position.x, 310.0, 1e-6);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&graph, c)->position.y, -5.0, 1e-6);
@@ -206,10 +208,12 @@ TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
     /* A rectangle selects what it touches, in place of the selection or
      * beside it. */
     TB_TEST_EXPECT_UINT(
-        graph_select_in(&graph, (tb_canvas_rect){-10.0f, -10.0f, 50.0f, 50.0f}, false), ==, 1);
+        graph_select_in(&graph, TB_LITERAL(tb_canvas_rect){-10.0f, -10.0f, 50.0f, 50.0f}, false),
+        ==, 1);
     TB_TEST_EXPECT(graph_find(&graph, a)->selected);
     TB_TEST_EXPECT_UINT(
-        graph_select_in(&graph, (tb_canvas_rect){590.0f, -10.0f, 50.0f, 50.0f}, true), ==, 2);
+        graph_select_in(&graph, TB_LITERAL(tb_canvas_rect){590.0f, -10.0f, 50.0f, 50.0f}, true), ==,
+        2);
     graph_select_all(&graph, true);
     TB_TEST_EXPECT_UINT(graph_selected_count(&graph), ==, 3);
 
@@ -222,7 +226,7 @@ TB_TEST(demo_graph_model, the_selected_nodes_are_moved_and_removed)
     TB_TEST_EXPECT_UINT(graph_link_count(&graph), ==, 0);
     TB_TEST_EXPECT_UINT(graph_remove_selected(&graph), ==, 0);
     /* An id is never given twice. */
-    TB_TEST_EXPECT_UINT(graph_add(&graph, GRAPH_ADD, (tb_vec2){0.0f, 0.0f}), >, c);
+    TB_TEST_EXPECT_UINT(graph_add(&graph, GRAPH_ADD, TB_LITERAL(tb_vec2){0.0f, 0.0f}), >, c);
     graph_free(&graph);
 }
 
@@ -234,10 +238,10 @@ TB_TEST(demo_graph_model, nodes_are_copied_and_pasted_with_their_links)
 
     graph_init(&graph);
     TB_TEST_EXPECT_UINT(graph_copy(&graph), ==, 0);
-    TB_TEST_EXPECT_UINT(graph_paste(&graph, (tb_vec2){0.0f, 0.0f}), ==, 0);
+    TB_TEST_EXPECT_UINT(graph_paste(&graph, TB_LITERAL(tb_vec2){0.0f, 0.0f}), ==, 0);
     const uint32_t outside = number_at(&graph, 7.0f, 0.0f, 0.0f);
     const uint32_t inside = number_at(&graph, 2.0f, 0.0f, 100.0f);
-    const uint32_t sum = graph_add(&graph, GRAPH_ADD, (tb_vec2){300.0f, 50.0f});
+    const uint32_t sum = graph_add(&graph, GRAPH_ADD, TB_LITERAL(tb_vec2){300.0f, 50.0f});
     TB_TEST_REQUIRE(graph_connect(&graph, outside, sum, 0, NULL));
     TB_TEST_REQUIRE(graph_connect(&graph, inside, sum, 1, NULL));
     graph_select(&graph, inside, true);
@@ -291,15 +295,16 @@ TB_TEST(demo_graph_model, a_group_frames_its_nodes)
     TB_TEST_EXPECT_FLOAT_NEAR(rect.y, 100.0f - GRAPH_GROUP_MARGIN - GRAPH_GROUP_HEADING, 1e-4);
     TB_TEST_EXPECT_FLOAT_NEAR(rect.width, 300.0f + GRAPH_NODE_WIDTH + GRAPH_GROUP_MARGIN * 2.0f,
                               1e-3);
-    TB_TEST_EXPECT_UINT(graph_group_at(&graph, (tb_vec2){rect.x + 20.0f, rect.y + 10.0f}), ==,
-                        group);
-    TB_TEST_EXPECT_UINT(graph_group_at(&graph, (tb_vec2){rect.x + 20.0f, rect.y + 60.0f}), ==, 0);
+    TB_TEST_EXPECT_UINT(graph_group_at(&graph, TB_LITERAL(tb_vec2){rect.x + 20.0f, rect.y + 10.0f}),
+                        ==, group);
+    TB_TEST_EXPECT_UINT(graph_group_at(&graph, TB_LITERAL(tb_vec2){rect.x + 20.0f, rect.y + 60.0f}),
+                        ==, 0);
 
     /* Its heading selects its nodes, which move as one; its frame follows. */
     graph_select_all(&graph, false);
     TB_TEST_EXPECT_UINT(graph_select_group(&graph, group, false), ==, 2);
     TB_TEST_EXPECT(!graph_find(&graph, c)->selected);
-    graph_move_selected(&graph, (tb_vec2){50.0f, 0.0f});
+    graph_move_selected(&graph, TB_LITERAL(tb_vec2){50.0f, 0.0f});
     TB_TEST_REQUIRE(graph_group_rect(&graph, group, &rect));
     TB_TEST_EXPECT_FLOAT_NEAR(rect.x, 150.0f - GRAPH_GROUP_MARGIN, 1e-4);
 
@@ -372,8 +377,8 @@ static void open_empty(gui_fixture *fixture, graph_editor *editor)
 static void drag(gui_fixture *fixture, const graph_editor *editor, tb_vec2 from, tb_vec2 to)
 {
     const tb_vec2 begin = graph_editor_place(editor, from);
-    const tb_vec2 middle =
-        graph_editor_place(editor, (tb_vec2){(from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f});
+    const tb_vec2 middle = graph_editor_place(
+        editor, TB_LITERAL(tb_vec2){(from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f});
     const tb_vec2 end = graph_editor_place(editor, to);
 
     gui_move(fixture, begin.x, begin.y);
@@ -390,7 +395,7 @@ static void drag(gui_fixture *fixture, const graph_editor *editor, tb_vec2 from,
 TB_TEST(demo_graph_editor, a_thousand_nodes_are_painted_only_where_seen)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     gui_resize(&fixture, WINDOW_WIDTH, WINDOW_HEIGHT, 1.0f);
@@ -427,15 +432,17 @@ TB_TEST(demo_graph_editor, a_thousand_nodes_are_painted_only_where_seen)
 TB_TEST(demo_graph_editor, a_node_is_selected_and_dragged)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
-    const uint32_t first = graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){40.0f, 40.0f});
-    const uint32_t second = graph_editor_add(&editor, GRAPH_NEGATE, (tb_vec2){40.0f, 200.0f});
+    const uint32_t first =
+        graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){40.0f, 40.0f});
+    const uint32_t second =
+        graph_editor_add(&editor, GRAPH_NEGATE, TB_LITERAL(tb_vec2){40.0f, 200.0f});
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(graph_selected_one(&editor.graph), ==, second);
 
-    drag(&fixture, &editor, (tb_vec2){60.0f, 50.0f}, (tb_vec2){160.0f, 80.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){60.0f, 50.0f}, TB_LITERAL(tb_vec2){160.0f, 80.0f});
     TB_TEST_EXPECT_UINT(graph_selected_one(&editor.graph), ==, first);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, first)->position.x, 140.0, 0.01);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, first)->position.y, 70.0, 0.01);
@@ -445,11 +452,12 @@ TB_TEST(demo_graph_editor, a_node_is_selected_and_dragged)
     TB_TEST_EXPECT_INT(editor.drag, ==, GRAPH_DRAG_NONE);
 
     /* Zoomed out by the wheel, the same drag in the graph moves it as far. */
-    const tb_vec2 over = graph_editor_place(&editor, (tb_vec2){150.0f, 80.0f});
+    const tb_vec2 over = graph_editor_place(&editor, TB_LITERAL(tb_vec2){150.0f, 80.0f});
     gui_move(&fixture, over.x, over.y);
     gui_wheel(&fixture, -3.0f);
     TB_TEST_EXPECT_FLOAT(editor.view.zoom, <, 0.7f);
-    drag(&fixture, &editor, (tb_vec2){150.0f, 80.0f}, (tb_vec2){350.0f, 180.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){150.0f, 80.0f},
+         TB_LITERAL(tb_vec2){350.0f, 180.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, first)->position.x, 340.0, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, first)->position.y, 170.0, 0.05);
     graph_editor_close(&editor);
@@ -462,12 +470,15 @@ TB_TEST(demo_graph_editor, a_node_is_selected_and_dragged)
 TB_TEST(demo_graph_editor, ports_are_joined_by_dragging_between_them)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
-    const uint32_t number = graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){0.0f, 0.0f});
-    const uint32_t negate = graph_editor_add(&editor, GRAPH_NEGATE, (tb_vec2){240.0f, 0.0f});
-    const uint32_t result = graph_editor_add(&editor, GRAPH_RESULT, (tb_vec2){480.0f, 0.0f});
+    const uint32_t number =
+        graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){0.0f, 0.0f});
+    const uint32_t negate =
+        graph_editor_add(&editor, GRAPH_NEGATE, TB_LITERAL(tb_vec2){240.0f, 0.0f});
+    const uint32_t result =
+        graph_editor_add(&editor, GRAPH_RESULT, TB_LITERAL(tb_vec2){480.0f, 0.0f});
     graph_find(&editor.graph, number)->number = 6.0f;
     editor.graph.stale = true;
     gui_update(&fixture);
@@ -478,14 +489,15 @@ TB_TEST(demo_graph_editor, ports_are_joined_by_dragging_between_them)
     /* Let go over a node's body, the link takes its first free input. */
     const tb_canvas_rect body = graph_node_rect(graph_find(&editor.graph, result));
     drag(&fixture, &editor, graph_output_place(graph_find(&editor.graph, negate)),
-         (tb_vec2){body.x + body.width * 0.5f, body.y + body.height - 6.0f});
+         TB_LITERAL(tb_vec2){body.x + body.width * 0.5f, body.y + body.height - 6.0f});
     TB_TEST_EXPECT_UINT(graph_find(&editor.graph, result)->inputs[0], ==, negate);
     TB_TEST_EXPECT(graph_find(&editor.graph, result)->valued);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, result)->value, -6.0, 1e-6);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(editor.message), TB_TEXT("Joined.")));
 
     /* Back to the number: a loop. */
-    const uint32_t again = graph_editor_add(&editor, GRAPH_NEGATE, (tb_vec2){240.0f, 160.0f});
+    const uint32_t again =
+        graph_editor_add(&editor, GRAPH_NEGATE, TB_LITERAL(tb_vec2){240.0f, 160.0f});
     TB_TEST_REQUIRE(graph_connect(&editor.graph, negate, again, 0, NULL));
     drag(&fixture, &editor, graph_output_place(graph_find(&editor.graph, again)),
          graph_input_place(graph_find(&editor.graph, negate), 0));
@@ -514,15 +526,17 @@ TB_TEST(demo_graph_editor, ports_are_joined_by_dragging_between_them)
 TB_TEST(demo_graph_editor, a_band_selects_and_the_keys_edit_the_selection)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
-    (void)graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){0.0f, 0.0f});
-    (void)graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){0.0f, 100.0f});
-    const uint32_t apart = graph_editor_add(&editor, GRAPH_RESULT, (tb_vec2){400.0f, 300.0f});
+    (void)graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){0.0f, 0.0f});
+    (void)graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){0.0f, 100.0f});
+    const uint32_t apart =
+        graph_editor_add(&editor, GRAPH_RESULT, TB_LITERAL(tb_vec2){400.0f, 300.0f});
     gui_update(&fixture);
 
-    drag(&fixture, &editor, (tb_vec2){-30.0f, -30.0f}, (tb_vec2){100.0f, 130.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){-30.0f, -30.0f},
+         TB_LITERAL(tb_vec2){100.0f, 130.0f});
     TB_TEST_EXPECT_UINT(graph_selected_count(&editor.graph), ==, 2);
     TB_TEST_EXPECT(!graph_find(&editor.graph, apart)->selected);
     /* Several are selected: the inspector shows none. */
@@ -551,12 +565,12 @@ TB_TEST(demo_graph_editor, a_band_selects_and_the_keys_edit_the_selection)
     TB_TEST_REQUIRE(graph_group_rect(&editor.graph, group, &frame));
     graph_select_all(&editor.graph, false);
     gui_update(&fixture);
-    drag(&fixture, &editor, (tb_vec2){frame.x + 30.0f, frame.y + 10.0f},
-         (tb_vec2){frame.x + 10.0f, frame.y - 40.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){frame.x + 30.0f, frame.y + 10.0f},
+         TB_LITERAL(tb_vec2){frame.x + 10.0f, frame.y - 40.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, apart)->position.x, 380.0, 0.01);
     TB_TEST_EXPECT_FLOAT_NEAR(graph_find(&editor.graph, apart)->position.y, 250.0, 0.01);
     /* A press on nothing selects nothing. */
-    drag(&fixture, &editor, (tb_vec2){20.0f, 520.0f}, (tb_vec2){30.0f, 530.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){20.0f, 520.0f}, TB_LITERAL(tb_vec2){30.0f, 530.0f});
     TB_TEST_EXPECT_UINT(graph_selected_count(&editor.graph), ==, 0);
     graph_editor_close(&editor);
     gui_fixture_close(&fixture);
@@ -567,10 +581,10 @@ TB_TEST(demo_graph_editor, a_band_selects_and_the_keys_edit_the_selection)
 TB_TEST(demo_graph_editor, the_view_is_zoomed_about_the_mouse_and_panned)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
-    (void)graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){0.0f, 0.0f});
+    (void)graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){0.0f, 0.0f});
     const tb_canvas_rect canvas = tb_widget_rect(editor.canvas);
     const tb_vec2 mouse = {canvas.x + 300.0f, canvas.y + 200.0f};
     gui_move(&fixture, mouse.x, mouse.y);
@@ -603,8 +617,8 @@ TB_TEST(demo_graph_editor, the_view_is_zoomed_about_the_mouse_and_panned)
     gui_key(&fixture, TB_KEY_F, 0);
     TB_TEST_EXPECT_FLOAT_NEAR(editor.view.zoom, 1.0, 1e-4);
     const tb_vec2 middle = graph_editor_place(
-        &editor,
-        (tb_vec2){GRAPH_NODE_WIDTH * 0.5f, graph_node_rect(&editor.graph.nodes[0]).height * 0.5f});
+        &editor, TB_LITERAL(tb_vec2){GRAPH_NODE_WIDTH * 0.5f,
+                                     graph_node_rect(&editor.graph.nodes[0]).height * 0.5f});
     TB_TEST_EXPECT_FLOAT_NEAR(middle.x, canvas.x + canvas.width * 0.5f, 0.5);
     TB_TEST_EXPECT_FLOAT_NEAR(middle.y, canvas.y + canvas.height * 0.5f, 0.5);
     graph_editor_close(&editor);
@@ -616,7 +630,7 @@ TB_TEST(demo_graph_editor, the_view_is_zoomed_about_the_mouse_and_panned)
 TB_TEST(demo_graph_editor, the_context_menu_adds_a_node_where_it_was_asked_for)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
     const tb_vec2 asked = {220.0f, 140.0f};
@@ -635,7 +649,8 @@ TB_TEST(demo_graph_editor, the_context_menu_adds_a_node_where_it_was_asked_for)
 
     /* On a node that is not selected, it selects it, and Delete removes it. */
     graph_select_all(&editor.graph, false);
-    const tb_vec2 on = graph_editor_place(&editor, (tb_vec2){asked.x + 20.0f, asked.y + 10.0f});
+    const tb_vec2 on =
+        graph_editor_place(&editor, TB_LITERAL(tb_vec2){asked.x + 20.0f, asked.y + 10.0f});
     gui_move(&fixture, on.x, on.y);
     gui_press(&fixture, TB_MOUSE_BUTTON_RIGHT);
     gui_release(&fixture, TB_MOUSE_BUTTON_RIGHT);
@@ -655,15 +670,17 @@ TB_TEST(demo_graph_editor, the_context_menu_adds_a_node_where_it_was_asked_for)
 TB_TEST(demo_graph_editor, the_inspector_edits_the_selected_node)
 {
     gui_fixture fixture = {0};
-    graph_editor editor = {0};
+    graph_editor editor = TB_ZERO;
 
     open_empty(&fixture, &editor);
-    const uint32_t number = graph_editor_add(&editor, GRAPH_NUMBER, (tb_vec2){0.0f, 0.0f});
-    const uint32_t result = graph_editor_add(&editor, GRAPH_RESULT, (tb_vec2){240.0f, 0.0f});
+    const uint32_t number =
+        graph_editor_add(&editor, GRAPH_NUMBER, TB_LITERAL(tb_vec2){0.0f, 0.0f});
+    const uint32_t result =
+        graph_editor_add(&editor, GRAPH_RESULT, TB_LITERAL(tb_vec2){240.0f, 0.0f});
     TB_TEST_REQUIRE(graph_connect(&editor.graph, number, result, 0, NULL));
     graph_select_only(&editor.graph, number);
     gui_update(&fixture);
-    drag(&fixture, &editor, (tb_vec2){20.0f, 10.0f}, (tb_vec2){20.0f, 10.0f});
+    drag(&fixture, &editor, TB_LITERAL(tb_vec2){20.0f, 10.0f}, TB_LITERAL(tb_vec2){20.0f, 10.0f});
     TB_TEST_REQUIRE_UINT(editor.shown, ==, number);
     TB_TEST_REQUIRE_UINT(tb_inspector_row_count(editor.inspector), ==, 4);
 

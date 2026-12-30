@@ -49,7 +49,7 @@ TB_TEST(canvas_slice, corners_keep_their_units_at_every_scale)
 
     for (size_t at = 0; at < sizeof(scales) / sizeof(scales[0]); at++)
     {
-        tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+        tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
         const size_t count =
             tb_canvas_nine_slice_layout(&slice, SIDE, SIDE, rect, scales[at], slices);
         TB_TEST_REQUIRE_UINT(count, ==, 9);
@@ -82,7 +82,7 @@ TB_TEST(canvas_slice, edges_land_on_whole_pixels_off_the_grid)
 
     for (size_t at = 0; at < sizeof(scales) / sizeof(scales[0]); at++)
     {
-        tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+        tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
         const float scale = scales[at];
         const size_t count = tb_canvas_nine_slice_layout(&slice, 16, 16, rect, scale, slices);
         TB_TEST_REQUIRE_UINT(count, ==, 9);
@@ -108,7 +108,7 @@ TB_TEST(canvas_slice, whole_pixels_draw_each_texel_as_whole_pixels)
     const tb_canvas_nine_slice slice = {
         .left = 4, .top = 4, .right = 4, .bottom = 4, .scale = 2.0f, .whole_pixels = true};
     const tb_canvas_rect rect = {0.0f, 0.0f, 80.0f, 40.0f};
-    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
 
     /* At 1: 2 pixels a texel. */
     TB_TEST_REQUIRE_UINT(tb_canvas_nine_slice_layout(&slice, 12, 12, rect, 1.0f, slices), ==, 9);
@@ -134,9 +134,9 @@ TB_TEST(canvas_slice, whole_pixels_draw_each_texel_as_whole_pixels)
 TB_TEST(canvas_slice, borders_shrink_to_fit_a_small_rectangle)
 {
     const tb_canvas_nine_slice slice = {.left = 8, .top = 8, .right = 8, .bottom = 8};
-    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
-    const size_t count = tb_canvas_nine_slice_layout(&slice, SIDE, SIDE,
-                                                     (tb_canvas_rect){0, 0, 10, 40}, 1.0f, slices);
+    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
+    const size_t count = tb_canvas_nine_slice_layout(
+        &slice, SIDE, SIDE, TB_LITERAL(tb_canvas_rect){0, 0, 10, 40}, 1.0f, slices);
 
     /* No middle column is left across: six slices. */
     TB_TEST_REQUIRE_UINT(count, ==, 6);
@@ -144,8 +144,8 @@ TB_TEST(canvas_slice, borders_shrink_to_fit_a_small_rectangle)
     TB_TEST_EXPECT_FLOAT(slices[1].rect.x, ==, 5.0f);
 
     const tb_canvas_nine_slice wide = {.left = 30, .right = 30};
-    const size_t cut = tb_canvas_nine_slice_layout(&wide, SIDE, SIDE,
-                                                   (tb_canvas_rect){0, 0, 100, 10}, 1.0f, slices);
+    const size_t cut = tb_canvas_nine_slice_layout(
+        &wide, SIDE, SIDE, TB_LITERAL(tb_canvas_rect){0, 0, 100, 10}, 1.0f, slices);
     TB_TEST_REQUIRE_UINT(cut, ==, 1);
     TB_TEST_EXPECT_UINT(slices[0].source.width, ==, SIDE);
 }
@@ -154,7 +154,7 @@ TB_TEST(canvas_slice, borders_shrink_to_fit_a_small_rectangle)
  * a sprite sheet's frame; no insets is the image stretched whole. */
 TB_TEST(canvas_slice, hollow_panels_and_sources)
 {
-    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = {0};
+    tb_canvas_slice slices[TB_CANVAS_NINE_SLICES] = TB_ZERO;
     const tb_canvas_rect rect = {0, 0, 50, 50};
     const tb_canvas_nine_slice hollow = {
         .left = 2, .top = 2, .right = 2, .bottom = 2, .hollow = true};

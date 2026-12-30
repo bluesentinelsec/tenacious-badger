@@ -39,19 +39,19 @@ typedef struct fs_state
 
 static tb_path_view fs_view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void write_the_file(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
 
     (void)tb_fs_write_file(fs_view(state->path), state->bytes, state->size);
 }
 
 static void run_write(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t failures = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -66,7 +66,7 @@ static void run_write(void *context)
 
 static void run_replace(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t failures = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -81,7 +81,7 @@ static void run_replace(void *context)
 
 static void run_write_cached(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t failures = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -96,7 +96,7 @@ static void run_write_cached(void *context)
 
 static void run_replace_cached(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t failures = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -111,7 +111,7 @@ static void run_replace_cached(void *context)
 
 static void run_read(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
@@ -129,12 +129,12 @@ static void run_read(void *context)
 
 static void run_query(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
     {
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
 
         (void)tb_fs_query(fs_view(state->path), &info);
         total += info.size;
@@ -142,16 +142,28 @@ static void run_query(void *context)
     tb_bench_keep(total);
 }
 
+/* The C library's bounds-checked opening of a file, where it has one: a library that has it
+ * may warn of the other. NULL where the file cannot be opened. */
+static FILE *open_stream(const char *path, const char *mode)
+{
+#if defined(__STDC_SECURE_LIB__) || defined(__STDC_LIB_EXT1__)
+    FILE *stream = NULL;
+    return fopen_s(&stream, path, mode) == 0 ? stream : NULL;
+#else
+    return fopen(path, mode);
+#endif
+}
+
 /* The same with the C library: a stream opened, written or read in one call,
  * and closed. */
 static void run_write_with_streams(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
     {
-        FILE *const file = fopen(state->path, "wb");
+        FILE *const file = open_stream(state->path, "wb");
 
         if (file != NULL)
         {
@@ -164,12 +176,12 @@ static void run_write_with_streams(void *context)
 
 static void run_read_with_streams(void *context)
 {
-    const fs_state *const state = context;
+    const fs_state *const state = (const fs_state *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < state->rounds; round++)
     {
-        FILE *const file = fopen(state->path, "rb");
+        FILE *const file = open_stream(state->path, "rb");
 
         if (file != NULL)
         {
@@ -235,11 +247,12 @@ void tb_bench_fs(tb_bench *bench)
     {
         return;
     }
-    state.root = tb_calloc(FS_PATH_CAPACITY, 1);
-    state.path = tb_calloc(FS_PATH_CAPACITY, 1);
-    state.bytes = tb_malloc(FS_LARGE_SIZE);
+    state.root = (char *)tb_calloc(FS_PATH_CAPACITY, 1);
+    state.path = (char *)tb_calloc(FS_PATH_CAPACITY, 1);
+    state.bytes = (unsigned char *)tb_malloc(FS_LARGE_SIZE);
     memset(state.bytes, 0x5A, FS_LARGE_SIZE);
-    if (tb_fs_temp_directory((tb_path_view){0}, state.root, FS_PATH_CAPACITY) == TB_FS_OK &&
+    if (tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, state.root, FS_PATH_CAPACITY) ==
+            TB_FS_OK &&
         tb_path_join(tb_fs_native_style(), fs_view(state.root), fs_view("bench.bin"), state.path,
                      FS_PATH_CAPACITY, &required) == TB_PATH_OK)
     {

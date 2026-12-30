@@ -39,13 +39,13 @@ typedef struct icon_case
 
 static size_t shelf_count(void *user)
 {
-    const shelf *const assets = user;
+    const shelf *const assets = (const shelf *)user;
     return assets->count;
 }
 
 static tb_text shelf_label(void *user, size_t index, char *buffer, size_t capacity)
 {
-    shelf *const assets = user;
+    shelf *const assets = (shelf *)user;
 
     assets->asked++;
     return tb_text_make(buffer, tb_fmt_buffer(buffer, capacity, "Asset %zu", index));
@@ -53,7 +53,7 @@ static tb_text shelf_label(void *user, size_t index, char *buffer, size_t capaci
 
 static const tb_image *shelf_image(void *user, size_t index)
 {
-    const shelf *const assets = user;
+    const shelf *const assets = (const shelf *)user;
 
     (void)index;
     return assets->art;
@@ -61,13 +61,13 @@ static const tb_image *shelf_image(void *user, size_t index)
 
 static bool shelf_tint(void *user, size_t index, tb_vec4 *tint)
 {
-    const shelf *const assets = user;
+    const shelf *const assets = (const shelf *)user;
 
     if (!assets->tinted || index != 1)
     {
         return false;
     }
-    *tint = (tb_vec4){1.0f, 0.5f, 0.25f, 1.0f};
+    *tint = TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.25f, 1.0f};
     return true;
 }
 
@@ -75,23 +75,23 @@ static bool shelf_tint(void *user, size_t index, tb_vec4 *tint)
  * number. */
 static bool shelf_drag(void *user, size_t index, tb_gui_drag_desc *desc)
 {
-    shelf *const assets = user;
+    shelf *const assets = (shelf *)user;
 
     if (index == 0)
     {
         return false;
     }
     assets->dragged = index;
-    *desc = (tb_gui_drag_desc){.type = "asset",
-                               .data = &assets->dragged,
-                               .size = sizeof(assets->dragged),
-                               .text = "Asset"};
+    *desc = TB_LITERAL(tb_gui_drag_desc){.type = "asset",
+                                         .data = &assets->dragged,
+                                         .size = sizeof(assets->dragged),
+                                         .text = "Asset"};
     return true;
 }
 
 static void count_change(const tb_gui_event *event, void *user)
 {
-    icon_case *const made = user;
+    icon_case *const made = (icon_case *)user;
 
     TB_TEST_EXPECT_UINT(event->kind, ==, TB_GUI_EVENT_COMMAND);
     made->changes++;
@@ -99,7 +99,7 @@ static void count_change(const tb_gui_event *event, void *user)
 
 static void count_activation(const tb_gui_event *event, void *user)
 {
-    icon_case *const made = user;
+    icon_case *const made = (icon_case *)user;
 
     (void)event;
     made->activations++;
@@ -107,7 +107,7 @@ static void count_activation(const tb_gui_event *event, void *user)
 
 static void take_drop(const tb_gui_event *event, void *user)
 {
-    icon_case *const made = user;
+    icon_case *const made = (icon_case *)user;
 
     if (event->drag != NULL && tb_str_equal(event->drag->type, "asset") &&
         event->drag->size == sizeof(made->dropped))
@@ -123,23 +123,21 @@ static void take_drop(const tb_gui_event *event, void *user)
 static void open_grid(icon_case *made, tb_listbox_selectmode mode, size_t count, bool drags)
 {
     gui_fixture_open(&made->fixture, 1.0f);
-    made->assets = (shelf){.count = count};
+    made->assets = TB_LITERAL(shelf){.count = count};
     made->grid = tb_iconview(tb_gui_root(made->fixture.gui),
-                             &(tb_iconview_desc){.source = {.user = &made->assets,
-                                                            .count = shelf_count,
-                                                            .label = shelf_label,
-                                                            .image = shelf_image,
-                                                            .tint = shelf_tint,
-                                                            .drag = drags ? shelf_drag : NULL},
-                                                 .selectmode = mode,
-                                                 .width = 300.0f,
-                                                 .height = 200.0f,
-                                                 .command = count_change,
-                                                 .activate_command = count_activation,
-                                                 .user = made});
+                             TB_TEMPORARY(tb_iconview_desc,
+                                          .source = {.user = &made->assets,
+                                                     .count = shelf_count,
+                                                     .label = shelf_label,
+                                                     .image = shelf_image,
+                                                     .tint = shelf_tint,
+                                                     .drag = drags ? shelf_drag : NULL},
+                                          .selectmode = mode, .width = 300.0f, .height = 200.0f,
+                                          .command = count_change,
+                                          .activate_command = count_activation, .user = made));
     TB_TEST_REQUIRE(tb_grid(made->grid, NULL));
     made->bin = gui_box(tb_gui_root(made->fixture.gui), 100.0f, 100.0f);
-    TB_TEST_REQUIRE(tb_grid(made->bin, &(tb_grid_options){.column = 1}));
+    TB_TEST_REQUIRE(tb_grid(made->bin, TB_TEMPORARY(tb_grid_options, .column = 1)));
     TB_TEST_REQUIRE(tb_bind(made->bin, TB_GUI_EVENT_DROP, take_drop, made));
     gui_update(&made->fixture);
 }
@@ -168,7 +166,7 @@ static void click_item(icon_case *made, size_t index, tb_mouse_button button, ui
 
 static float offset_of(const icon_case *made)
 {
-    tb_gui_value offset = {0};
+    tb_gui_value offset = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(made->grid, "offset", &offset));
     return offset.number;
@@ -183,7 +181,7 @@ static float offset_of(const icon_case *made)
  * rest allocates nothing. */
 TB_TEST(gui_iconview, cells_wrap_to_the_width_and_those_in_view_are_drawn)
 {
-    icon_case made = {0};
+    icon_case made = TB_ZERO;
     tb_gui_stats stats = {0};
 
     open_grid(&made, TB_LISTBOX_BROWSE, 100000, false);
@@ -196,8 +194,9 @@ TB_TEST(gui_iconview, cells_wrap_to_the_width_and_those_in_view_are_drawn)
     TB_TEST_EXPECT_FLOAT_NEAR(fifth.width, 96.0f, 1e-3);
     TB_TEST_EXPECT_UINT(tb_iconview_item_at(made.grid, gui_middle(fifth)), ==, 4);
     /* Outside the grid, and under its bar, there is no item. */
-    TB_TEST_EXPECT_UINT(tb_iconview_item_at(made.grid, (tb_vec2){rect.x - 5.0f, rect.y + 5.0f}), ==,
-                        SIZE_MAX);
+    TB_TEST_EXPECT_UINT(
+        tb_iconview_item_at(made.grid, TB_LITERAL(tb_vec2){rect.x - 5.0f, rect.y + 5.0f}), ==,
+        SIZE_MAX);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_iconview_item_rect(made.grid, 100000).width, 0.0f, 1e-3);
 
     tb_gui_stats_of(made.fixture.gui, &stats);
@@ -245,7 +244,7 @@ TB_TEST(gui_iconview, cells_wrap_to_the_width_and_those_in_view_are_drawn)
  * End and the pages as in a list; Enter and a double click activate. */
 TB_TEST(gui_iconview, the_arrows_move_both_ways_and_enter_activates)
 {
-    icon_case made = {0};
+    icon_case made = TB_ZERO;
 
     open_grid(&made, TB_LISTBOX_BROWSE, 10, false);
     click_item(&made, 0, TB_MOUSE_BUTTON_LEFT, 0);
@@ -294,7 +293,8 @@ TB_TEST(gui_iconview, the_arrows_move_both_ways_and_enter_activates)
     TB_TEST_EXPECT_FLOAT_NEAR(offset_of(&made), 0.0f, 1e-3);
     gui_wheel(&made.fixture, -1.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(offset_of(&made), 48.0f, 1e-3);
-    gui_click(&made.fixture, (tb_vec2){rect.x + rect.width - 4.0f, rect.y + rect.height - 6.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){rect.x + rect.width - 4.0f, rect.y + rect.height - 6.0f});
     TB_TEST_EXPECT(offset_of(&made) > 48.0f);
     gui_move(&made.fixture, rect.x + rect.width - 4.0f, rect.y + rect.height - 8.0f);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
@@ -309,7 +309,7 @@ TB_TEST(gui_iconview, the_arrows_move_both_ways_and_enter_activates)
  * mouse dragged. */
 TB_TEST(gui_iconview, items_are_chosen_in_a_list_box_s_modes)
 {
-    icon_case made = {0};
+    icon_case made = TB_ZERO;
     size_t chosen[12] = {0};
 
     open_grid(&made, TB_LISTBOX_EXTENDED, 10, false);
@@ -379,7 +379,7 @@ TB_TEST(gui_iconview, items_are_chosen_in_a_list_box_s_modes)
  * of them pressed and let go unmoved is chosen alone. */
 TB_TEST(gui_iconview, an_item_is_dragged_out_with_what_its_source_gives)
 {
-    icon_case made = {0};
+    icon_case made = TB_ZERO;
     size_t chosen[12] = {0};
 
     open_grid(&made, TB_LISTBOX_EXTENDED, 10, true);
@@ -440,8 +440,8 @@ TB_TEST(gui_iconview, an_item_is_dragged_out_with_what_its_source_gives)
 
 TB_TEST(gui_iconview, the_source_is_asked_again_and_other_widgets_are_refused)
 {
-    icon_case made = {0};
-    tb_gui_value value = {0};
+    icon_case made = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
     size_t chosen[4] = {0};
 
     open_grid(&made, TB_LISTBOX_MULTIPLE, 10, false);
@@ -488,7 +488,7 @@ TB_TEST(gui_iconview, the_source_is_asked_again_and_other_widgets_are_refused)
     gui_update(&made.fixture);
     /* A grid made with nothing has its sizes of four cells by three. */
     const tb_widget bare = tb_iconview(tb_gui_root(made.fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(bare, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(bare, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&made.fixture);
     TB_TEST_EXPECT(tb_widget_natural_size(bare).x > 96.0f * 4.0f);
     TB_TEST_EXPECT(tb_widget_natural_size(bare).y > 96.0f * 3.0f);
@@ -506,7 +506,7 @@ TB_TEST(gui_iconview, the_source_is_asked_again_and_other_widgets_are_refused)
     TB_TEST_EXPECT_UINT(tb_iconview_active(other), ==, SIZE_MAX);
     TB_TEST_EXPECT(!tb_iconview_activate(other, 0));
     TB_TEST_EXPECT(!tb_iconview_see(other, 0));
-    TB_TEST_EXPECT_UINT(tb_iconview_item_at(other, (tb_vec2){0}), ==, SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_iconview_item_at(other, TB_LITERAL(tb_vec2){0}), ==, SIZE_MAX);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_iconview_item_rect(other, 0).width, 0.0f, 1e-3);
     gui_fixture_close(&made.fixture);
 }
@@ -519,7 +519,7 @@ TB_TEST(gui_iconview, the_source_is_asked_again_and_other_widgets_are_refused)
  * the source says; and a tree's item's picture before its text. */
 TB_TEST(gui_iconview, pictures_are_drawn_fitted_and_tinted)
 {
-    icon_case made = {0};
+    icon_case made = TB_ZERO;
     tb_window_system *system = NULL;
     tb_window *window = NULL;
     tb_renderer *renderer = NULL;
@@ -536,25 +536,25 @@ TB_TEST(gui_iconview, pictures_are_drawn_fitted_and_tinted)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "gui", .width = 400, .height = 300, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "gui", .width = 400,
+                                      .height = 300, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
-    tb_image *const picture = tb_image_create(renderer, &(tb_image_desc){.width = 4, .height = 2},
-                                              pixels, sizeof(pixels));
+    tb_image *const picture = tb_image_create(
+        renderer, TB_TEMPORARY(tb_image_desc, .width = 4, .height = 2), pixels, sizeof(pixels));
     TB_TEST_REQUIRE_POINTER(picture, !=, NULL);
 
     open_grid(&made, TB_LISTBOX_BROWSE, 3, false);
     made.assets.art = picture;
     made.assets.tinted = true;
     const tb_widget tree = tb_treeview(tb_gui_root(made.fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(tree, &(tb_grid_options){.row = 1}));
-    const tb_tree_item item =
-        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "Mesh"});
+    TB_TEST_REQUIRE(tb_grid(tree, TB_TEMPORARY(tb_grid_options, .row = 1)));
+    const tb_tree_item item = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                                                 TB_TEMPORARY(tb_tree_item_desc, .text = "Mesh"));
     TB_TEST_REQUIRE(tb_treeview_set_item_image(tree, item, picture));
     gui_update(&made.fixture);
     const tb_ui_command *const commands = tb_gui_commands(made.fixture.gui, &count);

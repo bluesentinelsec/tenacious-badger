@@ -90,8 +90,8 @@ TB_TEST(font_atlas, draws_a_glyph_once_and_finds_it_after)
     tb_font_atlas_clear_dirty(atlas);
     const uint16_t glyph = tb_font_find_glyph(roboto, 'g');
     const tb_font_raster_options size = smooth(30.0f, 0.0f);
-    tb_font_atlas_glyph first = {0};
-    tb_font_error error = {0};
+    tb_font_atlas_glyph first = TB_ZERO;
+    tb_font_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, glyph, &size, &first, &error), ==,
                          TB_FONT_OK);
     TB_TEST_EXPECT_STRING(error.reason, ==, "");
@@ -143,7 +143,7 @@ TB_TEST(font_atlas, draws_a_glyph_once_and_finds_it_after)
     tb_font_atlas_clear_dirty(atlas);
 
     /* Asked for again, it is found: nothing is drawn or changed. */
-    tb_font_atlas_glyph again = {0};
+    tb_font_atlas_glyph again = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, glyph, &size, &again, NULL), ==,
                          TB_FONT_OK);
     TB_TEST_EXPECT_UINT(again.rect.x, ==, first.rect.x);
@@ -154,7 +154,7 @@ TB_TEST(font_atlas, draws_a_glyph_once_and_finds_it_after)
     /* Another size, or the aliased mode, is another glyph. */
     const tb_font_raster_options other_size = smooth(31.0f, 0.0f);
     const tb_font_raster_options aliased = {30.0f, 0.0f, TB_FONT_RASTER_ALIASED};
-    tb_font_atlas_glyph other = {0};
+    tb_font_atlas_glyph other = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, glyph, &other_size, &other, NULL),
                          ==, TB_FONT_OK);
     TB_TEST_EXPECT(!overlap(other.rect, first.rect));
@@ -174,12 +174,12 @@ TB_TEST(font_atlas, rounds_the_pen_to_the_nearest_subpixel_bin)
     const tb_font_atlas_options options = {256, 256, 1, 4};
     tb_font_atlas *atlas = tb_font_atlas_create(&options, NULL);
     const uint16_t glyph = tb_font_find_glyph(roboto, 'o');
-    tb_font_atlas_glyph at_zero = {0};
+    tb_font_atlas_glyph at_zero = TB_ZERO;
     const tb_font_raster_options zero = smooth(20.0f, 0.0f);
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, glyph, &zero, &at_zero, NULL), ==,
                          TB_FONT_OK);
     /* 0.1 rounds to bin 0, the same glyph. */
-    tb_font_atlas_glyph placed = {0};
+    tb_font_atlas_glyph placed = TB_ZERO;
     const tb_font_raster_options near_zero = smooth(20.0f, 0.1f);
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, glyph, &near_zero, &placed, NULL),
                          ==, TB_FONT_OK);
@@ -211,7 +211,7 @@ TB_TEST(font_atlas, a_blank_glyph_takes_no_room)
     tb_font_atlas *atlas = tb_font_atlas_create(NULL, NULL);
     tb_font_atlas_clear_dirty(atlas);
     const tb_font_raster_options size = smooth(16.0f, 0.0f);
-    tb_font_atlas_glyph space = {0};
+    tb_font_atlas_glyph space = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, tb_font_find_glyph(roboto, ' '),
                                                  &size, &space, NULL),
                          ==, TB_FONT_OK);
@@ -250,7 +250,7 @@ TB_TEST(font_atlas, packed_glyphs_never_overlap_with_their_padding)
         const float size = (float)tb_test_random_between(6, 72);
         const float fraction = (float)tb_test_random_below(100) / 100.0f;
         const tb_font_raster_options raster = smooth(size, fraction);
-        tb_font_atlas_glyph glyph = {0};
+        tb_font_atlas_glyph glyph = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, font,
                                                      tb_font_find_glyph(font, code_point), &raster,
                                                      &glyph, NULL),
@@ -298,7 +298,7 @@ TB_TEST(font_atlas, a_full_atlas_clears_and_counts_its_generation_up)
     tb_font_atlas *atlas = tb_font_atlas_create(&options, NULL);
     const tb_font_raster_options size = smooth(24.0f, 0.0f);
     const uint16_t first_glyph = tb_font_find_glyph(roboto, 'A');
-    tb_font_atlas_glyph first = {0};
+    tb_font_atlas_glyph first = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, first_glyph, &size, &first, NULL),
                          ==, TB_FONT_OK);
     tb_font_atlas_clear_dirty(atlas);
@@ -308,7 +308,7 @@ TB_TEST(font_atlas, a_full_atlas_clears_and_counts_its_generation_up)
     while (tb_font_atlas_generation(atlas) == 0)
     {
         TB_TEST_REQUIRE_UINT(code_point, <=, 'Z');
-        tb_font_atlas_glyph glyph = {0};
+        tb_font_atlas_glyph glyph = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto,
                                                      tb_font_find_glyph(roboto, code_point), &size,
                                                      &glyph, NULL),
@@ -327,7 +327,7 @@ TB_TEST(font_atlas, a_full_atlas_clears_and_counts_its_generation_up)
     TB_TEST_EXPECT_UINT(dirty[0].width, ==, 64);
     TB_TEST_EXPECT_UINT(dirty[0].height, ==, 64);
     /* The first glyph is gone, and is drawn again when asked for. */
-    tb_font_atlas_glyph again = {0};
+    tb_font_atlas_glyph again = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, first_glyph, &size, &again, NULL),
                          ==, TB_FONT_OK);
     TB_TEST_EXPECT_UINT(tb_font_atlas_glyph_count(atlas), ==, 2);
@@ -353,14 +353,14 @@ TB_TEST(font_atlas, a_glyph_larger_than_the_atlas_fails_and_changes_nothing)
     const tb_font_atlas_options options = {32, 32, 1, 1};
     tb_font_atlas *atlas = tb_font_atlas_create(&options, NULL);
     const tb_font_raster_options small = smooth(12.0f, 0.0f);
-    tb_font_atlas_glyph glyph = {0};
+    tb_font_atlas_glyph glyph = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, roboto, tb_font_find_glyph(roboto, 'a'),
                                                  &small, &glyph, NULL),
                          ==, TB_FONT_OK);
     tb_font_atlas_clear_dirty(atlas);
     /* At 48 pixels an M is wider than 30, and with its padding than 32. */
     const tb_font_raster_options large = smooth(48.0f, 0.0f);
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_font_atlas_get_glyph(atlas, roboto, tb_font_find_glyph(roboto, 'M'),
                                                 &large, &glyph, &error),
                         ==, TB_FONT_TOO_LARGE);
@@ -385,7 +385,7 @@ TB_TEST(font_atlas, many_changes_merge_into_one_rectangle_around_them)
     size_t drawn = 0;
     for (uint32_t code_point = '!'; code_point <= '~'; code_point++)
     {
-        tb_font_atlas_glyph glyph = {0};
+        tb_font_atlas_glyph glyph = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_font_atlas_get_glyph(atlas, silkscreen,
                                                      tb_font_find_glyph(silkscreen, code_point),
                                                      &size, &glyph, NULL),
@@ -437,7 +437,7 @@ TB_TEST(font_atlas, a_glyph_that_cannot_be_drawn_is_not_kept)
     /* Glyph 1 spans 32000 units of 1000 to the em, too large to draw at
      * 2000 pixels; glyph 2's contours end out of order. */
     test_font *made = test_font_create();
-    test_glyph glyphs[3] = {0};
+    test_glyph glyphs[3] = TB_ZERO;
     const test_point points[] = {
         {-16000, -16000, true}, {-16000, 16000, true}, {16000, 16000, true}, {16000, -16000, true}};
     const uint16_t ends[] = {3};
@@ -445,14 +445,14 @@ TB_TEST(font_atlas, a_glyph_that_cannot_be_drawn_is_not_kept)
     const uint16_t bad_ends[] = {3, 1};
     test_simple_glyph(&glyphs[2], points, 4, bad_ends, 2);
     test_font_set_glyphs(made, glyphs, 3);
-    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    uint8_t *bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, bytes, FONT_BUFFER);
     tb_font *font = NULL;
     TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &font, NULL), ==, TB_FONT_OK);
     tb_font_atlas *atlas = tb_font_atlas_create(NULL, NULL);
     tb_font_atlas_clear_dirty(atlas);
-    tb_font_atlas_glyph glyph = {0};
-    tb_font_error error = {0};
+    tb_font_atlas_glyph glyph = TB_ZERO;
+    tb_font_error error = TB_ZERO;
     const tb_font_raster_options huge = smooth(2000.0f, 0.0f);
     TB_TEST_EXPECT_UINT(tb_font_atlas_get_glyph(atlas, font, 1, &huge, &glyph, &error), ==,
                         TB_FONT_TOO_LARGE);

@@ -28,19 +28,19 @@ static void open_screen(screen *opened)
 {
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "models", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "models", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, NULL), ==, TB_RHI_OK);
 }
 
@@ -61,7 +61,7 @@ typedef struct heard
 /* Note each material, and make it matte. */
 static void hear_material(void *context, const tb_model_material *source, tb_material_desc *desc)
 {
-    heard *const notes = context;
+    heard *const notes = (heard *)context;
 
     notes->count++;
     (void)tb_fmt_buffer(notes->last, sizeof(notes->last), "%s", source->name);
@@ -81,7 +81,8 @@ TB_TEST(render_model, a_caller_changes_each_material)
     TB_TEST_REQUIRE_UINT(
         tb_render_model_create(
             opened.renderer, source,
-            &(tb_render_model_options){.material = hear_material, .context = &notes}, &model, NULL),
+            TB_TEMPORARY(tb_render_model_options, .material = hear_material, .context = &notes),
+            &model, NULL),
         ==, TB_MODEL_OK);
     TB_TEST_EXPECT_UINT(notes.count, ==, tb_model_contents_of(source)->material_count);
     TB_TEST_EXPECT_POINTER(tb_render_model_contents(model), ==, tb_model_contents_of(source));
@@ -137,7 +138,7 @@ TB_TEST(render_model, each_way_of_posing_draws)
 {
     screen opened = {0};
     tb_render_model *model = NULL;
-    tb_mat4 pose[8] = {0};
+    tb_mat4 pose[8] = TB_ZERO;
     const tb_camera camera = tb_camera_orthographic(2.0f);
 
     open_screen(&opened);
@@ -159,7 +160,8 @@ TB_TEST(render_model, each_way_of_posing_draws)
         {.model = model, .transform = tb_mat4_identity(), .clip = go, .time = 0.5f},
         {.model = model, .transform = tb_mat4_identity(), .layers = layers, .layer_count = 2},
         {.model = model, .transform = tb_mat4_identity(), .pose = pose}};
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     for (size_t index = 0; index < TB_TEST_COUNT_OF(draws); index++)
     {
         tb_renderer_draw_model(opened.renderer, &draws[index]);
@@ -203,7 +205,7 @@ TB_TEST(render_model, a_file_loads_with_its_texture)
 {
     screen opened = {0};
     tb_render_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
     const tb_camera camera = tb_camera_orthographic(2.0f);
 
     tb_stream buffer = {0};
@@ -214,9 +216,10 @@ TB_TEST(render_model, a_file_loads_with_its_texture)
         tb_render_model_load(opened.renderer, vfs, "coin-gold.glb", NULL, &model, &error), ==,
         TB_MODEL_OK);
     TB_TEST_EXPECT_UINT(tb_render_model_contents(model)->image_count, ==, 1);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_model(
-        opened.renderer, &(tb_render_model_draw){.model = model, .transform = tb_mat4_identity()});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_model(opened.renderer, TB_TEMPORARY(tb_render_model_draw, .model = model,
+                                                         .transform = tb_mat4_identity()));
     TB_TEST_EXPECT_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     tb_render_model_destroy(opened.renderer, model);
     tb_vfs_destroy(vfs);
@@ -228,7 +231,7 @@ TB_TEST(render_model, a_missing_file_is_named)
 {
     screen opened = {0};
     tb_render_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
 
     open_screen(&opened);
     TB_TEST_EXPECT_UINT(

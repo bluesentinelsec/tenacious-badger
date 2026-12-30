@@ -27,7 +27,7 @@ typedef struct fake_backend
 
 static void fake_close(void *native)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
     backend->closed = true;
 }
 
@@ -49,7 +49,7 @@ static tb_audio_device_result fake_open(void *native, tb_audio_device_request *r
                                         tb_audio_device *device, void **opened,
                                         tb_audio_device_error *error)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
     const tb_audio_device_latency latency = tb_audio_device_latency_of(64, 128, FAKE_RATE, 0.0);
 
     if (backend->open_result != TB_AUDIO_DEVICE_OK)
@@ -74,7 +74,7 @@ static tb_audio_device_result fake_open(void *native, tb_audio_device_request *r
 
 static void fake_close_stream(void *native, void *opened)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
     (void)opened;
     backend->streams_closed++;
     backend->device = NULL;
@@ -97,7 +97,7 @@ static tb_mixer_clip *play_tone(tb_audio *audio, float value, size_t frames, tb_
 
     tb_mixer_get_format(tb_audio_get_mixer(audio), &format);
     const tb_sound_spec spec = {
-        .sample_rate = format.sample_rate, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+        .format = TB_SOUND_FORMAT_F32, .sample_rate = format.sample_rate, .channels = 1};
     TB_TEST_REQUIRE_UINT(tb_sound_create(&spec, frames, NULL, &sound), ==, TB_SOUND_OK);
     for (size_t frame = 0; frame < frames; frame++)
     {
@@ -116,10 +116,10 @@ static tb_mixer_clip *play_tone(tb_audio *audio, float value, size_t frames, tb_
  * pulls is what the mixer plays. */
 TB_TEST(audio_device, opens_the_device_wires_a_mixer_to_it_and_starts_it)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
-    const tb_audio_options options = {.system = system, .device_id = "speakers"};
-    tb_audio_report report = {0};
+    const tb_audio_options options = {.device_id = "speakers", .system = system};
+    tb_audio_report report = TB_ZERO;
     tb_audio *audio = NULL;
     tb_mixer_voice voice = {0};
     float buffer[8] = {0};
@@ -147,7 +147,7 @@ TB_TEST(audio_device, opens_the_device_wires_a_mixer_to_it_and_starts_it)
     /* A device's loss is told in the status. */
     tb_audio_device_report(backend.device, TB_AUDIO_DEVICE_EVENT_LOST, NULL);
     tb_audio_update(audio, 0.0);
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(status.device_lost);
     tb_audio_device_report(backend.device, TB_AUDIO_DEVICE_EVENT_CHANGED, "Headphones");
@@ -171,10 +171,10 @@ TB_TEST(audio_device, without_a_device_it_runs_silent_and_says_so)
 {
     fake_backend backend = {.open_result = TB_AUDIO_DEVICE_UNAVAILABLE};
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
-    const tb_audio_options options = {.system = system,
-                                      .format = {.sample_rate = 8000, .channels = 1}};
-    tb_audio_report report = {0};
-    tb_audio_status status = {0};
+    const tb_audio_options options = {.format = {.sample_rate = 8000, .channels = 1},
+                                      .system = system};
+    tb_audio_report report = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
     tb_audio *audio = NULL;
     tb_mixer_voice voice = {0};
 
@@ -205,8 +205,8 @@ TB_TEST(audio_device, a_required_device_that_is_missing_fails_with_the_reason)
 {
     fake_backend backend = {.open_result = TB_AUDIO_DEVICE_UNAVAILABLE};
     tb_audio_system *const system = tb_audio_system_make(&fake_ops, &backend);
-    const tb_audio_options options = {.system = system, .require_device = true};
-    tb_audio_report report = {0};
+    const tb_audio_options options = {.require_device = true, .system = system};
+    tb_audio_report report = TB_ZERO;
     tb_audio *audio = NULL;
 
     TB_TEST_EXPECT_UINT(tb_audio_open(&options, &audio, &report), ==, TB_AUDIO_UNAVAILABLE);

@@ -50,7 +50,7 @@ static void parse_valid(command_line *line, const char *const *arguments, size_t
 TB_TEST(framework_options, no_arguments_select_the_defaults)
 {
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, NULL, 0, &options);
     TB_TEST_EXPECT_UINT(options.include_count, ==, 0);
@@ -83,7 +83,7 @@ TB_TEST(framework_options, flags_are_recognized_individually)
     static const char *const arguments[] = {"--list",    "--fail-fast", "--break",
                                             "--shuffle", "--verbose",   "--help"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(arguments); index++)
     {
@@ -103,7 +103,7 @@ TB_TEST(framework_options, short_help_is_an_alias)
 {
     static const char *const arguments[] = {"-h"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, arguments, TB_TEST_COUNT_OF(arguments), &options);
     TB_TEST_EXPECT(options.show_help);
@@ -115,7 +115,7 @@ TB_TEST(framework_options, patterns_and_exclusions_keep_their_order)
     static const char *const arguments[] = {"sum.*",     "--exclude", "*.slow_*",       "list.?",
                                             "--shuffle", "table.get", "--exclude=set.*"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, arguments, TB_TEST_COUNT_OF(arguments), &options);
     TB_TEST_REQUIRE_UINT(options.include_count, ==, 3);
@@ -149,7 +149,7 @@ TB_TEST(framework_options, seed_accepts_decimal_and_hexadecimal)
         {"0x7462746573740001", TB_TEST_DEFAULT_SEED},
     };
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
     char inline_argument[ARGUMENT_CAPACITY] = {0};
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
@@ -174,7 +174,7 @@ TB_TEST(framework_options, seed_can_come_from_the_clock)
 {
     static const char *const arguments[] = {"--seed", "time"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, arguments, TB_TEST_COUNT_OF(arguments), &options);
     TB_TEST_EXPECT(options.seed_from_time);
@@ -185,7 +185,7 @@ TB_TEST(framework_options, the_last_seed_wins)
 {
     static const char *const arguments[] = {"--seed", "time", "--seed", "7"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, arguments, TB_TEST_COUNT_OF(arguments), &options);
     TB_TEST_EXPECT(!options.seed_from_time);
@@ -198,7 +198,7 @@ TB_TEST(framework_options, repeat_accepts_its_whole_range)
     static const char *const once[] = {"--repeat", "1"};
     static const char *const most[] = {"--repeat=1000000"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, once, TB_TEST_COUNT_OF(once), &options);
     TB_TEST_EXPECT_UINT(options.repeat_count, ==, 1);
@@ -257,7 +257,7 @@ TB_TEST(framework_options, invalid_command_lines_are_rejected_with_a_reason)
         /* A valid prefix does not excuse a bad argument after it. */
         {{"sum.*", "--verbose", "--nope"}, 3, "unknown option: --nope"},
     };
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
@@ -277,7 +277,7 @@ TB_TEST(framework_options, release_returns_to_the_defaults)
 {
     static const char *const arguments[] = {"--seed", "9", "--repeat", "4", "--verbose", "a.*"};
     tb_test_options options = TB_TEST_OPTIONS_INIT;
-    command_line line = {0};
+    command_line line = TB_TEST_PRIVATE_ZERO;
 
     parse_valid(&line, arguments, TB_TEST_COUNT_OF(arguments), &options);
     tb_test_options_release(&options);

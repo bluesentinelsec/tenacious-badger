@@ -71,7 +71,7 @@ static void define_types(registry_state *state)
 
 static void create_types(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     state->types = tb_data_registry_create(NULL);
 }
@@ -79,12 +79,12 @@ static void create_types(void *context)
 static void create_and_define_types(void *context)
 {
     create_types(context);
-    define_types(context);
+    define_types((registry_state *)context);
 }
 
 static void destroy_types(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     tb_data_registry_destroy(state->types);
     state->types = NULL;
@@ -92,12 +92,12 @@ static void destroy_types(void *context)
 
 static void run_define_types(void *context)
 {
-    define_types(context);
+    define_types((registry_state *)context);
 }
 
 static void run_find_types(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
     uint64_t found = 0;
 
     for (size_t index = 0; index < state->entries; index++)
@@ -112,7 +112,7 @@ static void run_find_types(void *context)
 
 static void run_remove_types(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
     uint64_t removed = 0;
 
     for (size_t index = 0; index < state->entries; index++)
@@ -176,8 +176,8 @@ static void add_settings(registry_state *state)
     for (size_t index = 0; index < REGISTRY_FAMILIES; index++)
     {
         (void)tb_fmt_buffer(family, sizeof(family), "family%02zu", index);
-        tb_settings_add_family(state->settings,
-                               &(tb_settings_family){.name = family, .for_players = true});
+        tb_settings_add_family(
+            state->settings, TB_TEMPORARY(tb_settings_family, .name = family, .for_players = true));
     }
     for (size_t index = 0; index < state->entries; index++)
     {
@@ -218,7 +218,7 @@ static void add_settings(registry_state *state)
 
 static void create_settings(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     state->settings = tb_settings_create();
 }
@@ -226,12 +226,12 @@ static void create_settings(void *context)
 static void create_and_add_settings(void *context)
 {
     create_settings(context);
-    add_settings(context);
+    add_settings((registry_state *)context);
 }
 
 static void destroy_settings(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     tb_settings_destroy(state->settings);
     state->settings = NULL;
@@ -239,12 +239,12 @@ static void destroy_settings(void *context)
 
 static void run_add_settings(void *context)
 {
-    add_settings(context);
+    add_settings((registry_state *)context);
 }
 
 static void run_find_settings(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
     uint64_t found = 0;
 
     for (size_t index = 0; index < state->entries; index++)
@@ -261,7 +261,7 @@ static void run_find_settings(void *context)
  * command line gives one: found, the text read, the value checked. */
 static void run_set_settings(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
     static const char *const values[4] = {"false", "144", "0.25", "high"};
     uint64_t set = 0;
 
@@ -280,7 +280,7 @@ static void run_set_settings(void *context)
 
 static void run_write_settings(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
     size_t length = 0;
     char *const text = tb_settings_write_text(state->settings, NULL, &length);
 
@@ -290,7 +290,7 @@ static void run_write_settings(void *context)
 
 static void run_load_settings(void *context)
 {
-    const registry_state *const state = context;
+    const registry_state *const state = (const registry_state *)context;
 
     tb_bench_keep(tb_settings_load_text(state->settings, TB_SETTING_LAYER_PLAYER_FILE, state->text,
                                         state->text_length, NULL, NULL));
@@ -300,7 +300,7 @@ static void run_load_settings(void *context)
  * the text of that file. */
 static void create_changed_settings(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     create_and_add_settings(state);
     run_set_settings(state);
@@ -309,7 +309,7 @@ static void create_changed_settings(void *context)
 
 static void destroy_changed_settings(void *context)
 {
-    registry_state *const state = context;
+    registry_state *const state = (registry_state *)context;
 
     tb_str_free(NULL, state->text);
     state->text = NULL;
@@ -376,8 +376,8 @@ void tb_bench_scale_registry(tb_bench *bench)
         return;
     }
     state.entries = tb_bench_size(bench, REGISTRY_ENTRIES);
-    state.names = tb_calloc(state.entries, sizeof(*state.names));
-    state.order = tb_calloc(state.entries, sizeof(*state.order));
+    state.names = (char (*)[REGISTRY_NAME_CAPACITY])tb_calloc(state.entries, sizeof(*state.names));
+    state.order = (size_t *)tb_calloc(state.entries, sizeof(*state.order));
     tb_bench_shuffle(state.order, state.entries, REGISTRY_SEED);
     measure_types(bench, &state);
     measure_settings(bench, &state);

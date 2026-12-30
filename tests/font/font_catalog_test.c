@@ -120,7 +120,7 @@ static made_font make_font(const char *family, const char *style, uint16_t weigh
     name_table(test_font_table(font, "name"), family, style);
     test_table_set16(os2, 4, weight);
     test_table_set16(os2, 62, italic ? 0x0001 : 0x0040);
-    made.bytes = tb_malloc(FONT_BUFFER);
+    made.bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     made.length = test_font_write(font, made.bytes, FONT_BUFFER);
     test_font_destroy(font);
     return made;
@@ -132,7 +132,7 @@ static size_t add_font(tb_font_catalog *catalog, const char *family, const char 
 {
     made_font made = make_font(family, style, weight, italic);
     size_t index = SIZE_MAX;
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_font_catalog_add(catalog, made.bytes, made.length,
                                             TB_FONT_CATEGORY_OTHER, &index, &error),
                         ==, TB_FONT_OK);
@@ -163,7 +163,7 @@ TB_TEST(font_catalog, every_embedded_font_opens_and_is_what_the_catalog_says)
         const void *bytes = NULL;
         size_t length = 0;
         tb_font *font = NULL;
-        tb_font_error error = {0};
+        tb_font_error error = TB_ZERO;
         tb_font_style style = {0};
         tb_font_embedded_get_info(index, &info);
         TB_TEST_CONTEXT("%s", info.file);
@@ -501,7 +501,7 @@ TB_TEST(font_catalog, refuses_a_font_that_does_not_open_or_names_no_family)
     const size_t before = tb_font_catalog_count(catalog);
     const uint8_t junk[] = {'n', 'o', 't', ' ', 'a', ' ', 'f', 'o', 'n', 't', 0, 0};
     size_t index = SIZE_MAX;
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(
         tb_font_catalog_add(catalog, junk, sizeof junk, TB_FONT_CATEGORY_OTHER, &index, &error), !=,
         TB_FONT_OK);
@@ -571,13 +571,13 @@ TB_TEST(font_catalog, a_role_carries_a_size_that_a_game_can_change)
     /* A size set with the role is kept... */
     tb_font_catalog_set_role(
         catalog, TB_FONT_ROLE_BODY,
-        &(tb_font_role_choice){"Badger Body", TB_FONT_WEIGHT_REGULAR, false, 21.0f});
+        TB_TEMPORARY(tb_font_role_choice, "Badger Body", TB_FONT_WEIGHT_REGULAR, false, 21.0f));
     TB_TEST_EXPECT_FLOAT(tb_font_catalog_get_role(catalog, TB_FONT_ROLE_BODY).size, ==, 21.0f);
     TB_TEST_EXPECT_FLOAT(tb_font_spec_of_role(catalog, TB_FONT_ROLE_BODY).size, ==, 21.0f);
     /* ...and a size of 0 is the role's default. */
     tb_font_catalog_set_role(
         catalog, TB_FONT_ROLE_BODY,
-        &(tb_font_role_choice){"Badger Body", TB_FONT_WEIGHT_REGULAR, false, 0.0f});
+        TB_TEMPORARY(tb_font_role_choice, "Badger Body", TB_FONT_WEIGHT_REGULAR, false, 0.0f));
     TB_TEST_EXPECT_FLOAT(tb_font_catalog_get_role(catalog, TB_FONT_ROLE_BODY).size, ==,
                          tb_font_default_role(TB_FONT_ROLE_BODY).size);
     tb_font_catalog_destroy(catalog);
@@ -590,7 +590,7 @@ TB_TEST(font_catalog, a_spec_starts_from_its_role_and_changes_by_helpers)
     tb_font_catalog *catalog = tb_font_catalog_create(NULL);
     tb_font_catalog_set_role(
         catalog, TB_FONT_ROLE_HEADING,
-        &(tb_font_role_choice){"Badger Spec", TB_FONT_WEIGHT_SEMI_BOLD, true, 30.0f});
+        TB_TEMPORARY(tb_font_role_choice, "Badger Spec", TB_FONT_WEIGHT_SEMI_BOLD, true, 30.0f));
     const tb_font_spec heading = tb_font_spec_of_role(catalog, TB_FONT_ROLE_HEADING);
     TB_TEST_EXPECT_UINT(heading.role, ==, TB_FONT_ROLE_HEADING);
     TB_TEST_EXPECT_UINT(heading.weight, ==, TB_FONT_WEIGHT_SEMI_BOLD);
@@ -622,11 +622,11 @@ TB_TEST(font_catalog, a_spec_finds_its_roles_family_at_its_own_weight_and_slant)
     const size_t bold = add_font(catalog, "Badger Spec", "Bold", 700, false);
     const size_t italic = add_font(catalog, "Badger Spec", "Italic", 400, true);
     size_t index = SIZE_MAX;
-    tb_font_spec spec = {0};
+    tb_font_spec spec = TB_ZERO;
 
     tb_font_catalog_set_role(
         catalog, TB_FONT_ROLE_UI,
-        &(tb_font_role_choice){"Badger Spec", TB_FONT_WEIGHT_REGULAR, false, 0.0f});
+        TB_TEMPORARY(tb_font_role_choice, "Badger Spec", TB_FONT_WEIGHT_REGULAR, false, 0.0f));
     spec = tb_font_spec_of_role(catalog, TB_FONT_ROLE_UI);
     TB_TEST_REQUIRE(tb_font_catalog_find_spec(catalog, spec, &index));
     TB_TEST_EXPECT_UINT(index, ==, regular);
@@ -642,7 +642,7 @@ TB_TEST(font_catalog, a_spec_finds_its_roles_family_at_its_own_weight_and_slant)
     /* A spec names the role, not the family: it follows the role. */
     tb_font_catalog_set_role(
         catalog, TB_FONT_ROLE_UI,
-        &(tb_font_role_choice){"Badger Missing", TB_FONT_WEIGHT_REGULAR, false, 0.0f});
+        TB_TEMPORARY(tb_font_role_choice, "Badger Missing", TB_FONT_WEIGHT_REGULAR, false, 0.0f));
     index = SIZE_MAX;
     TB_TEST_EXPECT(!tb_font_catalog_find_spec(catalog, spec, &index));
     TB_TEST_EXPECT_UINT(index, ==, SIZE_MAX);
@@ -686,7 +686,8 @@ TB_TEST(font_catalog, names_categories_licenses_and_roles)
 static void get_info_past_the_end(void *context)
 {
     tb_font_info info = {0};
-    tb_font_catalog_get_info(context, tb_font_catalog_count(context), &info);
+    tb_font_catalog_get_info((const tb_font_catalog *)context,
+                             tb_font_catalog_count((const tb_font_catalog *)context), &info);
 }
 
 static void get_embedded_bytes_past_the_end(void *context)
@@ -705,21 +706,21 @@ static void get_default_of_no_role(void *context)
 
 static void get_no_role(void *context)
 {
-    (void)tb_font_catalog_get_role(context, TB_FONT_ROLE_COUNT);
+    (void)tb_font_catalog_get_role((const tb_font_catalog *)context, TB_FONT_ROLE_COUNT);
 }
 
 static void set_a_negative_size(void *context)
 {
     tb_font_catalog_set_role(
-        context, TB_FONT_ROLE_UI,
-        &(tb_font_role_choice){"Badger", TB_FONT_WEIGHT_REGULAR, false, -1.0f});
+        (tb_font_catalog *)context, TB_FONT_ROLE_UI,
+        TB_TEMPORARY(tb_font_role_choice, "Badger", TB_FONT_WEIGHT_REGULAR, false, -1.0f));
 }
 
 static void size_a_spec_at_zero(void *context)
 {
     (void)context;
-    (void)tb_font_spec_sized((tb_font_spec){TB_FONT_ROLE_UI, TB_FONT_WEIGHT_REGULAR, false, 16.0f},
-                             0.0f);
+    (void)tb_font_spec_sized(
+        TB_LITERAL(tb_font_spec){TB_FONT_ROLE_UI, TB_FONT_WEIGHT_REGULAR, false, 16.0f}, 0.0f);
 }
 
 TB_TEST(font_catalog, indexes_and_roles_out_of_range_are_contract_violations)

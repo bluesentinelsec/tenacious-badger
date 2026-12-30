@@ -139,8 +139,9 @@ static tb_shape2d moved_shape(const tb_shape2d *shape, tb_vec2 by, shape_storage
 TB_TEST(collision2d, boxes_are_made_moved_and_joined)
 {
     const tb_aabb2d box = tb_aabb2d_from_rect(1.0f, 2.0f, 3.0f, 4.0f);
-    const tb_aabb2d centered = tb_aabb2d_from_center((tb_vec2){0.0f, 0.0f}, (tb_vec2){1.0f, 2.0f});
-    const tb_aabb2d moved = tb_aabb2d_translate(box, (tb_vec2){-1.0f, 1.0f});
+    const tb_aabb2d centered =
+        tb_aabb2d_from_center(TB_LITERAL(tb_vec2){0.0f, 0.0f}, TB_LITERAL(tb_vec2){1.0f, 2.0f});
+    const tb_aabb2d moved = tb_aabb2d_translate(box, TB_LITERAL(tb_vec2){-1.0f, 1.0f});
     const tb_aabb2d both = tb_aabb2d_union(box, centered);
 
     TB_TEST_EXPECT_FLOAT(box.maximum.x, ==, 4.0f);
@@ -150,8 +151,8 @@ TB_TEST(collision2d, boxes_are_made_moved_and_joined)
     TB_TEST_EXPECT_FLOAT(moved.maximum.y, ==, 7.0f);
     TB_TEST_EXPECT_FLOAT(both.minimum.x, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(both.maximum.y, ==, 6.0f);
-    TB_TEST_EXPECT(tb_aabb2d_contains_point(box, (tb_vec2){1.0f, 6.0f}));
-    TB_TEST_EXPECT(!tb_aabb2d_contains_point(box, (tb_vec2){0.99f, 3.0f}));
+    TB_TEST_EXPECT(tb_aabb2d_contains_point(box, TB_LITERAL(tb_vec2){1.0f, 6.0f}));
+    TB_TEST_EXPECT(!tb_aabb2d_contains_point(box, TB_LITERAL(tb_vec2){0.99f, 3.0f}));
 }
 
 /* Touching is overlapping, as geometry.h's boxes have it: a broad phase
@@ -173,7 +174,7 @@ TB_TEST(collision2d, a_polygon_is_convex_when_every_corner_is_on_one_side_of_eve
     const tb_vec2 star[5] = {
         {0.0f, 2.0f}, {1.2f, -1.6f}, {-1.9f, 0.6f}, {1.9f, 0.6f}, {-1.2f, -1.6f}};
     const tb_vec2 line[3] = {{0.0f, 0.0f}, {1.0f, 1.0f}, {2.0f, 2.0f}};
-    tb_vec2 reversed[6] = {0};
+    tb_vec2 reversed[6] = TB_ZERO;
 
     for (size_t index = 0; index < 6; index++)
     {
@@ -192,7 +193,7 @@ TB_TEST(collision2d, a_polygon_is_convex_when_every_corner_is_on_one_side_of_eve
 TB_TEST(collision2d, a_shape_has_the_box_that_holds_it)
 {
     const tb_shape2d capsule =
-        tb_shape2d_capsule((tb_vec2){0.0f, 0.0f}, (tb_vec2){4.0f, 2.0f}, 0.5f);
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){0.0f, 0.0f}, TB_LITERAL(tb_vec2){4.0f, 2.0f}, 0.5f);
     const tb_shape2d polygon = tb_shape2d_polygon(hexagon, 6);
     const tb_aabb2d around = tb_shape2d_bounds(&capsule);
     const tb_aabb2d sides = tb_shape2d_bounds(&polygon);
@@ -213,10 +214,10 @@ TB_TEST(collision2d, a_shape_has_the_box_that_holds_it)
 TB_TEST(collision2d, a_contact_says_how_far_and_which_way_shapes_overlap)
 {
     const tb_shape2d box = tb_shape2d_box(tb_aabb2d_from_rect(0.0f, 0.0f, 4.0f, 2.0f));
-    tb_contact2d contact = {0};
+    tb_contact2d contact = TB_ZERO;
 
     /* A circle on a box's side: out through that side. */
-    tb_shape2d other = tb_shape2d_circle((tb_vec2){2.0f, -0.5f}, 1.0f);
+    tb_shape2d other = tb_shape2d_circle(TB_LITERAL(tb_vec2){2.0f, -0.5f}, 1.0f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&other, &box, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.x, 0.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.y, 1.0f, TOLERANCE);
@@ -226,7 +227,7 @@ TB_TEST(collision2d, a_contact_says_how_far_and_which_way_shapes_overlap)
 
     /* A circle at a box's corner: along the line from its center to the
      * corner, which no face's normal is. */
-    other = tb_shape2d_circle((tb_vec2){-0.6f, -0.8f}, 1.5f);
+    other = tb_shape2d_circle(TB_LITERAL(tb_vec2){-0.6f, -0.8f}, 1.5f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&other, &box, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.x, 0.6f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.y, 0.8f, TOLERANCE);
@@ -234,7 +235,7 @@ TB_TEST(collision2d, a_contact_says_how_far_and_which_way_shapes_overlap)
 
     /* Near the corner and outside the circle's reach: apart, and the
      * contact is left alone. */
-    other = tb_shape2d_circle((tb_vec2){-0.8f, -0.8f}, 1.0f);
+    other = tb_shape2d_circle(TB_LITERAL(tb_vec2){-0.8f, -0.8f}, 1.0f);
     contact.depth = 77.0f;
     TB_TEST_EXPECT(!tb_shape2d_contact(&other, &box, &contact));
     TB_TEST_EXPECT(!tb_shape2d_overlaps(&other, &box));
@@ -254,13 +255,13 @@ TB_TEST(collision2d, a_contact_says_how_far_and_which_way_shapes_overlap)
 
     /* A circle whose center is inside: out through the nearest side, by
      * its radius more. */
-    other = tb_shape2d_circle((tb_vec2){1.0f, 0.25f}, 0.5f);
+    other = tb_shape2d_circle(TB_LITERAL(tb_vec2){1.0f, 0.25f}, 0.5f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&box, &other, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.y, -1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 0.75f, TOLERANCE);
 
     /* Circles in one place part along x. */
-    const tb_shape2d same = tb_shape2d_circle((tb_vec2){3.0f, 3.0f}, 1.0f);
+    const tb_shape2d same = tb_shape2d_circle(TB_LITERAL(tb_vec2){3.0f, 3.0f}, 1.0f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&same, &same, &contact));
     TB_TEST_EXPECT_FLOAT(contact.normal.x, ==, 1.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 2.0f, TOLERANCE);
@@ -270,31 +271,38 @@ TB_TEST(collision2d, a_contact_says_how_far_and_which_way_shapes_overlap)
  * in one line, and one that is a point. */
 TB_TEST(collision2d, capsules_overlap_by_their_segments_and_radii)
 {
-    const tb_shape2d lying = tb_shape2d_capsule((tb_vec2){0.0f, 0.0f}, (tb_vec2){4.0f, 0.0f}, 0.5f);
-    tb_contact2d contact = {0};
+    const tb_shape2d lying =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){0.0f, 0.0f}, TB_LITERAL(tb_vec2){4.0f, 0.0f}, 0.5f);
+    tb_contact2d contact = TB_ZERO;
 
-    tb_shape2d other = tb_shape2d_capsule((tb_vec2){2.0f, -3.0f}, (tb_vec2){2.0f, 0.25f}, 0.25f);
+    tb_shape2d other = tb_shape2d_capsule(TB_LITERAL(tb_vec2){2.0f, -3.0f},
+                                          TB_LITERAL(tb_vec2){2.0f, 0.25f}, 0.25f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&lying, &other, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.y, -1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 1.0f, TOLERANCE);
 
-    other = tb_shape2d_capsule((tb_vec2){1.0f, 1.25f}, (tb_vec2){3.0f, 1.25f}, 0.5f);
+    other = tb_shape2d_capsule(TB_LITERAL(tb_vec2){1.0f, 1.25f}, TB_LITERAL(tb_vec2){3.0f, 1.25f},
+                               0.5f);
     TB_TEST_EXPECT(!tb_shape2d_overlaps(&lying, &other));
-    other = tb_shape2d_capsule((tb_vec2){1.0f, 0.75f}, (tb_vec2){3.0f, 0.75f}, 0.5f);
+    other = tb_shape2d_capsule(TB_LITERAL(tb_vec2){1.0f, 0.75f}, TB_LITERAL(tb_vec2){3.0f, 0.75f},
+                               0.5f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&lying, &other, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.y, 1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 0.25f, TOLERANCE);
 
     /* In one line, apart: no side's normal parts them, only an end's. */
-    other = tb_shape2d_capsule((tb_vec2){5.5f, 0.0f}, (tb_vec2){8.0f, 0.0f}, 0.25f);
+    other =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){5.5f, 0.0f}, TB_LITERAL(tb_vec2){8.0f, 0.0f}, 0.25f);
     TB_TEST_EXPECT(!tb_shape2d_overlaps(&lying, &other));
-    other = tb_shape2d_capsule((tb_vec2){4.5f, 0.0f}, (tb_vec2){8.0f, 0.0f}, 0.25f);
+    other =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){4.5f, 0.0f}, TB_LITERAL(tb_vec2){8.0f, 0.0f}, 0.25f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&lying, &other, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.normal.x, 1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 0.25f, TOLERANCE);
 
     /* A capsule of no length is a circle. */
-    other = tb_shape2d_capsule((tb_vec2){2.0f, 1.0f}, (tb_vec2){2.0f, 1.0f}, 0.75f);
+    other =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){2.0f, 1.0f}, TB_LITERAL(tb_vec2){2.0f, 1.0f}, 0.75f);
     TB_TEST_REQUIRE(tb_shape2d_contact(&lying, &other, &contact));
     TB_TEST_EXPECT_FLOAT_NEAR(contact.depth, 0.25f, TOLERANCE);
 }
@@ -302,10 +310,10 @@ TB_TEST(collision2d, capsules_overlap_by_their_segments_and_radii)
 /* A polygon's corners may turn either way, and give the same answers. */
 TB_TEST(collision2d, a_polygon_turned_either_way_overlaps_alike)
 {
-    tb_vec2 reversed[6] = {0};
-    const tb_shape2d circle = tb_shape2d_circle((tb_vec2){2.5f, 0.0f}, 1.0f);
-    tb_contact2d forward = {0};
-    tb_contact2d backward = {0};
+    tb_vec2 reversed[6] = TB_ZERO;
+    const tb_shape2d circle = tb_shape2d_circle(TB_LITERAL(tb_vec2){2.5f, 0.0f}, 1.0f);
+    tb_contact2d forward = TB_ZERO;
+    tb_contact2d backward = TB_ZERO;
 
     for (size_t index = 0; index < 6; index++)
     {
@@ -347,7 +355,7 @@ TB_TEST(collision2d, simple_pairs_overlap_as_their_formulas_say)
         const tb_shape2d a = tb_shape2d_circle(first.center, first.radius);
         const tb_shape2d b = tb_shape2d_circle(second.center, second.radius);
         const tb_shape2d c = tb_shape2d_box(box);
-        tb_contact2d contact = {0};
+        tb_contact2d contact = TB_ZERO;
 
         TB_TEST_CONTEXT("round %zu", round);
         float gap = gap_between_circles(first, second);
@@ -386,13 +394,13 @@ TB_TEST(collision2d, parting_any_two_shapes_by_their_contact_leaves_them_touchin
 
     for (size_t round = 0; round < 6000; round++)
     {
-        shape_storage storage_a = {0};
-        shape_storage storage_b = {0};
-        shape_storage storage_moved = {0};
+        shape_storage storage_a = TB_ZERO;
+        shape_storage storage_b = TB_ZERO;
+        shape_storage storage_moved = TB_ZERO;
         const tb_shape2d a = random_shape(&storage_a);
         const tb_shape2d b = random_shape(&storage_b);
-        tb_contact2d contact = {0};
-        tb_contact2d reverse = {0};
+        tb_contact2d contact = TB_ZERO;
+        tb_contact2d reverse = TB_ZERO;
 
         TB_TEST_CONTEXT("round %zu: types %d and %d", round, (int)a.type, (int)b.type);
         const bool overlapping = tb_shape2d_contact(&a, &b, &contact);
@@ -423,12 +431,12 @@ TB_TEST(collision2d, parting_any_two_shapes_by_their_contact_leaves_them_touchin
 
 static void contact_with_a_polygon_of_two_corners(void *context)
 {
-    tb_contact2d contact = {0};
+    tb_contact2d contact = TB_ZERO;
     tb_shape2d broken = {.type = TB_SHAPE2D_POLYGON};
-    const tb_shape2d circle = tb_shape2d_circle((tb_vec2){0.0f, 0.0f}, 1.0f);
+    const tb_shape2d circle = tb_shape2d_circle(TB_LITERAL(tb_vec2){0.0f, 0.0f}, 1.0f);
 
     (void)context;
-    broken.as.polygon = (tb_polygon2d){triangle, 2};
+    broken.as.polygon = TB_LITERAL(tb_polygon2d){triangle, 2};
     (void)tb_shape2d_contact(&broken, &circle, &contact);
 }
 
@@ -458,18 +466,20 @@ TB_TEST(collision2d, a_ray_meets_each_shape_where_it_enters)
     TB_TEST_EXPECT_FLOAT(hit.normal.x, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, 0.0f);
 
-    shape = tb_shape2d_circle((tb_vec2){3.0f, 0.5f}, 2.0f);
+    shape = tb_shape2d_circle(TB_LITERAL(tb_vec2){3.0f, 0.5f}, 2.0f);
     TB_TEST_REQUIRE(tb_shape2d_raycast(&shape, ray, INFINITY, &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.t, 3.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(hit.normal.x, -1.0f, TOLERANCE);
 
     /* A capsule standing in the way is met on its side; one lying along
      * the ray, on the round of its end. */
-    shape = tb_shape2d_capsule((tb_vec2){2.0f, -3.0f}, (tb_vec2){2.0f, 3.0f}, 1.0f);
+    shape =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){2.0f, -3.0f}, TB_LITERAL(tb_vec2){2.0f, 3.0f}, 1.0f);
     TB_TEST_REQUIRE(tb_shape2d_raycast(&shape, ray, INFINITY, &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.t, 3.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(hit.normal.x, -1.0f, TOLERANCE);
-    shape = tb_shape2d_capsule((tb_vec2){2.0f, 0.5f}, (tb_vec2){6.0f, 0.5f}, 1.0f);
+    shape =
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){2.0f, 0.5f}, TB_LITERAL(tb_vec2){6.0f, 0.5f}, 1.0f);
     TB_TEST_REQUIRE(tb_shape2d_raycast(&shape, ray, INFINITY, &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.t, 3.0f, TOLERANCE);
 
@@ -486,9 +496,9 @@ TB_TEST(collision2d, a_ray_meets_each_shape_where_it_enters)
 TB_TEST(collision2d, a_ray_stops_short_starts_inside_and_misses)
 {
     const tb_shape2d box = tb_shape2d_box(tb_aabb2d_from_rect(1.0f, 0.0f, 2.0f, 2.0f));
-    const tb_shape2d circle = tb_shape2d_circle((tb_vec2){2.0f, 1.0f}, 1.0f);
+    const tb_shape2d circle = tb_shape2d_circle(TB_LITERAL(tb_vec2){2.0f, 1.0f}, 1.0f);
     const tb_shape2d capsule =
-        tb_shape2d_capsule((tb_vec2){1.0f, 1.0f}, (tb_vec2){3.0f, 1.0f}, 0.5f);
+        tb_shape2d_capsule(TB_LITERAL(tb_vec2){1.0f, 1.0f}, TB_LITERAL(tb_vec2){3.0f, 1.0f}, 0.5f);
     const tb_shape2d polygon = tb_shape2d_polygon(diamond, 4);
     const tb_shape2d *const shapes[] = {&box, &circle, &capsule, &polygon};
     tb_ray2d_hit hit = {.t = 55.0f};
@@ -501,7 +511,8 @@ TB_TEST(collision2d, a_ray_stops_short_starts_inside_and_misses)
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(shapes); index++)
     {
-        const tb_vec2 inside = index == 3 ? (tb_vec2){0.25f, 0.0f} : (tb_vec2){2.0f, 1.0f};
+        const tb_vec2 inside =
+            index == 3 ? TB_LITERAL(tb_vec2){0.25f, 0.0f} : TB_LITERAL(tb_vec2){2.0f, 1.0f};
         const tb_ray2d from_inside = {.origin = inside, .direction = {0.3f, 1.0f}};
         const tb_ray2d away = {.origin = {-8.0f, 0.5f}, .direction = {-1.0f, 0.1f}};
         const tb_ray2d beside = {.origin = {-8.0f, 9.0f}, .direction = {1.0f, 0.0f}};
@@ -527,7 +538,7 @@ TB_TEST(collision2d, a_ray_meets_what_a_march_along_it_finds)
 
     for (size_t round = 0; round < 1500; round++)
     {
-        shape_storage storage = {0};
+        shape_storage storage = TB_ZERO;
         const tb_shape2d shape = random_shape(&storage);
         const tb_ray2d ray = {.origin = {random_ragged(-8.0f, 8.0f), random_ragged(-8.0f, 8.0f)},
                               .direction = {random_ragged(-6.0f, 6.0f) - 0.013f,
@@ -546,7 +557,7 @@ TB_TEST(collision2d, a_ray_meets_what_a_march_along_it_finds)
             const float t = max_t * (float)step / (float)STEPS;
             const tb_shape2d probe =
                 tb_shape2d_circle(tb_vec2_add(ray.origin, tb_vec2_scale(ray.direction, t)), 0.01f);
-            tb_contact2d contact = {0};
+            tb_contact2d contact = TB_ZERO;
 
             if (tb_shape2d_contact(&probe, &shape, &contact) && contact.depth > 0.03f)
             {
@@ -595,7 +606,7 @@ TB_TEST(collision2d, a_swept_box_meets_at_its_time_of_impact)
     tb_sweep2d_hit hit = {.t = 9.0f};
 
     /* Two units to the wall, of a motion of four. */
-    TB_TEST_REQUIRE(tb_aabb2d_sweep(box, (tb_vec2){4.0f, 0.5f}, wall, &hit));
+    TB_TEST_REQUIRE(tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){4.0f, 0.5f}, wall, &hit));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 0.5f);
     TB_TEST_EXPECT_FLOAT(hit.normal.x, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, 0.0f);
@@ -604,22 +615,23 @@ TB_TEST(collision2d, a_swept_box_meets_at_its_time_of_impact)
     /* Short of it, away from it and past its end: nothing, and the hit is
      * left alone. */
     hit.t = 9.0f;
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){1.5f, 0.0f}, wall, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){-4.0f, 0.0f}, wall, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){4.0f, 12.0f}, wall, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){0.0f, 0.0f}, wall, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){1.5f, 0.0f}, wall, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){-4.0f, 0.0f}, wall, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){4.0f, 12.0f}, wall, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){0.0f, 0.0f}, wall, &hit));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 9.0f);
 
     /* From above, onto its top. */
     const tb_aabb2d floor = tb_aabb2d_from_rect(-4.0f, 3.0f, 8.0f, 1.0f);
-    TB_TEST_REQUIRE(tb_aabb2d_sweep(box, (tb_vec2){1.0f, 8.0f}, floor, &hit));
+    TB_TEST_REQUIRE(tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){1.0f, 8.0f}, floor, &hit));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 0.25f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, -1.0f);
 
     /* Past a corner by a hair's breadth: the boxes never share area. */
     const tb_aabb2d corner = tb_aabb2d_from_rect(1.0f, 1.0f, 1.0f, 1.0f);
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){2.0f, -2.0f}, corner, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, (tb_vec2){1.0f, 1.0f}, corner, &hit) || hit.t == 0.0f);
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){2.0f, -2.0f}, corner, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(box, TB_LITERAL(tb_vec2){1.0f, 1.0f}, corner, &hit) ||
+                   hit.t == 0.0f);
 }
 
 /* What lets a character stand and walk: a box that rests on a floor slides
@@ -630,9 +642,9 @@ TB_TEST(collision2d, a_box_that_touches_slides_along_and_is_held_only_going_in)
     const tb_aabb2d resting = tb_aabb2d_from_rect(0.0f, 0.0f, 1.0f, 1.0f);
     tb_sweep2d_hit hit = {0};
 
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(resting, (tb_vec2){3.0f, 0.0f}, floor, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(resting, (tb_vec2){3.0f, -2.0f}, floor, &hit));
-    TB_TEST_REQUIRE(tb_aabb2d_sweep(resting, (tb_vec2){3.0f, 0.5f}, floor, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(resting, TB_LITERAL(tb_vec2){3.0f, 0.0f}, floor, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(resting, TB_LITERAL(tb_vec2){3.0f, -2.0f}, floor, &hit));
+    TB_TEST_REQUIRE(tb_aabb2d_sweep(resting, TB_LITERAL(tb_vec2){3.0f, 0.5f}, floor, &hit));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(hit.depth, ==, 0.0f);
@@ -640,12 +652,12 @@ TB_TEST(collision2d, a_box_that_touches_slides_along_and_is_held_only_going_in)
     /* A box that begins inside is held only from going farther in, by the
      * face it is nearest to leaving through, and says how deep it is. */
     const tb_aabb2d sunk = tb_aabb2d_from_rect(0.0f, 0.25f, 1.0f, 1.0f);
-    TB_TEST_REQUIRE(tb_aabb2d_sweep(sunk, (tb_vec2){0.0f, 1.0f}, floor, &hit));
+    TB_TEST_REQUIRE(tb_aabb2d_sweep(sunk, TB_LITERAL(tb_vec2){0.0f, 1.0f}, floor, &hit));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, -1.0f);
     TB_TEST_EXPECT_FLOAT(hit.depth, ==, 0.25f);
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(sunk, (tb_vec2){0.0f, -1.0f}, floor, &hit));
-    TB_TEST_EXPECT(!tb_aabb2d_sweep(sunk, (tb_vec2){2.0f, 0.0f}, floor, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(sunk, TB_LITERAL(tb_vec2){0.0f, -1.0f}, floor, &hit));
+    TB_TEST_EXPECT(!tb_aabb2d_sweep(sunk, TB_LITERAL(tb_vec2){2.0f, 0.0f}, floor, &hit));
 }
 
 static bool shares_area(tb_aabb2d a, tb_aabb2d b)
@@ -684,8 +696,8 @@ TB_TEST(collision2d, a_swept_box_meets_what_small_steps_find)
             const tb_aabb2d moved = tb_aabb2d_translate(box, tb_vec2_scale(motion, t));
             /* A shared sliver thinner than rounding is not area. */
             const tb_aabb2d inner = {
-                .minimum = tb_vec2_add(moved.minimum, (tb_vec2){TOLERANCE, TOLERANCE}),
-                .maximum = tb_vec2_sub(moved.maximum, (tb_vec2){TOLERANCE, TOLERANCE})};
+                .minimum = tb_vec2_add(moved.minimum, TB_LITERAL(tb_vec2){TOLERANCE, TOLERANCE}),
+                .maximum = tb_vec2_sub(moved.maximum, TB_LITERAL(tb_vec2){TOLERANCE, TOLERANCE})};
 
             if (shares_area(inner, target))
             {
@@ -705,8 +717,8 @@ TB_TEST(collision2d, a_swept_box_meets_what_small_steps_find)
         /* At the time of impact the boxes touch and share no area. */
         const tb_aabb2d at_impact = tb_aabb2d_translate(box, tb_vec2_scale(motion, hit.t));
         const tb_aabb2d inner = {
-            .minimum = tb_vec2_add(at_impact.minimum, (tb_vec2){TOLERANCE, TOLERANCE}),
-            .maximum = tb_vec2_sub(at_impact.maximum, (tb_vec2){TOLERANCE, TOLERANCE})};
+            .minimum = tb_vec2_add(at_impact.minimum, TB_LITERAL(tb_vec2){TOLERANCE, TOLERANCE}),
+            .maximum = tb_vec2_sub(at_impact.maximum, TB_LITERAL(tb_vec2){TOLERANCE, TOLERANCE})};
         TB_TEST_EXPECT(!shares_area(inner, target));
         if (first_step >= 0.0f)
         {
@@ -759,11 +771,11 @@ static void make_room(map *made)
             made->cells[row * MAP_COLUMNS + column] = flags;
         }
     }
-    made->tiles = (tb_tiles2d){.origin = {32.0f, 16.0f},
-                               .cell = {16.0f, 16.0f},
-                               .columns = MAP_COLUMNS,
-                               .rows = MAP_ROWS,
-                               .cells = made->cells};
+    made->tiles = TB_LITERAL(tb_tiles2d){.origin = {32.0f, 16.0f},
+                                         .cell = {16.0f, 16.0f},
+                                         .columns = MAP_COLUMNS,
+                                         .rows = MAP_ROWS,
+                                         .cells = made->cells};
 }
 
 /* A grid of random walls, a third of it solid, at a ragged origin. */
@@ -773,16 +785,16 @@ static void make_random_map(map *made)
     {
         made->cells[index] = tb_test_random_below(3) == 0 ? (uint8_t)TB_TILE2D_SOLID : (uint8_t)0;
     }
-    made->tiles = (tb_tiles2d){.origin = {-3.5f, 2.25f},
-                               .cell = {1.5f, 1.25f},
-                               .columns = MAP_COLUMNS,
-                               .rows = MAP_ROWS,
-                               .cells = made->cells};
+    made->tiles = TB_LITERAL(tb_tiles2d){.origin = {-3.5f, 2.25f},
+                                         .cell = {1.5f, 1.25f},
+                                         .columns = MAP_COLUMNS,
+                                         .rows = MAP_ROWS,
+                                         .cells = made->cells};
 }
 
 static uint8_t checkerboard_at(void *user, int32_t column, int32_t row)
 {
-    size_t *const asked = user;
+    size_t *const asked = (size_t *)user;
 
     (*asked)++;
     return (column + row) % 2 == 0 ? (uint8_t)TB_TILE2D_SOLID : (uint8_t)0;
@@ -790,7 +802,7 @@ static uint8_t checkerboard_at(void *user, int32_t column, int32_t row)
 
 TB_TEST(collision2d_tiles, a_grid_knows_its_cells_and_nothing_outside)
 {
-    map made = {0};
+    map made = TB_ZERO;
     tb_tile2d_cell cell = {0};
 
     make_room(&made);
@@ -800,10 +812,11 @@ TB_TEST(collision2d_tiles, a_grid_knows_its_cells_and_nothing_outside)
     TB_TEST_EXPECT_UINT(tb_tiles2d_flags_at(&made.tiles, -1, 0), ==, 0);
     TB_TEST_EXPECT_UINT(tb_tiles2d_flags_at(&made.tiles, 0, MAP_ROWS), ==, 0);
 
-    TB_TEST_EXPECT(tb_tiles2d_cell_of(&made.tiles, (tb_vec2){32.0f + 40.0f, 16.0f + 20.0f}, &cell));
+    TB_TEST_EXPECT(
+        tb_tiles2d_cell_of(&made.tiles, TB_LITERAL(tb_vec2){32.0f + 40.0f, 16.0f + 20.0f}, &cell));
     TB_TEST_EXPECT_INT(cell.column, ==, 2);
     TB_TEST_EXPECT_INT(cell.row, ==, 1);
-    TB_TEST_EXPECT(!tb_tiles2d_cell_of(&made.tiles, (tb_vec2){31.0f, 16.0f}, &cell));
+    TB_TEST_EXPECT(!tb_tiles2d_cell_of(&made.tiles, TB_LITERAL(tb_vec2){31.0f, 16.0f}, &cell));
     TB_TEST_EXPECT_INT(cell.column, ==, -1);
     const tb_aabb2d bounds = tb_tiles2d_cell_bounds(&made.tiles, 2, 1);
     TB_TEST_EXPECT_FLOAT(bounds.minimum.x, ==, 64.0f);
@@ -826,8 +839,8 @@ TB_TEST(collision2d_tiles, a_grid_knows_its_cells_and_nothing_outside)
  * and counts more than it has room to write. */
 TB_TEST(collision2d_tiles, a_query_finds_the_solid_cells_a_box_shares_area_with)
 {
-    map made = {0};
-    tb_tile2d_cell cells[8] = {0};
+    map made = TB_ZERO;
+    tb_tile2d_cell cells[8] = TB_ZERO;
 
     make_room(&made);
     /* Exactly the cell (1, 1), which is empty: its walls are only touched. */
@@ -860,7 +873,7 @@ TB_TEST(collision2d_tiles, a_query_finds_the_solid_cells_a_box_shares_area_with)
 
     for (size_t round = 0; round < 400; round++)
     {
-        map random = {0};
+        map random = TB_ZERO;
         size_t expected = 0;
 
         make_random_map(&random);
@@ -883,7 +896,7 @@ TB_TEST(collision2d_tiles, a_query_finds_the_solid_cells_a_box_shares_area_with)
 
 TB_TEST(collision2d_tiles, a_ray_steps_to_the_first_solid_cell)
 {
-    map made = {0};
+    map made = TB_ZERO;
     tb_ray2d_hit hit = {0};
     tb_tile2d_cell cell = {0};
 
@@ -930,7 +943,7 @@ TB_TEST(collision2d_tiles, a_ray_meets_what_every_cell_tested_finds)
 
     for (size_t round = 0; round < 2000; round++)
     {
-        map random = {0};
+        map random = TB_ZERO;
         const tb_ray2d ray = {.origin = {random_ragged(-8.0f, 18.0f), random_ragged(-2.0f, 16.0f)},
                               .direction = {random_ragged(-9.0f, 9.0f) - 0.011f,
                                             random_ragged(-9.0f, 9.0f) + 0.019f}};
@@ -1006,7 +1019,7 @@ TB_TEST(collision2d_tiles, a_sweep_meets_what_every_cell_swept_finds)
 
     for (size_t round = 0; round < 3000; round++)
     {
-        map random = {0};
+        map random = TB_ZERO;
         const tb_aabb2d box = random_box(-6.0f, 16.0f, 2.0f);
         const tb_vec2 motion = random_point(-8.0f, 8.0f);
         tb_sweep2d_hit hit = {0};
@@ -1034,14 +1047,15 @@ TB_TEST(collision2d_tiles, a_sweep_meets_what_every_cell_swept_finds)
  * y up, above is the other side. */
 TB_TEST(collision2d_tiles, a_one_way_tile_holds_only_what_lands_on_it)
 {
-    map made = {0};
+    map made = TB_ZERO;
     tb_sweep2d_hit hit = {0};
     tb_tile2d_cell cell = {0};
 
     make_room(&made);
     /* The one-way tiles are cells (4, 3) and (5, 3): their top is y 64. */
     const tb_aabb2d above = tb_aabb2d_from_rect(32.0f + 4.25f * 16.0f, 40.0f, 8.0f, 8.0f);
-    TB_TEST_REQUIRE(tb_tiles2d_sweep(&made.tiles, above, (tb_vec2){0.0f, 32.0f}, &hit, &cell));
+    TB_TEST_REQUIRE(
+        tb_tiles2d_sweep(&made.tiles, above, TB_LITERAL(tb_vec2){0.0f, 32.0f}, &hit, &cell));
     TB_TEST_EXPECT_FLOAT(hit.t, ==, 0.5f);
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, -1.0f);
     TB_TEST_EXPECT_INT(cell.column, ==, 4);
@@ -1050,15 +1064,20 @@ TB_TEST(collision2d_tiles, a_one_way_tile_holds_only_what_lands_on_it)
     /* Up through it from below, across it from the side, and falling
      * while already in it. */
     const tb_aabb2d below = tb_aabb2d_from_rect(32.0f + 4.25f * 16.0f, 84.0f, 8.0f, 8.0f);
-    TB_TEST_EXPECT(!tb_tiles2d_sweep(&made.tiles, below, (tb_vec2){0.0f, -24.0f}, &hit, &cell));
+    TB_TEST_EXPECT(
+        !tb_tiles2d_sweep(&made.tiles, below, TB_LITERAL(tb_vec2){0.0f, -24.0f}, &hit, &cell));
     const tb_aabb2d beside = tb_aabb2d_from_rect(32.0f + 3.0f * 16.0f, 68.0f, 8.0f, 8.0f);
-    TB_TEST_EXPECT(!tb_tiles2d_sweep(&made.tiles, beside, (tb_vec2){20.0f, 0.0f}, &hit, &cell));
+    TB_TEST_EXPECT(
+        !tb_tiles2d_sweep(&made.tiles, beside, TB_LITERAL(tb_vec2){20.0f, 0.0f}, &hit, &cell));
     const tb_aabb2d inside = tb_aabb2d_from_rect(32.0f + 4.25f * 16.0f, 60.0f, 8.0f, 8.0f);
-    TB_TEST_EXPECT(!tb_tiles2d_sweep(&made.tiles, inside, (tb_vec2){0.0f, 4.0f}, &hit, &cell));
+    TB_TEST_EXPECT(
+        !tb_tiles2d_sweep(&made.tiles, inside, TB_LITERAL(tb_vec2){0.0f, 4.0f}, &hit, &cell));
 
     made.tiles.y_up = true;
-    TB_TEST_EXPECT(!tb_tiles2d_sweep(&made.tiles, above, (tb_vec2){0.0f, 32.0f}, &hit, &cell));
-    TB_TEST_REQUIRE(tb_tiles2d_sweep(&made.tiles, below, (tb_vec2){0.0f, -24.0f}, &hit, &cell));
+    TB_TEST_EXPECT(
+        !tb_tiles2d_sweep(&made.tiles, above, TB_LITERAL(tb_vec2){0.0f, 32.0f}, &hit, &cell));
+    TB_TEST_REQUIRE(
+        tb_tiles2d_sweep(&made.tiles, below, TB_LITERAL(tb_vec2){0.0f, -24.0f}, &hit, &cell));
     TB_TEST_EXPECT_FLOAT(hit.normal.y, ==, 1.0f);
 }
 
@@ -1068,8 +1087,8 @@ TB_TEST(collision2d_tiles, a_one_way_tile_holds_only_what_lands_on_it)
 
 static int compare_pairs(const void *left, const void *right, void *context)
 {
-    const tb_broadphase2d_pair *const a = left;
-    const tb_broadphase2d_pair *const b = right;
+    const tb_broadphase2d_pair *const a = (const tb_broadphase2d_pair *)left;
+    const tb_broadphase2d_pair *const b = (const tb_broadphase2d_pair *)right;
 
     (void)context;
     if (a->first != b->first)
@@ -1127,8 +1146,9 @@ TB_TEST(collision2d_broadphase, it_finds_the_pairs_and_regions_that_testing_ever
 
     for (size_t round = 0; round < 24; round++)
     {
-        tb_broadphase2d *const broadphase = tb_broadphase2d_create(&(tb_broadphase2d_desc){
-            .cell_size = cell_sizes[round % 4], .bucket_count = bucket_counts[round % 3]});
+        tb_broadphase2d *const broadphase = tb_broadphase2d_create(
+            TB_TEMPORARY(tb_broadphase2d_desc, .cell_size = cell_sizes[round % 4],
+                         .bucket_count = bucket_counts[round % 3]));
         size_t expected_count = 0;
 
         TB_TEST_CONTEXT("round %zu", round);
@@ -1140,7 +1160,7 @@ TB_TEST(collision2d_broadphase, it_finds_the_pairs_and_regions_that_testing_ever
             {
                 if (tb_aabb2d_overlaps(boxes[index], boxes[other]))
                 {
-                    expected[expected_count] = (tb_broadphase2d_pair){other, index};
+                    expected[expected_count] = TB_LITERAL(tb_broadphase2d_pair){other, index};
                     expected_count++;
                 }
             }
@@ -1189,8 +1209,8 @@ TB_TEST(collision2d_broadphase, it_is_repeatable_and_allocates_only_when_it_grow
     static tb_aabb2d boxes[BOXES];
     static tb_broadphase2d_pair first[MOST_PAIRS];
     static tb_broadphase2d_pair second[MOST_PAIRS];
-    tb_broadphase2d *const broadphase =
-        tb_broadphase2d_create(&(tb_broadphase2d_desc){.cell_size = 5.0f, .bucket_count = 64});
+    tb_broadphase2d *const broadphase = tb_broadphase2d_create(
+        TB_TEMPORARY(tb_broadphase2d_desc, .cell_size = 5.0f, .bucket_count = 64));
 
     fill_boxes(boxes, BOXES);
     for (size_t index = 0; index < BOXES; index++)
@@ -1221,11 +1241,10 @@ TB_TEST(collision2d_broadphase, it_is_repeatable_and_allocates_only_when_it_grow
 
 TB_TEST(collision2d_move, a_box_with_nothing_in_its_way_moves_all_the_way)
 {
-    tb_move_and_slide2d_result result = {0};
+    tb_move_and_slide2d_result result = TB_ZERO;
 
-    tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = {1.0f, 2.0f},
-                                                    .size = {1.0f, 1.0f},
-                                                    .motion = {3.0f, -4.0f}},
+    tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = {1.0f, 2.0f},
+                                     .size = {1.0f, 1.0f}, .motion = {3.0f, -4.0f}),
                         &result);
     TB_TEST_EXPECT_FLOAT(result.position.x, ==, 4.0f);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, -2.0f);
@@ -1238,15 +1257,14 @@ TB_TEST(collision2d_move, a_box_with_nothing_in_its_way_moves_all_the_way)
  * the wall, and says what it met. */
 TB_TEST(collision2d_move, a_box_lands_slides_and_stops_in_a_corner)
 {
-    map made = {0};
-    tb_move_and_slide2d_result result = {0};
+    map made = TB_ZERO;
+    tb_move_and_slide2d_result result = TB_ZERO;
 
     make_room(&made);
     /* The floor's top is y 16 + 7 * 16 = 128; the right wall's face x 208. */
-    tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = {180.0f, 110.0f},
-                                                    .size = {10.0f, 12.0f},
-                                                    .motion = {40.0f, 20.0f},
-                                                    .tiles = &made.tiles},
+    tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = {180.0f, 110.0f},
+                                     .size = {10.0f, 12.0f}, .motion = {40.0f, 20.0f},
+                                     .tiles = &made.tiles),
                         &result);
     TB_TEST_EXPECT_FLOAT(result.position.x, ==, 198.0f);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 116.0f);
@@ -1261,10 +1279,9 @@ TB_TEST(collision2d_move, a_box_lands_slides_and_stops_in_a_corner)
     TB_TEST_EXPECT_INT(result.hits[1].cell.column, ==, 11);
 
     /* Jumping into the ceiling. */
-    tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = {100.0f, 40.0f},
-                                                    .size = {10.0f, 12.0f},
-                                                    .motion = {0.0f, -30.0f},
-                                                    .tiles = &made.tiles},
+    tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = {100.0f, 40.0f},
+                                     .size = {10.0f, 12.0f}, .motion = {0.0f, -30.0f},
+                                     .tiles = &made.tiles),
                         &result);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 32.0f);
     TB_TEST_EXPECT(result.on_ceiling);
@@ -1276,8 +1293,8 @@ TB_TEST(collision2d_move, a_box_lands_slides_and_stops_in_a_corner)
  * cross every seam at its full speed. */
 TB_TEST(collision2d_move, a_box_walks_along_a_floor_without_catching_on_its_seams)
 {
-    map made = {0};
-    tb_aabb2d slabs[16] = {0};
+    map made = TB_ZERO;
+    tb_aabb2d slabs[16] = TB_ZERO;
     /* Past the block that stands on the room's floor. */
     tb_vec2 on_tiles = {100.3f, 114.9f};
     tb_vec2 on_boxes = {3.1f, -7.77f};
@@ -1290,14 +1307,13 @@ TB_TEST(collision2d_move, a_box_walks_along_a_floor_without_catching_on_its_seam
     }
     for (size_t tick = 0; tick < 40; tick++)
     {
-        tb_move_and_slide2d_result result = {0};
+        tb_move_and_slide2d_result result = TB_ZERO;
         const float before = on_tiles.x;
 
         TB_TEST_CONTEXT("tick %zu", tick);
-        tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = on_tiles,
-                                                        .size = {9.7f, 11.3f},
-                                                        .motion = {2.37f, 3.1f},
-                                                        .tiles = &made.tiles},
+        tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = on_tiles,
+                                         .size = {9.7f, 11.3f}, .motion = {2.37f, 3.1f},
+                                         .tiles = &made.tiles),
                             &result);
         TB_TEST_EXPECT(result.on_floor);
         TB_TEST_EXPECT(!result.on_wall);
@@ -1307,11 +1323,9 @@ TB_TEST(collision2d_move, a_box_walks_along_a_floor_without_catching_on_its_seam
         on_tiles = result.position;
 
         const float before_boxes = on_boxes.x;
-        tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = on_boxes,
-                                                        .size = {4.9f, 6.1f},
-                                                        .motion = {1.63f, 2.9f},
-                                                        .boxes = slabs,
-                                                        .box_count = 16},
+        tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = on_boxes,
+                                         .size = {4.9f, 6.1f}, .motion = {1.63f, 2.9f},
+                                         .boxes = slabs, .box_count = 16),
                             &result);
         TB_TEST_EXPECT(result.on_floor);
         TB_TEST_EXPECT(!result.on_wall);
@@ -1326,21 +1340,19 @@ TB_TEST(collision2d_move, a_box_walks_along_a_floor_without_catching_on_its_seam
  * through it. */
 TB_TEST(collision2d_move, a_box_stands_on_a_one_way_tile_and_jumps_up_through_it)
 {
-    map made = {0};
-    tb_move_and_slide2d_result result = {0};
+    map made = TB_ZERO;
+    tb_move_and_slide2d_result result = TB_ZERO;
 
     make_room(&made);
-    tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = {100.0f, 44.0f},
-                                                    .size = {8.0f, 8.0f},
-                                                    .motion = {0.0f, 30.0f},
-                                                    .tiles = &made.tiles},
+    tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = {100.0f, 44.0f},
+                                     .size = {8.0f, 8.0f}, .motion = {0.0f, 30.0f},
+                                     .tiles = &made.tiles),
                         &result);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 56.0f);
     TB_TEST_EXPECT(result.on_floor);
-    tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = {100.0f, 84.0f},
-                                                    .size = {8.0f, 8.0f},
-                                                    .motion = {0.0f, -40.0f},
-                                                    .tiles = &made.tiles},
+    tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = {100.0f, 84.0f},
+                                     .size = {8.0f, 8.0f}, .motion = {0.0f, -40.0f},
+                                     .tiles = &made.tiles),
                         &result);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 44.0f);
     TB_TEST_EXPECT_UINT(result.hit_count, ==, 0);
@@ -1351,7 +1363,7 @@ TB_TEST(collision2d_move, a_box_stands_on_a_one_way_tile_and_jumps_up_through_it
 TB_TEST(collision2d_move, a_box_inside_something_is_let_out_and_up_is_the_callers)
 {
     const tb_aabb2d block = tb_aabb2d_from_rect(0.0f, 0.0f, 10.0f, 10.0f);
-    tb_move_and_slide2d_result result = {0};
+    tb_move_and_slide2d_result result = TB_ZERO;
     tb_move_and_slide2d_desc desc = {.position = {8.0f, 2.0f},
                                      .size = {4.0f, 4.0f},
                                      .motion = {-3.0f, 0.0f},
@@ -1361,18 +1373,18 @@ TB_TEST(collision2d_move, a_box_inside_something_is_let_out_and_up_is_the_caller
     tb_move_and_slide2d(&desc, &result);
     TB_TEST_EXPECT_FLOAT(result.position.x, ==, 8.0f);
     TB_TEST_EXPECT(result.on_wall);
-    desc.motion = (tb_vec2){5.0f, 1.0f};
+    desc.motion = TB_LITERAL(tb_vec2){5.0f, 1.0f};
     tb_move_and_slide2d(&desc, &result);
     TB_TEST_EXPECT_FLOAT(result.position.x, ==, 13.0f);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 3.0f);
     TB_TEST_EXPECT_UINT(result.hit_count, ==, 0);
 
-    desc = (tb_move_and_slide2d_desc){.position = {2.0f, 14.0f},
-                                      .size = {4.0f, 4.0f},
-                                      .motion = {0.0f, -9.0f},
-                                      .boxes = &block,
-                                      .box_count = 1,
-                                      .y_up = true};
+    desc = TB_LITERAL(tb_move_and_slide2d_desc){.position = {2.0f, 14.0f},
+                                                .size = {4.0f, 4.0f},
+                                                .motion = {0.0f, -9.0f},
+                                                .boxes = &block,
+                                                .box_count = 1,
+                                                .y_up = true};
     tb_move_and_slide2d(&desc, &result);
     TB_TEST_EXPECT_FLOAT(result.position.y, ==, 10.0f);
     TB_TEST_EXPECT(result.on_floor);
@@ -1380,12 +1392,12 @@ TB_TEST(collision2d_move, a_box_inside_something_is_let_out_and_up_is_the_caller
 
     /* With one slide allowed, it stops where it met the block's side, half
      * way, and gives back the half of its fall it did not make. */
-    desc = (tb_move_and_slide2d_desc){.position = {-6.0f, -6.0f},
-                                      .size = {4.0f, 4.0f},
-                                      .motion = {4.0f, 8.0f},
-                                      .boxes = &block,
-                                      .box_count = 1,
-                                      .max_slides = 1};
+    desc = TB_LITERAL(tb_move_and_slide2d_desc){.position = {-6.0f, -6.0f},
+                                                .size = {4.0f, 4.0f},
+                                                .motion = {4.0f, 8.0f},
+                                                .boxes = &block,
+                                                .box_count = 1,
+                                                .max_slides = 1};
     tb_move_and_slide2d(&desc, &result);
     TB_TEST_EXPECT_UINT(result.hit_count, ==, 1);
     TB_TEST_EXPECT(result.on_wall);
@@ -1409,12 +1421,12 @@ TB_TEST(collision2d_move, a_box_thrown_about_a_level_never_ends_inside_it)
         MOVES = 4000,
         SLABS = 6
     };
-    tb_vec2 ends[2] = {0};
+    tb_vec2 ends[2] = TB_ZERO;
 
     for (size_t run = 0; run < 2; run++)
     {
-        map made = {0};
-        tb_aabb2d slabs[SLABS] = {0};
+        map made = TB_ZERO;
+        tb_aabb2d slabs[SLABS] = TB_ZERO;
         const tb_vec2 size = {0.83f, 1.07f};
         tb_vec2 position = {0};
         uint64_t state = 0x9e3779b97f4a7c15u;
@@ -1426,33 +1438,30 @@ TB_TEST(collision2d_move, a_box_thrown_about_a_level_never_ends_inside_it)
             made.cells[index] = (state >> 60) < 4 ? (uint8_t)TB_TILE2D_SOLID : (uint8_t)0;
         }
         made.cells[0] = 0;
-        made.tiles = (tb_tiles2d){.origin = {-3.5f, 2.25f},
-                                  .cell = {1.5f, 1.25f},
-                                  .columns = MAP_COLUMNS,
-                                  .rows = MAP_ROWS,
-                                  .cells = made.cells};
+        made.tiles = TB_LITERAL(tb_tiles2d){.origin = {-3.5f, 2.25f},
+                                            .cell = {1.5f, 1.25f},
+                                            .columns = MAP_COLUMNS,
+                                            .rows = MAP_ROWS,
+                                            .cells = made.cells};
         for (size_t index = 0; index < SLABS; index++)
         {
             slabs[index] = tb_aabb2d_from_rect(-9.0f + 5.1f * (float)index,
                                                13.0f + 0.4f * (float)index, 5.1f, 0.9f);
         }
         /* It starts in the first cell, which is empty. */
-        position = (tb_vec2){-3.4f, 2.3f};
+        position = TB_LITERAL(tb_vec2){-3.4f, 2.3f};
         for (size_t move = 0; move < MOVES; move++)
         {
-            tb_move_and_slide2d_result result = {0};
+            tb_move_and_slide2d_result result = TB_ZERO;
             tb_vec2 motion = {0};
 
             state = state * 6364136223846793005u + 1442695040888963407u;
             motion.x = (float)((state >> 40) & 0xffffu) / 65535.0f * 4.0f - 2.0f;
             state = state * 6364136223846793005u + 1442695040888963407u;
             motion.y = (float)((state >> 40) & 0xffffu) / 65535.0f * 4.0f - 2.0f;
-            tb_move_and_slide2d(&(tb_move_and_slide2d_desc){.position = position,
-                                                            .size = size,
-                                                            .motion = motion,
-                                                            .tiles = &made.tiles,
-                                                            .boxes = slabs,
-                                                            .box_count = SLABS},
+            tb_move_and_slide2d(TB_TEMPORARY(tb_move_and_slide2d_desc, .position = position,
+                                             .size = size, .motion = motion, .tiles = &made.tiles,
+                                             .boxes = slabs, .box_count = SLABS),
                                 &result);
             position = result.position;
             if (run == 0)

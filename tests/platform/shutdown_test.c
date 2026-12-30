@@ -118,7 +118,7 @@ typedef struct waiter
 
 static void wait_for_a_request(void *argument)
 {
-    waiter *waiting = argument;
+    waiter *waiting = (waiter *)argument;
     tb_platform_atomic_size_store(&waiting->started, 1);
     waiting->woken_by = tb_shutdown_wait(TB_SHUTDOWN_WAIT_FOREVER);
 }
@@ -127,8 +127,8 @@ static void wait_for_a_request(void *argument)
  * waits is woken by one request, and told its reason. */
 TB_TEST(platform_shutdown, a_request_wakes_every_thread_that_waits)
 {
-    waiter waiters[3] = {0};
-    tb_thread threads[3] = {0};
+    waiter waiters[3] = TB_ZERO;
+    tb_thread threads[3] = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_shutdown_acquire(), ==, TB_SHUTDOWN_OK);
     for (size_t index = 0; index < 3; index++)
@@ -161,7 +161,7 @@ typedef struct heard
 
 static void hear(tb_shutdown_reason reason, void *context)
 {
-    heard *listener = context;
+    heard *listener = (heard *)context;
     listener->calls += 1;
     listener->last = reason;
     if (listener->order != NULL)
@@ -216,7 +216,7 @@ TB_TEST(platform_shutdown, a_listener_removed_is_told_nothing_more)
  * nothing, and the last release empties the table for the next holder. */
 TB_TEST(platform_shutdown, one_listener_too_many_is_refused)
 {
-    heard listeners[TB_SHUTDOWN_LISTENER_LIMIT + 1] = {0};
+    heard listeners[TB_SHUTDOWN_LISTENER_LIMIT + 1] = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_shutdown_acquire(), ==, TB_SHUTDOWN_OK);
     for (size_t index = 0; index < TB_SHUTDOWN_LISTENER_LIMIT; index++)

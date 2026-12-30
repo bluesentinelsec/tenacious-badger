@@ -148,7 +148,7 @@ static tb_model_result decode(const char *text, const tb_model_decode_options *o
 static tb_model *decode_well(const char *text)
 {
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(decode(text, NULL, &model, &error), ==, TB_MODEL_OK);
     TB_TEST_EXPECT_STRING(error.message, ==, "");
     TB_TEST_REQUIRE_POINTER(model, !=, NULL);
@@ -279,7 +279,7 @@ TB_TEST(model, an_animation_moves_its_node)
     tb_model *const model = decode_well(document);
     const tb_model_contents *const contents = tb_model_contents_of(model);
     const uint32_t tip = tb_skeleton_find(contents->skeleton, "tip");
-    tb_anim_transform pose[5] = {0};
+    tb_anim_transform pose[5] = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_model_find_clip(model, "wave"), ==, 0);
     TB_TEST_EXPECT_UINT(tb_model_find_clip(model, "walk"), ==, TB_MODEL_NONE);
@@ -399,7 +399,7 @@ TB_TEST(model, a_nodes_matrix_is_split)
         if (index < 2)
         {
             /* The Y axis lands on -X, three times as long. */
-            expect_vec3(tb_quat_rotate(rest->rotation, (tb_vec3){0, 1, 0}), -1, 0, 0);
+            expect_vec3(tb_quat_rotate(rest->rotation, TB_LITERAL(tb_vec3){0, 1, 0}), -1, 0, 0);
         }
         tb_model_destroy(model);
     }
@@ -449,8 +449,9 @@ TB_TEST(model, a_material_names_its_images)
 
     /* For a server: the same without its images. */
     model = NULL;
-    TB_TEST_REQUIRE_UINT(decode(image, &(tb_model_decode_options){.no_images = true}, &model, NULL),
-                         ==, TB_MODEL_OK);
+    TB_TEST_REQUIRE_UINT(
+        decode(image, TB_TEMPORARY(tb_model_decode_options, .no_images = true), &model, NULL), ==,
+        TB_MODEL_OK);
     contents = tb_model_contents_of(model);
     TB_TEST_EXPECT_UINT(contents->image_count, ==, 0);
     TB_TEST_EXPECT_UINT(contents->materials[0].base_color, ==, TB_MODEL_NONE);
@@ -507,7 +508,7 @@ TB_TEST(model, what_is_left_out_is_said)
 TB_TEST(model, steps_and_a_skin_without_matrices)
 {
     char text[TEXT_CAPACITY] = {0};
-    tb_anim_transform pose[5] = {0};
+    tb_anim_transform pose[5] = TB_ZERO;
     change(text, "\"input\":4,", "\"interpolation\":\"STEP\",\"input\":4,");
     change(text, ",\"inverseBindMatrices\":6", "");
     tb_model *const model = decode_well(text);
@@ -558,7 +559,7 @@ TB_TEST(model, a_model_loads_from_a_pack)
     tb_stream buffer = {0};
     size_t length = 0;
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
     tb_vfs *const vfs = tb_vfs_create(NULL);
 
     tb_stream_open_buffer(NULL, &buffer);
@@ -589,17 +590,18 @@ TB_TEST(model, a_model_loads_from_a_pack)
     TB_TEST_EXPECT_STRING(error.message, ==, "models/none.glb: no such file");
     /* From memory, the name says where the texture is. */
     const tb_test_file *const coin = fixture("coin-gold.glb");
-    TB_TEST_REQUIRE_UINT(
-        tb_model_decode(coin->bytes, coin->length, vfs,
-                        &(tb_model_decode_options){.name = "models/other/../coin-gold.glb"}, NULL,
-                        &model, &error),
-        ==, TB_MODEL_OK);
+    TB_TEST_REQUIRE_UINT(tb_model_decode(coin->bytes, coin->length, vfs,
+                                         TB_TEMPORARY(tb_model_decode_options,
+                                                      .name = "models/other/../coin-gold.glb"),
+                                         NULL, &model, &error),
+                         ==, TB_MODEL_OK);
     expect_coin(model);
     tb_model_destroy(model);
-    TB_TEST_EXPECT_UINT(tb_model_decode(coin->bytes, coin->length, vfs,
-                                        &(tb_model_decode_options){.name = "elsewhere/coin.glb"},
-                                        NULL, &model, &error),
-                        ==, TB_MODEL_NOT_FOUND);
+    TB_TEST_EXPECT_UINT(
+        tb_model_decode(coin->bytes, coin->length, vfs,
+                        TB_TEMPORARY(tb_model_decode_options, .name = "elsewhere/coin.glb"), NULL,
+                        &model, &error),
+        ==, TB_MODEL_NOT_FOUND);
     TB_TEST_EXPECT_STRING(error.message, ==,
                           "elsewhere/coin.glb: elsewhere/Textures/colormap.png: no such file");
     tb_vfs_destroy(vfs);
@@ -614,19 +616,21 @@ TB_TEST(model, a_model_loads_from_the_disk)
     static char paths[2][33000];
     static char folder[33000];
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
-    (void)tb_fmt_buffer(folder, sizeof(folder), "%s/Textures", root);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){folder, tb_str_length(folder)}), ==,
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
                          TB_FS_OK);
+    (void)tb_fmt_buffer(folder, sizeof(folder), "%s/Textures", root);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_make_directories(TB_LITERAL(tb_path_view){folder, tb_str_length(folder)}), ==,
+        TB_FS_OK);
     for (size_t index = 0; index < 2; index++)
     {
         const tb_test_file *const file = fixture(names[index]);
         (void)tb_fmt_buffer(paths[index], sizeof(paths[index]), "%s/%s", root, names[index]);
         TB_TEST_REQUIRE_UINT(
-            tb_fs_write_file((tb_path_view){paths[index], tb_str_length(paths[index])}, file->bytes,
-                             file->length),
+            tb_fs_write_file(TB_LITERAL(tb_path_view){paths[index], tb_str_length(paths[index])},
+                             file->bytes, file->length),
             ==, TB_FS_OK);
     }
     TB_TEST_EXPECT_UINT(tb_model_load(NULL, paths[0], NULL, NULL, &model, &error), ==, TB_MODEL_OK);
@@ -637,13 +641,14 @@ TB_TEST(model, a_model_loads_from_the_disk)
     }
     tb_model_destroy(model);
     TB_TEST_EXPECT_UINT(tb_model_load(NULL, folder, NULL, NULL, &model, &error), !=, TB_MODEL_OK);
-    TB_TEST_EXPECT_UINT(tb_model_load(NULL, paths[0], &(tb_model_decode_options){.max_bytes = 100},
-                                      NULL, &model, &error),
+    TB_TEST_EXPECT_UINT(tb_model_load(NULL, paths[0],
+                                      TB_TEMPORARY(tb_model_decode_options, .max_bytes = 100), NULL,
+                                      &model, &error),
                         ==, TB_MODEL_TOO_LARGE);
-    (void)tb_fs_remove((tb_path_view){paths[1], tb_str_length(paths[1])});
-    (void)tb_fs_remove((tb_path_view){folder, tb_str_length(folder)});
-    (void)tb_fs_remove((tb_path_view){paths[0], tb_str_length(paths[0])});
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){paths[1], tb_str_length(paths[1])});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){folder, tb_str_length(folder)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){paths[0], tb_str_length(paths[0])});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
 }
 
 /* -------------------------------------------------------------------------
@@ -754,10 +759,10 @@ TB_TEST(model, a_damaged_document_says_what_is_wrong)
         const damage *const how = &damages[index];
         char text[TEXT_CAPACITY] = {0};
         tb_model *model = NULL;
-        tb_model_error error = {0};
+        tb_model_error error = TB_ZERO;
         change(text, how->from, how->to);
         const tb_model_result result =
-            decode(text, &(tb_model_decode_options){.name = "arm.glb"}, &model, &error);
+            decode(text, TB_TEMPORARY(tb_model_decode_options, .name = "arm.glb"), &model, &error);
         if (result != how->result ||
             tb_str_find(error.message, 0, TB_STR_END, how->message) == TB_STR_NOT_FOUND)
         {
@@ -777,11 +782,11 @@ TB_TEST(model, a_file_cut_short_is_refused)
     uint8_t file[FILE_CAPACITY] = {0};
     const size_t length = write_glb(file, document);
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
 
     for (size_t cut = 0; cut < length; cut += cut < 40 ? 1 : 97)
     {
-        uint8_t *const part = tb_malloc(cut + 1u);
+        uint8_t *const part = (uint8_t *)tb_malloc(cut + 1u);
         memcpy(part, file, cut);
         TB_TEST_EXPECT_UINT(tb_model_decode(part, cut, NULL, NULL, NULL, &model, &error), !=,
                             TB_MODEL_OK);
@@ -810,16 +815,18 @@ TB_TEST(model, a_file_cut_short_is_refused)
 TB_TEST(model, limits_are_kept)
 {
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
 
-    TB_TEST_EXPECT_UINT(decode(document, &(tb_model_decode_options){.max_bytes = 64}, &model, NULL),
-                        ==, TB_MODEL_TOO_LARGE);
     TB_TEST_EXPECT_UINT(
-        decode(document, &(tb_model_decode_options){.max_values = 20}, &model, &error), ==,
+        decode(document, TB_TEMPORARY(tb_model_decode_options, .max_bytes = 64), &model, NULL), ==,
         TB_MODEL_TOO_LARGE);
     TB_TEST_EXPECT_UINT(
-        decode(document, &(tb_model_decode_options){.max_values = UINT64_MAX}, &model, &error), ==,
-        TB_MODEL_INVALID);
+        decode(document, TB_TEMPORARY(tb_model_decode_options, .max_values = 20), &model, &error),
+        ==, TB_MODEL_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(decode(document,
+                               TB_TEMPORARY(tb_model_decode_options, .max_values = UINT64_MAX),
+                               &model, &error),
+                        ==, TB_MODEL_INVALID);
 }
 
 /* With each request in turn refused, decoding fails cleanly, and once it

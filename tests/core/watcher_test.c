@@ -37,14 +37,14 @@ typedef struct watcher_fixture
 
 static uint64_t fixture_clock(void *context)
 {
-    const watcher_fixture *const fixture = context;
+    const watcher_fixture *const fixture = (const watcher_fixture *)context;
 
     return fixture->now;
 }
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static tb_path_view fixture_path_in(const watcher_fixture *fixture, const char *name, char *buffer)
@@ -72,7 +72,7 @@ static void fixture_start(watcher_fixture *fixture, size_t pending_limit)
 
     fixture->now = 1;
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_watcher_open(view(fixture->root), &options, &fixture->watcher), ==,
                          TB_WATCH_OK);
@@ -104,7 +104,7 @@ static bool read_until_pending(watcher_fixture *fixture, size_t count)
 
     while (tb_platform_clock_nanoseconds() - start < READ_DEADLINE_NANOSECONDS)
     {
-        tb_watcher_change change = {0};
+        tb_watcher_change change = TB_ZERO;
 
         if (tb_watcher_next(fixture->watcher, READ_WAIT_NANOSECONDS, &change) != TB_WATCH_TIMEOUT)
         {
@@ -133,7 +133,7 @@ typedef struct settled
 static settled take_settled(watcher_fixture *fixture, const char *first, const char *second)
 {
     settled result = {0};
-    tb_watcher_change change = {0};
+    tb_watcher_change change = TB_ZERO;
 
     while (tb_watcher_next(fixture->watcher, 0, &change) == TB_WATCH_OK)
     {
@@ -164,7 +164,7 @@ static settled take_settled(watcher_fixture *fixture, const char *first, const c
  * before the clock moves: events come in the order of what happened. */
 TB_TEST(core_watcher, a_burst_of_events_about_one_path_is_one_change)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
     settled result = {0};
 
     fixture_start(&fixture, 0);
@@ -191,7 +191,7 @@ TB_TEST(core_watcher, a_burst_of_events_about_one_path_is_one_change)
  * given the moment it has. */
 TB_TEST(core_watcher, a_path_is_reported_once_it_has_been_quiet)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
     tb_watcher_change change = {.kind = TB_WATCHER_RESCAN, .path = {"junk", 4}};
 
     fixture_start(&fixture, 0);
@@ -221,7 +221,7 @@ TB_TEST(core_watcher, a_path_is_reported_once_it_has_been_quiet)
  * that was made and then removed is gone. */
 TB_TEST(core_watcher, a_file_that_ends_removed_is_reported_removed)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
     settled result = {0};
 
     fixture_start(&fixture, 0);
@@ -246,7 +246,7 @@ TB_TEST(core_watcher, a_file_that_ends_removed_is_reported_removed)
  * tells the rename. */
 TB_TEST(core_watcher, a_rename_is_the_old_path_gone_and_the_new_one_changed)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
     settled result = {0};
 
     fixture_start(&fixture, 0);
@@ -270,9 +270,9 @@ TB_TEST(core_watcher, a_rename_is_the_old_path_gone_and_the_new_one_changed)
  * it drops them all and asks for a rescan, once; then it starts again. */
 TB_TEST(core_watcher, more_paths_than_the_limit_become_one_rescan)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
     uint64_t start = tb_platform_clock_nanoseconds();
-    tb_watcher_change change = {0};
+    tb_watcher_change change = TB_ZERO;
     tb_watch_result result = TB_WATCH_TIMEOUT;
     bool marker_is_told = false;
 
@@ -326,9 +326,10 @@ TB_TEST(core_watcher, the_default_clock_settles_a_change_within_a_wait)
     char path[PATH_CAPACITY] = {0};
     size_t required = 0;
     tb_watcher *watcher = NULL;
-    tb_watcher_change change = {0};
+    tb_watcher_change change = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("level.json"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
@@ -349,7 +350,7 @@ TB_TEST(core_watcher, the_default_clock_settles_a_change_within_a_wait)
  * the case's check for leaks is the assertion. */
 TB_TEST(core_watcher, closing_drops_what_had_not_settled)
 {
-    watcher_fixture fixture = {0};
+    watcher_fixture fixture = TB_ZERO;
 
     fixture_start(&fixture, 0);
     fixture_write(&fixture, "one", "text");
@@ -370,7 +371,8 @@ TB_TEST(core_watcher, a_missing_directory_is_refused)
     size_t required = 0;
     tb_watcher *watcher = NULL;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("missing"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);

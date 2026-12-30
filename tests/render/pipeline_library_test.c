@@ -9,8 +9,9 @@ static void expect_green_frame(tb_renderer *renderer)
 {
     const tb_camera camera = tb_camera_orthographic(1);
     tb_renderer_capture_next_frame(renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){0, 0, 32, 32}, (tb_vec4){0, 1, 0, 1});
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){0, 0, 32, 32},
+                        TB_LITERAL(tb_vec4){0, 1, 0, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     uint32_t width = 0, height = 0;
     const uint8_t *const pixels = tb_renderer_captured(renderer, &width, &height);
@@ -66,15 +67,15 @@ static void check_pipeline(tb_rhi_backend destination_backend)
     bool unavailable = false;
     for (size_t i = 0; i < 2; i++)
     {
-        TB_TEST_REQUIRE_UINT(tb_window_create(system,
-                                              &(tb_window_options){.width = 80, .height = 60},
-                                              &windows[i], NULL),
-                             ==, TB_WINDOW_OK);
+        TB_TEST_REQUIRE_UINT(
+            tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 80, .height = 60),
+                             &windows[i], NULL),
+            ==, TB_WINDOW_OK);
         const tb_renderer_options options = {
             .window = windows[i],
+            .device = {.backend = backends[i], .adapter = TB_TEST_ADAPTER, .validation = true},
             .shader_vfs = vfs,
-            .shader_library_only = true,
-            .device = {.backend = backends[i], .adapter = TB_TEST_ADAPTER, .validation = true}};
+            .shader_library_only = true};
         const tb_rhi_result opened = tb_renderer_create(&options, &renderers[i], &error);
         if (opened == TB_RHI_UNAVAILABLE)
         {

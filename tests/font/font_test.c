@@ -38,7 +38,7 @@ static tb_font *open_file(const char *name)
 {
     const tb_test_file *file = font_file(name);
     tb_font *font = NULL;
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_font_open(file->bytes, file->length, NULL, &font, &error), ==,
                          TB_FONT_OK);
     TB_TEST_EXPECT_STRING(error.reason, ==, "");
@@ -59,7 +59,7 @@ typedef struct built_font
 static built_font open_built(const test_font *made)
 {
     built_font built = {0};
-    built.bytes = tb_malloc(FONT_BUFFER);
+    built.bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     built.length = test_font_write(made, built.bytes, FONT_BUFFER);
     built.result = tb_font_open(built.bytes, built.length, NULL, &built.font, &built.error);
     return built;
@@ -250,7 +250,7 @@ TB_TEST(font_truetype, reads_every_glyph_as_a_separate_reader_does)
         for (uint16_t glyph = 0; glyph < metrics.glyph_count; glyph++)
         {
             tb_font_outline outline = {0};
-            tb_font_error error = {0};
+            tb_font_error error = TB_ZERO;
             TB_TEST_REQUIRE_UINT(tb_font_get_outline(font, glyph, arena, &outline, &error), ==,
                                  TB_FONT_OK);
             add_outline(&outline, &totals);
@@ -446,7 +446,7 @@ TB_TEST(font_truetype, reads_a_small_font_made_in_memory)
 TB_TEST(font_truetype, resolves_off_curve_points_into_curves)
 {
     test_font *made = test_font_create();
-    test_glyph glyphs[3] = {0};
+    test_glyph glyphs[3] = TB_ZERO;
     /* Two off-curve points in a row imply an on-curve point between them;
      * a contour that begins off the curve begins at its first on-curve point. */
     const test_point points[] = {{0, 0, true},    {0, 100, false}, {100, 100, false},
@@ -495,7 +495,7 @@ static void component(test_glyph *glyph, uint16_t flags, uint16_t index)
 TB_TEST(font_truetype, transforms_and_places_components)
 {
     test_font *made = test_font_create();
-    test_glyph glyphs[9] = {0};
+    test_glyph glyphs[9] = TB_ZERO;
     const test_point square[] = {{0, 0, true}, {0, 100, true}, {100, 100, true}, {100, 0, true}};
     const uint16_t square_ends[] = {3};
     test_simple_glyph(&glyphs[1], square, 4, square_ends, 1);
@@ -844,7 +844,7 @@ TB_TEST(font_truetype, weight_and_italic_come_from_os2_or_head)
 TB_TEST(font_truetype, every_font_opened_has_a_serial_number_of_its_own)
 {
     test_font *made = test_font_create();
-    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    uint8_t *bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, bytes, FONT_BUFFER);
     tb_font *first = NULL;
     tb_font *second = NULL;
@@ -868,7 +868,7 @@ TB_TEST(font_truetype, every_font_opened_has_a_serial_number_of_its_own)
 TB_TEST(font_truetype, the_error_is_optional_and_cleared_on_success)
 {
     test_font *made = test_font_create();
-    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    uint8_t *bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, bytes, FONT_BUFFER);
     tb_font *font = NULL;
     TB_TEST_REQUIRE_UINT(tb_font_open(bytes, length, NULL, &font, NULL), ==, TB_FONT_OK);

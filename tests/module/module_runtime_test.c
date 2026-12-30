@@ -19,8 +19,8 @@ TB_TEST(module_runtime, a_module_of_another_copy_of_the_runtime_is_refused)
 {
     tb_app_profiles *const profiles = tb_app_profiles_create();
     int loads = 0;
-    tb_module_registry *const modules =
-        tb_module_registry_create(&(tb_module_host){.user = &loads, .profiles = profiles});
+    tb_module_registry *const modules = tb_module_registry_create(
+        TB_TEMPORARY(tb_module_host, .user = &loads, .profiles = profiles));
     tb_module_error error = TB_MODULE_ERROR_INIT;
 
     TB_TEST_EXPECT_UINT(tb_module_registry_load(modules, TB_MODULE_FIXTURE_FILE,

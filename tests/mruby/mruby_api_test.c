@@ -69,7 +69,7 @@ typedef struct tb_api_data_check
 
 static mrb_value tb_api_check_data(mrb_state *mrb, void *data)
 {
-    const tb_api_data_check *check = data;
+    const tb_api_data_check *check = (const tb_api_data_check *)data;
     mrb_data_check_type(mrb, check->object, check->type);
     return mrb_nil_value();
 }
@@ -111,7 +111,7 @@ TB_TEST(mruby_api, data_objects_check_their_type)
 
 static mrb_value tb_api_to_sym(mrb_state *mrb, void *data)
 {
-    const mrb_value *name = data;
+    const mrb_value *name = (const mrb_value *)data;
     return mrb_symbol_value(mrb_obj_to_sym(mrb, *name));
 }
 
@@ -290,7 +290,7 @@ TB_TEST(mruby_api, c_procs_called_from_c_return_to_c)
 
 static mrb_value tb_api_raise_value(mrb_state *mrb, void *data)
 {
-    const mrb_value *value = data;
+    const mrb_value *value = (const mrb_value *)data;
     mrb_exc_raise(mrb, *value);
 }
 
@@ -301,13 +301,13 @@ typedef struct tb_api_sys_fail_call
 
 static mrb_value tb_api_sys_fail(mrb_state *mrb, void *data)
 {
-    const tb_api_sys_fail_call *call = data;
+    const tb_api_sys_fail_call *call = (const tb_api_sys_fail_call *)data;
     mrb_sys_fail(mrb, call->message);
 }
 
 static mrb_value tb_api_check_frozen(mrb_state *mrb, void *data)
 {
-    const mrb_value *value = data;
+    const mrb_value *value = (const mrb_value *)data;
     mrb_check_frozen_value(mrb, *value);
     return mrb_nil_value();
 }
@@ -401,7 +401,7 @@ static int tb_api_count_iv(mrb_state *mrb, mrb_sym name, mrb_value value, void *
     (void)mrb;
     (void)name;
     (void)value;
-    tb_api_iv_count *count = data;
+    tb_api_iv_count *count = (tb_api_iv_count *)data;
     count->seen++;
     return count->seen == count->stop_after ? 1 : 0;
 }
@@ -449,7 +449,7 @@ typedef struct tb_api_cv_lookup
 
 static mrb_value tb_api_cv_get(mrb_state *mrb, void *data)
 {
-    const tb_api_cv_lookup *lookup = data;
+    const tb_api_cv_lookup *lookup = (const tb_api_cv_lookup *)data;
     return mrb_cv_get(mrb, lookup->module, lookup->name);
 }
 
@@ -619,7 +619,7 @@ typedef struct tb_api_opening_race
  * another and makes an object in each through Class#new. */
 static void tb_api_open_states(void *argument)
 {
-    tb_api_opening_race *race = argument;
+    tb_api_opening_race *race = (tb_api_opening_race *)argument;
     (void)tb_platform_atomic_size_add(&race->arrived, 1);
     while (tb_platform_atomic_size_load(&race->arrived) < 2)
     {
@@ -645,7 +645,7 @@ static void tb_api_open_states(void *argument)
  * ThreadSanitizer reports a race on any, and each state makes its objects. */
 TB_TEST(mruby_api, states_open_on_two_threads_at_once)
 {
-    tb_api_opening_race race = {0};
+    tb_api_opening_race race = TB_ZERO;
     tb_thread first = {0};
     tb_thread second = {0};
     tb_thread_create(&first, tb_api_open_states, &race);
@@ -698,7 +698,7 @@ typedef struct tb_api_exhaustion
 static void *tb_api_exhausting_allocf(mrb_state *mrb, void *pointer, size_t size, void *data)
 {
     (void)mrb;
-    tb_api_exhaustion *exhaustion = data;
+    tb_api_exhaustion *exhaustion = (tb_api_exhaustion *)data;
     if (size == 0)
     {
         tb_free(pointer);
@@ -762,7 +762,7 @@ static const char tb_api_nested_source[] =
 /* Compiles the nested source without running it. */
 static mrb_value tb_api_compile_nested(mrb_state *mrb, void *data)
 {
-    mrb_ccontext **context = data;
+    mrb_ccontext **context = (mrb_ccontext **)data;
     *context = mrb_ccontext_new(mrb);
     (*context)->no_exec = TRUE;
     (void)mrb_load_nstring_cxt(mrb, tb_api_nested_source, sizeof(tb_api_nested_source) - 1,

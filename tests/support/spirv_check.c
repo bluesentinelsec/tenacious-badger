@@ -448,7 +448,7 @@ static bool use_ids(checker *c)
  * written before what reads them. */
 static bool defined_before(checker *c)
 {
-    bool *const seen = tb_calloc(c->bound + 1u, sizeof(bool));
+    bool *const seen = (bool *)tb_calloc(c->bound + 1u, sizeof(bool));
     bool ok = true;
     for (size_t at = HEADER; at < c->count && ok; at += length_of(c->words[at]))
     {
@@ -645,7 +645,7 @@ bool tb_spirv_check(const void *code, size_t size, char *why, size_t capacity)
     {
         return refuse(&c, "the module is no whole number of words", size, 0);
     }
-    c.words = code;
+    c.words = (const uint32_t *)code;
     c.count = size / 4u;
     if (c.words[0] != MAGIC || c.words[1] != 0x00010600u || c.words[4] != 0)
     {
@@ -656,7 +656,7 @@ bool tb_spirv_check(const void *code, size_t size, char *why, size_t capacity)
     {
         return refuse(&c, "the bound is out of range", 3, c.bound);
     }
-    c.ids = tb_calloc(c.bound, sizeof(id_info));
+    c.ids = (id_info *)tb_calloc(c.bound, sizeof(id_info));
     bool ok = define_ids(&c) && use_ids(&c) && defined_before(&c) && check_blocks(&c) &&
               check_variables(&c);
     if (ok && !tb_spirv_has_capability(code, size, CAPABILITY_SHADER))
@@ -670,7 +670,7 @@ bool tb_spirv_check(const void *code, size_t size, char *why, size_t capacity)
 bool tb_spirv_has_instruction(const void *code, size_t size, uint32_t opcode,
                               const uint32_t *operands, size_t count)
 {
-    const uint32_t *const words = code;
+    const uint32_t *const words = (const uint32_t *)code;
     const size_t total = size / 4u;
     for (size_t at = HEADER; at < total && length_of(words[at]) > 0; at += length_of(words[at]))
     {
@@ -690,7 +690,7 @@ bool tb_spirv_has_capability(const void *code, size_t size, uint32_t capability)
 
 uint32_t tb_spirv_location_of(const void *code, size_t size, const char *text)
 {
-    const uint32_t *const words = code;
+    const uint32_t *const words = (const uint32_t *)code;
     const size_t total = size / 4u;
     uint32_t id = 0;
     for (size_t at = HEADER; at < total && length_of(words[at]) > 0; at += length_of(words[at]))

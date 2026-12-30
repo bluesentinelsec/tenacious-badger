@@ -27,25 +27,22 @@ TB_TEST(data_registry, a_type_registered_at_run_time_is_described_back)
     tb_data_field_info field = {0};
 
     TB_TEST_REQUIRE_UINT(tb_data_define_type(registry,
-                                             &(tb_data_type_info){.name = name,
-                                                                  .role = TB_DATA_ROLE_COMPONENT,
-                                                                  .doc = doc,
-                                                                  .origin = "script"},
+                                             TB_TEMPORARY(tb_data_type_info, .name = name,
+                                                          .role = TB_DATA_ROLE_COMPONENT,
+                                                          .doc = doc, .origin = "script"),
                                              &type),
                          ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(type, &(tb_data_field_info){.name = field_name,
-                                                      .kind = TB_DATA_KIND_FLOAT,
-                                                      .doc = "Meters a second.",
-                                                      .default_json = "12.5",
-                                                      .flags = TB_DATA_FIELD_MINIMUM,
-                                                      .minimum = 0}),
+        tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = field_name,
+                                             .kind = TB_DATA_KIND_FLOAT, .doc = "Meters a second.",
+                                             .default_json = "12.5", .flags = TB_DATA_FIELD_MINIMUM,
+                                             .minimum = 0)),
         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(type, &(tb_data_field_info){.name = "easing",
-                                                                       .kind = TB_DATA_KIND_ENUM,
-                                                                       .choices = choices,
-                                                                       .choice_count = 2}),
-                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "easing",
+                                             .kind = TB_DATA_KIND_ENUM, .choices = choices,
+                                             .choice_count = 2)),
+        ==, TB_DATA_OK);
     memcpy(name, "xxxx", 5);
     memcpy(doc, "changed", 8);
     memcpy(field_name, "zzzzz", 6);
@@ -82,8 +79,9 @@ TB_TEST(data_registry, types_are_kept_in_the_order_of_their_names_and_can_be_rem
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
     {
         TB_TEST_REQUIRE_UINT(
-            tb_data_define_type(registry, &(tb_data_type_info){.name = names[index]}, NULL), ==,
-            TB_DATA_OK);
+            tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = names[index]),
+                                NULL),
+            ==, TB_DATA_OK);
     }
     TB_TEST_REQUIRE_UINT(tb_data_type_count(registry), ==, TB_TEST_COUNT_OF(names));
     for (size_t index = 0; index < TB_TEST_COUNT_OF(sorted); index++)
@@ -92,19 +90,22 @@ TB_TEST(data_registry, types_are_kept_in_the_order_of_their_names_and_can_be_rem
         TB_TEST_EXPECT_STRING(info.name, ==, sorted[index]);
         TB_TEST_EXPECT_STRING(info.origin, ==, "engine");
     }
-    TB_TEST_EXPECT_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "mango"}, NULL),
-                        ==, TB_DATA_DUPLICATE);
+    TB_TEST_EXPECT_UINT(
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "mango"), NULL), ==,
+        TB_DATA_DUPLICATE);
     TB_TEST_EXPECT_UINT(tb_data_remove_type(registry, "mango"), ==, TB_DATA_OK);
     TB_TEST_EXPECT_UINT(tb_data_remove_type(registry, "mango"), ==, TB_DATA_NOT_FOUND);
     TB_TEST_EXPECT_UINT(tb_data_type_count(registry), ==, 4);
     /* A script that reloads registers its type again. */
-    TB_TEST_EXPECT_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "mango"}, NULL),
-                        ==, TB_DATA_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "mango"), NULL), ==,
+        TB_DATA_OK);
     tb_data_registry_destroy(registry);
 }
 
 TB_TEST(data_registry, malformed_types_are_refused)
 {
+    tb_data_type_info odd = {.name = "a"};
     tb_data_registry *const registry = tb_data_registry_create(NULL);
     const char *const bad_names[] = {"", "1ship", "_ship", "ship#rim", "ship ship", "ship/gun"};
 
@@ -112,21 +113,21 @@ TB_TEST(data_registry, malformed_types_are_refused)
     {
         TB_TEST_CONTEXT("name \"%s\"", bad_names[index]);
         TB_TEST_EXPECT_UINT(
-            tb_data_define_type(registry, &(tb_data_type_info){.name = bad_names[index]}, NULL), ==,
-            TB_DATA_INVALID);
+            tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = bad_names[index]),
+                                NULL),
+            ==, TB_DATA_INVALID);
     }
-    TB_TEST_EXPECT_UINT(tb_data_define_type(registry, &(tb_data_type_info){0}, NULL), ==,
+    TB_TEST_EXPECT_UINT(tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, 0), NULL), ==,
                         TB_DATA_INVALID);
+    odd.role = (tb_data_role)7;
+    TB_TEST_EXPECT_UINT(tb_data_define_type(registry, &odd, NULL), ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "a", .role = (tb_data_role)7},
-                            NULL),
+        tb_data_define_type(
+            registry, TB_TEMPORARY(tb_data_type_info, .name = "a", .order_field = "Order"), NULL),
         ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "a", .order_field = "Order"},
-                            NULL),
-        ==, TB_DATA_INVALID);
-    TB_TEST_EXPECT_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "a", .doc = "\xff\xfe"}, NULL),
+        tb_data_define_type(registry,
+                            TB_TEMPORARY(tb_data_type_info, .name = "a", .doc = "\xff\xfe"), NULL),
         ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_UINT(tb_data_type_count(registry), ==, 0);
     tb_data_registry_destroy(registry);
@@ -163,9 +164,9 @@ TB_TEST(data_registry, malformed_fields_are_refused)
         {"an enum default not a choice",
          {.name = "a",
           .kind = TB_DATA_KIND_ENUM,
+          .default_json = "\"cubic\"",
           .choices = easing_choices,
-          .choice_count = 2,
-          .default_json = "\"cubic\""}},
+          .choice_count = 2}},
         {"an enum without choices", {.name = "a", .kind = TB_DATA_KIND_ENUM}},
         {"an enum with a null choice",
          {.name = "a", .kind = TB_DATA_KIND_ENUM, .choices = no_choices, .choice_count = 1}},
@@ -193,8 +194,8 @@ TB_TEST(data_registry, malformed_fields_are_refused)
         {"a list default that is an object",
          {.name = "a",
           .kind = TB_DATA_KIND_LIST,
-          .element_kind = TB_DATA_KIND_INT,
-          .default_json = "{}"}},
+          .default_json = "{}",
+          .element_kind = TB_DATA_KIND_INT}},
         {"documentation that is not UTF-8",
          {.name = "a", .kind = TB_DATA_KIND_FLOAT, .doc = "\xc3"}},
     };
@@ -202,7 +203,7 @@ TB_TEST(data_registry, malformed_fields_are_refused)
     tb_data_type *type = NULL;
 
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "thing"}, &type), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "thing"), &type), ==,
         TB_DATA_OK);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
@@ -210,12 +211,12 @@ TB_TEST(data_registry, malformed_fields_are_refused)
         TB_TEST_EXPECT_UINT(tb_data_add_field(type, &cases[index].info), ==, TB_DATA_INVALID);
     }
     TB_TEST_EXPECT_UINT(tb_data_field_count(type), ==, 0);
-    TB_TEST_EXPECT_UINT(
-        tb_data_add_field(type, &(tb_data_field_info){.name = "a", .kind = TB_DATA_KIND_ANY}), ==,
-        TB_DATA_OK);
-    TB_TEST_EXPECT_UINT(
-        tb_data_add_field(type, &(tb_data_field_info){.name = "a", .kind = TB_DATA_KIND_INT}), ==,
-        TB_DATA_DUPLICATE);
+    TB_TEST_EXPECT_UINT(tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "a",
+                                                             .kind = TB_DATA_KIND_ANY)),
+                        ==, TB_DATA_OK);
+    TB_TEST_EXPECT_UINT(tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "a",
+                                                             .kind = TB_DATA_KIND_INT)),
+                        ==, TB_DATA_DUPLICATE);
     tb_data_registry_destroy(registry);
 }
 
@@ -231,22 +232,23 @@ TB_TEST(data_registry, formats_and_migrations_are_registered_once_each)
     tb_data_registry *const registry = tb_data_registry_create(NULL);
 
     TB_TEST_EXPECT_UINT(
-        tb_data_define_format(registry,
-                              &(tb_data_format_info){.name = "f", .version = 0, .root_type = "r"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "f", .version = 0,
+                                                     .root_type = "r")),
         ==, TB_DATA_INVALID);
+    TB_TEST_EXPECT_UINT(tb_data_define_format(
+                            registry, TB_TEMPORARY(tb_data_format_info, .name = "f", .version = 1)),
+                        ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_data_define_format(registry, &(tb_data_format_info){.name = "f", .version = 1}), ==,
-        TB_DATA_INVALID);
-    TB_TEST_EXPECT_UINT(
-        tb_data_define_format(registry, &(tb_data_format_info){.version = 1, .root_type = "r"}), ==,
-        TB_DATA_INVALID);
-    TB_TEST_REQUIRE_UINT(
         tb_data_define_format(registry,
-                              &(tb_data_format_info){.name = "f", .version = 3, .root_type = "r"}),
+                              TB_TEMPORARY(tb_data_format_info, .version = 1, .root_type = "r")),
+        ==, TB_DATA_INVALID);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "f", .version = 3,
+                                                     .root_type = "r")),
         ==, TB_DATA_OK);
     TB_TEST_EXPECT_UINT(
-        tb_data_define_format(registry,
-                              &(tb_data_format_info){.name = "f", .version = 3, .root_type = "r"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "f", .version = 3,
+                                                     .root_type = "r")),
         ==, TB_DATA_DUPLICATE);
     TB_TEST_EXPECT_UINT(tb_data_add_migration(registry, "g", 1, migrate_nothing, NULL), ==,
                         TB_DATA_NOT_FOUND);

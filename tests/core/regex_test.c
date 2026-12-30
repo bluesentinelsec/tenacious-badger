@@ -730,7 +730,7 @@ TB_TEST(core_regex, a_matched_view_is_used_directly_with_the_string_library)
 {
     tb_regex *const regex = compile("(?<user>[\\w.]+)@(?<host>[\\w.]+)", 0);
     const char source[] = "write to badger@example.org today";
-    char *const copy = tb_malloc(sizeof(source));
+    char *const copy = (char *)tb_malloc(sizeof(source));
     tb_regex_span groups[3] = {{0, 0}};
 
     memcpy(copy, source, sizeof(source));
@@ -820,8 +820,8 @@ TB_TEST(core_regex, replace_over_empty_matches_follows_the_iteration_rule)
 
 TB_TEST(core_regex, a_pattern_and_a_matcher_take_all_their_memory_from_their_allocators)
 {
-    tb_test_allocator pattern_tracker = {0};
-    tb_test_allocator matcher_tracker = {0};
+    tb_test_allocator pattern_tracker = TB_ZERO;
+    tb_test_allocator matcher_tracker = TB_ZERO;
     const tb_allocator pattern_allocator = tb_test_allocator_start(&pattern_tracker);
     const tb_allocator matcher_allocator = tb_test_allocator_start(&matcher_tracker);
     tb_regex *regex = NULL;
@@ -883,7 +883,7 @@ static void compile_with_no_memory(void *context)
 {
     tb_regex *regex = NULL;
 
-    (void)tb_regex_compile(context, TB_TEXT("a(b)c"), NULL, &regex, NULL);
+    (void)tb_regex_compile((const tb_allocator *)context, TB_TEXT("a(b)c"), NULL, &regex, NULL);
 }
 
 /* What a trap's body is given: a pattern and a matcher made before it, which
@@ -897,14 +897,14 @@ typedef struct trap_context
 
 static void match_with_no_memory(void *context)
 {
-    const trap_context *const trap = context;
+    const trap_context *const trap = (const trap_context *)context;
 
     (void)tb_regex_matcher_create(trap->allocator, trap->regex);
 }
 
 TB_TEST(core_regex, running_out_of_memory_ends_the_program_as_every_allocation_does)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
     trap_context trap = {&allocator, compile("a", 0), NULL};
 
@@ -917,14 +917,14 @@ TB_TEST(core_regex, running_out_of_memory_ends_the_program_as_every_allocation_d
 
 static void find_past_the_end(void *context)
 {
-    const trap_context *const trap = context;
+    const trap_context *const trap = (const trap_context *)context;
 
     (void)tb_regex_find(trap->matcher, TB_TEXT("ab"), 3, NULL, 0);
 }
 
 static void find_inside_a_character(void *context)
 {
-    const trap_context *const trap = context;
+    const trap_context *const trap = (const trap_context *)context;
 
     (void)tb_regex_find(trap->matcher, TB_TEXT("\xC3\xA9"), 1, NULL, 0);
 }
@@ -937,7 +937,7 @@ static void find_with_no_matcher(void *context)
 
 static void find_with_counted_but_missing_groups(void *context)
 {
-    const trap_context *const trap = context;
+    const trap_context *const trap = (const trap_context *)context;
 
     (void)tb_regex_find(trap->matcher, TB_TEXT("a"), 0, NULL, 1);
 }
@@ -950,7 +950,7 @@ static void compile_to_nowhere(void *context)
 
 static void name_a_group_that_is_not_there(void *context)
 {
-    const trap_context *const trap = context;
+    const trap_context *const trap = (const trap_context *)context;
 
     (void)tb_regex_group_name(trap->regex, 1);
 }
@@ -992,7 +992,7 @@ TB_TEST(core_regex, patterns_that_make_a_backtracker_exponential_finish_on_long_
         "(?:a|(?=a{1,20}))*b",
     };
     const size_t length = 1u << 16;
-    char *const text = tb_malloc(length);
+    char *const text = (char *)tb_malloc(length);
 
     memset(text, 'a', length);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(patterns); index++)
@@ -1304,7 +1304,7 @@ TB_TEST(core_regex, random_patterns_match_as_a_backtracking_reference_does)
 
     for (size_t round = 0; round < 3000; round++)
     {
-        reference_pattern pattern = {0};
+        reference_pattern pattern = TB_ZERO;
         char text[64] = {0};
         size_t length = 0;
 

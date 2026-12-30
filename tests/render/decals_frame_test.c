@@ -61,7 +61,7 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -70,7 +70,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.decals", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -80,9 +80,9 @@ static void open_screen(screen *opened)
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     opened->quad = tb_mesh_create(opened->renderer, vertices, 4, indices, 6);
-    tb_renderer_set_ambient(opened->renderer, (tb_vec3){0}, (tb_vec3){0});
-    tb_renderer_set_quality(opened->renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 4});
+    tb_renderer_set_ambient(opened->renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
+    tb_renderer_set_quality(
+        opened->renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 4));
 }
 
 static void expect_level(int found, int wanted, int off_by)
@@ -114,21 +114,22 @@ typedef struct picture
 
 static const uint8_t *draw(screen *opened, tb_camera camera, const picture *seen)
 {
-    const tb_mat4 turn =
-        tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, seen->behind ? TB_PI : 0.0f));
+    const tb_mat4 turn = tb_mat4_rotation(
+        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, seen->behind ? TB_PI : 0.0f));
     tb_material *const material = tb_material_create(opened->renderer, seen->wall);
     const uint8_t *pixels = NULL;
 
     if (seen->behind)
     {
         camera.position.z = -camera.position.z;
-        camera.orientation = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI);
+        camera.orientation = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI);
     }
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(
         opened->renderer, opened->quad,
-        tb_mat4_mul(turn, tb_mat4_scaling((tb_vec3){40.0f, 40.0f, 1.0f})), material);
+        tb_mat4_mul(turn, tb_mat4_scaling(TB_LITERAL(tb_vec3){40.0f, 40.0f, 1.0f})), material);
     for (size_t index = 0; index < seen->count; index++)
     {
         tb_renderer_draw_decal(opened->renderer, &seen->decals[index]);
@@ -158,8 +159,8 @@ static void make_cameras(tb_camera cameras[2])
 {
     cameras[0] = tb_camera_orthographic(VIEW);
     cameras[1] = tb_camera_perspective(2.0f * atanf(VIEW * 0.5f / AWAY));
-    cameras[0].position = (tb_vec3){0, 0, AWAY};
-    cameras[1].position = (tb_vec3){0, 0, AWAY};
+    cameras[0].position = TB_LITERAL(tb_vec3){0, 0, AWAY};
+    cameras[1].position = TB_LITERAL(tb_vec3){0, 0, AWAY};
 }
 
 /* A material shown as its color is, whatever light there is. */
@@ -168,7 +169,7 @@ static tb_material_desc plain(float gray, float alpha)
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     desc.unlit = true;
-    desc.base_color_factor = (tb_vec4){gray, gray, gray, alpha};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){gray, gray, gray, alpha};
     return desc;
 }
 
@@ -176,7 +177,7 @@ static int plain_level(screen *opened, const tb_camera *camera, float gray)
 {
     const tb_material_desc wall = plain(gray, 1.0f);
 
-    return green_at(draw(opened, *camera, &(picture){.wall = &wall}), 0.0f, 0.0f);
+    return green_at(draw(opened, *camera, TB_TEMPORARY(picture, .wall = &wall)), 0.0f, 0.0f);
 }
 
 static tb_decal on_wall(const tb_material *material, tb_vec3 position, tb_vec3 size)
@@ -184,7 +185,7 @@ static tb_decal on_wall(const tb_material *material, tb_vec3 position, tb_vec3 s
     tb_decal decal = TB_DECAL_INIT;
 
     decal.material = material;
-    decal.transform = tb_decal_on(position, (tb_vec3){0, 0, 1}, 0.0f, size);
+    decal.transform = tb_decal_on(position, TB_LITERAL(tb_vec3){0, 0, 1}, 0.0f, size);
     return decal;
 }
 
@@ -211,18 +212,20 @@ static void they_take_a_surfaces_place_case(void)
     materials[1] = tb_material_create(opened.renderer, &half);
     materials[2] = tb_material_create(opened.renderer, &cut);
 
-    const tb_decal one = on_wall(materials[0], (tb_vec3){0}, size);
-    const tb_decal clear = on_wall(materials[1], (tb_vec3){0}, size);
-    const tb_decal nothing = on_wall(materials[2], (tb_vec3){0}, size);
-    const tb_decal before = on_wall(materials[0], (tb_vec3){0, 0, 1.0f}, size);
-    const tb_decal around = on_wall(materials[0], (tb_vec3){0}, (tb_vec3){2.0f, 2.0f, 30.0f});
+    const tb_decal one = on_wall(materials[0], TB_LITERAL(tb_vec3){0}, size);
+    const tb_decal clear = on_wall(materials[1], TB_LITERAL(tb_vec3){0}, size);
+    const tb_decal nothing = on_wall(materials[2], TB_LITERAL(tb_vec3){0}, size);
+    const tb_decal before = on_wall(materials[0], TB_LITERAL(tb_vec3){0, 0, 1.0f}, size);
+    const tb_decal around =
+        on_wall(materials[0], TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){2.0f, 2.0f, 30.0f});
     tb_decal faded = one;
     tb_decal mirrored = one;
     tb_decal aslant = one;
     tb_decal any_way = one;
     faded.opacity = 0.25f;
     mirrored.transform.columns[0].x = -mirrored.transform.columns[0].x;
-    aslant.transform = tb_decal_on((tb_vec3){0}, leaning, 0.0f, (tb_vec3){2.0f, 2.0f, 2.0f});
+    aslant.transform =
+        tb_decal_on(TB_LITERAL(tb_vec3){0}, leaning, 0.0f, TB_LITERAL(tb_vec3){2.0f, 2.0f, 2.0f});
     any_way.transform = aslant.transform;
     any_way.angle = TB_PI;
     const tb_decal both[2] = {one, clear};
@@ -259,9 +262,8 @@ static void they_take_a_surfaces_place_case(void)
         TB_TEST_CONTEXT("case %d, camera %d", (int)at, (int)(index % 2u));
         wall.no_decals = cases[at].refused;
         tb_renderer_set_quality(opened.renderer,
-                                &(tb_renderer_quality){.render_scale = 1.0f,
-                                                       .max_lights = 4,
-                                                       .decal_pixels = cases[at].least});
+                                TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                             .max_lights = 4, .decal_pixels = cases[at].least));
         pixels = draw(&opened, *camera, &seen);
         middle = green_at(pixels, 0.0f, 0.0f);
         beside = green_at(pixels, 1.4f, 0.0f);
@@ -307,12 +309,13 @@ static void their_picture_is_the_right_way_round_case(void)
         tb_decal decal = TB_DECAL_INIT;
 
         decal.material = material;
-        decal.transform = tb_decal_on((tb_vec3){0}, (tb_vec3){0, 0, 1}, (float)turn * TB_PI * 0.5f,
-                                      (tb_vec3){2.0f, 2.0f, 0.5f});
+        decal.transform =
+            tb_decal_on(TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0, 0, 1},
+                        (float)turn * TB_PI * 0.5f, TB_LITERAL(tb_vec3){2.0f, 2.0f, 0.5f});
         tb_decals_add(kept, &decal, 0.0f);
         decal = tb_decals_at(kept, 0);
         pixels = draw(&opened, cameras[turn % 2],
-                      &(picture){.wall = &wall, .decals = &decal, .count = 1});
+                      TB_TEMPORARY(picture, .wall = &wall, .decals = &decal, .count = 1));
         for (int place = 0; place < 3; place++)
         {
             const uint8_t *const color = &colors[wanted[turn][place] * 4];
@@ -353,13 +356,13 @@ static void they_are_lit_as_their_material_is_case(void)
 
     make_cameras(cameras);
     open_screen(&opened);
-    wall.base_color_factor = (tb_vec4){0.8f, 0.8f, 0.8f, 1.0f};
+    wall.base_color_factor = TB_LITERAL(tb_vec4){0.8f, 0.8f, 0.8f, 1.0f};
     wall.roughness = 1.0f;
-    wall.emissive_factor = (tb_vec3){0.2f, 0.2f, 0.2f};
-    mark.base_color_factor = (tb_vec4){0.3f, 0.3f, 0.3f, 1.0f};
+    wall.emissive_factor = TB_LITERAL(tb_vec3){0.2f, 0.2f, 0.2f};
+    mark.base_color_factor = TB_LITERAL(tb_vec4){0.3f, 0.3f, 0.3f, 1.0f};
     mark.roughness = 0.5f;
     mark.metallic = 0.4f;
-    mark.emissive_factor = (tb_vec3){0.02f, 0.02f, 0.02f};
+    mark.emissive_factor = TB_LITERAL(tb_vec3){0.02f, 0.02f, 0.02f};
     flat = mark;
     texture = tb_texture_create(opened.renderer, &normal, leaning, sizeof(leaning));
     mark.normal = texture;
@@ -378,22 +381,23 @@ static void they_are_lit_as_their_material_is_case(void)
         int of_material = 0;
 
         TB_TEST_CONTEXT("camera %d, %s", index % 2, behind ? "from behind" : "from the front");
-        light.position = (tb_vec3){side * 2.0f, 1.5f, side * 3.0f};
+        light.position = TB_LITERAL(tb_vec3){side * 2.0f, 1.5f, side * 3.0f};
         (void)tb_renderer_set_light(opened.renderer, lamp, &light);
         decal.material = material;
-        decal.transform =
-            tb_decal_on((tb_vec3){0}, (tb_vec3){0, 0, side}, 0.0f, (tb_vec3){2.0f, 2.0f, 0.5f});
-        with_decal = green_at(
-            draw(&opened, *camera,
-                 &(picture){.wall = &wall, .decals = &decal, .count = 1, .behind = behind}),
-            0, 0);
-        of_material =
-            green_at(draw(&opened, *camera, &(picture){.wall = &mark, .behind = behind}), 0, 0);
+        decal.transform = tb_decal_on(TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0, 0, side}, 0.0f,
+                                      TB_LITERAL(tb_vec3){2.0f, 2.0f, 0.5f});
+        with_decal = green_at(draw(&opened, *camera,
+                                   TB_TEMPORARY(picture, .wall = &wall, .decals = &decal,
+                                                .count = 1, .behind = behind)),
+                              0, 0);
+        of_material = green_at(
+            draw(&opened, *camera, TB_TEMPORARY(picture, .wall = &mark, .behind = behind)), 0, 0);
         expect_level(with_decal, of_material, NEAR);
         /* It is the normal that did it, not only the color. */
         TB_TEST_EXPECT_INT(
-            green_at(draw(&opened, *camera, &(picture){.wall = &flat, .behind = behind}), 0, 0), <,
-            of_material - 2 * NEAR);
+            green_at(draw(&opened, *camera, TB_TEMPORARY(picture, .wall = &flat, .behind = behind)),
+                     0, 0),
+            <, of_material - 2 * NEAR);
     }
     tb_material_destroy(opened.renderer, material);
     tb_texture_destroy(opened.renderer, texture);

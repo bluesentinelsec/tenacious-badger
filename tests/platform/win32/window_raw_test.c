@@ -21,10 +21,10 @@ static fixture open_window(void)
     {
         TB_TEST_SKIP("no windowing here: %s", error.message);
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(made.system,
-                                          &(tb_window_options){.width = 320, .height = 180},
-                                          &made.window, &error),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(made.system, TB_TEMPORARY(tb_window_options, .width = 320, .height = 180),
+                         &made.window, &error),
+        ==, TB_WINDOW_OK);
     TB_TEST_REQUIRE_UINT(tb_window_set_relative_mouse(made.window, true, &error), ==, TB_WINDOW_OK);
     made.system->next_event = 0;
     tb_array_clear(made.system->events);
@@ -52,7 +52,7 @@ static bool next(fixture *made, tb_window_event *event)
 TB_TEST(platform_win32_raw_mouse, motion_is_reported_as_it_comes)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     const RAWMOUSE moved = {.usFlags = MOUSE_MOVE_RELATIVE, .lLastX = 5, .lLastY = -3};
     const RAWMOUSE still = {.usFlags = MOUSE_MOVE_RELATIVE};
 
@@ -70,7 +70,7 @@ TB_TEST(platform_win32_raw_mouse, motion_is_reported_as_it_comes)
 TB_TEST(platform_win32_raw_mouse, a_mouse_that_reports_positions_moves_by_their_change)
 {
     fixture made = open_window();
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     const int width = GetSystemMetrics(SM_CXSCREEN);
     const RAWMOUSE first = {.usFlags = MOUSE_MOVE_ABSOLUTE, .lLastX = 1000, .lLastY = 2000};
     const RAWMOUSE second = {

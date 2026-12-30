@@ -65,7 +65,7 @@ static void open_screen(screen *opened)
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -74,7 +74,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.particles", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -85,14 +85,13 @@ static void open_screen(screen *opened)
     }
     opened->quad = tb_mesh_create(opened->renderer, vertices, 4, indices, 6);
     desc.double_sided = true;
-    desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0, 0, 0, 1};
     desc.roughness = 1.0f;
     opened->black = tb_material_create(opened->renderer, &desc);
-    tb_renderer_set_ambient(opened->renderer, (tb_vec3){0}, (tb_vec3){0});
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .max_lights = 16,
-                                                                     .light_shadows = 4,
-                                                                     .light_shadow_size = 1024});
+    tb_renderer_set_ambient(opened->renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
+    tb_renderer_set_quality(
+        opened->renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16,
+                                       .light_shadows = 4, .light_shadow_size = 1024));
 }
 
 static void expect_level(int found, int wanted, int off_by)
@@ -130,23 +129,26 @@ static const uint8_t *draw(screen *opened, const tb_camera *camera, const pictur
     tb_material *material = NULL;
     const uint8_t *pixels = NULL;
 
-    desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0, 0, 0, 1};
     desc.roughness = 1.0f;
-    desc.emissive_factor = (tb_vec3){seen->wall, seen->wall, seen->wall};
+    desc.emissive_factor = TB_LITERAL(tb_vec3){seen->wall, seen->wall, seen->wall};
     material = tb_material_create(opened->renderer, &desc);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
-                                   tb_mat4_mul(tb_mat4_translation((tb_vec3){0, 0, -seen->behind}),
-                                               tb_mat4_scaling((tb_vec3){40.0f, 40.0f, 1.0f})),
-                                   material);
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh_material(
+        opened->renderer, opened->quad,
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -seen->behind}),
+                    tb_mat4_scaling(TB_LITERAL(tb_vec3){40.0f, 40.0f, 1.0f})),
+        material);
     if (seen->plank)
     {
-        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
-                                       tb_mat4_mul(tb_mat4_translation((tb_vec3){-1.4f, 0, 0}),
-                                                   tb_mat4_rotation(tb_quat_from_axis_angle(
-                                                       (tb_vec3){0, 1, 0}, TB_PI * 0.5f))),
-                                       opened->black);
+        tb_renderer_draw_mesh_material(
+            opened->renderer, opened->quad,
+            tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){-1.4f, 0, 0}),
+                        tb_mat4_rotation(
+                            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI * 0.5f))),
+            opened->black);
     }
     tb_renderer_draw_particles(opened->renderer, &seen->look, seen->particles, seen->count);
     pixels = finish(opened);
@@ -182,13 +184,13 @@ static void make_cameras(tb_camera cameras[2])
 {
     cameras[0] = tb_camera_orthographic(VIEW);
     cameras[1] = tb_camera_perspective(2.0f * atanf(VIEW * 0.5f / AWAY));
-    cameras[0].position = (tb_vec3){0, 0, AWAY};
-    cameras[1].position = (tb_vec3){0, 0, AWAY};
+    cameras[0].position = TB_LITERAL(tb_vec3){0, 0, AWAY};
+    cameras[1].position = TB_LITERAL(tb_vec3){0, 0, AWAY};
 }
 
 static tb_particle dot(float light, float alpha, float ahead)
 {
-    return (tb_particle){
+    return TB_LITERAL(tb_particle){
         .position = {0, 0, ahead}, .size = 2.0f, .color = {light, light, light, alpha}};
 }
 
@@ -207,11 +209,12 @@ static void they_cover_and_add_case(void)
         float wanted;
     } cases[] = {
         {{.wall = 0.1f, .particles = half, .count = 1}, 0.4f * 0.5f + 0.1f * 0.5f},
-        {{.wall = 0.1f, .look.additive = 1.0f, .particles = half, .count = 1}, 0.4f * 0.5f + 0.1f},
+        {{.wall = 0.1f, .look = {.additive = 1.0f}, .particles = half, .count = 1},
+         0.4f * 0.5f + 0.1f},
         {{.wall = 0.1f, .particles = two, .count = 2}, 0.2f},
         {{.wall = 0.1f, .particles = hidden, .count = 1}, 0.1f},
         /* Half a meter before the wall, it has faded by half of a meter's softness. */
-        {{.wall = 0.1f, .behind = 0.5f, .look.softness = 1.0f, .particles = half, .count = 1},
+        {{.wall = 0.1f, .behind = 0.5f, .look = {.softness = 1.0f}, .particles = half, .count = 1},
          0.4f * 0.25f + 0.1f * 0.75f}};
     tb_camera cameras[2];
     screen opened = {0};
@@ -260,7 +263,7 @@ static void they_play_and_streak_case(void)
     make_cameras(cameras);
     open_screen(&opened);
     texture = tb_texture_create(opened.renderer, &desc, frames, sizeof(frames));
-    seen.look = (tb_particle_look){.texture = texture, .columns = 2, .rows = 1};
+    seen.look = TB_LITERAL(tb_particle_look){.texture = texture, .columns = 2, .rows = 1};
     for (int frame = 0; frame <= 2; frame++)
     {
         const uint8_t *pixels = NULL;
@@ -282,8 +285,8 @@ static void they_play_and_streak_case(void)
         TB_TEST_EXPECT_INT(frame == 0 ? green : red, <, 60);
     }
     one.size = 0.4f;
-    one.velocity = (tb_vec3){10.0f, 0, 0};
-    seen.look = (tb_particle_look){.columns = 1, .rows = 1};
+    one.velocity = TB_LITERAL(tb_vec3){10.0f, 0, 0};
+    seen.look = TB_LITERAL(tb_particle_look){.columns = 1, .rows = 1};
     for (int index = 0; index < 2; index++)
     {
         const uint8_t *pixels = NULL;
@@ -319,7 +322,7 @@ static void a_lamp_lights_them_case(void)
     light.kind = TB_LIGHT_POINT;
     light.intensity = 12.0f;
     light.range = 20.0f;
-    light.position = (tb_vec3){-2.0f, 0, 0};
+    light.position = TB_LITERAL(tb_vec3){-2.0f, 0, 0};
     (void)tb_renderer_add_light(opened.renderer, &light);
     for (int index = 0; index < 2; index++)
     {
@@ -353,7 +356,8 @@ static size_t lit_columns(screen *opened, tb_particles *particles, float share,
     quality.particle_share = share;
     tb_renderer_set_quality(opened->renderer, &quality);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &cameras[0], (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &cameras[0], TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_particles_draw(particles, opened->renderer);
     pixels = finish(opened);
     for (size_t column = 0; column < GOLDEN_WIDTH; column++)
@@ -371,10 +375,10 @@ static void a_part_of_them_is_drawn_case(void)
     const tb_particle_effect effect = {.most = 24u,
                                        .life_least = 100.0f,
                                        .life_most = 100.0f,
+                                       .box = {VIEW * 0.45f, 0, 0},
                                        .size_least = 0.03f,
                                        .size_most = 0.03f,
                                        .grows = 1.0f,
-                                       .box = {VIEW * 0.45f, 0, 0},
                                        .colors = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}},
                                        .look = {.columns = 1, .rows = 1}};
     static const float shares[] = {1.0f, 0.65f, 0.35f};

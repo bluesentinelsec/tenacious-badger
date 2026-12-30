@@ -147,9 +147,9 @@ typedef struct comparisons
 
 static int by_key(const void *left, const void *right, void *context)
 {
-    comparisons *const counted = context;
-    const uint32_t first = key_of(left, counted->size);
-    const uint32_t second = key_of(right, counted->size);
+    comparisons *const counted = (comparisons *)context;
+    const uint32_t first = key_of((const unsigned char *)left, counted->size);
+    const uint32_t second = key_of((const unsigned char *)right, counted->size);
 
     counted->count++;
     if (counted->expected_context != NULL && counted->expected_context != context)
@@ -193,7 +193,7 @@ static void sort_with(algorithm chosen, unsigned char *elements, size_t count, s
  * in order and still holds every element. */
 static void check_every_shape(algorithm chosen, size_t count, size_t size)
 {
-    unsigned char *const elements = tb_malloc(count * size + 1);
+    unsigned char *const elements = (unsigned char *)tb_malloc(count * size + 1);
 
     for (int kind = 0; kind < SHAPE_COUNT; kind++)
     {
@@ -249,8 +249,8 @@ typedef struct record
 
 static int by_record_key(const void *left, const void *right, void *context)
 {
-    const record *const first = left;
-    const record *const second = right;
+    const record *const first = (const record *)left;
+    const record *const second = (const record *)right;
 
     (void)context;
     return (first->key > second->key) - (first->key < second->key);
@@ -276,7 +276,7 @@ TB_TEST(core_sort, stable_sorting_keeps_equal_elements_in_the_order_they_had)
         for (size_t keys_index = 0; keys_index < TB_TEST_COUNT_OF(distinct_keys); keys_index++)
         {
             const size_t count = counts[count_index];
-            record *const records = tb_malloc(count * sizeof(record));
+            record *const records = (record *)tb_malloc(count * sizeof(record));
             size_t disorder = 0;
 
             fill_records(records, count, distinct_keys[keys_index]);
@@ -310,7 +310,7 @@ static uint64_t sorted_origins_digest(algorithm chosen)
     {
         DIGEST_COUNT = 3000
     };
-    record *const records = tb_malloc(DIGEST_COUNT * sizeof(record));
+    record *const records = (record *)tb_malloc(DIGEST_COUNT * sizeof(record));
     uint64_t state = 0x9E3779B97F4A7C15u;
     uint64_t digest = 0;
 
@@ -401,7 +401,7 @@ TB_TEST(core_sort, a_comparison_that_is_not_an_order_loses_no_element)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(counts); index++)
     {
         const size_t count = counts[index];
-        record *const records = tb_malloc(count * sizeof(record));
+        record *const records = (record *)tb_malloc(count * sizeof(record));
         uint64_t before = 0;
 
         fill_records(records, count, 1000);
@@ -445,7 +445,7 @@ static void decide(adversary *against, size_t element)
 
 static int adversarial(const void *left, const void *right, void *context)
 {
-    adversary *const against = context;
+    adversary *const against = (adversary *)context;
     size_t first = 0;
     size_t second = 0;
 
@@ -490,8 +490,8 @@ static size_t log2_of(size_t count)
 /* How many comparisons `count` elements took against the adversary. */
 static size_t comparisons_against_the_adversary(algorithm chosen, size_t count)
 {
-    size_t *const elements = tb_malloc(count * sizeof(size_t));
-    adversary against = {.values = tb_malloc(count * sizeof(size_t)), .gas = count};
+    size_t *const elements = (size_t *)tb_malloc(count * sizeof(size_t));
+    adversary against = {.values = (size_t *)tb_malloc(count * sizeof(size_t)), .gas = count};
 
     for (size_t index = 0; index < count; index++)
     {
@@ -526,7 +526,7 @@ TB_TEST(core_sort, input_built_against_the_pivot_still_costs_n_log_n)
 TB_TEST(core_sort, stable_sorting_a_sorted_array_costs_one_comparison_per_element)
 {
     const size_t count = 5000;
-    uint32_t *const values = tb_malloc(count * sizeof(uint32_t));
+    uint32_t *const values = (uint32_t *)tb_malloc(count * sizeof(uint32_t));
     comparisons counted = {.size = sizeof(uint32_t)};
 
     for (size_t index = 0; index < count; index++)
@@ -545,7 +545,7 @@ TB_TEST(core_sort, stable_sorting_a_sorted_array_costs_one_comparison_per_elemen
 TB_TEST(core_sort, stable_sorting_takes_half_the_array_from_the_allocator_and_gives_it_back)
 {
     uint64_t values[1001] = {0};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     comparisons counted = {.size = sizeof(values[0])};
 
@@ -568,16 +568,16 @@ TB_TEST(core_sort, stable_sorting_takes_half_the_array_from_the_allocator_and_gi
  * so the memory must be aligned as the array's elements are. */
 typedef struct wide
 {
-    _Alignas(32) unsigned char bytes[64];
+    TB_ALIGN_AS(32) unsigned char bytes[64];
 } wide;
 
 static int by_first_byte_checking_alignment(const void *left, const void *right, void *context)
 {
-    bool *const misaligned = context;
-    const wide *const first = left;
-    const wide *const second = right;
+    bool *const misaligned = (bool *)context;
+    const wide *const first = (const wide *)left;
+    const wide *const second = (const wide *)right;
 
-    if ((uintptr_t)left % _Alignof(wide) != 0 || (uintptr_t)right % _Alignof(wide) != 0)
+    if ((uintptr_t)left % TB_ALIGN_OF(wide) != 0 || (uintptr_t)right % TB_ALIGN_OF(wide) != 0)
     {
         *misaligned = true;
     }
@@ -590,7 +590,7 @@ TB_TEST(core_sort, the_scratch_memory_is_aligned_as_the_elements_are)
     {
         WIDE_COUNT = 300
     };
-    wide *const elements = tb_aligned_alloc(_Alignof(wide), WIDE_COUNT * sizeof(wide));
+    wide *const elements = (wide *)tb_aligned_alloc(TB_ALIGN_OF(wide), WIDE_COUNT * sizeof(wide));
     bool misaligned = false;
 
     for (size_t index = 0; index < WIDE_COUNT; index++)
@@ -638,8 +638,8 @@ typedef struct named
 
 static int record_before_name(const void *element, const void *key, void *context)
 {
-    const named *const entry = element;
-    const char *const name = key;
+    const named *const entry = (const named *)element;
+    const char *const name = (const char *)key;
     size_t index = 0;
 
     (void)context;
@@ -668,7 +668,7 @@ TB_TEST(core_sort, the_key_may_be_a_different_type_from_the_elements)
 TB_TEST(core_sort, the_lower_bound_takes_log2_n_comparisons)
 {
     const size_t count = 100000;
-    uint32_t *const values = tb_malloc(count * sizeof(uint32_t));
+    uint32_t *const values = (uint32_t *)tb_malloc(count * sizeof(uint32_t));
     comparisons counted = {.size = sizeof(uint32_t)};
     const uint32_t key = 31337;
 

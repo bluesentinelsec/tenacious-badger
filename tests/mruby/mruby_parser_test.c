@@ -336,7 +336,7 @@ TB_TEST(mruby_parser, a_token_too_long_is_truncated_with_an_error)
 {
     mrb_state *mrb = tb_parser_open();
     size_t length = TB_PARSER_LONGER_THAN_A_TOKEN + 6;
-    char *source = tb_malloc(length);
+    char *source = (char *)tb_malloc(length);
     memcpy(source, "x = \"", 5);
     memset(source + 5, 'a', TB_PARSER_LONGER_THAN_A_TOKEN);
     source[length - 1] = '"';
@@ -353,7 +353,7 @@ TB_TEST(mruby_parser, a_missing_long_heredoc_terminator_is_reported_unquoted)
 {
     mrb_state *mrb = tb_parser_open();
     size_t length = 6 + TB_PARSER_LONG_TERMINATOR + 5;
-    char *source = tb_malloc(length);
+    char *source = (char *)tb_malloc(length);
     memcpy(source, "x = <<", 6);
     memset(source + 6, 'E', TB_PARSER_LONG_TERMINATOR);
     memcpy(source + 6 + TB_PARSER_LONG_TERMINATOR, "\nab\n\n", 5);
@@ -637,7 +637,7 @@ void mrb_parser_foreach_top_variable(mrb_state *mrb, struct mrb_parser_state *p,
 static mrb_bool tb_parser_collect_variable(mrb_state *mrb, mrb_sym sym, void *user)
 {
     (void)mrb;
-    tb_parser_variables *variables = user;
+    tb_parser_variables *variables = (tb_parser_variables *)user;
     TB_TEST_EXPECT_UINT(variables->count, <, TB_TEST_COUNT_OF(variables->names));
     if (variables->count >= TB_TEST_COUNT_OF(variables->names))
     {
@@ -676,7 +676,7 @@ typedef struct tb_parser_files
 
 static int tb_parser_next_file(struct mrb_parser_state *parser)
 {
-    tb_parser_files *files = parser->cxt->partial_data;
+    tb_parser_files *files = (tb_parser_files *)parser->cxt->partial_data;
     if (files->next >= files->count)
     {
         return -1;
@@ -719,7 +719,7 @@ typedef struct tb_parser_failing
 
 static void *tb_parser_failing_allocf(mrb_state *mrb, void *pointer, size_t size, void *user)
 {
-    tb_parser_failing *failing = user;
+    tb_parser_failing *failing = (tb_parser_failing *)user;
     if (size != 0)
     {
         if (failing->remaining == 0)
@@ -884,35 +884,35 @@ TB_TEST(mruby_parser, the_memory_pool_allocates_and_resizes)
 
     mrb_mempool *pool = mrb_mempool_open(mrb);
     TB_TEST_REQUIRE(pool != NULL);
-    char *first = mrb_mempool_alloc(pool, 5);
+    char *first = (char *)mrb_mempool_alloc(pool, 5);
     TB_TEST_REQUIRE(first != NULL);
     memcpy(first, "abcd", 5);
     TB_TEST_EXPECT(mrb_mempool_realloc(pool, first, 5, 3) == first);
 
     /* The last allocation of a page grows in place while the page has room. */
-    char *grown = mrb_mempool_realloc(pool, first, 5, 40);
+    char *grown = (char *)mrb_mempool_realloc(pool, first, 5, 40);
     TB_TEST_EXPECT(grown == first);
 
     /* An earlier allocation moves, keeping its bytes. */
-    char *second = mrb_mempool_alloc(pool, 16);
+    char *second = (char *)mrb_mempool_alloc(pool, 16);
     TB_TEST_REQUIRE(second != NULL);
-    char *moved = mrb_mempool_realloc(pool, first, 40, 80);
+    char *moved = (char *)mrb_mempool_realloc(pool, first, 40, 80);
     TB_TEST_REQUIRE(moved != NULL);
     TB_TEST_EXPECT(moved != first);
     TB_TEST_EXPECT_STRING(moved, ==, "abcd");
 
     /* The last allocation moves to a page of its own when its page is full. */
-    char *big = mrb_mempool_realloc(pool, moved, 80, 64000);
+    char *big = (char *)mrb_mempool_realloc(pool, moved, 80, 64000);
     TB_TEST_REQUIRE(big != NULL);
     TB_TEST_EXPECT(big != moved);
     TB_TEST_EXPECT_STRING(big, ==, "abcd");
-    char *large = mrb_mempool_alloc(pool, 100000);
+    char *large = (char *)mrb_mempool_alloc(pool, 100000);
     TB_TEST_EXPECT(large != NULL);
 
     /* A last allocation resized from a size it was not given moves. */
-    char *tail = mrb_mempool_alloc(pool, 16);
+    char *tail = (char *)mrb_mempool_alloc(pool, 16);
     TB_TEST_REQUIRE(tail != NULL);
-    char *retail = mrb_mempool_realloc(pool, tail, 8, 24);
+    char *retail = (char *)mrb_mempool_realloc(pool, tail, 8, 24);
     TB_TEST_EXPECT(retail != NULL);
     TB_TEST_EXPECT(retail != tail);
 

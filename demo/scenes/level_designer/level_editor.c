@@ -57,25 +57,22 @@ void editor_show(editor_shown *shown, const char *text)
 tb_widget editor_label(tb_widget parent, const char *text, const char *style, int32_t row,
                        int32_t column)
 {
-    const tb_widget label = tb_label(parent, &(tb_label_desc){.text = text});
+    const tb_widget label = tb_label(parent, TB_TEMPORARY(tb_label_desc, .text = text));
 
     if (style != NULL)
     {
         tb_widget_set_style(label, style);
     }
-    (void)tb_grid(label, &(tb_grid_options){.row = row,
-                                            .column = column,
-                                            .sticky = TB_STICKY_W,
-                                            .padx = {0.0f, EDITOR_GAP},
-                                            .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(label,
+                  TB_TEMPORARY(tb_grid_options, .row = row, .column = column, .sticky = TB_STICKY_W,
+                               .padx = {0.0f, EDITOR_GAP}, .pady = {0.0f, EDITOR_GAP}));
     return label;
 }
 
 void editor_field(tb_widget widget, int32_t row)
 {
-    (void)tb_grid(widget,
-                  &(tb_grid_options){
-                      .row = row, .column = 1, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = row, .column = 1,
+                                       .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}));
 }
 
 tb_vec4 editor_color(const level_editor *editor, tb_ui_color color)
@@ -112,8 +109,8 @@ static void editor_selection_push(level_editor *editor, uint32_t id)
     {
         editor->selected_capacity =
             editor->selected_capacity == 0 ? 16u : editor->selected_capacity * 2;
-        editor->selected = tb_realloc_array(editor->selected, editor->selected_capacity,
-                                            sizeof(*editor->selected));
+        editor->selected = (uint32_t *)tb_realloc_array(editor->selected, editor->selected_capacity,
+                                                        sizeof(*editor->selected));
     }
     editor->selected[editor->selected_count] = id;
     editor->selected_count++;
@@ -187,7 +184,7 @@ size_t editor_selected_tops(const level_editor *editor, uint32_t *ids)
 {
     const level_world *const world = &editor->world;
     /* Which ids are chosen, to find a chosen ancestor in one walk up. */
-    uint8_t *const chosen = tb_calloc((size_t)world->next_id + 1u, sizeof(*chosen));
+    uint8_t *const chosen = (uint8_t *)tb_calloc((size_t)world->next_id + 1u, sizeof(*chosen));
     size_t count = 0;
 
     for (size_t index = 0; index < editor->selected_count; index++)
@@ -245,7 +242,7 @@ void level_editor_select(level_editor *editor, uint32_t id)
 
 void editor_frame_level(level_editor *editor)
 {
-    editor->target = (tb_vec3){0.0f, level_height_at(&editor->world, 0.0f, 0.0f), 0.0f};
+    editor->target = TB_LITERAL(tb_vec3){0.0f, level_height_at(&editor->world, 0.0f, 0.0f), 0.0f};
     editor->yaw = 0.6f;
     editor->pitch = 0.75f;
     editor->distance = 34.0f;
@@ -308,7 +305,7 @@ void level_editor_delete(level_editor *editor)
     {
         return;
     }
-    uint32_t *const ids = tb_calloc(editor->selected_count, sizeof(*ids));
+    uint32_t *const ids = (uint32_t *)tb_calloc(editor->selected_count, sizeof(*ids));
     const size_t count = editor_selected_tops(editor, ids);
     const size_t before = editor->world.actor_count;
     (void)level_edit_delete(&editor->edit, ids, count);
@@ -325,8 +322,8 @@ void level_editor_duplicate(level_editor *editor)
     {
         return;
     }
-    uint32_t *const ids = tb_calloc(editor->selected_count, sizeof(*ids));
-    uint32_t *const copies = tb_calloc(editor->selected_count, sizeof(*copies));
+    uint32_t *const ids = (uint32_t *)tb_calloc(editor->selected_count, sizeof(*ids));
+    uint32_t *const copies = (uint32_t *)tb_calloc(editor->selected_count, sizeof(*copies));
     const size_t count = editor_selected_tops(editor, ids);
     const size_t copied = level_edit_duplicate(&editor->edit, ids, count, copies);
     if (copied > 0)
@@ -357,7 +354,7 @@ void editor_group(level_editor *editor)
     const uint32_t parent = primary->parent;
     const float x = primary->x;
     const float z = primary->z;
-    uint32_t *const ids = tb_calloc(editor->selected_count, sizeof(*ids));
+    uint32_t *const ids = (uint32_t *)tb_calloc(editor->selected_count, sizeof(*ids));
     const size_t count = editor_selected_tops(editor, ids);
     /* Three actions, one step. */
     tb_history_begin(editor->edit.history, "Group");
@@ -498,10 +495,11 @@ static void editor_play(level_editor *editor, float seconds)
 
 bool level_editor_feed_key(level_editor *editor, tb_key key, bool down, bool repeat)
 {
-    static const tb_key keys[EDITOR_KEY_COUNT][2] = {[EDITOR_KEY_FORWARD] = {TB_KEY_W, TB_KEY_UP},
-                                                     [EDITOR_KEY_BACK] = {TB_KEY_S, TB_KEY_DOWN},
-                                                     [EDITOR_KEY_LEFT] = {TB_KEY_A, TB_KEY_LEFT},
-                                                     [EDITOR_KEY_RIGHT] = {TB_KEY_D, TB_KEY_RIGHT}};
+    static const tb_key keys[EDITOR_KEY_COUNT][2] = {
+        TB_ENTRY(EDITOR_KEY_FORWARD, {TB_KEY_W, TB_KEY_UP}),
+        TB_ENTRY(EDITOR_KEY_BACK, {TB_KEY_S, TB_KEY_DOWN}),
+        TB_ENTRY(EDITOR_KEY_LEFT, {TB_KEY_A, TB_KEY_LEFT}),
+        TB_ENTRY(EDITOR_KEY_RIGHT, {TB_KEY_D, TB_KEY_RIGHT})};
 
     TB_ASSERT(editor != NULL);
     if (key == TB_KEY_F5)
@@ -633,13 +631,13 @@ static void editor_on_new_answer(tb_message_result result, void *user)
 {
     if (result == TB_MESSAGE_RESULT_YES)
     {
-        (void)level_editor_new(user);
+        (void)level_editor_new((level_editor *)user);
     }
 }
 
 static void editor_on_new(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     if (!level_editor_modified(editor))
@@ -655,24 +653,24 @@ static void editor_on_new(const tb_gui_event *event, void *user)
 static void editor_on_open(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)level_editor_open(user);
+    (void)level_editor_open((level_editor *)user);
 }
 
 static void editor_on_save(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)level_editor_save(user);
+    (void)level_editor_save((level_editor *)user);
 }
 
 static void editor_on_sample(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_sample(user);
+    editor_sample((level_editor *)user);
 }
 
 static void editor_on_close(const tb_gui_event *event, void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
 
     (void)event;
     editor->desc.on_close(editor->desc.user);
@@ -681,54 +679,54 @@ static void editor_on_close(const tb_gui_event *event, void *user)
 static void editor_on_undo(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_undo(user);
+    level_editor_undo((level_editor *)user);
 }
 
 static void editor_on_redo(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_redo(user);
+    level_editor_redo((level_editor *)user);
 }
 
 static void editor_on_delete(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_delete(user);
+    level_editor_delete((level_editor *)user);
 }
 
 static void editor_on_duplicate(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_duplicate(user);
+    level_editor_duplicate((level_editor *)user);
 }
 
 static void editor_on_group(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_group(user);
+    editor_group((level_editor *)user);
 }
 
 static void editor_on_play(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_toggle_play(user);
+    level_editor_toggle_play((level_editor *)user);
 }
 
 static void editor_on_frame_level(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_frame_level(user);
+    editor_frame_level((level_editor *)user);
 }
 
 static void editor_on_frame_selection(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_frame_selection(user);
+    editor_frame_selection((level_editor *)user);
 }
 
 static void editor_on_flatten(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     level_edit_stroke_begin(&editor->edit);
@@ -739,7 +737,7 @@ static void editor_on_flatten(const tb_gui_event *event, void *user)
 
 static void editor_on_hills(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     level_edit_stroke_begin(&editor->edit);
@@ -750,7 +748,7 @@ static void editor_on_hills(const tb_gui_event *event, void *user)
 
 static void editor_on_about(const tb_gui_event *event, void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
 
     (void)event;
     (void)tb_gui_message_box(
@@ -763,7 +761,7 @@ static void editor_on_about(const tb_gui_event *event, void *user)
 /* Show a panel that was closed, or bring its tab to the front. */
 static void editor_on_show_panel(const tb_gui_event *event, void *user)
 {
-    const editor_panel_item *const item = user;
+    const editor_panel_item *const item = (const editor_panel_item *)user;
 
     (void)event;
     (void)tb_dock_show(item->editor->widgets.dock, editor_panel_ids[item->panel]);
@@ -771,7 +769,7 @@ static void editor_on_show_panel(const tb_gui_event *event, void *user)
 
 static void editor_on_reset_layout(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     if (tb_dock_reset(editor->widgets.dock))
@@ -783,7 +781,7 @@ static void editor_on_reset_layout(const tb_gui_event *event, void *user)
 /* A button of the Place panel: its actor is added where the camera looks. */
 static void editor_on_place(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     for (size_t kind = 0; kind < LEVEL_KIND_COUNT; kind++)
     {
@@ -802,9 +800,9 @@ static void editor_on_place(const tb_gui_event *event, void *user)
 static void editor_menu_item(tb_widget menu, level_editor *editor, const char *label,
                              const char *accelerator, tb_gui_callback *command)
 {
-    (void)tb_menu_add(
-        menu, &(tb_menu_item_desc){
-                  .label = label, .accelerator = accelerator, .command = command, .user = editor});
+    (void)tb_menu_add(menu,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = label, .accelerator = accelerator,
+                                   .command = command, .user = editor));
 }
 
 static void editor_build_menus(level_editor *editor, tb_widget root)
@@ -821,7 +819,7 @@ static void editor_build_menus(level_editor *editor, tb_widget root)
     editor->widgets.menubar = bar;
     editor->widgets.file_menu = file;
     editor->widgets.edit_menu = edit;
-    (void)tb_grid(bar, &(tb_grid_options){.row = 0, .sticky = TB_STICKY_EW});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 0, .sticky = TB_STICKY_EW));
     editor_menu_item(file, editor, "&New Level", "Ctrl+N", editor_on_new);
     editor_menu_item(file, editor, "&Open", "Ctrl+O", editor_on_open);
     editor_menu_item(file, editor, "&Save", "Ctrl+S", editor_on_save);
@@ -847,10 +845,11 @@ static void editor_build_menus(level_editor *editor, tb_widget root)
     for (size_t panel = 0; panel < LEVEL_PANEL_COUNT; panel++)
     {
         editor->panel_items[panel] =
-            (editor_panel_item){.editor = editor, .panel = (level_panel)panel};
-        (void)tb_menu_add(window, &(tb_menu_item_desc){.label = editor_panel_titles[panel],
-                                                       .command = editor_on_show_panel,
-                                                       .user = &editor->panel_items[panel]});
+            TB_LITERAL(editor_panel_item){.editor = editor, .panel = (level_panel)panel};
+        (void)tb_menu_add(window,
+                          TB_TEMPORARY(tb_menu_item_desc, .label = editor_panel_titles[panel],
+                                       .command = editor_on_show_panel,
+                                       .user = &editor->panel_items[panel]));
     }
     (void)tb_menu_add(window, &line);
     editor_menu_item(window, editor, "&Reset Layout", NULL, editor_on_reset_layout);
@@ -867,17 +866,18 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
 {
     const tb_widget bar = tb_toolbar(root);
     const tb_widget tools = tb_segmented(
-        bar, &(tb_segmented_desc){.values = "Select\nSculpt", .variable = editor->tool});
+        bar, TB_TEMPORARY(tb_segmented_desc, .values = "Select\nSculpt", .variable = editor->tool));
     const tb_widget divider =
-        tb_separator(bar, &(tb_separator_desc){.orient = TB_GUI_ORIENT_VERTICAL});
-    const tb_widget play = tb_button(
-        bar, &(tb_button_desc){.text = "Play", .command = editor_on_play, .user = editor});
-    const tb_widget frame = tb_button(
-        bar, &(tb_button_desc){.text = "Frame", .command = editor_on_frame_level, .user = editor});
-    const tb_widget grid =
-        tb_checkbutton(bar, &(tb_checkbutton_desc){.text = "Grid", .variable = editor->show_grid});
-    const tb_widget title = tb_label(bar, &(tb_label_desc){.text = ""});
-    const tb_widget look_label = tb_label(bar, &(tb_label_desc){.text = "Look"});
+        tb_separator(bar, TB_TEMPORARY(tb_separator_desc, .orient = TB_GUI_ORIENT_VERTICAL));
+    const tb_widget play = tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Play",
+                                                       .command = editor_on_play, .user = editor));
+    const tb_widget frame =
+        tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Frame",
+                                    .command = editor_on_frame_level, .user = editor));
+    const tb_widget grid = tb_checkbutton(
+        bar, TB_TEMPORARY(tb_checkbutton_desc, .text = "Grid", .variable = editor->show_grid));
+    const tb_widget title = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
+    const tb_widget look_label = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = "Look"));
     const char *looks[8] = {0};
     size_t look_count = 0;
 
@@ -887,14 +887,12 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
         looks[look_count] = tb_gui_look_at(editor->gui, index)->name;
         look_count++;
     }
-    const tb_widget look = tb_combobox(bar, &(tb_combobox_desc){.values = looks,
-                                                                .value_count = look_count,
-                                                                .variable = editor->look,
-                                                                .width = 10});
-    const tb_widget dark = tb_switch(bar, &(tb_switch_desc){.text = "Dark",
-                                                            .variable = editor->appearance,
-                                                            .on_value = "dark",
-                                                            .off_value = "light"});
+    const tb_widget look =
+        tb_combobox(bar, TB_TEMPORARY(tb_combobox_desc, .values = looks, .value_count = look_count,
+                                      .variable = editor->look, .width = 10));
+    const tb_widget dark =
+        tb_switch(bar, TB_TEMPORARY(tb_switch_desc, .text = "Dark", .variable = editor->appearance,
+                                    .on_value = "dark", .off_value = "light"));
 
     editor->widgets.play = play;
     editor->widgets.title = title;
@@ -903,24 +901,30 @@ static void editor_build_toolbar(level_editor *editor, tb_widget root)
     tb_widget_set_style(frame, "Tool.Button");
     tb_widget_set_style(title, "Secondary.Label");
     tb_widget_set_style(look_label, "Secondary.Label");
-    (void)tb_tooltip(tools, &(tb_tooltip_desc){.text = "Choose and move actors, or sculpt the "
-                                                       "terrain with the brush"});
-    (void)tb_tooltip(play, &(tb_tooltip_desc){.text = "Play the level: W A S D move the player"});
-    (void)tb_tooltip(frame, &(tb_tooltip_desc){.text = "Look at the whole level"});
-    (void)tb_tooltip(dark, &(tb_tooltip_desc){.text = "Switch between the light and the dark "
-                                                      "appearance"});
-    (void)tb_grid(bar, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid(tools, &(tb_grid_options){.column = 0, .padx = {0.0f, EDITOR_PAD}});
-    (void)tb_grid(divider, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NS});
-    (void)tb_grid(play, &(tb_grid_options){.column = 2, .padx = {EDITOR_PAD, EDITOR_GAP}});
-    (void)tb_grid(frame, &(tb_grid_options){.column = 3});
-    (void)tb_grid(grid, &(tb_grid_options){.column = 4, .padx = {EDITOR_GAP, 0.0f}});
+    (void)tb_tooltip(tools,
+                     TB_TEMPORARY(tb_tooltip_desc, .text = "Choose and move actors, or sculpt the "
+                                                           "terrain with the brush"));
+    (void)tb_tooltip(
+        play, TB_TEMPORARY(tb_tooltip_desc, .text = "Play the level: W A S D move the player"));
+    (void)tb_tooltip(frame, TB_TEMPORARY(tb_tooltip_desc, .text = "Look at the whole level"));
+    (void)tb_tooltip(dark,
+                     TB_TEMPORARY(tb_tooltip_desc, .text = "Switch between the light and the dark "
+                                                           "appearance"));
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid(tools, TB_TEMPORARY(tb_grid_options, .column = 0, .padx = {0.0f, EDITOR_PAD}));
+    (void)tb_grid(divider, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NS));
+    (void)tb_grid(play,
+                  TB_TEMPORARY(tb_grid_options, .column = 2, .padx = {EDITOR_PAD, EDITOR_GAP}));
+    (void)tb_grid(frame, TB_TEMPORARY(tb_grid_options, .column = 3));
+    (void)tb_grid(grid, TB_TEMPORARY(tb_grid_options, .column = 4, .padx = {EDITOR_GAP, 0.0f}));
     /* The level's name takes the room between the tools and the looks. */
-    (void)tb_grid(title, &(tb_grid_options){.column = 5, .padx = {EDITOR_PAD, EDITOR_PAD}});
-    (void)tb_grid_column_configure(bar, 5, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(look_label, &(tb_grid_options){.column = 6, .padx = {0.0f, EDITOR_GAP}});
-    (void)tb_grid(look, &(tb_grid_options){.column = 7, .padx = {0.0f, EDITOR_PAD}});
-    (void)tb_grid(dark, &(tb_grid_options){.column = 8});
+    (void)tb_grid(title,
+                  TB_TEMPORARY(tb_grid_options, .column = 5, .padx = {EDITOR_PAD, EDITOR_PAD}));
+    (void)tb_grid_column_configure(bar, 5, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(look_label,
+                  TB_TEMPORARY(tb_grid_options, .column = 6, .padx = {0.0f, EDITOR_GAP}));
+    (void)tb_grid(look, TB_TEMPORARY(tb_grid_options, .column = 7, .padx = {0.0f, EDITOR_PAD}));
+    (void)tb_grid(dark, TB_TEMPORARY(tb_grid_options, .column = 8));
 }
 
 /* The Place panel: a button for each kind, clicked or dragged into the
@@ -933,30 +937,31 @@ static tb_widget editor_build_place(level_editor *editor, tb_widget parent)
                                                         "Reaching it ends the level.",
                                                         "Scenery.",
                                                         "A folder of other actors."};
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){.padding = EDITOR_PAD});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .padding = EDITOR_PAD));
     const tb_widget caption =
-        tb_label(page, &(tb_label_desc){.text = "Drag an actor into the scene, or click to "
-                                                "add it where the camera looks.",
-                                        .wrap_length = EDITOR_SIDE_WIDTH - 3.0f * EDITOR_PAD});
+        tb_label(page, TB_TEMPORARY(tb_label_desc,
+                                    .text = "Drag an actor into the scene, or click to "
+                                            "add it where the camera looks.",
+                                    .wrap_length = EDITOR_SIDE_WIDTH - 3.0f * EDITOR_PAD));
 
     tb_widget_set_style(caption, "Secondary.Label");
-    (void)tb_grid(caption, &(tb_grid_options){.sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_PAD}});
+    (void)tb_grid(
+        caption, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_PAD}));
     for (size_t kind = 0; kind < LEVEL_KIND_COUNT; kind++)
     {
         const level_kind value = (level_kind)kind;
         const char *const name = level_kind_name(value);
-        const tb_widget button = tb_button(
-            page, &(tb_button_desc){.text = name, .command = editor_on_place, .user = editor});
+        const tb_widget button =
+            tb_button(page, TB_TEMPORARY(tb_button_desc, .text = name, .command = editor_on_place,
+                                         .user = editor));
         tb_widget_set_name(button, name);
-        (void)tb_tooltip(button, &(tb_tooltip_desc){.text = hints[kind]});
-        (void)tb_drag_source(
-            button, &(tb_gui_drag_desc){
-                        .type = "actor", .data = &value, .size = sizeof(value), .text = name});
-        (void)tb_grid(button, &(tb_grid_options){.row = (int32_t)kind + 1,
-                                                 .sticky = TB_STICKY_EW,
-                                                 .pady = {0.0f, EDITOR_GAP}});
+        (void)tb_tooltip(button, TB_TEMPORARY(tb_tooltip_desc, .text = hints[kind]));
+        (void)tb_drag_source(button, TB_TEMPORARY(tb_gui_drag_desc, .type = "actor", .data = &value,
+                                                  .size = sizeof(value), .text = name));
+        (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .row = (int32_t)kind + 1,
+                                           .sticky = TB_STICKY_EW, .pady = {0.0f, EDITOR_GAP}));
     }
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return page;
 }
 
@@ -964,66 +969,67 @@ static tb_widget editor_build_terrain(level_editor *editor, tb_widget parent)
 {
     static const char *const brushes[LEVEL_BRUSH_COUNT] = {"Raise", "Lower", "Smooth", "Flatten"};
     static const char *const values[LEVEL_BRUSH_COUNT] = {"0", "1", "2", "3"};
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){.padding = EDITOR_PAD});
-    const tb_widget brush = tb_labelframe(page, &(tb_labelframe_desc){.text = "Brush"});
-    const tb_widget shape = tb_labelframe(page, &(tb_labelframe_desc){.text = "Shape"});
-    const tb_widget whole = tb_labelframe(page, &(tb_labelframe_desc){.text = "Whole terrain"});
-    const tb_widget level = tb_labelframe(page, &(tb_labelframe_desc){.text = "Play"});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .padding = EDITOR_PAD));
+    const tb_widget brush = tb_labelframe(page, TB_TEMPORARY(tb_labelframe_desc, .text = "Brush"));
+    const tb_widget shape = tb_labelframe(page, TB_TEMPORARY(tb_labelframe_desc, .text = "Shape"));
+    const tb_widget whole =
+        tb_labelframe(page, TB_TEMPORARY(tb_labelframe_desc, .text = "Whole terrain"));
+    const tb_widget level = tb_labelframe(page, TB_TEMPORARY(tb_labelframe_desc, .text = "Play"));
     const tb_widget note =
-        tb_label(page, &(tb_label_desc){.text = "Choose Sculpt in the tool bar, then hold the "
-                                                "left button over the ground. A stroke is one "
-                                                "step to undo.",
-                                        .wrap_length = EDITOR_SIDE_WIDTH});
+        tb_label(page, TB_TEMPORARY(tb_label_desc,
+                                    .text = "Choose Sculpt in the tool bar, then hold the "
+                                            "left button over the ground. A stroke is one "
+                                            "step to undo.",
+                                    .wrap_length = EDITOR_SIDE_WIDTH));
     const tb_widget groups[] = {note, brush, shape, whole, level};
 
     tb_widget_set_style(note, "Secondary.Label");
     for (size_t index = 0; index < EDITOR_COUNT_OF(groups); index++)
     {
-        (void)tb_grid(groups[index], &(tb_grid_options){.row = (int32_t)index,
-                                                        .sticky = TB_STICKY_EW,
-                                                        .pady = {0.0f, EDITOR_PAD}});
+        (void)tb_grid(groups[index],
+                      TB_TEMPORARY(tb_grid_options, .row = (int32_t)index, .sticky = TB_STICKY_EW,
+                                   .pady = {0.0f, EDITOR_PAD}));
     }
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     for (size_t index = 0; index < LEVEL_BRUSH_COUNT; index++)
     {
-        const tb_widget radio = tb_radiobutton(
-            brush, &(tb_radiobutton_desc){
-                       .text = brushes[index], .variable = editor->brush, .value = values[index]});
-        (void)tb_grid(radio, &(tb_grid_options){.row = (int32_t)(index / 2u),
-                                                .column = (int32_t)(index % 2u),
-                                                .sticky = TB_STICKY_W,
-                                                .padx = {0.0f, EDITOR_PAD},
-                                                .pady = {0.0f, EDITOR_GAP}});
+        const tb_widget radio =
+            tb_radiobutton(brush, TB_TEMPORARY(tb_radiobutton_desc, .text = brushes[index],
+                                               .variable = editor->brush, .value = values[index]));
+        (void)tb_grid(radio, TB_TEMPORARY(tb_grid_options, .row = (int32_t)(index / 2u),
+                                          .column = (int32_t)(index % 2u), .sticky = TB_STICKY_W,
+                                          .padx = {0.0f, EDITOR_PAD}, .pady = {0.0f, EDITOR_GAP}));
     }
     (void)editor_label(shape, "Radius", NULL, 0, 0);
-    editor_field(tb_scale(shape, &(tb_scale_desc){.variable = editor->radius,
-                                                  .from = 1.0f,
-                                                  .to = 10.0f,
-                                                  .resolution = 0.5f,
-                                                  .show_value = true,
-                                                  .format = "%.1f m"}),
+    editor_field(tb_scale(shape, TB_TEMPORARY(tb_scale_desc, .variable = editor->radius,
+                                              .from = 1.0f, .to = 10.0f, .resolution = 0.5f,
+                                              .show_value = true, .format = "%.1f m")),
                  0);
     (void)editor_label(shape, "Strength", NULL, 1, 0);
-    editor_field(tb_scale(shape, &(tb_scale_desc){.variable = editor->strength,
-                                                  .from = 0.5f,
-                                                  .to = 8.0f,
-                                                  .resolution = 0.5f,
-                                                  .show_value = true}),
-                 1);
-    (void)tb_grid_column_configure(shape, 1, &(tb_grid_track){.weight = 1.0f});
-    const tb_widget flatten = tb_button(
-        whole, &(tb_button_desc){.text = "Flatten", .command = editor_on_flatten, .user = editor});
-    const tb_widget hills = tb_button(
-        whole, &(tb_button_desc){.text = "New hills", .command = editor_on_hills, .user = editor});
-    (void)tb_grid(flatten, &(tb_grid_options){.sticky = TB_STICKY_EW, .padx = {0.0f, EDITOR_GAP}});
-    (void)tb_grid(hills, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid_column_configure(whole, 0, &(tb_grid_track){.weight = 1.0f, .uniform = "all"});
-    (void)tb_grid_column_configure(whole, 1, &(tb_grid_track){.weight = 1.0f, .uniform = "all"});
+    editor_field(
+        tb_scale(shape, TB_TEMPORARY(tb_scale_desc, .variable = editor->strength, .from = 0.5f,
+                                     .to = 8.0f, .resolution = 0.5f, .show_value = true)),
+        1);
+    (void)tb_grid_column_configure(shape, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    const tb_widget flatten =
+        tb_button(whole, TB_TEMPORARY(tb_button_desc, .text = "Flatten",
+                                      .command = editor_on_flatten, .user = editor));
+    const tb_widget hills =
+        tb_button(whole, TB_TEMPORARY(tb_button_desc, .text = "New hills",
+                                      .command = editor_on_hills, .user = editor));
+    (void)tb_grid(
+        flatten, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW, .padx = {0.0f, EDITOR_GAP}));
+    (void)tb_grid(hills, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid_column_configure(whole, 0,
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "all"));
+    (void)tb_grid_column_configure(whole, 1,
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "all"));
     (void)editor_label(level, "Pickups", NULL, 0, 0);
-    editor_field(tb_progressbar(
-                     level, &(tb_progressbar_desc){.variable = editor->collected, .maximum = 1.0f}),
-                 0);
-    (void)tb_grid_column_configure(level, 1, &(tb_grid_track){.weight = 1.0f});
+    editor_field(
+        tb_progressbar(level, TB_TEMPORARY(tb_progressbar_desc, .variable = editor->collected,
+                                           .maximum = 1.0f)),
+        0);
+    (void)tb_grid_column_configure(level, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return page;
 }
 
@@ -1034,26 +1040,25 @@ static tb_widget editor_build_terrain(level_editor *editor, tb_widget parent)
 static void editor_build_dock(level_editor *editor, tb_widget root)
 {
     const tb_widget dock = tb_dock(root, NULL);
-    tb_widget panels[LEVEL_PANEL_COUNT] = {0};
+    tb_widget panels[LEVEL_PANEL_COUNT] = TB_ZERO;
     const tb_dock_panel_desc places[LEVEL_PANEL_COUNT] = {
-        [LEVEL_PANEL_SCENE] = {.see_through = true},
-        [LEVEL_PANEL_HIERARCHY] = {.closable = true,
-                                   .beside = "scene",
-                                   .side = TB_DOCK_LEFT,
-                                   .share = EDITOR_LEFT_SHARE},
-        [LEVEL_PANEL_PLACE] = {.closable = true, .beside = "hierarchy"},
-        [LEVEL_PANEL_INSPECTOR] = {.closable = true,
-                                   .side = TB_DOCK_RIGHT,
-                                   .share = EDITOR_RIGHT_SHARE},
-        [LEVEL_PANEL_TERRAIN] = {.closable = true, .beside = "inspector"},
-        [LEVEL_PANEL_WIDGETS] = {.closable = true, .beside = "inspector"},
-        [LEVEL_PANEL_ASSETS] = {.closable = true,
-                                .beside = "scene",
-                                .side = TB_DOCK_BOTTOM,
-                                .share = EDITOR_BOTTOM_SHARE},
-        [LEVEL_PANEL_CONSOLE] = {.closable = true, .beside = "assets"},
-        [LEVEL_PANEL_TIMELINE] = {.closable = true, .beside = "assets"},
-        [LEVEL_PANEL_PROFILER] = {.closable = true, .beside = "assets"}};
+        TB_ENTRY(LEVEL_PANEL_SCENE, {.see_through = true}),
+        TB_ENTRY(LEVEL_PANEL_HIERARCHY, {.closable = true,
+                                         .beside = "scene",
+                                         .side = TB_DOCK_LEFT,
+                                         .share = EDITOR_LEFT_SHARE}),
+        TB_ENTRY(LEVEL_PANEL_PLACE, {.closable = true, .beside = "hierarchy"}),
+        TB_ENTRY(LEVEL_PANEL_INSPECTOR,
+                 {.closable = true, .side = TB_DOCK_RIGHT, .share = EDITOR_RIGHT_SHARE}),
+        TB_ENTRY(LEVEL_PANEL_TERRAIN, {.closable = true, .beside = "inspector"}),
+        TB_ENTRY(LEVEL_PANEL_WIDGETS, {.closable = true, .beside = "inspector"}),
+        TB_ENTRY(LEVEL_PANEL_ASSETS, {.closable = true,
+                                      .beside = "scene",
+                                      .side = TB_DOCK_BOTTOM,
+                                      .share = EDITOR_BOTTOM_SHARE}),
+        TB_ENTRY(LEVEL_PANEL_CONSOLE, {.closable = true, .beside = "assets"}),
+        TB_ENTRY(LEVEL_PANEL_TIMELINE, {.closable = true, .beside = "assets"}),
+        TB_ENTRY(LEVEL_PANEL_PROFILER, {.closable = true, .beside = "assets"})};
     /* The right side before the left, and the left before what is under
      * the scene: each takes its share of what the scene has then. */
     static const level_panel order[LEVEL_PANEL_COUNT] = {
@@ -1062,9 +1067,9 @@ static void editor_build_dock(level_editor *editor, tb_widget root)
         LEVEL_PANEL_TIMELINE,  LEVEL_PANEL_PROFILER};
 
     editor->widgets.dock = dock;
-    (void)tb_grid(dock, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 2, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(dock, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 2, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     panels[LEVEL_PANEL_SCENE] = editor_build_viewport(editor, dock);
     panels[LEVEL_PANEL_HIERARCHY] = editor_build_hierarchy(editor, dock);
     panels[LEVEL_PANEL_PLACE] = editor_build_place(editor, dock);
@@ -1094,18 +1099,19 @@ static void editor_build_status(level_editor *editor, tb_widget root)
 {
     const tb_widget bar = tb_statusbar(root);
 
-    editor->status.widget = tb_label(bar, &(tb_label_desc){.text = ""});
-    editor->hint.widget = tb_label(bar, &(tb_label_desc){.text = ""});
-    editor->counts.widget = tb_label(bar, &(tb_label_desc){.text = ""});
+    editor->status.widget = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
+    editor->hint.widget = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
+    editor->counts.widget = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
     editor->widgets.status = editor->status.widget;
     tb_widget_set_style(editor->hint.widget, "Secondary.Label");
-    (void)tb_grid(bar, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});
-    (void)tb_grid(editor->status.widget, &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid(
-        editor->hint.widget,
-        &(tb_grid_options){.column = 1, .sticky = TB_STICKY_E, .padx = {EDITOR_PAD, EDITOR_PAD}});
-    (void)tb_grid(editor->counts.widget, &(tb_grid_options){.column = 2, .sticky = TB_STICKY_E});
-    (void)tb_grid_column_configure(bar, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 3, .sticky = TB_STICKY_EW));
+    (void)tb_grid(editor->status.widget, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
+    (void)tb_grid(editor->hint.widget,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_E,
+                               .padx = {EDITOR_PAD, EDITOR_PAD}));
+    (void)tb_grid(editor->counts.widget,
+                  TB_TEMPORARY(tb_grid_options, .column = 2, .sticky = TB_STICKY_E));
+    (void)tb_grid_column_configure(bar, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1185,7 +1191,7 @@ static void editor_bars_tick(level_editor *editor)
  * its widgets out: the level moves on, and each panel shows it. */
 static void editor_tick(tb_gui *gui, double seconds, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const float elapsed = (float)seconds;
     const float step = elapsed < EDITOR_LONGEST_STEP ? elapsed : EDITOR_LONGEST_STEP;
 
@@ -1238,7 +1244,7 @@ static void editor_make_variables(level_editor *editor)
 level_editor *level_editor_create(const level_editor_desc *desc)
 {
     TB_ASSERT(desc != NULL && desc->gui != NULL);
-    level_editor *const editor = tb_calloc(1, sizeof(*editor));
+    level_editor *const editor = (level_editor *)tb_calloc(1, sizeof(*editor));
     const tb_widget root = tb_gui_root(desc->gui);
 
     editor->desc = *desc;
@@ -1350,7 +1356,7 @@ uint32_t level_editor_key(const level_editor *editor)
 
 level_editor_scene level_editor_scene_of(level_editor *editor, float vertical_fov)
 {
-    level_editor_scene scene = {0};
+    level_editor_scene scene = TB_ZERO;
 
     TB_ASSERT(editor != NULL);
     if (vertical_fov > 0.0f)

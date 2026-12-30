@@ -31,32 +31,28 @@ static void open_options(options_case *made)
 {
     gui_fixture_open(&made->fixture, 1.0f);
     made->settings = tb_settings_create();
-    tb_settings_add_family(
-        made->settings,
-        &(tb_settings_family){.name = "test", .title = "Test", .for_players = true});
+    tb_settings_add_family(made->settings, TB_TEMPORARY(tb_settings_family, .name = "test",
+                                                        .title = "Test", .for_players = true));
     made->volume = tb_settings_add(
-        made->settings, &(tb_setting_definition){
-                            .name = "test.volume",
-                            .type = TB_SETTING_NUMBER,
-                            .number = {.default_value = 0.25, .minimum = 0.0, .maximum = 1.0}});
+        made->settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "test.volume", .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = 0.25, .minimum = 0.0, .maximum = 1.0}));
     made->limit = tb_settings_add(
         made->settings,
-        &(tb_setting_definition){.name = "test.limit",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 0, .minimum = 0, .maximum = 360}});
+        TB_TEMPORARY(tb_setting_definition, .name = "test.limit", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 0, .minimum = 0, .maximum = 360}));
     made->mode = tb_settings_add(
-        made->settings, &(tb_setting_definition){
-                            .name = "test.mode",
-                            .type = TB_SETTING_CHOICE,
-                            .choice = {.names = window_modes, .count = 3, .default_value = 1}});
-    made->vsync = tb_settings_add(made->settings,
-                                  &(tb_setting_definition){.name = "test.vsync",
-                                                           .type = TB_SETTING_BOOLEAN,
-                                                           .boolean = {.default_value = true}});
-    made->name = tb_settings_add(
-        made->settings, &(tb_setting_definition){.name = "test.name",
-                                                 .type = TB_SETTING_TEXT,
-                                                 .text = {.default_value = "Badger", .limit = 8}});
+        made->settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "test.mode", .type = TB_SETTING_CHOICE,
+                     .choice = {.names = window_modes, .count = 3, .default_value = 1}));
+    made->vsync =
+        tb_settings_add(made->settings, TB_TEMPORARY(tb_setting_definition, .name = "test.vsync",
+                                                     .type = TB_SETTING_BOOLEAN,
+                                                     .boolean = {.default_value = true}));
+    made->name = tb_settings_add(made->settings,
+                                 TB_TEMPORARY(tb_setting_definition, .name = "test.name",
+                                              .type = TB_SETTING_TEXT,
+                                              .text = {.default_value = "Badger", .limit = 8}));
     tb_gui_set_settings(made->fixture.gui, made->settings);
 }
 
@@ -68,7 +64,7 @@ static void close_options(options_case *made)
 
 static tb_var deferred(options_case *made, tb_gui_type type, tb_setting *setting)
 {
-    const tb_var var = tb_var_create(made->fixture.gui, &(tb_gui_value){.type = type});
+    const tb_var var = tb_var_create(made->fixture.gui, TB_TEMPORARY(tb_gui_value, .type = type));
 
     TB_TEST_REQUIRE(tb_var_bind_setting_deferred(var, setting));
     return var;
@@ -78,7 +74,7 @@ static tb_var deferred(options_case *made, tb_gui_type type, tb_setting *setting
  * when it is applied, as an options menu's Apply. */
 TB_TEST(gui_deferred, a_change_waits_for_apply)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_options(&made);
     const tb_var volume = deferred(&made, TB_GUI_TYPE_FLOAT, made.volume);
 
@@ -115,7 +111,7 @@ TB_TEST(gui_deferred, a_change_waits_for_apply)
  * text, which is kept as typed and refused only when applied. */
 TB_TEST(gui_deferred, values_are_checked_as_the_setting_checks_them)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_options(&made);
     const tb_var volume = deferred(&made, TB_GUI_TYPE_FLOAT, made.volume);
     const tb_var limit = deferred(&made, TB_GUI_TYPE_FLOAT, made.limit);
@@ -171,7 +167,7 @@ TB_TEST(gui_deferred, values_are_checked_as_the_setting_checks_them)
  * applied. */
 TB_TEST(gui_deferred, revert_and_defaults)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_options(&made);
     const tb_var volume = deferred(&made, TB_GUI_TYPE_FLOAT, made.volume);
     const tb_var limit = deferred(&made, TB_GUI_TYPE_INT, made.limit);
@@ -230,7 +226,7 @@ TB_TEST(gui_deferred, revert_and_defaults)
  * it holds nothing, and keeps what it holds while it does. */
 TB_TEST(gui_deferred, changes_elsewhere_reach_it_only_while_it_holds_nothing)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_options(&made);
     const tb_var volume = deferred(&made, TB_GUI_TYPE_FLOAT, made.volume);
 
@@ -274,7 +270,7 @@ static char *saved_text(tb_widget widget)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_gui_save(widget, &stream, NULL), ==, TB_GUI_FILE_OK);
     bytes = tb_stream_buffer_bytes(&stream, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(text, bytes, length);
@@ -322,10 +318,10 @@ static const char deferred_file[] = "{\n"
 /* A file declares a variable deferred, and saves it so. */
 TB_TEST(gui_deferred, a_file_declares_a_variable_deferred)
 {
-    options_case made = {0};
+    options_case made = TB_ZERO;
     open_options(&made);
     tb_widget form = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(tb_gui_load(tb_gui_root(made.fixture.gui), deferred_file,
@@ -370,8 +366,8 @@ TB_TEST(gui_deferred, a_notebook_keeps_its_tabs_in_a_file)
     const tb_widget book = tb_notebook(root, NULL);
     static const char *const titles[] = {"Display", "Graphics", "Audio"};
     tb_widget again = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
-    tb_gui_value value = {0};
+    tb_gui_file_error error = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(titles); index++)
     {
@@ -394,8 +390,9 @@ TB_TEST(gui_deferred, a_notebook_keeps_its_tabs_in_a_file)
 
     /* Its tabs renamed by the property; a page without a line is named by
      * its child's name. */
-    TB_TEST_REQUIRE(tb_widget_set(
-        again, "tabs", &(tb_gui_value){TB_GUI_TYPE_TEXT, {.text = TB_TEXT("One\nTwo")}}));
+    TB_TEST_REQUIRE(
+        tb_widget_set(again, "tabs",
+                      TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_TEXT, {.text = TB_TEXT("One\nTwo")})));
     TB_TEST_REQUIRE(tb_widget_get(again, "tabs", &value));
     TB_TEST_EXPECT(tb_text_equal(value.text, TB_TEXT("One\nTwo\nAudio")));
     static const char unnamed[] =
@@ -410,10 +407,10 @@ TB_TEST(gui_deferred, a_notebook_keeps_its_tabs_in_a_file)
     TB_TEST_EXPECT_UINT(tb_notebook_selected(named), ==, 0);
 
     /* A tab past the pages is refused once there are pages. */
-    TB_TEST_EXPECT(
-        !tb_widget_set(named, "selected", &(tb_gui_value){TB_GUI_TYPE_INT, {.integer = 5}}));
-    TB_TEST_EXPECT(
-        !tb_widget_set(named, "selected", &(tb_gui_value){TB_GUI_TYPE_INT, {.integer = -1}}));
+    TB_TEST_EXPECT(!tb_widget_set(named, "selected",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_INT, {.integer = 5})));
+    TB_TEST_EXPECT(!tb_widget_set(named, "selected",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_INT, {.integer = -1})));
     tb_free(second);
     tb_free(first);
     gui_fixture_close(&fixture);
@@ -428,10 +425,10 @@ static float face_width;
 static void measure_in_face(tb_widget widget, tb_gui_paint *paint, void *user)
 {
     const tb_gui_text_block block = {
-        .text = TB_TEXT("Badger"), .font = {.size = 20.0f}, .face = user};
+        .text = TB_TEXT("Badger"), .font = {.size = 20.0f}, .face = (const tb_font *)user};
 
     face_width = tb_widget_measure_text(widget, &block).x;
-    tb_gui_paint_text(paint, &block, tb_gui_paint_rect(paint), (tb_vec4){1, 1, 1, 1});
+    tb_gui_paint_text(paint, &block, tb_gui_paint_rect(paint), TB_LITERAL(tb_vec4){1, 1, 1, 1});
 }
 
 /* Text is measured and drawn in a font the caller opened, where the GUI has
@@ -442,9 +439,8 @@ TB_TEST(gui_deferred, text_is_drawn_in_a_font_of_the_callers)
     gui_fixture_open(&fixture, 1.0f);
     tb_gui *const bare = tb_gui_create(NULL);
     const tb_widget canvas = tb_canvas_widget(
-        tb_gui_root(bare),
-        &(tb_canvas_widget_desc){
-            .width = 200.0f, .height = 40.0f, .draw = measure_in_face, .user = fixture.font});
+        tb_gui_root(bare), TB_TEMPORARY(tb_canvas_widget_desc, .width = 200.0f, .height = 40.0f,
+                                        .draw = measure_in_face, .user = fixture.font));
     const tb_gui_text_block plain = {.text = TB_TEXT("Badger")};
     size_t count = 0;
 
@@ -481,7 +477,7 @@ TB_TEST(gui_deferred, the_modal_shade_covers_the_viewport_and_not_its_bars)
     TB_TEST_REQUIRE(tb_widget_show_modal(dialog));
     /* Twice as wide as the design's aspect: bars of 160 pixels each side. */
     const tb_viewport viewport =
-        tb_viewport_compute(&policy, &(tb_viewport_frame){.width = 640, .height = 180});
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 640, .height = 180));
     TB_TEST_EXPECT_UINT(viewport.x, ==, 160u);
     tb_gui_set_viewport(gui, &viewport);
     tb_gui_update(gui, 1.0 / 60.0);

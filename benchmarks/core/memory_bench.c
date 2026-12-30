@@ -42,7 +42,7 @@ typedef struct memory_state
 
 static void run_arena(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     tb_arena *const arena = tb_arena_create(MEMORY_ARENA_CHUNK_SIZE);
     uint64_t sum = 0;
 
@@ -60,7 +60,7 @@ static void run_arena(void *context)
 
 static void run_heap(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     uint64_t sum = 0;
 
     for (size_t count = 0; count < state->allocations; count++)
@@ -76,7 +76,7 @@ static void run_heap(void *context)
 /* The C library alone: what the engine's heap adds is the difference. */
 static void run_c_library(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     uint64_t sum = 0;
 
     for (size_t count = 0; count < state->allocations; count++)
@@ -91,7 +91,7 @@ static void run_c_library(void *context)
 
 static void run_allocator(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     uint64_t sum = 0;
 
     for (size_t count = 0; count < state->allocations; count++)
@@ -108,12 +108,12 @@ static void run_allocator(void *context)
  * the program has, and freed. */
 static void run_heap_sized(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     uint64_t sum = 0;
 
     for (size_t count = 0; count < state->allocations; count++)
     {
-        unsigned char *const block = tb_malloc(state->size);
+        unsigned char *const block = (unsigned char *)tb_malloc(state->size);
 
         block[0] = (unsigned char)count;
         block[state->size - 1] = (unsigned char)count;
@@ -125,12 +125,12 @@ static void run_heap_sized(void *context)
 
 static void run_c_library_sized(void *context)
 {
-    const memory_state *const state = context;
+    const memory_state *const state = (const memory_state *)context;
     uint64_t sum = 0;
 
     for (size_t count = 0; count < state->allocations; count++)
     {
-        unsigned char *const block = malloc(state->size);
+        unsigned char *const block = (unsigned char *)malloc(state->size);
 
         if (block == NULL)
         {
