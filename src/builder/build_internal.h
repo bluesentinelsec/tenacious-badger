@@ -92,6 +92,9 @@ void tb_build_say(const tb_build_session *session, const char *format, ...);
  * `file:line:column: severity: message [rule]` or `badger build: error: ...`. */
 void tb_build_error(const tb_build_session *session, const char *format, ...);
 
+/* Hands over what was said, before another program writes to the same streams. */
+void tb_build_flush(const tb_build_session *session);
+
 /* Text a program wrote, on the error stream, as it is. */
 void tb_build_echo(const tb_build_session *session, const char *text, size_t length);
 
