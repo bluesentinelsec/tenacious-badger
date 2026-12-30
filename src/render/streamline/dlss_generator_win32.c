@@ -80,7 +80,7 @@ static bool tb_dlss_generator_start(tb_dlss_generator *generator, tb_frame_gener
 
 static void tb_dlss_generator_generate(void *state, uint32_t generated, bool automatic)
 {
-    tb_dlss_generator *const generator = state;
+    tb_dlss_generator *const generator = (tb_dlss_generator *)state;
     tb_sl_generation_options *const options = &generator->options;
 
     options->mode = TB_SL_GENERATION_OFF;
@@ -98,7 +98,7 @@ static void tb_dlss_generator_generate(void *state, uint32_t generated, bool aut
 
 static void tb_dlss_generator_destroy(void *state)
 {
-    tb_dlss_generator *const generator = state;
+    tb_dlss_generator *const generator = (tb_dlss_generator *)state;
 
     if (generator->set_options != NULL)
     {
@@ -121,7 +121,7 @@ static bool tb_dlss_generator_create(tb_rhi_device *device, struct tb_log *log, 
     {
         return false;
     }
-    tb_dlss_generator *const generator = tb_calloc(1, sizeof(*generator));
+    tb_dlss_generator *const generator = (tb_dlss_generator *)tb_calloc(1, sizeof(*generator));
     generator->device = device;
     generator->session = session;
     generator->viewport =
@@ -146,7 +146,7 @@ static bool tb_dlss_generator_create(tb_rhi_device *device, struct tb_log *log, 
 
 static uint32_t tb_dlss_generator_most(void *state, uint32_t width, uint32_t height)
 {
-    tb_dlss_generator *const generator = state;
+    tb_dlss_generator *const generator = (tb_dlss_generator *)state;
 
     if (generator->most == 0)
     {
@@ -173,16 +173,11 @@ static int tb_dlss_generator_describe(const tb_dlss_generator *generator,
                                       void *commands, const char **what)
 {
     const tb_sl_constants constants = tb_streamline_constants_of(
-        &(tb_streamline_view){.view = frame->view,
-                              .projection = frame->projection,
-                              .clip_to_previous = frame->clip_to_previous,
-                              .jitter = frame->jitter,
-                              .near_plane = frame->near_plane,
-                              .far_plane = frame->far_plane,
-                              .output_width = frame->rect.width,
-                              .output_height = frame->rect.height,
-                              .orthographic = frame->orthographic,
-                              .reset = frame->reset});
+        TB_TEMPORARY(tb_streamline_view, .view = frame->view, .projection = frame->projection,
+                     .clip_to_previous = frame->clip_to_previous, .jitter = frame->jitter,
+                     .near_plane = frame->near_plane, .far_plane = frame->far_plane,
+                     .output_width = frame->rect.width, .output_height = frame->rect.height,
+                     .orthographic = frame->orthographic, .reset = frame->reset));
     const struct
     {
         tb_rhi_texture texture;
@@ -238,7 +233,7 @@ static int tb_dlss_generator_describe(const tb_dlss_generator *generator,
 static bool tb_dlss_generator_record(void *state, const tb_frame_generator_frame *frame,
                                      tb_frame_generator_error *error)
 {
-    tb_dlss_generator *const generator = state;
+    tb_dlss_generator *const generator = (tb_dlss_generator *)state;
     const char *what = "slGetNewFrameToken";
     void *token = NULL;
 
@@ -262,7 +257,7 @@ static bool tb_dlss_generator_record(void *state, const tb_frame_generator_frame
 
 static uint32_t tb_dlss_generator_presented(void *state, tb_frame_generator_error *error)
 {
-    tb_dlss_generator *const generator = state;
+    tb_dlss_generator *const generator = (tb_dlss_generator *)state;
     tb_sl_generation_state read = {.base = TB_SL_GENERATION_STATE_BASE};
     const int result = generator->get_state(&generator->viewport, &read, NULL);
 

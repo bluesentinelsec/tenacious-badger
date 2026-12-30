@@ -171,7 +171,7 @@ static size_t tb_menus_read_slots(tb_game_menus *menus, tb_game_menus_screen scr
 
 static void tb_menus_on_slot(const tb_gui_event *event, void *user)
 {
-    const tb_menus_target *const target = user;
+    const tb_menus_target *const target = (const tb_menus_target *)user;
     tb_game_menus *const menus = target->menus;
     const size_t list = tb_menus_list_of(target->screen);
     const char *const slot = menus->slots[list][target->index].slot;
@@ -227,13 +227,12 @@ void tb_menus_fill_slots(tb_game_menus *menus, tb_game_menus_screen screen)
         menus->slot_targets[list][index] =
             (tb_menus_target){.menus = menus, .index = index, .screen = screen};
         const tb_widget button =
-            tb_button(slots, &(tb_button_desc){.text = line,
-                                               .command = tb_menus_on_slot,
-                                               .user = &menus->slot_targets[list][index]});
+            tb_button(slots, TB_TEMPORARY(tb_button_desc, .text = line, .command = tb_menus_on_slot,
+                                          .user = &menus->slot_targets[list][index]));
         tb_widget_set_name(button, info->slot);
-        (void)tb_grid(button, &(tb_grid_options){.row = (int32_t)index,
-                                                 .sticky = TB_STICKY_E | TB_STICKY_W,
-                                                 .pady = {0.0f, TB_MENUS_SLOT_SPACING}});
+        (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .row = (int32_t)index,
+                                           .sticky = TB_STICKY_E | TB_STICKY_W,
+                                           .pady = {0.0f, TB_MENUS_SLOT_SPACING}));
     }
 }
 
@@ -244,12 +243,12 @@ void tb_menus_fill_slots(tb_game_menus *menus, tb_game_menus_screen screen)
 static void tb_menus_on_said(tb_message_result result, void *user)
 {
     (void)result;
-    tb_menus_answered(user);
+    tb_menus_answered((tb_game_menus *)user);
 }
 
 static void tb_menus_on_backup_answer(tb_message_result result, void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     tb_menus_answered(menus);
     if (result == TB_MESSAGE_RESULT_YES)
@@ -358,7 +357,7 @@ static void tb_menus_save_now(tb_game_menus *menus, const char *slot)
 
 static void tb_menus_on_overwrite_answer(tb_message_result result, void *user)
 {
-    tb_game_menus *const menus = user;
+    tb_game_menus *const menus = (tb_game_menus *)user;
 
     tb_menus_answered(menus);
     if (result == TB_MESSAGE_RESULT_YES)

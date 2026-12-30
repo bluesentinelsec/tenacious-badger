@@ -10,7 +10,7 @@
 
 bool tb_random_bytes(void *bytes, size_t length)
 {
-    unsigned char *output = bytes;
+    unsigned char *output = (unsigned char *)bytes;
     TB_ASSERT(bytes != NULL || length == 0);
     while (length > 0)
     {

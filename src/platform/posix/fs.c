@@ -68,7 +68,7 @@ tb_fs_result tb_file_open(tb_path_view path, unsigned flags, tb_file *file)
     int mode = {0};
     int descriptor = {0};
     struct stat metadata = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(file != NULL);
     TB_ASSERT(file->value == 0);
     if ((flags & ~(unsigned)(TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_EXCLUSIVE |
@@ -199,7 +199,7 @@ tb_fs_result tb_file_read_at(tb_file *file, uint64_t offset, void *bytes, size_t
     ssize_t count = {0};
     int descriptor = {0};
     size_t bounded = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || capacity == 0);
     *transferred = 0;
@@ -226,7 +226,7 @@ tb_fs_result tb_file_write_at(tb_file *file, uint64_t offset, const void *bytes,
     ssize_t count = {0};
     int descriptor = {0};
     size_t bounded = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || length == 0);
     *transferred = 0;
@@ -333,8 +333,8 @@ tb_fs_result tb_fs_query(tb_path_view path, tb_fs_info *info)
 {
     char *name = NULL;
     struct stat metadata = {0};
-    tb_fs_info found = {0};
-    tb_fs_result result = {0};
+    tb_fs_info found = TB_ZERO;
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(info != NULL);
     result = tb_native_fs_copy_path(path, &name);
     if (result != TB_FS_OK)
@@ -374,7 +374,7 @@ cleanup:
 tb_fs_result tb_fs_make_directory(tb_path_view path)
 {
     char *name = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_native_fs_copy_path(path, &name);
     if (result != TB_FS_OK)
     {
@@ -391,7 +391,7 @@ tb_fs_result tb_fs_remove(tb_path_view path)
 {
     char *name = NULL;
     struct stat metadata = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     int removed = {0};
     result = tb_native_fs_copy_path(path, &name);
     if (result != TB_FS_OK)
@@ -416,7 +416,7 @@ tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)
 {
     char *from = NULL;
     char *to = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_native_fs_copy_path(source, &from);
     if (result != TB_FS_OK)
     {
@@ -441,7 +441,7 @@ tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
     char *name = NULL;
     struct stat metadata = {0};
     mode_t mode = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_native_fs_copy_path(path, &name);
     if (result != TB_FS_OK)
     {
@@ -474,7 +474,7 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
 {
     char *name = NULL;
     tb_native_directory *state = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL);
     TB_ASSERT(directory->state == NULL);
     result = tb_native_fs_copy_path(path, &name);
@@ -482,7 +482,7 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
     {
         goto cleanup;
     }
-    state = malloc(sizeof(*state));
+    state = (tb_native_directory *)malloc(sizeof(*state));
     if (state == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -506,12 +506,12 @@ tb_fs_result tb_directory_next(tb_directory *directory, char *name, size_t capac
                                size_t *required)
 {
     tb_native_directory *state = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL && directory->state != NULL);
     TB_ASSERT(required != NULL);
     TB_ASSERT(name != NULL || capacity == 0);
     *required = 0;
-    state = directory->state;
+    state = (tb_native_directory *)directory->state;
     while (state->pending == NULL)
     {
         errno = 0;
@@ -535,9 +535,9 @@ tb_fs_result tb_directory_next(tb_directory *directory, char *name, size_t capac
 tb_fs_result tb_directory_close(tb_directory *directory)
 {
     tb_native_directory *state = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL);
-    state = directory->state;
+    state = (tb_native_directory *)directory->state;
     directory->state = NULL;
     if (state == NULL)
     {
@@ -556,7 +556,7 @@ tb_fs_result tb_native_fs_home(char **path)
     const char *environment = NULL;
     char *buffer = NULL;
     size_t capacity = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     environment = getenv("HOME");
     if (environment != NULL && environment[0] == '/')
     {
@@ -568,7 +568,7 @@ tb_fs_result tb_native_fs_home(char **path)
         struct passwd record = {0};
         struct passwd *found = NULL;
         int code = {0};
-        buffer = malloc(capacity);
+        buffer = (char *)malloc(capacity);
         if (buffer == NULL)
         {
             return TB_FS_NO_MEMORY;
@@ -603,7 +603,7 @@ tb_fs_result tb_native_fs_home_suffix(const char *suffix, char **path)
     char *home = NULL;
     size_t length = {0};
     size_t extra = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_native_fs_home(&home);
     if (result != TB_FS_OK)
     {
@@ -616,7 +616,7 @@ tb_fs_result tb_native_fs_home_suffix(const char *suffix, char **path)
         result = TB_FS_TOO_LARGE;
         goto cleanup;
     }
-    *path = malloc(length + extra + 1);
+    *path = (char *)malloc(length + extra + 1);
     if (*path == NULL)
     {
         result = TB_FS_NO_MEMORY;

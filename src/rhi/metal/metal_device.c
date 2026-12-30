@@ -11,11 +11,11 @@
 
 void tb_metal_release(void *state, void *object)
 {
-    tb_metal_call(state, object, "release");
+    tb_metal_call((tb_metal_device *)state, object, "release");
 }
 void tb_metal_device_destroy(void *state)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     if (d->send != NULL)
     {
         tb_metal_queue_close(d);
@@ -32,12 +32,14 @@ void tb_metal_device_destroy(void *state)
 tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_device_options *options,
                                      void **state, tb_rhi_device_info *info, tb_rhi_error *error)
 {
+    void *pool = NULL;
+    const char *name = NULL;
     (void)window;
     if (options->adapter == TB_RHI_ADAPTER_SOFTWARE)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "Metal requires a hardware GPU");
     }
-    tb_metal_device *const d = tb_calloc(1, sizeof(*d));
+    tb_metal_device *const d = (tb_metal_device *)tb_calloc(1, sizeof(*d));
     d->log = options->log;
     tb_library_function functions[5] = {0};
     const tb_library_binding runtime[] = {{"objc_getClass", &functions[0], true},
@@ -64,7 +66,7 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
     d->send = functions[2];
     memcpy(&d->pool_push, &functions[3], sizeof(d->pool_push));
     memcpy(&d->pool_pop, &functions[4], sizeof(d->pool_pop));
-    void *const pool = d->pool_push();
+    pool = d->pool_push();
     d->gpu = ((void *(*)(void))create)();
     d->queue = TB_METAL_METHOD(d, void *, unsigned long)(
         d->gpu, d->selector("newCommandQueueWithMaxCommandBufferCount:"), METAL_COMMAND_BUFFERS);
@@ -107,7 +109,7 @@ tb_rhi_result tb_metal_device_create(struct tb_window *window, const tb_rhi_devi
     info->timestamp_frequency = tb_metal_timing_open(d);
     info->features |= info->timestamp_frequency != 0 ? TB_RHI_FEATURE_TIMESTAMPS : 0u;
     tb_metal_rays_open(d, info);
-    const char *const name = tb_metal_get(d, tb_metal_get(d, d->gpu, "name"), "UTF8String");
+    name = (const char *)tb_metal_get(d, tb_metal_get(d, d->gpu, "name"), "UTF8String");
     info->max_texture_size = 8192; /* Conservative 2D limit across macOS Metal families. */
 
     (void)tb_fmt_buffer(info->adapter, sizeof(info->adapter), "%s", name);
@@ -122,16 +124,16 @@ failed:
 static tb_rhi_result metal_replacement(void *original, const tb_rhi_device_info *info,
                                        uint64_t submission, void **replacement, tb_rhi_error *error)
 {
-    tb_metal_device *const old = original;
+    tb_metal_device *const old = (tb_metal_device *)original;
     tb_rhi_device_info fresh_info = *info;
     void *state = NULL;
     const tb_rhi_result opened = tb_metal_device_create(
-        NULL, &(tb_rhi_device_options){.log = old->log}, &state, &fresh_info, error);
+        NULL, TB_TEMPORARY(tb_rhi_device_options, .log = old->log), &state, &fresh_info, error);
     if (state == NULL)
     {
         return opened;
     }
-    tb_metal_device *const fresh = state;
+    tb_metal_device *const fresh = (tb_metal_device *)state;
     /* Metal resources and the layer belong to this exact MTLDevice. */
     if (fresh->gpu != old->gpu)
     {
@@ -153,7 +155,7 @@ static tb_rhi_result metal_device_copy(void *source, void *destination,
     {
         return TB_RHI_OK;
     }
-    tb_metal_device *const d = destination;
+    tb_metal_device *const d = (tb_metal_device *)destination;
     void *const pool = d->pool_push();
     void *const commands = tb_metal_get(d, d->queue, "commandBuffer");
     void *const encoder = tb_metal_get(d, commands, "blitCommandEncoder");
@@ -186,7 +188,7 @@ static tb_rhi_result metal_device_copy(void *source, void *destination,
     tb_metal_call(d, commands, "waitUntilCompleted");
     if (((unsigned long (*)(void *, void *))d->send)(commands, d->selector("status")) != 4ul)
     {
-        const char *const why = tb_metal_get(
+        const char *const why = (const char *)tb_metal_get(
             d, tb_metal_get(d, tb_metal_get(d, commands, "error"), "localizedDescription"),
             "UTF8String");
         result = tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "Metal resource copy failed: %s",
@@ -199,7 +201,7 @@ done:
 
 static void metal_native_device(void *state, tb_rhi_native_device *native)
 {
-    const tb_metal_device *const d = state;
+    const tb_metal_device *const d = (const tb_metal_device *)state;
     native->device = d->gpu;
     native->queue = d->queue;
 }

@@ -777,8 +777,8 @@ static void constant_block(spv_writer *w, uint32_t index, const tb_shader_form_g
         return;
     }
     spv_block *const block = &w->blocks[index];
-    block->strides = tb_allocator_calloc(&w->allocator, type->member_count, sizeof(uint32_t),
-                                         _Alignof(uint32_t));
+    block->strides = (uint32_t *)tb_allocator_calloc(&w->allocator, type->member_count,
+                                                     sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     uint32_t words[MAX_MEMBERS + 1] = {0};
     for (uint32_t i = 0; i < type->member_count; i++)
     {
@@ -1047,8 +1047,8 @@ static void mark_nonuniform(spv_writer *w, uint32_t id)
     if (w->nonuniform_count == w->nonuniform_capacity)
     {
         const size_t capacity = w->nonuniform_capacity == 0 ? 16u : w->nonuniform_capacity * 2u;
-        uint32_t *const grown =
-            tb_allocator_calloc(&w->allocator, capacity, sizeof(uint32_t), _Alignof(uint32_t));
+        uint32_t *const grown = (uint32_t *)tb_allocator_calloc(
+            &w->allocator, capacity, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
         if (w->nonuniform_count > 0)
         {
             memcpy(grown, w->nonuniform, w->nonuniform_count * sizeof(uint32_t));
@@ -1412,7 +1412,7 @@ static uint32_t four_of(spv_writer *w, image_kind kind)
 static uint32_t texel_load(spv_writer *w, const tb_shader_form_expression *expression,
                            uint32_t texel)
 {
-    texel_place place = {0};
+    texel_place place = TB_ZERO;
     if (!texel_of(w, texel, &place))
     {
         return constant_uint(w, 0);
@@ -1461,7 +1461,7 @@ static uint32_t widen(spv_writer *w, image_kind kind, uint32_t value, uint32_t c
 
 static void texel_store(spv_writer *w, uint32_t texel, uint32_t value)
 {
-    texel_place place = {0};
+    texel_place place = TB_ZERO;
     if (!texel_of(w, texel, &place))
     {
         return;
@@ -3029,8 +3029,8 @@ static void write_function(spv_writer *w, uint32_t index)
     const uint32_t type = function_type(w, function);
     op(w->code, TB_SPV_OP_FUNCTION, 4, result, w->function_ids[index], 0, type);
     const size_t parameter_count = tb_array_length(function->parameters);
-    w->parameters = tb_allocator_calloc(&w->allocator, parameter_count + 1u, sizeof(uint32_t),
-                                        _Alignof(uint32_t));
+    w->parameters = (uint32_t *)tb_allocator_calloc(&w->allocator, parameter_count + 1u,
+                                                    sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     for (size_t i = 0; i < parameter_count; i++)
     {
         w->parameters[i] = next_id(w);
@@ -3040,8 +3040,8 @@ static void write_function(spv_writer *w, uint32_t index)
     }
     label(w, next_id(w));
     const size_t local_count = tb_array_length(function->locals);
-    w->locals =
-        tb_allocator_calloc(&w->allocator, local_count + 1u, sizeof(uint32_t), _Alignof(uint32_t));
+    w->locals = (uint32_t *)tb_allocator_calloc(&w->allocator, local_count + 1u, sizeof(uint32_t),
+                                                TB_ALIGN_OF(uint32_t));
     for (size_t i = 0; i < local_count; i++)
     {
         const tb_shader_form_local *const local =
@@ -3051,8 +3051,8 @@ static void write_function(spv_writer *w, uint32_t index)
                             1, TB_SPV_STORAGE_FUNCTION);
     }
     const size_t expression_count = tb_shader_form_expression_count(function);
-    w->values = tb_allocator_calloc(&w->allocator, expression_count + 1u, sizeof(spv_value),
-                                    _Alignof(spv_value));
+    w->values = (spv_value *)tb_allocator_calloc(&w->allocator, expression_count + 1u,
+                                                 sizeof(spv_value), TB_ALIGN_OF(spv_value));
     for (size_t i = 0; i < expression_count; i++)
     {
         const tb_shader_form_expression *const expression = expression_at(w, (uint32_t)i);
@@ -3552,14 +3552,14 @@ bool tb_shader_write_spirv(const tb_shader_form *form, const tb_shader_reflectio
     const size_t type_count = tb_array_length(form->types);
     const size_t global_count = tb_array_length(form->globals);
     const size_t function_count = tb_shader_form_function_count(form);
-    w->types =
-        tb_allocator_calloc(&w->allocator, type_count + 1u, sizeof(uint32_t), _Alignof(uint32_t));
-    w->global_ids =
-        tb_allocator_calloc(&w->allocator, global_count + 1u, sizeof(uint32_t), _Alignof(uint32_t));
-    w->blocks = tb_allocator_calloc(&w->allocator, global_count + 1u, sizeof(spv_block),
-                                    _Alignof(spv_block));
-    w->function_ids = tb_allocator_calloc(&w->allocator, function_count + 1u, sizeof(uint32_t),
-                                          _Alignof(uint32_t));
+    w->types = (uint32_t *)tb_allocator_calloc(&w->allocator, type_count + 1u, sizeof(uint32_t),
+                                               TB_ALIGN_OF(uint32_t));
+    w->global_ids = (uint32_t *)tb_allocator_calloc(&w->allocator, global_count + 1u,
+                                                    sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
+    w->blocks = (spv_block *)tb_allocator_calloc(&w->allocator, global_count + 1u,
+                                                 sizeof(spv_block), TB_ALIGN_OF(spv_block));
+    w->function_ids = (uint32_t *)tb_allocator_calloc(&w->allocator, function_count + 1u,
+                                                      sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     (void)execution_model(w);
     write_globals(w);
     for (size_t i = 0; i < function_count; i++)

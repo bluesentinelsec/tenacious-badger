@@ -173,10 +173,9 @@ enum
 static tb_setting *tb_engine_boolean(tb_settings *settings, const char *name,
                                      const char *description, bool value)
 {
-    return tb_settings_add(settings, &(tb_setting_definition){.name = name,
-                                                              .description = description,
-                                                              .type = TB_SETTING_BOOLEAN,
-                                                              .boolean = {.default_value = value}});
+    return tb_settings_add(
+        settings, TB_TEMPORARY(tb_setting_definition, .name = name, .description = description,
+                               .type = TB_SETTING_BOOLEAN, .boolean = {.default_value = value}));
 }
 
 static tb_setting *tb_engine_integer(tb_settings *settings, const char *name,
@@ -184,11 +183,10 @@ static tb_setting *tb_engine_integer(tb_settings *settings, const char *name,
                                      int64_t maximum)
 {
     return tb_settings_add(
-        settings, &(tb_setting_definition){
-                      .name = name,
-                      .description = description,
-                      .type = TB_SETTING_INTEGER,
-                      .integer = {.default_value = value, .minimum = minimum, .maximum = maximum}});
+        settings,
+        TB_TEMPORARY(tb_setting_definition, .name = name, .description = description,
+                     .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = value, .minimum = minimum, .maximum = maximum}));
 }
 
 static tb_setting *tb_engine_number(tb_settings *settings, const char *name,
@@ -196,11 +194,10 @@ static tb_setting *tb_engine_number(tb_settings *settings, const char *name,
                                     double maximum)
 {
     return tb_settings_add(
-        settings, &(tb_setting_definition){
-                      .name = name,
-                      .description = description,
-                      .type = TB_SETTING_NUMBER,
-                      .number = {.default_value = value, .minimum = minimum, .maximum = maximum}});
+        settings,
+        TB_TEMPORARY(tb_setting_definition, .name = name, .description = description,
+                     .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = value, .minimum = minimum, .maximum = maximum}));
 }
 
 static tb_setting *tb_engine_choice(tb_settings *settings, const char *name,
@@ -208,31 +205,28 @@ static tb_setting *tb_engine_choice(tb_settings *settings, const char *name,
                                     size_t count, size_t value)
 {
     return tb_settings_add(
-        settings, &(tb_setting_definition){
-                      .name = name,
-                      .description = description,
-                      .type = TB_SETTING_CHOICE,
-                      .choice = {.names = choices, .count = count, .default_value = value}});
+        settings,
+        TB_TEMPORARY(tb_setting_definition, .name = name, .description = description,
+                     .type = TB_SETTING_CHOICE,
+                     .choice = {.names = choices, .count = count, .default_value = value}));
 }
 
 static tb_setting *tb_engine_text(tb_settings *settings, const char *name, const char *description,
                                   size_t limit)
 {
     return tb_settings_add(settings,
-                           &(tb_setting_definition){.name = name,
-                                                    .description = description,
-                                                    .type = TB_SETTING_TEXT,
-                                                    .text = {.default_value = "", .limit = limit}});
+                           TB_TEMPORARY(tb_setting_definition, .name = name,
+                                        .description = description, .type = TB_SETTING_TEXT,
+                                        .text = {.default_value = "", .limit = limit}));
 }
 
 static tb_setting *tb_engine_text_of(tb_settings *settings, const char *name,
                                      const char *description, const char *value, size_t limit)
 {
-    return tb_settings_add(
-        settings, &(tb_setting_definition){.name = name,
-                                           .description = description,
-                                           .type = TB_SETTING_TEXT,
-                                           .text = {.default_value = value, .limit = limit}});
+    return tb_settings_add(settings,
+                           TB_TEMPORARY(tb_setting_definition, .name = name,
+                                        .description = description, .type = TB_SETTING_TEXT,
+                                        .text = {.default_value = value, .limit = limit}));
 }
 
 #define TB_ENGINE_CHOICE(settings, name, description, choices, value)                              \
@@ -671,13 +665,13 @@ void tb_engine_settings_window_options(const tb_engine_settings *engine, const c
         .display = (size_t)tb_setting_integer(engine->display.monitor),
         .width = tb_engine_unsigned(engine->display.window_width),
         .height = tb_engine_unsigned(engine->display.window_height),
+        .fullscreen_width = tb_engine_unsigned(engine->display.fullscreen_width),
+        .fullscreen_height = tb_engine_unsigned(engine->display.fullscreen_height),
+        .refresh_rate = tb_engine_unsigned(engine->display.refresh_rate),
         .min_width = tb_engine_unsigned(engine->display.window_min_width),
         .min_height = tb_engine_unsigned(engine->display.window_min_height),
         .aspect_width = tb_engine_unsigned(engine->display.window_aspect_width),
-        .aspect_height = tb_engine_unsigned(engine->display.window_aspect_height),
-        .fullscreen_width = tb_engine_unsigned(engine->display.fullscreen_width),
-        .fullscreen_height = tb_engine_unsigned(engine->display.fullscreen_height),
-        .refresh_rate = tb_engine_unsigned(engine->display.refresh_rate)};
+        .aspect_height = tb_engine_unsigned(engine->display.window_aspect_height)};
 }
 
 void tb_engine_settings_add(tb_settings *settings, const tb_engine_settings_options *options,

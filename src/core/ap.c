@@ -19,7 +19,7 @@ struct tb_ap
 };
 
 #define AP_DIGIT_SIZE sizeof(tb_xp_digit)
-#define AP_ALIGNMENT _Alignof(tb_ap)
+#define AP_ALIGNMENT TB_ALIGN_OF(tb_ap)
 
 /* The header is counted in digits, so that a block is an array of digits. */
 TB_STATIC_ASSERT(sizeof(tb_ap) % sizeof(tb_xp_digit) == 0,
@@ -85,7 +85,8 @@ static tb_ap *ap_new(const tb_allocator *allocator, size_t capacity)
     tb_ap *value = NULL;
 
     TB_ASSERT(capacity > 0);
-    value = tb_allocator_calloc(allocator, ap_block_digits(capacity), AP_DIGIT_SIZE, AP_ALIGNMENT);
+    value = (tb_ap *)tb_allocator_calloc(allocator, ap_block_digits(capacity), AP_DIGIT_SIZE,
+                                         AP_ALIGNMENT);
     value->allocator = tb_allocator_resolve(allocator);
     value->capacity = capacity;
     value->length = 1;
@@ -181,12 +182,13 @@ void tb_ap_free(tb_ap *x)
 /* Working space of `count` digits from an allocator, for one operation. */
 static tb_xp_digit *ap_scratch(const tb_allocator *allocator, size_t count)
 {
-    return tb_allocator_calloc(allocator, count, AP_DIGIT_SIZE, _Alignof(tb_xp_digit));
+    return (tb_xp_digit *)tb_allocator_calloc(allocator, count, AP_DIGIT_SIZE,
+                                              TB_ALIGN_OF(tb_xp_digit));
 }
 
 static void ap_scratch_free(const tb_allocator *allocator, tb_xp_digit *scratch, size_t count)
 {
-    tb_allocator_free_array(allocator, scratch, count, AP_DIGIT_SIZE, _Alignof(tb_xp_digit));
+    tb_allocator_free_array(allocator, scratch, count, AP_DIGIT_SIZE, TB_ALIGN_OF(tb_xp_digit));
 }
 
 /* --- comparing ------------------------------------------------------------------- */
@@ -809,7 +811,7 @@ void tb_ap_format(tb_fmt_output *output, const tb_fmt_spec *spec, va_list *argum
     TB_ASSERT(output != NULL && spec != NULL);
     TB_ASSERT_MSG(x != NULL, "the argument of an arbitrary-precision conversion is NULL");
     text_size = tb_xp_string_size(x->length, 10);
-    text = tb_allocator_alloc(&x->allocator, text_size, 1);
+    text = (char *)tb_allocator_alloc(&x->allocator, text_size, 1);
     scratch = ap_scratch(&x->allocator, x->length);
     written =
         tb_xp_to_string(x->length, ap_const_digits(x), 10, scratch, text, text_size, &required);

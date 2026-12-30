@@ -118,7 +118,7 @@ static void *metal_describe(tb_metal_device *d, const tb_rhi_acceleration_ref *r
 static void metal_ray_sizes(void *state, const tb_rhi_acceleration_ref *ref,
                             tb_rhi_ray_sizes *sizes)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     void *const pool = d->pool_push();
     const metal_sizes found = TB_METAL_METHOD(d, metal_sizes, void *)(
         d->gpu, d->selector("accelerationStructureSizesWithDescriptor:"), metal_describe(d, ref));
@@ -134,7 +134,7 @@ static tb_rhi_result metal_ray_create(void *state, const tb_rhi_acceleration_kep
                                       const char *name, tb_rhi_indices indices, void **object,
                                       tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
 
     (void)name;
     *object = TB_METAL_METHOD(d, void *, unsigned long)(
@@ -158,7 +158,7 @@ static tb_rhi_result metal_ray_create(void *state, const tb_rhi_acceleration_kep
 static void metal_ray_instance(void *state, const tb_rhi_ray_instance *instance, const void *bottom,
                                uint8_t *bytes)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     metal_instance written = {
         .mask = instance->mask,
         .id = instance->id,

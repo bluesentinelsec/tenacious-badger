@@ -49,7 +49,7 @@ void tb_vfs_destroy(tb_vfs *vfs)
         tb_allocator_free(&allocator, mount->point, mount->point_length + 1, 1);
     }
     tb_allocator_free(&allocator, vfs->mounts, vfs->capacity * sizeof(tb_vfs_mount_point),
-                      _Alignof(tb_vfs_mount_point));
+                      TB_ALIGN_OF(tb_vfs_mount_point));
     TB_ALLOCATOR_DELETE(&allocator, tb_vfs, vfs);
 }
 
@@ -70,13 +70,13 @@ tb_vfs_result tb_vfs_mount(tb_vfs *vfs, const char *point, size_t point_length,
     {
         const size_t capacity = vfs->capacity == 0 ? 8u : vfs->capacity * 2;
         TB_ASSERT(vfs->capacity <= SIZE_MAX / 2 / sizeof(tb_vfs_mount_point));
-        vfs->mounts = tb_allocator_realloc(
+        vfs->mounts = (tb_vfs_mount_point *)tb_allocator_realloc(
             &vfs->allocator, vfs->mounts, vfs->capacity * sizeof(tb_vfs_mount_point),
-            capacity * sizeof(tb_vfs_mount_point), _Alignof(tb_vfs_mount_point));
+            capacity * sizeof(tb_vfs_mount_point), TB_ALIGN_OF(tb_vfs_mount_point));
         vfs->capacity = capacity;
     }
     vfs->sequence++;
-    mount.point = tb_allocator_alloc(&vfs->allocator, point_length + 1, 1);
+    mount.point = (char *)tb_allocator_alloc(&vfs->allocator, point_length + 1, 1);
     if (point_length > 0)
     {
         memcpy(mount.point, point, point_length);
@@ -296,10 +296,10 @@ typedef struct tb_vfs_listing
 
 static void tb_vfs_collect(void *context, const char *name, size_t length, const tb_vfs_info *info)
 {
-    tb_vfs_listing *const listing = context;
+    tb_vfs_listing *const listing = (tb_vfs_listing *)context;
     const tb_allocator *const allocator = &listing->vfs->allocator;
     tb_vfs_listed *listed = NULL;
-    char *key = tb_allocator_alloc(allocator, length + 1, 1);
+    char *key = (char *)tb_allocator_alloc(allocator, length + 1, 1);
     memcpy(key, name, length);
     key[length] = '\0';
     if (tb_table_contains(listing->seen, key))
@@ -314,8 +314,9 @@ static void tb_vfs_collect(void *context, const char *name, size_t length, const
 
 static int tb_vfs_compare_listed(const void *left, const void *right, void *context)
 {
-    const tb_vfs_listed *const first = ((const tb_table_entry *)left)->value;
-    const tb_vfs_listed *const second = ((const tb_table_entry *)right)->value;
+    const tb_vfs_listed *const first = (const tb_vfs_listed *)((const tb_table_entry *)left)->value;
+    const tb_vfs_listed *const second =
+        (const tb_vfs_listed *)((const tb_table_entry *)right)->value;
     const size_t shorter = first->length < second->length ? first->length : second->length;
     const int order = memcmp(first->name, second->name, shorter);
     (void)context;
@@ -340,7 +341,7 @@ static void tb_vfs_deliver(tb_vfs_listing *listing, tb_vfs_list_function *functi
     }
     for (size_t index = 0; index < count; index++)
     {
-        tb_vfs_listed *const listed = entries[index].value;
+        tb_vfs_listed *const listed = (tb_vfs_listed *)entries[index].value;
         if (function != NULL)
         {
             function(context, listed->name, listed->length, &listed->info);
@@ -377,8 +378,8 @@ tb_vfs_result tb_vfs_list(tb_vfs *vfs, const char *directory, size_t length,
         {
             /* The next component of the mount's point is a directory here. */
             const char *const below = mount->point + (length == 0 ? 0u : length + 1);
-            const char *const slash =
-                memchr(below, '/', mount->point_length - (size_t)(below - mount->point));
+            const char *const slash = (const char *)memchr(
+                below, '/', mount->point_length - (size_t)(below - mount->point));
             const size_t child = slash == NULL
                                      ? mount->point_length - (size_t)(below - mount->point)
                                      : (size_t)(slash - below);

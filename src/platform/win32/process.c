@@ -62,7 +62,7 @@ bool tb_win32_arguments_from(const WCHAR *command_line, tb_arguments *arguments)
         goto cleanup;
     }
     /* coverage-on */
-    storage = malloc(table + bytes);
+    storage = (unsigned char *)malloc(table + bytes);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (storage == NULL)
     {
@@ -124,7 +124,7 @@ static WCHAR *tb_win32_output_path(const char *path)
     {
         return NULL;
     }
-    wide = malloc((size_t)needed * sizeof(WCHAR));
+    wide = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     /* coverage-off: allocation fails only when the system is out of memory */
     if (wide == NULL)
     {
@@ -311,7 +311,7 @@ bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length
     HANDLE console = tb_win32_console(which);
     if (console != NULL)
     {
-        return tb_win32_write_console(console, bytes, length);
+        return tb_win32_write_console(console, (const char *)bytes, length);
     }
     HANDLE handle = GetStdHandle(which);
     /* A process started detached has no stream: what it writes goes nowhere. */
@@ -319,7 +319,7 @@ bool tb_process_write(tb_process_stream stream, const void *bytes, size_t length
     {
         return true;
     }
-    return tb_win32_write_file(handle, bytes, length);
+    return tb_win32_write_file(handle, (const char *)bytes, length);
 }
 
 /* A console's line, as UTF-8 with "\n" for its "\r\n"; Ctrl+Z at its start
@@ -368,7 +368,7 @@ bool tb_process_read_input(void *bytes, size_t capacity, size_t *length)
     HANDLE console = tb_win32_console(STD_INPUT_HANDLE);
     if (console != NULL)
     {
-        return tb_win32_read_console(console, bytes, capacity, length);
+        return tb_win32_read_console(console, (char *)bytes, capacity, length);
     }
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     if (input == NULL || input == INVALID_HANDLE_VALUE)

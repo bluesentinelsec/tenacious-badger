@@ -48,9 +48,9 @@ static tb_stream_result tb_deflate_stream_pump(tb_deflate_stream *stream,
 static tb_stream_result tb_deflate_stream_write(void *state, const void *bytes, size_t length,
                                                 size_t *transferred)
 {
-    tb_deflate_stream *const stream = state;
+    tb_deflate_stream *const stream = (tb_deflate_stream *)state;
     const tb_stream_result result =
-        tb_deflate_stream_pump(stream, bytes, length, TB_DEFLATE_NO_FLUSH);
+        tb_deflate_stream_pump(stream, (const unsigned char *)bytes, length, TB_DEFLATE_NO_FLUSH);
     if (result == TB_STREAM_OK)
     {
         *transferred = length;
@@ -60,7 +60,7 @@ static tb_stream_result tb_deflate_stream_write(void *state, const void *bytes, 
 
 static tb_stream_result tb_deflate_stream_flush(void *state)
 {
-    tb_deflate_stream *const stream = state;
+    tb_deflate_stream *const stream = (tb_deflate_stream *)state;
     const tb_stream_result result = tb_deflate_stream_pump(stream, NULL, 0, TB_DEFLATE_SYNC_FLUSH);
     if (result != TB_STREAM_OK)
     {
@@ -71,7 +71,7 @@ static tb_stream_result tb_deflate_stream_flush(void *state)
 
 static tb_stream_result tb_deflate_stream_release(void *state)
 {
-    tb_deflate_stream *const stream = state;
+    tb_deflate_stream *const stream = (tb_deflate_stream *)state;
     const tb_allocator allocator = stream->allocator;
     const tb_stream_result result = tb_deflate_stream_pump(stream, NULL, 0, TB_DEFLATE_FINISH);
     tb_deflater_destroy(stream->deflater);

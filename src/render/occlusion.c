@@ -15,7 +15,7 @@ bool tb_renderer_occludes(const tb_renderer *renderer)
 static void tb_occlusion_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipeline pipeline,
                               bool filter)
 {
-    const tb_occlusion_recording *const recording = pass->context;
+    const tb_occlusion_recording *const recording = (const tb_occlusion_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     tb_screen_constants constants = tb_screen_constants_of(renderer, &recording->projection,
                                                            renderer->quality.occlusion_radius);
@@ -38,25 +38,25 @@ static void tb_occlusion_draw(const tb_render_graph_pass_context *pass, tb_rhi_p
 
 static void tb_occlusion_trace(const tb_render_graph_pass_context *pass)
 {
-    const tb_occlusion_recording *const recording = pass->context;
+    const tb_occlusion_recording *const recording = (const tb_occlusion_recording *)pass->context;
 
     tb_occlusion_draw(pass, recording->renderer->occlusion_pipeline, false);
 }
 
 static void tb_occlusion_filter(const tb_render_graph_pass_context *pass)
 {
-    const tb_occlusion_recording *const recording = pass->context;
+    const tb_occlusion_recording *const recording = (const tb_occlusion_recording *)pass->context;
 
     tb_occlusion_draw(pass, recording->renderer->occlusion_filter_pipeline, true);
 }
 
 static tb_render_graph_texture tb_occlusion_target(tb_renderer *renderer, const char *name)
 {
-    return tb_render_graph_create_texture(renderer->graph,
-                                          &(tb_rhi_texture_desc){.format = TB_OCCLUSION_FORMAT,
-                                                                 .width = renderer->render_width,
-                                                                 .height = renderer->render_height},
-                                          name);
+    return tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_OCCLUSION_FORMAT,
+                     .width = renderer->render_width, .height = renderer->render_height),
+        name);
 }
 
 void tb_renderer_occlusion_record(tb_renderer *renderer, tb_occlusion_recording *recording)
@@ -91,7 +91,7 @@ void tb_renderer_occlusion_record(tb_renderer *renderer, tb_occlusion_recording 
 
 tb_rhi_result tb_renderer_occlusion_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "ambient occlusion", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "ambient occlusion"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

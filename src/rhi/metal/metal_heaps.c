@@ -15,7 +15,7 @@ bool tb_metal_heaps_create(tb_metal_device *d)
         {
             return false;
         }
-        d->entries[i] = tb_metal_get(d, d->heaps[i], "contents");
+        d->entries[i] = (uint64_t *)tb_metal_get(d, d->heaps[i], "contents");
     }
     return true;
 }
@@ -116,12 +116,12 @@ static void remove_entries(tb_metal_device *d, void *object)
 }
 void tb_metal_resource_destroy(void *state, void *object)
 {
-    remove_entries(state, object);
+    remove_entries((tb_metal_device *)state, object);
     tb_metal_release(state, object);
 }
 void tb_metal_sampler_destroy(void *state, void *object)
 {
-    remove_entries(state, object);
+    remove_entries((tb_metal_device *)state, object);
     tb_free(object);
 }
 

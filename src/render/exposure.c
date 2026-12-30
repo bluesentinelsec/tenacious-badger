@@ -72,7 +72,7 @@ float tb_exposure_share(float speed, double seconds)
 static uint32_t tb_exposure_index(const tb_render_graph_pass_context *pass,
                                   tb_render_graph_texture texture)
 {
-    const tb_exposure_recording *const recording = pass->context;
+    const tb_exposure_recording *const recording = (const tb_exposure_recording *)pass->context;
 
     return tb_rhi_texture_index(recording->renderer->device,
                                 tb_render_graph_rhi_texture(pass->graph, texture));
@@ -80,7 +80,7 @@ static uint32_t tb_exposure_index(const tb_render_graph_pass_context *pass,
 
 static void tb_exposure_meter(const tb_render_graph_pass_context *pass)
 {
-    const tb_exposure_recording *const recording = pass->context;
+    const tb_exposure_recording *const recording = (const tb_exposure_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const tb_exposure_constants constants = {
         .input = tb_exposure_index(pass, recording->scene),
@@ -93,7 +93,7 @@ static void tb_exposure_meter(const tb_render_graph_pass_context *pass)
 
 static void tb_exposure_adapt(const tb_render_graph_pass_context *pass)
 {
-    const tb_exposure_recording *const recording = pass->context;
+    const tb_exposure_recording *const recording = (const tb_exposure_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     const tb_exposure_constants constants = {.input = tb_exposure_index(pass, recording->meter),
                                              .last = tb_exposure_index(pass, recording->last),
@@ -165,12 +165,11 @@ void tb_renderer_exposure_record(tb_renderer *renderer, tb_exposure_recording *r
     recording->follows = renderer->exposure_follows;
     recording->to_bright = tb_exposure_share(renderer->exposure.to_bright, seconds);
     recording->to_dark = tb_exposure_share(renderer->exposure.to_dark, seconds);
-    recording->meter =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_EXPOSURE_FORMAT,
-                                                              .width = TB_EXPOSURE_METER_SIDE,
-                                                              .height = TB_EXPOSURE_METER_SIDE},
-                                       "exposure meter");
+    recording->meter = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_EXPOSURE_FORMAT,
+                     .width = TB_EXPOSURE_METER_SIDE, .height = TB_EXPOSURE_METER_SIDE),
+        "exposure meter");
     recording->last = tb_exposure_import(renderer, 1u - written, "last exposure");
     recording->output = tb_exposure_import(renderer, written, "exposure");
 
@@ -215,7 +214,7 @@ void tb_renderer_exposure_forget(tb_renderer *renderer, bool textures_kept)
 
 tb_rhi_result tb_renderer_exposure_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "exposure meter", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "exposure meter"};
     tb_rhi_result result = TB_RHI_OK;
 
     renderer->exposure = (tb_renderer_exposure)TB_RENDERER_EXPOSURE_INIT;

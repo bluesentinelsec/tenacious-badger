@@ -12,6 +12,7 @@
 #ifndef TB_WIN32_DXC_API_H
 #define TB_WIN32_DXC_API_H
 
+#include "com.h"
 #include <windows.h>
 
 /* dxcapi.h's DXC_CP_UTF8: text in UTF-8. */

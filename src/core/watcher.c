@@ -129,7 +129,7 @@ static void tb_watcher_note(tb_watcher *watcher, tb_path_view path, bool is_remo
     {
         return;
     }
-    pending = tb_table_get(watcher->by_path, path.data);
+    pending = (tb_watcher_pending *)tb_table_get(watcher->by_path, path.data);
     if (pending != NULL)
     {
         tb_watcher_unlink(watcher, pending);
@@ -141,7 +141,7 @@ static void tb_watcher_note(tb_watcher *watcher, tb_path_view path, bool is_remo
             tb_watcher_ask_for_rescan(watcher);
             return;
         }
-        pending = tb_calloc(1, sizeof(*pending) + path.length + 1);
+        pending = (tb_watcher_pending *)tb_calloc(1, sizeof(*pending) + path.length + 1);
         pending->path = (char *)(pending + 1);
         memcpy(pending->path, path.data, path.length);
         pending->length = path.length;
@@ -179,7 +179,7 @@ static tb_watch_result tb_watcher_read_ready(tb_watcher *watcher)
 {
     for (;;)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
         const tb_watch_result result = tb_watch_next(watcher->watch, 0, &event);
 
         if (result == TB_WATCH_TIMEOUT)
@@ -204,7 +204,7 @@ static bool tb_watcher_take(tb_watcher *watcher, uint64_t now, tb_watcher_change
         watcher->is_rescan_due = false;
         if (watcher->current_capacity == 0)
         {
-            watcher->current = tb_malloc(1);
+            watcher->current = (char *)tb_malloc(1);
             watcher->current_capacity = 1;
         }
         watcher->current[0] = '\0';
@@ -218,7 +218,7 @@ static bool tb_watcher_take(tb_watcher *watcher, uint64_t now, tb_watcher_change
     }
     if (pending->length + 1 > watcher->current_capacity)
     {
-        watcher->current = tb_realloc(watcher->current, pending->length + 1);
+        watcher->current = (char *)tb_realloc(watcher->current, pending->length + 1);
         watcher->current_capacity = pending->length + 1;
     }
     memcpy(watcher->current, pending->path, pending->length + 1);
@@ -268,7 +268,7 @@ tb_watch_result tb_watcher_open(tb_path_view directory, const tb_watcher_options
     {
         return result;
     }
-    *watcher = tb_calloc(1, sizeof(**watcher));
+    *watcher = (tb_watcher *)tb_calloc(1, sizeof(**watcher));
     (*watcher)->watch = watch;
     (*watcher)->clock = chosen.clock;
     (*watcher)->clock_context = chosen.clock_context;
@@ -322,7 +322,7 @@ tb_watch_result tb_watcher_next(tb_watcher *watcher, uint64_t nanoseconds,
 
     TB_ASSERT(watcher != NULL);
     TB_ASSERT(change != NULL);
-    *change = (tb_watcher_change){0};
+    *change = (tb_watcher_change)TB_ZERO;
     if (watcher->ended != TB_WATCH_OK)
     {
         return watcher->ended;
@@ -333,7 +333,7 @@ tb_watch_result tb_watcher_next(tb_watcher *watcher, uint64_t nanoseconds,
     }
     for (;;)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
         tb_watch_result result = tb_watcher_read_ready(watcher);
         uint64_t now = 0;
 

@@ -413,8 +413,8 @@ bool tb_gui_register_look(tb_gui *gui, const tb_gui_look *look)
     if (gui->look_count == gui->look_capacity)
     {
         gui->look_capacity = gui->look_capacity > 0 ? gui->look_capacity * 2 : 4;
-        gui->looks =
-            tb_blocks_realloc(&gui->blocks, gui->looks, gui->look_capacity * sizeof(*gui->looks));
+        gui->looks = (const tb_gui_look **)tb_blocks_realloc(
+            &gui->blocks, gui->looks, gui->look_capacity * sizeof(*gui->looks));
     }
     gui->looks[gui->look_count] = look;
     gui->look_count++;

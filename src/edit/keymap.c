@@ -217,7 +217,7 @@ bool tb_keystroke_parse(tb_text text, tb_keystroke *keys, size_t capacity, size_
         }
         size_t end = tb_text_find_char(text, offset, TB_TEXT_END, ' ');
         end = end == TB_TEXT_NOT_FOUND ? text.length : end;
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t error = 0;
         if (read == capacity ||
             !tb_keystroke_parse_one(tb_text_sub(text, offset, end), &key, &error))
@@ -438,7 +438,7 @@ static void tb_keymap_fail(tb_keymap_error *error, tb_keymap_result result)
 {
     if (error != NULL)
     {
-        *error = (tb_keymap_error){0};
+        *error = (tb_keymap_error)TB_ZERO;
         error->result = result;
     }
 }
@@ -480,7 +480,7 @@ tb_keymap_result tb_keymap_bind(tb_keymap *keymap, const tb_keystroke *keys, siz
         }
         return TB_KEYMAP_CONFLICT;
     }
-    tb_keymap_bound bound = {0};
+    tb_keymap_bound bound = TB_ZERO;
     for (size_t index = 0; index < count; index++)
     {
         bound.keys[index] = tb_keystroke_normal(&keys[index]);
@@ -495,7 +495,7 @@ tb_keymap_result tb_keymap_bind(tb_keymap *keymap, const tb_keystroke *keys, siz
 tb_keymap_result tb_keymap_bind_text(tb_keymap *keymap, const char *keys, const char *action,
                                      tb_keymap_error *error)
 {
-    tb_keystroke parsed[TB_KEYMAP_SEQUENCE_MAX] = {{0}};
+    tb_keystroke parsed[TB_KEYMAP_SEQUENCE_MAX] = {TB_ZERO};
     size_t count = 0;
     size_t offset = 0;
 
@@ -538,7 +538,7 @@ void tb_keymap_binding_at(const tb_keymap *keymap, size_t index, tb_keymap_bindi
 {
     TB_ASSERT(keymap != NULL && binding != NULL && index < tb_array_length(keymap->bindings));
     const tb_keymap_bound *bound = TB_ARRAY_AT(keymap->bindings, tb_keymap_bound, index);
-    *binding = (tb_keymap_binding){0};
+    *binding = (tb_keymap_binding)TB_ZERO;
     memcpy(binding->keys, bound->keys, bound->count * sizeof(tb_keystroke));
     binding->count = bound->count;
     binding->action = &bound->entry->action;
@@ -565,12 +565,12 @@ tb_keymap_outcome tb_keymap_feed(const tb_keymap *keymap, tb_keymap_state *state
     TB_ASSERT(keymap != NULL && state != NULL && key != NULL && match != NULL);
     TB_ASSERT_MSG(state->count < TB_KEYMAP_SEQUENCE_MAX,
                   "a keymap's state holds a shorter sequence");
-    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = {{0}};
+    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = {TB_ZERO};
     memcpy(keys, state->keys, state->count * sizeof(tb_keystroke));
     keys[state->count] = tb_keystroke_normal(key);
     const size_t count = state->count + 1u;
 
-    *match = (tb_keymap_match){0};
+    *match = (tb_keymap_match)TB_ZERO;
     bool longer = false;
     for (size_t index = 0; index < tb_array_length(keymap->bindings); index++)
     {

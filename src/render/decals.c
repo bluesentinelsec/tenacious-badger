@@ -68,8 +68,8 @@ void tb_decals_destroy(tb_decals *decals)
     }
     const tb_allocator from = decals->allocator;
     tb_allocator_free_array(&from, decals->marks, decals->most, sizeof(tb_decal_mark),
-                            _Alignof(tb_decal_mark));
-    tb_allocator_free(&from, decals, sizeof(*decals), _Alignof(tb_decals));
+                            TB_ALIGN_OF(tb_decal_mark));
+    tb_allocator_free(&from, decals, sizeof(*decals), TB_ALIGN_OF(tb_decals));
 }
 
 static tb_decal_mark *tb_decals_mark(const tb_decals *decals, size_t index)

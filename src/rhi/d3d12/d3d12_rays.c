@@ -25,7 +25,7 @@ typedef struct tb_d3d12_acceleration
 /* Where a buffer is on the GPU; 0 for none, as when a size is asked. */
 static D3D12_GPU_VIRTUAL_ADDRESS tb_d3d12_address_of(const void *object)
 {
-    const tb_d3d12_buffer *const buffer = object;
+    const tb_d3d12_buffer *const buffer = (const tb_d3d12_buffer *)object;
 
     return buffer == NULL ? 0 : ID3D12Resource_GetGPUVirtualAddress(buffer->resource);
 }
@@ -53,7 +53,7 @@ static void tb_d3d12_ray_triangles(const tb_rhi_ray_geometry_ref *ref,
 static D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS tb_d3d12_ray_inputs(
     const tb_rhi_acceleration_ref *ref, D3D12_RAYTRACING_GEOMETRY_DESC *geometries)
 {
-    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs = {0};
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs = TB_ZERO;
 
     inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
     inputs.Flags = (ref->flags & TB_RHI_ACCELERATION_DYNAMIC) != 0
@@ -83,8 +83,8 @@ static D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS tb_d3d12_ray_inputs(
 static void tb_d3d12_acceleration_sizes(void *state, const tb_rhi_acceleration_ref *ref,
                                         tb_rhi_ray_sizes *sizes)
 {
-    const tb_d3d12_device *const device = state;
-    D3D12_RAYTRACING_GEOMETRY_DESC geometries[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
+    const tb_d3d12_device *const device = (const tb_d3d12_device *)state;
+    D3D12_RAYTRACING_GEOMETRY_DESC geometries[TB_RHI_RAY_MAX_GEOMETRIES] = TB_ZERO;
     const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS inputs =
         tb_d3d12_ray_inputs(ref, geometries);
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {0};
@@ -100,9 +100,10 @@ static tb_rhi_result tb_d3d12_acceleration_create(void *state, const tb_rhi_acce
                                                   const char *name, tb_rhi_indices indices,
                                                   void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
-    const D3D12_HEAP_PROPERTIES heap = {D3D12_HEAP_TYPE_DEFAULT, 0, 0, 0, 0};
-    D3D12_RESOURCE_DESC resource = {0};
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    const D3D12_HEAP_PROPERTIES heap = {D3D12_HEAP_TYPE_DEFAULT, (D3D12_CPU_PAGE_PROPERTY)0,
+                                        (D3D12_MEMORY_POOL)0, 0, 0};
+    D3D12_RESOURCE_DESC resource = TB_ZERO;
     tb_d3d12_acceleration *made = NULL;
     HRESULT result = S_OK;
 
@@ -114,11 +115,11 @@ static tb_rhi_result tb_d3d12_acceleration_create(void *state, const tb_rhi_acce
     resource.SampleDesc.Count = 1;
     resource.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     resource.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-    made = tb_calloc(1, sizeof(*made));
-    result =
-        ID3D12Device_CreateCommittedResource(device->device, &heap, D3D12_HEAP_FLAG_NONE, &resource,
-                                             D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
-                                             NULL, &IID_ID3D12Resource, (void **)&made->resource);
+    made = (tb_d3d12_acceleration *)tb_calloc(1, sizeof(*made));
+    result = ID3D12Device_CreateCommittedResource(
+        device->device, &heap, D3D12_HEAP_FLAG_NONE, &resource,
+        D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE, NULL, TB_COM_ID(IID_ID3D12Resource),
+        (void **)&made->resource);
     if (FAILED(result))
     {
         tb_free(made);
@@ -128,7 +129,7 @@ static tb_rhi_result tb_d3d12_acceleration_create(void *state, const tb_rhi_acce
     tb_d3d12_name((ID3D12Object *)made->resource, name);
     if (indices.read != TB_RHI_NO_INDEX)
     {
-        D3D12_SHADER_RESOURCE_VIEW_DESC view = {0};
+        D3D12_SHADER_RESOURCE_VIEW_DESC view = TB_ZERO;
         view.Format = DXGI_FORMAT_UNKNOWN;
         view.ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE;
         view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
@@ -144,7 +145,7 @@ static tb_rhi_result tb_d3d12_acceleration_create(void *state, const tb_rhi_acce
 
 static void tb_d3d12_acceleration_destroy(void *state, void *object)
 {
-    tb_d3d12_acceleration *const acceleration = object;
+    tb_d3d12_acceleration *const acceleration = (tb_d3d12_acceleration *)object;
 
     (void)state;
     (void)ID3D12Resource_Release(acceleration->resource);
@@ -180,9 +181,9 @@ static void tb_d3d12_ray_instance(void *state, const tb_rhi_ray_instance *instan
 static void tb_d3d12_cmd_build(void *list, const tb_rhi_acceleration_ref *ref, void *target,
                                void *scratch, uint64_t scratch_offset, bool update)
 {
-    const tb_d3d12_list *const d3d12_list = list;
-    const tb_d3d12_acceleration *const acceleration = target;
-    D3D12_RAYTRACING_GEOMETRY_DESC geometries[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
+    const tb_d3d12_list *const d3d12_list = (const tb_d3d12_list *)list;
+    const tb_d3d12_acceleration *const acceleration = (const tb_d3d12_acceleration *)target;
+    D3D12_RAYTRACING_GEOMETRY_DESC geometries[TB_RHI_RAY_MAX_GEOMETRIES] = TB_ZERO;
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC build = {0};
 
     build.Inputs = tb_d3d12_ray_inputs(ref, geometries);
@@ -199,8 +200,8 @@ static void tb_d3d12_cmd_build(void *list, const tb_rhi_acceleration_ref *ref, v
 
 static void tb_d3d12_cmd_ray_barrier(void *list)
 {
-    const tb_d3d12_list *const d3d12_list = list;
-    D3D12_RESOURCE_BARRIER barrier = {0};
+    const tb_d3d12_list *const d3d12_list = (const tb_d3d12_list *)list;
+    D3D12_RESOURCE_BARRIER barrier = TB_ZERO;
 
     /* Of no one resource: every write before is over, scratch's too. */
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;

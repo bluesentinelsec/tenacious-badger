@@ -243,7 +243,7 @@ static mrb_value tb_script_m_const_missing(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "n", &name);
     mrb_value text = mrb_sym_str(mrb, name);
     const tb_script_feature_entry *entry =
-        tb_script_feature_naming(mrb->ud, mrb_string_cstr(mrb, text), true);
+        tb_script_feature_naming((const tb_script *)mrb->ud, mrb_string_cstr(mrb, text), true);
     if (entry != NULL)
     {
         tb_script_feature_raise(mrb, mrb_string_cstr(mrb, text), entry);
@@ -262,7 +262,7 @@ static mrb_value tb_script_m_method_missing(mrb_state *mrb, mrb_value self)
     mrb_get_args(mrb, "n*", &name, &arguments, &count);
     mrb_value text = mrb_sym_str(mrb, name);
     const tb_script_feature_entry *entry =
-        tb_script_feature_naming(mrb->ud, mrb_string_cstr(mrb, text), false);
+        tb_script_feature_naming((const tb_script *)mrb->ud, mrb_string_cstr(mrb, text), false);
     if (entry != NULL)
     {
         tb_script_feature_raise(mrb, mrb_string_cstr(mrb, text), entry);
@@ -279,7 +279,7 @@ static mrb_value tb_script_m_feature(mrb_state *mrb, mrb_value self)
 /* Defines Badger::FeatureMissing, the hooks, and each feature granted. */
 static mrb_value tb_script_features_body(mrb_state *mrb, void *userdata)
 {
-    tb_script *script = userdata;
+    tb_script *script = (tb_script *)userdata;
     struct RClass *badger = mrb_module_get(mrb, "Badger");
     struct RClass *error = mrb_class_get_under(mrb, badger, "Error");
     struct RClass *missing = mrb_define_class_under(mrb, badger, "FeatureMissing", error);

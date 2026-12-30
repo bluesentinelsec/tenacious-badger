@@ -16,7 +16,7 @@ static tb_assert_binding tb_assert_installed = {0};
 
 /* The default report: a fatal condition like any other, so that it is written
  * with the call stack and goes to the handler of badger/fatal.h. */
-static _Noreturn void tb_assert_report_as_fatal(const tb_assert_failure *failure)
+static TB_NORETURN void tb_assert_report_as_fatal(const tb_assert_failure *failure)
 {
     if (failure->message != NULL)
     {

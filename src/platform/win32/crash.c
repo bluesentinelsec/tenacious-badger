@@ -44,7 +44,7 @@ static tb_win32_dump tb_win32_crash_dump = {0};
 
 static DWORD WINAPI tb_win32_dump_writer(LPVOID context)
 {
-    tb_win32_dump *const dump = context;
+    tb_win32_dump *const dump = (tb_win32_dump *)context;
     HANDLE file = INVALID_HANDLE_VALUE;
 
     (void)WaitForSingleObject(dump->requested, INFINITE);

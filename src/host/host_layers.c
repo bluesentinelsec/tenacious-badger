@@ -30,7 +30,7 @@ typedef struct tb_host_layer_source
 
 static void tb_host_layers_report(void *context, const tb_settings_problem *problem)
 {
-    const tb_host_layer_source *const source = context;
+    const tb_host_layer_source *const source = (const tb_host_layer_source *)context;
 
     (void)tb_fmt_print_error("%s: %s: %s\n", source->program, source->source, problem->message);
 }
@@ -119,8 +119,8 @@ int tb_host_layers_load(const tb_host_layers *layers, tb_settings *settings,
     tb_host_layer_source defaults = {layers->program, "the defaults"};
     tb_host_layer_source replaced = {layers->program, "the settings in place of the player's"};
 
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = layers->developer},
-                           engine);
+    tb_engine_settings_add(
+        settings, TB_TEMPORARY(tb_engine_settings_options, .developer = layers->developer), engine);
     tb_host_settings_add(settings, host);
     (void)tb_settings_load_text(settings, TB_SETTING_LAYER_DEFAULT_FILE, tb_host_layers_defaults,
                                 sizeof(tb_host_layers_defaults) - 1, tb_host_layers_report,

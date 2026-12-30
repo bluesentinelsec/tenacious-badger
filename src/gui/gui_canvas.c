@@ -23,7 +23,7 @@ static tb_gui_canvas *tb_gui_canvas_of(tb_widget widget);
 
 static tb_vec2 tb_gui_canvas_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_canvas *const canvas = data;
+    const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     (void)widget;
     return (tb_vec2){canvas->width, canvas->height};
@@ -35,7 +35,7 @@ static const tb_widget_style_desc tb_gui_canvas_style = {
 
 static void tb_gui_canvas_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_canvas *const canvas = data;
+    const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     if (canvas->background)
     {
@@ -59,7 +59,7 @@ static bool tb_gui_canvas_set_size(float *slot, const tb_gui_value *value)
 
 static bool tb_gui_canvas_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_canvas *const canvas = data;
+    tb_gui_canvas *const canvas = (tb_gui_canvas *)data;
 
     (void)widget;
     return tb_gui_canvas_set_size(&canvas->width, value);
@@ -67,7 +67,7 @@ static bool tb_gui_canvas_set_width(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_canvas_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_canvas *const canvas = data;
+    const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     (void)widget;
     *value = tb_gui_float(canvas->width);
@@ -76,7 +76,7 @@ static bool tb_gui_canvas_get_width(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_canvas_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_canvas *const canvas = data;
+    tb_gui_canvas *const canvas = (tb_gui_canvas *)data;
 
     (void)widget;
     return tb_gui_canvas_set_size(&canvas->height, value);
@@ -84,7 +84,7 @@ static bool tb_gui_canvas_set_height(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_canvas_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_canvas *const canvas = data;
+    const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     (void)widget;
     *value = tb_gui_float(canvas->height);
@@ -108,7 +108,7 @@ static const tb_gui_property tb_gui_canvas_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_canvas_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_canvas *const canvas = data;
+    const tb_gui_canvas *const canvas = (const tb_gui_canvas *)data;
 
     (void)widget;
     return canvas->draw != NULL ? "a draw callback" : NULL;
@@ -116,12 +116,12 @@ static const char *tb_gui_canvas_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_canvas_kind = {
     .name = "canvas",
-    .role = TB_GUI_ROLE_CANVAS,
     .data_size = sizeof(tb_gui_canvas),
     .properties = tb_gui_canvas_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_canvas_properties),
     .flags = TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_NOT_TYPED,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_CANVAS,
     .measure = tb_gui_canvas_measure,
     .draw = tb_gui_canvas_draw,
     .style = &tb_gui_canvas_style,
@@ -129,7 +129,9 @@ static const tb_widget_class tb_gui_canvas_kind = {
 
 static tb_gui_canvas *tb_gui_canvas_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_canvas_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_canvas *)(tb_widget_class_of(widget) == &tb_gui_canvas_kind
+                                 ? tb_widget_data(widget)
+                                 : NULL);
 }
 
 const tb_widget_class *tb_canvas_widget_class(void)

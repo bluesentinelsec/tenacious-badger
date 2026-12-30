@@ -729,7 +729,7 @@ static size_t tb_fmt_format(tb_fmt_sink *sink, void *context, const char *format
 
 size_t tb_fmt_vwrite(tb_fmt_sink *sink, void *context, const char *format, va_list arguments)
 {
-    va_list remaining = {0};
+    va_list remaining = TB_ZERO;
     size_t length = {0};
 
     TB_ASSERT(sink != NULL);
@@ -744,7 +744,7 @@ size_t tb_fmt_vwrite(tb_fmt_sink *sink, void *context, const char *format, va_li
 
 size_t tb_fmt_write(tb_fmt_sink *sink, void *context, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
 
     va_start(arguments, format);
@@ -767,7 +767,7 @@ typedef struct tb_fmt_buffer_target
 /* Copies what still fits and drops the rest. */
 static void tb_fmt_buffer_sink(void *context, const char *bytes, size_t length)
 {
-    tb_fmt_buffer_target *const target = context;
+    tb_fmt_buffer_target *const target = (tb_fmt_buffer_target *)context;
     const size_t room = target->capacity - target->length;
 
     if (length > room)
@@ -781,7 +781,7 @@ static void tb_fmt_buffer_sink(void *context, const char *bytes, size_t length)
 /* Number of bytes a format produces, without writing them anywhere. */
 static size_t tb_fmt_measure(const char *format, va_list arguments)
 {
-    va_list remaining = {0};
+    va_list remaining = TB_ZERO;
     size_t length = {0};
 
     va_copy(remaining, arguments);
@@ -808,7 +808,7 @@ size_t tb_fmt_vbuffer(char *buffer, size_t size, const char *format, va_list arg
 
 size_t tb_fmt_buffer(char *buffer, size_t size, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
 
     va_start(arguments, format);
@@ -835,7 +835,7 @@ char *tb_fmt_vstring(const tb_allocator *allocator, const char *format, va_list 
     {
         tb_memory_fail(1, length, 1);
     }
-    string = tb_allocator_alloc(allocator, size, 1);
+    string = (char *)tb_allocator_alloc(allocator, size, 1);
     if (length < sizeof(local))
     {
         /* All of it fitted, terminator included: it only has to be copied. */
@@ -850,7 +850,7 @@ char *tb_fmt_vstring(const tb_allocator *allocator, const char *format, va_list 
 
 char *tb_fmt_string(const tb_allocator *allocator, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     char *string = NULL;
 
     va_start(arguments, format);
@@ -867,7 +867,7 @@ static void tb_fmt_stream_sink(void *context, const char *bytes, size_t length)
 {
     /* A stream that cannot be written to is the caller's to discover with
      * the stream functions; formatting has no failure to report. */
-    (void)fwrite(bytes, 1, length, context);
+    (void)fwrite(bytes, 1, length, (FILE *)context);
 }
 
 size_t tb_fmt_vprint(const char *format, va_list arguments)
@@ -877,7 +877,7 @@ size_t tb_fmt_vprint(const char *format, va_list arguments)
 
 size_t tb_fmt_print(const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
 
     va_start(arguments, format);
@@ -893,7 +893,7 @@ size_t tb_fmt_vprint_error(const char *format, va_list arguments)
 
 size_t tb_fmt_print_error(const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
 
     va_start(arguments, format);

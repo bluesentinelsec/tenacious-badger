@@ -157,28 +157,30 @@ void tb_line_editor_create(const tb_line_editor_options *options, tb_line_editor
                   "a count of styles comes with its table");
     tb_line_editor *made = TB_ALLOCATOR_NEW(&allocator, tb_line_editor);
     made->allocator = allocator;
-    tb_edit_buffer_create(&(tb_edit_buffer_options){.allocator = &made->allocator}, &made->buffer);
+    tb_edit_buffer_create(TB_TEMPORARY(tb_edit_buffer_options, .allocator = &made->allocator),
+                          &made->buffer);
     made->history = chosen->history;
     if (made->history == NULL)
     {
         const size_t capacity =
             chosen->history_capacity > 0 ? chosen->history_capacity : TB_LINE_DEFAULT_HISTORY;
-        tb_line_history_create(
-            &(tb_line_history_options){.allocator = &made->allocator, .capacity = capacity},
-            &made->own_history);
+        tb_line_history_create(TB_TEMPORARY(tb_line_history_options, .allocator = &made->allocator,
+                                            .capacity = capacity),
+                               &made->own_history);
         made->history = made->own_history;
     }
     made->completion = chosen->completion;
     if (made->completion == NULL)
     {
-        tb_completion_create(&(tb_completion_options){.allocator = &made->allocator},
+        tb_completion_create(TB_TEMPORARY(tb_completion_options, .allocator = &made->allocator),
                              &made->own_completion);
         made->completion = made->own_completion;
     }
     made->keymap = chosen->keymap;
     if (made->keymap == NULL)
     {
-        tb_keymap_create(&(tb_keymap_options){.allocator = &made->allocator}, &made->own_keymap);
+        tb_keymap_create(TB_TEMPORARY(tb_keymap_options, .allocator = &made->allocator),
+                         &made->own_keymap);
         tb_edit_actions_bind_emacs(made->own_keymap);
         made->keymap = made->own_keymap;
     }
@@ -280,7 +282,7 @@ static const tb_keystroke_key tb_line_keys[] = {
 bool tb_keystroke_from_terminal(const tb_terminal_event *event, tb_keystroke *key)
 {
     TB_ASSERT(event != NULL && key != NULL);
-    *key = (tb_keystroke){0};
+    *key = (tb_keystroke)TB_ZERO;
     if (event->type != TB_TERMINAL_EVENT_KEY)
     {
         return false;
@@ -648,7 +650,7 @@ static bool tb_line_event(tb_line_session *session, const tb_terminal_event *eve
 {
     tb_line_editor *editor = session->editor;
     const bool was_searching = tb_edit_context_search(editor->context) != NULL;
-    tb_keystroke key = {0};
+    tb_keystroke key = TB_ZERO;
     switch (event->type)
     {
     case TB_TERMINAL_EVENT_KEY:
@@ -691,7 +693,7 @@ static tb_line_result tb_line_run(tb_line_session *session, tb_terminal_error *f
     }
     for (;;)
     {
-        tb_terminal_event event = {0};
+        tb_terminal_event event = TB_ZERO;
         const tb_terminal_result read =
             tb_terminal_read(session->terminal, TB_TERMINAL_WAIT_FOREVER, &event, failure);
         if (read == TB_TERMINAL_CLOSED || read == TB_TERMINAL_TIMEOUT)

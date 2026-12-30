@@ -36,28 +36,19 @@ const char *tb_rhi_result_name(tb_rhi_result result)
 
 uint32_t tb_rhi_format_size(tb_rhi_format format)
 {
-    static const uint8_t sizes[TB_RHI_FORMAT_COUNT] = {[TB_RHI_FORMAT_R8_UNORM] = 1,
-                                                       [TB_RHI_FORMAT_R8G8_UNORM] = 2,
-                                                       [TB_RHI_FORMAT_R8G8B8A8_UNORM] = 4,
-                                                       [TB_RHI_FORMAT_R8G8B8A8_SRGB] = 4,
-                                                       [TB_RHI_FORMAT_B8G8R8A8_UNORM] = 4,
-                                                       [TB_RHI_FORMAT_B8G8R8A8_SRGB] = 4,
-                                                       [TB_RHI_FORMAT_R10G10B10A2_UNORM] = 4,
-                                                       [TB_RHI_FORMAT_R11G11B10_FLOAT] = 4,
-                                                       [TB_RHI_FORMAT_R16_FLOAT] = 2,
-                                                       [TB_RHI_FORMAT_R16G16_FLOAT] = 4,
-                                                       [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = 8,
-                                                       [TB_RHI_FORMAT_R16_UINT] = 2,
-                                                       [TB_RHI_FORMAT_R32_UINT] = 4,
-                                                       [TB_RHI_FORMAT_R32_FLOAT] = 4,
-                                                       [TB_RHI_FORMAT_R32G32_FLOAT] = 8,
-                                                       [TB_RHI_FORMAT_R32G32B32_FLOAT] = 12,
-                                                       [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 16,
-                                                       [TB_RHI_FORMAT_D32_FLOAT] = 4,
-                                                       [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = 4,
-                                                       [TB_RHI_FORMAT_BC5_UNORM] = 16,
-                                                       [TB_RHI_FORMAT_BC7_UNORM] = 16,
-                                                       [TB_RHI_FORMAT_BC7_SRGB] = 16};
+    static const uint8_t sizes[TB_RHI_FORMAT_COUNT] = {
+        [TB_RHI_FORMAT_UNKNOWN] = 0,          [TB_RHI_FORMAT_R8_UNORM] = 1,
+        [TB_RHI_FORMAT_R8G8_UNORM] = 2,       [TB_RHI_FORMAT_R8G8B8A8_UNORM] = 4,
+        [TB_RHI_FORMAT_R8G8B8A8_SRGB] = 4,    [TB_RHI_FORMAT_B8G8R8A8_UNORM] = 4,
+        [TB_RHI_FORMAT_B8G8R8A8_SRGB] = 4,    [TB_RHI_FORMAT_R10G10B10A2_UNORM] = 4,
+        [TB_RHI_FORMAT_R11G11B10_FLOAT] = 4,  [TB_RHI_FORMAT_R16_FLOAT] = 2,
+        [TB_RHI_FORMAT_R16G16_FLOAT] = 4,     [TB_RHI_FORMAT_R16G16B16A16_FLOAT] = 8,
+        [TB_RHI_FORMAT_R16_UINT] = 2,         [TB_RHI_FORMAT_R32_UINT] = 4,
+        [TB_RHI_FORMAT_R32_FLOAT] = 4,        [TB_RHI_FORMAT_R32G32_FLOAT] = 8,
+        [TB_RHI_FORMAT_R32G32B32_FLOAT] = 12, [TB_RHI_FORMAT_R32G32B32A32_FLOAT] = 16,
+        [TB_RHI_FORMAT_D32_FLOAT] = 4,        [TB_RHI_FORMAT_D24_UNORM_S8_UINT] = 4,
+        [TB_RHI_FORMAT_BC5_UNORM] = 16,       [TB_RHI_FORMAT_BC7_UNORM] = 16,
+        [TB_RHI_FORMAT_BC7_SRGB] = 16};
 
     if ((unsigned)format >= TB_RHI_FORMAT_COUNT)
     {

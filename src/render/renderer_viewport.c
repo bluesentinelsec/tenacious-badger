@@ -8,15 +8,14 @@
 
 void tb_renderer_update_viewport(tb_renderer *renderer)
 {
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     tb_window_state_of(renderer->window, &state);
-    renderer->viewport =
-        tb_viewport_compute(&renderer->viewport_policy,
-                            &(tb_viewport_frame){.width = renderer->width,
-                                                 .height = renderer->height,
-                                                 .display_scale = (float)state.content_scale,
-                                                 .aspect_ratio = renderer->aspect_ratio});
+    renderer->viewport = tb_viewport_compute(
+        &renderer->viewport_policy,
+        TB_TEMPORARY(tb_viewport_frame, .width = renderer->width, .height = renderer->height,
+                     .display_scale = (float)state.content_scale,
+                     .aspect_ratio = renderer->aspect_ratio));
     renderer->viewport.target_width =
         renderer->viewport.target_width < renderer->info.max_texture_size
             ? renderer->viewport.target_width

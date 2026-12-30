@@ -135,7 +135,7 @@ static void tb_game_loop_refresh(void *context);
 static tb_input *tb_game_loop_make_input(const tb_engine_settings *settings)
 {
     tb_input *const input = tb_input_create(NULL);
-    tb_input_file_error error = {0};
+    tb_input_file_error error = TB_ZERO;
 
     const tb_input_file_result loaded = tb_input_load_ui(input, &error);
     TB_ASSERT_MSG(loaded == TB_INPUT_FILE_OK, "the engine's ui definitions load");
@@ -195,7 +195,7 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
     TB_ASSERT_MSG(options->settings != NULL, "a game loop has the engine's settings");
     TB_ASSERT_MSG((options->system == NULL) == (options->window == NULL),
                   "a game loop has both a window system and a window, or neither");
-    loop = tb_calloc(1, sizeof(tb_game_loop));
+    loop = (tb_game_loop *)tb_calloc(1, sizeof(tb_game_loop));
     loop->system = options->system;
     loop->window = options->window;
     loop->settings = options->settings;
@@ -225,7 +225,7 @@ tb_game_loop *tb_game_loop_create(const tb_game_loop_options *options)
     loop->time.visible = true;
     if (loop->window != NULL)
     {
-        tb_window_state state = {0};
+        tb_window_state state = TB_ZERO;
         tb_window_state_of(loop->window, &state);
         loop->time.focused = state.focused;
         loop->time.visible = !state.minimized;
@@ -579,7 +579,7 @@ void tb_game_loop_gamepad_info(const tb_game_loop *loop, size_t slot, tb_gamepad
  * state, to the input. */
 static void tb_game_loop_read_gamepads(tb_game_loop *loop)
 {
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     if (loop->gamepads == NULL)
     {
@@ -928,7 +928,7 @@ void tb_game_loop_inject(tb_game_loop *loop, const tb_window_event *event)
 
 static void tb_game_loop_read_events(tb_game_loop *loop)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     if (loop->system == NULL)
     {
@@ -1199,7 +1199,7 @@ bool tb_game_loop_step(tb_game_loop *loop)
  * settings may send, runs none. */
 static void tb_game_loop_refresh(void *context)
 {
-    tb_game_loop *const loop = context;
+    tb_game_loop *const loop = (tb_game_loop *)context;
 
     if (loop->busy || loop->quitting)
     {

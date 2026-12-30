@@ -249,8 +249,8 @@ static tb_theme_class *tb_theme_class_for(tb_theme *theme, const char *name)
     if (theme->class_count == theme->class_capacity)
     {
         theme->class_capacity = tb_style_grown(theme->class_capacity);
-        theme->classes = tb_blocks_realloc_array(&theme->blocks, theme->classes,
-                                                 theme->class_capacity, sizeof(*theme->classes));
+        theme->classes = (tb_theme_class *)tb_blocks_realloc_array(
+            &theme->blocks, theme->classes, theme->class_capacity, sizeof(*theme->classes));
     }
     tb_theme_class *const made = &theme->classes[theme->class_count];
     *made = (tb_theme_class){.name = tb_blocks_copy_string(&theme->blocks, name)};
@@ -275,7 +275,8 @@ static void tb_style_entries_set(const tb_blocks *blocks, tb_gui_style_entry **e
     if (*count == *capacity)
     {
         *capacity = tb_style_grown(*capacity);
-        *entries = tb_blocks_realloc_array(blocks, *entries, *capacity, sizeof(**entries));
+        *entries = (tb_gui_style_entry *)tb_blocks_realloc_array(blocks, *entries, *capacity,
+                                                                 sizeof(**entries));
     }
     (*entries)[*count] = (tb_gui_style_entry){
         .name = tb_blocks_copy_string(blocks, name), .states = states, .value = *value};
@@ -290,7 +291,7 @@ static bool tb_style_states_valid(uint32_t states)
 bool tb_theme_set(tb_theme *theme, const char *style_class, const char *name, uint32_t states,
                   const tb_style_value *value)
 {
-    tb_style_value checked = {0};
+    tb_style_value checked = TB_ZERO;
 
     TB_ASSERT(theme != NULL);
     TB_ASSERT(style_class != NULL);
@@ -350,7 +351,7 @@ bool tb_theme_get(const tb_theme *theme, const char *style_class, const char *na
     TB_ASSERT(style_class != NULL);
     TB_ASSERT(name != NULL);
     TB_ASSERT(value != NULL);
-    *value = (tb_style_value){0};
+    *value = (tb_style_value)TB_ZERO;
     const tb_theme_class *const found = tb_theme_find_class(theme, style_class);
     if (found == NULL)
     {
@@ -385,8 +386,8 @@ void tb_theme_add_image(tb_theme *theme, const char *path, const tb_image *image
     if (theme->image_count == theme->image_capacity)
     {
         theme->image_capacity = tb_style_grown(theme->image_capacity);
-        theme->images = tb_blocks_realloc_array(&theme->blocks, theme->images,
-                                                theme->image_capacity, sizeof(*theme->images));
+        theme->images = (tb_theme_image_name *)tb_blocks_realloc_array(
+            &theme->blocks, theme->images, theme->image_capacity, sizeof(*theme->images));
     }
     theme->images[theme->image_count] =
         (tb_theme_image_name){.path = tb_blocks_copy_string(&theme->blocks, path), .image = image};
@@ -418,8 +419,8 @@ const tb_image *tb_theme_make_image(tb_theme *theme, tb_renderer *renderer,
     if (theme->owned_count == theme->owned_capacity)
     {
         theme->owned_capacity = tb_style_grown(theme->owned_capacity);
-        theme->owned = tb_blocks_realloc_array(&theme->blocks, theme->owned, theme->owned_capacity,
-                                               sizeof(*theme->owned));
+        theme->owned = (tb_image **)tb_blocks_realloc_array(
+            &theme->blocks, theme->owned, theme->owned_capacity, sizeof(*theme->owned));
     }
     theme->owned[theme->owned_count] = image;
     theme->owned_count++;
@@ -455,7 +456,7 @@ static void tb_gui_theme_acquire(tb_gui *gui, const tb_theme *theme)
     if (gui->theme_use_count == gui->theme_use_capacity)
     {
         gui->theme_use_capacity = tb_style_grown(gui->theme_use_capacity);
-        gui->theme_uses = tb_blocks_realloc_array(
+        gui->theme_uses = (tb_gui_theme_use *)tb_blocks_realloc_array(
             &gui->blocks, gui->theme_uses, gui->theme_use_capacity, sizeof(*gui->theme_uses));
     }
     gui->theme_uses[gui->theme_use_count] =
@@ -610,7 +611,7 @@ struct tb_gui_style_cache
  * style, at their alignment. */
 static size_t tb_style_elements_offset(void)
 {
-    const size_t align = _Alignof(tb_style_value);
+    const size_t align = TB_ALIGN_OF(tb_style_value);
     return (sizeof(tb_style) + align - 1u) / align * align;
 }
 
@@ -664,7 +665,7 @@ bool tb_widget_override_style(tb_widget widget, const char *name, uint32_t state
                               const tb_style_value *value)
 {
     tb_gui_node *const node = tb_gui_node_of(widget);
-    tb_style_value checked = {0};
+    tb_style_value checked = TB_ZERO;
 
     TB_ASSERT(name != NULL);
     if (node == NULL || !tb_style_states_valid(states))
@@ -781,9 +782,9 @@ static size_t tb_style_themes_of(tb_gui *gui, uint32_t index)
         if (count == gui->theme_chain_capacity)
         {
             gui->theme_chain_capacity = tb_style_grown(gui->theme_chain_capacity);
-            gui->theme_chain =
-                tb_blocks_realloc_array(&gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
-                                        sizeof(*gui->theme_chain));
+            gui->theme_chain = (const tb_theme **)tb_blocks_realloc_array(
+                &gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
+                sizeof(*gui->theme_chain));
         }
         gui->theme_chain[count] = theme;
         count++;
@@ -798,9 +799,9 @@ static size_t tb_style_themes_of(tb_gui *gui, uint32_t index)
         if (count == gui->theme_chain_capacity)
         {
             gui->theme_chain_capacity = tb_style_grown(gui->theme_chain_capacity);
-            gui->theme_chain =
-                tb_blocks_realloc_array(&gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
-                                        sizeof(*gui->theme_chain));
+            gui->theme_chain = (const tb_theme **)tb_blocks_realloc_array(
+                &gui->blocks, gui->theme_chain, gui->theme_chain_capacity,
+                sizeof(*gui->theme_chain));
         }
         gui->theme_chain[count] = last[at];
         count++;
@@ -925,15 +926,15 @@ static tb_style *tb_style_resolve(tb_gui *gui, uint32_t index, uint32_t states)
     const size_t element_count = desc != NULL ? desc->element_count : 0;
     const tb_style_chain chain = tb_style_chain_of(node);
     const size_t theme_count = tb_style_themes_of(gui, index);
-    const tb_theme_class **const classes =
-        tb_blocks_calloc(&gui->blocks, theme_count, chain.count * sizeof(*classes));
+    const tb_theme_class **const classes = (const tb_theme_class **)tb_blocks_calloc(
+        &gui->blocks, theme_count, chain.count * sizeof(*classes));
     tb_style_sources sources = {.node = node, .classes = classes};
     char *block = NULL;
 
     /* A kind declares its elements in a table of its own: a few. */
     TB_ASSERT(element_count < SIZE_MAX / sizeof(tb_style_value) - tb_style_elements_offset());
-    block = tb_blocks_calloc(&gui->blocks, 1,
-                             tb_style_elements_offset() + element_count * sizeof(tb_style_value));
+    block = (char *)tb_blocks_calloc(
+        &gui->blocks, 1, tb_style_elements_offset() + element_count * sizeof(tb_style_value));
     tb_style *const style = (tb_style *)(void *)block;
     tb_style_value *const elements = (tb_style_value *)(void *)(block + tb_style_elements_offset());
 
@@ -1017,8 +1018,9 @@ static const tb_style *tb_style_between(tb_gui *gui, const tb_style *from, const
                                         float t)
 {
     const size_t offset = tb_style_elements_offset();
-    char *const block = tb_arena_alloc(
-        gui->arena, offset + to->element_count * sizeof(tb_style_value), _Alignof(tb_style_value));
+    char *const block =
+        (char *)tb_arena_alloc(gui->arena, offset + to->element_count * sizeof(tb_style_value),
+                               TB_ALIGN_OF(tb_style_value));
     tb_style *const style = (tb_style *)(void *)block;
     tb_style_value *const elements = (tb_style_value *)(void *)(block + offset);
 
@@ -1167,7 +1169,7 @@ tb_gui_edges tb_style_edges(const tb_style *style, size_t element)
 tb_font_spec tb_style_font(const tb_style *style, size_t element)
 {
     const tb_style_value *const value = tb_style_element_typed(style, element, TB_STYLE_FONT);
-    return value != NULL ? value->font : (tb_font_spec){0};
+    return value != NULL ? value->font : (tb_font_spec)TB_ZERO;
 }
 
 const tb_style_image *tb_style_image_of(const tb_style *style, size_t element)
@@ -1232,5 +1234,6 @@ tb_gui_resolved_font tb_gui_widget_font(tb_widget widget, tb_font_spec spec)
 {
     const tb_style *const style = tb_style_in(widget, 0);
 
-    return tb_gui_resolve_font(widget.gui, style != NULL ? style->font : (tb_font_spec){0}, spec);
+    return tb_gui_resolve_font(widget.gui, style != NULL ? style->font : (tb_font_spec)TB_ZERO,
+                               spec);
 }

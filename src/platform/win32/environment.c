@@ -24,7 +24,7 @@ static tb_environment_result tb_win32_environment_widen(const char *text, WCHAR 
     {
         return TB_ENVIRONMENT_INVALID;
     }
-    WCHAR *const made = malloc((size_t)needed * sizeof(WCHAR));
+    WCHAR *const made = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     if (made == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */
@@ -84,7 +84,7 @@ static tb_environment_result tb_win32_environment_read(const WCHAR *name, WCHAR 
          * zero. Another thread may have set a longer value since. */
         capacity = needed > capacity ? needed : capacity + 1;
         free(made);
-        made = malloc((size_t)capacity * sizeof(WCHAR));
+        made = (WCHAR *)malloc((size_t)capacity * sizeof(WCHAR));
         if (made == NULL)
         {
             /* coverage-off: allocation fails only when the system is out of memory */
@@ -247,7 +247,7 @@ static bool tb_win32_environment_reserve(char **buffer, size_t *capacity, size_t
         return true;
     }
     free(*buffer);
-    *buffer = malloc(needed);
+    *buffer = (char *)malloc(needed);
     *capacity = *buffer != NULL ? needed : 0;
     return *buffer != NULL;
 }

@@ -39,7 +39,7 @@ tb_rhi_result tb_rhi_shader_create_compiled(tb_rhi_device *device,
     TB_ASSERT(device != NULL && request != NULL && shader != NULL);
     *shader = (tb_rhi_shader){0};
     tb_rhi_shader_desc desc = {
-        .name = request->source.path, .entry = request->entry_point, .code = code, .size = size};
+        .code = code, .size = size, .entry = request->entry_point, .name = request->source.path};
     if (request->stage == TB_SHADER_STAGE_VERTEX)
     {
         desc.stage = TB_RHI_STAGE_VERTEX;
@@ -120,7 +120,7 @@ tb_rhi_result tb_rhi_pipeline_create_from_library(tb_rhi_device *source, tb_rhi_
     const tb_rhi_pipeline_data *const data = slot->desc.pipeline;
     const tb_rhi_shader_data *const stages[] = {data->first, data->pixel};
     const size_t count = data->pixel == NULL ? 1u : 2u;
-    tb_rhi_shader_desc desc[2] = {0};
+    tb_rhi_shader_desc desc[2] = TB_ZERO;
     tb_rhi_shader shaders[2] = {0};
     tb_rhi_result result = TB_RHI_OK;
     for (size_t i = 0; i < count; i++)

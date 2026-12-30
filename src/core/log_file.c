@@ -107,8 +107,8 @@ static bool tb_log_file_shift(const tb_log_file *state)
     {
         return false;
     }
-    source = tb_malloc(capacity);
-    destination = tb_malloc(capacity);
+    source = (char *)tb_malloc(capacity);
+    destination = (char *)tb_malloc(capacity);
     for (size_t number = state->kept_files; number >= 1; number--)
     {
         tb_fs_result result = TB_FS_OK;

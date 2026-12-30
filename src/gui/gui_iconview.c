@@ -75,7 +75,7 @@ static const tb_style_element tb_gui_iconview_elements[TB_GUI_ICON_ELEMENTS] = {
     [TB_GUI_ICON_SELECTION] = {"selection", TB_STYLE_COLOR},
     [TB_GUI_ICON_HOT] = {"hot_color", TB_STYLE_COLOR},
     [TB_GUI_ICON_ACTIVE] = {"active_color", TB_STYLE_COLOR},
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_ICON_ACTIVE + 1)};
 
 static const tb_widget_style_desc tb_gui_iconview_style = {.name = "Iconview",
                                                            .states = TB_WIDGET_FOCUSED |
@@ -318,7 +318,7 @@ tb_canvas_rect tb_iconview_item_rect(tb_widget iconview, size_t index)
 
 static void tb_gui_iconview_init(tb_widget widget, void *data)
 {
-    tb_gui_iconview *const grid = data;
+    tb_gui_iconview *const grid = (tb_gui_iconview *)data;
 
     tb_gui_selection_init(&grid->selection, &widget.gui->blocks);
     grid->hot = SIZE_MAX;
@@ -328,7 +328,7 @@ static void tb_gui_iconview_init(tb_widget widget, void *data)
 
 static void tb_gui_iconview_destroy(tb_widget widget, void *data)
 {
-    tb_gui_iconview *const grid = data;
+    tb_gui_iconview *const grid = (tb_gui_iconview *)data;
 
     (void)widget;
     tb_gui_selection_free(&grid->selection);
@@ -336,7 +336,7 @@ static void tb_gui_iconview_destroy(tb_widget widget, void *data)
 
 static tb_vec2 tb_gui_iconview_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_iconview *const grid = data;
+    const tb_gui_iconview *const grid = (const tb_gui_iconview *)data;
     const float border = tb_style_in(widget, 0)->border_width;
     const tb_vec2 cell = tb_gui_iconview_cell(grid);
     const float width = grid->width > 0.0f ? grid->width : cell.x * TB_GUI_ICON_ACROSS;
@@ -347,7 +347,7 @@ static tb_vec2 tb_gui_iconview_measure(tb_widget widget, const void *data)
 
 static void tb_gui_iconview_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_iconview *const grid = data;
+    tb_gui_iconview *const grid = (tb_gui_iconview *)data;
     const float border = tb_style_in(widget, 0)->border_width;
     const float bar_width = tb_gui_bar_width(widget);
     const tb_canvas_rect inner = tb_ui_rect_inset(rect, border, border);
@@ -428,7 +428,7 @@ static void tb_gui_iconview_draw_cell(tb_widget widget, const tb_gui_iconview *g
 
 static void tb_gui_iconview_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_iconview *const grid = data;
+    const tb_gui_iconview *const grid = (const tb_gui_iconview *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_vec2 cell = tb_gui_iconview_cell(grid);
     tb_gui_paint cells = *paint;
@@ -624,7 +624,7 @@ static bool tb_gui_iconview_key(tb_widget widget, tb_gui_iconview *grid, const t
 
 static bool tb_gui_iconview_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_iconview *const grid = data;
+    tb_gui_iconview *const grid = (tb_gui_iconview *)data;
 
     switch (event->kind)
     {
@@ -763,7 +763,7 @@ static bool tb_gui_iconview_get_height(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_iconview_set_offset(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_iconview *const grid = data;
+    tb_gui_iconview *const grid = (tb_gui_iconview *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -820,7 +820,7 @@ static const tb_gui_property tb_gui_iconview_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_iconview_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_iconview *const grid = data;
+    const tb_gui_iconview *const grid = (const tb_gui_iconview *)data;
 
     (void)widget;
     return grid->source.count != NULL ? "icon grid source" : NULL;
@@ -828,13 +828,13 @@ static const char *tb_gui_iconview_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_iconview_kind = {
     .name = "iconview",
-    .role = TB_GUI_ROLE_GRID,
     .data_size = sizeof(tb_gui_iconview),
     .properties = tb_gui_iconview_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_iconview_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK |
              TB_WIDGET_CLASS_NOT_TYPED | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_GRID,
     .init = tb_gui_iconview_init,
     .destroy = tb_gui_iconview_destroy,
     .measure = tb_gui_iconview_measure,
@@ -846,7 +846,9 @@ static const tb_widget_class tb_gui_iconview_kind = {
 
 static tb_gui_iconview *tb_gui_iconview_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_iconview_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_iconview *)(tb_widget_class_of(widget) == &tb_gui_iconview_kind
+                                   ? tb_widget_data(widget)
+                                   : NULL);
 }
 
 const tb_widget_class *tb_iconview_class(void)

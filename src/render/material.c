@@ -145,9 +145,9 @@ static void tb_texture_record_mips(tb_renderer_upload_target target, tb_rhi_comm
         tb_rhi_cmd_dispatch(list, (constants.width + TB_MIP_GROUP - 1u) / TB_MIP_GROUP,
                             (constants.height + TB_MIP_GROUP - 1u) / TB_MIP_GROUP, layers);
         /* The next level reads what this one wrote. */
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture->source.texture,
-                                                   .before = TB_RHI_STATE_STORAGE,
-                                                   .after = TB_RHI_STATE_STORAGE});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture->source.texture,
+                                              .before = TB_RHI_STATE_STORAGE,
+                                              .after = TB_RHI_STATE_STORAGE));
     }
 }
 
@@ -255,8 +255,8 @@ static void downsample(const uint8_t *previous, size_t pitch, uint32_t width, ui
         downsample_light(previous, pitch, width, height, next, next_pitch);
         return;
     }
-    tb_texture_shrink_rows(&(tb_texture_level){previous, pitch, width, height}, content, next,
-                           next_pitch, 0, tb_rhi_mip_size(height, 1));
+    tb_texture_shrink_rows(TB_TEMPORARY(tb_texture_level, previous, pitch, width, height), content,
+                           next, next_pitch, 0, tb_rhi_mip_size(height, 1));
 }
 
 /* Bytes of a texel: four halves of light, or four bytes. */
@@ -288,7 +288,7 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                         TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u) &
                        ~(size_t)(TB_RHI_TEXTURE_COPY_OFFSET_ALIGNMENT - 1u);
     }
-    uint8_t *staged = tb_calloc(layers, layer_bytes);
+    uint8_t *staged = (uint8_t *)tb_calloc(layers, layer_bytes);
     tb_rhi_buffer staging = {0};
     tb_rhi_command_list *list = NULL;
     for (uint32_t layer = 0; layer < layers; layer++)
@@ -307,12 +307,11 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
                        pitches[mip]);
         }
     }
-    const tb_rhi_result result =
-        tb_rhi_buffer_create(target.device,
-                             &(tb_rhi_buffer_desc){.size = (uint64_t)layer_bytes * layers,
-                                                   .memory = TB_RHI_MEMORY_UPLOAD,
-                                                   .name = "texture pixels"},
-                             &staging, error);
+    const tb_rhi_result result = tb_rhi_buffer_create(
+        target.device,
+        TB_TEMPORARY(tb_rhi_buffer_desc, .size = (uint64_t)layer_bytes * layers,
+                     .memory = TB_RHI_MEMORY_UPLOAD, .name = "texture pixels"),
+        &staging, error);
     if (result != TB_RHI_OK)
     {
         tb_free(staged);
@@ -321,32 +320,30 @@ static tb_rhi_result tb_texture_upload(tb_renderer_upload_target target, const t
     tb_rhi_buffer_write(target.device, staging, 0, staged, layer_bytes * layers);
     tb_free(staged);
     list = tb_rhi_command_list_begin(target.device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture->source.texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture->source.texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
     for (uint32_t layer = 0; layer < layers; layer++)
     {
         for (uint32_t mip = 0; mip < copied; mip++)
         {
             tb_rhi_cmd_copy_buffer_to_texture(
-                list, &(tb_rhi_texture_copy){.buffer = staging,
-                                             .offset = layer_bytes * layer + offsets[mip],
-                                             .row_pitch = (uint32_t)pitches[mip],
-                                             .texture = texture->source.texture,
-                                             .layer = layer,
-                                             .mip = mip});
+                list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                   .offset = layer_bytes * layer + offsets[mip],
+                                   .row_pitch = (uint32_t)pitches[mip],
+                                   .texture = texture->source.texture, .mip = mip, .layer = layer));
         }
     }
     tb_rhi_cmd_barrier(
-        list, &(tb_rhi_barrier){.texture = texture->source.texture,
-                                .before = TB_RHI_STATE_COPY_DEST,
-                                .after = mips ? TB_RHI_STATE_STORAGE : TB_RHI_STATE_SHADER_READ});
+        list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture->source.texture,
+                           .before = TB_RHI_STATE_COPY_DEST,
+                           .after = mips ? TB_RHI_STATE_STORAGE : TB_RHI_STATE_SHADER_READ));
     if (mips)
     {
         tb_texture_record_mips(target, list, texture, content, layers);
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture->source.texture,
-                                                   .before = TB_RHI_STATE_STORAGE,
-                                                   .after = TB_RHI_STATE_SHADER_READ});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture->source.texture,
+                                              .before = TB_RHI_STATE_STORAGE,
+                                              .after = TB_RHI_STATE_SHADER_READ));
     }
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(target.device, &list, 1, &submission);
@@ -395,7 +392,7 @@ static uint8_t *tb_texture_shrink(tb_texture_desc *desc, const uint8_t *pixels, 
                                        desc->width, desc->height};
         const uint32_t width = tb_rhi_mip_size(desc->width, 1);
         const uint32_t height = tb_rhi_mip_size(desc->height, 1);
-        uint8_t *const next = tb_malloc((size_t)width * height * 4u);
+        uint8_t *const next = (uint8_t *)tb_malloc((size_t)width * height * 4u);
         tb_texture_shrink_rows(&from, desc->content, next, (size_t)width * 4u, 0, height);
         tb_free(made);
         made = next;
@@ -412,7 +409,7 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
                                    size_t size)
 {
     tb_texture *texture = NULL;
-    tb_rhi_texture_desc made = {0};
+    tb_rhi_texture_desc made = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     TB_ASSERT(renderer != NULL && desc != NULL && pixels != NULL);
@@ -425,7 +422,7 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     TB_ASSERT_MSG((size_t)desc->width * desc->height <= SIZE_MAX / texel / layers &&
                       size == (size_t)desc->width * desc->height * texel * layers,
                   "width * height pixels of the content's size for each layer");
-    texture = tb_calloc(1, sizeof(*texture));
+    texture = (tb_texture *)tb_calloc(1, sizeof(*texture));
     texture->owned = true;
     texture->cube = kind == TB_RHI_TEXTURE_CUBE;
     texture->width = desc->width;
@@ -459,7 +456,7 @@ static tb_texture *tb_texture_make(tb_renderer *renderer, const tb_texture_desc 
     }
     else
     {
-        texture->pixels = tb_malloc(size);
+        texture->pixels = (uint8_t *)tb_malloc(size);
         memcpy(texture->pixels, pixels, size);
     }
     texture->source.mipmapped = texture->mips > 1 && !on_cpu;
@@ -507,13 +504,13 @@ tb_texture *tb_texture_create_cube(tb_renderer *renderer, const tb_texture_desc 
 
 tb_texture *tb_texture_from_rhi(tb_renderer *renderer, tb_rhi_texture texture)
 {
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
     tb_texture *made = NULL;
 
     TB_ASSERT(renderer != NULL);
     tb_rhi_texture_desc_of(renderer->device, texture, &desc);
     TB_ASSERT_MSG((desc.usage & TB_RHI_TEXTURE_SAMPLED) != 0, "a texture shaders sample");
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_texture *)tb_calloc(1, sizeof(*made));
     made->source.texture = texture;
     made->width = desc.width;
     made->height = desc.height;
@@ -590,7 +587,7 @@ tb_material *tb_material_create(tb_renderer *renderer, const tb_material_desc *d
     tb_material *material = NULL;
 
     TB_ASSERT(renderer != NULL && desc != NULL);
-    material = tb_calloc(1, sizeof(*material));
+    material = (tb_material *)tb_calloc(1, sizeof(*material));
     material->base_color = tb_material_index(desc->base_color, renderer->material_white);
     if (desc->base_color != NULL)
     {
@@ -861,7 +858,8 @@ static tb_rhi_result tb_material_sampler_create(tb_renderer *renderer, uint32_t 
                                                 tb_rhi_error *error)
 {
     tb_rhi_result result = tb_rhi_sampler_create(
-        renderer->device, &(tb_rhi_sampler_desc){.anisotropy = anisotropy, .name = "materials"},
+        renderer->device,
+        TB_TEMPORARY(tb_rhi_sampler_desc, .anisotropy = anisotropy, .name = "materials"),
         &renderer->material_sampler, error);
 
     renderer->anisotropy = anisotropy;
@@ -939,7 +937,8 @@ tb_rhi_result tb_renderer_create_library_mip_pipeline(tb_rhi_device *device,
     if (result == TB_RHI_OK)
     {
         result = tb_rhi_compute_pipeline_create(
-            device, &(tb_rhi_compute_pipeline_desc){.compute = mip, .name = "generate mips"},
+            device,
+            TB_TEMPORARY(tb_rhi_compute_pipeline_desc, .compute = mip, .name = "generate mips"),
             pipeline, error);
     }
     tb_rhi_shader_destroy(device, mip);
@@ -959,7 +958,7 @@ tb_rhi_result tb_renderer_create_mip_pipeline(tb_renderer *renderer, tb_rhi_erro
     {
         result = tb_rhi_compute_pipeline_create(
             renderer->device,
-            &(tb_rhi_compute_pipeline_desc){.compute = mip, .name = "generate mips"},
+            TB_TEMPORARY(tb_rhi_compute_pipeline_desc, .compute = mip, .name = "generate mips"),
             &renderer->mip_pipeline, error);
     }
     tb_rhi_shader_destroy(renderer->device, mip);
@@ -1001,16 +1000,16 @@ tb_rhi_result tb_renderer_materials_create(tb_renderer *renderer, uint32_t aniso
             return result;
         }
     }
-    renderer->material_white = tb_texture_create(
-        renderer,
-        &(tb_texture_desc){
-            .width = 1, .height = 1, .content = TB_TEXTURE_DATA, .name = "material white"},
-        white, sizeof(white));
-    renderer->material_flat = tb_texture_create(
-        renderer,
-        &(tb_texture_desc){
-            .width = 1, .height = 1, .content = TB_TEXTURE_NORMAL, .name = "material flat"},
-        flat, sizeof(flat));
+    renderer->material_white =
+        tb_texture_create(renderer,
+                          TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1,
+                                       .content = TB_TEXTURE_DATA, .name = "material white"),
+                          white, sizeof(white));
+    renderer->material_flat =
+        tb_texture_create(renderer,
+                          TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1,
+                                       .content = TB_TEXTURE_NORMAL, .name = "material flat"),
+                          flat, sizeof(flat));
     return TB_RHI_OK;
 }
 

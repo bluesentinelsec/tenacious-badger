@@ -145,7 +145,7 @@ static tb_shader_node *finish(tb_shader_parser *parser, tb_shader_node *node)
     node->height = tallest + 1;
     if (node->height > TB_SHADER_MAX_EXPRESSION_HEIGHT && !parser->stopped)
     {
-        tb_shader_token at = {0};
+        tb_shader_token at = TB_ZERO;
         at.location = node->location;
         parser->panic = false;
         tb_shader_parse_error(parser, &at, "the expression is more than %u operations deep",

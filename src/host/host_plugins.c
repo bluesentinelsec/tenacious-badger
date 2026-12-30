@@ -99,8 +99,9 @@ bool tb_host_catalog_build(const tb_host_program *program, tb_host_catalog *cata
     const size_t category_count = program->category_count + (program->plugin_count > 0 ? 1u : 0u);
 
     /* At least one of each, so that an empty program still has arrays. */
-    catalog->entries = tb_calloc(entry_count + 1, sizeof(*catalog->entries));
-    catalog->categories = tb_calloc(category_count + 1, sizeof(*catalog->categories));
+    catalog->entries = (tb_host_entry *)tb_calloc(entry_count + 1, sizeof(*catalog->entries));
+    catalog->categories =
+        (const char **)tb_calloc(category_count + 1, sizeof(*catalog->categories));
     for (size_t index = 0; index < program->entry_count; index++)
     {
         catalog->entries[index] = program->entries[index];

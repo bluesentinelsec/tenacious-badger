@@ -55,7 +55,7 @@ static bool tb_dependencies_tree_path(const char *cache, const char *repository,
 tb_dependencies_result tb_dependencies_cache_find(const char *cache, const char *repository,
                                                   const char *commit, char *tree, size_t capacity)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     TB_ASSERT(cache != NULL && repository != NULL && commit != NULL && tree != NULL);
     if (!tb_dependencies_tree_path(cache, repository, commit, tree, capacity))
@@ -79,7 +79,7 @@ typedef struct tb_dependencies_listing
 
 static void tb_dependencies_listing_add(void *context, const char *path)
 {
-    tb_dependencies_listing *const listing = context;
+    tb_dependencies_listing *const listing = (tb_dependencies_listing *)context;
     const size_t length = tb_str_length(path);
     const size_t needed = listing->length + length + 2u;
 
@@ -90,7 +90,7 @@ static void tb_dependencies_listing_add(void *context, const char *path)
         {
             capacity *= 2u;
         }
-        listing->text = tb_realloc(listing->text, capacity);
+        listing->text = (char *)tb_realloc(listing->text, capacity);
         listing->capacity = capacity;
     }
     memcpy(listing->text + listing->length, path, length);
@@ -105,7 +105,7 @@ static bool tb_dependencies_protect(const char *path)
     tb_directory directory = {0};
     char name[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     bool protected_all = true;
 
     if (tb_fs_query(tb_path_from_string(path), &info) != TB_FS_OK)
@@ -219,7 +219,8 @@ typedef struct tb_dependencies_executables
 
 static bool tb_dependencies_listed(void *context, const char *path)
 {
-    const tb_dependencies_executables *const executables = context;
+    const tb_dependencies_executables *const executables =
+        (const tb_dependencies_executables *)context;
     char full[TB_DEPENDENCIES_PATH_CAPACITY] = {0};
     size_t begin = 0;
 

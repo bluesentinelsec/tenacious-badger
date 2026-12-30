@@ -60,7 +60,7 @@ typedef struct glx_driver
 
 static void glx_close(void *state)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     if (x->context)
     {
         x->DestroyContext(x->display, x->context);
@@ -75,7 +75,7 @@ static void glx_close(void *state)
 }
 static bool glx_enter(void *state, tb_gl_current *saved)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     saved->context = x->GetCurrentContext();
     saved->display = x->GetCurrentDisplay();
     saved->draw = x->GetCurrentDrawable();
@@ -85,20 +85,20 @@ static bool glx_enter(void *state, tb_gl_current *saved)
 }
 static bool glx_leave(void *state, const tb_gl_current *saved)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     return x->MakeContextCurrent(saved->display ? saved->display : x->display, saved->draw,
                                  saved->read, saved->context) != 0;
 }
 static bool glx_attach(void *state, const tb_window_native *window, const tb_window_state *size)
 {
     (void)size;
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     x->window = x->CreateWindow(x->display, x->config, (unsigned long)window->x11_window, NULL);
     return x->window != 0;
 }
 static void glx_detach(void *state)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     x->DestroyWindow(x->display, x->window);
     x->window = 0;
 }
@@ -109,7 +109,7 @@ static void glx_resize(void *state, const tb_window_state *size)
 }
 static bool glx_interval(void *state, bool enabled)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     if (x->swap_ext)
     {
         x->swap_ext(x->display, x->window, enabled ? 1 : 0);
@@ -123,7 +123,7 @@ static bool glx_interval(void *state, bool enabled)
 }
 static bool glx_swap(void *state)
 {
-    glx_driver *const x = state;
+    glx_driver *const x = (glx_driver *)state;
     x->SwapBuffers(x->display, x->window);
     return true;
 }
@@ -183,28 +183,6 @@ static void *glx_context(glx_driver *x, const char *extensions, bool debug)
 
 bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
 {
-    glx_driver *const x = TB_NEW(glx_driver);
-    x->display = ctx->native.system;
-    x->lib = tb_x11_glx_library(window);
-    if (!x->lib || !tb_linux_gl_library("libX11.so.6", &x->x11))
-    {
-        goto failed;
-    }
-#define LOAD(result, name, args)                                                                   \
-    x->name = (result(*) args)tb_linux_gl_symbol(x->lib, "glX" #name);                             \
-    if (!x->name)                                                                                  \
-        goto failed;
-    GLX_ENTRIES(LOAD)
-#undef LOAD
-    int (*const xfree)(void *) = (int (*)(void *))tb_linux_gl_symbol(x->x11, "XFree");
-    int major = 0, minor = 0, screen = 0, count = 0;
-    const unsigned long visual = tb_linux_gl_visual(x->display, &screen);
-    if (!xfree || !visual || !x->QueryVersion(x->display, &major, &minor) || major < 1 ||
-        (major == 1 && minor < 3))
-    {
-        goto failed;
-    }
-    const char *const ext = x->QueryExtensionsString(x->display, screen);
     const int attributes[] = {GLX_DRAWABLE_TYPE,
                               GLX_WINDOW_BIT | GLX_PBUFFER_BIT,
                               GLX_RENDER_TYPE,
@@ -218,7 +196,36 @@ bool tb_linux_glx_open(tb_gl_context *ctx, tb_window *window)
                               GLX_BLUE_SIZE,
                               8,
                               0};
-    void **const configs = x->ChooseFBConfig(x->display, screen, attributes, &count);
+    int (*xfree)(void *) = NULL;
+    void **configs = NULL;
+    const char *ext = NULL;
+    unsigned long visual = 0;
+    int major = 0;
+    int minor = 0;
+    int screen = 0;
+    int count = 0;
+    glx_driver *const x = TB_NEW(glx_driver);
+    x->display = ctx->native.system;
+    x->lib = tb_x11_glx_library(window);
+    if (!x->lib || !tb_linux_gl_library("libX11.so.6", &x->x11))
+    {
+        goto failed;
+    }
+#define LOAD(result, name, args)                                                                   \
+    x->name = (result(*) args)tb_linux_gl_symbol(x->lib, "glX" #name);                             \
+    if (!x->name)                                                                                  \
+        goto failed;
+    GLX_ENTRIES(LOAD)
+#undef LOAD
+    xfree = (int (*)(void *))tb_linux_gl_symbol(x->x11, "XFree");
+    visual = tb_linux_gl_visual(x->display, &screen);
+    if (!xfree || !visual || !x->QueryVersion(x->display, &major, &minor) || major < 1 ||
+        (major == 1 && minor < 3))
+    {
+        goto failed;
+    }
+    ext = x->QueryExtensionsString(x->display, screen);
+    configs = x->ChooseFBConfig(x->display, screen, attributes, &count);
     if (!configs)
     {
         goto failed;

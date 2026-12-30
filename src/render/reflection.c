@@ -41,7 +41,7 @@ bool tb_renderer_seen_through_reflects(const tb_renderer *renderer)
 static uint32_t tb_reflection_index(const tb_render_graph_pass_context *pass,
                                     tb_render_graph_texture texture)
 {
-    const tb_reflection_recording *const recording = pass->context;
+    const tb_reflection_recording *const recording = (const tb_reflection_recording *)pass->context;
 
     return tb_rhi_texture_index(recording->renderer->device,
                                 tb_render_graph_rhi_texture(pass->graph, texture));
@@ -49,7 +49,7 @@ static uint32_t tb_reflection_index(const tb_render_graph_pass_context *pass,
 
 static void tb_reflection_trace(const tb_render_graph_pass_context *pass)
 {
-    const tb_reflection_recording *const recording = pass->context;
+    const tb_reflection_recording *const recording = (const tb_reflection_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     tb_screen_constants constants =
         tb_screen_constants_of(renderer, &recording->projection, TB_REFLECTION_REACH);
@@ -66,7 +66,7 @@ static void tb_reflection_trace(const tb_render_graph_pass_context *pass)
 
 static void tb_reflection_apply(const tb_render_graph_pass_context *pass)
 {
-    const tb_reflection_recording *const recording = pass->context;
+    const tb_reflection_recording *const recording = (const tb_reflection_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     tb_reflection_indices indices = {.base_color = tb_reflection_index(pass, recording->base_color),
                                      .normal = tb_reflection_index(pass, recording->normal),
@@ -104,12 +104,11 @@ void tb_renderer_reflection_record(tb_renderer *renderer, tb_reflection_recordin
         return;
     }
     recording->renderer = renderer;
-    recording->found =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_REFLECTION_FORMAT,
-                                                              .width = renderer->render_width,
-                                                              .height = renderer->render_height},
-                                       "screen reflections");
+    recording->found = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_REFLECTION_FORMAT,
+                     .width = renderer->render_width, .height = renderer->render_height),
+        "screen reflections");
     tb_reflection_read(&trace, recording->depth);
     tb_reflection_read(&trace, recording->normal);
     tb_reflection_read(&trace, recording->surface);
@@ -135,7 +134,7 @@ void tb_renderer_reflection_record(tb_renderer *renderer, tb_reflection_recordin
 
 tb_rhi_result tb_renderer_reflection_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "screen reflections", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "screen reflections"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

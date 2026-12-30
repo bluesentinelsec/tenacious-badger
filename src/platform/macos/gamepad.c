@@ -294,7 +294,7 @@ static void tb_gc_list(tb_gc_gamepads *gamepads)
 
 static void tb_gc_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    tb_gc_gamepads *const gamepads = native;
+    tb_gc_gamepads *const gamepads = (tb_gc_gamepads *)native;
     const tb_gc_runtime *const runtime = &gamepads->runtime;
     void *const pool = runtime->pool_push();
 
@@ -335,7 +335,7 @@ static void tb_gc_rumble(void *native, size_t slot, float low_frequency, float h
 
 static void tb_gc_close(void *native)
 {
-    tb_gc_gamepads *const gamepads = native;
+    tb_gc_gamepads *const gamepads = (tb_gc_gamepads *)native;
 
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
@@ -358,7 +358,7 @@ static const tb_gamepad_ops tb_gc_ops = {
 size_t tb_macos_gamepads_attach(void *native, void *controller)
 {
     TB_ASSERT(native != NULL && controller != NULL);
-    return tb_gc_take_slot(native, controller, true);
+    return tb_gc_take_slot((tb_gc_gamepads *)native, controller, true);
 }
 
 static bool tb_gc_load(tb_gc_runtime *runtime, tb_library_error *error)
@@ -393,7 +393,7 @@ static bool tb_gc_load(tb_gc_runtime *runtime, tb_library_error *error)
 tb_gamepad_result tb_native_gamepad_open(const tb_gamepad_ops **ops, void **native,
                                          tb_gamepad_error *error)
 {
-    tb_gc_gamepads *const gamepads = tb_calloc(1, sizeof(*gamepads));
+    tb_gc_gamepads *const gamepads = (tb_gc_gamepads *)tb_calloc(1, sizeof(*gamepads));
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
 
     if (!tb_gc_load(&gamepads->runtime, &library_error))

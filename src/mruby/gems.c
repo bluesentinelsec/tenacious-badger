@@ -64,7 +64,7 @@ typedef struct tb_mruby_gems_ending
 
 static mrb_value tb_mruby_end_gems(mrb_state *mrb, void *userdata)
 {
-    tb_mruby_gems_ending *ending = userdata;
+    tb_mruby_gems_ending *ending = (tb_mruby_gems_ending *)userdata;
     while (ending->remaining > 0)
     {
         ending->remaining -= 1;

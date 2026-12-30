@@ -20,7 +20,7 @@
  * Escape comes as a window event, and is not taken twice. */
 static void tb_host_input_on_menu(void *user, const tb_input_action_event *event)
 {
-    tb_host_input *const input = user;
+    tb_host_input *const input = (tb_host_input *)user;
     const uint32_t pads = TB_INPUT_CLASS_GAMEPAD_BUTTONS | TB_INPUT_CLASS_GAMEPAD_AXES;
 
     if ((event->status.classes & pads) != 0)
@@ -45,7 +45,7 @@ void tb_host_input_attach(tb_host_input *input, tb_game_loop *loop, tb_gui *gui)
     input->menu =
         tb_input_bind(input->player, tb_input_find_action(engine_input, TB_HOST_INPUT_MENU),
                       TB_INPUT_EVENT_TRIGGERED, tb_host_input_on_menu, input);
-    tb_gui_use_input(gui, &(tb_gui_input_desc){.player = input->player});
+    tb_gui_use_input(gui, TB_TEMPORARY(tb_gui_input_desc, .player = input->player));
 }
 
 void tb_host_input_detach(tb_host_input *input)

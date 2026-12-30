@@ -39,7 +39,7 @@ static const tb_posix_crash_signal tb_posix_crash_signals[] = {
     {SIGABRT, "abort", "SIGABRT", false},
 };
 
-static _Alignas(16) unsigned char tb_posix_crash_stack[TB_POSIX_CRASH_STACK_SIZE];
+TB_ALIGN_AS(16) static unsigned char tb_posix_crash_stack[TB_POSIX_CRASH_STACK_SIZE];
 
 static const tb_posix_crash_signal *tb_posix_crash_find(int number)
 {

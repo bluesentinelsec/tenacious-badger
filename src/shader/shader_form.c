@@ -116,7 +116,7 @@ static uint32_t intern(tb_shader_form *form, const tb_shader_form_type *probe)
 
 uint32_t tb_shader_form_void(tb_shader_form *form)
 {
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_VOID;
     probe.name = "void";
     return intern(form, &probe);
@@ -124,7 +124,7 @@ uint32_t tb_shader_form_void(tb_shader_form *form)
 
 uint32_t tb_shader_form_string(tb_shader_form *form)
 {
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_STRING;
     probe.name = "string";
     return intern(form, &probe);
@@ -133,7 +133,7 @@ uint32_t tb_shader_form_string(tb_shader_form *form)
 uint32_t tb_shader_form_resource(tb_shader_form *form, tb_shader_object object, uint32_t element,
                                  uint32_t length, uint32_t second_length, const char *name)
 {
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_RESOURCE;
     probe.object = object;
     probe.element = element;
@@ -146,7 +146,7 @@ uint32_t tb_shader_form_resource(tb_shader_form *form, tb_shader_object object, 
 uint32_t tb_shader_form_scalar(tb_shader_form *form, tb_shader_scalar scalar)
 {
     TB_ASSERT(!tb_shader_scalar_is_literal(scalar));
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_SCALAR;
     probe.scalar = scalar;
     probe.rows = 1;
@@ -158,7 +158,7 @@ uint32_t tb_shader_form_scalar(tb_shader_form *form, tb_shader_scalar scalar)
 uint32_t tb_shader_form_vector(tb_shader_form *form, tb_shader_scalar scalar, uint32_t columns)
 {
     TB_ASSERT(columns >= 1 && columns <= 4);
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_VECTOR;
     probe.scalar = scalar;
     probe.rows = 1;
@@ -177,7 +177,7 @@ uint32_t tb_shader_form_matrix(tb_shader_form *form, tb_shader_scalar scalar, ui
                                uint32_t columns)
 {
     TB_ASSERT(rows >= 1 && rows <= 4 && columns >= 1 && columns <= 4);
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_MATRIX;
     probe.scalar = scalar;
     probe.rows = rows;
@@ -208,7 +208,7 @@ uint32_t tb_shader_form_shaped(tb_shader_form *form, tb_shader_scalar scalar, ui
 
 uint32_t tb_shader_form_array(tb_shader_form *form, uint32_t element, uint32_t length)
 {
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = TB_SHADER_FORM_ARRAY;
     probe.element = element;
     probe.length = length;
@@ -227,7 +227,7 @@ uint32_t tb_shader_form_array(tb_shader_form *form, uint32_t element, uint32_t l
 uint32_t tb_shader_form_struct(tb_shader_form *form, const char *name,
                                const tb_shader_form_member *members, uint32_t count)
 {
-    tb_shader_form_type type = {0};
+    tb_shader_form_type type = TB_ZERO;
     type.kind = TB_SHADER_FORM_STRUCT;
     type.first_member = (uint32_t)tb_array_length(form->members);
     type.member_count = count;
@@ -241,7 +241,7 @@ uint32_t tb_shader_form_struct(tb_shader_form *form, const char *name,
 uint32_t tb_shader_form_find_numeric(const tb_shader_form *form, tb_shader_form_type_kind kind,
                                      tb_shader_scalar scalar, uint32_t rows, uint32_t columns)
 {
-    tb_shader_form_type probe = {0};
+    tb_shader_form_type probe = TB_ZERO;
     probe.kind = kind;
     probe.scalar = scalar;
     probe.rows = rows;
@@ -339,7 +339,7 @@ uint32_t tb_shader_form_add_function(tb_shader_form *form, const char *name, uin
     function.operands = TB_ARRAY_CREATE(&form->allocator, uint32_t);
     function.statements = TB_ARRAY_CREATE(&form->allocator, tb_shader_form_statement);
     function.attributes = TB_ARRAY_CREATE(&form->allocator, tb_shader_form_attribute);
-    tb_shader_form_statement body = {0};
+    tb_shader_form_statement body = TB_ZERO;
     body.kind = TB_SHADER_FORM_BLOCK;
     body.next = TB_SHADER_FORM_NONE;
     body.first = TB_SHADER_FORM_NONE;

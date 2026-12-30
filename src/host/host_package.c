@@ -21,9 +21,9 @@ int tb_host_command_package(const tb_command_call *call)
     bool no_check = false;
     const tb_cli_option options[] = {
         {.long_name = "no-check",
-         .flag = &no_check,
          .help = "Do not unpack the archive and run its program with --version: for a program "
-                 "that does not answer it."},
+                 "that does not answer it.",
+         .flag = &no_check},
     };
     const tb_cli_command command = {
         .name = call->name,

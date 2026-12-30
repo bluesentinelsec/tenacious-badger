@@ -155,7 +155,7 @@ static bool tb_fog_sun(const tb_renderer *renderer, tb_light *sun)
 uint64_t tb_renderer_fog_upload(tb_renderer *renderer)
 {
     const tb_fog *const fog = &renderer->fog;
-    tb_light sun = {0};
+    tb_light sun = TB_ZERO;
     tb_packed_fog packed = {
         .color = {fog->color.x, fog->color.y, fog->color.z, fog->density},
         .glow = {fog->glow.x, fog->glow.y, fog->glow.z, fog->falloff},
@@ -181,7 +181,7 @@ uint64_t tb_renderer_fog_upload(tb_renderer *renderer)
 static uint32_t tb_fog_index(const tb_render_graph_pass_context *pass,
                              tb_render_graph_texture texture)
 {
-    const tb_fog_recording *const recording = pass->context;
+    const tb_fog_recording *const recording = (const tb_fog_recording *)pass->context;
 
     if (texture.id == 0)
     {
@@ -194,7 +194,7 @@ static uint32_t tb_fog_index(const tb_render_graph_pass_context *pass,
 static void tb_fog_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipeline pipeline,
                         tb_fog_indices *indices)
 {
-    const tb_fog_recording *const recording = pass->context;
+    const tb_fog_recording *const recording = (const tb_fog_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
 
     indices->sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0]);
@@ -221,7 +221,7 @@ tb_vec3 tb_fog_within(uint32_t frame)
 
 static void tb_fog_light(const tb_render_graph_pass_context *pass)
 {
-    const tb_fog_recording *const recording = pass->context;
+    const tb_fog_recording *const recording = (const tb_fog_recording *)pass->context;
     const tb_renderer *const renderer = recording->renderer;
     tb_fog_indices indices = {.last_eye = {0.0f, 0.0f, 0.0f, 1.0f},
                               .within = {0.5f, 0.5f, 0.5f, 0.0f},
@@ -241,7 +241,7 @@ static void tb_fog_light(const tb_render_graph_pass_context *pass)
 
 static void tb_fog_gather(const tb_render_graph_pass_context *pass)
 {
-    const tb_fog_recording *const recording = pass->context;
+    const tb_fog_recording *const recording = (const tb_fog_recording *)pass->context;
     tb_fog_indices indices = {.input = tb_fog_index(pass, recording->cells)};
 
     tb_fog_draw(pass, recording->renderer->fog_gather_pipeline, &indices);
@@ -249,7 +249,7 @@ static void tb_fog_gather(const tb_render_graph_pass_context *pass)
 
 static void tb_fog_apply(const tb_render_graph_pass_context *pass)
 {
-    const tb_fog_recording *const recording = pass->context;
+    const tb_fog_recording *const recording = (const tb_fog_recording *)pass->context;
     tb_fog_indices indices = {.input = tb_fog_index(pass, recording->gathered),
                               .depth = tb_fog_index(pass, recording->depth)};
 
@@ -350,10 +350,10 @@ static void tb_fog_read(tb_render_graph_pass *pass, tb_render_graph_texture text
 static void tb_fog_add_cells(tb_renderer *renderer, tb_fog_recording *recording)
 {
     tb_render_graph_pass light = {
-        .name = "fog light", .execute = tb_fog_light, .context = recording, .color_count = 1};
+        .name = "fog light", .color_count = 1, .execute = tb_fog_light, .context = recording};
     tb_render_graph_pass gather = {
-        .name = "fog gather", .execute = tb_fog_gather, .context = recording, .color_count = 1};
-    tb_rhi_texture_desc desc = {0};
+        .name = "fog gather", .color_count = 1, .execute = tb_fog_gather, .context = recording};
+    tb_rhi_texture_desc desc = TB_ZERO;
 
     recording->grid = tb_fog_grid_of(renderer->quality.fog_slices, renderer->render_width,
                                      renderer->render_height);
@@ -376,7 +376,7 @@ static void tb_fog_add_cells(tb_renderer *renderer, tb_fog_recording *recording)
 void tb_renderer_fog_record(tb_renderer *renderer, tb_fog_recording *recording)
 {
     tb_render_graph_pass apply = {
-        .name = "fog", .execute = tb_fog_apply, .context = recording, .color_count = 1};
+        .name = "fog", .color_count = 1, .execute = tb_fog_apply, .context = recording};
 
     recording->renderer = renderer;
     if (!tb_renderer_has_fog(renderer) || recording->lighting == UINT64_MAX)
@@ -412,7 +412,7 @@ void tb_renderer_fog_forget(tb_renderer *renderer, bool textures_kept)
 
 tb_rhi_result tb_renderer_fog_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "fog light", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "fog light"};
     tb_rhi_result result = TB_RHI_OK;
 
     renderer->fog = (tb_fog)TB_FOG_INIT;

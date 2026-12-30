@@ -399,7 +399,7 @@ void tb_sort(void *elements, size_t count, size_t size, tb_sort_compare_function
         return;
     }
     job = tb_sort_job_for(size, compare, context);
-    tb_sort_intro(&job, elements, count, tb_sort_partition_budget(count));
+    tb_sort_intro(&job, (unsigned char *)elements, count, tb_sort_partition_budget(count));
 }
 
 /* Merges the sorted ranges [0, middle) and [middle, count). The left range
@@ -488,21 +488,21 @@ void tb_sort_stable(void *elements, size_t count, size_t size, tb_sort_compare_f
     job = tb_sort_job_for(size, compare, context);
     if (count <= TB_SORT_INSERTION_LIMIT)
     {
-        tb_sort_insertion(&job, elements, count);
+        tb_sort_insertion(&job, (unsigned char *)elements, count);
         return;
     }
     /* The longest left range any merge copies is the first half. */
     scratch_size = (count / 2) * size;
     alignment = tb_sort_scratch_alignment(size);
-    scratch = tb_allocator_alloc(allocator, scratch_size, alignment);
-    tb_sort_merge_sort(&job, elements, count, scratch);
+    scratch = (unsigned char *)tb_allocator_alloc(allocator, scratch_size, alignment);
+    tb_sort_merge_sort(&job, (unsigned char *)elements, count, scratch);
     tb_allocator_free(allocator, scratch, scratch_size, alignment);
 }
 
 size_t tb_sort_lower_bound(const void *elements, size_t count, size_t size, const void *key,
                            tb_sort_compare_function *compare, void *context)
 {
-    const unsigned char *const base = elements;
+    const unsigned char *const base = (const unsigned char *)elements;
     size_t low = 0;
     size_t high = count;
 

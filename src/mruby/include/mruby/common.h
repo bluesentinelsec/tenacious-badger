@@ -18,6 +18,8 @@
 /** End declarations in C mode */
 #define MRB_END_DECL
 
+#include "badger/language.h"
+
 #include <sys/types.h>
 #if defined _MSC_VER
 #include <BaseTsd.h>
@@ -30,15 +32,7 @@ typedef SSIZE_T ssize_t;
 MRB_BEGIN_DECL
 
 /** Declare a function that never returns. */
-#if defined __STDC_VERSION__ && __STDC_VERSION__ >= 201112L
-#define mrb_noreturn _Noreturn
-#elif defined __GNUC__ && !defined __STRICT_ANSI__
-#define mrb_noreturn __attribute__((noreturn))
-#elif defined _MSC_VER
-#define mrb_noreturn __declspec(noreturn)
-#else
-#define mrb_noreturn
-#endif
+#define mrb_noreturn TB_NORETURN
 
 /** Mark a function as deprecated. */
 #if defined __GNUC__ && !defined __STRICT_ANSI__

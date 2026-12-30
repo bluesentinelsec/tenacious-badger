@@ -210,7 +210,7 @@ static bool load_from_sdk(tb_dxc *dxc, char *why, size_t why_capacity)
  * IDxcVersionInfo2 tells it: `dxil 1.8 (4775, 1b4f3c2de)`; its version alone
  * where it tells no commit, and `unknown` where it tells nothing. Returns the
  * bytes written. */
-static size_t describe_part(tb_dxc_create_instance_function create, const GUID *clsid,
+static size_t describe_part(tb_dxc_create_instance_function create, REFCLSID clsid,
                             const char *name, co_task_mem_free_function free_memory, char *buffer,
                             size_t capacity)
 {
@@ -221,7 +221,7 @@ static size_t describe_part(tb_dxc_create_instance_function create, const GUID *
     UINT32 commits = 0;
     char *hash = NULL;
     size_t written = 0;
-    if (FAILED(create(clsid, &tb_dxc_iid_version_info, (void **)&info)) ||
+    if (FAILED(create(clsid, TB_COM_ID(tb_dxc_iid_version_info), (void **)&info)) ||
         FAILED(info->lpVtbl->GetVersion(info, &major, &minor)))
     {
         /* coverage-off: every DXC since 1.0 tells its version */
@@ -230,7 +230,8 @@ static size_t describe_part(tb_dxc_create_instance_function create, const GUID *
         /* coverage-on */
     }
     if (free_memory != NULL &&
-        SUCCEEDED(info->lpVtbl->QueryInterface(info, &tb_dxc_iid_version_info2, (void **)&info2)) &&
+        SUCCEEDED(info->lpVtbl->QueryInterface(info, TB_COM_ID(tb_dxc_iid_version_info2),
+                                               (void **)&info2)) &&
         SUCCEEDED(info2->lpVtbl->GetCommitInfo(info2, &commits, &hash)) && hash != NULL)
     {
         written = tb_fmt_buffer(buffer, capacity, "%s %u.%u (%u, %s)", name, (unsigned)major,
@@ -265,13 +266,15 @@ static void describe(tb_dxc *dxc)
     {
         free_memory = (co_task_mem_free_function)function;
     }
-    const size_t written = describe_part(dxc->create, &tb_dxc_clsid_compiler, "dxcompiler",
-                                         free_memory, dxc->version, sizeof(dxc->version));
+    const size_t written =
+        describe_part(dxc->create, TB_COM_ID(tb_dxc_clsid_compiler), "dxcompiler", free_memory,
+                      dxc->version, sizeof(dxc->version));
     (void)tb_fmt_buffer(dxc->version + written, sizeof(dxc->version) - written, " ");
     if (written + 1 < sizeof(dxc->version))
     {
-        (void)describe_part(dxc->create_validator, &tb_dxc_clsid_validator, "dxil", free_memory,
-                            dxc->version + written + 1, sizeof(dxc->version) - written - 1);
+        (void)describe_part(dxc->create_validator, TB_COM_ID(tb_dxc_clsid_validator), "dxil",
+                            free_memory, dxc->version + written + 1,
+                            sizeof(dxc->version) - written - 1);
     }
     tb_library_close(ole32);
 }
@@ -283,7 +286,7 @@ const char *tb_dxc_version(const tb_dxc *dxc)
 
 tb_dxc_result tb_dxc_open(tb_dxc **dxc, tb_dxc_error *error)
 {
-    tb_dxc *const loaded = tb_calloc(1, sizeof(*loaded));
+    tb_dxc *const loaded = (tb_dxc *)tb_calloc(1, sizeof(*loaded));
     tb_library_error beside = TB_LIBRARY_ERROR_INIT;
     char why[TB_DXC_MESSAGE_CAPACITY] = {0};
     *dxc = NULL;
@@ -329,7 +332,7 @@ static WCHAR *widen(const char *text)
     {
         return NULL;
     }
-    WCHAR *const wide = tb_calloc(units + 1, sizeof(WCHAR));
+    WCHAR *const wide = (WCHAR *)tb_calloc(units + 1, sizeof(WCHAR));
     (void)tb_utf8_to_utf16(text, length, (uint16_t *)wide, units, &units);
     return wide;
 }
@@ -445,7 +448,7 @@ static tb_dxc_result read_result(tb_dxc_compiled *compiled, tb_dxc_output *outpu
     tb_dxc_result_object *const object = compiled->result;
     HRESULT status = S_OK;
     (void)object->lpVtbl->GetStatus(object, &status);
-    (void)object->lpVtbl->GetOutput(object, TB_DXC_OUT_ERRORS, &tb_dxc_iid_blob_utf8,
+    (void)object->lpVtbl->GetOutput(object, TB_DXC_OUT_ERRORS, TB_COM_ID(tb_dxc_iid_blob_utf8),
                                     (void **)&compiled->messages, NULL);
     output->messages = "";
     if (compiled->messages != NULL)
@@ -458,7 +461,7 @@ static tb_dxc_result read_result(tb_dxc_compiled *compiled, tb_dxc_output *outpu
         report_first_error(output->messages, output->messages_length, error);
         return TB_DXC_FAILED;
     }
-    (void)object->lpVtbl->GetOutput(object, TB_DXC_OUT_OBJECT, &tb_dxc_iid_blob,
+    (void)object->lpVtbl->GetOutput(object, TB_DXC_OUT_OBJECT, TB_COM_ID(tb_dxc_iid_blob),
                                     (void **)&compiled->code, NULL);
     if (compiled->code == NULL)
     {
@@ -499,7 +502,8 @@ tb_dxc_result tb_dxc_compile(tb_dxc *dxc, const tb_dxc_request *request, tb_dxc_
         goto cleanup;
     }
     count = build_arguments(request, strings, arguments);
-    status = dxc->create(&tb_dxc_clsid_compiler, &tb_dxc_iid_compiler3, (void **)&compiler);
+    status = dxc->create(TB_COM_ID(tb_dxc_clsid_compiler), TB_COM_ID(tb_dxc_iid_compiler3),
+                         (void **)&compiler);
     if (FAILED(status))
     {
         /* coverage-off: DXC makes a compiler unless memory runs out */
@@ -508,12 +512,12 @@ tb_dxc_result tb_dxc_compile(tb_dxc *dxc, const tb_dxc_request *request, tb_dxc_
         goto cleanup;
         /* coverage-on */
     }
-    compiled = tb_calloc(1, sizeof(*compiled));
+    compiled = (tb_dxc_compiled *)tb_calloc(1, sizeof(*compiled));
     source.pointer = request->source;
     source.size = request->source_length;
     source.encoding = TB_DXC_CP_UTF8;
     status = compiler->lpVtbl->Compile(compiler, &source, arguments, count, NULL,
-                                       &tb_dxc_iid_result, (void **)&compiled->result);
+                                       TB_COM_ID(tb_dxc_iid_result), (void **)&compiled->result);
     if (FAILED(status))
     {
         /* coverage-off: DXC reports a source's errors in its result, not here */

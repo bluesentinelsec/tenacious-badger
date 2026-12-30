@@ -185,7 +185,7 @@ void tb_renderer_temporal_upload(tb_renderer *renderer, tb_vec2 jitter, tb_mat4 
 static uint32_t tb_temporal_index(const tb_render_graph_pass_context *pass,
                                   tb_render_graph_texture texture)
 {
-    const tb_temporal_recording *const recording = pass->context;
+    const tb_temporal_recording *const recording = (const tb_temporal_recording *)pass->context;
 
     return tb_rhi_texture_index(recording->renderer->device,
                                 tb_render_graph_rhi_texture(pass->graph, texture));
@@ -193,15 +193,15 @@ static uint32_t tb_temporal_index(const tb_render_graph_pass_context *pass,
 
 static void tb_temporal_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_temporal_recording *const recording = pass->context;
+    const tb_temporal_recording *const recording = (const tb_temporal_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_temporal_indices indices = {
         .scene = tb_temporal_index(pass, recording->scene),
         .depth = tb_temporal_index(pass, recording->depth),
         .history = tb_temporal_index(pass, recording->history),
+        .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0]),
         .motion = tb_temporal_index(pass, recording->motion),
-        .history_surface = tb_temporal_index(pass, recording->history_surface),
-        .sampler = tb_rhi_sampler_index(renderer->device, renderer->canvas_samplers[0])};
+        .history_surface = tb_temporal_index(pass, recording->history_surface)};
 
     tb_rhi_cmd_pipeline(pass->list, renderer->temporal_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &indices, sizeof(indices));

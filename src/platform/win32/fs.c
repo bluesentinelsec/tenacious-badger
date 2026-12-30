@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include "../shared/fs.h"
 #include "badger/assert.h"
+#include "com.h"
 #include <limits.h>
 #include <shlobj.h>
 #include <stdlib.h>
@@ -136,7 +137,7 @@ static tb_fs_result tb_fs_windows_path(tb_path_view path, WCHAR **output)
     DWORD written = {0};
     size_t prefix = {0};
     size_t skip = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     *output = NULL;
     if (path.length > 131072)
     {
@@ -156,7 +157,7 @@ static tb_fs_result tb_fs_windows_path(tb_path_view path, WCHAR **output)
     {
         return TB_FS_TOO_LARGE;
     }
-    wide = malloc(((size_t)units + 1) * sizeof(WCHAR));
+    wide = (WCHAR *)malloc(((size_t)units + 1) * sizeof(WCHAR));
     if (wide == NULL)
     {
         return TB_FS_NO_MEMORY;
@@ -208,7 +209,7 @@ static tb_fs_result tb_fs_windows_path(tb_path_view path, WCHAR **output)
         result = TB_FS_TOO_LARGE;
         goto cleanup;
     }
-    absolute = malloc((size_t)needed * sizeof(WCHAR));
+    absolute = (WCHAR *)malloc((size_t)needed * sizeof(WCHAR));
     if (absolute == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -231,7 +232,7 @@ static tb_fs_result tb_fs_windows_path(tb_path_view path, WCHAR **output)
         prefix = 8;
         skip = 2;
     }
-    prefixed = malloc(((size_t)written + prefix + 1) * sizeof(WCHAR));
+    prefixed = (WCHAR *)malloc(((size_t)written + prefix + 1) * sizeof(WCHAR));
     if (prefixed == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -257,7 +258,7 @@ static tb_fs_result tb_fs_windows_utf8(const WCHAR *wide, char **text)
     {
         return tb_fs_last_error();
     }
-    *text = malloc((size_t)needed);
+    *text = (char *)malloc((size_t)needed);
     if (*text == NULL)
     {
         return TB_FS_NO_MEMORY;
@@ -265,7 +266,7 @@ static tb_fs_result tb_fs_windows_utf8(const WCHAR *wide, char **text)
     if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1, *text, needed, NULL, NULL) ==
         0)
     {
-        tb_fs_result result = {0};
+        tb_fs_result result = TB_ZERO;
         result = tb_fs_last_error();
         free(*text);
         *text = NULL;
@@ -302,7 +303,7 @@ tb_fs_result tb_file_open(tb_path_view path, unsigned flags, tb_file *file)
     DWORD access = {0};
     DWORD creation = {0};
     BY_HANDLE_FILE_INFORMATION metadata = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(file != NULL && file->value == 0);
     if ((flags & ~(unsigned)(TB_FILE_READ | TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_EXCLUSIVE |
                              TB_FILE_TRUNCATE)) != 0 ||
@@ -432,7 +433,7 @@ tb_fs_result tb_file_read_at(tb_file *file, uint64_t offset, void *bytes, size_t
     HANDLE handle = NULL;
     OVERLAPPED overlapped = {0};
     size_t bounded = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || capacity == 0);
     *transferred = 0;
@@ -462,7 +463,7 @@ tb_fs_result tb_file_write_at(tb_file *file, uint64_t offset, const void *bytes,
     HANDLE handle = NULL;
     OVERLAPPED overlapped = {0};
     size_t bounded = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || length == 0);
     *transferred = 0;
@@ -560,9 +561,9 @@ tb_fs_result tb_fs_query(tb_path_view path, tb_fs_info *info)
 {
     WCHAR *name = NULL;
     WIN32_FILE_ATTRIBUTE_DATA data = {0};
-    tb_fs_info found = {0};
+    tb_fs_info found = TB_ZERO;
     uint64_t ticks = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(info != NULL);
     result = tb_fs_windows_path(path, &name);
     if (result != TB_FS_OK)
@@ -596,7 +597,7 @@ cleanup:
 tb_fs_result tb_fs_make_directory(tb_path_view path)
 {
     WCHAR *name = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_fs_windows_path(path, &name);
     if (result != TB_FS_OK)
     {
@@ -614,7 +615,7 @@ tb_fs_result tb_fs_remove(tb_path_view path)
     WCHAR *name = NULL;
     DWORD attributes = {0};
     BOOL removed = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_fs_windows_path(path, &name);
     if (result != TB_FS_OK)
     {
@@ -645,7 +646,7 @@ tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)
     size_t length = {0};
     size_t allocation = {0};
     DWORD failure = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_fs_windows_path(source, &from);
     if (result != TB_FS_OK)
     {
@@ -662,7 +663,7 @@ tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination)
     }
     /* The path converter limits this to fewer than 32768 UTF-16 units. */
     allocation = sizeof(*information) + length * sizeof(WCHAR);
-    information = malloc(allocation);
+    information = (FILE_RENAME_INFO *)malloc(allocation);
     if (information == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -710,7 +711,7 @@ tb_fs_result tb_fs_set_read_only(tb_path_view path, bool read_only)
 {
     WCHAR *name = NULL;
     DWORD attributes = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     result = tb_fs_windows_path(path, &name);
     if (result != TB_FS_OK)
     {
@@ -749,7 +750,7 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
     tb_native_directory *state = NULL;
     DWORD attributes = {0};
     size_t length = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL && directory->state == NULL);
     result = tb_fs_windows_path(path, &name);
     if (result != TB_FS_OK)
@@ -771,8 +772,8 @@ tb_fs_result tb_directory_open(tb_path_view path, tb_directory *directory)
     {
         length++;
     }
-    pattern = malloc((length + 3) * sizeof(WCHAR));
-    state = malloc(sizeof(*state));
+    pattern = (WCHAR *)malloc((length + 3) * sizeof(WCHAR));
+    state = (tb_native_directory *)malloc(sizeof(*state));
     if (pattern == NULL || state == NULL)
     {
         result = TB_FS_NO_MEMORY;
@@ -810,12 +811,12 @@ tb_fs_result tb_directory_next(tb_directory *directory, char *name, size_t capac
 {
     tb_native_directory *state = NULL;
     char *text = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL && directory->state != NULL);
     TB_ASSERT(required != NULL);
     TB_ASSERT(name != NULL || capacity == 0);
     *required = 0;
-    state = directory->state;
+    state = (tb_native_directory *)directory->state;
     for (;;)
     {
         if (state->ended)
@@ -859,9 +860,9 @@ tb_fs_result tb_directory_next(tb_directory *directory, char *name, size_t capac
 tb_fs_result tb_directory_close(tb_directory *directory)
 {
     tb_native_directory *state = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(directory != NULL);
-    state = directory->state;
+    state = (tb_native_directory *)directory->state;
     directory->state = NULL;
     if (state == NULL)
     {
@@ -879,9 +880,9 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
     WCHAR *wide = NULL;
     PWSTR known = NULL;
     DWORD count = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     *path = NULL;
-    wide = malloc(32768 * sizeof(WCHAR));
+    wide = (WCHAR *)malloc(32768 * sizeof(WCHAR));
     if (wide == NULL)
     {
         return TB_FS_NO_MEMORY;
@@ -928,9 +929,10 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
     case TB_FS_USER_CONFIG:
     case TB_FS_USER_CACHE: {
         HRESULT answer = {0};
-        answer = SHGetKnownFolderPath(location == TB_FS_USER_CACHE ? &FOLDERID_LocalAppData
-                                                                   : &FOLDERID_RoamingAppData,
-                                      0, NULL, &known);
+        answer =
+            SHGetKnownFolderPath(location == TB_FS_USER_CACHE ? TB_COM_ID(FOLDERID_LocalAppData)
+                                                              : TB_COM_ID(FOLDERID_RoamingAppData),
+                                 0, NULL, &known);
         if (FAILED(answer))
         {
             result = TB_FS_OS_ERROR;

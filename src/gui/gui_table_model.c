@@ -48,7 +48,8 @@ tb_table_model *tb_table_model_create(size_t column_count)
     TB_ASSERT(column_count > 0);
     model->blocks = blocks;
     model->columns = column_count;
-    model->numeric = tb_blocks_calloc(&model->blocks, column_count, sizeof(*model->numeric));
+    model->numeric =
+        (bool *)tb_blocks_calloc(&model->blocks, column_count, sizeof(*model->numeric));
     return model;
 }
 
@@ -89,8 +90,8 @@ void tb_gui_table_model_follow(tb_table_model *model, tb_widget table, tb_table_
     if (model->table_count == model->table_capacity)
     {
         model->table_capacity = model->table_capacity == 0 ? 4u : model->table_capacity * 2;
-        model->tables = tb_blocks_realloc_array(&model->blocks, model->tables,
-                                                model->table_capacity, sizeof(*model->tables));
+        model->tables = (tb_gui_model_table *)tb_blocks_realloc_array(
+            &model->blocks, model->tables, model->table_capacity, sizeof(*model->tables));
     }
     model->tables[model->table_count] =
         (tb_gui_model_table){.table = table, .holder = holder, .follows = follows};
@@ -154,8 +155,8 @@ size_t tb_table_model_insert(tb_table_model *model, size_t index, const char *co
         const bool fits = tb_size_multiply(model->capacity, model->columns, &cell_capacity);
         TB_ASSERT_MSG(fits, "a table model larger than memory");
         (void)fits;
-        model->cells = tb_blocks_realloc_array(&model->blocks, model->cells, cell_capacity,
-                                               sizeof(*model->cells));
+        model->cells = (tb_gui_string *)tb_blocks_realloc_array(
+            &model->blocks, model->cells, cell_capacity, sizeof(*model->cells));
     }
     tb_gui_string *const row = &model->cells[at * model->columns];
     memmove(row + model->columns, row, (model->rows - at) * model->columns * sizeof(*row));
@@ -242,7 +243,7 @@ void tb_table_model_set_validator(tb_table_model *model, tb_table_view_set_text_
 
 static size_t tb_gui_model_row_count(void *user)
 {
-    const tb_table_model *const model = user;
+    const tb_table_model *const model = (const tb_table_model *)user;
     return model->rows;
 }
 
@@ -251,7 +252,7 @@ static tb_text tb_gui_model_cell_text(void *user, size_t row, size_t column, cha
 {
     (void)buffer;
     (void)capacity;
-    return tb_table_model_get(user, row, column);
+    return tb_table_model_get((const tb_table_model *)user, row, column);
 }
 
 /* Two rows by a column: as numbers where the column is numeric and both
@@ -259,7 +260,7 @@ static tb_text tb_gui_model_cell_text(void *user, size_t row, size_t column, cha
  * their text otherwise. */
 static int tb_gui_model_compare(void *user, size_t left, size_t right, size_t column)
 {
-    const tb_table_model *const model = user;
+    const tb_table_model *const model = (const tb_table_model *)user;
     const tb_text first = tb_table_model_get(model, left, column);
     const tb_text second = tb_table_model_get(model, right, column);
     double first_number = 0.0;
@@ -287,7 +288,7 @@ static int tb_gui_model_compare(void *user, size_t left, size_t right, size_t co
 static bool tb_gui_model_set_text(void *user, size_t row, size_t column, tb_text text,
                                   const char **reason)
 {
-    tb_table_model *const model = user;
+    tb_table_model *const model = (tb_table_model *)user;
 
     if (row >= model->rows || column >= model->columns)
     {
@@ -318,7 +319,7 @@ tb_table_model *tb_gui_table_model_of_source(const tb_table_view_source *source)
     {
         return NULL;
     }
-    return source->user;
+    return (tb_table_model *)source->user;
 }
 
 /* ---------------------------------------------------------------------------
@@ -334,7 +335,7 @@ typedef struct tb_gui_model_sorting
 
 static int tb_gui_model_sort_compare(const void *left, const void *right, void *context)
 {
-    const tb_gui_model_sorting *const sorting = context;
+    const tb_gui_model_sorting *const sorting = (const tb_gui_model_sorting *)context;
     const int order = tb_gui_model_compare(sorting->model, *(const size_t *)left,
                                            *(const size_t *)right, sorting->column);
     const int sign = (order > 0) - (order < 0);
@@ -356,9 +357,9 @@ bool tb_table_model_sort(tb_table_model *model, size_t column, bool descending)
         return true;
     }
     /* The rows' places are sorted, then the cells are moved to them. */
-    size_t *const order = tb_blocks_calloc(&model->blocks, model->rows, sizeof(*order));
-    tb_gui_string *const sorted =
-        tb_blocks_calloc(&model->blocks, model->rows * model->columns, sizeof(*sorted));
+    size_t *const order = (size_t *)tb_blocks_calloc(&model->blocks, model->rows, sizeof(*order));
+    tb_gui_string *const sorted = (tb_gui_string *)tb_blocks_calloc(
+        &model->blocks, model->rows * model->columns, sizeof(*sorted));
     for (size_t row = 0; row < model->rows; row++)
     {
         order[row] = row;

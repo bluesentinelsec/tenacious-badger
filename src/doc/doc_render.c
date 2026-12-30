@@ -93,7 +93,7 @@ static char *tb_doc_take_text(tb_doc_renderer *renderer, size_t *length)
     {
         written--;
     }
-    char *result = tb_malloc(written + 2);
+    char *result = (char *)tb_malloc(written + 2);
     if (written > 0)
     {
         memcpy(result, text, written);
@@ -364,8 +364,8 @@ static tb_doc_group tb_doc_group_of(tb_doc_kind kind)
 static int tb_doc_compare_entry_paths(const void *left, const void *right, void *context)
 {
     (void)context;
-    const tb_doc_entry *const *first = left;
-    const tb_doc_entry *const *second = right;
+    const tb_doc_entry *const *first = (const tb_doc_entry *const *)left;
+    const tb_doc_entry *const *second = (const tb_doc_entry *const *)right;
     return tb_str_compare((*first)->path, (*second)->path);
 }
 
@@ -669,7 +669,7 @@ static void tb_doc_json_string(tb_doc_json *json, const char *key, const char *v
             offset++;
         }
     }
-    tb_doc_json_take(json, tb_json_write_string(json->writer, tb_array_data(repaired),
+    tb_doc_json_take(json, tb_json_write_string(json->writer, (const char *)tb_array_data(repaired),
                                                 tb_array_length(repaired)));
     tb_array_destroy(repaired);
 }
@@ -776,7 +776,7 @@ char *tb_doc_render_json(const tb_doc_index *index, bool include_unexported, siz
     }
     size_t written = 0;
     const unsigned char *bytes = tb_stream_buffer_bytes(&stream, &written);
-    char *const text = tb_malloc(written + 1);
+    char *const text = (char *)tb_malloc(written + 1);
     if (written > 0)
     {
         memcpy(text, bytes, written);

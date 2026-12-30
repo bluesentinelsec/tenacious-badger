@@ -82,7 +82,7 @@ static tb_tar_result tb_tar_fail(tb_tar_reader *reader, tb_tar_result result)
 static tb_tar_result tb_tar_read_fully(tb_tar_reader *reader, void *bytes, size_t length,
                                        size_t *count)
 {
-    unsigned char *const output = bytes;
+    unsigned char *const output = (unsigned char *)bytes;
     *count = 0;
     while (*count < length)
     {
@@ -152,8 +152,8 @@ static void tb_tar_text_reserve(tb_tar_reader *reader, tb_tar_text *text, size_t
     TB_ASSERT(length < SIZE_MAX);
     if (length + 1 > text->capacity)
     {
-        text->bytes =
-            tb_allocator_realloc(&reader->allocator, text->bytes, text->capacity, length + 1, 1);
+        text->bytes = (char *)tb_allocator_realloc(&reader->allocator, text->bytes, text->capacity,
+                                                   length + 1, 1);
         text->capacity = length + 1;
     }
 }
@@ -183,7 +183,7 @@ static void tb_tar_text_free(tb_tar_reader *reader, tb_tar_text *text)
 /* The bytes of a text field: up to its first NUL, or all of it. */
 static size_t tb_tar_field_length(const unsigned char *field, size_t width)
 {
-    const unsigned char *const end = memchr(field, '\0', width);
+    const unsigned char *const end = (const unsigned char *)memchr(field, '\0', width);
     return end == NULL ? width : (size_t)(end - field);
 }
 
@@ -521,7 +521,7 @@ static tb_tar_result tb_tar_parse_pax(tb_tar_reader *reader, bool global)
         {
             return TB_TAR_MALFORMED;
         }
-        equals = memchr(key, '=', (size_t)(data + end - 1 - key));
+        equals = (const char *)memchr(key, '=', (size_t)(data + end - 1 - key));
         if (equals == NULL || equals == key)
         {
             return TB_TAR_MALFORMED;
@@ -903,7 +903,7 @@ typedef struct tb_tar_data_stream
 static tb_stream_result tb_tar_data_stream_read(void *state, void *bytes, size_t capacity,
                                                 size_t *transferred)
 {
-    tb_tar_data_stream *const stream = state;
+    tb_tar_data_stream *const stream = (tb_tar_data_stream *)state;
     tb_tar_reader *const reader = stream->reader;
     tb_tar_result result = TB_TAR_OK;
     *transferred = 0;
@@ -934,7 +934,7 @@ static tb_stream_result tb_tar_data_stream_read(void *state, void *bytes, size_t
 
 static tb_stream_result tb_tar_data_stream_release(void *state)
 {
-    tb_tar_data_stream *const stream = state;
+    tb_tar_data_stream *const stream = (tb_tar_data_stream *)state;
     const tb_allocator allocator = stream->allocator;
     TB_ALLOCATOR_DELETE(&allocator, tb_tar_data_stream, stream);
     return TB_STREAM_OK;

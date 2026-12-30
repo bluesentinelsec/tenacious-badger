@@ -33,7 +33,7 @@ static void tb_build_write(const tb_build_session *session, tb_script_stream str
 
 void tb_build_say(const tb_build_session *session, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     va_start(arguments, format);
     char *text = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);
@@ -50,13 +50,13 @@ typedef struct tb_build_sink
 
 static void tb_build_error_sink(void *context, const char *bytes, size_t length)
 {
-    const tb_build_sink *sink = context;
+    const tb_build_sink *sink = (const tb_build_sink *)context;
     tb_build_write(sink->session, TB_SCRIPT_ERROR, bytes, length);
 }
 
 void tb_build_error(const tb_build_session *session, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     va_start(arguments, format);
     char *text = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);

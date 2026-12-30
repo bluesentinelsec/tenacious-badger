@@ -102,7 +102,7 @@ static uint32_t tb_gui_navigations_due(const tb_gui_input_bridge *bridge, bool r
 
 static void tb_gui_on_action(void *user, const tb_input_action_event *event)
 {
-    tb_gui_action_link *const link = user;
+    tb_gui_action_link *const link = (tb_gui_action_link *)user;
     tb_gui_input_bridge *const bridge = link->bridge;
     const tb_input_action_status *const status = &event->status;
 

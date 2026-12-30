@@ -36,7 +36,7 @@ void tb_build_strings_push_owned(tb_build_strings *strings, char *text)
     if (strings->count == strings->capacity)
     {
         size_t capacity = strings->capacity == 0 ? 8 : strings->capacity * 2;
-        strings->items = tb_realloc(strings->items, capacity * sizeof(char *));
+        strings->items = (char **)tb_realloc(strings->items, capacity * sizeof(char *));
         strings->capacity = capacity;
     }
     strings->items[strings->count] = text;
@@ -51,8 +51,8 @@ void tb_build_strings_push(tb_build_strings *strings, const char *text)
 static int tb_build_strings_compare(const void *left, const void *right, void *context)
 {
     (void)context;
-    const char *const *first = left;
-    const char *const *second = right;
+    const char *const *first = (const char *const *)left;
+    const char *const *second = (const char *const *)right;
     return tb_str_compare(*first, *second);
 }
 
@@ -95,7 +95,7 @@ char *tb_build_executable_directory(void)
     {
         return NULL;
     }
-    char *path = tb_malloc(required + 1);
+    char *path = (char *)tb_malloc(required + 1);
     if (tb_fs_get_location(TB_FS_EXECUTABLE, path, required + 1, &required) != TB_FS_OK)
     {
         tb_free(path);
@@ -106,13 +106,13 @@ char *tb_build_executable_directory(void)
 
 bool tb_build_is_file(const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     return tb_fs_query(tb_build_view(path), &info) == TB_FS_OK && info.kind == TB_FS_REGULAR;
 }
 
 bool tb_build_is_directory(const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     return tb_fs_query(tb_build_view(path), &info) == TB_FS_OK && info.kind == TB_FS_DIRECTORY;
 }
 
@@ -157,7 +157,7 @@ static bool tb_build_names(const char *path, tb_build_strings *names)
 
 bool tb_build_remove_tree(const char *path)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_fs_result queried = tb_fs_query(tb_build_view(path), &info);
     if (queried == TB_FS_NOT_FOUND)
     {
@@ -198,7 +198,7 @@ static bool tb_build_list_into(const char *path, const char *prefix, tb_build_sk
         char *child = tb_build_join(path, name);
         char *relative =
             prefix[0] == '\0' ? tb_str_dup(NULL, name) : tb_fmt_string(NULL, "%s/%s", prefix, name);
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         if (tb_fs_query(tb_build_view(child), &info) != TB_FS_OK)
         {
             listed = false;
@@ -245,7 +245,7 @@ uint8_t *tb_build_read_file(const char *path, size_t *size)
         *size = 0;
         return NULL;
     }
-    uint8_t *bytes = tb_malloc(buffer.length == 0 ? 1 : buffer.length);
+    uint8_t *bytes = (uint8_t *)tb_malloc(buffer.length == 0 ? 1 : buffer.length);
     memcpy(bytes, buffer.data, buffer.length);
     *size = buffer.length;
     tb_fs_buffer_free(&buffer);

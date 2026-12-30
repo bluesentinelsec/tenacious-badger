@@ -61,7 +61,7 @@ static tb_gui_listbox *tb_gui_listbox_of(tb_widget widget);
 
 static void tb_gui_listbox_init(tb_widget widget, void *data)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
 
     listbox->blocks = &widget.gui->blocks;
     listbox->hot_row = SIZE_MAX;
@@ -69,7 +69,7 @@ static void tb_gui_listbox_init(tb_widget widget, void *data)
 
 static void tb_gui_listbox_destroy(tb_widget widget, void *data)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
 
     (void)widget;
     for (size_t index = 0; index < listbox->count; index++)
@@ -94,7 +94,7 @@ static const tb_style_element tb_gui_listbox_elements[TB_GUI_LISTBOX_ELEMENTS] =
     [TB_GUI_LISTBOX_SELECTION] = {"selection", TB_STYLE_COLOR},
     [TB_GUI_LISTBOX_HOT] = {"hot_color", TB_STYLE_COLOR},
     [TB_GUI_LISTBOX_ACTIVE] = {"active_color", TB_STYLE_COLOR},
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_LISTBOX_ACTIVE + 1)};
 
 static const tb_widget_style_desc tb_gui_listbox_style = {.name = "Listbox",
                                                           .states = TB_WIDGET_FOCUSED |
@@ -137,8 +137,8 @@ static void tb_gui_listbox_insert_text(tb_gui_listbox *listbox, size_t index, tb
     if (listbox->count == listbox->capacity)
     {
         listbox->capacity = listbox->capacity == 0 ? TB_GUI_LISTBOX_FIRST : listbox->capacity * 2;
-        listbox->items = tb_blocks_realloc_array(listbox->blocks, listbox->items, listbox->capacity,
-                                                 sizeof(*listbox->items));
+        listbox->items = (tb_gui_listbox_item *)tb_blocks_realloc_array(
+            listbox->blocks, listbox->items, listbox->capacity, sizeof(*listbox->items));
     }
     memmove(&listbox->items[index + 1], &listbox->items[index],
             (listbox->count - index) * sizeof(*listbox->items));
@@ -463,9 +463,9 @@ size_t tb_listbox_nearest(tb_widget listbox, float y)
 
 static tb_vec2 tb_gui_listbox_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_listbox *const listbox = data;
+    const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
     const float border = tb_style_in(widget, 0)->border_width;
-    const float ems = tb_gui_widget_font(widget, (tb_font_spec){0}).size * TB_GUI_LISTBOX_EMS;
+    const float ems = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_LISTBOX_EMS;
     const float width = listbox->width > 0.0f ? listbox->width : ems;
     const size_t rows = tb_gui_listbox_rows_shown(listbox);
     const float bar = listbox->count > rows ? tb_gui_bar_width(widget) : 0.0f;
@@ -476,7 +476,7 @@ static tb_vec2 tb_gui_listbox_measure(tb_widget widget, const void *data)
 
 static void tb_gui_listbox_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
     const float border = tb_style_in(widget, 0)->border_width;
     const tb_canvas_rect inner = tb_ui_rect_inset(rect, border, border);
     const float content = (float)listbox->count * tb_gui_listbox_row_height(widget);
@@ -522,7 +522,7 @@ static void tb_gui_listbox_draw_row(tb_widget widget, const tb_gui_listbox *list
 
 static void tb_gui_listbox_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_listbox *const listbox = data;
+    const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
     const tb_style *const style = tb_style_of(widget);
     const float row_height = tb_gui_listbox_row_height(widget);
     /* Rows are drawn within the view, and only those that can be seen. */
@@ -680,7 +680,7 @@ static bool tb_gui_listbox_key(tb_widget widget, tb_gui_listbox *listbox, const 
 
 static bool tb_gui_listbox_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
     const float row_height = tb_gui_listbox_row_height(widget);
 
     switch (event->kind)
@@ -741,7 +741,7 @@ static bool tb_gui_listbox_event(tb_widget widget, void *data, const tb_gui_even
 /* The items, a line each. */
 static bool tb_gui_listbox_get_items(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    tb_gui_listbox *const listbox = tb_widget_data(widget);
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)tb_widget_data(widget);
     size_t length = 1;
     bool fits = true;
 
@@ -755,7 +755,7 @@ static bool tb_gui_listbox_get_items(tb_widget widget, const void *data, tb_gui_
                    tb_size_add(length, 1, &length);
         }
         TB_ASSERT_MSG(fits, "a list's items are larger than memory");
-        char *const bytes = tb_blocks_alloc(listbox->blocks, length);
+        char *const bytes = (char *)tb_blocks_alloc(listbox->blocks, length);
         size_t at = 0;
         for (size_t index = 0; index < listbox->count; index++)
         {
@@ -779,7 +779,7 @@ static bool tb_gui_listbox_get_items(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_listbox_set_items(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
     const tb_text text = value->text;
     size_t start = 0;
 
@@ -799,7 +799,7 @@ static bool tb_gui_listbox_set_items(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_listbox_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -812,7 +812,7 @@ static bool tb_gui_listbox_set_width(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_listbox_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_listbox *const listbox = data;
+    const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
 
     (void)widget;
     *value = tb_gui_float(listbox->width);
@@ -821,7 +821,7 @@ static bool tb_gui_listbox_get_width(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_listbox_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
 
     (void)widget;
     if (value->integer < 0)
@@ -834,7 +834,7 @@ static bool tb_gui_listbox_set_height(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_listbox_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_listbox *const listbox = data;
+    const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
 
     (void)widget;
     *value = tb_gui_int(listbox->height);
@@ -843,7 +843,7 @@ static bool tb_gui_listbox_get_height(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_listbox_set_offset(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_listbox *const listbox = data;
+    tb_gui_listbox *const listbox = (tb_gui_listbox *)data;
 
     if (value->number < 0.0f)
     {
@@ -855,7 +855,7 @@ static bool tb_gui_listbox_set_offset(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_listbox_get_offset(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_listbox *const listbox = data;
+    const tb_gui_listbox *const listbox = (const tb_gui_listbox *)data;
 
     (void)widget;
     *value = tb_gui_float(listbox->offset);
@@ -892,13 +892,13 @@ static const tb_gui_property tb_gui_listbox_properties[] = {
 
 static const tb_widget_class tb_gui_listbox_kind = {
     .name = "listbox",
-    .role = TB_GUI_ROLE_LIST,
     .data_size = sizeof(tb_gui_listbox),
     .properties = tb_gui_listbox_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_listbox_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK |
              TB_WIDGET_CLASS_NOT_TYPED | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_LIST,
     .init = tb_gui_listbox_init,
     .destroy = tb_gui_listbox_destroy,
     .measure = tb_gui_listbox_measure,
@@ -909,7 +909,9 @@ static const tb_widget_class tb_gui_listbox_kind = {
 
 static tb_gui_listbox *tb_gui_listbox_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_listbox_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_listbox *)(tb_widget_class_of(widget) == &tb_gui_listbox_kind
+                                  ? tb_widget_data(widget)
+                                  : NULL);
 }
 
 const tb_widget_class *tb_listbox_class(void)
@@ -919,7 +921,7 @@ const tb_widget_class *tb_listbox_class(void)
 
 tb_widget tb_listbox(tb_widget parent, const tb_listbox_desc *desc)
 {
-    const tb_listbox_desc chosen = desc != NULL ? *desc : (tb_listbox_desc){0};
+    const tb_listbox_desc chosen = desc != NULL ? *desc : (tb_listbox_desc)TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_listbox_kind);
     const tb_gui_value values[] = {tb_gui_enum((int32_t)chosen.selectmode),
                                    tb_gui_float(chosen.width), tb_gui_int(chosen.height),

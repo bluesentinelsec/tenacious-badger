@@ -57,8 +57,9 @@ static uint64_t tb_build_number(tb_build_image *image, uint64_t at, size_t width
 /* Adds the terminated text at a place. */
 static void tb_build_add_name(tb_build_image *image, uint64_t at, tb_build_strings *links)
 {
-    const uint8_t *const end =
-        at < image->size ? memchr(image->bytes + at, '\0', image->size - (size_t)at) : NULL;
+    const uint8_t *const end = (const uint8_t *)(at < image->size ? memchr(image->bytes + at, '\0',
+                                                                           image->size - (size_t)at)
+                                                                  : NULL);
 
     if (end == NULL)
     {

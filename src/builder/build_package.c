@@ -251,7 +251,7 @@ static char *tb_build_runner_inputs(const tb_build_session *session, const uint8
     const size_t head_length = tb_str_length(head);
     const size_t count = embed ? size : 1;
     const size_t capacity = head_length + count * 5 + count / TB_BUILD_BYTES_PER_LINE + 16;
-    char *text = tb_malloc(capacity);
+    char *text = (char *)tb_malloc(capacity);
     size_t written = 0;
     for (; written < head_length; written++)
     {

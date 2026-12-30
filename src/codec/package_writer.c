@@ -45,7 +45,7 @@ struct tb_package_writer
 static tb_package_result tb_package_emit(tb_package_writer *writer, const void *bytes,
                                          size_t length, bool plain)
 {
-    const unsigned char *input = bytes;
+    const unsigned char *input = (const unsigned char *)bytes;
     unsigned char buffer[TB_PACKAGE_WRITE_BUFFER] = {0};
     if (writer->failed)
     {
@@ -138,7 +138,7 @@ void tb_package_writer_destroy(tb_package_writer *writer)
                           writer->entries[index].name_length + 1, 1);
     }
     tb_allocator_free(&allocator, writer->entries, writer->capacity * sizeof(tb_package_written),
-                      _Alignof(tb_package_written));
+                      TB_ALIGN_OF(tb_package_written));
     tb_package_wipe(writer->key, sizeof(writer->key));
     TB_ALLOCATOR_DELETE(&allocator, tb_package_writer, writer);
 }
@@ -148,7 +148,7 @@ static tb_package_written *tb_package_remember(tb_package_writer *writer, const 
                                                size_t name_length)
 {
     tb_package_written *written = NULL;
-    char *copy = tb_allocator_alloc(&writer->allocator, name_length + 1, 1);
+    char *copy = (char *)tb_allocator_alloc(&writer->allocator, name_length + 1, 1);
     memcpy(copy, name, name_length);
     copy[name_length] = '\0';
     if (!tb_set_put(writer->names, copy))
@@ -160,9 +160,9 @@ static tb_package_written *tb_package_remember(tb_package_writer *writer, const 
     {
         const size_t capacity = writer->capacity == 0 ? 64u : writer->capacity * 2;
         TB_ASSERT(writer->capacity <= SIZE_MAX / 2 / sizeof(tb_package_written));
-        writer->entries = tb_allocator_realloc(
+        writer->entries = (tb_package_written *)tb_allocator_realloc(
             &writer->allocator, writer->entries, writer->capacity * sizeof(tb_package_written),
-            capacity * sizeof(tb_package_written), _Alignof(tb_package_written));
+            capacity * sizeof(tb_package_written), TB_ALIGN_OF(tb_package_written));
         writer->capacity = capacity;
     }
     written = &writer->entries[writer->count];
@@ -200,7 +200,7 @@ tb_package_result tb_package_add(tb_package_writer *writer, const char *name, si
     if (level > 0 && size > 0)
     {
         bound = tb_deflate_bound(size);
-        compressed = tb_allocator_alloc(&writer->allocator, bound, 1);
+        compressed = (unsigned char *)tb_allocator_alloc(&writer->allocator, bound, 1);
         if (tb_deflate(TB_DEFLATE_RAW, level, bytes, size, compressed, bound, &compressed_size) ==
                 TB_DEFLATE_OK &&
             compressed_size < size)
@@ -222,8 +222,8 @@ tb_package_result tb_package_add(tb_package_writer *writer, const char *name, si
 
 static int tb_package_compare_names(const void *left, const void *right, void *context)
 {
-    const tb_package_written *const first = left;
-    const tb_package_written *const second = right;
+    const tb_package_written *const first = (const tb_package_written *)left;
+    const tb_package_written *const second = (const tb_package_written *)right;
     const size_t shorter =
         first->name_length < second->name_length ? first->name_length : second->name_length;
     const int order = memcmp(first->name, second->name, shorter);
@@ -256,7 +256,8 @@ tb_package_result tb_package_writer_finish(tb_package_writer *writer)
     {
         index_size += TB_PACKAGE_RECORD_SIZE + writer->entries[entry].name_length;
     }
-    index = tb_allocator_alloc(&writer->allocator, index_size == 0 ? 1 : index_size, 1);
+    index = (unsigned char *)tb_allocator_alloc(&writer->allocator,
+                                                index_size == 0 ? 1 : index_size, 1);
     for (size_t entry = 0; entry < writer->count; entry++)
     {
         const tb_package_written *const written = &writer->entries[entry];

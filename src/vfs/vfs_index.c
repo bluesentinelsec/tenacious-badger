@@ -22,7 +22,7 @@ bool tb_vfs_name_is_valid(const char *name, size_t length, bool allow_root)
     }
     while (start <= length)
     {
-        const char *const slash = memchr(name + start, '/', length - start);
+        const char *const slash = (const char *)memchr(name + start, '/', length - start);
         const size_t end = slash == NULL ? length : (size_t)(slash - name);
         const size_t component = end - start;
         const bool dots = (component == 1 && name[start] == '.') ||
@@ -46,7 +46,7 @@ void tb_vfs_index_free(tb_vfs_index *index)
 {
     TB_ASSERT(index != NULL);
     tb_allocator_free(&index->allocator, index->nodes, index->capacity * sizeof(tb_vfs_node),
-                      _Alignof(tb_vfs_node));
+                      TB_ALIGN_OF(tb_vfs_node));
     tb_allocator_free(&index->allocator, index->names, index->names_capacity, 1);
     *index = (tb_vfs_index){0};
 }
@@ -57,9 +57,9 @@ static tb_vfs_node *tb_vfs_index_push(tb_vfs_index *index)
     {
         const size_t capacity = index->capacity == 0 ? 64u : index->capacity * 2;
         TB_ASSERT(index->capacity <= SIZE_MAX / 2 / sizeof(tb_vfs_node));
-        index->nodes = tb_allocator_realloc(&index->allocator, index->nodes,
-                                            index->capacity * sizeof(tb_vfs_node),
-                                            capacity * sizeof(tb_vfs_node), _Alignof(tb_vfs_node));
+        index->nodes = (tb_vfs_node *)tb_allocator_realloc(
+            &index->allocator, index->nodes, index->capacity * sizeof(tb_vfs_node),
+            capacity * sizeof(tb_vfs_node), TB_ALIGN_OF(tb_vfs_node));
         index->capacity = capacity;
     }
     index->count++;
@@ -80,8 +80,8 @@ void tb_vfs_index_add(tb_vfs_index *index, const char *name, size_t length, tb_v
             TB_ASSERT(capacity <= SIZE_MAX / 2);
             capacity *= 2;
         }
-        index->names = tb_allocator_realloc(&index->allocator, index->names, index->names_capacity,
-                                            capacity, 1);
+        index->names = (char *)tb_allocator_realloc(&index->allocator, index->names,
+                                                    index->names_capacity, capacity, 1);
         index->names_capacity = capacity;
     }
     memcpy(index->names + index->names_length, name, length);
@@ -113,9 +113,9 @@ static int tb_vfs_compare_bytes(const char *left, size_t left_length, const char
 /* `context` is the index's names, which the nodes refer into. */
 static int tb_vfs_compare_nodes(const void *left, const void *right, void *context)
 {
-    const char *const names = context;
-    const tb_vfs_node *const first = left;
-    const tb_vfs_node *const second = right;
+    const char *const names = (const char *)context;
+    const tb_vfs_node *const first = (const tb_vfs_node *)left;
+    const tb_vfs_node *const second = (const tb_vfs_node *)right;
     const int order = tb_vfs_compare_bytes(names + first->name, first->name_length,
                                            names + second->name, second->name_length);
     if (order != 0)

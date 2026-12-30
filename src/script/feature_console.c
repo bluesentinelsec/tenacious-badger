@@ -70,7 +70,7 @@ static void tb_script_console_input(mrb_state *mrb, mrb_value io)
 
 static void tb_script_console_write(mrb_state *mrb, tb_script_stream stream, mrb_value text)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     const tb_script_console *console = script->console;
     if (!console->write_stream(console->context, stream, RSTRING_PTR(text),
                                (size_t)RSTRING_LEN(text)))
@@ -92,7 +92,7 @@ static bool tb_script_console_fill(mrb_state *mrb, tb_script *script)
     {
         size_t capacity =
             script->input_capacity == 0 ? TB_SCRIPT_CONSOLE_CHUNK * 2 : script->input_capacity * 2;
-        script->input = tb_realloc(script->input, capacity);
+        script->input = (char *)tb_realloc(script->input, capacity);
         script->input_capacity = capacity;
     }
     const tb_script_console *console = script->console;
@@ -123,7 +123,7 @@ static mrb_value tb_script_console_take(mrb_state *mrb, tb_script *script, size_
 /* The next line of input with its "\n", the rest at the end, or nil after it. */
 static mrb_value tb_script_console_line(mrb_state *mrb)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     size_t scanned = 0;
     for (;;)
     {
@@ -260,7 +260,7 @@ static mrb_value tb_script_io_gets(mrb_state *mrb, mrb_value self)
 static mrb_value tb_script_io_read(mrb_state *mrb, mrb_value self)
 {
     tb_script_console_input(mrb, self);
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     while (tb_script_console_fill(mrb, script))
     {
     }
@@ -287,7 +287,7 @@ static mrb_value tb_script_io_each_line(mrb_state *mrb, mrb_value self)
 /* IO#flush: writes out what the streams hold; returns the IO. */
 static mrb_value tb_script_io_flush(mrb_state *mrb, mrb_value self)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     const tb_script_console *console = script->console;
     if (!console->flush(console->context))
     {
@@ -471,7 +471,7 @@ static mrb_value tb_script_console_stream(mrb_state *mrb, struct RClass *io, mrb
 
 mrb_value tb_script_console_define(mrb_state *mrb, void *userdata)
 {
-    tb_script *script = userdata;
+    tb_script *script = (tb_script *)userdata;
     mrb_define_class(mrb, "IOError", E_STANDARD_ERROR);
     struct RClass *system_exit = mrb_define_class(mrb, "SystemExit", mrb->eException_class);
     mrb_define_method(mrb, system_exit, "status", tb_script_exit_status, MRB_ARGS_NONE());

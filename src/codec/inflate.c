@@ -1352,9 +1352,9 @@ tb_deflate_result tb_inflater_run(tb_inflater *inflater, const void *input, size
     {
         return inflater->failure;
     }
-    io.input = input;
+    io.input = (const unsigned char *)input;
     io.input_length = input_length;
-    io.output = output;
+    io.output = (unsigned char *)output;
     io.output_capacity = output_capacity;
     while (tb_inflate_step(inflater, &io))
     {

@@ -19,7 +19,7 @@ static bool tb_dxgi_display_path(const WCHAR *name, const DISPLAYCONFIG_PATH_INF
 {
     for (UINT32 index = 0; index < count; index++)
     {
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {0};
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source = TB_ZERO;
         source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
         source.header.size = sizeof(source);
         source.header.adapterId = paths[index].sourceInfo.adapterId;
@@ -38,7 +38,7 @@ static bool tb_dxgi_display_path(const WCHAR *name, const DISPLAYCONFIG_PATH_INF
  * which its owner sets; 0 where it does not say. */
 static float tb_dxgi_sdr_white(const WCHAR *name)
 {
-    DISPLAYCONFIG_SDR_WHITE_LEVEL level = {0};
+    DISPLAYCONFIG_SDR_WHITE_LEVEL level = TB_ZERO;
     DISPLAYCONFIG_PATH_INFO found = {0};
     DISPLAYCONFIG_PATH_INFO *paths = NULL;
     DISPLAYCONFIG_MODE_INFO *modes = NULL;
@@ -52,8 +52,8 @@ static float tb_dxgi_sdr_white(const WCHAR *name)
     {
         return 0.0f;
     }
-    paths = tb_calloc(path_count, sizeof(*paths));
-    modes = tb_calloc(mode_count, sizeof(*modes));
+    paths = (DISPLAYCONFIG_PATH_INFO *)tb_calloc(path_count, sizeof(*paths));
+    modes = (DISPLAYCONFIG_MODE_INFO *)tb_calloc(mode_count, sizeof(*modes));
     if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &path_count, paths, &mode_count, modes, NULL) ==
             ERROR_SUCCESS &&
         tb_dxgi_display_path(name, paths, path_count, &found))
@@ -79,7 +79,7 @@ static bool tb_dxgi_read_output(IDXGIOutput *output, HMONITOR monitor, tb_rhi_di
     DXGI_OUTPUT_DESC1 desc = {0};
     bool found = false;
 
-    if (FAILED(IDXGIOutput_QueryInterface(output, &IID_IDXGIOutput6, (void **)&output6)))
+    if (FAILED(IDXGIOutput_QueryInterface(output, TB_COM_ID(IID_IDXGIOutput6), (void **)&output6)))
     {
         return false;
     }
@@ -118,7 +118,7 @@ static void tb_dxgi_find_display(IDXGIFactory6 *factory, HMONITOR monitor, tb_rh
 void tb_dxgi_display_of(tb_dxgi_display *asked, tb_dxgi_create_factory create_factory,
                         struct tb_window *window, tb_rhi_display *display)
 {
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     HMONITOR monitor = NULL;
 
     *display = (tb_rhi_display){0};
@@ -134,7 +134,7 @@ void tb_dxgi_display_of(tb_dxgi_display *asked, tb_dxgi_create_factory create_fa
         tb_dxgi_display_forget(asked);
     }
     if (asked->factory == NULL &&
-        FAILED(create_factory(0, &IID_IDXGIFactory6, (void **)&asked->factory)))
+        FAILED(create_factory(0, TB_COM_ID(IID_IDXGIFactory6), (void **)&asked->factory)))
     {
         asked->factory = NULL;
         return;

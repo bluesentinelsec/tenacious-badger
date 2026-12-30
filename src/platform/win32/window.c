@@ -82,12 +82,12 @@ typedef struct tb_win32_window
 
 static tb_win32_system *tb_win32_of(const tb_window_system *system)
 {
-    return system->native;
+    return (tb_win32_system *)system->native;
 }
 
 static tb_win32_window *tb_win32_window_of(const tb_window *window)
 {
-    return window->native;
+    return (tb_win32_window *)window->native;
 }
 
 HWND tb_win32_clipboard_owner(const tb_window_system *system)
@@ -138,7 +138,7 @@ static wchar_t *tb_win32_wide(const char *text)
     {
         return NULL;
     }
-    wide = tb_calloc(units + 1, sizeof(wchar_t));
+    wide = (wchar_t *)tb_calloc(units + 1, sizeof(wchar_t));
     (void)tb_utf8_to_utf16(text, length, (uint16_t *)wide, units, &units);
     wide[units] = L'\0';
     return wide;
@@ -185,7 +185,7 @@ static double tb_win32_monitor_scale(const tb_win32_system *native, HMONITOR mon
 static void tb_win32_describe_monitor(const tb_win32_system *native, HMONITOR monitor,
                                       tb_display *display, wchar_t *device)
 {
-    MONITORINFOEXW info = {.cbSize = sizeof(MONITORINFOEXW)};
+    MONITORINFOEXW info = {0};
     DEVMODEW mode = {.dmSize = sizeof(DEVMODEW)};
     DISPLAY_DEVICEW device_info = {.cb = sizeof(DISPLAY_DEVICEW)};
     HDC context = NULL;
@@ -246,7 +246,8 @@ static BOOL CALLBACK tb_win32_add_monitor(HMONITOR monitor, HDC context, LPRECT 
 
 static void tb_win32_read_displays(tb_window_system *system)
 {
-    tb_win32_monitors *const monitors = tb_calloc(1, sizeof(tb_win32_monitors));
+    tb_win32_monitors *const monitors =
+        (tb_win32_monitors *)tb_calloc(1, sizeof(tb_win32_monitors));
 
     monitors->native = tb_win32_of(system);
     (void)EnumDisplayMonitors(NULL, NULL, tb_win32_add_monitor, (LPARAM)monitors);
@@ -261,7 +262,7 @@ static void tb_win32_display_device(const tb_window_system *system, size_t index
     tb_display wanted = {0};
     const POINT corner = {0, 0};
     HMONITOR monitor = NULL;
-    MONITORINFOEXW info = {.cbSize = sizeof(MONITORINFOEXW)};
+    MONITORINFOEXW info = {0};
 
     tb_window_system_display(system, index, &wanted);
     monitor = MonitorFromPoint(
@@ -1164,7 +1165,7 @@ static LRESULT CALLBACK tb_win32_window_procedure(HWND handle, UINT message, WPA
     if (message == WM_NCCREATE)
     {
         const CREATESTRUCTW *const creation = (const CREATESTRUCTW *)parameter;
-        window = creation->lpCreateParams;
+        window = (tb_window *)creation->lpCreateParams;
         (void)SetWindowLongPtrW(handle, GWLP_USERDATA, (LONG_PTR)window);
         tb_win32_window_of(window)->handle = handle;
     }
@@ -1244,7 +1245,7 @@ static void tb_win32_wake(tb_window_system *system)
 static tb_window_result tb_win32_create(tb_window *window, tb_window_error *error)
 {
     tb_win32_system *const system = tb_win32_of(window->system);
-    tb_win32_window *const native = tb_calloc(1, sizeof(tb_win32_window));
+    tb_win32_window *const native = (tb_win32_window *)tb_calloc(1, sizeof(tb_win32_window));
     wchar_t *const title = tb_win32_wide(window->options.title);
     HWND handle = NULL;
 
@@ -1388,10 +1389,10 @@ static bool tb_win32_key_label(tb_window_system *system, tb_key key, char *label
 }
 
 static const tb_window_ops tb_win32_ops = {
+    .key_label = tb_win32_key_label,
     .close = tb_win32_close,
     .pump = tb_win32_pump,
     .wake = tb_win32_wake,
-    .key_label = tb_win32_key_label,
     .create = tb_win32_create,
     .destroy = tb_win32_destroy,
     .configure = tb_win32_configure,
@@ -1459,7 +1460,7 @@ tb_window_result tb_native_window_open(tb_window_system *system, tb_window_backe
         return tb_window_fail(error, TB_WINDOW_UNAVAILABLE, "%s windowing is not on Windows",
                               tb_window_backend_name(requested));
     }
-    native = tb_calloc(1, sizeof(tb_win32_system));
+    native = (tb_win32_system *)tb_calloc(1, sizeof(tb_win32_system));
     (void)GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                  GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                              (LPCWSTR)(void *)tb_win32_window_procedure, &native->instance);

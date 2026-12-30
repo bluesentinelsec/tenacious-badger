@@ -326,18 +326,18 @@ TB_STATIC_ASSERT((size_t)TB_JOB_PRIORITY_BACKGROUND + 1 == TB_JOBS_PRIORITY_COUN
                  "a priority is the index of its queues");
 
 /* The worker that the calling thread is, of whichever scheduler, or NULL. */
-static _Thread_local tb_jobs_worker *tb_jobs_this_worker = NULL;
+static TB_THREAD_LOCAL tb_jobs_worker *tb_jobs_this_worker = NULL;
 
 /* Where a thread that is not a worker looks first when it steals. A count
  * of its own, so that looking writes nothing that is shared. */
-static _Thread_local size_t tb_jobs_next_victim_here = 0;
+static TB_THREAD_LOCAL size_t tb_jobs_next_victim_here = 0;
 
 /* The job that the calling thread is running, innermost, or NULL, and the
  * scheduler it is a job of. */
-static _Thread_local tb_job_slot *tb_jobs_running_slot = NULL;
-static _Thread_local tb_jobs *tb_jobs_running_scheduler = NULL;
+static TB_THREAD_LOCAL tb_job_slot *tb_jobs_running_slot = NULL;
+static TB_THREAD_LOCAL tb_jobs *tb_jobs_running_scheduler = NULL;
 
-static _Noreturn void tb_jobs_fail(const char *diagnostic)
+static TB_NORETURN void tb_jobs_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }
@@ -366,8 +366,8 @@ static tb_jobs_worker *tb_jobs_worker_here(const tb_jobs *jobs)
 static tb_job_slot *tb_jobs_slot(tb_jobs *jobs, uint32_t id)
 {
     const uint32_t index = id - 1;
-    tb_job_slot *const block =
-        tb_platform_atomic_pointer_load(&jobs->slot_blocks[index / TB_JOBS_SLOTS_PER_BLOCK]);
+    tb_job_slot *const block = (tb_job_slot *)tb_platform_atomic_pointer_load(
+        &jobs->slot_blocks[index / TB_JOBS_SLOTS_PER_BLOCK]);
 
     return &block[index % TB_JOBS_SLOTS_PER_BLOCK];
 }
@@ -375,8 +375,8 @@ static tb_job_slot *tb_jobs_slot(tb_jobs *jobs, uint32_t id)
 static tb_job_edge *tb_jobs_edge(tb_jobs *jobs, uint32_t id)
 {
     const uint32_t index = id - 1;
-    tb_job_edge *const block =
-        tb_platform_atomic_pointer_load(&jobs->edge_blocks[index / TB_JOBS_EDGES_PER_BLOCK]);
+    tb_job_edge *const block = (tb_job_edge *)tb_platform_atomic_pointer_load(
+        &jobs->edge_blocks[index / TB_JOBS_EDGES_PER_BLOCK]);
 
     return &block[index % TB_JOBS_EDGES_PER_BLOCK];
 }
@@ -387,15 +387,16 @@ static tb_job_extras *tb_jobs_extras(tb_jobs *jobs, uint32_t id)
 {
     const uint32_t index = id - 1;
     tb_platform_atomic_pointer *const place = &jobs->extras_blocks[index / TB_JOBS_SLOTS_PER_BLOCK];
-    tb_job_extras *block = tb_platform_atomic_pointer_load(place);
+    tb_job_extras *block = (tb_job_extras *)tb_platform_atomic_pointer_load(place);
 
     if (block == NULL)
     {
         tb_mutex_lock(&jobs->pool_lock);
-        block = tb_platform_atomic_pointer_load(place);
+        block = (tb_job_extras *)tb_platform_atomic_pointer_load(place);
         if (block == NULL)
         {
-            block = tb_blocks_calloc(&jobs->blocks, TB_JOBS_SLOTS_PER_BLOCK, sizeof(tb_job_extras));
+            block = (tb_job_extras *)tb_blocks_calloc(&jobs->blocks, TB_JOBS_SLOTS_PER_BLOCK,
+                                                      sizeof(tb_job_extras));
             tb_platform_atomic_pointer_store(place, block);
         }
         tb_mutex_unlock(&jobs->pool_lock);
@@ -857,7 +858,7 @@ static void tb_jobs_share(tb_job_shared_queue *queue, tb_job_slot *slot)
      * thread got in first. */
     do
     {
-        slot->next_queued = newest;
+        slot->next_queued = (tb_job_slot *)newest;
     } while (!tb_platform_atomic_pointer_compare_exchange(&queue->newest_arrival, &newest, slot));
 }
 
@@ -865,7 +866,8 @@ static void tb_jobs_share(tb_job_shared_queue *queue, tb_job_slot *slot)
  * queue's lock, and there are no departures. */
 static void tb_jobs_admit_arrivals(tb_job_shared_queue *queue)
 {
-    tb_job_slot *arrival = tb_platform_atomic_pointer_exchange(&queue->newest_arrival, NULL);
+    tb_job_slot *arrival =
+        (tb_job_slot *)tb_platform_atomic_pointer_exchange(&queue->newest_arrival, NULL);
     tb_job_slot *first = NULL;
     size_t count = 0;
 
@@ -1019,7 +1021,7 @@ static tb_job_slot *tb_jobs_steal(tb_jobs *jobs, tb_jobs_worker *worker, size_t 
         {
             continue;
         }
-        slot = tb_job_deque_steal(&victim->queues[priority]);
+        slot = (tb_job_slot *)tb_job_deque_steal(&victim->queues[priority]);
         if (slot != NULL)
         {
             return slot;
@@ -1041,7 +1043,7 @@ static tb_job_slot *tb_jobs_find(tb_jobs *jobs, tb_jobs_worker *worker)
         if (worker != NULL)
         {
             own_queue = &worker->queues[priority];
-            slot = tb_job_deque_pop(own_queue);
+            slot = (tb_job_slot *)tb_job_deque_pop(own_queue);
             if (slot != NULL)
             {
                 return slot;
@@ -1306,8 +1308,8 @@ static bool tb_jobs_timer_add(tb_jobs *jobs, tb_job_slot *slot, bool *is_first)
              * than half the largest size. */
             capacity = jobs->timer_capacity * 2;
         }
-        jobs->timers =
-            tb_blocks_realloc_array(&jobs->blocks, jobs->timers, capacity, sizeof(uint32_t));
+        jobs->timers = (uint32_t *)tb_blocks_realloc_array(&jobs->blocks, jobs->timers, capacity,
+                                                           sizeof(uint32_t));
         jobs->timer_capacity = capacity;
     }
     jobs->timers[jobs->timer_length] = slot->id;
@@ -1619,7 +1621,7 @@ static void tb_jobs_work_until(tb_jobs *jobs, tb_jobs_worker *worker, const tb_j
          * where taking it touches nothing that is shared. */
         if (worker != NULL)
         {
-            slot = tb_job_deque_pop(&worker->queues[TB_JOB_PRIORITY_FOREGROUND]);
+            slot = (tb_job_slot *)tb_job_deque_pop(&worker->queues[TB_JOB_PRIORITY_FOREGROUND]);
         }
         if (slot == NULL)
         {
@@ -1656,7 +1658,7 @@ static void tb_jobs_work_until(tb_jobs *jobs, tb_jobs_worker *worker, const tb_j
 
 static void tb_jobs_worker_main(void *argument)
 {
-    tb_jobs_worker *const worker = argument;
+    tb_jobs_worker *const worker = (tb_jobs_worker *)argument;
     const tb_jobs_reason reason = {.is_worker = true};
 
     tb_jobs_this_worker = worker;
@@ -1716,16 +1718,17 @@ tb_jobs *tb_jobs_create(const tb_jobs_options *options)
     }
 
     const tb_blocks blocks = tb_blocks_make(options != NULL ? options->allocator : NULL);
-    jobs = tb_blocks_calloc(&blocks, 1, sizeof(*jobs));
+    jobs = (tb_jobs *)tb_blocks_calloc(&blocks, 1, sizeof(*jobs));
     jobs->blocks = blocks;
     jobs->worker_count = worker_count;
     if (options != NULL)
     {
         jobs->pending_limit = options->pending_limit;
     }
-    jobs->workers = tb_blocks_calloc(&jobs->blocks, worker_count, sizeof(tb_jobs_worker));
-    jobs->queue_storage =
-        tb_blocks_calloc(&jobs->blocks, storage_count, sizeof(tb_platform_atomic_pointer));
+    jobs->workers =
+        (tb_jobs_worker *)tb_blocks_calloc(&jobs->blocks, worker_count, sizeof(tb_jobs_worker));
+    jobs->queue_storage = (tb_platform_atomic_pointer *)tb_blocks_calloc(
+        &jobs->blocks, storage_count, sizeof(tb_platform_atomic_pointer));
     for (size_t index = 0; index < worker_count; index++)
     {
         tb_jobs_worker *const worker = &jobs->workers[index];
@@ -1913,7 +1916,7 @@ static bool tb_jobs_set_extras(tb_jobs *jobs, tb_job_slot *slot,
     tb_jobs_extras(jobs, slot->id)->deadline = 0;
     if (tb_jobs_extras(jobs, slot->id)->outcome != NULL)
     {
-        *tb_jobs_extras(jobs, slot->id)->outcome = (tb_job_outcome){0};
+        *tb_jobs_extras(jobs, slot->id)->outcome = (tb_job_outcome)TB_ZERO;
     }
     if (description->delay_nanoseconds == 0 && description->interval_nanoseconds == 0)
     {
@@ -2240,7 +2243,7 @@ typedef struct tb_jobs_loop
  * that take part. */
 static void tb_jobs_run_ranges(void *argument)
 {
-    tb_jobs_loop *const loop = argument;
+    tb_jobs_loop *const loop = (tb_jobs_loop *)argument;
     size_t first = tb_platform_atomic_size_load(&loop->claimed);
 
     while (first < loop->count)

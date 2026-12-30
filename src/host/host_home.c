@@ -497,7 +497,7 @@ bool tb_host_home_listing(const tb_host_home *home)
 
 static void tb_host_home_list_focused(void *user, const tb_host_entry *entry)
 {
-    tb_host_home *const home = user;
+    tb_host_home *const home = (tb_host_home *)user;
 
     if (home->listing)
     {
@@ -507,7 +507,7 @@ static void tb_host_home_list_focused(void *user, const tb_host_entry *entry)
 
 static void tb_host_home_list_chosen(void *user, const tb_host_entry *entry)
 {
-    tb_host_home *const home = user;
+    tb_host_home *const home = (tb_host_home *)user;
 
     home->chosen(home->user, entry);
 }
@@ -531,7 +531,7 @@ void tb_host_home_set_screen(tb_host_home *home, tb_widget screen)
 
 tb_host_home *tb_host_home_create(const tb_host_home_desc *desc)
 {
-    tb_host_home *const home = tb_calloc(1, sizeof(*home));
+    tb_host_home *const home = (tb_host_home *)tb_calloc(1, sizeof(*home));
 
     home->renderer = desc->renderer;
     home->chosen = desc->chosen;
@@ -549,13 +549,10 @@ tb_host_home *tb_host_home_create(const tb_host_home_desc *desc)
                                                       desc->categories, desc->category_count),
                                 &captured);
     }
-    home->list = tb_host_list_create(&(tb_host_list_desc){.entries = desc->entries,
-                                                          .count = desc->count,
-                                                          .categories = desc->categories,
-                                                          .category_count = desc->category_count,
-                                                          .focused = tb_host_home_list_focused,
-                                                          .chosen = tb_host_home_list_chosen,
-                                                          .user = home});
+    home->list = tb_host_list_create(TB_TEMPORARY(
+        tb_host_list_desc, .entries = desc->entries, .count = desc->count,
+        .categories = desc->categories, .category_count = desc->category_count,
+        .focused = tb_host_home_list_focused, .chosen = tb_host_home_list_chosen, .user = home));
     tb_host_home_set_screen(home, desc->screen);
     return home;
 }

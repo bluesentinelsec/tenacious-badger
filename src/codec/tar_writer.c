@@ -174,8 +174,8 @@ static void tb_tar_records_append(tb_tar_writer *writer, const char *bytes, size
             TB_ASSERT(capacity <= SIZE_MAX / 2);
             capacity *= 2;
         }
-        writer->records = tb_allocator_realloc(&writer->allocator, writer->records,
-                                               writer->records_capacity, capacity, 1);
+        writer->records = (char *)tb_allocator_realloc(&writer->allocator, writer->records,
+                                                       writer->records_capacity, capacity, 1);
         writer->records_capacity = capacity;
     }
     memcpy(writer->records + writer->records_length, bytes, length);
@@ -402,7 +402,7 @@ tb_tar_result tb_tar_write_entry(tb_tar_writer *writer, const tb_tar_entry *entr
     /* A directory's name is written with a slash after it. */
     TB_ASSERT(entry->name_length < SIZE_MAX - 1);
     length = entry->name_length + (entry->type == TB_TAR_DIRECTORY ? 1u : 0u);
-    path = tb_allocator_alloc(&writer->allocator, length, 1);
+    path = (char *)tb_allocator_alloc(&writer->allocator, length, 1);
     memcpy(path, entry->name, entry->name_length);
     if (entry->type == TB_TAR_DIRECTORY)
     {

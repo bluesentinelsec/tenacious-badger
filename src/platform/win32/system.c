@@ -89,7 +89,7 @@ void tb_win32_processors_finish(const tb_win32_processor_tally *tally,
  * Asking the system.
  * ------------------------------------------------------------------------- */
 
-static _Noreturn void tb_win32_system_fail(const char *diagnostic)
+static TB_NORETURN void tb_win32_system_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }
@@ -184,7 +184,7 @@ static void tb_win32_tally_processors(tb_win32_processor_tally *tally)
         {
             (void)HeapFree(heap, 0, records);
         }
-        records = HeapAlloc(heap, 0, records_size);
+        records = (BYTE *)HeapAlloc(heap, 0, records_size);
         if (records == NULL)
         {
             tb_win32_system_fail("platform.system: tb_system_get_processors on win32: no "
@@ -218,7 +218,8 @@ tb_win32_processor *tb_win32_new_processor_list(size_t *count, uint8_t *fastest_
     tb_win32_tally_processors(&counted);
     *count = 0;
     *fastest_class = counted.fastest_class;
-    list = HeapAlloc(GetProcessHeap(), 0, (counted.logical_count + 1) * sizeof(*list));
+    list = (tb_win32_processor *)HeapAlloc(GetProcessHeap(), 0,
+                                           (counted.logical_count + 1) * sizeof(*list));
     /* coverage-off: the heap of the process has room for a few kilobytes */
     if (list == NULL)
     {

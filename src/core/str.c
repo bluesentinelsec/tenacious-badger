@@ -165,7 +165,7 @@ static char *tb_str_new(const tb_allocator *allocator, size_t length)
     {
         tb_memory_fail(1, length, TB_STR_ALIGNMENT);
     }
-    string = tb_allocator_alloc(allocator, size, TB_STR_ALIGNMENT);
+    string = (char *)tb_allocator_alloc(allocator, size, TB_STR_ALIGNMENT);
     string[length] = '\0';
     return string;
 }

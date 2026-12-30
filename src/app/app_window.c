@@ -398,7 +398,7 @@ static bool tb_app_open_files(tb_app *app)
     char directory[TB_APP_PATH_CAPACITY] = {0};
     char bundled[TB_APP_PATH_CAPACITY] = {0};
     char cache[TB_APP_PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (tb_setting_boolean(app->engine->shaders.runtime_compile) &&
         tb_shader_cache_default_directory(cache, sizeof(cache)))
@@ -472,7 +472,7 @@ static tb_vec4 tb_app_clear_color(const tb_app *app)
 /* The backend the renderer draws through. */
 static tb_rhi_backend tb_app_backend(const tb_app *app)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     tb_rhi_device_info_of(tb_renderer_device(app->renderer), &info);
     return info.backend;
@@ -649,14 +649,14 @@ void tb_app_draw_frame(tb_app *app, const tb_game_time *time)
 
 static void tb_app_on_begin(void *context)
 {
-    const tb_app *const app = context;
+    const tb_app *const app = (const tb_app *)context;
 
     tb_renderer_wait_for_input(app->renderer);
 }
 
 static void tb_app_on_tick(void *context, const tb_game_time *time)
 {
-    tb_app *const app = context;
+    tb_app *const app = (tb_app *)context;
 
     if (app->desc->callbacks.tick != NULL)
     {
@@ -681,7 +681,7 @@ static void tb_app_update_audio(tb_app *app, const tb_game_time *time)
 
 static void tb_app_on_frame(void *context, const tb_game_time *time)
 {
-    tb_app *const app = context;
+    tb_app *const app = (tb_app *)context;
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
     /* A frame the window system asks for while it holds the thread comes
@@ -716,7 +716,7 @@ static void tb_app_on_frame(void *context, const tb_game_time *time)
 
 static bool tb_app_on_event(void *context, const tb_window_event *event)
 {
-    tb_app *const app = context;
+    tb_app *const app = (tb_app *)context;
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
     if (app->audio != NULL &&
@@ -745,7 +745,7 @@ static bool tb_app_on_event(void *context, const tb_window_event *event)
 
 static bool tb_app_on_confirm_quit(void *context, tb_game_quit_reason reason)
 {
-    tb_app *const app = context;
+    tb_app *const app = (tb_app *)context;
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
     (void)reason;
@@ -754,7 +754,7 @@ static bool tb_app_on_confirm_quit(void *context, tb_game_quit_reason reason)
 
 static void tb_app_on_gamepad(void *context, const tb_game_gamepad_event *event)
 {
-    tb_app *const app = context;
+    tb_app *const app = (tb_app *)context;
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
 
     if (callbacks->gamepad != NULL)
@@ -791,8 +791,8 @@ static bool tb_app_open_window(tb_app *app)
 /* Begin with a picture the GPU can hold a rate with, until the player chooses. */
 static void tb_app_begin_preset(const tb_app *app)
 {
-    tb_rhi_device_info info = {0};
-    tb_window_state state = {0};
+    tb_rhi_device_info info = TB_ZERO;
+    tb_window_state state = TB_ZERO;
     tb_display display = {0};
     size_t preset = TB_GRAPHICS_PRESET_COUNT;
 
@@ -863,7 +863,8 @@ static void tb_app_open_gui(tb_app *app)
         return;
     }
     tb_ui_theme_set_fonts(&palette, &app->fonts);
-    app->gui = tb_gui_create(&(tb_gui_options){.theme = &palette, .catalog = app->catalog});
+    app->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = app->catalog));
     if (!app->desc->no_clipboard)
     {
         tb_gui_use_system_clipboard(app->gui, app->system);
@@ -878,7 +879,7 @@ static void tb_app_open_gui(tb_app *app)
 static bool tb_app_open_audio(tb_app *app)
 {
     tb_audio_options options = {0};
-    tb_audio_report report = {0};
+    tb_audio_report report = TB_ZERO;
 
     if (app->desc->no_audio)
     {
@@ -959,32 +960,26 @@ static void tb_app_open_loop(tb_app *app)
 {
     const tb_app_desc *const desc = app->desc;
 
-    app->loop = tb_game_loop_create(
-        &(tb_game_loop_options){.system = app->system,
-                                .window = app->window,
-                                .settings = app->engine,
-                                .callbacks = {.begin = tb_app_on_begin,
-                                              .tick = tb_app_on_tick,
-                                              .frame = tb_app_on_frame,
-                                              .event = tb_app_on_event,
-                                              .confirm_quit = tb_app_on_confirm_quit,
-                                              .gamepad = tb_app_on_gamepad,
-                                              .context = app},
-                                .clock = desc->clock,
-                                .input = desc->input,
-                                .disable_input = desc->no_input,
-                                .gamepads = desc->gamepads,
-                                .disable_gamepads = desc->no_gamepads,
-                                .tick_rate = desc->tick_rate,
-                                .max_frame_seconds = desc->max_frame_seconds,
-                                .disable_pacing = desc->no_pacing});
+    app->loop = tb_game_loop_create(TB_TEMPORARY(
+        tb_game_loop_options, .system = app->system, .window = app->window, .settings = app->engine,
+        .callbacks = {.begin = tb_app_on_begin,
+                      .tick = tb_app_on_tick,
+                      .frame = tb_app_on_frame,
+                      .event = tb_app_on_event,
+                      .confirm_quit = tb_app_on_confirm_quit,
+                      .gamepad = tb_app_on_gamepad,
+                      .context = app},
+        .clock = desc->clock, .input = desc->input, .disable_input = desc->no_input,
+        .gamepads = desc->gamepads, .disable_gamepads = desc->no_gamepads,
+        .tick_rate = desc->tick_rate, .max_frame_seconds = desc->max_frame_seconds,
+        .disable_pacing = desc->no_pacing));
     app->input = tb_game_loop_input(app->loop);
     app->gamepads = tb_game_loop_gamepads(app->loop);
     /* A gamepad walks the GUI by the first player's `ui` actions. */
     if (app->gui != NULL && app->input != NULL && tb_input_player_count(app->input) > 0)
     {
-        tb_gui_use_input(app->gui,
-                         &(tb_gui_input_desc){.player = tb_input_player_at(app->input, 0)});
+        tb_gui_use_input(
+            app->gui, TB_TEMPORARY(tb_gui_input_desc, .player = tb_input_player_at(app->input, 0)));
     }
 }
 
@@ -1013,7 +1008,8 @@ static bool tb_app_step_window(tb_app *app)
 {
     if (tb_app_stop_requested(app))
     {
-        tb_game_loop_inject(app->loop, &(tb_window_event){.type = TB_WINDOW_EVENT_CLOSE_REQUESTED});
+        tb_game_loop_inject(app->loop,
+                            TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_CLOSE_REQUESTED));
     }
     return tb_game_loop_step(app->loop);
 }

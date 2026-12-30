@@ -199,7 +199,7 @@ tb_font_result tb_font_open_names(tb_font *font, tb_font_span name, tb_font_erro
     /* A string of at most 65535 bytes decodes to at most three times as
      * many: no sum can overflow. */
     font->names_size = family_length + style_length + 2;
-    font->names = tb_allocator_alloc(&font->allocator, font->names_size, 1);
+    font->names = (char *)tb_allocator_alloc(&font->allocator, font->names_size, 1);
     (void)tb_font_decode_name(&family, font->names);
     font->names[family_length] = '\0';
     (void)tb_font_decode_name(&style, font->names + family_length + 1);

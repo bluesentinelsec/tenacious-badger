@@ -25,7 +25,7 @@
  * @endcode
  *
  * **A variable for each thread** is declared with the C keyword
- * `_Thread_local`, which every supported compiler provides. It starts at zero
+ * `TB_THREAD_LOCAL`, which every supported compiler provides. It starts at zero
  * in each new thread.
  *
  * **Contracts.** What a function requires of its caller is checked in a build
@@ -422,10 +422,10 @@ TB_API bool tb_semaphore_wait_for(tb_semaphore *semaphore, uint64_t nanoseconds)
 /**
  * @brief A place where every thread keeps a pointer of its own.
  *
- * `_Thread_local` does this for a variable that is known when the program is
+ * `TB_THREAD_LOCAL` does this for a variable that is known when the program is
  * compiled, and costs less. Use a tb_thread_local when the place is made at
  * run time, or when something must be done with a thread's value as the
- * thread ends, which `_Thread_local` cannot do.
+ * thread ends, which `TB_THREAD_LOCAL` cannot do.
  *
  * Zero-initialize it, then give it to tb_thread_local_create(). Every thread
  * starts with NULL in it.

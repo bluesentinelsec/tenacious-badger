@@ -311,7 +311,7 @@ static void mix_stream_frame(tb_mixer_slot *slot, double *output, uint32_t chann
 
 void tb_mixer_render(void *context, float *samples, size_t frame_count, uint32_t channels)
 {
-    tb_mixer *const mixer = context;
+    tb_mixer *const mixer = (tb_mixer *)context;
     float volumes[TB_MIXER_BUS_COUNT] = {0};
     bool paused[TB_MIXER_BUS_COUNT] = {0};
     TB_ASSERT(mixer != NULL);

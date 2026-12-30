@@ -323,8 +323,8 @@ static void find_live(const tb_c_text *text, const uint32_t *parents)
 static uint32_t *find_parents(const tb_c_text *text)
 {
     const uint32_t count = (uint32_t)tb_array_length(text->lines);
-    uint32_t *const parents =
-        tb_allocator_calloc(text->allocator, count + 1u, sizeof(uint32_t), _Alignof(uint32_t));
+    uint32_t *const parents = (uint32_t *)tb_allocator_calloc(
+        text->allocator, count + 1u, sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     uint32_t block = TB_C_NONE;
 
     for (uint32_t index = 0; index < count; index++)

@@ -32,10 +32,10 @@ void tb_d3d12_name(ID3D12Object *object, const char *name)
 tb_rhi_result tb_d3d12_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                      tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
     tb_d3d12_buffer *buffer = NULL;
-    D3D12_HEAP_PROPERTIES heap = {0};
-    D3D12_RESOURCE_DESC resource = {0};
+    D3D12_HEAP_PROPERTIES heap = TB_ZERO;
+    D3D12_RESOURCE_DESC resource = TB_ZERO;
     D3D12_RESOURCE_STATES initial = D3D12_RESOURCE_STATE_COMMON;
     HRESULT result = S_OK;
 
@@ -55,11 +55,11 @@ tb_rhi_result tb_d3d12_buffer_create(void *state, const tb_rhi_buffer_desc *desc
     resource.Flags = (desc->usage & TB_RHI_BUFFER_STORAGE) != 0
                          ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS
                          : D3D12_RESOURCE_FLAG_NONE;
-    buffer = tb_calloc(1, sizeof(*buffer));
+    buffer = (tb_d3d12_buffer *)tb_calloc(1, sizeof(*buffer));
     buffer->memory = desc->memory;
-    result = ID3D12Device_CreateCommittedResource(device->device, &heap, D3D12_HEAP_FLAG_NONE,
-                                                  &resource, initial, NULL, &IID_ID3D12Resource,
-                                                  (void **)&buffer->resource);
+    result = ID3D12Device_CreateCommittedResource(
+        device->device, &heap, D3D12_HEAP_FLAG_NONE, &resource, initial, NULL,
+        TB_COM_ID(IID_ID3D12Resource), (void **)&buffer->resource);
     if (SUCCEEDED(result) && desc->memory != TB_RHI_MEMORY_GPU)
     {
         result = ID3D12Resource_Map(buffer->resource, 0, NULL, (void **)&buffer->mapped);
@@ -72,7 +72,7 @@ tb_rhi_result tb_d3d12_buffer_create(void *state, const tb_rhi_buffer_desc *desc
     tb_d3d12_name((ID3D12Object *)buffer->resource, desc->name);
     if (indices.read != TB_RHI_NO_INDEX)
     {
-        D3D12_SHADER_RESOURCE_VIEW_DESC view = {0};
+        D3D12_SHADER_RESOURCE_VIEW_DESC view = TB_ZERO;
         view.Format = DXGI_FORMAT_R32_TYPELESS;
         view.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
         view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
@@ -84,7 +84,7 @@ tb_rhi_result tb_d3d12_buffer_create(void *state, const tb_rhi_buffer_desc *desc
     }
     if (indices.write != TB_RHI_NO_INDEX)
     {
-        D3D12_UNORDERED_ACCESS_VIEW_DESC view = {0};
+        D3D12_UNORDERED_ACCESS_VIEW_DESC view = TB_ZERO;
         view.Format = DXGI_FORMAT_R32_TYPELESS;
         view.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
         view.Buffer.NumElements = (UINT)(desc->size / 4);
@@ -99,7 +99,7 @@ tb_rhi_result tb_d3d12_buffer_create(void *state, const tb_rhi_buffer_desc *desc
 
 void tb_d3d12_buffer_destroy(void *state, void *object)
 {
-    tb_d3d12_buffer *const buffer = object;
+    tb_d3d12_buffer *const buffer = (tb_d3d12_buffer *)object;
 
     (void)state;
     if (buffer->resource != NULL)
@@ -112,7 +112,7 @@ void tb_d3d12_buffer_destroy(void *state, void *object)
 void tb_d3d12_buffer_write(void *state, void *object, uint64_t offset, const void *data,
                            size_t size)
 {
-    tb_d3d12_buffer *const buffer = object;
+    tb_d3d12_buffer *const buffer = (tb_d3d12_buffer *)object;
 
     (void)state;
     memcpy(buffer->mapped + offset, data, size);
@@ -120,7 +120,7 @@ void tb_d3d12_buffer_write(void *state, void *object, uint64_t offset, const voi
 
 void tb_d3d12_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
-    const tb_d3d12_buffer *const buffer = object;
+    const tb_d3d12_buffer *const buffer = (const tb_d3d12_buffer *)object;
 
     (void)state;
     memcpy(data, buffer->mapped + offset, size);
@@ -170,7 +170,7 @@ static DXGI_FORMAT tb_d3d12_storage_format(tb_rhi_format format)
 static void tb_d3d12_storage_view(tb_d3d12_device *device, const tb_rhi_texture_desc *desc,
                                   ID3D12Resource *resource, uint32_t mip, uint32_t index)
 {
-    D3D12_UNORDERED_ACCESS_VIEW_DESC view = {0};
+    D3D12_UNORDERED_ACCESS_VIEW_DESC view = TB_ZERO;
 
     view.Format = tb_d3d12_storage_format(desc->format);
     if (desc->layers > 1)
@@ -207,7 +207,7 @@ static void tb_d3d12_texture_views(tb_d3d12_device *device, const tb_rhi_texture
 {
     if (indices.read != TB_RHI_NO_INDEX)
     {
-        D3D12_SHADER_RESOURCE_VIEW_DESC view = {0};
+        D3D12_SHADER_RESOURCE_VIEW_DESC view = TB_ZERO;
         view.Format = tb_d3d12_read_format(desc->format);
         view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         if (desc->kind == TB_RHI_TEXTURE_CUBE)
@@ -247,10 +247,11 @@ static void tb_d3d12_texture_views(tb_d3d12_device *device, const tb_rhi_texture
 tb_rhi_result tb_d3d12_texture_create(void *state, const tb_rhi_texture_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
-    const D3D12_HEAP_PROPERTIES heap = {D3D12_HEAP_TYPE_DEFAULT, 0, 0, 0, 0};
-    D3D12_RESOURCE_DESC resource = {0};
-    D3D12_CLEAR_VALUE clear = {0};
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    const D3D12_HEAP_PROPERTIES heap = {D3D12_HEAP_TYPE_DEFAULT, (D3D12_CPU_PAGE_PROPERTY)0,
+                                        (D3D12_MEMORY_POOL)0, 0, 0};
+    D3D12_RESOURCE_DESC resource = TB_ZERO;
+    D3D12_CLEAR_VALUE clear = TB_ZERO;
     const D3D12_CLEAR_VALUE *optimized = NULL;
     tb_d3d12_texture *texture = NULL;
     HRESULT result = S_OK;
@@ -280,11 +281,11 @@ tb_rhi_result tb_d3d12_texture_create(void *state, const tb_rhi_texture_desc *de
     {
         resource.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
     }
-    texture = tb_calloc(1, sizeof(*texture));
+    texture = (tb_d3d12_texture *)tb_calloc(1, sizeof(*texture));
     texture->target_format = tb_dxgi_format(desc->format);
-    result = ID3D12Device_CreateCommittedResource(device->device, &heap, D3D12_HEAP_FLAG_NONE,
-                                                  &resource, D3D12_RESOURCE_STATE_COMMON, optimized,
-                                                  &IID_ID3D12Resource, (void **)&texture->resource);
+    result = ID3D12Device_CreateCommittedResource(
+        device->device, &heap, D3D12_HEAP_FLAG_NONE, &resource, D3D12_RESOURCE_STATE_COMMON,
+        optimized, TB_COM_ID(IID_ID3D12Resource), (void **)&texture->resource);
     if (FAILED(result))
     {
         tb_free(texture);
@@ -298,7 +299,7 @@ tb_rhi_result tb_d3d12_texture_create(void *state, const tb_rhi_texture_desc *de
 
 void tb_d3d12_texture_destroy(void *state, void *object)
 {
-    tb_d3d12_texture *const texture = object;
+    tb_d3d12_texture *const texture = (tb_d3d12_texture *)object;
 
     (void)state;
     (void)ID3D12Resource_Release(texture->resource);
@@ -326,8 +327,8 @@ static D3D12_COMPARISON_FUNC tb_d3d12_compare(tb_rhi_compare compare)
 tb_rhi_result tb_d3d12_sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                       tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
-    D3D12_SAMPLER_DESC sampler = {0};
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    D3D12_SAMPLER_DESC sampler = TB_ZERO;
     UINT filter = 0;
 
     (void)error;
@@ -380,7 +381,7 @@ tb_rhi_result tb_d3d12_shader_create(void *state, const tb_rhi_shader_desc *desc
     {
         return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "d3d12: a shader that is not DXIL");
     }
-    shader = tb_calloc(1, sizeof(*shader));
+    shader = (tb_d3d12_shader *)tb_calloc(1, sizeof(*shader));
     shader->code = tb_malloc(desc->size);
     memcpy(shader->code, desc->code, desc->size);
     shader->size = desc->size;
@@ -390,7 +391,7 @@ tb_rhi_result tb_d3d12_shader_create(void *state, const tb_rhi_shader_desc *desc
 
 void tb_d3d12_shader_destroy(void *state, void *object)
 {
-    tb_d3d12_shader *const shader = object;
+    tb_d3d12_shader *const shader = (tb_d3d12_shader *)object;
 
     (void)state;
     tb_free(shader->code);
@@ -462,10 +463,10 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
                                                 const tb_rhi_graphics_pipeline_ref *pipeline,
                                                 void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
     const tb_rhi_graphics_pipeline_desc *const desc = pipeline->desc;
-    const tb_d3d12_shader *const vertex = pipeline->vertex;
-    const tb_d3d12_shader *const pixel = pipeline->pixel;
+    const tb_d3d12_shader *const vertex = (const tb_d3d12_shader *)pipeline->vertex;
+    const tb_d3d12_shader *const pixel = (const tb_d3d12_shader *)pipeline->pixel;
     D3D12_INPUT_ELEMENT_DESC elements[TB_RHI_VERTEX_ATTRIBUTES] = {0};
     D3D12_GRAPHICS_PIPELINE_STATE_DESC state_desc = {0};
     tb_d3d12_pipeline *made = NULL;
@@ -515,10 +516,10 @@ tb_rhi_result tb_d3d12_graphics_pipeline_create(void *state,
     }
     state_desc.DSVFormat = tb_dxgi_format(desc->depth);
     state_desc.SampleDesc.Count = desc->samples == 0 ? 1u : desc->samples;
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_d3d12_pipeline *)tb_calloc(1, sizeof(*made));
     made->topology = tb_d3d12_topology(desc->topology);
     result = ID3D12Device_CreateGraphicsPipelineState(
-        device->device, &state_desc, &IID_ID3D12PipelineState, (void **)&made->state);
+        device->device, &state_desc, TB_COM_ID(IID_ID3D12PipelineState), (void **)&made->state);
     tb_d3d12_drain_messages(device);
     if (FAILED(result))
     {
@@ -535,8 +536,8 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
                                                void *shader, const tb_rhi_shader_desc *shader_desc,
                                                void **object, tb_rhi_error *error)
 {
-    tb_d3d12_device *const device = state;
-    const tb_d3d12_shader *const compute = shader;
+    tb_d3d12_device *const device = (tb_d3d12_device *)state;
+    const tb_d3d12_shader *const compute = (const tb_d3d12_shader *)shader;
     D3D12_COMPUTE_PIPELINE_STATE_DESC state_desc = {0};
     tb_d3d12_pipeline *made = NULL;
     HRESULT result = S_OK;
@@ -544,10 +545,10 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
     (void)shader_desc;
     state_desc.pRootSignature = device->root;
     state_desc.CS = (D3D12_SHADER_BYTECODE){compute->code, compute->size};
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_d3d12_pipeline *)tb_calloc(1, sizeof(*made));
     made->compute = true;
     result = ID3D12Device_CreateComputePipelineState(
-        device->device, &state_desc, &IID_ID3D12PipelineState, (void **)&made->state);
+        device->device, &state_desc, TB_COM_ID(IID_ID3D12PipelineState), (void **)&made->state);
     tb_d3d12_drain_messages(device);
     if (FAILED(result))
     {
@@ -561,7 +562,7 @@ tb_rhi_result tb_d3d12_compute_pipeline_create(void *state,
 
 void tb_d3d12_pipeline_destroy(void *state, void *object)
 {
-    tb_d3d12_pipeline *const pipeline = object;
+    tb_d3d12_pipeline *const pipeline = (tb_d3d12_pipeline *)object;
 
     (void)state;
     (void)ID3D12PipelineState_Release(pipeline->state);

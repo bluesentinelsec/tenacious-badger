@@ -95,7 +95,7 @@ static void tb_module_succeed(tb_module_error *error)
 
 tb_module_registry *tb_module_registry_create(const tb_module_host *host)
 {
-    tb_module_registry *const registry = tb_calloc(1, sizeof(*registry));
+    tb_module_registry *const registry = (tb_module_registry *)tb_calloc(1, sizeof(*registry));
 
     if (host != NULL)
     {
@@ -246,8 +246,8 @@ static tb_module_result tb_module_take(tb_module_registry *registry, const tb_mo
     if (registry->count == registry->capacity)
     {
         registry->capacity = registry->capacity > 0 ? registry->capacity * 2 : 8;
-        registry->entries =
-            tb_realloc(registry->entries, registry->capacity * sizeof(*registry->entries));
+        registry->entries = (tb_module_entry *)tb_realloc(
+            registry->entries, registry->capacity * sizeof(*registry->entries));
     }
     registry->entries[registry->count] = (tb_module_entry){
         .module = module,

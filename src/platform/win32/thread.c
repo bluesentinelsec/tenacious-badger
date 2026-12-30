@@ -21,17 +21,18 @@
 
 TB_STATIC_ASSERT(TB_MUTEX_STORAGE_WORDS == 2, "a tb_mutex is a lock and the thread that holds it");
 TB_STATIC_ASSERT(sizeof(SRWLOCK) == sizeof(uintptr_t), "an SRWLOCK fills one word of a tb_mutex");
-TB_STATIC_ASSERT(_Alignof(tb_mutex) >= _Alignof(SRWLOCK), "a tb_mutex is aligned for an SRWLOCK");
+TB_STATIC_ASSERT(TB_ALIGN_OF(tb_mutex) >= TB_ALIGN_OF(SRWLOCK),
+                 "a tb_mutex is aligned for an SRWLOCK");
 TB_STATIC_ASSERT(sizeof(PVOID) == sizeof(uintptr_t), "a thread identifier is kept as a pointer");
 TB_STATIC_ASSERT(sizeof(tb_condition) == sizeof(CONDITION_VARIABLE),
                  "a tb_condition holds exactly a CONDITION_VARIABLE");
-TB_STATIC_ASSERT(_Alignof(tb_condition) >= _Alignof(CONDITION_VARIABLE),
+TB_STATIC_ASSERT(TB_ALIGN_OF(tb_condition) >= TB_ALIGN_OF(CONDITION_VARIABLE),
                  "a tb_condition is aligned for a CONDITION_VARIABLE");
 TB_STATIC_ASSERT(sizeof(uintptr_t) == sizeof(HANDLE), "a thread handle fits in tb_thread");
 TB_STATIC_ASSERT(TB_WIN32_WAIT_MILLISECONDS_MAX < INFINITE,
                  "the longest limited wait is not the unlimited one");
 
-static _Noreturn void tb_win32_thread_fail(const char *diagnostic)
+static TB_NORETURN void tb_win32_thread_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }
@@ -145,7 +146,7 @@ static void tb_win32_apply_priority(tb_thread_priority priority)
 
 static DWORD WINAPI tb_win32_thread_entry(LPVOID parameter)
 {
-    const tb_thread *const thread = parameter;
+    const tb_thread *const thread = (const tb_thread *)parameter;
 
     if (thread->name[0] != '\0')
     {

@@ -21,7 +21,7 @@
 
 void tb_dependencies_hash_content(const void *bytes, size_t length, uint8_t digest[TB_SHA256_SIZE])
 {
-    const unsigned char *const data = bytes;
+    const unsigned char *const data = (const unsigned char *)bytes;
     const size_t probe = length < TB_DEPENDENCIES_TEXT_PROBE ? length : TB_DEPENDENCIES_TEXT_PROBE;
     tb_sha256_state hash = {0};
     size_t begin = 0;
@@ -172,8 +172,9 @@ static tb_dependencies_result tb_dependencies_walk_file(tb_dependencies_walk *wa
             return TB_DEPENDENCIES_TOO_LARGE;
             /* coverage-on */
         }
-        walk->files = tb_realloc_array(walk->files, capacity, sizeof(*walk->files));
-        walk->paths = tb_realloc_array(walk->paths, capacity, sizeof(*walk->paths));
+        walk->files =
+            (tb_dependency_file *)tb_realloc_array(walk->files, capacity, sizeof(*walk->files));
+        walk->paths = (char **)tb_realloc_array(walk->paths, capacity, sizeof(*walk->paths));
         walk->capacity = capacity;
     }
     file = &walk->files[walk->count];
@@ -207,7 +208,7 @@ static tb_dependencies_result tb_dependencies_walk_entry(tb_dependencies_walk *w
                                                          const char *relative,
                                                          tb_dependencies_walk_paths *paths)
 {
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const bool named =
         relative[0] == '\0'
             ? tb_fmt_buffer(paths->child, sizeof(paths->child), "%s", paths->name) <
@@ -241,7 +242,8 @@ static tb_dependencies_result tb_dependencies_walk_entry(tb_dependencies_walk *w
 static tb_dependencies_result tb_dependencies_walk_directory(tb_dependencies_walk *walk,
                                                              const char *relative)
 {
-    tb_dependencies_walk_paths *const paths = tb_calloc(1, sizeof(*paths));
+    tb_dependencies_walk_paths *const paths =
+        (tb_dependencies_walk_paths *)tb_calloc(1, sizeof(*paths));
     tb_directory directory = {0};
     size_t required = 0;
     tb_fs_result opened = TB_FS_OK;

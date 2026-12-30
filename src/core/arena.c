@@ -68,9 +68,9 @@ struct tb_arena
 
 /* A fixed arena places this structure at the first suitably aligned address of
  * a buffer that may start anywhere. */
-TB_STATIC_ASSERT(sizeof(tb_arena) + _Alignof(tb_arena) <= TB_ARENA_MINIMUM_SIZE,
+TB_STATIC_ASSERT(sizeof(tb_arena) + TB_ALIGN_OF(tb_arena) <= TB_ARENA_MINIMUM_SIZE,
                  "TB_ARENA_MINIMUM_SIZE must leave room for the arena's bookkeeping");
-TB_STATIC_ASSERT(sizeof(tb_arena) % _Alignof(tb_arena_reserved) == 0,
+TB_STATIC_ASSERT(sizeof(tb_arena) % TB_ALIGN_OF(tb_arena_reserved) == 0,
                  "reserved metadata must be aligned after the arena header");
 
 /* ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ static bool tb_arena_ensure_committed(tb_arena *arena, const unsigned char *end)
     arena->reserved->committed = needed;
     return true;
 }
-static _Noreturn void tb_arena_release_failed(void)
+static TB_NORETURN void tb_arena_release_failed(void)
 {
     tb_fatal_message("badger: could not release reserved arena address space");
 }
@@ -249,8 +249,8 @@ tb_arena *tb_arena_try_create(size_t chunk_size)
     {
         return NULL;
     }
-    tb_arena_initialize(block, (unsigned char *)block + chunk_size, chunk_size, true);
-    return block;
+    tb_arena_initialize((tb_arena *)block, (unsigned char *)block + chunk_size, chunk_size, true);
+    return (tb_arena *)block;
 }
 
 tb_arena *tb_arena_create(size_t chunk_size)
@@ -266,16 +266,16 @@ tb_arena *tb_arena_create(size_t chunk_size)
 
 tb_arena *tb_arena_create_fixed(void *buffer, size_t size)
 {
-    unsigned char *const bytes = buffer;
+    unsigned char *const bytes = (unsigned char *)buffer;
     void *aligned = NULL;
 
     TB_ASSERT(buffer != NULL);
     TB_ASSERT_MSG(size >= TB_ARENA_MINIMUM_SIZE,
                   "the buffer must hold at least TB_ARENA_MINIMUM_SIZE bytes");
-    aligned = bytes + tb_arena_padding(bytes, _Alignof(tb_arena));
+    aligned = bytes + tb_arena_padding(bytes, TB_ALIGN_OF(tb_arena));
     /* A fixed arena never adds a chunk, so it has no chunk size. */
-    tb_arena_initialize(aligned, bytes + size, 0, false);
-    return aligned;
+    tb_arena_initialize((tb_arena *)aligned, bytes + size, 0, false);
+    return (tb_arena *)aligned;
 }
 
 static const tb_arena_vm_operations tb_arena_native_vm = {tb_vm_reserve, tb_vm_commit,
@@ -325,7 +325,7 @@ tb_arena *tb_arena_try_create_reserved_with_operations(size_t size,
         }
         return NULL;
     }
-    arena = region.address;
+    arena = (tb_arena *)region.address;
     tb_sanitizer_unpoison(arena, info.page_size);
     tb_arena_initialize(arena, (unsigned char *)arena + info.page_size, 0, false);
     arena->reserved = (tb_arena_reserved *)((unsigned char *)arena + sizeof(*arena));
@@ -477,7 +477,7 @@ static tb_arena_chunk *tb_arena_chunk_create(tb_arena *arena, size_t size, size_
     {
         chunk_size = arena->chunk_size;
     }
-    chunk = tb_try_malloc(chunk_size);
+    chunk = (tb_arena_chunk *)tb_try_malloc(chunk_size);
     if (chunk == NULL)
     {
         return NULL;
@@ -674,8 +674,8 @@ static bool tb_arena_mark_is_live(const tb_arena *arena, const tb_arena_chunk *m
 
 void tb_arena_rewind(tb_arena *arena, tb_arena_mark mark)
 {
-    tb_arena_chunk *const mark_chunk = mark.chunk;
-    unsigned char *const mark_cursor = mark.cursor;
+    tb_arena_chunk *const mark_chunk = (tb_arena_chunk *)mark.chunk;
+    unsigned char *const mark_cursor = (unsigned char *)mark.cursor;
 
     TB_ASSERT(arena != NULL);
     TB_EXCLUSIVE_ENTER(&arena->exclusive, "an arena");
@@ -694,7 +694,7 @@ void tb_arena_rewind(tb_arena *arena, tb_arena_mark mark)
 static void *tb_arena_reallocate_inside(tb_arena *arena, void *memory, size_t old_size,
                                         size_t new_size, size_t alignment)
 {
-    unsigned char *const block = memory;
+    unsigned char *const block = (unsigned char *)memory;
     unsigned char *moved = NULL;
 
     /* An arena releases nothing until it is reset, rewound, or destroyed. */
@@ -722,7 +722,7 @@ static void *tb_arena_reallocate_inside(tb_arena *arena, void *memory, size_t ol
         arena->cursor = block + new_size;
         return block;
     }
-    moved = tb_arena_try_alloc_inside(arena, new_size, alignment);
+    moved = (unsigned char *)tb_arena_try_alloc_inside(arena, new_size, alignment);
     if (moved == NULL)
     {
         return NULL;
@@ -734,7 +734,7 @@ static void *tb_arena_reallocate_inside(tb_arena *arena, void *memory, size_t ol
 static void *tb_arena_allocator_function(void *context, void *memory, size_t old_size,
                                          size_t new_size, size_t alignment)
 {
-    tb_arena *const arena = context;
+    tb_arena *const arena = (tb_arena *)context;
     void *result = NULL;
 
     TB_EXCLUSIVE_ENTER(&arena->exclusive, "an arena");

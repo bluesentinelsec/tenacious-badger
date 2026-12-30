@@ -71,7 +71,8 @@ static void *timestamp_set(tb_metal_device *d)
     {
         void *const set =
             TB_METAL_METHOD(d, void *, unsigned long)(sets, d->selector("objectAtIndex:"), i);
-        const char *const name = tb_metal_get(d, tb_metal_get(d, set, "name"), "UTF8String");
+        const char *const name =
+            (const char *)tb_metal_get(d, tb_metal_get(d, set, "name"), "UTF8String");
         if (name != NULL && tb_str_equal(name, "timestamp"))
         {
             return set;
@@ -123,7 +124,8 @@ void tb_metal_timing_close(tb_metal_device *d)
 
 tb_metal_timing *tb_metal_timing_create(const tb_metal_device *d)
 {
-    return d->sample_buffers[0] != NULL ? tb_calloc(1, sizeof(tb_metal_timing)) : NULL;
+    return (tb_metal_timing *)(d->sample_buffers[0] != NULL ? tb_calloc(1, sizeof(tb_metal_timing))
+                                                            : NULL);
 }
 
 void tb_metal_timing_destroy(tb_metal_device *d, tb_metal_timing *timing)
@@ -273,7 +275,7 @@ static uint64_t later(uint64_t time, uint64_t sample)
 /* The samples of a list the GPU is done with, which the caller frees. */
 static uint64_t *read_samples(tb_metal_device *d, const tb_metal_timing *timing)
 {
-    uint64_t *const samples = tb_calloc(timing->sample_count + 1, sizeof(*samples));
+    uint64_t *const samples = (uint64_t *)tb_calloc(timing->sample_count + 1, sizeof(*samples));
 
     for (size_t first = 0; first < timing->sample_count; first += TIMING_CHUNK_SAMPLES)
     {
@@ -310,7 +312,7 @@ void tb_metal_timing_finish(tb_metal_device *d, tb_metal_timing *timing)
         }
         /* Before anything of the list ran is when its first encoder began. */
         const uint64_t value = read == 0 ? later(d->last_end, samples[0]) : d->last_end;
-        uint8_t *const bytes = tb_metal_get(d, stamp->dest, "contents");
+        uint8_t *const bytes = (uint8_t *)tb_metal_get(d, stamp->dest, "contents");
         memcpy(bytes + stamp->offset, &value, sizeof(value));
     }
     for (; read < timing->sample_count; read++)

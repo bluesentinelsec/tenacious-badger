@@ -80,7 +80,7 @@ char *tb_win32_clipboard_narrow(const wchar_t *text, size_t units, size_t *lengt
     {
         count++;
     }
-    repaired = tb_malloc((count + 1u) * sizeof(uint16_t));
+    repaired = (uint16_t *)tb_malloc((count + 1u) * sizeof(uint16_t));
     for (size_t index = 0; index < count; index++)
     {
         const uint16_t unit = (uint16_t)text[index];
@@ -93,7 +93,7 @@ char *tb_win32_clipboard_narrow(const wchar_t *text, size_t units, size_t *lengt
         repaired[index] = (high && !followed) || (low && !preceded) ? TB_WIN32_REPLACEMENT : unit;
     }
     (void)tb_utf8_from_utf16(repaired, count, NULL, 0, &written);
-    narrow = tb_malloc(written + 1u);
+    narrow = (char *)tb_malloc(written + 1u);
     (void)tb_utf8_from_utf16(repaired, count, narrow, written, &written);
     narrow[written] = '\0';
     tb_free(repaired);
@@ -168,11 +168,11 @@ static tb_clipboard_result tb_win32_clipboard_read(tb_window_system *system, tb_
     size = GlobalSize(handle);
     if (number == CF_UNICODETEXT)
     {
-        *bytes = tb_win32_clipboard_narrow(locked, size / sizeof(wchar_t), length);
+        *bytes = tb_win32_clipboard_narrow((const wchar_t *)locked, size / sizeof(wchar_t), length);
     }
     else
     {
-        char *const copy = tb_malloc(size + 1u);
+        char *const copy = (char *)tb_malloc(size + 1u);
         memcpy(copy, locked, size);
         copy[size] = '\0';
         *bytes = copy;
@@ -213,7 +213,7 @@ static HGLOBAL tb_win32_clipboard_block(const tb_clipboard_item *item, UINT numb
         return block;
     }
     /* The front has checked that the text is UTF-8. */
-    (void)tb_utf8_to_utf16(item->bytes, item->length, NULL, 0, &units);
+    (void)tb_utf8_to_utf16((const char *)item->bytes, item->length, NULL, 0, &units);
     if (item->length == 0)
     {
         units = 0;
@@ -229,7 +229,8 @@ static HGLOBAL tb_win32_clipboard_block(const tb_clipboard_item *item, UINT numb
     }
     if (units > 0)
     {
-        (void)tb_utf8_to_utf16(item->bytes, item->length, locked, units, &units);
+        (void)tb_utf8_to_utf16((const char *)item->bytes, item->length, (uint16_t *)locked, units,
+                               &units);
     }
     ((wchar_t *)locked)[units] = L'\0';
     (void)GlobalUnlock(block);
@@ -249,8 +250,8 @@ static tb_clipboard_result tb_win32_clipboard_write(tb_window_system *system, tb
     }
     /* Everything is made ready before the clipboard is emptied, so that a
      * failure leaves it as it was. */
-    blocks = tb_calloc(count + 1u, sizeof(HGLOBAL));
-    numbers = tb_calloc(count + 1u, sizeof(UINT));
+    blocks = (void **)tb_calloc(count + 1u, sizeof(HGLOBAL));
+    numbers = (UINT *)tb_calloc(count + 1u, sizeof(UINT));
     for (size_t index = 0; index < count; index++)
     {
         numbers[index] = tb_win32_clipboard_format(items[index].format);

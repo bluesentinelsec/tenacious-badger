@@ -87,7 +87,7 @@ tb_save_result tb_save_games_open(const tb_save_games_options *options, tb_save_
     {
         return result;
     }
-    tb_save_games *const opened = tb_calloc(1, sizeof(*opened));
+    tb_save_games *const opened = (tb_save_games *)tb_calloc(1, sizeof(*opened));
     opened->store = store;
     opened->registry = options->registry;
     opened->format = tb_str_dup(NULL, options->format);
@@ -281,7 +281,8 @@ tb_save_result tb_save_games_continue(tb_save_games *games, tb_save_info *info)
     TB_ASSERT(info != NULL);
     tb_mutex_lock(&games->lock);
     const size_t count = tb_save_list(games->store, NULL, 0);
-    tb_save_info *const infos = count > 0 ? tb_calloc(count, sizeof(*infos)) : NULL;
+    tb_save_info *const infos =
+        (tb_save_info *)(count > 0 ? tb_calloc(count, sizeof(*infos)) : NULL);
     const size_t listed = count > 0 ? tb_save_list(games->store, infos, count) : 0;
     tb_mutex_unlock(&games->lock);
     /* The list is the newest first: the first that can be read is it. */
@@ -325,8 +326,8 @@ tb_save_result tb_save_games_load(tb_save_games *games, const char *slot,
         return result;
     }
     const tb_data_load_options options = {.file_name = slot, .format = games->format};
-    if (tb_data_load(games->registry, data.body, data.info.body_bytes, &options, document,
-                     diagnostics) != TB_DATA_OK)
+    if (tb_data_load(games->registry, (const char *)data.body, data.info.body_bytes, &options,
+                     document, diagnostics) != TB_DATA_OK)
     {
         *document = NULL;
         result = TB_SAVE_REFUSED;
@@ -364,7 +365,7 @@ tb_save_result tb_save_games_load_struct(tb_save_games *games, const char *slot,
                                          tb_save_info *info, tb_data_diagnostics *diagnostics)
 {
     tb_data_document *document = NULL;
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
 
     tb_save_result result = tb_save_games_load(games, slot, &document, info, diagnostics);
     if (result != TB_SAVE_OK)
@@ -392,7 +393,7 @@ tb_save_result tb_save_games_load_struct(tb_save_games *games, const char *slot,
 
 static void tb_save_operation_run(void *argument)
 {
-    tb_save_operation *const operation = argument;
+    tb_save_operation *const operation = (tb_save_operation *)argument;
     const tb_save_note note = {.description = operation->description,
                                .thumbnail = operation->thumbnail,
                                .thumbnail_bytes = operation->thumbnail_bytes};
@@ -413,9 +414,9 @@ static tb_save_operation *tb_save_games_operation(tb_save_games *games, uint32_t
             return games->operations[at];
         }
     }
-    games->operations =
-        tb_realloc_array(games->operations, games->operation_count + 1, sizeof(*games->operations));
-    tb_save_operation *const operation = tb_calloc(1, sizeof(*operation));
+    games->operations = (tb_save_operation **)tb_realloc_array(
+        games->operations, games->operation_count + 1, sizeof(*games->operations));
+    tb_save_operation *const operation = (tb_save_operation *)tb_calloc(1, sizeof(*operation));
     operation->games = games;
     games->operations[games->operation_count] = operation;
     *index = (uint32_t)games->operation_count;
@@ -482,12 +483,10 @@ tb_save_result tb_save_games_begin_save(tb_save_games *games, const char *slot,
     }
     /* After the write begun before it, so that two saves of one slot land
      * in the order they were asked for. */
-    operation->job =
-        tb_jobs_submit(games->jobs, &(tb_job_description){.function = tb_save_operation_run,
-                                                          .argument = operation,
-                                                          .priority = TB_JOB_PRIORITY_BACKGROUND,
-                                                          .dependencies = &games->last_job,
-                                                          .dependency_count = 1});
+    operation->job = tb_jobs_submit(
+        games->jobs, TB_TEMPORARY(tb_job_description, .function = tb_save_operation_run,
+                                  .argument = operation, .priority = TB_JOB_PRIORITY_BACKGROUND,
+                                  .dependencies = &games->last_job, .dependency_count = 1));
     games->last_job = operation->job;
     return TB_SAVE_OK;
 }

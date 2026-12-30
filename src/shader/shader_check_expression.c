@@ -278,7 +278,7 @@ static void check_this(tb_shader_checker *checker, tb_shader_node *node)
 static void check_name(tb_shader_checker *checker, tb_shader_node *node)
 {
     node->checked = error_type(checker);
-    if (tb_shader_name_equal(&node->name, &(tb_shader_name){"this", 4}))
+    if (tb_shader_name_equal(&node->name, TB_TEMPORARY(tb_shader_name, "this", 4)))
     {
         check_this(checker, node);
         return;
@@ -701,7 +701,7 @@ static void check_assign(tb_shader_checker *checker, tb_shader_node *node)
     }
     /* `a += b` is `a = a + b`: the operation decides the type, then the
      * result converts back to a's. */
-    tb_shader_node operation = {0};
+    tb_shader_node operation = TB_ZERO;
     operation.kind = TB_SHADER_NODE_BINARY;
     operation.location = node->location;
     operation.op = compound_operator(node->op);

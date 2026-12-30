@@ -212,8 +212,8 @@ void jpeg_write_pixels(const jpeg_decoder *decoder, bool rgb, tb_bitmap *bitmap)
         {
             continue;
         }
-        columns[index] = tb_calloc(decoder->width, sizeof(*columns[index]));
-        rows[index] = tb_calloc(decoder->width, 1);
+        columns[index] = (jpeg_place *)tb_calloc(decoder->width, sizeof(*columns[index]));
+        rows[index] = (uint8_t *)tb_calloc(decoder->width, 1);
         for (uint32_t x = 0; x < decoder->width; x++)
         {
             columns[index][x] =

@@ -8,7 +8,7 @@
 #include "badger/str.h"
 
 #define WIN32_LEAN_AND_MEAN
-#define COBJMACROS
+#include "com.h"
 #include <windows.h>
 
 #include <d3dcommon.h>
@@ -107,7 +107,7 @@ static void describe(tb_d3dcompiler *compiler, const void *function)
     found =
         FindResourceW(module, MAKEINTRESOURCEW(VERSION_RESOURCE), MAKEINTRESOURCEW(VERSION_TYPE));
     loaded = found == NULL ? NULL : LoadResource(module, found);
-    bytes = loaded == NULL ? NULL : LockResource(loaded);
+    bytes = (const uint8_t *)(loaded == NULL ? NULL : LockResource(loaded));
     size = found == NULL ? 0 : SizeofResource(module, found);
     if (bytes == NULL || size < FIXED_INFO_OFFSET + sizeof(fixed))
     {
@@ -139,7 +139,7 @@ const char *tb_d3dcompiler_version(const tb_d3dcompiler *compiler)
 
 tb_d3dcompiler_result tb_d3dcompiler_open(tb_d3dcompiler **compiler, tb_d3dcompiler_error *error)
 {
-    tb_d3dcompiler *const loaded = tb_calloc(1, sizeof(*loaded));
+    tb_d3dcompiler *const loaded = (tb_d3dcompiler *)tb_calloc(1, sizeof(*loaded));
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     tb_library_function function = NULL;
     *compiler = NULL;
@@ -251,7 +251,7 @@ tb_d3dcompiler_result tb_d3dcompiler_compile(tb_d3dcompiler *compiler,
     {
         flags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
     }
-    compiled = tb_calloc(1, sizeof(*compiled));
+    compiled = (tb_d3dcompiler_compiled *)tb_calloc(1, sizeof(*compiled));
     status = compiler->compile(request->source, request->source_length, request->name, NULL, NULL,
                                request->entry_point, request->profile, flags, 0, &compiled->code,
                                &compiled->messages);
@@ -260,7 +260,7 @@ tb_d3dcompiler_result tb_d3dcompiler_compile(tb_d3dcompiler *compiler,
     if (compiled->messages != NULL)
     {
         /* The compiler's messages end in a NUL of their own. */
-        output->messages = ID3D10Blob_GetBufferPointer(compiled->messages);
+        output->messages = (const char *)ID3D10Blob_GetBufferPointer(compiled->messages);
         output->messages_length = tb_str_length(output->messages);
     }
     if (status == E_OUTOFMEMORY)

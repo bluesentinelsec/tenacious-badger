@@ -942,8 +942,8 @@ static void function_body(msl_writer *writer, const tb_shader_form_function *fn,
                type_name(writer, TB_ARRAY_AT(fn->locals, tb_shader_form_local, i)->type), i);
     }
     const size_t count = tb_array_length(fn->expressions);
-    writer->values = tb_arena_calloc(arena, count == 0 ? 1 : count, sizeof(*writer->values),
-                                     _Alignof(const char *));
+    writer->values = (const char **)tb_arena_calloc(
+        arena, count == 0 ? 1 : count, sizeof(*writer->values), TB_ALIGN_OF(const char *));
     for (size_t i = 0; i < count; i++)
     {
         const tb_shader_form_expression *const expr = tb_shader_form_expression_at(fn, (uint32_t)i);
@@ -1614,7 +1614,7 @@ bool tb_shader_write_native(tb_shader_target target, const tb_shader_form *form,
     {
         return false;
     }
-    *source = tb_array_data(writer.text);
+    *source = (const char *)tb_array_data(writer.text);
     *size = tb_array_length(writer.text);
     return true;
 }

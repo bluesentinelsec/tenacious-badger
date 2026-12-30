@@ -37,7 +37,7 @@ static const uint32_t tb_sha256_initial[8] = {
  * may not. (This is not synchronization, for which volatile is never used.) */
 static void tb_sha256_wipe(void *memory, size_t length)
 {
-    volatile unsigned char *bytes = memory;
+    volatile unsigned char *bytes = (volatile unsigned char *)memory;
     while (length > 0)
     {
         *bytes = 0;
@@ -129,7 +129,7 @@ void tb_sha256_init(tb_sha256_state *hash)
 
 void tb_sha256_update(tb_sha256_state *hash, const void *bytes, size_t length)
 {
-    const unsigned char *input = bytes;
+    const unsigned char *input = (const unsigned char *)bytes;
     TB_ASSERT(hash != NULL);
     TB_ASSERT(bytes != NULL || length == 0);
     TB_ASSERT_MSG((uint64_t)length <= TB_SHA256_MAX_LENGTH - hash->length,

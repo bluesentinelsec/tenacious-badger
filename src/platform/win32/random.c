@@ -60,5 +60,6 @@ bool tb_random_bytes(void *bytes, size_t length)
         return true;
     }
     (void)InitOnceExecuteOnce(&tb_win32_random_once, tb_win32_random_load, NULL, NULL);
-    return tb_win32_random_fill(bytes, length, 0x40000000u, tb_win32_random_function);
+    return tb_win32_random_fill((unsigned char *)bytes, length, 0x40000000u,
+                                tb_win32_random_function);
 }

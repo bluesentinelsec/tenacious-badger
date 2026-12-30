@@ -83,7 +83,7 @@ static const tb_widget_style_desc tb_gui_message_style = {.name = "Messagebox",
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_message_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_message *const message = data;
+    const tb_gui_message *const message = (const tb_gui_message *)data;
 
     (void)widget;
     return message->button_count > 0 || message->callback != NULL ? "a message box's answers"
@@ -91,16 +91,16 @@ static const char *tb_gui_message_unsaved(tb_widget widget, const void *data)
 }
 
 static const tb_widget_class tb_gui_message_kind = {.name = "messagebox",
-                                                    .role = TB_GUI_ROLE_DIALOG,
                                                     .data_size = sizeof(tb_gui_message),
                                                     .mouse_filter = TB_GUI_MOUSE_PASS,
+                                                    .role = TB_GUI_ROLE_DIALOG,
                                                     .style = &tb_gui_message_style,
                                                     .unsaved = tb_gui_message_unsaved};
 
 /* Answer a dialog: it ends, is destroyed, and its callback is called. */
 static void tb_gui_message_answer(tb_widget dialog, tb_message_result result)
 {
-    const tb_gui_message *const message = tb_widget_data(dialog);
+    const tb_gui_message *const message = (const tb_gui_message *)tb_widget_data(dialog);
     tb_message_callback *const callback = message->callback;
     void *const user = message->user;
 
@@ -127,7 +127,7 @@ static tb_widget tb_gui_message_of(tb_widget widget)
 static void tb_gui_message_on_button(const tb_gui_event *event, void *user)
 {
     const tb_widget dialog = tb_gui_message_of(event->widget);
-    const tb_gui_message *const message = tb_widget_data(dialog);
+    const tb_gui_message *const message = (const tb_gui_message *)tb_widget_data(dialog);
 
     (void)user;
     for (size_t index = 0; message != NULL && index < message->button_count; index++)
@@ -143,7 +143,7 @@ static void tb_gui_message_on_button(const tb_gui_event *event, void *user)
 /* Back, Escape or a gamepad's B, answers as Cancel, No, or OK does. */
 static void tb_gui_message_on_back(const tb_gui_event *event, void *user)
 {
-    const tb_gui_message *const message = tb_widget_data(event->widget);
+    const tb_gui_message *const message = (const tb_gui_message *)tb_widget_data(event->widget);
 
     (void)user;
     if (message != NULL)
@@ -158,14 +158,15 @@ static void tb_gui_message_body(tb_widget box, const char *title, const char *te
     if (title != NULL && title[0] != '\0')
     {
         /* The title's font is its style's: the heading role's family. */
-        const tb_widget label = tb_label(box, &(tb_label_desc){.text = title});
+        const tb_widget label = tb_label(box, TB_TEMPORARY(tb_label_desc, .text = title));
         tb_widget_set_style(label, "Title.Label");
-        (void)tb_grid(label, &(tb_grid_options){.sticky = TB_STICKY_W, .pady = {0.0f, gap}});
+        (void)tb_grid(label,
+                      TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W, .pady = {0.0f, gap}));
     }
-    const tb_widget message =
-        tb_label(box, &(tb_label_desc){.text = text, .wrap_length = TB_GUI_MESSAGE_WRAP});
-    (void)tb_grid(message,
-                  &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .pady = {0.0f, gap}});
+    const tb_widget message = tb_label(
+        box, TB_TEMPORARY(tb_label_desc, .text = text, .wrap_length = TB_GUI_MESSAGE_WRAP));
+    (void)tb_grid(message, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W,
+                                        .pady = {0.0f, gap}));
 }
 
 tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *text,
@@ -181,37 +182,36 @@ tb_widget tb_gui_message_box(tb_gui *gui, const char *title, const char *text,
     tb_gui_layout(gui);
     tb_grid_size(root, &columns, &rows);
     const tb_widget dialog = tb_widget_create(root, &tb_gui_message_kind);
-    tb_gui_message *const message = tb_widget_data(dialog);
+    tb_gui_message *const message = (tb_gui_message *)tb_widget_data(dialog);
     *message = (tb_gui_message){
         .callback = callback, .user = user, .button_count = set.count, .escape = set.escape};
-    (void)tb_grid(dialog, &(tb_grid_options){.row_span = rows > 0 ? (int32_t)rows : 1,
-                                             .column_span = columns > 0 ? (int32_t)columns : 1,
-                                             .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row_span = rows > 0 ? (int32_t)rows : 1,
+                                       .column_span = columns > 0 ? (int32_t)columns : 1,
+                                       .sticky = TB_STICKY_NSEW));
     tb_grid_anchor(dialog, TB_GUI_ANCHOR_CENTER);
     const tb_style *const style = tb_style_in(dialog, 0);
     const float spacing = tb_style_number(style, TB_GUI_MESSAGE_SPACING);
     const float button_spacing = tb_style_number(style, TB_GUI_MESSAGE_BUTTON_SPACING);
     const tb_widget box =
-        tb_frame(dialog, &(tb_frame_desc){.padding = tb_style_number(style, TB_GUI_MESSAGE_PADDING),
-                                          .background = true,
-                                          .border = true});
+        tb_frame(dialog, TB_TEMPORARY(tb_frame_desc,
+                                      .padding = tb_style_number(style, TB_GUI_MESSAGE_PADDING),
+                                      .background = true, .border = true));
     tb_widget_set_style(box, "Dialog.Frame");
     (void)tb_grid(box, NULL);
     tb_gui_message_body(box, title, text, spacing);
 
     const tb_widget row = tb_frame(box, NULL);
-    (void)tb_grid(row, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_E});
+    (void)tb_grid(row, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_E));
     for (size_t index = 0; index < set.count; index++)
     {
-        const tb_widget button =
-            tb_button(row, &(tb_button_desc){.text = set.labels[index],
-                                             .command = tb_gui_message_on_button,
-                                             .is_default = index == 0});
+        const tb_widget button = tb_button(
+            row, TB_TEMPORARY(tb_button_desc, .text = set.labels[index],
+                              .command = tb_gui_message_on_button, .is_default = index == 0));
         const float gap = index > 0 ? button_spacing : 0.0f;
-        (void)tb_grid(button, &(tb_grid_options){.column = (int32_t)index,
-                                                 .sticky = TB_STICKY_EW,
-                                                 .padx = {gap, 0.0f}});
-        (void)tb_grid_column_configure(row, index, &(tb_grid_track){.uniform = "answers"});
+        (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                           .sticky = TB_STICKY_EW, .padx = {gap, 0.0f}));
+        (void)tb_grid_column_configure(row, index,
+                                       TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
         message->buttons[index] = button;
         message->results[index] = set.results[index];
     }

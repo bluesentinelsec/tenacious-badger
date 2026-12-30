@@ -317,7 +317,7 @@ static void tb_ruby_repl_print_error(tb_ruby_repl *repl, const tb_script_error *
 
 static void tb_ruby_repl_say(tb_ruby_repl *repl, tb_script_stream stream, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     va_start(arguments, format);
     char *text = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);
@@ -515,7 +515,7 @@ bool tb_ruby_repl_submit(tb_ruby_repl *repl, tb_text entry)
 /* Whether Enter takes an entry: a command always, and Ruby once it is whole. */
 static bool tb_ruby_repl_is_whole(tb_text text, void *user)
 {
-    tb_ruby_repl *repl = user;
+    tb_ruby_repl *repl = (tb_ruby_repl *)user;
     if (tb_ruby_repl_is_command(tb_ruby_repl_trim(text)))
     {
         return true;
@@ -528,7 +528,7 @@ static bool tb_ruby_repl_is_whole(tb_text text, void *user)
 static size_t tb_ruby_repl_highlight(tb_text text, size_t begin, size_t end, tb_edit_span *spans,
                                      size_t capacity, void *user)
 {
-    tb_ruby_repl *repl = user;
+    tb_ruby_repl *repl = (tb_ruby_repl *)user;
     if (tb_ruby_repl_is_command(tb_ruby_repl_trim(text)))
     {
         return 0;
@@ -628,7 +628,7 @@ typedef struct tb_ruby_repl_adding
 static void tb_ruby_repl_add_name(void *context, tb_script_name_kind kind, const char *name,
                                   size_t length)
 {
-    tb_ruby_repl_adding *adding = context;
+    tb_ruby_repl_adding *adding = (tb_ruby_repl_adding *)context;
     tb_text_builder text = TB_TEXT_BUILDER_INIT;
     tb_text_builder_append(&text, adding->directory);
     tb_text_builder_append(&text, tb_text_make(name, length));
@@ -764,7 +764,7 @@ static void tb_ruby_repl_complete_commands(const tb_ruby_repl *repl, tb_completi
 static void tb_ruby_repl_complete(tb_completion *completion, const tb_completion_request *request,
                                   void *user)
 {
-    tb_ruby_repl *repl = user;
+    tb_ruby_repl *repl = (tb_ruby_repl *)user;
     const tb_text text = request->text;
     const size_t start = request->start;
     size_t path_start = 0;
@@ -865,7 +865,7 @@ typedef struct tb_ruby_repl_listing
 static void tb_ruby_repl_list_name(void *context, tb_script_name_kind kind, const char *name,
                                    size_t length)
 {
-    tb_ruby_repl_listing *listing = context;
+    tb_ruby_repl_listing *listing = (tb_ruby_repl_listing *)context;
     if (kind == TB_SCRIPT_NAME_KEYWORD)
     {
         return;
@@ -879,8 +879,8 @@ static void tb_ruby_repl_list_name(void *context, tb_script_name_kind kind, cons
 static int tb_ruby_repl_listed_compare(const void *left, const void *right, void *context)
 {
     (void)context;
-    const tb_ruby_repl_listed *a = left;
-    const tb_ruby_repl_listed *b = right;
+    const tb_ruby_repl_listed *a = (const tb_ruby_repl_listed *)left;
+    const tb_ruby_repl_listed *b = (const tb_ruby_repl_listed *)right;
     if (a->kind != b->kind)
     {
         return a->kind < b->kind ? -1 : 1;
@@ -1182,7 +1182,7 @@ tb_script_result tb_ruby_repl_create(const tb_ruby_repl_options *options, tb_rub
     TB_ASSERT_MSG(options->styles != NULL || options->style_count == 0,
                   "a count of styles comes with its table");
     *repl = NULL;
-    tb_ruby_repl *made = tb_calloc(1, sizeof(*made));
+    tb_ruby_repl *made = (tb_ruby_repl *)tb_calloc(1, sizeof(*made));
     made->console = options->console != NULL ? options->console : tb_script_standard_console();
     made->commands = TB_ARRAY_CREATE(NULL, tb_ruby_repl_entry);
     made->tokens = TB_ARRAY_CREATE(NULL, tb_script_token);
@@ -1346,7 +1346,7 @@ tb_edit_signal tb_ruby_repl_key(tb_ruby_repl *repl, const tb_keystroke *key)
  * raw then, so that Ctrl+C is a signal: the entry is interrupted. */
 static void tb_ruby_repl_heard(tb_shutdown_reason reason, void *context)
 {
-    tb_ruby_repl *repl = context;
+    tb_ruby_repl *repl = (tb_ruby_repl *)context;
     (void)reason;
     tb_script_interrupt(repl->script);
 }

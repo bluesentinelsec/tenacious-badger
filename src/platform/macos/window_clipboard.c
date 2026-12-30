@@ -147,7 +147,7 @@ static tb_clipboard_result tb_pasteboard_absent(tb_id pasteboard)
 /* A copy of bytes with a NUL after it. */
 static void *tb_pasteboard_copy(const void *bytes, size_t length)
 {
-    char *const copy = tb_malloc(length + 1u);
+    char *const copy = (char *)tb_malloc(length + 1u);
 
     if (length > 0)
     {

@@ -130,5 +130,5 @@ void tb_ui_draw(const tb_ui *ui, tb_renderer *renderer)
     TB_ASSERT(renderer != NULL);
     TB_ASSERT_MSG(!ui->in_frame, "an interface drawn before its frame ended");
     tb_ui_paint_submit(renderer, ui->paint.commands, ui->paint.count,
-                       &(tb_canvas_view){.scale = ui->scale});
+                       TB_TEMPORARY(tb_canvas_view, .scale = ui->scale));
 }

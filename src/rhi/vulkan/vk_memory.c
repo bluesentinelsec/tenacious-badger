@@ -76,7 +76,8 @@ static void tb_vk_gap_insert(vk_block *block, size_t at, vk_range range)
     if (block->gap_count == block->gap_capacity)
     {
         block->gap_capacity = block->gap_capacity == 0 ? 8u : block->gap_capacity * 2u;
-        block->gaps = tb_realloc_array(block->gaps, block->gap_capacity, sizeof(vk_range));
+        block->gaps =
+            (vk_range *)tb_realloc_array(block->gaps, block->gap_capacity, sizeof(vk_range));
     }
     for (size_t i = block->gap_count; i > at; i--)
     {
@@ -182,7 +183,7 @@ static VkResult tb_vk_memory_raw(vk_device *device, uint32_t type, VkDeviceSize 
             *memory = VK_NULL_HANDLE;
         }
         /* coverage-on */
-        *mapped = address;
+        *mapped = (uint8_t *)address;
     }
     return result;
 }
@@ -231,7 +232,7 @@ tb_rhi_result tb_vk_memory_allocate(vk_device *device, const VkMemoryRequirement
     }
     if (found == NULL)
     {
-        vk_block *const block = tb_calloc(1, sizeof(*block));
+        vk_block *const block = (vk_block *)tb_calloc(1, sizeof(*block));
         const VkResult result =
             tb_vk_memory_raw(device, type, block_size, linear, &block->memory, &block->mapped);
         /* coverage-off: only a device out of memory refuses memory, which no test provokes */

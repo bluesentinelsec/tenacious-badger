@@ -32,7 +32,7 @@ typedef struct tb_renderer_line_constants
 /* Follow the window's size, and vsync as asked. */
 static bool tb_renderer_follow_window(tb_renderer *renderer)
 {
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     tb_window_state_of(renderer->window, &state);
@@ -209,8 +209,8 @@ void tb_renderer_add_draw(tb_renderer *renderer, const tb_renderer_draw *draw)
     if (renderer->draw_count == renderer->draw_capacity)
     {
         renderer->draw_capacity = renderer->draw_capacity == 0 ? 256 : renderer->draw_capacity * 2;
-        renderer->draws =
-            tb_realloc_array(renderer->draws, renderer->draw_capacity, sizeof(*renderer->draws));
+        renderer->draws = (tb_renderer_draw *)tb_realloc_array(
+            renderer->draws, renderer->draw_capacity, sizeof(*renderer->draws));
     }
     renderer->draws[renderer->draw_count] = *draw;
     if (!draw->skinned)
@@ -230,9 +230,9 @@ void tb_renderer_draw_mesh_shaded(tb_renderer *renderer, const tb_mesh *mesh, tb
                                   tb_vec4 color, tb_mesh_shading shading)
 {
     TB_ASSERT(renderer != NULL && mesh != NULL);
-    tb_renderer_add_draw(
-        renderer, &(tb_renderer_draw){
-                      .mesh = mesh, .transform = transform, .color = color, .shading = shading});
+    tb_renderer_add_draw(renderer,
+                         TB_TEMPORARY(tb_renderer_draw, .mesh = mesh, .transform = transform,
+                                      .color = color, .shading = shading));
 }
 
 void tb_renderer_draw_custom(tb_renderer *renderer, tb_renderer_draw_function *draw, void *context)
@@ -243,8 +243,8 @@ void tb_renderer_draw_custom(tb_renderer *renderer, tb_renderer_draw_function *d
     {
         renderer->custom_capacity =
             renderer->custom_capacity == 0 ? 16 : renderer->custom_capacity * 2;
-        renderer->customs = tb_realloc_array(renderer->customs, renderer->custom_capacity,
-                                             sizeof(*renderer->customs));
+        renderer->customs = (tb_renderer_custom *)tb_realloc_array(
+            renderer->customs, renderer->custom_capacity, sizeof(*renderer->customs));
     }
     renderer->customs[renderer->custom_count] = (tb_renderer_custom){draw, context};
     renderer->custom_count++;
@@ -599,7 +599,7 @@ static void tb_renderer_record_draws(tb_renderer_recording *recording,
  * tested against depth, into the swap chain. */
 static void tb_renderer_record_scene(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
 
     tb_renderer_cmd_viewport(recording->renderer, pass->list);
     tb_renderer_record_draws(recording, pass);
@@ -609,17 +609,17 @@ static void tb_renderer_record_scene(const tb_render_graph_pass_context *pass)
 
 static void tb_renderer_record_overlay(const tb_render_graph_pass_context *pass)
 {
-    const tb_renderer_recording *const recording = pass->context;
+    const tb_renderer_recording *const recording = (const tb_renderer_recording *)pass->context;
 
     tb_renderer_cmd_viewport(recording->renderer, pass->list);
-    tb_renderer_record_lines(pass->context, pass, 1);
+    tb_renderer_record_lines((tb_renderer_recording *)pass->context, pass, 1);
 }
 
 /* coverage-on */
 
 static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
 
     tb_renderer_record_batches(recording, pass);
 }
@@ -627,7 +627,7 @@ static void tb_renderer_record_gbuffer(const tb_render_graph_pass_context *pass)
 static uint32_t tb_renderer_graph_index(const tb_render_graph_pass_context *pass,
                                         tb_render_graph_texture texture)
 {
-    const tb_renderer_recording *const recording = pass->context;
+    const tb_renderer_recording *const recording = (const tb_renderer_recording *)pass->context;
 
     return tb_rhi_texture_index(recording->renderer->device,
                                 tb_render_graph_rhi_texture(pass->graph, texture));
@@ -655,11 +655,11 @@ static bool tb_renderer_reads_behind(const tb_renderer *renderer)
  * the faces turned away before those turned toward the camera. */
 static void tb_renderer_record_transparent(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_rhi_buffer uploads = renderer->frames[renderer->slot].upload;
-    tb_transparent_order *const order =
-        tb_calloc(renderer->transparent_count + renderer->particles.group_count, sizeof(*order));
+    tb_transparent_order *const order = (tb_transparent_order *)tb_calloc(
+        renderer->transparent_count + renderer->particles.group_count, sizeof(*order));
     const size_t count = tb_renderer_transparent_sort(renderer, order);
     tb_transparent_constants shared = {.world_to_clip = recording->clip,
                                        .frame = renderer->jitter_frame % TB_TRANSPARENT_TURNS};
@@ -725,7 +725,7 @@ static void tb_renderer_record_transparent(const tb_render_graph_pass_context *p
 
 static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
     tb_renderer_gbuffer_indices indices = {
         .base_color = tb_renderer_graph_index(pass, recording->gbuffer[0]),
         .normal = tb_renderer_graph_index(pass, recording->gbuffer[1]),
@@ -758,7 +758,7 @@ static void tb_renderer_record_lighting(const tb_render_graph_pass_context *pass
  * pixels left. */
 static void tb_renderer_record_forward(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
 
     tb_renderer_record_customs(recording, pass);
     tb_renderer_sky_record(recording->renderer, pass->list, recording->sky);
@@ -766,7 +766,7 @@ static void tb_renderer_record_forward(const tb_render_graph_pass_context *pass)
 
 static void tb_renderer_record_tonemap(const tb_render_graph_pass_context *pass)
 {
-    tb_renderer_recording *const recording = pass->context;
+    tb_renderer_recording *const recording = (tb_renderer_recording *)pass->context;
 
     const bool metered = recording->exposure.output.id != 0;
     const uint32_t stops = metered ? tb_renderer_graph_index(pass, recording->exposure.output) : 0u;
@@ -781,20 +781,20 @@ static void tb_renderer_record_tonemap(const tb_render_graph_pass_context *pass)
 /* Both layers of lines over the tone-mapped output, in the viewport. */
 static void tb_renderer_record_output_lines(const tb_render_graph_pass_context *pass)
 {
-    const tb_renderer_recording *const recording = pass->context;
+    const tb_renderer_recording *const recording = (const tb_renderer_recording *)pass->context;
 
     tb_renderer_cmd_viewport(recording->renderer, pass->list);
-    tb_renderer_record_lines(pass->context, pass, 0);
-    tb_renderer_record_lines(pass->context, pass, 1);
+    tb_renderer_record_lines((tb_renderer_recording *)pass->context, pass, 0);
+    tb_renderer_record_lines((tb_renderer_recording *)pass->context, pass, 1);
 }
 
 static tb_render_graph_texture tb_renderer_target(tb_renderer *renderer, tb_rhi_format format,
                                                   const char *name)
 {
     return tb_render_graph_create_texture(renderer->graph,
-                                          &(tb_rhi_texture_desc){.format = format,
-                                                                 .width = renderer->render_width,
-                                                                 .height = renderer->render_height},
+                                          TB_TEMPORARY(tb_rhi_texture_desc, .format = format,
+                                                       .width = renderer->render_width,
+                                                       .height = renderer->render_height),
                                           name);
 }
 
@@ -814,12 +814,11 @@ static void tb_renderer_add_forward_passes(tb_renderer *renderer, tb_renderer_re
     pass.colors[0] = (tb_render_graph_color){.texture = image, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, &renderer->clear, sizeof(pass.colors[0].clear));
     pass.color_count = 1;
-    recording->depth =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_RENDERER_DEPTH_FORMAT,
-                                                              .width = renderer->width,
-                                                              .height = renderer->height},
-                                       "depth");
+    recording->depth = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RENDERER_DEPTH_FORMAT,
+                     .width = renderer->width, .height = renderer->height),
+        "depth");
     pass.depth = (tb_render_graph_depth){.texture = recording->depth, .load = TB_RHI_LOAD_CLEAR};
     tb_render_graph_add_pass(renderer->graph, &pass);
     if (recording->lines_offset[1] != UINT64_MAX)
@@ -857,10 +856,9 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
     /* Motion is read everywhere. */
     recording->gbuffer[TB_RENDERER_GBUFFER_MOTION] = tb_render_graph_create_texture(
         renderer->graph,
-        &(tb_rhi_texture_desc){.format = TB_RENDERER_MOTION_FORMAT,
-                               .width = renderer->render_width,
-                               .height = renderer->render_height,
-                               .clear = {TB_RENDERER_NO_MOTION, TB_RENDERER_NO_MOTION}},
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RENDERER_MOTION_FORMAT,
+                     .width = renderer->render_width, .height = renderer->render_height,
+                     .clear = {TB_RENDERER_NO_MOTION, TB_RENDERER_NO_MOTION}),
         "motion");
     pass.colors[TB_RENDERER_GBUFFER_MOTION] =
         (tb_render_graph_color){.texture = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
@@ -876,7 +874,7 @@ static void tb_renderer_add_gbuffer_pass(tb_renderer *renderer, tb_renderer_reco
  * screen, reads both while it is drawn over them. */
 static void tb_renderer_record_scene_behind(const tb_render_graph_pass_context *pass)
 {
-    const tb_renderer_recording *const recording = pass->context;
+    const tb_renderer_recording *const recording = (const tb_renderer_recording *)pass->context;
     const uint32_t indices[2] = {tb_renderer_graph_index(pass, recording->settled),
                                  tb_renderer_graph_index(pass, recording->depth)};
 
@@ -1033,11 +1031,11 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         tb_render_graph_add_pass(renderer->graph, &pass);
     }
     recording->fog = (tb_fog_recording){.lighting = recording->lighting,
-                                        .clip = recording->unjittered_clip,
                                         .depth = recording->depth,
                                         .shadows = recording->shadows.map,
                                         .light_shadows = recording->light_shadows.atlas,
-                                        .scene = recording->scene};
+                                        .scene = recording->scene,
+                                        .clip = recording->unjittered_clip};
     tb_renderer_fog_record(renderer, &recording->fog);
     tb_renderer_add_transparent_pass(renderer, recording);
     if (recording->temporal.constants != UINT64_MAX)
@@ -1073,11 +1071,11 @@ static void tb_renderer_add_deferred_passes(tb_renderer *renderer, tb_renderer_r
         recording->pictured = recording->lens.output;
     }
     recording->motion_blur =
-        (tb_motion_blur_recording){.projection = recording->projection,
-                                   .jitter = recording->temporal.jitter,
+        (tb_motion_blur_recording){.jitter = recording->temporal.jitter,
                                    .scene = recording->pictured,
                                    .depth = recording->depth,
-                                   .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION]};
+                                   .motion = recording->gbuffer[TB_RENDERER_GBUFFER_MOTION],
+                                   .projection = recording->projection};
     tb_renderer_motion_blur_record(renderer, recording->unjittered_clip, &recording->motion_blur);
     if (recording->motion_blur.output.id != 0)
     {
@@ -1137,8 +1135,8 @@ static void tb_renderer_add_viewport_passes(tb_renderer *renderer, tb_renderer_r
     const uint32_t height = renderer->viewport.target_height;
     const tb_render_graph_texture target = tb_render_graph_create_texture(
         renderer->graph,
-        &(tb_rhi_texture_desc){
-            .format = tb_renderer_output_format(renderer), .width = width, .height = height},
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = tb_renderer_output_format(renderer),
+                     .width = width, .height = height),
         "viewport target");
 
     tb_renderer_add_deferred_passes(renderer, recording, target);
@@ -1159,13 +1157,13 @@ typedef struct tb_renderer_capturing
 
 static void tb_renderer_record_capture(const tb_render_graph_pass_context *pass)
 {
-    const tb_renderer_capturing *const capturing = pass->context;
+    const tb_renderer_capturing *const capturing = (const tb_renderer_capturing *)pass->context;
 
     tb_rhi_cmd_copy_texture_to_buffer(
-        pass->list, &(tb_rhi_texture_copy){
-                        .buffer = capturing->renderer->capture,
-                        .row_pitch = capturing->pitch,
-                        .texture = tb_render_graph_rhi_texture(pass->graph, capturing->image)});
+        pass->list,
+        TB_TEMPORARY(tb_rhi_texture_copy, .buffer = capturing->renderer->capture,
+                     .row_pitch = capturing->pitch,
+                     .texture = tb_render_graph_rhi_texture(pass->graph, capturing->image)));
 }
 
 /* Copy the captured frame out of its readback buffer, rows packed. */
@@ -1178,10 +1176,10 @@ static void tb_renderer_keep_capture(tb_renderer *renderer, uint64_t submission,
     {
         return;
     }
-    padded = tb_malloc((size_t)pitch * renderer->height);
+    padded = (uint8_t *)tb_malloc((size_t)pitch * renderer->height);
     tb_rhi_buffer_read(renderer->device, renderer->capture, 0, padded,
                        (size_t)pitch * renderer->height);
-    renderer->captured = tb_malloc(row * renderer->height);
+    renderer->captured = (uint8_t *)tb_malloc(row * renderer->height);
     for (uint32_t y = 0; y < renderer->height; y++)
     {
         memcpy(&renderer->captured[row * y], &padded[(size_t)pitch * y], row);
@@ -1231,10 +1229,9 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         const tb_vec4 bars = renderer->viewport_policy.bar_color;
         image = tb_render_graph_create_texture(
             renderer->graph,
-            &(tb_rhi_texture_desc){.format = tb_renderer_output_format(renderer),
-                                   .width = renderer->width,
-                                   .height = renderer->height,
-                                   .clear = {bars.x, bars.y, bars.z, bars.w}},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = tb_renderer_output_format(renderer),
+                         .width = renderer->width, .height = renderer->height,
+                         .clear = {bars.x, bars.y, bars.z, bars.w}),
             "output to finish");
     }
     tb_renderer_skinning_record(renderer, &recording.skinning);
@@ -1277,17 +1274,16 @@ tb_rhi_result tb_renderer_end_frame(tb_renderer *renderer)
         renderer->captured_width = 0;
         renderer->captured_height = 0;
         capturing = (tb_renderer_capturing){renderer, chain, (renderer->width * 4u + 255u) & ~255u};
-        if (tb_rhi_buffer_create(
-                renderer->device,
-                &(tb_rhi_buffer_desc){.size = (uint64_t)capturing.pitch * renderer->height,
-                                      .memory = TB_RHI_MEMORY_READBACK,
-                                      .name = "capture"},
-                &renderer->capture, NULL) == TB_RHI_OK)
+        if (tb_rhi_buffer_create(renderer->device,
+                                 TB_TEMPORARY(tb_rhi_buffer_desc,
+                                              .size = (uint64_t)capturing.pitch * renderer->height,
+                                              .memory = TB_RHI_MEMORY_READBACK, .name = "capture"),
+                                 &renderer->capture, NULL) == TB_RHI_OK)
         {
             pass = (tb_render_graph_pass){.name = "capture",
+                                          .never_cull = true,
                                           .execute = tb_renderer_record_capture,
-                                          .context = &capturing,
-                                          .never_cull = true};
+                                          .context = &capturing};
             pass.accesses[0] =
                 (tb_render_graph_access){.texture = chain, .state = TB_RHI_STATE_COPY_SOURCE};
             pass.access_count = 1;

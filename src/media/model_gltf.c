@@ -164,7 +164,7 @@ const char *tb_gltf_name(tb_gltf *gltf, const tb_json_value *object)
         return "";
     }
     const char *const text = tb_json_as_text(value, &length);
-    copy = tb_model_alloc(gltf->model, length + 1u, 1);
+    copy = (char *)tb_model_alloc(gltf->model, length + 1u, 1);
     if (copy == NULL)
     {
         return NULL;
@@ -190,7 +190,7 @@ static tb_model_result tb_gltf_read_data_uri(tb_gltf *gltf, const char *where, s
                                              const uint8_t **bytes, size_t *length)
 {
     static const char marker[] = ";base64";
-    const char *const comma = memchr(uri, ',', uri_length);
+    const char *const comma = (const char *)memchr(uri, ',', uri_length);
     const size_t marker_length = sizeof(marker) - 1u;
     uint8_t *decoded = NULL;
 
@@ -203,7 +203,7 @@ static tb_model_result tb_gltf_read_data_uri(tb_gltf *gltf, const char *where, s
     const char *const text = comma + 1;
     const size_t text_length = uri_length - (size_t)(text - uri);
     const size_t capacity = tb_base64_decoded_size_bound(text_length);
-    decoded = tb_model_alloc(gltf->scratch, capacity, 1);
+    decoded = (uint8_t *)tb_model_alloc(gltf->scratch, capacity, 1);
     if (decoded == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -279,7 +279,7 @@ static tb_model_result tb_gltf_uri_path(tb_gltf *gltf, const char *where, size_t
     {
         directory--;
     }
-    joined = tb_model_alloc(gltf->scratch, directory + file_length + 1u, 1);
+    joined = (char *)tb_model_alloc(gltf->scratch, directory + file_length + 1u, 1);
     if (joined == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -296,7 +296,7 @@ static tb_model_result tb_gltf_uri_path(tb_gltf *gltf, const char *where, size_t
     {
         return tb_gltf_fail(gltf, TB_MODEL_MALFORMED, where, index, "a URI that is no path");
     }
-    *path = tb_model_alloc(gltf->scratch, needed, 1);
+    *path = (char *)tb_model_alloc(gltf->scratch, needed, 1);
     if (*path == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -329,7 +329,7 @@ tb_model_result tb_gltf_read_uri(tb_gltf *gltf, const char *where, size_t index,
         return tb_gltf_fail(gltf, TB_MODEL_UNSUPPORTED, where, index,
                             "a URI that is not a relative path");
     }
-    file = tb_model_alloc(gltf->scratch, text_length + 1u, 1);
+    file = (char *)tb_model_alloc(gltf->scratch, text_length + 1u, 1);
     if (file == NULL)
     {
         return tb_gltf_no_memory(gltf);
@@ -471,7 +471,7 @@ static tb_model_result tb_gltf_read_parts(tb_gltf *gltf)
 
 tb_model_result tb_gltf_read(tb_gltf *gltf, const uint8_t *bytes, size_t length)
 {
-    tb_json_error why = {0};
+    tb_json_error why = TB_ZERO;
     tb_arena *arena = NULL;
     const char *text = NULL;
     size_t text_length = 0;

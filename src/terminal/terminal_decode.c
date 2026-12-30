@@ -67,7 +67,7 @@ void tb_terminal_decoder_release(tb_terminal_decoder *decoder)
 
 static void tb_decode_key(tb_terminal_event *event, tb_terminal_key key, uint32_t modifiers)
 {
-    *event = (tb_terminal_event){0};
+    *event = (tb_terminal_event)TB_ZERO;
     event->type = TB_TERMINAL_EVENT_KEY;
     event->key = key;
     event->modifiers = modifiers;
@@ -270,7 +270,7 @@ static size_t tb_decode_csi_parse(const unsigned char *bytes, size_t length, siz
 static tb_decode_outcome tb_decode_mouse(const tb_decode_csi *csi, tb_terminal_event *event)
 {
     const uint32_t code = csi->values[0];
-    *event = (tb_terminal_event){0};
+    *event = (tb_terminal_event)TB_ZERO;
     event->type = TB_TERMINAL_EVENT_MOUSE;
     if ((code & TB_DECODE_MOUSE_SHIFT) != 0)
     {
@@ -431,7 +431,7 @@ static tb_decode_outcome tb_decode_csi_event(const tb_decode_csi *csi, tb_termin
     }
     if ((csi->final == 'I' || csi->final == 'O') && csi->count == 1 && csi->values[0] == 0)
     {
-        *event = (tb_terminal_event){0};
+        *event = (tb_terminal_event)TB_ZERO;
         event->type = TB_TERMINAL_EVENT_FOCUS;
         event->focused = csi->final == 'I';
         return TB_DECODE_EVENT;
@@ -583,7 +583,7 @@ static size_t tb_decode_paste_lines(char *text, size_t length)
 static void tb_decode_emit_paste(tb_terminal_decoder *decoder, tb_terminal_decode_sink *sink,
                                  void *context)
 {
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     char *text = TB_ARRAY_DATA(decoder->paste, char);
     const size_t length = tb_decode_paste_lines(text, tb_array_length(decoder->paste));
 
@@ -619,7 +619,7 @@ static void tb_decode_drain(tb_terminal_decoder *decoder, bool final, tb_termina
 {
     while (decoder->pending_length > 0)
     {
-        tb_terminal_event event = {0};
+        tb_terminal_event event = TB_ZERO;
         size_t used = 0;
         const tb_decode_outcome outcome =
             tb_decode_one(decoder->pending, decoder->pending_length, final, &event, &used);

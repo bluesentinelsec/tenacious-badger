@@ -251,7 +251,7 @@ static char *tb_path_work(size_t length, tb_path_result *result)
         *result = TB_PATH_TOO_LARGE;
         return NULL;
     }
-    return tb_malloc(capacity);
+    return (char *)tb_malloc(capacity);
 }
 
 static char *tb_path_normalized(tb_path_style style, tb_path_view input, tb_path_result *result)
@@ -713,7 +713,7 @@ static tb_path_result tb_path_write(tb_path_style style, tb_path_operation opera
                                     tb_path_view first, tb_path_view second, char *destination,
                                     size_t capacity, size_t *required)
 {
-    tb_path_result result = {0};
+    tb_path_result result = TB_ZERO;
     char *built = NULL;
     size_t size = {0};
     TB_ASSERT(destination != NULL || capacity == 0);
@@ -755,7 +755,7 @@ static char *tb_path_owned(const tb_allocator *allocator, tb_path_style style,
         return NULL;
     }
     size = tb_str_length(built) + 1;
-    owned = tb_allocator_alloc(allocator, size, 1);
+    owned = (char *)tb_allocator_alloc(allocator, size, 1);
     memcpy(owned, built, size);
     tb_free(built);
     return owned;

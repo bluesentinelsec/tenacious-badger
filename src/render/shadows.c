@@ -151,7 +151,7 @@ typedef struct tb_cascade_reach
 /* Whether a draw casts, and its bounds reach into a cascade's square. */
 static bool tb_shadow_reaches(const void *context, const tb_renderer *renderer, uint32_t draw)
 {
-    const tb_cascade_reach *const into = context;
+    const tb_cascade_reach *const into = (const tb_cascade_reach *)context;
     const tb_shadow_cascade *const cascade = into->cascade;
     const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
     const tb_vec3 at = tb_mat4_transform_point(cascade->clip, bounds.center);
@@ -167,7 +167,7 @@ void tb_renderer_shadows_prepare(tb_renderer *renderer, tb_shadow_recording *rec
     const tb_mat4 projection = tb_renderer_projection(renderer);
     const float distance = renderer->quality.shadow_distance;
     tb_packed_cascade packed[TB_SHADOW_CASCADES] = {0};
-    tb_light light = {0};
+    tb_light light = TB_ZERO;
     tb_vec3 way = {0};
     float nearest = INFINITY;
 
@@ -266,7 +266,7 @@ void tb_shadow_draw_view(const tb_renderer *renderer, const tb_render_graph_pass
 
 static void tb_shadow_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_shadow_recording *const recording = pass->context;
+    const tb_shadow_recording *const recording = (const tb_shadow_recording *)pass->context;
     const uint32_t side = recording->side;
 
     for (uint32_t index = 0; index < TB_SHADOW_CASCADES; index++)
@@ -290,12 +290,11 @@ void tb_renderer_shadows_record(tb_renderer *renderer, tb_shadow_recording *reco
     {
         return;
     }
-    recording->map =
-        tb_render_graph_create_texture(renderer->graph,
-                                       &(tb_rhi_texture_desc){.format = TB_RENDERER_DEPTH_FORMAT,
-                                                              .width = recording->side * 2u,
-                                                              .height = recording->side * 2u},
-                                       "sun shadows");
+    recording->map = tb_render_graph_create_texture(
+        renderer->graph,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RENDERER_DEPTH_FORMAT,
+                     .width = recording->side * 2u, .height = recording->side * 2u),
+        "sun shadows");
     if (recording->skinned.vertices.id != 0)
     {
         pass.accesses[0] = (tb_render_graph_access){.buffer = recording->skinned.vertices,

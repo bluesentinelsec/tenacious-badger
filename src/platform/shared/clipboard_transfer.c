@@ -83,9 +83,9 @@ size_t tb_clipboard_choose_target(const char *format, const char *const *offered
 
 char *tb_clipboard_latin1_to_utf8(const void *bytes, size_t length, size_t *converted)
 {
-    const unsigned char *const source = bytes;
+    const unsigned char *const source = (const unsigned char *)bytes;
     /* A Latin-1 character is two bytes of UTF-8 at most. */
-    char *const text = tb_malloc(length * 2u + 1u);
+    char *const text = (char *)tb_malloc(length * 2u + 1u);
     size_t written = 0;
 
     for (size_t index = 0; index < length; index++)
@@ -109,7 +109,7 @@ char *tb_clipboard_latin1_to_utf8(const void *bytes, size_t length, size_t *conv
 char *tb_clipboard_utf8_to_latin1(const char *text, size_t length, size_t *converted)
 {
     /* A character of UTF-8 is one byte of Latin-1 at most. */
-    char *const bytes = tb_malloc(length + 1u);
+    char *const bytes = (char *)tb_malloc(length + 1u);
     size_t written = 0;
     size_t offset = 0;
 
@@ -139,7 +139,7 @@ char *tb_clipboard_utf8_to_latin1(const char *text, size_t length, size_t *conve
 /* A copy of bytes with a NUL after it. */
 static void *tb_clipboard_copy(const void *bytes, size_t length)
 {
-    char *const copy = tb_malloc(length + 1u);
+    char *const copy = (char *)tb_malloc(length + 1u);
 
     if (length > 0)
     {
@@ -167,7 +167,7 @@ void tb_clipboard_store_set(tb_clipboard_store *store, const tb_clipboard_item *
     {
         return;
     }
-    store->items = tb_calloc(count, sizeof(tb_clipboard_stored));
+    store->items = (tb_clipboard_stored *)tb_calloc(count, sizeof(tb_clipboard_stored));
     store->count = count;
     for (size_t index = 0; index < count; index++)
     {
@@ -229,7 +229,7 @@ void *tb_clipboard_store_serve(const tb_clipboard_store *store, const char *targ
     }
     if (tb_clipboard_target_is_latin1(target) && tb_str_equal(item->format, TB_CLIPBOARD_TEXT))
     {
-        return tb_clipboard_utf8_to_latin1(item->bytes, item->length, length);
+        return tb_clipboard_utf8_to_latin1((const char *)item->bytes, item->length, length);
     }
     *length = item->length;
     return tb_clipboard_copy(item->bytes, item->length);
@@ -278,7 +278,7 @@ void tb_clipboard_incoming_append(tb_clipboard_incoming *incoming, const void *b
         {
             capacity = capacity <= SIZE_MAX / 2u ? capacity * 2u : needed;
         }
-        incoming->bytes = tb_realloc(incoming->bytes, capacity);
+        incoming->bytes = (char *)tb_realloc(incoming->bytes, capacity);
         incoming->capacity = capacity;
     }
     if (length > 0)

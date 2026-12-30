@@ -69,7 +69,7 @@ static tb_rhi_result null_replacement(void *original, const tb_rhi_device_info *
     (void)info;
     (void)error;
     (void)original;
-    tb_rhi_null_state *const fresh = tb_calloc(1, sizeof(*fresh));
+    tb_rhi_null_state *const fresh = (tb_rhi_null_state *)tb_calloc(1, sizeof(*fresh));
     fresh->completed = submission;
     *replacement = fresh;
     return TB_RHI_OK;
@@ -85,8 +85,8 @@ static tb_rhi_result null_device_copy(void *old, void *fresh, const tb_rhi_devic
     {
         if (copies[i].bytes)
         {
-            const tb_rhi_null_buffer *const source = copies[i].source;
-            tb_rhi_null_buffer *const destination = copies[i].destination;
+            const tb_rhi_null_buffer *const source = (const tb_rhi_null_buffer *)copies[i].source;
+            tb_rhi_null_buffer *const destination = (tb_rhi_null_buffer *)copies[i].destination;
             memcpy(destination->bytes, source->bytes, (size_t)copies[i].bytes);
         }
     }
@@ -110,15 +110,15 @@ static tb_rhi_result tb_rhi_null_buffer_create(void *state, const tb_rhi_buffer_
         return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY, "a buffer of %llu bytes",
                            (unsigned long long)desc->size);
     }
-    buffer = tb_calloc(1, sizeof(*buffer));
-    buffer->bytes = tb_calloc((size_t)desc->size, 1);
+    buffer = (tb_rhi_null_buffer *)tb_calloc(1, sizeof(*buffer));
+    buffer->bytes = (uint8_t *)tb_calloc((size_t)desc->size, 1);
     *object = buffer;
     return TB_RHI_OK;
 }
 
 static void tb_rhi_null_buffer_destroy(void *state, void *object)
 {
-    tb_rhi_null_buffer *const buffer = object;
+    tb_rhi_null_buffer *const buffer = (tb_rhi_null_buffer *)object;
 
     (void)state;
     tb_free(buffer->bytes);
@@ -128,7 +128,7 @@ static void tb_rhi_null_buffer_destroy(void *state, void *object)
 static void tb_rhi_null_buffer_write(void *state, void *object, uint64_t offset, const void *data,
                                      size_t size)
 {
-    tb_rhi_null_buffer *const buffer = object;
+    tb_rhi_null_buffer *const buffer = (tb_rhi_null_buffer *)object;
 
     (void)state;
     memcpy(buffer->bytes + offset, data, size);
@@ -137,7 +137,7 @@ static void tb_rhi_null_buffer_write(void *state, void *object, uint64_t offset,
 static void tb_rhi_null_buffer_read(void *state, void *object, uint64_t offset, void *data,
                                     size_t size)
 {
-    const tb_rhi_null_buffer *const buffer = object;
+    const tb_rhi_null_buffer *const buffer = (const tb_rhi_null_buffer *)object;
 
     (void)state;
     memcpy(data, buffer->bytes + offset, size);
@@ -211,7 +211,7 @@ static void tb_rhi_null_destroy(void *state, void *object)
 
 static void tb_rhi_null_images(tb_rhi_null_chain *chain, uint32_t width, uint32_t height)
 {
-    tb_window_state window = {0};
+    tb_window_state window = TB_ZERO;
 
     tb_window_state_of(chain->window, &window);
     chain->images.width = width == 0 ? window.pixel_width : width;
@@ -251,7 +251,7 @@ static tb_rhi_result tb_rhi_null_swap_chain_create(void *state, struct tb_window
 
     (void)state;
     (void)error;
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_rhi_null_chain *)tb_calloc(1, sizeof(*made));
     made->window = window;
     made->images.count = desc->images;
     made->images.format = desc->format;
@@ -264,13 +264,13 @@ static tb_rhi_result tb_rhi_null_swap_chain_create(void *state, struct tb_window
 static void tb_rhi_null_swap_chain_destroy(void *state, void *chain)
 {
     (void)state;
-    tb_rhi_null_release_images(chain);
+    tb_rhi_null_release_images((tb_rhi_null_chain *)chain);
     tb_free(chain);
 }
 
 static uint32_t tb_rhi_null_swap_chain_current(void *state, void *chain)
 {
-    const tb_rhi_null_chain *const null_chain = chain;
+    const tb_rhi_null_chain *const null_chain = (const tb_rhi_null_chain *)chain;
 
     (void)state;
     return null_chain->current;
@@ -278,7 +278,7 @@ static uint32_t tb_rhi_null_swap_chain_current(void *state, void *chain)
 
 static tb_rhi_result tb_rhi_null_swap_chain_present(void *state, void *chain)
 {
-    tb_rhi_null_chain *const null_chain = chain;
+    tb_rhi_null_chain *const null_chain = (tb_rhi_null_chain *)chain;
 
     (void)state;
     null_chain->current = (null_chain->current + 1) % null_chain->images.count;
@@ -290,7 +290,7 @@ static tb_rhi_result tb_rhi_null_swap_chain_resize(void *state, void *chain, uin
                                                    tb_rhi_swap_chain_images *images,
                                                    tb_rhi_error *error)
 {
-    tb_rhi_null_chain *const null_chain = chain;
+    tb_rhi_null_chain *const null_chain = (tb_rhi_null_chain *)chain;
 
     (void)state;
     (void)vsync;
@@ -303,9 +303,9 @@ static tb_rhi_result tb_rhi_null_swap_chain_resize(void *state, void *chain, uin
 
 static void *tb_rhi_null_list_begin(void *state)
 {
-    tb_rhi_null_list *const list = tb_calloc(1, sizeof(*list));
+    tb_rhi_null_list *const list = (tb_rhi_null_list *)tb_calloc(1, sizeof(*list));
 
-    list->state = state;
+    list->state = (tb_rhi_null_state *)state;
     return list;
 }
 
@@ -318,7 +318,7 @@ static void tb_rhi_null_list_discard(void *state, void *list)
 static tb_rhi_result tb_rhi_null_submit(void *state, void *const *lists, size_t count,
                                         uint64_t submission)
 {
-    tb_rhi_null_state *const null_state = state;
+    tb_rhi_null_state *const null_state = (tb_rhi_null_state *)state;
 
     for (size_t index = 0; index < count; index++)
     {
@@ -332,7 +332,7 @@ static tb_rhi_result tb_rhi_null_submit(void *state, void *const *lists, size_t 
 
 static uint64_t tb_rhi_null_completed(void *state)
 {
-    tb_rhi_null_state *const null_state = state;
+    tb_rhi_null_state *const null_state = (tb_rhi_null_state *)state;
     uint64_t completed = 0;
 
     tb_mutex_lock(&null_state->lock);
@@ -478,7 +478,7 @@ static void tb_rhi_null_cmd_copy_texture(void *list, const tb_rhi_texture_copy_r
 static void tb_rhi_null_cmd_timestamp(void *list, void *dest, uint64_t dest_offset)
 {
     tb_rhi_null_state *const state = ((const tb_rhi_null_list *)list)->state;
-    const tb_rhi_null_buffer *const buffer = dest;
+    const tb_rhi_null_buffer *const buffer = (const tb_rhi_null_buffer *)dest;
     uint64_t ticks = 0;
 
     tb_mutex_lock(&state->lock);

@@ -35,7 +35,7 @@ static void tb_build_say_manifest(const tb_build_session *session,
 {
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
         if (diagnostic.severity == TB_DATA_ERROR)
         {
@@ -174,6 +174,7 @@ static bool tb_build_check_manifest(tb_build_session *session)
 
 bool tb_build_load_project(tb_build_session *session)
 {
+    tb_project_options project_options = TB_ZERO;
     tb_data_registry *registry = tb_data_registry_create(NULL);
     tb_data_diagnostics *diagnostics = tb_data_diagnostics_create();
     tb_project *loaded = NULL;
@@ -185,7 +186,8 @@ bool tb_build_load_project(tb_build_session *session)
         goto done;
         /* coverage-on */
     }
-    tb_project_options project_options = {.stage = TB_DATA_STAGE_RUN, .development = true};
+    project_options =
+        TB_LITERAL(tb_project_options){.stage = TB_DATA_STAGE_RUN, .development = true};
     if (tb_project_load(registry, session->directory, &project_options, &loaded, diagnostics) !=
         TB_PROJECT_OK)
     {

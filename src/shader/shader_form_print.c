@@ -626,5 +626,5 @@ const char *tb_shader_form_print(const tb_shader_form *form, tb_arena *arena)
     }
     const char nul = '\0';
     (void)tb_array_push(out.text, &nul);
-    return tb_array_data(out.text);
+    return (const char *)tb_array_data(out.text);
 }

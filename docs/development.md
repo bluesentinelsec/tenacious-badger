@@ -65,7 +65,7 @@ The foundation layer so far, one public header per module under
 | `json.h` | [JSON](serialization.md): a reader of events, documents in arenas, and a writer |
 | `data.h` | [The data model](data-model.md): projects, scenes, nested actors and components in JSON, read, checked, migrated and written in full by a registry of types a game and its scripts extend |
 | `project.h` | [Projects](data-model.md#booting-a-project): a project's `project.json` loaded, its content mounted, its defaults of settings layered, its first scene, and an export's check |
-| `language.h` | [What C and C++ spell differently](consuming.md#from-c), spelled once: names that link, a value made in place, an alignment, a function that never returns |
+| `language.h` | [What C and C++ spell differently](consuming.md#from-c), spelled once: names that link, a value made in place and its address, zero, an alignment, a thread's own variable, a function that never returns |
 | `project_build.h` | [A project in C](projects.md#building-running-and-testing-it) built, run, tested and packaged, with CMake and the compiler found |
 | `project_new.h` | [A new project](badger.md#badger-new): its values with their defaults and rules, and its files written at once |
 | `vcs.h` | [Version control](badger.md#version-control) through backends: git, run as a child process, and none |
@@ -291,6 +291,21 @@ not, the finding is suppressed on the one statement it names, with the reason
 beside it, and the pull request says so: a suppression needs the same
 approval as any other warning that is silenced.
 
+## The sources as C++
+
+The engine is C17, and its sources are C++ as well ([what to write](conventions.md#c-that-is-also-c)).
+A target has a C++20 compiler read every source under `src/`, without building anything of it:
+
+```sh
+cmake --build --preset release --target tb_cpp
+```
+
+It runs `tools/check_sources_as_cpp.py` over the compilation database, which Ninja's and Make's
+generators write. The compiler is the build's own, GCC or Clang. For a build of MSVC's it is
+clang-cl, which LLVM has, and Visual Studio's component "C++ Clang tools for Windows". CI runs
+it with clang-cl on Windows, GCC and Clang on Linux, and AppleClang on macOS, since each reads
+its own platform's adapter.
+
 ## Link-time optimization
 
 Release builds of the shared library are optimized across source files at
@@ -446,7 +461,7 @@ replaces:
 | `timespec_get`, `clock_gettime`, `QueryPerformanceCounter`, `mach_absolute_time`, and other native clocks | `tb_platform_clock_nanoseconds` | [`platform.h`](platforms.md#clock) |
 | `<stdatomic.h>`, `_Atomic`, `Interlocked...`, `__atomic_...`, `__sync_...` | `tb_platform_atomic_size`, `tb_platform_atomic_u32`, `tb_platform_atomic_pointer` | [`platform.h`](platforms.md#atomic-values) |
 | `<pthread.h>`, `<threads.h>`, `pthread_...`, `thrd_...`, `mtx_...`, `cnd_...`, `CreateThread`, the Win32 lock and condition variable functions | `tb_thread`, `tb_mutex`, `tb_condition` | [`thread.h`](platforms.md#threads-mutexes-and-condition-variables) |
-| `thread_local`, `__thread`, `tss_...`, `TlsAlloc`, `FlsAlloc` and their relatives | The C keyword `_Thread_local`, or `tb_thread_local` for a place made at run time | [`thread.h`](platforms.md#values-that-each-thread-has-for-itself) |
+| `thread_local`, `__thread`, `tss_...`, `TlsAlloc`, `FlsAlloc` and their relatives | `TB_THREAD_LOCAL`, or `tb_thread_local` for a place made at run time | [`thread.h`](platforms.md#values-that-each-thread-has-for-itself) |
 | `<semaphore.h>`, `sem_...`, `CreateSemaphoreW`, `dispatch_semaphore_...` | `tb_semaphore` | [`thread.h`](platforms.md#semaphores) |
 | `_mm_pause`, `YieldProcessor`, `sched_yield`, `SwitchToThread` | `tb_thread_relax`, `tb_thread_yield` | [`thread.h`](platforms.md#waiting-without-sleeping) |
 | `Sleep`, `nanosleep`, `clock_nanosleep`, `usleep`, waitable timers | `tb_platform_sleep`, `tb_platform_wait_until` | [`platform.h`](platforms.md#sleeping-and-pacing) |

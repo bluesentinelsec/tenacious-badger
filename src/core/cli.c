@@ -1077,7 +1077,8 @@ static tb_cli_result tb_cli_read_sources(tb_cli_parser *parser)
     }
     for (size_t number = 1; line != NULL; number++)
     {
-        char *next = memchr(line, '\n', (size_t)((char *)storage->data + storage->length - line));
+        char *next =
+            (char *)memchr(line, '\n', (size_t)((char *)storage->data + storage->length - line));
         if (next != NULL)
         {
             *next = '\0';

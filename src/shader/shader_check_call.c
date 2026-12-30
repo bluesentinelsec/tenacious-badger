@@ -382,7 +382,7 @@ static bool read_component(reader *in, term *out)
 
 static bool read_term(reader *in, term *out, bool is_parameter)
 {
-    const term empty = {0};
+    const term empty = TB_ZERO;
     *out = empty;
     if (is_parameter)
     {
@@ -405,7 +405,7 @@ static bool read_term(reader *in, term *out, bool is_parameter)
 /* One signature, from where `in` is to its `;` or the end. */
 static bool read_signature(reader *in, parsed_signature *out)
 {
-    const parsed_signature empty = {0};
+    const parsed_signature empty = TB_ZERO;
     *out = empty;
     if (!read_term(in, &out->result, false) || !accept(in, '('))
     {
@@ -445,7 +445,7 @@ static bool read_signature(reader *in, parsed_signature *out)
 static bool signatures_read(tb_shader_types *types, const char *signatures)
 {
     reader in = {types, signatures, 0};
-    parsed_signature parsed = {0};
+    parsed_signature parsed = TB_ZERO;
     do
     {
         if (!read_signature(&in, &parsed))
@@ -848,7 +848,7 @@ static const tb_shader_type *instantiate(tb_shader_checker *checker, const bindi
 /* Bindings that begin with what the context decides. */
 static bindings bindings_of(const call_context *context)
 {
-    bindings bound = {0};
+    bindings bound = TB_ZERO;
     bound.element = context->element;
     bound.call_template = context->call_template;
     for (size_t letter = 0; letter < SIZE_LETTERS; letter++)
@@ -1027,7 +1027,7 @@ static const char *argument_list(tb_shader_checker *checker, tb_shader_node *con
     }
     const char nul = '\0';
     (void)tb_array_push(text, &nul);
-    return tb_array_data(text);
+    return (const char *)tb_array_data(text);
 }
 
 /* The signature of a written overload for these arguments. */
@@ -1036,7 +1036,7 @@ static bool overload_signature(tb_shader_checker *checker, const callee *called,
                                signature *out)
 {
     reader in = {checker->types, called->rows[row].signatures, 0};
-    parsed_signature parsed = {0};
+    parsed_signature parsed = TB_ZERO;
     for (size_t index = 0; index <= overload; index++)
     {
         const bool is_valid = read_signature(&in, &parsed);
@@ -1100,7 +1100,7 @@ static const candidate *choose_overload(tb_shader_checker *checker, tb_shader_no
     tb_array *const candidates = TB_ARRAY_CREATE(&checker->allocator, candidate);
     gather_candidates(checker, called, arguments, count, candidates);
     const size_t viable_count = tb_array_length(candidates);
-    const candidate *const options = tb_array_data(candidates);
+    const candidate *const options = (const candidate *)tb_array_data(candidates);
     const int length = name_length(called->name);
     const tb_shader_location at = call->left != NULL ? call->left->location : call->location;
     if (viable_count == 0)
@@ -1233,7 +1233,8 @@ static const tb_shader_intrinsic_info *find_intrinsic(tb_shader_checker *checker
             (void)tb_table_put(checker->intrinsics, &names[index], &values[index]);
         }
     }
-    const tb_shader_intrinsic *const found = tb_table_get(checker->intrinsics, &name);
+    const tb_shader_intrinsic *const found =
+        (const tb_shader_intrinsic *)tb_table_get(checker->intrinsics, &name);
     return found == NULL ? NULL : tb_shader_intrinsic_info_of(*found);
 }
 
@@ -1308,7 +1309,7 @@ static bool takes_call_template(tb_shader_checker *checker, const callee *called
     for (size_t row = 0; row < called->row_count; row++)
     {
         reader in = {checker->types, called->rows[row].signatures, 0};
-        parsed_signature parsed = {0};
+        parsed_signature parsed = TB_ZERO;
         while (read_signature(&in, &parsed))
         {
             if (parsed.uses_call_template)

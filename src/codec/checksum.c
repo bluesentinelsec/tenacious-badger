@@ -22,7 +22,7 @@ static uint32_t tb_crc32_load32(const unsigned char *bytes)
 
 uint32_t tb_crc32_update(uint32_t crc, const void *bytes, size_t length)
 {
-    const unsigned char *input = bytes;
+    const unsigned char *input = (const unsigned char *)bytes;
     uint32_t value = ~crc;
     TB_ASSERT(bytes != NULL || length == 0);
     /* Eight bytes per step: the CRC absorbs the first four, and each of the
@@ -54,7 +54,7 @@ uint32_t tb_crc32(const void *bytes, size_t length)
 
 uint32_t tb_adler32_update(uint32_t adler, const void *bytes, size_t length)
 {
-    const unsigned char *input = bytes;
+    const unsigned char *input = (const unsigned char *)bytes;
     uint32_t low = adler & 0xFFFFu;
     uint32_t high = adler >> 16;
     TB_ASSERT(bytes != NULL || length == 0);

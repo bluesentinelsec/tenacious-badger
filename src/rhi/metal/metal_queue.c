@@ -59,8 +59,8 @@ static void log_failure(tb_metal_device *d, void *commands)
     {
         /* Messages to nil answer nil, so an absent error has no reason. */
         void *const failure = tb_metal_get(d, commands, "error");
-        const char *const why =
-            tb_metal_get(d, tb_metal_get(d, failure, "localizedDescription"), "UTF8String");
+        const char *const why = (const char *)tb_metal_get(
+            d, tb_metal_get(d, failure, "localizedDescription"), "UTF8String");
         const long code = ((long (*)(void *, void *))d->send)(failure, d->selector("code"));
         (void)tb_log_error(d->log, "Metal did not finish a command buffer (error %ld): %s", code,
                            why != NULL ? why : "no reason given");
@@ -126,7 +126,7 @@ bool tb_metal_queue_lost(tb_metal_device *d)
 
 uint64_t tb_metal_completed(void *state)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     tb_mutex_lock(&d->lock);
     void *const failed = settle(d);
     const uint64_t completed = d->completed;
@@ -136,7 +136,7 @@ uint64_t tb_metal_completed(void *state)
 
 tb_rhi_result tb_metal_wait(void *state, uint64_t submission)
 {
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     for (;;)
     {
         void *oldest = NULL;

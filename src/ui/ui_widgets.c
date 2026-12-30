@@ -927,7 +927,7 @@ void tb_ui_tooltip(tb_ui *ui, const char *text)
 {
     TB_ASSERT(ui != NULL);
     TB_ASSERT(text != NULL);
-    tb_ui_container layer = {0};
+    tb_ui_container layer = TB_ZERO;
     const tb_vec2 padding = ui->theme.frame_padding;
     const tb_text whole = tb_text_from_cstr(text);
 

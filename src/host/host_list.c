@@ -86,7 +86,7 @@ static tb_tree_item tb_host_list_category(tb_widget tree, tb_tree_item parent, c
         }
     }
     return tb_treeview_insert(tree, parent, SIZE_MAX,
-                              &(tb_tree_item_desc){.text = part, .open = true});
+                              TB_TEMPORARY(tb_tree_item_desc, .text = part, .open = true));
 }
 
 /* A demo's item, under its category's parts. */
@@ -112,7 +112,8 @@ static tb_tree_item tb_host_list_insert(tb_widget tree, const tb_host_entry *ent
         }
         start = at + 1;
     }
-    return tb_treeview_insert(tree, parent, SIZE_MAX, &(tb_tree_item_desc){.text = entry->title});
+    return tb_treeview_insert(tree, parent, SIZE_MAX,
+                              TB_TEMPORARY(tb_tree_item_desc, .text = entry->title));
 }
 
 const tb_host_entry *tb_host_list_focused_entry(const tb_host_list *list)
@@ -132,7 +133,7 @@ const tb_host_entry *tb_host_list_focused_entry(const tb_host_list *list)
 /* Enter, Space or Accept: open or close a category, or play a demo. */
 static void tb_host_list_on_key(const tb_gui_event *event, void *user)
 {
-    tb_host_list *const list = user;
+    tb_host_list *const list = (tb_host_list *)user;
 
     if (event->key != TB_KEY_ENTER && event->key != TB_KEY_SPACE)
     {
@@ -151,7 +152,7 @@ static void tb_host_list_on_key(const tb_gui_event *event, void *user)
 
 static void tb_host_list_on_double_click(const tb_gui_event *event, void *user)
 {
-    tb_host_list *const list = user;
+    tb_host_list *const list = (tb_host_list *)user;
     const tb_host_entry *const entry = tb_host_list_focused_entry(list);
 
     (void)event;
@@ -185,7 +186,7 @@ void tb_host_list_set_screen(tb_host_list *list, tb_widget screen)
 
 tb_host_list *tb_host_list_create(const tb_host_list_desc *desc)
 {
-    tb_host_list *const list = tb_calloc(1, sizeof(*list));
+    tb_host_list *const list = (tb_host_list *)tb_calloc(1, sizeof(*list));
     const size_t slots = desc->count > 0 ? desc->count : 1;
 
     list->entries = desc->entries;
@@ -195,8 +196,8 @@ tb_host_list *tb_host_list_create(const tb_host_list_desc *desc)
     list->user = desc->user;
     list->categories = desc->categories;
     list->category_count = desc->category_count;
-    list->items = tb_calloc(slots, sizeof(*list->items));
-    list->order = tb_calloc(slots, sizeof(*list->order));
+    list->items = (tb_tree_item *)tb_calloc(slots, sizeof(*list->items));
+    list->order = (size_t *)tb_calloc(slots, sizeof(*list->order));
     /* An insertion sort: a home screen has tens of demos, not thousands. */
     for (size_t index = 0; index < desc->count; index++)
     {

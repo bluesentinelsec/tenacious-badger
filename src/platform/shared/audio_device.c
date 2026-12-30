@@ -138,7 +138,7 @@ tb_audio_device_latency tb_audio_device_latency_of(uint32_t period_frames, uint3
 
 tb_audio_system *tb_audio_system_make(const tb_audio_system_ops *ops, void *native)
 {
-    tb_audio_system *const system = tb_calloc(1, sizeof(*system));
+    tb_audio_system *const system = (tb_audio_system *)tb_calloc(1, sizeof(*system));
 
     TB_ASSERT(ops != NULL);
     system->ops = ops;
@@ -235,7 +235,7 @@ tb_audio_device_result tb_audio_device_open(tb_audio_system *system,
     {
         *error = (tb_audio_device_error)TB_AUDIO_DEVICE_ERROR_INIT;
     }
-    opened = tb_calloc(1, sizeof(*opened));
+    opened = (tb_audio_device *)tb_calloc(1, sizeof(*opened));
     opened->system = system;
     opened->render = desc->render;
     opened->context = desc->context;
@@ -352,7 +352,7 @@ void tb_audio_device_render(tb_audio_device *device, float *samples, size_t fram
 void tb_audio_device_report(tb_audio_device *device, tb_audio_device_event_type type,
                             const char *device_name)
 {
-    tb_audio_device_event event = {0};
+    tb_audio_device_event event = TB_ZERO;
 
     TB_ASSERT(device != NULL);
     event.type = type;

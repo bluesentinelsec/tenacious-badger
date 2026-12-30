@@ -737,7 +737,7 @@ bool tb_widget_set_text(tb_widget widget, const char *text)
 
 static tb_text tb_gui_text_of(tb_widget widget, const char *name)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     if (!tb_widget_get(widget, name, &value) || value.type != TB_GUI_TYPE_TEXT)
     {

@@ -74,7 +74,7 @@ uint32_t tb_shader_lower_bound(const tb_shader_lowerer *lowerer, const tb_table 
                                const void *key)
 {
     (void)lowerer;
-    const uint32_t *const found = tb_table_get(map, &key);
+    const uint32_t *const found = (const uint32_t *)tb_table_get(map, &key);
     return found == NULL ? TB_SHADER_FORM_NONE : *found;
 }
 
@@ -285,7 +285,7 @@ uint32_t tb_shader_lower_type(tb_shader_lowerer *lowerer, const tb_shader_type *
 
 static tb_shader_form_statement new_statement(tb_shader_form_statement_kind kind)
 {
-    tb_shader_form_statement statement = {0};
+    tb_shader_form_statement statement = TB_ZERO;
     statement.kind = kind;
     statement.next = TB_SHADER_FORM_NONE;
     statement.operands[0] = TB_SHADER_FORM_NONE;
@@ -983,7 +983,7 @@ static void lower_initializer_function(tb_shader_lowerer *lowerer)
         {
             continue;
         }
-        tb_shader_form_expression pointer = {0};
+        tb_shader_form_expression pointer = TB_ZERO;
         const tb_shader_form_global *const global =
             TB_ARRAY_AT(lowerer->form->globals, tb_shader_form_global, first->global);
         pointer.kind = TB_SHADER_FORM_GLOBAL;
@@ -1372,7 +1372,7 @@ tb_shader_result tb_shader_lower(const tb_shader_syntax *syntax, const tb_shader
     lower_declarations(&lowerer, syntax->declarations, true);
     lower_initializer_function(&lowerer);
     report_recursion(&lowerer);
-    lowered->diagnostics = tb_array_data(lowerer.diagnostics);
+    lowered->diagnostics = (tb_shader_diagnostic *)tb_array_data(lowerer.diagnostics);
     lowered->diagnostic_count = tb_array_length(lowerer.diagnostics);
     lowered->error_count = lowerer.error_count;
     return lowerer.error_count == 0 ? TB_SHADER_OK : TB_SHADER_FAILED;

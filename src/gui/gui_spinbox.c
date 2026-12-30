@@ -169,7 +169,7 @@ static tb_gui_edges tb_gui_spinbox_insets(tb_widget widget, const void *data)
 
 static tb_vec2 tb_gui_spinbox_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     return (tb_vec2){tb_gui_values_char_width(widget, box->width) +
                          tb_gui_spinbox_arrow_width(widget),
@@ -214,7 +214,7 @@ static void tb_gui_chevron(tb_gui_paint *paint, tb_canvas_rect rect, bool up, tb
 
 static void tb_gui_spinbox_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_canvas_rect arrows = tb_gui_spinbox_arrows(widget, rect);
@@ -280,7 +280,7 @@ static bool tb_gui_spinbox_key(tb_widget widget, tb_gui_spinbox *box, const tb_g
 
 static bool tb_gui_spinbox_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
     const tb_canvas_rect rect = tb_widget_rect(widget);
     const tb_canvas_rect arrows = tb_gui_spinbox_arrows(widget, rect);
     const tb_canvas_rect text = tb_gui_spinbox_text_rect(widget, rect);
@@ -353,7 +353,7 @@ static bool tb_gui_spinbox_event(tb_widget widget, void *data, const tb_gui_even
 
 static void tb_gui_spinbox_init(tb_widget widget, void *data)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     box->blocks = &widget.gui->blocks;
     tb_gui_field_init(&box->field, &widget.gui->blocks, false);
@@ -367,7 +367,7 @@ static void tb_gui_spinbox_init(tb_widget widget, void *data)
 
 static void tb_gui_spinbox_destroy(tb_widget widget, void *data)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     (void)widget;
     tb_gui_field_free(&box->field);
@@ -375,7 +375,7 @@ static void tb_gui_spinbox_destroy(tb_widget widget, void *data)
 
 static bool tb_gui_spinbox_get_number(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_float((float)tb_gui_spinbox_value(box));
@@ -384,7 +384,7 @@ static bool tb_gui_spinbox_get_number(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_spinbox_set_value(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
     const double clamped =
         fmin(fmax((double)value->number, tb_gui_spinbox_low(box)), tb_gui_spinbox_high(box));
 
@@ -401,7 +401,7 @@ static bool tb_gui_spinbox_set_value(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_spinbox_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_variable(box->variable);
@@ -410,7 +410,7 @@ static bool tb_gui_spinbox_get_variable(tb_widget widget, const void *data, tb_g
 
 static bool tb_gui_spinbox_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     if (!tb_gui_var_of_widget(widget, value->variable))
     {
@@ -425,7 +425,7 @@ static bool tb_gui_spinbox_set_variable(tb_widget widget, void *data, const tb_g
 static bool tb_gui_spinbox_set_bound(tb_widget widget, void *data, const tb_gui_value *value,
                                      bool to)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     (void)widget;
     if (to)
@@ -452,7 +452,7 @@ static bool tb_gui_spinbox_set_to(tb_widget widget, void *data, const tb_gui_val
 
 static bool tb_gui_spinbox_get_from(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_float(box->from);
@@ -461,7 +461,7 @@ static bool tb_gui_spinbox_get_from(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_spinbox_get_to(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_float(box->to);
@@ -470,7 +470,7 @@ static bool tb_gui_spinbox_get_to(tb_widget widget, const void *data, tb_gui_val
 
 static bool tb_gui_spinbox_get_increment(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_float(box->increment);
@@ -479,7 +479,7 @@ static bool tb_gui_spinbox_get_increment(tb_widget widget, const void *data, tb_
 
 static bool tb_gui_spinbox_set_increment(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     (void)widget;
     if (!(value->number > 0.0f))
@@ -493,7 +493,7 @@ static bool tb_gui_spinbox_set_increment(tb_widget widget, void *data, const tb_
 
 static bool tb_gui_spinbox_get_format(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_text(tb_gui_string_text(&box->format));
@@ -502,7 +502,7 @@ static bool tb_gui_spinbox_get_format(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_spinbox_set_format(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     (void)widget;
     if (!tb_gui_format_valid(value->text) || value->text.length >= TB_GUI_NUMBER_CAPACITY)
@@ -516,7 +516,7 @@ static bool tb_gui_spinbox_set_format(tb_widget widget, void *data, const tb_gui
 
 static bool tb_gui_spinbox_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_spinbox *const box = data;
+    const tb_gui_spinbox *const box = (const tb_gui_spinbox *)data;
 
     (void)widget;
     *value = tb_gui_int(box->width);
@@ -525,7 +525,7 @@ static bool tb_gui_spinbox_get_width(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_spinbox_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     (void)widget;
     if (value->integer < 1)
@@ -538,7 +538,7 @@ static bool tb_gui_spinbox_set_width(tb_widget widget, void *data, const tb_gui_
 
 static void tb_gui_spinbox_release_format(tb_widget widget, void *data)
 {
-    tb_gui_spinbox *const box = data;
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)data;
 
     tb_gui_string_free(box->blocks, &box->format);
     tb_gui_spinbox_destroy(widget, data);
@@ -583,12 +583,12 @@ static const tb_gui_property tb_gui_spinbox_properties[] = {
 
 static const tb_widget_class tb_gui_spinbox_kind = {
     .name = "spinbox",
-    .role = TB_GUI_ROLE_SPIN_BOX,
     .data_size = sizeof(tb_gui_spinbox),
     .properties = tb_gui_spinbox_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_spinbox_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_SPIN_BOX,
     .init = tb_gui_spinbox_init,
     .destroy = tb_gui_spinbox_release_format,
     .measure = tb_gui_spinbox_measure,
@@ -647,7 +647,7 @@ bool tb_gui_spinbox_see_caret(tb_widget widget)
     {
         return false;
     }
-    tb_gui_spinbox *const box = tb_widget_data(widget);
+    tb_gui_spinbox *const box = (tb_gui_spinbox *)tb_widget_data(widget);
     tb_gui_field_sync(&box->field);
     tb_gui_field_follow(widget, &box->field,
                         tb_gui_spinbox_text_rect(widget, tb_widget_rect(widget)));

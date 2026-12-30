@@ -97,7 +97,8 @@ static struct tb_gui_drag_state *tb_gui_drag_state_of(tb_gui *gui)
 {
     if (gui->drag == NULL)
     {
-        gui->drag = tb_blocks_calloc(&gui->blocks, 1, sizeof(*gui->drag));
+        gui->drag =
+            (struct tb_gui_drag_state *)tb_blocks_calloc(&gui->blocks, 1, sizeof(*gui->drag));
     }
     return gui->drag;
 }
@@ -126,7 +127,7 @@ static bool tb_gui_drag_send(tb_gui *gui, tb_widget widget, tb_gui_event_kind ki
                              bool dropped)
 {
     const struct tb_gui_drag_state *const state = gui->drag;
-    tb_gui_event event = {0};
+    tb_gui_event event = TB_ZERO;
 
     if (!tb_widget_alive(widget))
     {
@@ -287,8 +288,8 @@ bool tb_drag_source(tb_widget widget, const tb_gui_drag_desc *desc)
     if (state->source_count == state->source_capacity)
     {
         state->source_capacity = state->source_capacity > 0 ? state->source_capacity * 2 : 8;
-        state->sources = tb_blocks_realloc(&gui->blocks, state->sources,
-                                           state->source_capacity * sizeof(*state->sources));
+        state->sources = (tb_gui_drag_source *)tb_blocks_realloc(
+            &gui->blocks, state->sources, state->source_capacity * sizeof(*state->sources));
     }
     source = &state->sources[state->source_count];
     state->source_count++;

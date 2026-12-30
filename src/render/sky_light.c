@@ -85,9 +85,9 @@ static void tb_sky_light_filter(tb_renderer *renderer, const tb_texture *sky)
     tb_texture_size(sky, &width, &height, &mips);
     constants.source_side = (float)width;
     constants.source_mips = (float)mips;
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = renderer->sky_light,
-                                               .before = renderer->sky_light_state,
-                                               .after = TB_RHI_STATE_RENDER_TARGET});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = renderer->sky_light,
+                                          .before = renderer->sky_light_state,
+                                          .after = TB_RHI_STATE_RENDER_TARGET));
     for (uint32_t image = 0; image < TB_SKY_LIGHT_LEVELS * TB_SKY_LIGHT_FACES; image++)
     {
         const uint32_t level = image / TB_SKY_LIGHT_FACES;
@@ -105,9 +105,9 @@ static void tb_sky_light_filter(tb_renderer *renderer, const tb_texture *sky)
         tb_rhi_cmd_draw(list, 3, 1, 0, 0);
         tb_rhi_cmd_end_pass(list);
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = renderer->sky_light,
-                                               .before = TB_RHI_STATE_RENDER_TARGET,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = renderer->sky_light,
+                                          .before = TB_RHI_STATE_RENDER_TARGET,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     renderer->sky_light_state = TB_RHI_STATE_SHADER_READ;
     /* A device lost here is found by the frame, and the light made again after. */
     (void)tb_rhi_submit(renderer->device, &list, 1, &submission);
@@ -150,7 +150,7 @@ void tb_renderer_sky_light_forget(tb_renderer *renderer, bool texture_kept)
 
 tb_rhi_result tb_renderer_sky_light_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "sky filter", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "sky filter"};
 
     renderer->sky_light_stale = true;
     if (!renderer->deferred)

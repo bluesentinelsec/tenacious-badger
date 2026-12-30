@@ -210,7 +210,7 @@ static void tb_macos_watch_keep_renamed(tb_macos_watch *watch, const char *path,
 {
     if (length + 1 > watch->renamed_capacity)
     {
-        watch->renamed = tb_realloc(watch->renamed, length + 1);
+        watch->renamed = (char *)tb_realloc(watch->renamed, length + 1);
         watch->renamed_capacity = length + 1;
     }
     memcpy(watch->renamed, path, length);
@@ -306,8 +306,8 @@ static void tb_macos_watch_take(tb_macos_watch *watch, const char *path, uint32_
 static void tb_macos_watch_callback(const void *stream, void *info, size_t count, void *paths,
                                     const uint32_t *flags, const uint64_t *identifiers)
 {
-    tb_macos_watch *const watch = info;
-    char *const *const names = paths;
+    tb_macos_watch *const watch = (tb_macos_watch *)info;
+    char *const *const names = (char *const *)paths;
 
     (void)stream;
     (void)identifiers;
@@ -424,7 +424,7 @@ static bool tb_macos_watch_load_all(tb_macos_watch *watch)
 static tb_watch_result tb_macos_watch_resolve(tb_macos_watch *watch, tb_path_view directory)
 {
     struct stat status = {0};
-    char *const given = tb_malloc(directory.length + 1);
+    char *const given = (char *)tb_malloc(directory.length + 1);
     tb_watch_result result = TB_WATCH_OK;
 
     memcpy(given, directory.data, directory.length);
@@ -502,7 +502,7 @@ static tb_watch_result tb_macos_watch_start(tb_macos_watch *watch)
 tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_options *options,
                                      void **native)
 {
-    tb_macos_watch *const watch = tb_calloc(1, sizeof(*watch));
+    tb_macos_watch *const watch = (tb_macos_watch *)tb_calloc(1, sizeof(*watch));
     tb_watch_result result = TB_WATCH_OK;
 
     *native = NULL;
@@ -535,12 +535,12 @@ failure:
 
 void tb_watch_native_close(void *native)
 {
-    tb_macos_watch_release(native);
+    tb_macos_watch_release((tb_macos_watch *)native);
 }
 
 tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_watch_queue *queue)
 {
-    tb_macos_watch *const watch = native;
+    tb_macos_watch *const watch = (tb_macos_watch *)native;
     bool was_woken = false;
     bool has_events = false;
     bool is_gone = false;

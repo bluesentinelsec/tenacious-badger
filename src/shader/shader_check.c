@@ -72,7 +72,7 @@ tb_shader_name tb_shader_check_join(tb_shader_checker *checker, tb_shader_name l
                                     tb_shader_name right)
 {
     const size_t length = left.length + 2 + right.length;
-    char *const text = tb_arena_alloc(checker->arena, length + 1, 1);
+    char *const text = (char *)tb_arena_alloc(checker->arena, length + 1, 1);
     memcpy(text, left.text, left.length);
     memcpy(text + left.length, "::", 2);
     memcpy(text + left.length + 2, right.text, right.length);
@@ -119,7 +119,8 @@ void tb_shader_check_pop_scope(tb_shader_checker *checker, size_t mark)
 static bool declare_local(tb_shader_checker *checker, tb_shader_symbol *symbol,
                           tb_shader_location location)
 {
-    tb_shader_symbol *const previous = tb_table_get(checker->locals, &symbol->name);
+    tb_shader_symbol *const previous =
+        (tb_shader_symbol *)tb_table_get(checker->locals, &symbol->name);
     if (previous != NULL && previous->scope_depth == checker->scope_depth)
     {
         tb_shader_check_error(checker, location, "redefinition of '%.*s'", (int)symbol->name.length,
@@ -163,20 +164,20 @@ static tb_shader_symbol *lookup_global(tb_shader_checker *checker, tb_shader_nam
 {
     if (prefix.length == 0)
     {
-        return tb_table_get(checker->globals, &name);
+        return (tb_shader_symbol *)tb_table_get(checker->globals, &name);
     }
     char buffer[LOOKUP_BUFFER_SIZE] = {0};
     const size_t length = prefix.length + 2 + name.length;
     if (length > sizeof(buffer))
     {
         const tb_shader_name joined = tb_shader_check_join(checker, prefix, name);
-        return tb_table_get(checker->globals, &joined);
+        return (tb_shader_symbol *)tb_table_get(checker->globals, &joined);
     }
     memcpy(buffer, prefix.text, prefix.length);
     memcpy(buffer + prefix.length, "::", 2);
     memcpy(buffer + prefix.length + 2, name.text, name.length);
     const tb_shader_name joined = {buffer, length};
-    return tb_table_get(checker->globals, &joined);
+    return (tb_shader_symbol *)tb_table_get(checker->globals, &joined);
 }
 
 static tb_shader_name outer_prefix(tb_shader_name prefix)
@@ -219,9 +220,9 @@ tb_shader_symbol *tb_shader_check_lookup(tb_shader_checker *checker, tb_shader_n
     if (name.length > 2 && name.text[0] == ':' && name.text[1] == ':')
     {
         const tb_shader_name global = {name.text + 2, name.length - 2};
-        return tb_table_get(checker->globals, &global);
+        return (tb_shader_symbol *)tb_table_get(checker->globals, &global);
     }
-    tb_shader_symbol *const local = tb_table_get(checker->locals, &name);
+    tb_shader_symbol *const local = (tb_shader_symbol *)tb_table_get(checker->locals, &name);
     if (local != NULL)
     {
         return local;
@@ -351,7 +352,7 @@ tb_shader_result tb_shader_check(tb_shader_syntax *syntax, unsigned shader_model
     tb_shader_check_declarations(&checker, syntax->declarations);
 
     checked->types = checker.types;
-    checked->diagnostics = tb_array_data(checker.diagnostics);
+    checked->diagnostics = (tb_shader_diagnostic *)tb_array_data(checker.diagnostics);
     checked->diagnostic_count = tb_array_length(checker.diagnostics);
     checked->error_count = checker.error_count;
     return checker.error_count > 0 ? TB_SHADER_FAILED : TB_SHADER_OK;

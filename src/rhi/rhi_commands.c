@@ -10,7 +10,7 @@ tb_rhi_command_list *tb_rhi_command_list_begin(tb_rhi_device *device)
     tb_rhi_command_list *list = NULL;
 
     TB_ASSERT(device != NULL);
-    list = tb_calloc(1, sizeof(*list));
+    list = (tb_rhi_command_list *)tb_calloc(1, sizeof(*list));
     list->device = device;
     list->backend = device->table->list_begin(device->state);
     tb_mutex_lock(&device->lock);
@@ -44,7 +44,7 @@ tb_rhi_result tb_rhi_submit(tb_rhi_device *device, tb_rhi_command_list *const *l
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(device != NULL && (lists != NULL || count == 0) && submitted != NULL);
-    backends = tb_calloc(count == 0 ? 1 : count, sizeof(*backends));
+    backends = (void **)tb_calloc(count == 0 ? 1 : count, sizeof(*backends));
     for (size_t index = 0; index < count; index++)
     {
         TB_ASSERT_MSG(lists[index]->device == device, "a command list of another device");

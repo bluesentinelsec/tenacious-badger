@@ -11,7 +11,7 @@ void tb_package_wipe(void *memory, size_t length)
 {
     /* Stores through a volatile pointer may not be removed as dead. (This is
      * not synchronization, for which volatile is never used.) */
-    volatile unsigned char *bytes = memory;
+    volatile unsigned char *bytes = (volatile unsigned char *)memory;
     while (length > 0)
     {
         *bytes = 0;

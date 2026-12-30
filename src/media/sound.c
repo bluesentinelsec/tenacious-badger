@@ -231,7 +231,7 @@ unsigned char *tb_sound_allocate(const tb_sound *sound, size_t size)
     {
         return NULL;
     }
-    return tb_allocator_alloc(&sound->allocator, size, TB_SOUND_ALIGNMENT);
+    return (unsigned char *)tb_allocator_alloc(&sound->allocator, size, TB_SOUND_ALIGNMENT);
 }
 
 void tb_sound_adopt(tb_sound *sound, const tb_sound_spec *spec, unsigned char *samples, size_t size,
@@ -282,7 +282,8 @@ tb_sound *tb_sound_try_create(const tb_sound_spec *spec, size_t frame_count,
     tb_sound *const sound = make_shell(spec, allocator);
     if (size != 0)
     {
-        samples = tb_allocator_try_alloc(&sound->allocator, size, TB_SOUND_ALIGNMENT);
+        samples =
+            (unsigned char *)tb_allocator_try_alloc(&sound->allocator, size, TB_SOUND_ALIGNMENT);
         if (samples == NULL)
         {
             release_shell(sound);
@@ -385,7 +386,7 @@ tb_sound_result tb_sound_create_borrowed(const tb_sound_spec *spec, const void *
     made->frame_count = frames;
     if (length != 0)
     {
-        made->samples = samples;
+        made->samples = (const unsigned char *)samples;
         made->borrowed = true;
     }
     *sound = made;

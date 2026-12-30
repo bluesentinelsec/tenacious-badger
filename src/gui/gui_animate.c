@@ -372,8 +372,8 @@ static tb_gui_animation *tb_gui_animation_take(tb_gui *gui, uint32_t *index)
     }
     const size_t before = gui->animation_capacity;
     const size_t grown = before == 0 ? 16u : before * 2u;
-    gui->animations =
-        tb_blocks_realloc_array(&gui->blocks, gui->animations, grown, sizeof(*gui->animations));
+    gui->animations = (tb_gui_animation *)tb_blocks_realloc_array(&gui->blocks, gui->animations,
+                                                                  grown, sizeof(*gui->animations));
     for (size_t at = before; at < grown; at++)
     {
         gui->animations[at] = (tb_gui_animation){.generation = 1u};
@@ -467,7 +467,7 @@ static void tb_gui_animation_begin(tb_gui_animation *animation)
     animation->started = true;
     if (!animation->has_from)
     {
-        tb_gui_value current = {0};
+        tb_gui_value current = TB_ZERO;
         animation->from = animation->to;
         if (tb_widget_get(animation->widget, animation->property->name, &current) &&
             current.type == animation->to.type)
@@ -627,18 +627,17 @@ void tb_gui_animations_update(tb_gui *gui, double seconds)
 
 tb_animation tb_widget_fade(tb_widget widget, float opacity, double seconds)
 {
-    return tb_widget_animate(widget, &(tb_animation_desc){.property = "opacity",
-                                                          .to = tb_gui_float(opacity),
-                                                          .duration = seconds});
+    return tb_widget_animate(widget,
+                             TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                          .to = tb_gui_float(opacity), .duration = seconds));
 }
 
 tb_animation tb_widget_slide_in(tb_widget widget, tb_vec2 from, double seconds)
 {
-    return tb_widget_animate(widget, &(tb_animation_desc){.property = "shift",
-                                                          .from = tb_gui_vec2(from),
-                                                          .has_from = true,
-                                                          .to = tb_gui_vec2((tb_vec2){0}),
-                                                          .duration = seconds});
+    return tb_widget_animate(widget, TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                                  .to = tb_gui_vec2((tb_vec2){0}),
+                                                  .from = tb_gui_vec2(from), .has_from = true,
+                                                  .duration = seconds));
 }
 
 /* The screen that left is hidden, and is as it was for the next time it is
@@ -729,11 +728,10 @@ tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_tran
         }
         if (how == TB_GUI_TRANSITION_ZOOM)
         {
-            (void)tb_widget_animate(to, &(tb_animation_desc){.property = "scale",
-                                                             .from = tb_gui_float(TB_GUI_ZOOM_FROM),
-                                                             .has_from = true,
-                                                             .to = tb_gui_float(1.0f),
-                                                             .duration = seconds});
+            (void)tb_widget_animate(to, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                                     .to = tb_gui_float(1.0f),
+                                                     .from = tb_gui_float(TB_GUI_ZOOM_FROM),
+                                                     .has_from = true, .duration = seconds));
         }
     }
     if (leaves)
@@ -741,17 +739,16 @@ tb_animation tb_gui_transition_between(tb_widget from, tb_widget to, tb_gui_tran
         if (slides)
         {
             last = tb_widget_animate(
-                from, &(tb_animation_desc){.property = "shift",
-                                           .to = tb_gui_vec2((tb_vec2){-travel.x, -travel.y}),
-                                           .duration = seconds,
-                                           .done = tb_gui_transition_gone});
+                from, TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                   .to = tb_gui_vec2((tb_vec2){-travel.x, -travel.y}),
+                                   .duration = seconds, .done = tb_gui_transition_gone));
         }
         else
         {
-            last = tb_widget_animate(from, &(tb_animation_desc){.property = "opacity",
-                                                                .to = tb_gui_float(0.0f),
-                                                                .duration = seconds,
-                                                                .done = tb_gui_transition_gone});
+            last =
+                tb_widget_animate(from, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                     .to = tb_gui_float(0.0f), .duration = seconds,
+                                                     .done = tb_gui_transition_gone));
         }
     }
     return last;

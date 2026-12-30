@@ -181,7 +181,7 @@ static tb_input_file_result tb_input_fail(tb_input_reader *reader, const tb_json
     const size_t offset = tb_json_offset_of(value);
     size_t line_start = 0;
 
-    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .reason = reason, .line = 1};
+    *error = (tb_input_file_error){.result = TB_INPUT_FILE_INVALID, .line = 1, .reason = reason};
     memcpy(error->path, reader->path, reader->path_length + 1);
     for (size_t index = 0; index < offset && index < reader->length; index++)
     {
@@ -588,18 +588,18 @@ static tb_input_file_result tb_input_read_rules(tb_input_reader *reader,
     }
     reader->modifier_count = modifiers != NULL ? tb_json_count(modifiers) : 0;
     reader->trigger_count = triggers != NULL ? tb_json_count(triggers) : 0;
-    reader->modifiers =
-        tb_blocks_realloc_array(tb_input_blocks(reader->input), reader->modifiers,
-                                reader->modifier_count + 1, sizeof(*reader->modifiers));
-    reader->triggers =
-        tb_blocks_realloc_array(tb_input_blocks(reader->input), reader->triggers,
-                                reader->trigger_count + 1, sizeof(*reader->triggers));
+    reader->modifiers = (tb_input_modifier *)tb_blocks_realloc_array(
+        tb_input_blocks(reader->input), reader->modifiers, reader->modifier_count + 1,
+        sizeof(*reader->modifiers));
+    reader->triggers = (tb_input_trigger *)tb_blocks_realloc_array(
+        tb_input_blocks(reader->input), reader->triggers, reader->trigger_count + 1,
+        sizeof(*reader->triggers));
     for (size_t index = 0; result == TB_INPUT_FILE_OK && index < reader->modifier_count; index++)
     {
         const tb_json_value *const item = tb_json_at(modifiers, index);
         const size_t outer = tb_input_path_key(reader, "modifiers");
         (void)tb_input_path_index(reader, index);
-        reader->modifiers[index] = (tb_input_modifier){0};
+        reader->modifiers[index] = (tb_input_modifier)TB_ZERO;
         result = tb_input_read_modifier(reader, item, &reader->modifiers[index]);
         const char *const reason =
             result == TB_INPUT_FILE_OK
@@ -619,7 +619,7 @@ static tb_input_file_result tb_input_read_rules(tb_input_reader *reader,
         const tb_json_value *const item = tb_json_at(triggers, index);
         const size_t outer = tb_input_path_key(reader, "triggers");
         (void)tb_input_path_index(reader, index);
-        reader->triggers[index] = (tb_input_trigger){0};
+        reader->triggers[index] = (tb_input_trigger)TB_ZERO;
         result = tb_input_read_trigger(reader, item, &reader->triggers[index]);
         const char *const reason =
             result == TB_INPUT_FILE_OK
@@ -940,7 +940,7 @@ static tb_input_file_result tb_input_read_document(tb_input_reader *reader,
 tb_input_file_result tb_input_load(tb_input *input, const char *text, size_t length,
                                    const char *name, tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_reader reader = {.input = input,
                               .text = text,
                               .length = length,
@@ -949,7 +949,7 @@ tb_input_file_result tb_input_load(tb_input *input, const char *text, size_t len
                               .path = "$",
                               .path_length = 1};
     const tb_json_options options = {.max_depth = TB_INPUT_FILE_JSON_DEPTH};
-    tb_json_error json_error = {0};
+    tb_json_error json_error = TB_ZERO;
     const tb_json_value *root = NULL;
     tb_arena *const arena = tb_arena_create(0);
     const size_t action_count = tb_input_action_count(input);
@@ -1008,7 +1008,7 @@ tb_input_file_result tb_input_read_vfs_file(const tb_blocks *blocks, tb_vfs *vfs
                                      "a file too large to read");
         goto cleanup;
     }
-    bytes = tb_blocks_alloc(blocks, (size_t)size + 1);
+    bytes = (char *)tb_blocks_alloc(blocks, (size_t)size + 1);
     /* coverage-off: only a failing disk stops a read of a file of known size */
     if (tb_stream_read_exact(&stream, bytes, (size_t)size) != TB_STREAM_OK)
     {
@@ -1029,7 +1029,7 @@ cleanup:
 tb_input_file_result tb_input_load_file(tb_input *input, tb_vfs *vfs, const char *path,
                                         tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_file_error *const found = error != NULL ? error : &ignored;
     char *text = NULL;
     size_t length = 0;
@@ -1301,7 +1301,7 @@ static void tb_input_write_context(tb_input_writer *writer, const tb_input_conte
 tb_input_file_result tb_input_save(const tb_input *input, tb_stream *sink,
                                    tb_input_file_error *error)
 {
-    tb_input_file_error ignored = {0};
+    tb_input_file_error ignored = TB_ZERO;
     tb_input_file_error *const found = error != NULL ? error : &ignored;
     tb_input_writer writer = {.input = input};
 

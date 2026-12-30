@@ -165,7 +165,7 @@ static tb_terminal_result tb_app_wait_terminal(tb_app *app, tb_terminal_event *e
 static bool tb_app_step_terminal(tb_app *app)
 {
     const tb_app_callbacks *const callbacks = &app->desc->callbacks;
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
     tb_terminal_result result = TB_TERMINAL_OK;
 

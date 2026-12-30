@@ -290,17 +290,17 @@ static void tb_dualsense_start(tb_dualsense *pad, const tb_hid_link *link, bool 
 
 static void tb_dualsense_start_standard(void *state, const tb_hid_link *link)
 {
-    tb_dualsense_start(state, link, false);
+    tb_dualsense_start((tb_dualsense *)state, link, false);
 }
 
 static void tb_dualsense_start_edge(void *state, const tb_hid_link *link)
 {
-    tb_dualsense_start(state, link, true);
+    tb_dualsense_start((tb_dualsense *)state, link, true);
 }
 
 static uint64_t tb_dualsense_identity(const void *state)
 {
-    const tb_dualsense *const pad = state;
+    const tb_dualsense *const pad = (const tb_dualsense *)state;
 
     TB_ASSERT(pad != NULL);
     return pad->address;
@@ -387,7 +387,7 @@ static const tb_dualsense_format *tb_dualsense_format_of(const tb_dualsense *dri
 static bool tb_dualsense_parse(void *state, const uint8_t *report, size_t length,
                                tb_gamepad_state *pad)
 {
-    const tb_dualsense *const driver = state;
+    const tb_dualsense *const driver = (const tb_dualsense *)state;
     const tb_dualsense_format *format = NULL;
 
     TB_ASSERT(driver != NULL && pad != NULL);
@@ -426,7 +426,7 @@ static uint8_t tb_dualsense_motor(float strength)
 static size_t tb_dualsense_rumble(void *state, float low_frequency, float high_frequency,
                                   uint8_t *report, size_t capacity)
 {
-    tb_dualsense *const pad = state;
+    tb_dualsense *const pad = (tb_dualsense *)state;
     uint8_t common[TB_DUALSENSE_COMMON_SIZE] = {0};
 
     TB_ASSERT(pad != NULL && report != NULL);
@@ -446,7 +446,7 @@ static size_t tb_dualsense_rumble(void *state, float low_frequency, float high_f
 
 static size_t tb_dualsense_player(void *state, size_t player, uint8_t *report, size_t capacity)
 {
-    tb_dualsense *const pad = state;
+    tb_dualsense *const pad = (tb_dualsense *)state;
     uint8_t common[TB_DUALSENSE_COMMON_SIZE] = {0};
     const uint8_t *const color = tb_dualsense_colors[player % TB_GAMEPAD_SLOT_COUNT];
 

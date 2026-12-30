@@ -120,7 +120,7 @@ tb_environment_result tb_environment_visit(tb_environment_visitor *visit, void *
     char *name = NULL;
 
     TB_ASSERT(visit != NULL);
-    name = malloc(capacity);
+    name = (char *)malloc(capacity);
     if (name == NULL)
     {
         /* coverage-off: allocation fails only when the system is out of memory */
@@ -142,7 +142,7 @@ tb_environment_result tb_environment_visit(tb_environment_visitor *visit, void *
         }
         if (name_length >= capacity)
         {
-            char *const larger = realloc(name, name_length + 1);
+            char *const larger = (char *)realloc(name, name_length + 1);
             if (larger == NULL)
             {
                 /* coverage-off: as above */

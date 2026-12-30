@@ -102,7 +102,7 @@ bool tb_window_keys_down(tb_window_keys *keys, tb_key key, uint32_t modifiers,
                          tb_keystroke *keystroke)
 {
     TB_ASSERT(keys != NULL && keystroke != NULL);
-    *keystroke = (tb_keystroke){0};
+    *keystroke = (tb_keystroke)TB_ZERO;
     keys->skip_text = false;
     keys->text_modifiers = 0;
 
@@ -181,7 +181,7 @@ size_t tb_window_keys_feed(tb_window_keys *keys, const tb_window_event *event,
     TB_ASSERT(keys != NULL && event != NULL && (keystrokes != NULL || capacity == 0));
     if (event->type == TB_WINDOW_EVENT_KEY_DOWN)
     {
-        tb_keystroke keystroke = {0};
+        tb_keystroke keystroke = TB_ZERO;
         if (!tb_window_keys_down(keys, event->key, event->modifiers, &keystroke) || capacity == 0)
         {
             return 0;

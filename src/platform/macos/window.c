@@ -314,12 +314,12 @@ typedef struct tb_cocoa_window
 
 static tb_cocoa_system *tb_cocoa_of(const tb_window_system *system)
 {
-    return system->native;
+    return (tb_cocoa_system *)system->native;
 }
 
 static tb_cocoa_window *tb_cocoa_window_of(const tb_window *window)
 {
-    return window->native;
+    return (tb_cocoa_window *)window->native;
 }
 
 static void *tb_cocoa_target(tb_id delegate)
@@ -403,7 +403,7 @@ static void tb_cocoa_read_displays(tb_window_system *system)
     const tb_id screens = tb_send(tb_class("NSScreen"), "screens");
     const size_t count = (size_t)tb_get_unsigned(screens, "count");
     const double primary_height = tb_cocoa_primary_height();
-    tb_display *const displays = tb_calloc(count > 0 ? count : 1, sizeof(tb_display));
+    tb_display *const displays = (tb_display *)tb_calloc(count > 0 ? count : 1, sizeof(tb_display));
 
     for (size_t index = 0; index < count; index++)
     {
@@ -531,7 +531,7 @@ static void tb_cocoa_apply(tb_window *window)
 
 static bool tb_cocoa_should_close(tb_id self, tb_sel command, tb_id sender)
 {
-    tb_window *const window = tb_cocoa_target(self);
+    tb_window *const window = (tb_window *)tb_cocoa_target(self);
     const tb_window_event event = {
         .type = TB_WINDOW_EVENT_CLOSE_REQUESTED, .window = window, .state = window->state};
 
@@ -543,7 +543,7 @@ static bool tb_cocoa_should_close(tb_id self, tb_sel command, tb_id sender)
 
 static void tb_cocoa_did_resize(tb_id self, tb_sel command, tb_id notification)
 {
-    tb_window *const window = tb_cocoa_target(self);
+    tb_window *const window = (tb_window *)tb_cocoa_target(self);
 
     (void)command;
     (void)notification;
@@ -559,7 +559,7 @@ static void tb_cocoa_did_resize(tb_id self, tb_sel command, tb_id notification)
  * AppKit's tracking loop, whose mode only such a timer runs in. */
 static void tb_cocoa_will_start_live_resize(tb_id self, tb_sel command, tb_id notification)
 {
-    tb_cocoa_window *const native = tb_cocoa_window_of(tb_cocoa_target(self));
+    tb_cocoa_window *const native = tb_cocoa_window_of((const tb_window *)tb_cocoa_target(self));
     tb_id timer = NULL;
 
     (void)command;
@@ -592,12 +592,12 @@ static void tb_cocoa_did_end_live_resize(tb_id self, tb_sel command, tb_id notif
 {
     (void)command;
     (void)notification;
-    tb_cocoa_stop_refreshing(tb_cocoa_window_of(tb_cocoa_target(self)));
+    tb_cocoa_stop_refreshing(tb_cocoa_window_of((const tb_window *)tb_cocoa_target(self)));
 }
 
 static void tb_cocoa_refresh_fired(tb_id self, tb_sel command, tb_id timer)
 {
-    tb_window *const window = tb_cocoa_target(self);
+    tb_window *const window = (tb_window *)tb_cocoa_target(self);
 
     (void)command;
     (void)timer;
@@ -623,33 +623,33 @@ static void tb_cocoa_did_become_key(tb_id self, tb_sel command, tb_id notificati
 {
     (void)command;
     (void)notification;
-    tb_cocoa_on_key_window(tb_cocoa_target(self), true);
+    tb_cocoa_on_key_window((tb_window *)tb_cocoa_target(self), true);
 }
 
 static void tb_cocoa_did_resign_key(tb_id self, tb_sel command, tb_id notification)
 {
     (void)command;
     (void)notification;
-    tb_cocoa_on_key_window(tb_cocoa_target(self), false);
+    tb_cocoa_on_key_window((tb_window *)tb_cocoa_target(self), false);
 }
 
 static void tb_cocoa_did_miniaturize(tb_id self, tb_sel command, tb_id notification)
 {
     (void)command;
     (void)notification;
-    tb_window_minimized(tb_cocoa_target(self), true);
+    tb_window_minimized((tb_window *)tb_cocoa_target(self), true);
 }
 
 static void tb_cocoa_did_deminiaturize(tb_id self, tb_sel command, tb_id notification)
 {
     (void)command;
     (void)notification;
-    tb_window_minimized(tb_cocoa_target(self), false);
+    tb_window_minimized((tb_window *)tb_cocoa_target(self), false);
 }
 
 static void tb_cocoa_screens_changed(tb_id self, tb_sel command, tb_id notification)
 {
-    tb_window_system *const system = tb_cocoa_target(self);
+    tb_window_system *const system = (tb_window_system *)tb_cocoa_target(self);
 
     (void)command;
     (void)notification;
@@ -676,7 +676,7 @@ static tb_cocoa_point tb_get_point(tb_id receiver, const char *selector)
 /* The window a view shows; NULL once the window is destroyed. */
 static tb_window *tb_cocoa_view_target(tb_id view)
 {
-    return *(void **)((char *)view + tb_cocoa.view_target_offset);
+    return (tb_window *)*(void **)((char *)view + tb_cocoa.view_target_offset);
 }
 
 static uint32_t tb_cocoa_modifier_bits(unsigned long flags)
@@ -1651,7 +1651,7 @@ static void tb_cocoa_make_view(tb_window *window)
 
 static tb_window_result tb_cocoa_create(tb_window *window, tb_window_error *error)
 {
-    tb_cocoa_window *const native = tb_calloc(1, sizeof(tb_cocoa_window));
+    tb_cocoa_window *const native = (tb_cocoa_window *)tb_calloc(1, sizeof(tb_cocoa_window));
     void *const pool = tb_cocoa.pool_push();
 
     window->native = native;
@@ -1865,7 +1865,7 @@ static bool tb_cocoa_key_label(tb_window_system *system, tb_key key, char *label
         {
             return false;
         }
-        const CFDataRef data = native->property(source, native->layout_data);
+        const CFDataRef data = (CFDataRef)native->property(source, native->layout_data);
         UniChar wide[16] = {0};
         UniCharCount length = 0;
         UInt32 dead_key = 0;
@@ -1875,9 +1875,10 @@ static bool tb_cocoa_key_label(tb_window_system *system, tb_key key, char *label
         {
             const void *layout = native->data_bytes(data);
             found = layout != NULL &&
-                    native->translate(layout, tb_cocoa_keys[index].code, kUCKeyActionDisplay, 0,
-                                      native->keyboard_type(), kUCKeyTranslateNoDeadKeysMask,
-                                      &dead_key, 16, &length, wide) == noErr &&
+                    native->translate((const UCKeyboardLayout *)layout, tb_cocoa_keys[index].code,
+                                      kUCKeyActionDisplay, 0, native->keyboard_type(),
+                                      kUCKeyTranslateNoDeadKeysMask, &dead_key, 16, &length,
+                                      wide) == noErr &&
                     length > 0 && tb_utf8_from_utf16(wide, length, label, capacity - 1, &written);
         }
         native->release(source);
@@ -1891,10 +1892,10 @@ static bool tb_cocoa_key_label(tb_window_system *system, tb_key key, char *label
 }
 
 static const tb_window_ops tb_cocoa_ops = {
+    .key_label = tb_cocoa_key_label,
     .close = tb_cocoa_close,
     .pump = tb_cocoa_pump,
     .wake = tb_cocoa_wake,
-    .key_label = tb_cocoa_key_label,
     .create = tb_cocoa_create,
     .destroy = tb_cocoa_destroy,
     .configure = tb_cocoa_configure,
@@ -1929,7 +1930,7 @@ tb_window_result tb_native_window_open(tb_window_system *system, tb_window_backe
     tb_cocoa.application = tb_send(tb_class("NSApplication"), "sharedApplication");
     tb_send_signed(tb_cocoa.application, "setActivationPolicy:", TB_COCOA_ACTIVATION_REGULAR);
     (void)tb_send(tb_cocoa.application, "finishLaunching");
-    native = tb_calloc(1, sizeof(tb_cocoa_system));
+    native = (tb_cocoa_system *)tb_calloc(1, sizeof(tb_cocoa_system));
     native->observer = tb_cocoa_new_delegate(system);
     ((void (*)(tb_id, tb_sel, tb_id, tb_sel, tb_id, tb_id))tb_cocoa.send)(
         tb_send(tb_class("NSNotificationCenter"), "defaultCenter"),

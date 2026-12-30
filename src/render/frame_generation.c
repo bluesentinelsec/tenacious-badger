@@ -383,9 +383,8 @@ void tb_renderer_generation_interface(tb_renderer *renderer, tb_generation_recor
         /* The design's canvas is part of the target, which is shown already. */
         recording->target_opacity = tb_render_graph_create_texture(
             renderer->graph,
-            &(tb_rhi_texture_desc){.format = TB_CANVAS_OPACITY_FORMAT,
-                                   .width = viewport->target_width,
-                                   .height = viewport->target_height},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_CANVAS_OPACITY_FORMAT,
+                         .width = viewport->target_width, .height = viewport->target_height),
             "interface opacity in the viewport");
         tb_generation_clear(renderer, recording, recording->target_opacity);
         tb_renderer_canvas_record_opacity(renderer, canvas, TB_CANVAS_TARGET_VIEWPORT,
@@ -418,7 +417,7 @@ static tb_rhi_rect tb_generation_rect(const tb_renderer *renderer)
 
 static void tb_generation_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_generation_recording *const recording = pass->context;
+    const tb_generation_recording *const recording = (const tb_generation_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     tb_renderer_generation *const generation = &renderer->generation;
     const tb_temporal_recording *const temporal = recording->temporal;
@@ -456,9 +455,9 @@ void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recordin
                                    tb_temporal_recording *temporal)
 {
     tb_render_graph_pass pass = {.name = renderer->generation.generator->title,
+                                 .never_cull = true,
                                  .execute = tb_generation_execute,
-                                 .context = recording,
-                                 .never_cull = true};
+                                 .context = recording};
 
     recording->temporal = temporal;
     if (renderer->finishing)
@@ -466,10 +465,10 @@ void tb_renderer_generation_record(tb_renderer *renderer, tb_generation_recordin
         /* A generator takes the scene as the swap chain holds it. */
         const tb_render_graph_texture encoded = tb_render_graph_create_texture(
             renderer->graph,
-            &(tb_rhi_texture_desc){.format = renderer->hdr.on ? TB_RENDERER_HDR10_FORMAT
-                                                              : TB_RENDERER_COLOR_FORMAT,
-                                   .width = renderer->width,
-                                   .height = renderer->height},
+            TB_TEMPORARY(tb_rhi_texture_desc,
+                         .format =
+                             renderer->hdr.on ? TB_RENDERER_HDR10_FORMAT : TB_RENDERER_COLOR_FORMAT,
+                         .width = renderer->width, .height = renderer->height),
             "scene without the interface, finished");
         tb_renderer_finish_record(renderer, &recording->finish, recording->scene, encoded);
         recording->scene = encoded;

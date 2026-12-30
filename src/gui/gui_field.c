@@ -67,14 +67,15 @@ struct tb_gui_field_cache
 void tb_gui_field_init(tb_gui_field *field, const tb_blocks *blocks, bool multiline)
 {
     field->blocks = blocks;
-    field->editor.buffer = tb_blocks_alloc(blocks, TB_GUI_FIRST_FIELD);
+    field->editor.buffer = (char *)tb_blocks_alloc(blocks, TB_GUI_FIRST_FIELD);
     field->editor.buffer[0] = '\0';
     field->editor.capacity = TB_GUI_FIRST_FIELD;
     field->editor.multiline = multiline;
     field->wraps = multiline;
     if (multiline)
     {
-        field->cache = tb_blocks_calloc(blocks, 1, sizeof(*field->cache));
+        field->cache =
+            (struct tb_gui_field_cache *)tb_blocks_calloc(blocks, 1, sizeof(*field->cache));
         field->cache->blocks = blocks;
     }
 }
@@ -108,7 +109,7 @@ static void tb_gui_field_reserve(tb_gui_field *field, size_t extra)
     }
     if (capacity != editor->capacity)
     {
-        editor->buffer = tb_blocks_realloc(field->blocks, editor->buffer, capacity);
+        editor->buffer = (char *)tb_blocks_realloc(field->blocks, editor->buffer, capacity);
         editor->capacity = capacity;
     }
 }
@@ -267,7 +268,7 @@ static tb_text tb_gui_masked(tb_gui *gui, tb_text text, tb_text show)
         return tb_text_make("", 0);
     }
     TB_ASSERT_MSG(characters < SIZE_MAX / show.length, "a text too large to show");
-    bytes = tb_arena_alloc(gui->arena, characters * show.length, 1);
+    bytes = (char *)tb_arena_alloc(gui->arena, characters * show.length, 1);
     for (size_t index = 0; index < characters; index++)
     {
         memcpy(bytes + index * show.length, show.bytes, show.length);
@@ -292,8 +293,8 @@ static void tb_gui_cache_reserve(struct tb_gui_field_cache *cache, size_t extra)
     }
     if (capacity != cache->capacity)
     {
-        cache->rows =
-            tb_blocks_realloc(cache->blocks, cache->rows, capacity * sizeof(*cache->rows));
+        cache->rows = (tb_gui_field_row *)tb_blocks_realloc(cache->blocks, cache->rows,
+                                                            capacity * sizeof(*cache->rows));
         cache->capacity = capacity;
     }
 }
@@ -397,8 +398,8 @@ static bool tb_gui_cache_mend(struct tb_gui_field_cache *cache, tb_arena *arena,
     tb_gui_cache_add_rows(cache, arena, font, options, text, from, to);
     const size_t made = cache->count - kept;
     const tb_arena_mark mark = tb_arena_get_mark(arena);
-    tb_gui_field_row *const fresh =
-        tb_arena_alloc(arena, made * sizeof(*fresh), _Alignof(tb_gui_field_row));
+    tb_gui_field_row *const fresh = (tb_gui_field_row *)tb_arena_alloc(
+        arena, made * sizeof(*fresh), TB_ALIGN_OF(tb_gui_field_row));
     memcpy(fresh, cache->rows + kept, made * sizeof(*fresh));
     memmove(cache->rows + first + made, cache->rows + after, (kept - after) * sizeof(*cache->rows));
     memcpy(cache->rows + first, fresh, made * sizeof(*fresh));
@@ -551,7 +552,7 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
                                  tb_canvas_rect rect, tb_gui_field_view *view)
 {
     tb_gui *const gui = widget.gui;
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
     const float scale = gui->view.scale;
     tb_font_layout_options options = {0};
 
@@ -592,7 +593,8 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
         view->width = view->laid_layout.width;
         if (!field->editor.multiline || view->laid_layout.line_count == 1)
         {
-            rows = tb_arena_alloc(gui->arena, sizeof(*rows), _Alignof(tb_gui_field_row));
+            rows = (tb_gui_field_row *)tb_arena_alloc(gui->arena, sizeof(*rows),
+                                                      TB_ALIGN_OF(tb_gui_field_row));
             rows[0] = (tb_gui_field_row){
                 .begin = 0, .end = view->shown.length, .width = view->laid_layout.width};
             view->row_count = 1;
@@ -602,7 +604,8 @@ static bool tb_gui_field_view_of(tb_widget widget, const tb_gui_field *field, tb
         else
         {
             const size_t count = view->laid_layout.line_count;
-            rows = tb_arena_alloc(gui->arena, count * sizeof(*rows), _Alignof(tb_gui_field_row));
+            rows = (tb_gui_field_row *)tb_arena_alloc(gui->arena, count * sizeof(*rows),
+                                                      TB_ALIGN_OF(tb_gui_field_row));
             for (size_t index = 0; index < count; index++)
             {
                 const tb_font_layout_line *const line = &view->laid_layout.lines[index];
@@ -862,7 +865,8 @@ typedef struct tb_gui_field_before
 static tb_gui_field_before tb_gui_field_keep(const tb_gui_field *field)
 {
     const tb_ui_editor *const editor = &field->editor;
-    tb_gui_field_before before = {.bytes = tb_blocks_alloc(field->blocks, editor->length + 1),
+    tb_gui_field_before before = {.bytes =
+                                      (char *)tb_blocks_alloc(field->blocks, editor->length + 1),
                                   .length = editor->length,
                                   .caret = editor->caret,
                                   .anchor = editor->anchor};
@@ -967,7 +971,7 @@ static void tb_gui_field_forget_edits(tb_gui_field *field)
 
 static char *tb_gui_bytes_copy(const tb_blocks *blocks, const char *bytes, size_t length)
 {
-    char *const copy = tb_blocks_alloc(blocks, length > 0 ? length : 1);
+    char *const copy = (char *)tb_blocks_alloc(blocks, length > 0 ? length : 1);
 
     if (length > 0)
     {
@@ -1069,7 +1073,8 @@ static char *tb_gui_step_undone(const tb_blocks *blocks, const tb_gui_field_step
                                 tb_text after, size_t *length)
 {
     const size_t tail = after.length - step->offset - step->inserted_length;
-    char *const text = tb_blocks_alloc(blocks, step->offset + step->removed_length + tail + 1);
+    char *const text =
+        (char *)tb_blocks_alloc(blocks, step->offset + step->removed_length + tail + 1);
 
     memcpy(text, after.bytes, step->offset);
     memcpy(text + step->offset, step->removed, step->removed_length);
@@ -1091,7 +1096,8 @@ static void tb_gui_field_remember(tb_gui_field *field, const tb_gui_field_before
 
     if (field->history == NULL)
     {
-        field->history = tb_blocks_calloc(field->blocks, 1, sizeof(*field->history));
+        field->history = (struct tb_gui_field_history *)tb_blocks_calloc(field->blocks, 1,
+                                                                         sizeof(*field->history));
         field->history->blocks = field->blocks;
     }
     struct tb_gui_field_history *const history = field->history;
@@ -1174,15 +1180,17 @@ static void tb_gui_field_commit_as(tb_widget widget, tb_gui_field *field,
                                    tb_gui_field_before *before, tb_gui_edit_kind kind,
                                    tb_gui_edit_from from)
 {
+    uint64_t edits_before = 0;
+    tb_gui_delta delta = TB_ZERO;
     tb_ui_editor *const editor = &field->editor;
-    tb_gui_event validate = {0};
+    tb_gui_event validate = TB_ZERO;
 
     if (!editor->changed)
     {
         goto done;
     }
     editor->changed = false;
-    const uint64_t edits_before = field->edits;
+    edits_before = field->edits;
     field->edits++;
     field->refused = false;
     validate = tb_gui_event_for(widget, TB_GUI_EVENT_VALIDATE);
@@ -1204,8 +1212,8 @@ static void tb_gui_field_commit_as(tb_widget widget, tb_gui_field *field,
         field->edits++;
         goto done;
     }
-    const tb_gui_delta delta = tb_gui_delta_between(tb_text_make(before->bytes, before->length),
-                                                    tb_text_make(editor->buffer, editor->length));
+    delta = tb_gui_delta_between(tb_text_make(before->bytes, before->length),
+                                 tb_text_make(editor->buffer, editor->length));
     tb_gui_field_edited(field, edits_before, delta.offset, delta.removed, delta.inserted);
     tb_gui_field_remember(field, before, kind, from);
     if (field->deferred)
@@ -1780,8 +1788,8 @@ static size_t tb_gui_field_spans(tb_widget widget, const tb_gui_field *field, tb
     {
         return 0;
     }
-    tb_text_box_span *const asked = tb_arena_alloc(
-        widget.gui->arena, TB_GUI_FIELD_SPANS * sizeof(*asked), _Alignof(tb_text_box_span));
+    tb_text_box_span *const asked = (tb_text_box_span *)tb_arena_alloc(
+        widget.gui->arena, TB_GUI_FIELD_SPANS * sizeof(*asked), TB_ALIGN_OF(tb_text_box_span));
     size_t count = field->highlighter(widget, text, begin, end, asked, TB_GUI_FIELD_SPANS,
                                       field->highlighter_user);
     size_t kept = 0;
@@ -1873,7 +1881,7 @@ void tb_gui_field_draw(tb_widget widget, const tb_gui_field *field, tb_gui_paint
     const bool focused = (state & TB_WIDGET_FOCUSED) != 0;
     const tb_style *const style = tb_style_shown(widget, state);
     const tb_canvas_rect clip = tb_ui_rect_intersect(paint->clip, rect);
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO);
     tb_gui_field_view view = {0};
 
     if (!tb_gui_field_view_of(widget, field, text, rect, &view))

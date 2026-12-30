@@ -229,7 +229,7 @@ static void tb_rf_build_items(const tb_rf_source *source, tb_array *items)
             index++;
             continue;
         }
-        tb_rf_item item = {0};
+        tb_rf_item item = TB_ZERO;
         item.kind = token->kind;
         item.token = token;
         item.begin = token->begin;
@@ -1002,7 +1002,7 @@ static void tb_rf_start_line(tb_rf_layout_state *state, const tb_rf_item *item, 
 static void tb_rf_push_frame(tb_rf_layout_state *state, tb_rf_frame_type type, int kind,
                              size_t item_index)
 {
-    tb_rf_frame frame = {0};
+    tb_rf_frame frame = TB_ZERO;
     frame.type = type;
     frame.kind = kind;
     frame.indent = state->line_indent;
@@ -1015,7 +1015,7 @@ static void tb_rf_push_frame(tb_rf_layout_state *state, tb_rf_frame_type type, i
 static void tb_rf_pop_to(tb_rf_layout_state *state, size_t depth)
 {
     tb_rf_line *line = tb_rf_last_line(state);
-    tb_rf_frame closed = {0};
+    tb_rf_frame closed = TB_ZERO;
     while (tb_array_length(state->frames) >= depth)
     {
         tb_array_pop(state->frames, &closed);
@@ -1289,7 +1289,7 @@ bool tb_rf_layout(const tb_rf_source *source, tb_rf_level level, tb_array *text)
     tb_array *items = TB_ARRAY_CREATE(NULL, tb_rf_item);
     tb_array *stack = TB_ARRAY_CREATE(NULL, size_t);
     size_t line_count = tb_array_length(source->line_starts);
-    bool *heredoc_lines = tb_calloc(line_count + 2, sizeof(bool));
+    bool *heredoc_lines = (bool *)tb_calloc(line_count + 2, sizeof(bool));
     tb_rf_build_items(source, items);
     tb_rf_item *data = TB_ARRAY_DATA(items, tb_rf_item);
     size_t count = tb_array_length(items);

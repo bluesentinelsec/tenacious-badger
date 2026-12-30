@@ -83,9 +83,9 @@ static char tb_log_root_name[] = "root";
 static tb_mutex tb_log_lock = {0};
 /* Across the whole module, while this thread formats or sends a record: a
  * nested call would log inside a record, or take the lock it holds. */
-static _Thread_local bool tb_log_inside = {0};
+static TB_THREAD_LOCAL bool tb_log_inside = {0};
 /* While this thread holds the lock. */
-static _Thread_local bool tb_log_holding = {0};
+static TB_THREAD_LOCAL bool tb_log_holding = {0};
 
 static tb_log_handler tb_log_default_handler = {
     .references = 1, .is_static = true, .destination = TB_LOG_TO_CONSOLE};
@@ -201,7 +201,7 @@ void tb_log_text_end(tb_log_text *text)
 /* Appends bytes and keeps the text terminated; running out of memory is fatal. */
 void tb_log_text_put(void *context, const char *bytes, size_t length)
 {
-    tb_log_text *const text = context;
+    tb_log_text *const text = (tb_log_text *)context;
     size_t needed = {0};
     size_t grown = {0};
     if (length == 0)
@@ -220,13 +220,13 @@ void tb_log_text_put(void *context, const char *bytes, size_t length)
         }
         if (text->bytes == text->local)
         {
-            char *const moved = tb_malloc(grown);
+            char *const moved = (char *)tb_malloc(grown);
             memcpy(moved, text->local, text->length + 1);
             text->bytes = moved;
         }
         else
         {
-            text->bytes = tb_realloc(text->bytes, grown);
+            text->bytes = (char *)tb_realloc(text->bytes, grown);
         }
         text->capacity = grown;
     }
@@ -322,7 +322,7 @@ bool tb_log_format_is_valid(const char *format)
             at += 2;
             continue;
         }
-        close = memchr(format + at + 1, '}', length - at - 1);
+        close = (const char *)(memchr(format + at + 1, '}', length - at - 1));
         if (close == NULL ||
             tb_log_placeholder_named(format + at + 1, (size_t)(close - format) - at - 1) ==
                 TB_LOG_PLACEHOLDER_NONE)
@@ -536,7 +536,7 @@ static void tb_log_render(tb_log_text *text, const char *format, const tb_log_re
         }
         if (format[at] == '{')
         {
-            close = memchr(format + at + 1, '}', length - at - 1);
+            close = (const char *)(memchr(format + at + 1, '}', length - at - 1));
             TB_ASSERT(close != NULL);
             tb_log_put_placeholder(
                 text, tb_log_placeholder_named(format + at + 1, (size_t)(close - format) - at - 1),
@@ -1228,7 +1228,7 @@ static tb_log *tb_log_find_locked(const char *name, size_t length)
 static tb_log *tb_log_make_locked(const char *name, size_t length, tb_log *parent)
 {
     tb_log *const logger = TB_NEW(tb_log);
-    char *const copy = tb_malloc(length + 1);
+    char *const copy = (char *)tb_malloc(length + 1);
     size_t grown = {0};
     memcpy(copy, name, length);
     copy[length] = '\0';
@@ -1246,7 +1246,7 @@ static tb_log *tb_log_make_locked(const char *name, size_t length, tb_log *paren
         {
             tb_fatal("too many loggers");
         }
-        tb_log_loggers = tb_realloc(tb_log_loggers, grown * sizeof(tb_log *));
+        tb_log_loggers = (tb_log **)tb_realloc(tb_log_loggers, grown * sizeof(tb_log *));
         tb_log_logger_capacity = grown;
     }
     tb_log_loggers[tb_log_logger_count] = logger;
@@ -1477,7 +1477,7 @@ static tb_log_field *tb_log_fields_copy(const tb_log_field *fields, size_t count
             tb_fatal("a logger's fields are larger than memory");
         }
     }
-    copy = tb_malloc(bytes);
+    copy = (tb_log_field *)tb_malloc(bytes);
     at = (char *)copy + count * sizeof(tb_log_field);
     for (size_t index = 0; index < count; index++)
     {
@@ -1609,7 +1609,7 @@ static tb_log_result tb_log_deliver_with_fields(tb_log *log, tb_log_record *reco
     tb_log_result result = TB_LOG_OK;
     if (total > TB_LOG_FIELDS_LOCAL)
     {
-        heap = tb_malloc(total * sizeof(tb_log_field));
+        heap = (tb_log_field *)tb_malloc(total * sizeof(tb_log_field));
         all = heap;
     }
     /* The nearest logger's fields are the last of the carried ones. */

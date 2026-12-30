@@ -56,12 +56,12 @@ static tb_gui_chooser *tb_gui_file_dialog_of(tb_widget widget)
     {
         return NULL;
     }
-    return tb_widget_data(widget);
+    return (tb_gui_chooser *)tb_widget_data(widget);
 }
 
 static void tb_gui_file_dialog_destroy(tb_widget widget, void *data)
 {
-    tb_gui_chooser *const dialog = data;
+    tb_gui_chooser *const dialog = (tb_gui_chooser *)data;
 
     (void)widget;
     /* A question still asked would answer a dialog that is gone. */
@@ -82,7 +82,7 @@ static void tb_gui_file_dialog_destroy(tb_widget widget, void *data)
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_file_dialog_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_chooser *const dialog = data;
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)data;
 
     (void)widget;
     return tb_widget_alive(dialog->browser) ? "a file dialog's answer" : NULL;
@@ -144,7 +144,7 @@ static void tb_gui_file_dialog_say(tb_gui_chooser *dialog, const char *text)
 /* The answer to "replace it?": yes saves over the file asked about. */
 static void tb_gui_file_dialog_on_replace(tb_message_result result, void *user)
 {
-    tb_gui_chooser *const dialog = user;
+    tb_gui_chooser *const dialog = (tb_gui_chooser *)user;
     const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *const path = dialog->pending;
 
@@ -174,12 +174,12 @@ static void tb_gui_file_dialog_save(tb_gui_chooser *dialog, const char *path)
     const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *whole = NULL;
     const char *target = path;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     if (dialog->extension != NULL && !tb_gui_file_dialog_has_extension(path))
     {
         const size_t length = tb_str_length(path) + tb_str_length(dialog->extension);
-        whole = tb_blocks_alloc(&blocks, length + 1);
+        whole = (char *)tb_blocks_alloc(&blocks, length + 1);
         (void)tb_fmt_buffer(whole, length + 1, "%s%s", path, dialog->extension);
         target = whole;
     }
@@ -223,7 +223,7 @@ static char *tb_gui_file_dialog_typed(const tb_gui_chooser *dialog)
     {
         return NULL;
     }
-    char *const copy = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), typed.length + 1);
+    char *const copy = (char *)tb_blocks_alloc(tb_gui_chooser_blocks(dialog), typed.length + 1);
     memcpy(copy, typed.bytes, typed.length);
     copy[typed.length] = '\0';
     return copy;
@@ -240,14 +240,15 @@ static size_t tb_gui_file_dialog_chosen(const tb_gui_chooser *dialog)
 /* What the button that opens, saves or chooses does. */
 static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
 {
+    tb_fs_result found = TB_ZERO;
     const tb_blocks blocks = *tb_gui_chooser_blocks(dialog);
     char *typed = tb_gui_file_dialog_typed(dialog);
     char *directory = NULL;
     char *path = NULL;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_text shown = tb_file_browser_directory(dialog->browser);
 
-    directory = tb_blocks_alloc(&blocks, shown.length + 1);
+    directory = (char *)tb_blocks_alloc(&blocks, shown.length + 1);
     memcpy(directory, shown.bytes, shown.length);
     directory[shown.length] = '\0';
     if (typed == NULL)
@@ -264,7 +265,7 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
         {
             goto done;
         }
-        typed = tb_blocks_alloc(&blocks, entry.name.length + 1);
+        typed = (char *)tb_blocks_alloc(&blocks, entry.name.length + 1);
         memcpy(typed, entry.name.bytes, entry.name.length);
         typed[entry.name.length] = '\0';
     }
@@ -274,7 +275,7 @@ static void tb_gui_file_dialog_accept(tb_gui_chooser *dialog)
         tb_gui_file_dialog_say(dialog, "That is not a name a file can have.");
         goto done;
     }
-    const tb_fs_result found = tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info);
+    found = tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info);
     if (dialog->mode == TB_FILE_DIALOG_FOLDER)
     {
         if (found == TB_FS_OK && info.kind == TB_FS_DIRECTORY)
@@ -322,19 +323,19 @@ done:
 static void tb_gui_file_dialog_on_accept(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_gui_file_dialog_accept(user);
+    tb_gui_file_dialog_accept((tb_gui_chooser *)user);
 }
 
 static void tb_gui_file_dialog_on_cancel(const tb_gui_event *event, void *user)
 {
     (void)event;
-    tb_gui_file_dialog_answer(user, NULL);
+    tb_gui_file_dialog_answer((tb_gui_chooser *)user, NULL);
 }
 
 static void tb_gui_file_dialog_on_back(const tb_gui_event *event, void *user)
 {
     tb_gui_accept_event(event);
-    tb_gui_file_dialog_answer(user, NULL);
+    tb_gui_file_dialog_answer((tb_gui_chooser *)user, NULL);
 }
 
 /* Escape cancels at once, wherever the focus is: a list that has the keys
@@ -344,7 +345,7 @@ static void tb_gui_file_dialog_on_key(const tb_gui_event *event, void *user)
     if (event->key == TB_KEY_ESCAPE)
     {
         tb_gui_accept_event(event);
-        tb_gui_file_dialog_answer(user, NULL);
+        tb_gui_file_dialog_answer((tb_gui_chooser *)user, NULL);
     }
 }
 
@@ -354,7 +355,7 @@ static void tb_gui_file_dialog_on_name_key(const tb_gui_event *event, void *user
     if (event->key == TB_KEY_ENTER)
     {
         tb_gui_accept_event(event);
-        tb_gui_file_dialog_accept(user);
+        tb_gui_file_dialog_accept((tb_gui_chooser *)user);
     }
 }
 
@@ -362,7 +363,7 @@ static void tb_gui_file_dialog_on_name_key(const tb_gui_event *event, void *user
  * file is wanted and a folder's where a folder is. */
 static void tb_gui_file_dialog_on_select(const tb_gui_event *event, void *user)
 {
-    const tb_gui_chooser *const dialog = user;
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
     tb_file_entry entry = {0};
 
     (void)event;
@@ -371,7 +372,8 @@ static void tb_gui_file_dialog_on_select(const tb_gui_event *event, void *user)
     {
         return;
     }
-    char *const name = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), entry.name.length + 1);
+    char *const name =
+        (char *)tb_blocks_alloc(tb_gui_chooser_blocks(dialog), entry.name.length + 1);
     memcpy(name, entry.name.bytes, entry.name.length);
     name[entry.name.length] = '\0';
     (void)tb_widget_set_text(dialog->name, name);
@@ -381,7 +383,7 @@ static void tb_gui_file_dialog_on_select(const tb_gui_event *event, void *user)
 /* A file was activated, by a double click or Enter: it is the answer. */
 static void tb_gui_file_dialog_on_activate(const tb_gui_event *event, void *user)
 {
-    tb_gui_chooser *const dialog = user;
+    tb_gui_chooser *const dialog = (tb_gui_chooser *)user;
 
     tb_gui_file_dialog_on_select(event, user);
     tb_gui_file_dialog_accept(dialog);
@@ -390,7 +392,7 @@ static void tb_gui_file_dialog_on_activate(const tb_gui_event *event, void *user
 /* Another folder is shown: a folder's name proposed is of the one left. */
 static void tb_gui_file_dialog_on_directory(const tb_gui_event *event, void *user)
 {
-    const tb_gui_chooser *const dialog = user;
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
 
     (void)event;
     if (dialog->mode == TB_FILE_DIALOG_FOLDER && tb_widget_alive(dialog->name) &&
@@ -402,8 +404,8 @@ static void tb_gui_file_dialog_on_directory(const tb_gui_event *event, void *use
 
 static void tb_gui_file_dialog_on_filter(const tb_gui_event *event, void *user)
 {
-    const tb_gui_chooser *const dialog = user;
-    tb_gui_value current = {0};
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
+    tb_gui_value current = TB_ZERO;
 
     if (tb_widget_get(event->widget, "current", &current) && current.integer >= 0 &&
         (size_t)current.integer < dialog->filter_count)
@@ -414,7 +416,7 @@ static void tb_gui_file_dialog_on_filter(const tb_gui_event *event, void *user)
 
 static void tb_gui_file_dialog_on_place(const tb_gui_event *event, void *user)
 {
-    const tb_gui_chooser *const dialog = user;
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
     const size_t place = tb_listbox_active(event->widget);
 
     if (place < dialog->place_count)
@@ -425,7 +427,7 @@ static void tb_gui_file_dialog_on_place(const tb_gui_event *event, void *user)
 
 static void tb_gui_file_dialog_on_new_folder(const tb_gui_event *event, void *user)
 {
-    const tb_gui_chooser *const dialog = user;
+    const tb_gui_chooser *const dialog = (const tb_gui_chooser *)user;
 
     (void)event;
     if (tb_file_browser_make_directory(dialog->browser, NULL))
@@ -462,7 +464,7 @@ static void tb_gui_file_dialog_add_location(tb_gui_chooser *dialog, const char *
     {
         return;
     }
-    char *const path = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), required);
+    char *const path = (char *)tb_blocks_alloc(tb_gui_chooser_blocks(dialog), required);
     if (tb_fs_get_location(location, path, required, &required) == TB_FS_OK)
     {
         tb_gui_file_dialog_add_place(dialog, label, path);
@@ -477,18 +479,17 @@ static void tb_gui_file_dialog_make_places(tb_gui_chooser *dialog, tb_widget par
 {
     const size_t length = tb_process_current_directory(NULL, 0);
 
-    dialog->places = tb_listbox(parent, &(tb_listbox_desc){.selectmode = TB_LISTBOX_SINGLE,
-                                                           .width = TB_GUI_DIALOG_PLACES_WIDTH,
-                                                           .height = TB_GUI_DIALOG_ROWS,
-                                                           .command = tb_gui_file_dialog_on_place,
-                                                           .user = dialog});
+    dialog->places = tb_listbox(
+        parent, TB_TEMPORARY(tb_listbox_desc, .selectmode = TB_LISTBOX_SINGLE,
+                             .width = TB_GUI_DIALOG_PLACES_WIDTH, .height = TB_GUI_DIALOG_ROWS,
+                             .command = tb_gui_file_dialog_on_place, .user = dialog));
     tb_widget_set_name(dialog->places, "places");
-    (void)tb_grid(dialog->places,
-                  &(tb_grid_options){.sticky = TB_STICKY_NS, .padx = {0.0f, TB_GUI_DIALOG_GAP}});
+    (void)tb_grid(dialog->places, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NS,
+                                               .padx = {0.0f, TB_GUI_DIALOG_GAP}));
     tb_gui_file_dialog_add_place(dialog, "Starting folder", first);
     if (length > 0)
     {
-        char *const current = tb_blocks_alloc(tb_gui_chooser_blocks(dialog), length + 1);
+        char *const current = (char *)tb_blocks_alloc(tb_gui_chooser_blocks(dialog), length + 1);
         if (tb_process_current_directory(current, length + 1) == length)
         {
             tb_gui_file_dialog_add_place(dialog, "Working folder", current);
@@ -508,14 +509,15 @@ static void tb_gui_file_dialog_make_fields(tb_gui_chooser *dialog, tb_widget row
     const char *labels[TB_GUI_DIALOG_MOST_FILTERS] = {0};
     char texts[TB_GUI_DIALOG_MOST_FILTERS][TB_GUI_DIALOG_LABEL] = {{0}};
     const tb_widget label = tb_label(
-        row, &(tb_label_desc){.text = desc->mode == TB_FILE_DIALOG_FOLDER ? "Folder:" : "Name:"});
+        row, TB_TEMPORARY(tb_label_desc,
+                          .text = desc->mode == TB_FILE_DIALOG_FOLDER ? "Folder:" : "Name:"));
 
-    (void)tb_grid(label, &(tb_grid_options){.padx = {0.0f, TB_GUI_DIALOG_GAP}});
-    dialog->name = tb_entry(row, &(tb_entry_desc){.width = 30});
+    (void)tb_grid(label, TB_TEMPORARY(tb_grid_options, .padx = {0.0f, TB_GUI_DIALOG_GAP}));
+    dialog->name = tb_entry(row, TB_TEMPORARY(tb_entry_desc, .width = 30));
     tb_widget_set_name(dialog->name, "name");
     (void)tb_bind(dialog->name, TB_GUI_EVENT_KEY, tb_gui_file_dialog_on_name_key, dialog);
-    (void)tb_grid(dialog->name, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid_column_configure(row, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(dialog->name, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid_column_configure(row, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     if (desc->name != NULL)
     {
         (void)tb_widget_set_text(dialog->name, desc->name);
@@ -534,14 +536,12 @@ static void tb_gui_file_dialog_make_fields(tb_gui_chooser *dialog, tb_widget row
     if (dialog->filter_count > 0)
     {
         dialog->filter =
-            tb_combobox(row, &(tb_combobox_desc){.values = labels,
-                                                 .value_count = dialog->filter_count,
-                                                 .current = 0,
-                                                 .command = tb_gui_file_dialog_on_filter,
-                                                 .user = dialog});
+            tb_combobox(row, TB_TEMPORARY(tb_combobox_desc, .values = labels,
+                                          .value_count = dialog->filter_count, .current = 0,
+                                          .command = tb_gui_file_dialog_on_filter, .user = dialog));
         tb_widget_set_name(dialog->filter, "filters");
-        (void)tb_grid(dialog->filter,
-                      &(tb_grid_options){.column = 2, .padx = {TB_GUI_DIALOG_GAP, 0.0f}});
+        (void)tb_grid(dialog->filter, TB_TEMPORARY(tb_grid_options, .column = 2,
+                                                   .padx = {TB_GUI_DIALOG_GAP, 0.0f}));
     }
 }
 
@@ -552,28 +552,26 @@ static tb_widget tb_gui_file_dialog_make_buttons(tb_gui_chooser *dialog, tb_widg
     const char *const accept =
         mode == TB_FILE_DIALOG_SAVE ? "Save" : (mode == TB_FILE_DIALOG_FOLDER ? "Choose" : "Open");
     const tb_widget folder =
-        tb_button(row, &(tb_button_desc){.text = "New Folder",
-                                         .command = tb_gui_file_dialog_on_new_folder,
-                                         .user = dialog});
-    const tb_widget yes = tb_button(row, &(tb_button_desc){.text = accept,
-                                                           .command = tb_gui_file_dialog_on_accept,
-                                                           .user = dialog,
-                                                           .is_default = true});
-    const tb_widget no = tb_button(row, &(tb_button_desc){.text = "Cancel",
-                                                          .command = tb_gui_file_dialog_on_cancel,
-                                                          .user = dialog});
+        tb_button(row, TB_TEMPORARY(tb_button_desc, .text = "New Folder",
+                                    .command = tb_gui_file_dialog_on_new_folder, .user = dialog));
+    const tb_widget yes = tb_button(row, TB_TEMPORARY(tb_button_desc, .text = accept,
+                                                      .command = tb_gui_file_dialog_on_accept,
+                                                      .user = dialog, .is_default = true));
+    const tb_widget no =
+        tb_button(row, TB_TEMPORARY(tb_button_desc, .text = "Cancel",
+                                    .command = tb_gui_file_dialog_on_cancel, .user = dialog));
 
     tb_widget_set_name(folder, "new_folder");
     tb_widget_set_name(yes, "accept");
     tb_widget_set_name(no, "cancel");
-    (void)tb_grid(folder, &(tb_grid_options){.sticky = TB_STICKY_W});
+    (void)tb_grid(folder, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
     tb_widget_set_visible(folder, mode != TB_FILE_DIALOG_OPEN);
-    (void)tb_grid_column_configure(row, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(yes, &(tb_grid_options){.column = 2, .sticky = TB_STICKY_EW});
-    (void)tb_grid(no, &(tb_grid_options){
-                          .column = 3, .sticky = TB_STICKY_EW, .padx = {TB_GUI_DIALOG_GAP, 0.0f}});
-    (void)tb_grid_column_configure(row, 2, &(tb_grid_track){.uniform = "answers"});
-    (void)tb_grid_column_configure(row, 3, &(tb_grid_track){.uniform = "answers"});
+    (void)tb_grid_column_configure(row, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(yes, TB_TEMPORARY(tb_grid_options, .column = 2, .sticky = TB_STICKY_EW));
+    (void)tb_grid(no, TB_TEMPORARY(tb_grid_options, .column = 3, .sticky = TB_STICKY_EW,
+                                   .padx = {TB_GUI_DIALOG_GAP, 0.0f}));
+    (void)tb_grid_column_configure(row, 2, TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
+    (void)tb_grid_column_configure(row, 3, TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
     return yes;
 }
 
@@ -597,7 +595,7 @@ static const char *tb_gui_file_dialog_title(const tb_file_dialog_desc *desc)
 
 tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc)
 {
-    const tb_file_dialog_desc chosen = desc != NULL ? *desc : (tb_file_dialog_desc){0};
+    const tb_file_dialog_desc chosen = desc != NULL ? *desc : (tb_file_dialog_desc)TB_ZERO;
     const tb_widget root = tb_gui_root(gui);
     size_t columns = 0;
     size_t rows = 0;
@@ -618,54 +616,51 @@ tb_widget tb_gui_file_dialog(tb_gui *gui, const tb_file_dialog_desc *desc)
     dialog->extension = chosen.default_extension != NULL && chosen.default_extension[0] != '\0'
                             ? tb_blocks_copy_string(&gui->blocks, chosen.default_extension)
                             : NULL;
-    (void)tb_grid(widget, &(tb_grid_options){.row_span = rows > 0 ? (int32_t)rows : 1,
-                                             .column_span = columns > 0 ? (int32_t)columns : 1,
-                                             .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row_span = rows > 0 ? (int32_t)rows : 1,
+                                       .column_span = columns > 0 ? (int32_t)columns : 1,
+                                       .sticky = TB_STICKY_NSEW));
     tb_grid_anchor(widget, TB_GUI_ANCHOR_CENTER);
-    const tb_widget box = tb_frame(
-        widget,
-        &(tb_frame_desc){.padding = TB_GUI_DIALOG_PADDING, .background = true, .border = true});
+    const tb_widget box =
+        tb_frame(widget, TB_TEMPORARY(tb_frame_desc, .padding = TB_GUI_DIALOG_PADDING,
+                                      .background = true, .border = true));
     tb_widget_set_style(box, "Dialog.Frame");
     (void)tb_grid(box, NULL);
 
     const tb_widget title =
-        tb_label(box, &(tb_label_desc){.text = tb_gui_file_dialog_title(&chosen)});
+        tb_label(box, TB_TEMPORARY(tb_label_desc, .text = tb_gui_file_dialog_title(&chosen)));
     tb_widget_set_style(title, "Title.Label");
-    (void)tb_grid(title,
-                  &(tb_grid_options){.sticky = TB_STICKY_W, .pady = {0.0f, TB_GUI_DIALOG_GAP}});
+    (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W,
+                                      .pady = {0.0f, TB_GUI_DIALOG_GAP}));
 
     const tb_widget body = tb_frame(box, NULL);
-    (void)tb_grid(body, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(body, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(body, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(body, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(body, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(body, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     const tb_widget fields = tb_frame(box, NULL);
-    (void)tb_grid(fields, &(tb_grid_options){.row = 2,
-                                             .sticky = TB_STICKY_EW,
-                                             .pady = {TB_GUI_DIALOG_GAP, TB_GUI_DIALOG_GAP}});
+    (void)tb_grid(fields, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_EW,
+                                       .pady = {TB_GUI_DIALOG_GAP, TB_GUI_DIALOG_GAP}));
     tb_gui_file_dialog_make_fields(dialog, fields, &chosen);
     dialog->browser = tb_file_browser(
-        body,
-        &(tb_file_browser_desc){.directory = chosen.directory,
-                                .patterns = dialog->filter_count > 0 ? dialog->patterns[0] : NULL,
-                                .height = TB_GUI_DIALOG_ROWS,
-                                .directories_only = chosen.mode == TB_FILE_DIALOG_FOLDER,
-                                .folder_image = chosen.folder_image,
-                                .file_image = chosen.file_image,
-                                .command = tb_gui_file_dialog_on_select,
-                                .activate_command = tb_gui_file_dialog_on_activate,
-                                .directory_command = tb_gui_file_dialog_on_directory,
-                                .user = dialog});
+        body, TB_TEMPORARY(tb_file_browser_desc, .directory = chosen.directory,
+                           .patterns = dialog->filter_count > 0 ? dialog->patterns[0] : NULL,
+                           .height = TB_GUI_DIALOG_ROWS,
+                           .directories_only = chosen.mode == TB_FILE_DIALOG_FOLDER,
+                           .folder_image = chosen.folder_image, .file_image = chosen.file_image,
+                           .command = tb_gui_file_dialog_on_select,
+                           .activate_command = tb_gui_file_dialog_on_activate,
+                           .directory_command = tb_gui_file_dialog_on_directory, .user = dialog));
     tb_widget_set_name(dialog->browser, "browser");
-    (void)tb_grid(dialog->browser, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(dialog->browser,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NSEW));
     const tb_text shown = tb_file_browser_directory(dialog->browser);
-    char *const start = tb_blocks_alloc(&gui->blocks, shown.length + 1);
+    char *const start = (char *)tb_blocks_alloc(&gui->blocks, shown.length + 1);
     memcpy(start, shown.bytes, shown.length);
     start[shown.length] = '\0';
     tb_gui_file_dialog_make_places(dialog, body, start);
     tb_blocks_free(&gui->blocks, start);
 
     const tb_widget buttons = tb_frame(box, NULL);
-    (void)tb_grid(buttons, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});
+    (void)tb_grid(buttons, TB_TEMPORARY(tb_grid_options, .row = 3, .sticky = TB_STICKY_EW));
     (void)tb_gui_file_dialog_make_buttons(dialog, buttons, chosen.mode);
     (void)tb_bind(widget, TB_GUI_EVENT_BACK, tb_gui_file_dialog_on_back, dialog);
     (void)tb_bind(widget, TB_GUI_EVENT_KEY, tb_gui_file_dialog_on_key, dialog);

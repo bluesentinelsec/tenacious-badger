@@ -81,7 +81,8 @@ void tb_renderer_draw_particles(tb_renderer *renderer, const tb_particle_look *l
     if (held->group_count == held->group_capacity)
     {
         held->group_capacity = held->group_capacity == 0 ? 16 : held->group_capacity * 2;
-        held->groups = tb_realloc_array(held->groups, held->group_capacity, sizeof(*held->groups));
+        held->groups = (tb_particle_group *)tb_realloc_array(held->groups, held->group_capacity,
+                                                             sizeof(*held->groups));
     }
     if (count > held->capacity - held->count)
     {
@@ -89,7 +90,7 @@ void tb_renderer_draw_particles(tb_renderer *renderer, const tb_particle_look *l
         {
             return; /* more than a frame's uploads could hold */
         }
-        held->all = tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
+        held->all = (tb_particle *)tb_realloc_array(held->all, held->capacity, sizeof(*held->all));
     }
     held->groups[held->group_count] = (tb_particle_group){
         .look = *look, .first = held->count, .count = count, .offset = UINT64_MAX};
@@ -122,8 +123,8 @@ bool tb_renderer_lights_air(const tb_renderer *renderer)
 /* The farthest first; of two as far away, the one given first. */
 static int tb_particle_compare(const void *left, const void *right, void *context)
 {
-    const tb_particle_order *const a = left;
-    const tb_particle_order *const b = right;
+    const tb_particle_order *const a = (const tb_particle_order *)left;
+    const tb_particle_order *const b = (const tb_particle_order *)right;
 
     (void)context;
     if (a->away > b->away || a->away < b->away)
@@ -206,8 +207,8 @@ void tb_renderer_particles_upload(tb_renderer *renderer, const tb_renderer_view 
         {
             continue;
         }
-        order = tb_calloc(group->count, sizeof(*order));
-        packed = tb_malloc(bytes);
+        order = (tb_particle_order *)tb_calloc(group->count, sizeof(*order));
+        packed = (uint8_t *)tb_malloc(bytes);
         tb_particle_pack(renderer, view, group, order, packed);
         group->offset = tb_renderer_upload(renderer, packed, bytes, TB_PARTICLE_GROUP_ALIGNMENT);
         tb_free(packed);
@@ -251,7 +252,7 @@ tb_rhi_result tb_renderer_particles_create(tb_renderer *renderer, tb_rhi_error *
                                .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
                                .alpha_source = TB_RHI_BLEND_ONE,
                                .alpha_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA};
-    tb_rhi_graphics_pipeline_desc desc = {.name = "particles", .color_count = 3};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 3, .name = "particles"};
 
     if (!renderer->deferred)
     {

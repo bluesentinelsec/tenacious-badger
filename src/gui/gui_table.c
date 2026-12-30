@@ -144,7 +144,7 @@ static const tb_style_element tb_gui_table_elements[TB_GUI_TABLE_ELEMENTS] = {
     [TB_GUI_TABLE_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
     [TB_GUI_TABLE_ALTERNATE] = {"alternate_color", TB_STYLE_COLOR},
     [TB_GUI_TABLE_INVALID] = {"invalid_color", TB_STYLE_COLOR},
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_TABLE_INVALID + 1)};
 
 static const tb_widget_style_desc tb_gui_table_style = {.name = "Table",
                                                         .states =
@@ -247,7 +247,7 @@ typedef struct tb_gui_table_sorting
 
 static int tb_gui_table_compare(const void *left, const void *right, void *context)
 {
-    const tb_gui_table_sorting *const sorting = context;
+    const tb_gui_table_sorting *const sorting = (const tb_gui_table_sorting *)context;
     const tb_gui_table *const table = sorting->table;
     const size_t first = *(const uint32_t *)left;
     const size_t second = *(const uint32_t *)right;
@@ -289,8 +289,8 @@ static void tb_gui_table_rows(tb_gui_table *table)
     tb_gui_selection_resize(&table->selection, rows);
     if (rows > table->order_capacity)
     {
-        table->order =
-            tb_blocks_realloc_array(table->blocks, table->order, rows, sizeof(*table->order));
+        table->order = (uint32_t *)tb_blocks_realloc_array(table->blocks, table->order, rows,
+                                                           sizeof(*table->order));
         table->order_capacity = rows;
     }
     for (size_t row = 0; row < rows; row++)
@@ -508,8 +508,8 @@ size_t tb_table_view_add_column(tb_widget table, const tb_table_view_column_desc
     if (data->column_count == data->column_capacity)
     {
         data->column_capacity = data->column_capacity == 0 ? 8u : data->column_capacity * 2;
-        data->columns = tb_blocks_realloc_array(data->blocks, data->columns, data->column_capacity,
-                                                sizeof(*data->columns));
+        data->columns = (tb_gui_table_column *)tb_blocks_realloc_array(
+            data->blocks, data->columns, data->column_capacity, sizeof(*data->columns));
     }
     tb_gui_table_column *const column = &data->columns[data->column_count];
     *column = (tb_gui_table_column){
@@ -812,7 +812,7 @@ static void tb_gui_table_append(const tb_blocks *blocks, char **text, size_t *le
     if (*length + count > *capacity)
     {
         *capacity = (*length + count) * 2;
-        *text = tb_blocks_realloc(blocks, *text, *capacity);
+        *text = (char *)tb_blocks_realloc(blocks, *text, *capacity);
     }
     memcpy(*text + *length, bytes, count);
     *length += count;
@@ -1060,7 +1060,7 @@ bool tb_table_view_last_edit(tb_widget table, tb_table_view_edit_result *result)
 
 static void tb_gui_table_init(tb_widget widget, void *data)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     table->blocks = &widget.gui->blocks;
     tb_gui_field_init(&table->edit, &widget.gui->blocks, false);
@@ -1076,7 +1076,7 @@ static void tb_gui_table_init(tb_widget widget, void *data)
 
 static void tb_gui_table_destroy(tb_widget widget, void *data)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     (void)widget;
     if (table->model != NULL)
@@ -1097,7 +1097,7 @@ static void tb_gui_table_destroy(tb_widget widget, void *data)
 
 static tb_vec2 tb_gui_table_measure(tb_widget widget, const void *data)
 {
-    tb_gui_table *const table = tb_widget_data(widget);
+    tb_gui_table *const table = (tb_gui_table *)tb_widget_data(widget);
     const float border = tb_style_in(widget, 0)->border_width;
     const float row = tb_gui_table_row_height(widget);
     const float columns = tb_gui_table_columns_width(table);
@@ -1114,7 +1114,7 @@ static tb_vec2 tb_gui_table_measure(tb_widget widget, const void *data)
 
 static void tb_gui_table_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
     const float border = tb_style_in(widget, 0)->border_width;
     const float bar_width = tb_gui_bar_width(widget);
     const tb_canvas_rect inner = tb_ui_rect_inset(rect, border, border);
@@ -1290,7 +1290,7 @@ static void tb_gui_table_draw_row(tb_widget widget, const tb_gui_table *table, t
 
 static void tb_gui_table_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_table *const table = data;
+    const tb_gui_table *const table = (const tb_gui_table *)data;
     const tb_style *const style = tb_style_of(widget);
     const float height = tb_gui_table_row_height(widget);
     tb_gui_paint rows = *paint;
@@ -1662,7 +1662,7 @@ static bool tb_gui_table_wheel(tb_widget widget, tb_gui_table *table, const tb_g
 
 static bool tb_gui_table_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     tb_gui_table_rows(table);
     switch (event->kind)
@@ -1726,7 +1726,7 @@ static bool tb_gui_table_event(tb_widget widget, void *data, const tb_gui_event 
 
 static bool tb_gui_table_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     (void)widget;
     if (value->integer < 0)
@@ -1739,7 +1739,7 @@ static bool tb_gui_table_set_height(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_table_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_table *const table = data;
+    const tb_gui_table *const table = (const tb_gui_table *)data;
 
     (void)widget;
     *value = tb_gui_int(table->height);
@@ -1748,7 +1748,7 @@ static bool tb_gui_table_get_height(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_table_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -1761,7 +1761,7 @@ static bool tb_gui_table_set_width(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_table_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_table *const table = data;
+    const tb_gui_table *const table = (const tb_gui_table *)data;
 
     (void)widget;
     *value = tb_gui_float(table->width);
@@ -1770,7 +1770,7 @@ static bool tb_gui_table_get_width(tb_widget widget, const void *data, tb_gui_va
 
 static bool tb_gui_table_set_offset(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_table *const table = data;
+    tb_gui_table *const table = (tb_gui_table *)data;
 
     if (value->number < 0.0f)
     {
@@ -1783,7 +1783,7 @@ static bool tb_gui_table_set_offset(tb_widget widget, void *data, const tb_gui_v
 
 static bool tb_gui_table_get_offset(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_table *const table = data;
+    const tb_gui_table *const table = (const tb_gui_table *)data;
 
     (void)widget;
     *value = tb_gui_float((float)table->offset);
@@ -1830,7 +1830,7 @@ static const tb_gui_property tb_gui_table_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_table_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_table *const table = data;
+    const tb_gui_table *const table = (const tb_gui_table *)data;
 
     (void)widget;
     if (table->source.row_count != NULL)
@@ -1842,12 +1842,12 @@ static const char *tb_gui_table_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_table_kind = {
     .name = "table",
-    .role = TB_GUI_ROLE_TABLE,
     .data_size = sizeof(tb_gui_table),
     .properties = tb_gui_table_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_table_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TABLE,
     .init = tb_gui_table_init,
     .destroy = tb_gui_table_destroy,
     .measure = tb_gui_table_measure,
@@ -1859,7 +1859,9 @@ static const tb_widget_class tb_gui_table_kind = {
 
 static tb_gui_table *tb_gui_table_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_table_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_table *)(tb_widget_class_of(widget) == &tb_gui_table_kind
+                                ? tb_widget_data(widget)
+                                : NULL);
 }
 
 const tb_widget_class *tb_table_view_class(void)

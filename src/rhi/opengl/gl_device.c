@@ -57,7 +57,7 @@ static void TB_GL_CALL debug_message(GLenum source, GLenum type, GLuint id, GLen
                                      GLsizei length, const GLchar *message, const void *state)
 {
     (void)source;
-    const gl_device *const d = state;
+    const gl_device *const d = (const gl_device *)state;
     tb_log_level level = TB_LOG_DEBUG;
     if (type == GL_DEBUG_TYPE_ERROR || type == GL_DEBUG_TYPE_UNDEFINED_BEHAVIOR)
     {
@@ -132,8 +132,8 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     }
     d->view_count = info->bindless_resources;
     d->sampler_count = info->bindless_samplers;
-    d->views = tb_calloc(d->view_count, sizeof(*d->views));
-    d->samplers = tb_calloc(d->sampler_count, sizeof(*d->samplers));
+    d->views = (gl_view *)tb_calloc(d->view_count, sizeof(*d->views));
+    d->samplers = (GLuint *)tb_calloc(d->sampler_count, sizeof(*d->samplers));
     info->max_texture_size = (uint32_t)maximum;
     info->features = TB_RHI_FEATURE_HEAP_INDICES | TB_RHI_FEATURE_RASTER_ONLY;
     info->timestamp_frequency = tb_gl_clock(d);
@@ -191,7 +191,7 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
 }
 static void device_destroy(void *state)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     /* Closing this private context releases its command encoder's objects. */
     tb_gl_context_close(d->context);
     tb_gl_release_stamps(d);
@@ -205,6 +205,7 @@ static void device_destroy(void *state)
 gl_format tb_gl_format(tb_rhi_format format)
 {
     static const gl_format formats[TB_RHI_FORMAT_COUNT] = {
+        [TB_RHI_FORMAT_UNKNOWN] = {0},
         [TB_RHI_FORMAT_R8_UNORM] = {GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1},
         [TB_RHI_FORMAT_R8G8_UNORM] = {GL_RG8, GL_RG, GL_UNSIGNED_BYTE, 2},
         [TB_RHI_FORMAT_R8G8B8A8_UNORM] = {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4},
@@ -236,7 +237,7 @@ gl_format tb_gl_format(tb_rhi_format format)
 static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc,
                                     tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     if (desc->samples > 1 || (desc->kind == TB_RHI_TEXTURE_CUBE && desc->layers != 6))
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE,
@@ -313,8 +314,8 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
 }
 static void texture_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_texture *const t = object;
+    gl_device *const d = (gl_device *)state;
+    gl_texture *const t = (gl_texture *)object;
     tb_gl_enter(d);
     if (t->index != TB_RHI_NO_INDEX)
     {
@@ -328,7 +329,7 @@ static void texture_destroy(void *state, void *object)
 static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                     tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     gl_sampler *const s = TB_NEW(gl_sampler);
     s->index = indices.read;
     tb_gl_enter(d);
@@ -372,8 +373,8 @@ static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc
 }
 static void sampler_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_sampler *const s = object;
+    gl_device *const d = (gl_device *)state;
+    gl_sampler *const s = (gl_sampler *)object;
     tb_gl_enter(d);
     d->samplers[s->index] = 0;
     d->api.DeleteSamplers(1, &s->name);
@@ -384,7 +385,7 @@ static void sampler_destroy(void *state, void *object)
 static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, void **object,
                                    tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     /* A compute shader is a capability OpenGL 4.1 lacks; source too long
      * for the API, or source it does not compile, is the caller's input
      * refused, the same result as every backend gives (decision 0037). */
@@ -402,7 +403,7 @@ static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, 
     gl_api *const g = &d->api;
     shader->name =
         g->CreateShader(desc->stage == TB_RHI_STAGE_VERTEX ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
-    const char *const source = desc->code;
+    const char *const source = (const char *)desc->code;
     const GLint size = (GLint)desc->size;
     g->ShaderSource(shader->name, 1, &source, &size);
     g->CompileShader(shader->name);
@@ -423,8 +424,8 @@ static tb_rhi_result shader_create(void *state, const tb_rhi_shader_desc *desc, 
 }
 static void shader_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_shader *const s = object;
+    gl_device *const d = (gl_device *)state;
+    gl_shader *const s = (gl_shader *)object;
     tb_gl_enter(d);
     d->api.DeleteShader(s->name);
     tb_gl_leave(d);
@@ -453,11 +454,11 @@ static bool stage_bindings(gl_device *d, gl_pipeline *p, const tb_rhi_shader_des
             g->UniformBlockBinding(p->name, block, i);
         }
     }
-    const char *line = shader->code;
+    const char *line = (const char *)shader->code;
     const char *const end = line + shader->size;
     while (line < end)
     {
-        const char *const newline = memchr(line, '\n', (size_t)(end - line));
+        const char *const newline = (const char *)memchr(line, '\n', (size_t)(end - line));
         const char *const stop = newline ? newline : end;
         const char label[] = "// gl_bind ";
         if ((size_t)(stop - line) >= sizeof(label) - 1 && !memcmp(line, label, sizeof(label) - 1))
@@ -515,7 +516,8 @@ static bool stage_bindings(gl_device *d, gl_pipeline *p, const tb_rhi_shader_des
 static tb_rhi_result pipeline_create(void *state, const tb_rhi_graphics_pipeline_ref *ref,
                                      void **object, tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    GLint unit = 0;
+    gl_device *const d = (gl_device *)state;
     gl_pipeline *const p = TB_NEW(gl_pipeline);
     p->desc = *ref->desc;
     p->desc.name = NULL;
@@ -539,7 +541,7 @@ static tb_rhi_result pipeline_create(void *state, const tb_rhi_graphics_pipeline
     }
     g->UseProgram(p->name);
     p->first_instance = g->GetUniformLocation(p->name, "tb_first_instance");
-    GLint unit = 0;
+    unit = 0;
     if (!stage_bindings(d, p, ref->vertex_desc, 0, &unit) ||
         !stage_bindings(d, p, ref->pixel_desc, 1, &unit))
     {
@@ -582,8 +584,8 @@ static tb_rhi_result compute_create(void *state, const tb_rhi_compute_pipeline_d
 }
 static void pipeline_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_pipeline *const p = object;
+    gl_device *const d = (gl_device *)state;
+    gl_pipeline *const p = (gl_pipeline *)object;
     tb_gl_enter(d);
     d->api.DeleteProgram(p->name);
     tb_gl_leave(d);
@@ -624,13 +626,13 @@ static void release_images(gl_device *d, tb_rhi_swap_chain_images *images)
 static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uint32_t height,
                                   bool vsync, tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    gl_device *const d = state;
-    gl_chain *const chain = object;
-    tb_window_state window = {0};
+    gl_device *const d = (gl_device *)state;
+    gl_chain *const chain = (gl_chain *)object;
+    tb_window_state window = TB_ZERO;
     tb_window_state_of(chain->window, &window);
-    tb_rhi_swap_chain_images next = {.width = width ? width : window.pixel_width,
+    tb_rhi_swap_chain_images next = {.count = chain->images.count,
+                                     .width = width ? width : window.pixel_width,
                                      .height = height ? height : window.pixel_height,
-                                     .count = chain->images.count,
                                      .format = chain->images.format};
     if (!next.width || !next.height)
     {
@@ -649,11 +651,11 @@ static tb_rhi_result chain_resize(void *state, void *object, uint32_t width, uin
     }
     for (uint32_t i = 0; i < next.count; i++)
     {
-        const tb_rhi_texture_desc desc = {.width = next.width,
+        const tb_rhi_texture_desc desc = {.format = next.format,
+                                          .width = next.width,
                                           .height = next.height,
-                                          .format = next.format,
-                                          .mips = 1,
                                           .layers = 1,
+                                          .mips = 1,
                                           .samples = 1,
                                           .usage = TB_RHI_TEXTURE_RENDER_TARGET};
         result = texture_create(d, &desc,
@@ -675,7 +677,7 @@ static tb_rhi_result chain_create(void *state, tb_window *window,
                                   const tb_rhi_swap_chain_desc *desc, void **object,
                                   tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     tb_mutex_lock(&d->lock);
     tb_rhi_result result = tb_gl_context_attach(d->context, window, error);
     tb_mutex_unlock(&d->lock);
@@ -701,8 +703,8 @@ static tb_rhi_result chain_create(void *state, tb_window *window,
 }
 static void chain_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_chain *const chain = object;
+    gl_device *const d = (gl_device *)state;
+    gl_chain *const chain = (gl_chain *)object;
     release_images(d, &chain->images);
     tb_mutex_lock(&d->lock);
     tb_gl_context_detach(d->context);
@@ -716,17 +718,17 @@ static uint32_t chain_current(void *state, void *object)
 }
 static tb_rhi_result chain_present(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_chain *const chain = object;
+    gl_device *const d = (gl_device *)state;
+    gl_chain *const chain = (gl_chain *)object;
     gl_api *const g = &d->api;
-    tb_window_state size = {0};
+    tb_window_state size = TB_ZERO;
     tb_window_state_of(chain->window, &size);
     tb_gl_enter(d);
     GLuint source = 0;
     g->GenFramebuffers(1, &source);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, source);
     tb_gl_attach_image(d, GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                       chain->images.objects[chain->current], 0, 0);
+                       (const gl_texture *)chain->images.objects[chain->current], 0, 0);
     g->ReadBuffer(GL_COLOR_ATTACHMENT0);
     g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     g->Disable(GL_SCISSOR_TEST);
@@ -761,12 +763,16 @@ const tb_rhi_backend_table tb_rhi_gl_backend = {
     .compute_pipeline_create = compute_create,
     .pipeline_destroy = pipeline_destroy,
     .swap_chain_create = chain_create,
-    .swap_chain_resize = chain_resize,
     .swap_chain_destroy = chain_destroy,
-    .swap_chain_present = chain_present,
     .swap_chain_current = chain_current,
+    .swap_chain_present = chain_present,
+    .swap_chain_resize = chain_resize,
     .list_begin = tb_gl_list_begin,
     .list_discard = tb_gl_list_discard,
+    .submit = tb_gl_submit,
+    .completed = tb_gl_completed,
+    .wait = tb_gl_wait,
+    .cmd_barriers = tb_gl_cmd_barriers,
     .cmd_begin_pass = tb_gl_cmd_begin_pass,
     .cmd_end_pass = tb_gl_cmd_end_pass,
     .cmd_viewport = tb_gl_cmd_viewport,
@@ -778,15 +784,11 @@ const tb_rhi_backend_table tb_rhi_gl_backend = {
     .cmd_index_buffer = tb_gl_cmd_index_buffer,
     .cmd_draw = tb_gl_cmd_draw,
     .cmd_draw_indexed = tb_gl_cmd_draw_indexed,
+    .cmd_dispatch = tb_gl_cmd_dispatch,
     .cmd_copy_buffer = tb_gl_cmd_copy_buffer,
     .cmd_copy_buffer_to_texture = tb_gl_cmd_copy_buffer_to_texture,
     .cmd_copy_texture_to_buffer = tb_gl_cmd_copy_texture_to_buffer,
-    .cmd_barriers = tb_gl_cmd_barriers,
     .cmd_timestamp = tb_gl_cmd_timestamp,
     .cmd_begin_marker = tb_gl_cmd_begin_marker,
     .cmd_end_marker = tb_gl_cmd_end_marker,
-    .cmd_dispatch = tb_gl_cmd_dispatch,
-    .submit = tb_gl_submit,
-    .completed = tb_gl_completed,
-    .wait = tb_gl_wait,
 };

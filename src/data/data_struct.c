@@ -790,7 +790,7 @@ static tb_data_result tb_data_write_element(tb_data_struct_walk *walk,
     const size_t bytes = tb_data_member_bytes(member);
     const size_t floats = tb_data_kind_floats(member->kind);
     const unsigned char *const at = tb_data_member_at(member, object, index);
-    tb_data_value held = {0};
+    tb_data_value held = TB_ZERO;
 
     if (member->kind == TB_DATA_KIND_STRUCT)
     {
@@ -987,8 +987,8 @@ static bool tb_data_element_equal(const tb_data_member *member, const void *left
     const size_t floats = tb_data_kind_floats(member->kind);
     const unsigned char *const a = tb_data_member_at(member, left, index);
     const unsigned char *const b = tb_data_member_at(member, right, index);
-    tb_data_value one = {0};
-    tb_data_value other = {0};
+    tb_data_value one = TB_ZERO;
+    tb_data_value other = TB_ZERO;
 
     if (member->kind == TB_DATA_KIND_STRUCT)
     {
@@ -1046,7 +1046,7 @@ static tb_data_result tb_data_check_element(tb_data_struct_walk *walk, const tb_
 {
     const size_t bytes = tb_data_member_bytes(member);
     const unsigned char *const at = tb_data_member_at(member, object, index);
-    tb_data_value held = {0};
+    tb_data_value held = TB_ZERO;
 
     if (member->kind == TB_DATA_KIND_STRUCT)
     {

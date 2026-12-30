@@ -25,7 +25,7 @@ float tb_renderer_brightness_power(const tb_renderer *renderer)
 bool tb_renderer_brightens(tb_renderer *renderer)
 {
     const float power = tb_renderer_brightness_power(renderer);
-    tb_rhi_graphics_pipeline_desc desc = {.name = "brightness", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "brightness"};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     if (!renderer->deferred || renderer->hdr.on || (power >= 1.0f && power <= 1.0f))
@@ -65,7 +65,7 @@ void tb_renderer_brightness_stop(tb_renderer *renderer)
 
 static void tb_brightness_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_finish_recording *const recording = pass->context;
+    const tb_finish_recording *const recording = (const tb_finish_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_brightness_constants constants = {
         .source = tb_rhi_texture_index(renderer->device,

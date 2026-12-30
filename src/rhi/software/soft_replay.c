@@ -37,13 +37,13 @@ static void begin_pass(soft_device *device, const tb_rhi_pass_ref *ref)
         if (ref->color_textures[index].object != NULL)
         {
             pass->colors[index] =
-                tb_soft_target_of(ref->color_textures[index].object, ref->colors[index].mip,
-                                  ref->colors[index].layer);
+                tb_soft_target_of((const soft_texture *)ref->color_textures[index].object,
+                                  ref->colors[index].mip, ref->colors[index].layer);
         }
     }
     if (ref->depth_texture.object != NULL)
     {
-        pass->depth = tb_soft_target_of(ref->depth_texture.object, 0, 0);
+        pass->depth = tb_soft_target_of((const soft_texture *)ref->depth_texture.object, 0, 0);
     }
     pass->tiles_across = (ref->width + TB_SOFT_TILE - 1u) / TB_SOFT_TILE;
     pass->tiles_down = (ref->height + TB_SOFT_TILE - 1u) / TB_SOFT_TILE;
@@ -176,7 +176,7 @@ static void add_draw(soft_device *device, const soft_list *list, const soft_draw
 
 static void run_chunks(void *argument, size_t first, size_t count)
 {
-    soft_device *const device = argument;
+    soft_device *const device = (soft_device *)argument;
 
     for (size_t index = first; index < first + count; index++)
     {
@@ -186,7 +186,7 @@ static void run_chunks(void *argument, size_t first, size_t count)
 
 static void run_tiles(void *argument, size_t first, size_t count)
 {
-    soft_device *const device = argument;
+    soft_device *const device = (soft_device *)argument;
 
     for (size_t index = first; index < first + count; index++)
     {
@@ -210,7 +210,8 @@ static void add_chunk(soft_device *device, const soft_draw *draw, uint64_t first
     if (device->chunk_count == device->chunk_capacity)
     {
         const size_t capacity = device->chunk_capacity == 0 ? 64 : device->chunk_capacity * 2;
-        device->chunks = tb_realloc_array(device->chunks, capacity, sizeof(*device->chunks));
+        device->chunks =
+            (soft_chunk *)tb_realloc_array(device->chunks, capacity, sizeof(*device->chunks));
         for (size_t index = device->chunk_capacity; index < capacity; index++)
         {
             device->chunks[index] = (soft_chunk){0};
@@ -269,8 +270,9 @@ void tb_soft_release_chunks(soft_device *device)
 /* Copy a region between a texture and a buffer, to the texture or from it. */
 static void copy_image(const tb_rhi_texture_copy_ref *copy, bool fill)
 {
-    const soft_target level = tb_soft_target_of(copy->texture.object, copy->mip, copy->layer);
-    const soft_buffer *const buffer = copy->buffer;
+    const soft_target level =
+        tb_soft_target_of((const soft_texture *)copy->texture.object, copy->mip, copy->layer);
+    const soft_buffer *const buffer = (const soft_buffer *)copy->buffer;
     const size_t bytes = (size_t)copy->region.width * level.bytes;
     uint8_t *const first =
         level.texels + (size_t)copy->region.y * level.pitch + (size_t)copy->region.x * level.bytes;
@@ -336,11 +338,11 @@ static void execute(soft_device *device, const soft_list *list, const soft_comma
 
 tb_rhi_result tb_soft_submit(void *state, void *const *lists, size_t count, uint64_t submission)
 {
-    soft_device *const device = state;
+    soft_device *const device = (soft_device *)state;
 
     for (size_t index = 0; index < count; index++)
     {
-        const soft_list *const list = lists[index];
+        const soft_list *const list = (const soft_list *)lists[index];
         const size_t commands = tb_array_length(list->commands);
         for (size_t at = 0; at < commands; at++)
         {
@@ -356,7 +358,7 @@ tb_rhi_result tb_soft_submit(void *state, void *const *lists, size_t count, uint
 
 uint64_t tb_soft_completed(void *state)
 {
-    soft_device *const device = state;
+    soft_device *const device = (soft_device *)state;
 
     tb_mutex_lock(&device->lock);
     const uint64_t completed = device->completed;

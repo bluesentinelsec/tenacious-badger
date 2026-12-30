@@ -227,7 +227,7 @@ static tb_edit_context *tb_edit_target(void *target, const tb_keystroke *keys, s
     (void)count;
     (void)user;
     TB_ASSERT_MSG(target != NULL, "a standard action is invoked on an edit context");
-    return target;
+    return (tb_edit_context *)target;
 }
 
 static void tb_edit_move(void *target, const tb_keystroke *keys, size_t count, void *user,
@@ -856,7 +856,7 @@ static bool tb_edit_search_key(tb_edit_context *context, const tb_keymap_match *
 tb_edit_signal tb_edit_context_key(tb_edit_context *context, const tb_keymap *keymap,
                                    tb_keymap_state *state, const tb_keystroke *key)
 {
-    tb_keymap_match match = {0};
+    tb_keymap_match match = TB_ZERO;
 
     TB_ASSERT(context != NULL && keymap != NULL && state != NULL && key != NULL);
     context->signal = TB_EDIT_SIGNAL_NONE;

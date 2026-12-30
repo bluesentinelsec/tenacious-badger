@@ -7,8 +7,8 @@
 /* The farthest first; of two as far away, the one drawn first. */
 static int tb_transparent_compare(const void *left, const void *right, void *context)
 {
-    const tb_transparent_order *const a = left;
-    const tb_transparent_order *const b = right;
+    const tb_transparent_order *const a = (const tb_transparent_order *)left;
+    const tb_transparent_order *const b = (const tb_transparent_order *)right;
 
     (void)context;
     if (a->away != b->away)
@@ -85,7 +85,7 @@ tb_rhi_result tb_renderer_transparent_pipelines(tb_renderer *renderer, const cha
 
 tb_rhi_result tb_renderer_transparent_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "scene behind", .color_count = 2};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 2, .name = "scene behind"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (!renderer->deferred)

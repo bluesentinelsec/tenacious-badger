@@ -25,7 +25,7 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
         {
             char *buffer = NULL;
             ssize_t count = {0};
-            buffer = malloc(capacity);
+            buffer = (char *)malloc(capacity);
             if (buffer == NULL)
             {
                 return TB_FS_NO_MEMORY;
@@ -33,7 +33,7 @@ tb_fs_result tb_native_fs_location(tb_fs_location location, char **path)
             count = readlink("/proc/self/exe", buffer, capacity - 1);
             if (count < 0)
             {
-                tb_fs_result result = {0};
+                tb_fs_result result = TB_ZERO;
                 result = tb_native_fs_errno(errno);
                 free(buffer);
                 return result;

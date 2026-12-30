@@ -38,7 +38,7 @@ static void tb_motion_index(tb_motion_frame *frame)
     }
     if (wanted > frame->slot_count)
     {
-        frame->slots = tb_realloc_array(frame->slots, wanted, sizeof(*frame->slots));
+        frame->slots = (size_t *)tb_realloc_array(frame->slots, wanted, sizeof(*frame->slots));
         frame->slot_count = wanted;
     }
     memset(frame->slots, 0, frame->slot_count * sizeof(*frame->slots));
@@ -93,7 +93,8 @@ static void tb_motion_keep(tb_motion_frame *frame, const tb_motion_draw *draw)
     if (frame->count == frame->capacity)
     {
         frame->capacity = frame->capacity == 0 ? TB_MOTION_MIN_SLOTS : frame->capacity * 2u;
-        frame->draws = tb_realloc_array(frame->draws, frame->capacity, sizeof(*frame->draws));
+        frame->draws = (tb_motion_draw *)tb_realloc_array(frame->draws, frame->capacity,
+                                                          sizeof(*frame->draws));
     }
     frame->draws[frame->count] = *draw;
     frame->count++;

@@ -13,6 +13,6 @@
  * count: number of elements requested; 1 for a plain allocation.
  * size: bytes per element.
  * alignment: requested alignment, or 0 for the default alignment. */
-_Noreturn void tb_memory_fail(size_t count, size_t size, size_t alignment);
+TB_NORETURN void tb_memory_fail(size_t count, size_t size, size_t alignment);
 
 #endif

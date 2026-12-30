@@ -223,8 +223,8 @@ static bool tb_linux_settle(const tb_linux_gamepads *gamepads, tb_linux_pad *pad
 {
     const tb_gamepad_guid guid = tb_evdev_guid(&pad->device, pad->name);
     const char *name = pad->name[0] != '\0' ? pad->name : pad->node;
-    tb_gamepad_mapping mapping = {0};
-    tb_gamepad_mapping_match match = {0};
+    tb_gamepad_mapping mapping = TB_ZERO;
+    tb_gamepad_mapping_match match = TB_ZERO;
     bool found = false;
 
     if (!tb_evdev_is_joystick(&pad->device))
@@ -460,7 +460,7 @@ static void tb_linux_take_change(tb_linux_gamepads *gamepads, const struct inoti
 /* Nodes that came, went, or became readable since the last poll. */
 static void tb_linux_watch(tb_linux_gamepads *gamepads)
 {
-    _Alignas(struct inotify_event) char buffer[4096] = {0};
+    TB_ALIGN_AS(struct inotify_event) char buffer[4096] = {0};
 
     if (gamepads->watch < 0)
     {
@@ -502,7 +502,7 @@ static void tb_linux_scan(tb_linux_gamepads *gamepads)
 
 static void tb_linux_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    tb_linux_gamepads *const gamepads = native;
+    tb_linux_gamepads *const gamepads = (tb_linux_gamepads *)native;
 
     (void)now;
     if (!gamepads->scanned)
@@ -548,7 +548,7 @@ static void tb_linux_play(const tb_linux_gamepads *gamepads, const tb_linux_pad 
 static void tb_linux_rumble(void *native, size_t slot, float low_frequency, float high_frequency,
                             double seconds)
 {
-    tb_linux_gamepads *const gamepads = native;
+    tb_linux_gamepads *const gamepads = (tb_linux_gamepads *)native;
     tb_linux_pad *const pad = &gamepads->pads[slot];
     struct ff_effect effect = {0};
     double milliseconds = seconds * 1000.0;
@@ -581,7 +581,7 @@ static void tb_linux_rumble(void *native, size_t slot, float low_frequency, floa
 
 static void tb_linux_close(void *native)
 {
-    tb_linux_gamepads *const gamepads = native;
+    tb_linux_gamepads *const gamepads = (tb_linux_gamepads *)native;
 
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
@@ -604,7 +604,7 @@ static void tb_linux_close(void *native)
  * gamepad until a mapping named it. */
 static void tb_linux_mappings(void *native, const tb_gamepad_mappings *mappings)
 {
-    tb_linux_gamepads *const gamepads = native;
+    tb_linux_gamepads *const gamepads = (tb_linux_gamepads *)native;
 
     gamepads->mappings = mappings;
     gamepads->scanned = false;
@@ -630,7 +630,7 @@ const tb_gamepad_ops tb_linux_gamepad_ops = {
 void *tb_linux_gamepads_make(const tb_linux_device_calls *calls, const char *directory,
                              const char *ignored)
 {
-    tb_linux_gamepads *const gamepads = tb_calloc(1, sizeof(*gamepads));
+    tb_linux_gamepads *const gamepads = (tb_linux_gamepads *)tb_calloc(1, sizeof(*gamepads));
 
     TB_ASSERT(calls != NULL && directory != NULL);
     gamepads->calls = *calls;

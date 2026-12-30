@@ -53,7 +53,7 @@ static tb_clipboard_result tb_clipboard_check_items(const tb_clipboard_item *ite
             return TB_CLIPBOARD_INVALID;
         }
         if (tb_str_equal(item->format, TB_CLIPBOARD_TEXT) && item->length > 0 &&
-            !tb_clipboard_text_is_valid(item->bytes, item->length))
+            !tb_clipboard_text_is_valid((const char *)item->bytes, item->length))
         {
             return TB_CLIPBOARD_INVALID;
         }
@@ -120,7 +120,7 @@ tb_clipboard_result tb_clipboard_read(tb_window_system *system, tb_clipboard_id 
     }
     if (tb_str_equal(format, TB_CLIPBOARD_TEXT))
     {
-        const char *const text = content;
+        const char *const text = (const char *)content;
         size_t error = 0;
         /* A program may count the NUL that ends its text as part of it. */
         const void *const end = memchr(text, '\0', content_length);

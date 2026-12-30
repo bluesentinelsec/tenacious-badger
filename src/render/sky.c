@@ -32,7 +32,7 @@ static tb_vec4 tb_sky_color(tb_vec3 color)
 void tb_renderer_set_sky(tb_renderer *renderer, const tb_sky *sky)
 {
     TB_ASSERT(renderer != NULL);
-    renderer->sky = sky != NULL ? *sky : (tb_sky){0};
+    renderer->sky = sky != NULL ? *sky : (tb_sky)TB_ZERO;
     TB_ASSERT_MSG(renderer->sky.kind != TB_SKY_CUBE ||
                       (renderer->sky.cube != NULL && tb_texture_is_cube(renderer->sky.cube)),
                   "a cube sky has a cube map");

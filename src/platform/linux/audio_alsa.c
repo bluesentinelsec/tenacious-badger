@@ -77,7 +77,7 @@ typedef struct tb_alsa_stream
 
 static void tb_alsa_close(void *native)
 {
-    tb_alsa *const alsa = native;
+    tb_alsa *const alsa = (tb_alsa *)native;
 
     if (alsa->config_update_free_global != NULL)
     {
@@ -132,7 +132,7 @@ static bool tb_alsa_hint_is_output(const tb_alsa *alsa, const void *hint)
 
 static size_t tb_alsa_list(void *native, tb_audio_device_info *devices, size_t capacity)
 {
-    const tb_alsa *const alsa = native;
+    const tb_alsa *const alsa = (const tb_alsa *)native;
     void **hints = NULL;
     size_t count = 0;
 
@@ -232,7 +232,7 @@ static tb_audio_device_result tb_alsa_connect(tb_alsa_stream *stream, tb_audio_d
     if (needed > stream->sample_capacity)
     {
         tb_free(stream->samples);
-        stream->samples = tb_calloc(needed, sizeof(float));
+        stream->samples = (float *)tb_calloc(needed, sizeof(float));
         stream->sample_capacity = needed;
     }
     const tb_audio_device_latency measured = tb_audio_device_latency_of(
@@ -302,7 +302,7 @@ static bool tb_alsa_write(tb_alsa_stream *stream)
 
 static void tb_alsa_stream_main(void *argument)
 {
-    tb_alsa_stream *const stream = argument;
+    tb_alsa_stream *const stream = (tb_alsa_stream *)argument;
     bool lost = false;
 
     while (tb_platform_atomic_u32_load(&stream->quit) == 0u)
@@ -326,8 +326,8 @@ static tb_audio_device_result tb_alsa_open_stream(void *native, tb_audio_device_
                                                   tb_audio_device *device, void **opened,
                                                   tb_audio_device_error *error)
 {
-    tb_alsa *const alsa = native;
-    tb_alsa_stream *const stream = tb_calloc(1, sizeof(*stream));
+    tb_alsa *const alsa = (tb_alsa *)native;
+    tb_alsa_stream *const stream = (tb_alsa_stream *)tb_calloc(1, sizeof(*stream));
     const tb_thread_options options = {.name = "audio device", .priority = TB_THREAD_PRIORITY_HIGH};
     tb_audio_device_result result = TB_AUDIO_DEVICE_OK;
 
@@ -368,7 +368,7 @@ static tb_audio_device_result tb_alsa_open_stream(void *native, tb_audio_device_
 
 static void tb_alsa_close_stream(void *native, void *opened)
 {
-    tb_alsa_stream *const stream = opened;
+    tb_alsa_stream *const stream = (tb_alsa_stream *)opened;
 
     (void)native;
     tb_platform_atomic_u32_store(&stream->quit, 1u);
@@ -383,7 +383,7 @@ static const tb_audio_system_ops tb_alsa_ops = {tb_alsa_close, tb_alsa_info, tb_
 tb_audio_device_result tb_alsa_open(const tb_audio_system_ops **ops, void **native,
                                     tb_audio_device_error *error)
 {
-    tb_alsa *const alsa = tb_calloc(1, sizeof(*alsa));
+    tb_alsa *const alsa = (tb_alsa *)tb_calloc(1, sizeof(*alsa));
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     const tb_library_binding bindings[] = {
         {"snd_pcm_open", (tb_library_function *)&alsa->pcm_open, true},

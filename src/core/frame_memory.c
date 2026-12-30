@@ -104,7 +104,8 @@ uint64_t tb_frame_memory_frame(const tb_frame_memory *memory)
 /* The calling thread's lane, made and listed the first time it asks. */
 static tb_frame_memory_lane *tb_frame_memory_lane_of_caller(tb_frame_memory *memory)
 {
-    tb_frame_memory_lane *lane = tb_thread_local_get(&memory->lane_of_thread);
+    tb_frame_memory_lane *lane =
+        (tb_frame_memory_lane *)tb_thread_local_get(&memory->lane_of_thread);
 
     if (lane != NULL)
     {

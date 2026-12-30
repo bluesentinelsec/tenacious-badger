@@ -67,11 +67,11 @@ static mrb_value tb_script_data_read(mrb_state *mrb, mrb_value self)
     (void)self;
     const char *name = NULL;
     mrb_get_args(mrb, "z", &name);
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     mrb_value path = tb_script_data_path(mrb, name);
     const char *vfs_name = RSTRING_PTR(path);
     const size_t vfs_length = (size_t)RSTRING_LEN(path);
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_vfs_result queried = tb_vfs_query(script->vfs, vfs_name, vfs_length, &info);
     if (queried == TB_VFS_OK && info.kind != TB_VFS_FILE)
     {
@@ -111,9 +111,9 @@ static mrb_value tb_script_data_exist(mrb_state *mrb, mrb_value self)
     (void)self;
     const char *name = NULL;
     mrb_get_args(mrb, "z", &name);
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     mrb_value path = tb_script_data_path(mrb, name);
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_vfs_result queried =
         tb_vfs_query(script->vfs, RSTRING_PTR(path), (size_t)RSTRING_LEN(path), &info);
     if (queried == TB_VFS_INVALID)

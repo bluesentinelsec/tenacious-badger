@@ -40,9 +40,11 @@ soft_scratch *tb_soft_borrow(soft_device *device, size_t in, size_t out, size_t 
     {
         scratch = TB_NEW(soft_scratch);
     }
-    scratch->in = grown(scratch->in, &scratch->in_capacity, in, sizeof(*scratch->in));
-    scratch->out = grown(scratch->out, &scratch->out_capacity, out, sizeof(*scratch->out));
-    scratch->words = grown(scratch->words, &scratch->word_capacity, words, sizeof(*scratch->words));
+    scratch->in = (tb_lanes *)grown(scratch->in, &scratch->in_capacity, in, sizeof(*scratch->in));
+    scratch->out =
+        (tb_lanes *)grown(scratch->out, &scratch->out_capacity, out, sizeof(*scratch->out));
+    scratch->words =
+        (uint32_t *)grown(scratch->words, &scratch->word_capacity, words, sizeof(*scratch->words));
     return scratch;
 }
 
@@ -50,7 +52,8 @@ soft_scratch *tb_soft_borrow_for_tile(soft_device *device, size_t in, size_t out
 {
     soft_scratch *const scratch = tb_soft_borrow(device, in, out, 0);
 
-    scratch->tile = grown(scratch->tile, &scratch->tile_capacity, 1, sizeof(*scratch->tile));
+    scratch->tile = (soft_tile_memory *)grown(scratch->tile, &scratch->tile_capacity, 1,
+                                              sizeof(*scratch->tile));
     return scratch;
 }
 
@@ -91,8 +94,10 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
     device->jobs = tb_jobs_create(NULL);
     device->resource_count = info->bindless_resources;
     device->sampler_count = info->bindless_samplers;
-    device->resources = tb_calloc(device->resource_count, sizeof(*device->resources));
-    device->samplers = tb_calloc(device->sampler_count, sizeof(*device->samplers));
+    device->resources =
+        (tb_soft_resource *)tb_calloc(device->resource_count, sizeof(*device->resources));
+    device->samplers =
+        (tb_soft_resource *)tb_calloc(device->sampler_count, sizeof(*device->samplers));
     device->draws = TB_ARRAY_CREATE(NULL, soft_draw);
     for (uint32_t code = 0; code < 256; code++)
     {
@@ -113,7 +118,7 @@ static tb_rhi_result device_create(struct tb_window *window, const tb_rhi_device
 
 static void device_destroy(void *state)
 {
-    soft_device *const device = state;
+    soft_device *const device = (soft_device *)state;
 
     tb_jobs_destroy(device->jobs);
     tb_soft_release_chunks(device);
@@ -131,10 +136,10 @@ static void device_destroy(void *state)
 static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                    tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    soft_device *const device = state;
-    uint8_t *const bytes = desc->size > SIZE_MAX - ALIGNMENT
-                               ? NULL
-                               : tb_try_aligned_alloc(ALIGNMENT, (size_t)desc->size);
+    soft_device *const device = (soft_device *)state;
+    uint8_t *const bytes = (uint8_t *)(desc->size > SIZE_MAX - ALIGNMENT
+                                           ? NULL
+                                           : tb_try_aligned_alloc(ALIGNMENT, (size_t)desc->size));
 
     if (bytes == NULL)
     {
@@ -155,8 +160,8 @@ static tb_rhi_result buffer_create(void *state, const tb_rhi_buffer_desc *desc,
 
 static void buffer_destroy(void *state, void *object)
 {
-    soft_device *const device = state;
-    soft_buffer *const buffer = object;
+    soft_device *const device = (soft_device *)state;
+    soft_buffer *const buffer = (soft_buffer *)object;
 
     if (buffer->index != TB_RHI_NO_INDEX)
     {
@@ -168,7 +173,7 @@ static void buffer_destroy(void *state, void *object)
 
 static void buffer_write(void *state, void *object, uint64_t offset, const void *data, size_t size)
 {
-    const soft_buffer *const buffer = object;
+    const soft_buffer *const buffer = (const soft_buffer *)object;
 
     (void)state;
     memcpy(buffer->bytes + offset, data, size);
@@ -176,7 +181,7 @@ static void buffer_write(void *state, void *object, uint64_t offset, const void 
 
 static void buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
-    const soft_buffer *const buffer = object;
+    const soft_buffer *const buffer = (const soft_buffer *)object;
 
     (void)state;
     memcpy(data, buffer->bytes + offset, size);
@@ -212,7 +217,7 @@ static size_t bytes_of_level(const tb_rhi_texture_desc *desc, uint32_t level)
 static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc,
                                     tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    soft_device *const device = state;
+    soft_device *const device = (soft_device *)state;
     size_t layer_bytes = 0;
 
     if (desc->samples > 1)
@@ -224,7 +229,7 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
     {
         layer_bytes += bytes_of_level(desc, level);
     }
-    uint8_t *const texels = tb_try_aligned_alloc(ALIGNMENT, layer_bytes * desc->layers);
+    uint8_t *const texels = (uint8_t *)tb_try_aligned_alloc(ALIGNMENT, layer_bytes * desc->layers);
     if (texels == NULL)
     {
         return tb_rhi_fail(error, TB_RHI_SYSTEM_ERROR, "no memory for a texture of %u by %u",
@@ -236,7 +241,8 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
     texture->desc.name = NULL;
     texture->texels = texels;
     texture->index = indices.read;
-    texture->levels = tb_calloc((size_t)desc->layers * desc->mips, sizeof(*texture->levels));
+    texture->levels =
+        (tb_soft_level *)tb_calloc((size_t)desc->layers * desc->mips, sizeof(*texture->levels));
     texture->view = (tb_soft_texture){.format = desc->format,
                                       .level_count = desc->mips,
                                       .layer_count = desc->layers,
@@ -265,8 +271,8 @@ static tb_rhi_result texture_create(void *state, const tb_rhi_texture_desc *desc
 
 static void texture_destroy(void *state, void *object)
 {
-    soft_device *const device = state;
-    soft_texture *const texture = object;
+    soft_device *const device = (soft_device *)state;
+    soft_texture *const texture = (soft_texture *)object;
 
     if (texture->index != TB_RHI_NO_INDEX)
     {
@@ -280,7 +286,7 @@ static void texture_destroy(void *state, void *object)
 static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc,
                                     tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    soft_device *const device = state;
+    soft_device *const device = (soft_device *)state;
     soft_sampler *const sampler = TB_NEW(soft_sampler);
 
     (void)error;
@@ -297,8 +303,8 @@ static tb_rhi_result sampler_create(void *state, const tb_rhi_sampler_desc *desc
 
 static void sampler_destroy(void *state, void *object)
 {
-    soft_device *const device = state;
-    soft_sampler *const sampler = object;
+    soft_device *const device = (soft_device *)state;
+    soft_sampler *const sampler = (soft_sampler *)object;
 
     if (sampler->index != TB_RHI_NO_INDEX)
     {
@@ -346,16 +352,16 @@ static tb_rhi_result swap_chain_resize(void *state, void *object, uint32_t width
                                        bool vsync, tb_rhi_swap_chain_images *images,
                                        tb_rhi_error *error)
 {
-    soft_device *const device = state;
-    soft_chain *const chain = object;
-    tb_window_state window = {0};
+    soft_device *const device = (soft_device *)state;
+    soft_chain *const chain = (soft_chain *)object;
+    tb_window_state window = TB_ZERO;
 
     /* A window takes an image without waiting for its display. */
     (void)vsync;
     tb_window_state_of(chain->window, &window);
-    tb_rhi_swap_chain_images made = {.width = width != 0 ? width : window.pixel_width,
+    tb_rhi_swap_chain_images made = {.count = chain->images.count,
+                                     .width = width != 0 ? width : window.pixel_width,
                                      .height = height != 0 ? height : window.pixel_height,
-                                     .count = chain->images.count,
                                      .format = chain->images.format};
     if (made.width == 0 || made.height == 0)
     {
@@ -413,16 +419,16 @@ static tb_rhi_result swap_chain_create(void *state, struct tb_window *window,
 
 static void swap_chain_destroy(void *state, void *object)
 {
-    soft_chain *const chain = object;
+    soft_chain *const chain = (soft_chain *)object;
 
-    release_images(state, &chain->images);
+    release_images((soft_device *)state, &chain->images);
     tb_free(chain->turned);
     tb_free(chain);
 }
 
 static uint32_t swap_chain_current(void *state, void *object)
 {
-    const soft_chain *const chain = object;
+    const soft_chain *const chain = (const soft_chain *)object;
 
     (void)state;
     return chain->current;
@@ -435,7 +441,7 @@ static const uint8_t *turn(soft_chain *chain, const tb_soft_level *level)
 
     if (chain->turned == NULL)
     {
-        chain->turned = tb_calloc(level->height, level->pitch);
+        chain->turned = (uint8_t *)tb_calloc(level->height, level->pitch);
     }
     for (size_t row = 0; row < level->height; row++)
     {
@@ -454,8 +460,8 @@ static const uint8_t *turn(soft_chain *chain, const tb_soft_level *level)
 
 static tb_rhi_result swap_chain_present(void *state, void *object)
 {
-    soft_chain *const chain = object;
-    const soft_texture *const image = chain->images.objects[chain->current];
+    soft_chain *const chain = (soft_chain *)object;
+    const soft_texture *const image = (const soft_texture *)chain->images.objects[chain->current];
     const tb_soft_level *const level = &image->levels[0];
     const bool blue_first = image->desc.format == TB_RHI_FORMAT_B8G8R8A8_UNORM ||
                             image->desc.format == TB_RHI_FORMAT_B8G8R8A8_SRGB;

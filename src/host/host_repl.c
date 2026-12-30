@@ -60,7 +60,7 @@ static bool tb_host_repl_write(void *context, tb_script_stream stream, const cha
  * given; 0 bytes at the end of the input. */
 static bool tb_host_repl_read(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    tb_host_repl_streams *streams = context;
+    tb_host_repl_streams *streams = (tb_host_repl_streams *)context;
     *length = 0;
     if (streams->given == streams->length)
     {
@@ -98,7 +98,7 @@ static int tb_host_repl_keys(const tb_command_call *call, tb_ruby_repl *repl, co
     tb_text word = {0};
     while (!tb_ruby_repl_ended(repl) && tb_text_split_next(&words, &word))
     {
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t count = 0;
         if (word.length > 0 && tb_keystroke_parse(word, &key, 1, &count, NULL))
         {
@@ -128,7 +128,7 @@ static int tb_host_repl_interactive(const tb_command_call *call, tb_ruby_repl *r
                                     tb_host_repl_streams *streams)
 {
     tb_terminal *terminal = NULL;
-    tb_terminal_error error = {0};
+    tb_terminal_error error = TB_ZERO;
     /* A paste is text typed, newlines and all, never entries run a line at
      * a time. */
     tb_terminal_options options = TB_TERMINAL_OPTIONS_INIT;
@@ -153,18 +153,18 @@ int tb_host_command_repl(const tb_command_call *call)
     bool gui = false;
     const tb_cli_option options[] = {
         {.long_name = "gui",
-         .flag = &gui,
          .help = "Open the REPL in a window, the studio's Ruby REPL plugin, as `studio --plugin "
-                 "repl` does."},
+                 "repl` does.",
+         .flag = &gui},
         {.long_name = "no-history",
-         .flag = &no_history,
-         .help = "Keep no history in a file: neither read it nor write it."},
+         .help = "Keep no history in a file: neither read it nor write it.",
+         .flag = &no_history},
         {.short_name = 'k',
          .long_name = "keys",
-         .text = &keys,
          .name = "KEYS",
          .help = "Press these keys with no terminal, and print each entry and what it gives: "
-                 "words apart, each a keystroke (Tab, C-r, Space, Enter) or else text to type."},
+                 "words apart, each a keystroke (Tab, C-r, Space, Enter) or else text to type.",
+         .text = &keys},
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -215,7 +215,7 @@ int tb_host_command_repl(const tb_command_call *call)
             tb_fmt_buffer(history, sizeof(history), "%s/%s", home, TB_REPL_HISTORY_FILE);
         keeps_history = written > 0 && written < sizeof(history);
     }
-    tb_host_repl_streams *streams = tb_calloc(1, sizeof(*streams));
+    tb_host_repl_streams *streams = (tb_host_repl_streams *)tb_calloc(1, sizeof(*streams));
     streams->call = call;
     const tb_script_console console = {tb_host_repl_write, tb_host_repl_read, tb_host_repl_flush,
                                        streams};

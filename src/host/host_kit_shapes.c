@@ -6,7 +6,7 @@
 
 bool tb_host_kit_shapes_create(tb_host_kit *box, void **state)
 {
-    tb_host_kit_shapes *const scene = tb_calloc(1, sizeof(*scene));
+    tb_host_kit_shapes *const scene = (tb_host_kit_shapes *)tb_calloc(1, sizeof(*scene));
 
     *state = scene;
     for (int shape = 0; shape < TB_HOST_KIT_SHAPE_COUNT; shape++)
@@ -23,7 +23,7 @@ void tb_host_kit_shapes_draw(tb_host_kit *box, void *state, const tb_host_kit_fr
         {0.90f, 0.35f, 0.30f, 1}, {0.85f, 0.85f, 0.85f, 1}, {0.30f, 0.70f, 0.95f, 1},
         {0.95f, 0.75f, 0.25f, 1}, {0.55f, 0.85f, 0.40f, 1}, {0.80f, 0.45f, 0.90f, 1},
         {0.95f, 0.55f, 0.20f, 1}};
-    const tb_host_kit_shapes *const scene = state;
+    const tb_host_kit_shapes *const scene = (const tb_host_kit_shapes *)state;
     const float turn = (float)frame->seconds * 0.6f;
 
     tb_renderer_draw_mesh(
@@ -50,7 +50,7 @@ void tb_host_kit_shapes_draw(tb_host_kit *box, void *state, const tb_host_kit_fr
 
 void tb_host_kit_shapes_destroy(tb_host_kit *box, void *state)
 {
-    tb_host_kit_shapes *const scene = state;
+    tb_host_kit_shapes *const scene = (tb_host_kit_shapes *)state;
 
     if (scene == NULL)
     {

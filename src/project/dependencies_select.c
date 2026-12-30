@@ -347,8 +347,8 @@ static void tb_select_mark(tb_select_work *work, bool shipped)
 
 static void tb_select_keep_version(void *context, const char *version)
 {
-    tb_select_work *const work = ((void **)context)[0];
-    tb_array *const versions = ((void **)context)[1];
+    tb_select_work *const work = (tb_select_work *)((void **)context)[0];
+    tb_array *const versions = (tb_array *)((void **)context)[1];
     const char *const kept = tb_dependencies_keep(work->arena, version);
 
     (void)tb_array_push(versions, &kept);
@@ -740,7 +740,8 @@ static void tb_select_describe_package(const tb_select_work *work, const tb_sele
 
 static tb_dependency_selection *tb_select_finish(tb_select_work *work)
 {
-    tb_dependency_selection *const selection = tb_calloc(1, sizeof(*selection));
+    tb_dependency_selection *const selection =
+        (tb_dependency_selection *)tb_calloc(1, sizeof(*selection));
     size_t live = 0;
 
     for (size_t index = 0; index < tb_array_length(work->choices); index++)
@@ -749,7 +750,8 @@ static tb_dependency_selection *tb_select_finish(tb_select_work *work)
     }
     if (live > 0)
     {
-        selection->packages = tb_calloc(live, sizeof(*selection->packages));
+        selection->packages =
+            (tb_dependency_selected *)tb_calloc(live, sizeof(*selection->packages));
     }
     for (size_t index = 0; index < tb_array_length(work->choices); index++)
     {

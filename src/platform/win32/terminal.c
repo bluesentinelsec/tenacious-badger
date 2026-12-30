@@ -199,7 +199,7 @@ static void tb_win32_translate_key(tb_win32_console_input *state, const KEY_EVEN
         }
         else if (tb_win32_named_key(key->wVirtualKeyCode, &named))
         {
-            tb_terminal_event event = {0};
+            tb_terminal_event event = TB_ZERO;
             event.type = TB_TERMINAL_EVENT_KEY;
             event.key = named;
             event.modifiers = tb_win32_modifiers(held);
@@ -212,7 +212,7 @@ static void tb_win32_mouse_event(const tb_win32_console_input *state,
                                  const MOUSE_EVENT_RECORD *mouse, tb_terminal_mouse_button button,
                                  tb_terminal_mouse_action action, const tb_terminal_input *input)
 {
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     const SHORT row = (SHORT)(mouse->dwMousePosition.Y - state->window_top);
 
     event.type = TB_TERMINAL_EVENT_MOUSE;
@@ -307,7 +307,7 @@ static void tb_win32_translate_resize(tb_win32_console_input *state,
         return;
     }
     state->size = size;
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
     event.type = TB_TERMINAL_EVENT_RESIZE;
     event.size = size;
     input->event(input->context, &event);
@@ -333,7 +333,7 @@ void tb_win32_console_translate(tb_win32_console_input *state, const INPUT_RECOR
             tb_win32_translate_resize(state, &record->Event.WindowBufferSizeEvent, input);
             break;
         case FOCUS_EVENT: {
-            tb_terminal_event event = {0};
+            tb_terminal_event event = TB_ZERO;
             event.type = TB_TERMINAL_EVENT_FOCUS;
             event.focused = record->Event.FocusEvent.bSetFocus != FALSE;
             input->event(input->context, &event);
@@ -395,14 +395,14 @@ static void __cdecl tb_win32_terminal_on_abort(int number)
 
 static bool tb_win32_terminal_size(void *native, tb_terminal_size *size)
 {
-    const tb_win32_terminal *terminal = native;
+    const tb_win32_terminal *terminal = (const tb_win32_terminal *)native;
     SHORT top = 0;
     return tb_win32_window(terminal->output, size, &top);
 }
 
 static void tb_win32_terminal_close(void *native)
 {
-    tb_win32_terminal *terminal = native;
+    tb_win32_terminal *terminal = (tb_win32_terminal *)native;
     (void)SetConsoleMode(terminal->output, terminal->output_mode);
     (void)SetConsoleMode(terminal->input, terminal->input_mode);
     const tb_allocator allocator = terminal->allocator;
@@ -413,7 +413,7 @@ static void tb_win32_terminal_close(void *native)
 static tb_terminal_result tb_win32_terminal_enter_raw(void *native, const char *leave,
                                                       size_t leave_length, tb_terminal_error *error)
 {
-    tb_win32_terminal *terminal = native;
+    tb_win32_terminal *terminal = (tb_win32_terminal *)native;
     const DWORD cooked = ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT;
     DWORD input_mode = (terminal->input_mode & ~cooked) | ENABLE_WINDOW_INPUT;
     const DWORD output_mode = terminal->open_output_mode | DISABLE_NEWLINE_AUTO_RETURN;
@@ -467,7 +467,7 @@ static tb_terminal_result tb_win32_terminal_enter_raw(void *native, const char *
 
 static void tb_win32_terminal_leave_raw(void *native)
 {
-    const tb_win32_terminal *terminal = native;
+    const tb_win32_terminal *terminal = (const tb_win32_terminal *)native;
     tb_platform_atomic_size_store(&tb_win32_terminal_raw_active, 0);
     (void)SetConsoleCtrlHandler(tb_win32_terminal_on_control, FALSE);
     /* Give SIGABRT back its handler, unless another has replaced ours since. */
@@ -488,7 +488,7 @@ static tb_terminal_result tb_win32_terminal_read(void *native, uint64_t nanoseco
                                                  const tb_terminal_input *input,
                                                  tb_terminal_error *error)
 {
-    tb_win32_terminal *terminal = native;
+    tb_win32_terminal *terminal = (tb_win32_terminal *)native;
     INPUT_RECORD records[TB_WIN32_TERMINAL_RECORDS] = {0};
     DWORD count = 0;
     DWORD milliseconds = INFINITE;
@@ -594,7 +594,7 @@ static tb_terminal_result tb_win32_terminal_put(tb_win32_terminal *terminal, con
 static tb_terminal_result tb_win32_terminal_write(void *native, const char *bytes, size_t length,
                                                   tb_terminal_error *error)
 {
-    tb_win32_terminal *terminal = native;
+    tb_win32_terminal *terminal = (tb_win32_terminal *)native;
     char chunk[TB_WIN32_TERMINAL_CHUNK] = {0};
 
     while (length > 0)

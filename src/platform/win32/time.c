@@ -34,7 +34,7 @@ uint64_t tb_win32_counter_to_nanoseconds(uint64_t count, uint64_t counts_per_sec
 
 /* coverage-off: runs only when the performance counter fails, which Windows documents it never does
  */
-static _Noreturn void tb_win32_clock_fail(const char *diagnostic)
+static TB_NORETURN void tb_win32_clock_fail(const char *diagnostic)
 {
     tb_fatal_message(diagnostic);
 }

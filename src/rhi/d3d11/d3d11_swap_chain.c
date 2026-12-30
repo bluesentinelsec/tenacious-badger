@@ -77,7 +77,7 @@ static tb_rhi_result tb_d3d11_chain_images(tb_d3d11_chain *chain, tb_rhi_swap_ch
         image->desc.samples = 1;
         image->desc.usage = TB_RHI_TEXTURE_RENDER_TARGET;
         image->indices = (tb_rhi_indices){TB_RHI_NO_INDEX, TB_RHI_NO_INDEX, {0}, 0};
-        result = IDXGISwapChain1_GetBuffer(chain->chain, 0, &IID_ID3D11Texture2D,
+        result = IDXGISwapChain1_GetBuffer(chain->chain, 0, TB_COM_ID(IID_ID3D11Texture2D),
                                            (void **)&image->texture);
         images->objects[index] = image;
     }
@@ -107,7 +107,8 @@ static tb_rhi_result tb_d3d11_chain_color(tb_d3d11_chain *chain, tb_rhi_color_sp
     {
         return TB_RHI_OK; /* a new chain's own */
     }
-    result = IDXGISwapChain1_QueryInterface(chain->chain, &IID_IDXGISwapChain3, (void **)&chain3);
+    result = IDXGISwapChain1_QueryInterface(chain->chain, TB_COM_ID(IID_IDXGISwapChain3),
+                                            (void **)&chain3);
     if (FAILED(result))
     {
         /* coverage-off: Windows 10 and later have it */
@@ -139,9 +140,9 @@ tb_rhi_result tb_d3d11_swap_chain_create(void *state, struct tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **chain,
                                          tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
-    tb_window_native native = {0};
-    tb_window_state window_state = {0};
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_window_native native = TB_ZERO;
+    tb_window_state window_state = TB_ZERO;
     DXGI_SWAP_CHAIN_DESC1 chain_desc = {0};
     tb_d3d11_chain *made = NULL;
     HRESULT result = S_OK;
@@ -153,7 +154,7 @@ tb_rhi_result tb_d3d11_swap_chain_create(void *state, struct tb_window *window,
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "d3d11: a swap chain needs a Win32 window");
     }
     tb_window_state_of(window, &window_state);
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_d3d11_chain *)tb_calloc(1, sizeof(*made));
     made->count = desc->images;
     made->format = desc->format;
     made->vsync = desc->vsync;
@@ -216,17 +217,17 @@ static void tb_d3d11_chain_unbind(tb_d3d11_device *device)
 
 void tb_d3d11_swap_chain_destroy(void *state, void *chain)
 {
-    tb_d3d11_chain *const d3d11_chain = chain;
+    tb_d3d11_chain *const d3d11_chain = (tb_d3d11_chain *)chain;
 
     tb_d3d11_chain_release_images(d3d11_chain);
-    tb_d3d11_chain_unbind(state);
+    tb_d3d11_chain_unbind((tb_d3d11_device *)state);
     (void)IDXGISwapChain1_Release(d3d11_chain->chain);
     tb_free(d3d11_chain);
 }
 
 uint32_t tb_d3d11_swap_chain_current(void *state, void *chain)
 {
-    const tb_d3d11_chain *const d3d11_chain = chain;
+    const tb_d3d11_chain *const d3d11_chain = (const tb_d3d11_chain *)chain;
 
     (void)state;
     return d3d11_chain->current;
@@ -234,8 +235,8 @@ uint32_t tb_d3d11_swap_chain_current(void *state, void *chain)
 
 tb_rhi_result tb_d3d11_swap_chain_present(void *state, void *chain)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_chain *const d3d11_chain = chain;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_chain *const d3d11_chain = (tb_d3d11_chain *)chain;
     const bool tear = !d3d11_chain->vsync && d3d11_chain->tearing;
     HRESULT result = S_OK;
 
@@ -256,8 +257,8 @@ tb_rhi_result tb_d3d11_swap_chain_resize(void *state, void *chain, uint32_t widt
                                          bool vsync, tb_rhi_swap_chain_images *images,
                                          tb_rhi_error *error)
 {
-    tb_d3d11_device *const device = state;
-    tb_d3d11_chain *const d3d11_chain = chain;
+    tb_d3d11_device *const device = (tb_d3d11_device *)state;
+    tb_d3d11_chain *const d3d11_chain = (tb_d3d11_chain *)chain;
     HRESULT result = S_OK;
 
     tb_d3d11_chain_release_images(d3d11_chain);

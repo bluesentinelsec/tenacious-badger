@@ -70,7 +70,7 @@ static tb_win32_debug_library tb_win32_debug = {.lock = SRWLOCK_INIT};
 /* Set while the calling thread holds the library's lock. A thread that
  * crashes in the library, and then describes its own stack, would otherwise
  * wait for itself. */
-static _Thread_local bool tb_win32_debug_is_held = false;
+static TB_THREAD_LOCAL bool tb_win32_debug_is_held = false;
 
 /* Loads the library and the program's symbols, once. The caller holds the
  * lock. A system without the library, or a function it lacks, leaves names
@@ -147,7 +147,7 @@ static void tb_win32_describe_module(const void *address, tb_stack_location *loc
 
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                 GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            address, &module) ||
+                            (LPCWSTR)address, &module) ||
         module == NULL)
     {
         return;

@@ -96,7 +96,7 @@ static uint32_t tb_dlss_running(const tb_dlss *dlss)
 
 static void tb_dlss_destroy(void *state)
 {
-    tb_dlss *const dlss = state;
+    tb_dlss *const dlss = (tb_dlss *)state;
 
     if (dlss->functions != NULL)
     {
@@ -116,7 +116,7 @@ static bool tb_dlss_create(tb_rhi_device *device, struct tb_log *log, void **sta
     {
         return false;
     }
-    tb_dlss *const dlss = tb_calloc(1, sizeof(*dlss));
+    tb_dlss *const dlss = (tb_dlss *)tb_calloc(1, sizeof(*dlss));
     dlss->device = device;
     dlss->session = session;
     dlss->viewport = (tb_sl_viewport){.base = TB_SL_VIEWPORT_BASE};
@@ -157,7 +157,7 @@ static tb_sl_dlss_options tb_dlss_options_of(tb_upscaler_mode mode, uint32_t wid
 static bool tb_dlss_render_size(void *state, tb_upscaler_mode mode, uint32_t output_width,
                                 uint32_t output_height, uint32_t *width, uint32_t *height)
 {
-    tb_dlss *const dlss = state;
+    tb_dlss *const dlss = (tb_dlss *)state;
 
     TB_ASSERT((size_t)mode < TB_UPSCALER_MODE_COUNT);
     if (mode != dlss->asked_mode || output_width != dlss->asked_width ||
@@ -191,16 +191,11 @@ static int tb_dlss_describe(const tb_dlss *dlss, const tb_upscaler_frame *frame,
     const uint32_t width = frame->render_width;
     const uint32_t height = frame->render_height;
     const tb_sl_constants constants = tb_streamline_constants_of(
-        &(tb_streamline_view){.view = frame->view,
-                              .projection = frame->projection,
-                              .clip_to_previous = frame->clip_to_previous,
-                              .jitter = frame->jitter,
-                              .near_plane = frame->near_plane,
-                              .far_plane = frame->far_plane,
-                              .output_width = frame->output_width,
-                              .output_height = frame->output_height,
-                              .orthographic = frame->orthographic,
-                              .reset = frame->reset});
+        TB_TEMPORARY(tb_streamline_view, .view = frame->view, .projection = frame->projection,
+                     .clip_to_previous = frame->clip_to_previous, .jitter = frame->jitter,
+                     .near_plane = frame->near_plane, .far_plane = frame->far_plane,
+                     .output_width = frame->output_width, .output_height = frame->output_height,
+                     .orthographic = frame->orthographic, .reset = frame->reset));
     tb_sl_resource color =
         tb_dlss_resource(dlss, frame->color, TB_RHI_STATE_SHADER_READ, width, height);
     tb_sl_resource depth =
@@ -265,7 +260,7 @@ static void tb_dlss_free_feature(tb_dlss *dlss)
 
 static bool tb_dlss_denoises(void *state)
 {
-    const tb_dlss *const dlss = state;
+    const tb_dlss *const dlss = (const tb_dlss *)state;
 
     return dlss->set_reconstruction != NULL;
 }
@@ -292,7 +287,7 @@ static int tb_dlss_give_camera(const tb_dlss *dlss, const tb_upscaler_frame *fra
 
 static bool tb_dlss_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
 {
-    tb_dlss *const dlss = state;
+    tb_dlss *const dlss = (tb_dlss *)state;
     const tb_sl_dlss_options options =
         tb_dlss_options_of(frame->mode, frame->output_width, frame->output_height);
     const tb_sl_base *const inputs[] = {&dlss->viewport.base};

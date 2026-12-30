@@ -56,7 +56,7 @@ static bool tb_format_is_project(const char *directory)
     char manifest[TB_FORMAT_PATH_CAPACITY] = {0};
     size_t length =
         tb_fmt_buffer(manifest, sizeof(manifest), "%s/%s", directory, TB_FORMAT_MANIFEST);
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     return length < sizeof(manifest) &&
            tb_fs_query((tb_path_view){manifest, length}, &info) == TB_FS_OK &&
            info.kind == TB_FS_REGULAR;
@@ -69,14 +69,14 @@ int tb_host_command_format(const tb_command_call *call)
     const tb_cli_option options[] = {
         {.short_name = 'c',
          .long_name = "check",
-         .flag = &check,
          .help = "List the files that are not formatted, and change none, as gofmt -l does. It "
-                 "exits 1 when there is one."},
+                 "exits 1 when there is one.",
+         .flag = &check},
         {.short_name = 'd',
          .long_name = "diff",
-         .flag = &diff,
          .help = "Show how each file that is not formatted would change, as a unified diff, and "
-                 "change none, as gofmt -d does. It exits 1 when there is one."},
+                 "change none, as gofmt -d does. It exits 1 when there is one.",
+         .flag = &diff},
     };
     const tb_cli_command command = {
         .name = call->name,

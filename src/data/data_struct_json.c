@@ -21,7 +21,7 @@
 
 static tb_data_shape tb_data_json_shape(const void *value)
 {
-    switch (tb_json_type_of(value))
+    switch (tb_json_type_of((const tb_json_value *)value))
     {
     case TB_JSON_NULL:
         return TB_DATA_NULL;
@@ -42,44 +42,44 @@ static tb_data_shape tb_data_json_shape(const void *value)
 static bool tb_data_json_bool(const void *value)
 {
     bool held = false;
-    (void)tb_json_as_bool(value, &held);
+    (void)tb_json_as_bool((const tb_json_value *)value, &held);
     return held;
 }
 
 static bool tb_data_json_int(const void *value, int64_t *out)
 {
-    return tb_json_as_int64(value, out);
+    return tb_json_as_int64((const tb_json_value *)value, out);
 }
 
 static bool tb_data_json_number(const void *value, double *out)
 {
-    return tb_json_as_double(value, out);
+    return tb_json_as_double((const tb_json_value *)value, out);
 }
 
 static const char *tb_data_json_text(const void *value, size_t *length)
 {
-    return tb_json_as_text(value, length);
+    return tb_json_as_text((const tb_json_value *)value, length);
 }
 
 static size_t tb_data_json_count(const void *value)
 {
-    return tb_json_count(value);
+    return tb_json_count((const tb_json_value *)value);
 }
 
 static const void *tb_data_json_element(const void *array, size_t index)
 {
-    return tb_json_at(array, index);
+    return tb_json_at((const tb_json_value *)array, index);
 }
 
 static const void *tb_data_json_member(const void *object, size_t index, const char **key)
 {
     size_t length = 0;
-    return tb_json_member_at(object, index, key, &length);
+    return tb_json_member_at((const tb_json_value *)object, index, key, &length);
 }
 
 static size_t tb_data_json_offset(const void *value)
 {
-    return tb_json_offset_of(value);
+    return tb_json_offset_of((const tb_json_value *)value);
 }
 
 static const tb_data_struct_source tb_data_json_source = {.shape = tb_data_json_shape,
@@ -100,7 +100,7 @@ static const tb_data_struct_source tb_data_json_source = {.shape = tb_data_json_
 
 static void *tb_data_json_put_key(void *object, const char *key)
 {
-    (void)tb_json_write_key(object, key, tb_str_length(key));
+    (void)tb_json_write_key((tb_json_writer *)object, key, tb_str_length(key));
     return object;
 }
 
@@ -111,42 +111,42 @@ static void *tb_data_json_next(void *array)
 
 static void tb_data_json_begin_object(void *place)
 {
-    (void)tb_json_write_begin_object(place);
+    (void)tb_json_write_begin_object((tb_json_writer *)place);
 }
 
 static void tb_data_json_end_object(void *place)
 {
-    (void)tb_json_write_end_object(place);
+    (void)tb_json_write_end_object((tb_json_writer *)place);
 }
 
 static void tb_data_json_begin_array(void *place)
 {
-    (void)tb_json_write_begin_array(place);
+    (void)tb_json_write_begin_array((tb_json_writer *)place);
 }
 
 static void tb_data_json_end_array(void *place)
 {
-    (void)tb_json_write_end_array(place);
+    (void)tb_json_write_end_array((tb_json_writer *)place);
 }
 
 static void tb_data_json_put_bool(void *place, bool value)
 {
-    (void)tb_json_write_bool(place, value);
+    (void)tb_json_write_bool((tb_json_writer *)place, value);
 }
 
 static void tb_data_json_put_int(void *place, int64_t value)
 {
-    (void)tb_json_write_int64(place, value);
+    (void)tb_json_write_int64((tb_json_writer *)place, value);
 }
 
 static void tb_data_json_put_number(void *place, double value)
 {
-    (void)tb_json_write_double(place, value);
+    (void)tb_json_write_double((tb_json_writer *)place, value);
 }
 
 static void tb_data_json_put_text(void *place, const char *text, size_t length)
 {
-    (void)tb_json_write_string(place, text, length);
+    (void)tb_json_write_string((tb_json_writer *)place, text, length);
 }
 
 static const tb_data_struct_sink tb_data_json_sink = {.member = tb_data_json_put_key,
@@ -250,7 +250,7 @@ tb_data_result tb_data_struct_load(const tb_data_member *members, size_t count, 
                                 .text = text,
                                 .text_length = length};
     const tb_json_value *root = NULL;
-    tb_json_error wrong = {0};
+    tb_json_error wrong = TB_ZERO;
     tb_data_result result = TB_DATA_OK;
 
     TB_ASSERT(members != NULL || count == 0);

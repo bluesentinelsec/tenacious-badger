@@ -123,7 +123,7 @@ static bool tb_pool_lay_out(tb_pool *pool, size_t requested_per_block)
     size_t slots_size = 0;
 
 #if TB_POOL_CHECKS
-    slot_alignment = tb_pool_larger(slot_alignment, _Alignof(tb_pool_header));
+    slot_alignment = tb_pool_larger(slot_alignment, TB_ALIGN_OF(tb_pool_header));
     if (!tb_pool_round_up(sizeof(tb_pool_header), pool->alignment, &pool->object_offset))
     {
         return false;
@@ -135,7 +135,7 @@ static bool tb_pool_lay_out(tb_pool *pool, size_t requested_per_block)
     {
         return false;
     }
-    pool->block_alignment = tb_pool_larger(slot_alignment, _Alignof(tb_pool_block));
+    pool->block_alignment = tb_pool_larger(slot_alignment, TB_ALIGN_OF(tb_pool_block));
     pool->objects_per_block = requested_per_block;
     if (pool->objects_per_block == 0)
     {
@@ -160,14 +160,14 @@ tb_pool *tb_pool_create(const tb_pool_options *options)
     layout.alignment = options->alignment;
     if (layout.alignment == 0)
     {
-        layout.alignment = _Alignof(tb_pool_scalar);
+        layout.alignment = TB_ALIGN_OF(tb_pool_scalar);
     }
     layout.object_limit = options->object_limit;
     if (!tb_pool_lay_out(&layout, options->objects_per_block))
     {
         tb_memory_fail(1, options->object_size, layout.alignment);
     }
-    pool = tb_allocator_alloc(&layout.allocator, sizeof(tb_pool), _Alignof(tb_pool));
+    pool = (tb_pool *)tb_allocator_alloc(&layout.allocator, sizeof(tb_pool), TB_ALIGN_OF(tb_pool));
     *pool = layout;
     return pool;
 }
@@ -204,14 +204,14 @@ void tb_pool_destroy(tb_pool *pool)
         block = next;
     }
     TB_EXCLUSIVE_LEAVE(&pool->guard);
-    tb_allocator_free(&allocator, pool, sizeof(tb_pool), _Alignof(tb_pool));
+    tb_allocator_free(&allocator, pool, sizeof(tb_pool), TB_ALIGN_OF(tb_pool));
 }
 
 /* Adds a block after the last; NULL when the allocator has none to give. */
 static tb_pool_block *tb_pool_add_block(tb_pool *pool)
 {
-    tb_pool_block *const block =
-        tb_allocator_try_alloc(&pool->allocator, pool->block_size, pool->block_alignment);
+    tb_pool_block *const block = (tb_pool_block *)tb_allocator_try_alloc(
+        &pool->allocator, pool->block_size, pool->block_alignment);
 
     if (block == NULL)
     {

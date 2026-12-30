@@ -23,7 +23,7 @@ tb_library_result tb_posix_library_system_path(const char *name, char **path,
         tb_native_library_say(error, "not a file name");
         return TB_LIBRARY_INVALID;
     }
-    *path = malloc(length + 1);
+    *path = (char *)malloc(length + 1);
     /* coverage-off: allocation fails only when the system is out of memory */
     if (*path == NULL)
     {

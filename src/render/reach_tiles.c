@@ -68,7 +68,7 @@ uint32_t tb_renderer_picture_index(const tb_renderer *renderer,
 /* The farthest of each tile, along rows first and then down columns. */
 static void tb_reach_across_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_reach_recording *const recording = pass->context;
+    const tb_reach_recording *const recording = (const tb_reach_recording *)pass->context;
     const tb_reach_tiles constants = {
         .input = tb_renderer_picture_index(recording->renderer, pass, recording->input),
         .count = recording->tile,
@@ -81,7 +81,7 @@ static void tb_reach_across_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_reach_down_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_reach_recording *const recording = pass->context;
+    const tb_reach_recording *const recording = (const tb_reach_recording *)pass->context;
     const tb_reach_tiles constants = {
         .input = tb_renderer_picture_index(recording->renderer, pass, recording->across),
         .count = recording->tile,
@@ -95,7 +95,7 @@ static void tb_reach_down_execute(const tb_render_graph_pass_context *pass)
 
 static void tb_reach_near_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_reach_recording *const recording = pass->context;
+    const tb_reach_recording *const recording = (const tb_reach_recording *)pass->context;
     const tb_reach_near constants = {
         .tiles = tb_renderer_picture_index(recording->renderer, pass, recording->tiles),
         .last = {tb_reach_tiles_along(recording->width, recording->tile) - 1u,
@@ -126,7 +126,7 @@ tb_rhi_result tb_renderer_picture_pipeline(tb_renderer *renderer, const char *pa
                                            const char *name, tb_rhi_format format,
                                            tb_rhi_pipeline *pipeline, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = name, .color_count = 1, .colors = {format}};
+    tb_rhi_graphics_pipeline_desc desc = {.colors = {format}, .color_count = 1, .name = name};
 
     return tb_renderer_pipeline(renderer, path, NULL, &desc, pipeline, error);
 }

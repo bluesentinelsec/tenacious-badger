@@ -116,7 +116,7 @@ static char *tb_linux_watch_join(const char *directory, size_t directory_length,
     char *joined = NULL;
     size_t offset = 0;
 
-    joined = tb_malloc(directory_length + 1 + name_length + 1);
+    joined = (char *)tb_malloc(directory_length + 1 + name_length + 1);
     if (directory_length != 0)
     {
         memcpy(joined, directory, directory_length);
@@ -136,7 +136,7 @@ static const char *tb_linux_watch_full(tb_linux_watch *watch, const char *path, 
 
     if (needed > watch->full_capacity)
     {
-        watch->full = tb_realloc(watch->full, needed);
+        watch->full = (char *)tb_realloc(watch->full, needed);
         watch->full_capacity = needed;
     }
     memcpy(watch->full, watch->root, watch->root_length);
@@ -206,7 +206,7 @@ static void tb_linux_watch_record(tb_linux_watch *watch, int descriptor, const c
                                   size_t length)
 {
     const size_t position = tb_linux_watch_position(watch, descriptor);
-    char *const copy = tb_malloc(length + 1);
+    char *const copy = (char *)tb_malloc(length + 1);
     tb_linux_watched *entry = NULL;
 
     memcpy(copy, path, length);
@@ -227,7 +227,8 @@ static void tb_linux_watch_record(tb_linux_watch *watch, int descriptor, const c
         {
             capacity = watch->watched_capacity * 2;
         }
-        watch->watched = tb_realloc_array(watch->watched, capacity, sizeof(tb_linux_watched));
+        watch->watched = (tb_linux_watched *)tb_realloc_array(watch->watched, capacity,
+                                                              sizeof(tb_linux_watched));
         watch->watched_capacity = capacity;
     }
     memmove(&watch->watched[position + 1], &watch->watched[position],
@@ -284,7 +285,7 @@ static void tb_linux_watch_rename_tree(tb_linux_watch *watch, const char *from, 
         }
         /* What follows the old name, its separator included. */
         rest = entry->length - from_length;
-        renamed = tb_malloc(to_length + rest + 1);
+        renamed = (char *)tb_malloc(to_length + rest + 1);
         memcpy(renamed, to, to_length);
         memcpy(renamed + to_length, entry->path + from_length, rest);
         renamed[to_length + rest] = '\0';
@@ -407,7 +408,7 @@ tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_opti
 {
     /* One event with the longest name a directory entry can have. */
     const size_t smallest = sizeof(struct inotify_event) + NAME_MAX + 1;
-    tb_linux_watch *const watch = tb_calloc(1, sizeof(*watch));
+    tb_linux_watch *const watch = (tb_linux_watch *)tb_calloc(1, sizeof(*watch));
     tb_watch_result result = TB_WATCH_OK;
     int error = 0;
 
@@ -420,7 +421,7 @@ tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_opti
     {
         watch->root_length--;
     }
-    watch->root = tb_malloc(watch->root_length + 1);
+    watch->root = (char *)tb_malloc(watch->root_length + 1);
     memcpy(watch->root, directory.data, watch->root_length);
     watch->root[watch->root_length] = '\0';
     watch->buffer_size = options->buffer_size;
@@ -428,7 +429,7 @@ tb_watch_result tb_watch_native_open(tb_path_view directory, const tb_watch_opti
     {
         watch->buffer_size = smallest;
     }
-    watch->buffer = tb_malloc(watch->buffer_size);
+    watch->buffer = (char *)tb_malloc(watch->buffer_size);
 
     watch->inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
     /* coverage-off: needs a user out of inotify instances, or a process out of descriptors */
@@ -465,7 +466,7 @@ failure:
 
 void tb_watch_native_close(void *native)
 {
-    tb_linux_watch_release(native);
+    tb_linux_watch_release((tb_linux_watch *)native);
 }
 
 /* ---------------------------------------------------------------------------
@@ -493,7 +494,7 @@ static void tb_linux_watch_keep_moved(tb_linux_watch *watch, const char *path, s
 {
     if (length + 1 > watch->moved_capacity)
     {
-        watch->moved = tb_realloc(watch->moved, length + 1);
+        watch->moved = (char *)tb_realloc(watch->moved, length + 1);
         watch->moved_capacity = length + 1;
     }
     memcpy(watch->moved, path, length + 1);
@@ -637,7 +638,7 @@ static int tb_linux_watch_milliseconds(uint64_t nanoseconds)
 
 tb_watch_result tb_watch_native_receive(void *native, uint64_t nanoseconds, tb_watch_queue *queue)
 {
-    tb_linux_watch *const watch = native;
+    tb_linux_watch *const watch = (tb_linux_watch *)native;
     struct pollfd waited = {.fd = watch->inotify, .events = POLLIN};
     ssize_t got = 0;
     size_t offset = 0;

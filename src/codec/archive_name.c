@@ -21,7 +21,7 @@ bool tb_archive_is_relative_path(const char *name, size_t length)
     }
     while (start <= length)
     {
-        const char *const slash = memchr(name + start, '/', length - start);
+        const char *const slash = (const char *)memchr(name + start, '/', length - start);
         const size_t end = slash == NULL ? length : (size_t)(slash - name);
         const size_t component = end - start;
         const bool dots = (component == 1 && name[start] == '.') ||

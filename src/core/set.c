@@ -31,14 +31,15 @@ static char tb_set_presence = 0;
 static tb_set *tb_set_wrap(const tb_allocator *allocator, tb_table *members,
                            tb_set_hash_function *hash, tb_set_equal_function *equal)
 {
-    tb_set *const set = tb_allocator_try_calloc(allocator, 1, sizeof(*set), _Alignof(tb_set));
+    tb_set *const set =
+        (tb_set *)tb_allocator_try_calloc(allocator, 1, sizeof(*set), TB_ALIGN_OF(tb_set));
 
     if (set == NULL)
     {
         /* The table is not left behind where the failure handler does not
          * end the process, as in a test. */
         tb_table_destroy(members);
-        tb_memory_fail(1, sizeof(*set), _Alignof(tb_set));
+        tb_memory_fail(1, sizeof(*set), TB_ALIGN_OF(tb_set));
     }
     set->allocator = tb_allocator_resolve(allocator);
     set->members = members;

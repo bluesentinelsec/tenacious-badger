@@ -79,7 +79,7 @@ bool tb_renderer_hdr_output_available(const tb_renderer *renderer)
 
 static tb_rhi_result tb_hdr_make_pipelines(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "hdr output", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "hdr output"};
     tb_rhi_result result = TB_RHI_OK;
 
     if (renderer->hdr.encode_pipeline.generation != 0)
@@ -201,7 +201,7 @@ bool tb_renderer_hdr_prepare(tb_renderer *renderer)
 
 static void tb_hdr_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_finish_recording *const recording = pass->context;
+    const tb_finish_recording *const recording = (const tb_finish_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_hdr_constants constants = {
         .source = tb_rhi_texture_index(renderer->device,

@@ -44,7 +44,7 @@ static tb_gui_notebook *tb_gui_notebook_of(tb_widget widget);
 
 static void tb_gui_notebook_init(tb_widget widget, void *data)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
 
     notebook->blocks = &widget.gui->blocks;
     notebook->selected = SIZE_MAX;
@@ -54,7 +54,7 @@ static void tb_gui_notebook_init(tb_widget widget, void *data)
 
 static void tb_gui_notebook_destroy(tb_widget widget, void *data)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
 
     (void)widget;
     for (size_t index = 0; index < notebook->count; index++)
@@ -197,7 +197,7 @@ static void tb_gui_notebook_show(tb_widget widget, tb_gui_notebook *notebook, si
 
 static tb_vec2 tb_gui_notebook_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
     float width = 0.0f;
 
     for (size_t index = 0; index < notebook->count; index++)
@@ -209,7 +209,7 @@ static tb_vec2 tb_gui_notebook_measure(tb_widget widget, const void *data)
 
 static tb_gui_edges tb_gui_notebook_insets(tb_widget widget, const void *data)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
     const float edge = notebook->padding + tb_style_in(widget, 0)->border_width;
 
     return (tb_gui_edges){edge, tb_gui_notebook_tab_height(widget) + edge, edge, edge};
@@ -219,12 +219,12 @@ static void tb_gui_notebook_arrange(tb_widget widget, void *data, tb_canvas_rect
 {
     (void)widget;
     (void)rect;
-    tb_gui_notebook_prune(data);
+    tb_gui_notebook_prune((tb_gui_notebook *)data);
 }
 
 static void tb_gui_notebook_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
     const tb_style *const style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const float tabs = tb_gui_notebook_tab_height(widget);
@@ -312,7 +312,7 @@ static bool tb_gui_notebook_key(tb_widget widget, tb_gui_notebook *notebook,
 
 static bool tb_gui_notebook_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
 
     switch (event->kind)
     {
@@ -364,7 +364,7 @@ static bool tb_gui_notebook_event(tb_widget widget, void *data, const tb_gui_eve
 
 static bool tb_gui_notebook_set_selected(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
 
     if (value->integer < 0)
     {
@@ -386,7 +386,7 @@ static bool tb_gui_notebook_set_selected(tb_widget widget, void *data, const tb_
 
 static bool tb_gui_notebook_get_selected(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
 
     (void)widget;
     *value = tb_gui_int(notebook->selected != SIZE_MAX ? (int32_t)notebook->selected : -1);
@@ -395,7 +395,7 @@ static bool tb_gui_notebook_get_selected(tb_widget widget, const void *data, tb_
 
 static bool tb_gui_notebook_set_padding(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
 
     (void)widget;
     if (value->number < 0.0f)
@@ -408,7 +408,7 @@ static bool tb_gui_notebook_set_padding(tb_widget widget, void *data, const tb_g
 
 static bool tb_gui_notebook_get_padding(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
 
     (void)widget;
     *value = tb_gui_float(notebook->padding);
@@ -440,7 +440,7 @@ static bool tb_gui_notebook_line(tb_text text, size_t index, tb_text *line)
 
 static bool tb_gui_notebook_set_tabs(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
     tb_text line = {0};
 
     tb_gui_string_set(notebook->blocks, &notebook->titles, value->text);
@@ -457,7 +457,7 @@ static bool tb_gui_notebook_set_tabs(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_notebook_get_tabs(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    tb_gui_notebook *const notebook = tb_widget_data(widget);
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)tb_widget_data(widget);
     size_t length = 1;
     size_t at = 0;
     bool fits = true;
@@ -475,7 +475,7 @@ static bool tb_gui_notebook_get_tabs(tb_widget widget, const void *data, tb_gui_
                tb_size_add(length, 1, &length);
     }
     TB_ASSERT_MSG(fits, "a notebook's tabs are larger than memory");
-    char *const bytes = tb_blocks_alloc(notebook->blocks, length);
+    char *const bytes = (char *)tb_blocks_alloc(notebook->blocks, length);
     for (size_t index = 0; index < notebook->count; index++)
     {
         const tb_gui_string *const tab = &notebook->tabs[index].text;
@@ -521,7 +521,7 @@ static const tb_gui_property tb_gui_notebook_properties[] = {
  * tabs as the children, cannot say. */
 static const char *tb_gui_notebook_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_notebook *const notebook = data;
+    const tb_gui_notebook *const notebook = (const tb_gui_notebook *)data;
     tb_widget child = tb_widget_first_child(widget);
     size_t index = 0;
 
@@ -541,7 +541,7 @@ static const char *tb_gui_notebook_unsaved(tb_widget widget, const void *data)
  * file chose is shown. */
 static void tb_gui_notebook_loaded(tb_widget widget, void *data)
 {
-    tb_gui_notebook *const notebook = data;
+    tb_gui_notebook *const notebook = (tb_gui_notebook *)data;
     const tb_text titles = tb_gui_string_text(&notebook->titles);
     size_t place = 0;
 
@@ -557,7 +557,7 @@ static void tb_gui_notebook_loaded(tb_widget widget, void *data)
         {
             tb_text line = tb_widget_name(child);
             (void)tb_gui_notebook_line(titles, place, &line);
-            char *const text = tb_blocks_alloc(notebook->blocks, line.length + 1);
+            char *const text = (char *)tb_blocks_alloc(notebook->blocks, line.length + 1);
             if (line.length > 0)
             {
                 memcpy(text, line.bytes, line.length);
@@ -577,12 +577,12 @@ static void tb_gui_notebook_loaded(tb_widget widget, void *data)
 
 static const tb_widget_class tb_gui_notebook_kind = {
     .name = "notebook",
-    .role = TB_GUI_ROLE_TAB_LIST,
     .data_size = sizeof(tb_gui_notebook),
     .properties = tb_gui_notebook_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_notebook_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TAB_LIST,
     .init = tb_gui_notebook_init,
     .destroy = tb_gui_notebook_destroy,
     .measure = tb_gui_notebook_measure,
@@ -596,7 +596,9 @@ static const tb_widget_class tb_gui_notebook_kind = {
 
 static tb_gui_notebook *tb_gui_notebook_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_notebook_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_notebook *)(tb_widget_class_of(widget) == &tb_gui_notebook_kind
+                                   ? tb_widget_data(widget)
+                                   : NULL);
 }
 
 const tb_widget_class *tb_notebook_class(void)
@@ -629,16 +631,16 @@ size_t tb_notebook_add(tb_widget notebook, tb_widget page, const char *text)
     if (data->count == data->capacity)
     {
         data->capacity = data->capacity == 0 ? TB_GUI_NOTEBOOK_FIRST : data->capacity * 2;
-        data->tabs =
-            tb_blocks_realloc_array(data->blocks, data->tabs, data->capacity, sizeof(*data->tabs));
+        data->tabs = (tb_gui_notebook_tab *)tb_blocks_realloc_array(
+            data->blocks, data->tabs, data->capacity, sizeof(*data->tabs));
     }
     tb_gui_notebook_tab *const tab = &data->tabs[data->count];
     *tab = (tb_gui_notebook_tab){.page = page};
     tb_gui_string_set(data->blocks, &tab->text, tb_text_from_cstr(text));
     data->count++;
-    (void)tb_grid(page, &(tb_grid_options){.sticky = TB_STICKY_NSEW});
-    (void)tb_grid_row_configure(notebook, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(notebook, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(page, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_row_configure(notebook, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(notebook, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     tb_widget_set_visible(page, data->selected == SIZE_MAX);
     if (data->selected == SIZE_MAX)
     {

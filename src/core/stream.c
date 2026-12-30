@@ -80,7 +80,7 @@ static void tb_stream_check_open(const tb_stream *stream)
 tb_stream_result tb_stream_read(tb_stream *stream, void *bytes, size_t capacity,
                                 size_t *transferred)
 {
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     tb_stream_check_open(stream);
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || capacity == 0);
@@ -101,7 +101,7 @@ tb_stream_result tb_stream_read(tb_stream *stream, void *bytes, size_t capacity,
 tb_stream_result tb_stream_write(tb_stream *stream, const void *bytes, size_t length,
                                  size_t *transferred)
 {
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     tb_stream_check_open(stream);
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || length == 0);
@@ -124,7 +124,7 @@ tb_stream_result tb_stream_write(tb_stream *stream, const void *bytes, size_t le
 tb_stream_result tb_stream_seek(tb_stream *stream, int64_t offset, tb_stream_origin origin,
                                 uint64_t *position)
 {
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     uint64_t arrived = {0};
     tb_stream_check_open(stream);
     if (stream->functions->seek == NULL)
@@ -159,7 +159,7 @@ tb_stream_result tb_stream_size(tb_stream *stream, uint64_t *size)
 tb_stream_result tb_stream_read_at(tb_stream *stream, uint64_t offset, void *bytes, size_t capacity,
                                    size_t *transferred)
 {
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     tb_stream_check_open(stream);
     TB_ASSERT(transferred != NULL);
     TB_ASSERT(bytes != NULL || capacity == 0);
@@ -205,7 +205,7 @@ tb_stream_result tb_stream_close(tb_stream *stream)
 
 tb_stream_result tb_stream_read_exact(tb_stream *stream, void *bytes, size_t length)
 {
-    unsigned char *const output = bytes;
+    unsigned char *const output = (unsigned char *)bytes;
     size_t done = {0};
     TB_ASSERT(bytes != NULL || length == 0);
     while (done < length)
@@ -229,7 +229,7 @@ tb_stream_result tb_stream_read_exact(tb_stream *stream, void *bytes, size_t len
 tb_stream_result tb_stream_read_exact_at(tb_stream *stream, uint64_t offset, void *bytes,
                                          size_t length)
 {
-    unsigned char *const output = bytes;
+    unsigned char *const output = (unsigned char *)bytes;
     size_t done = {0};
     TB_ASSERT(bytes != NULL || length == 0);
     if ((uint64_t)length > UINT64_MAX - offset)
@@ -256,7 +256,7 @@ tb_stream_result tb_stream_read_exact_at(tb_stream *stream, uint64_t offset, voi
 
 tb_stream_result tb_stream_write_all(tb_stream *stream, const void *bytes, size_t length)
 {
-    const unsigned char *const input = bytes;
+    const unsigned char *const input = (const unsigned char *)bytes;
     size_t done = {0};
     TB_ASSERT(bytes != NULL || length == 0);
     while (done < length)
@@ -283,7 +283,7 @@ static tb_stream_result tb_stream_copy_blocks(tb_stream *source, tb_stream *dest
                                               tb_stream_copy_outcome *outcome)
 {
     uint64_t total = {0};
-    tb_stream_result result = {0};
+    tb_stream_result result = TB_ZERO;
     tb_stream_copy_side failed = TB_STREAM_COPY_NEITHER;
     tb_stream_check_open(source);
     tb_stream_check_open(destination);
@@ -417,7 +417,7 @@ typedef struct tb_stream_range
 static tb_stream_result tb_stream_range_read_at(void *state, uint64_t offset, void *bytes,
                                                 size_t capacity, size_t *transferred)
 {
-    tb_stream_range *const range = state;
+    tb_stream_range *const range = (tb_stream_range *)state;
     const size_t wanted = tb_stream_available(range->length, offset, capacity);
     if (wanted == 0)
     {
@@ -430,7 +430,7 @@ static tb_stream_result tb_stream_range_read_at(void *state, uint64_t offset, vo
 static tb_stream_result tb_stream_range_read(void *state, void *bytes, size_t capacity,
                                              size_t *transferred)
 {
-    tb_stream_range *const range = state;
+    tb_stream_range *const range = (tb_stream_range *)state;
     const tb_stream_result result =
         tb_stream_range_read_at(state, range->position, bytes, capacity, transferred);
     range->position += *transferred;
@@ -440,7 +440,7 @@ static tb_stream_result tb_stream_range_read(void *state, void *bytes, size_t ca
 static tb_stream_result tb_stream_range_seek(void *state, int64_t offset, tb_stream_origin origin,
                                              uint64_t *position)
 {
-    tb_stream_range *const range = state;
+    tb_stream_range *const range = (tb_stream_range *)state;
     const tb_stream_result result =
         tb_stream_resolve_seek(range->position, range->length, offset, origin, &range->position);
     *position = range->position;
@@ -449,14 +449,14 @@ static tb_stream_result tb_stream_range_seek(void *state, int64_t offset, tb_str
 
 static tb_stream_result tb_stream_range_size(void *state, uint64_t *size)
 {
-    const tb_stream_range *const range = state;
+    const tb_stream_range *const range = (const tb_stream_range *)state;
     *size = range->length;
     return TB_STREAM_OK;
 }
 
 static tb_stream_result tb_stream_range_close(void *state)
 {
-    tb_stream_range *const range = state;
+    tb_stream_range *const range = (tb_stream_range *)state;
     const tb_allocator allocator = range->allocator;
     TB_ALLOCATOR_DELETE(&allocator, tb_stream_range, range);
     return TB_STREAM_OK;

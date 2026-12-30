@@ -80,7 +80,7 @@ tb_fs_result tb_native_fs_copy_path(tb_path_view path, char **copy)
     {
         return TB_FS_INVALID;
     }
-    *copy = malloc(path.length + 1);
+    *copy = (char *)malloc(path.length + 1);
     if (*copy == NULL)
     {
         return TB_FS_NO_MEMORY;
@@ -141,7 +141,7 @@ tb_fs_result tb_fs_get_location(tb_fs_location location, char *destination, size
                                 size_t *required)
 {
     char *path = NULL;
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(required != NULL);
     TB_ASSERT(destination != NULL || capacity == 0);
     *required = 0;
@@ -161,7 +161,7 @@ static tb_fs_result tb_fs_temp(tb_path_view directory, char *path, size_t capaci
     char *candidate = NULL;
     size_t length = {0};
     size_t needed = {0};
-    tb_fs_result result = {0};
+    tb_fs_result result = TB_ZERO;
     TB_ASSERT(path != NULL);
     TB_ASSERT(directory.data != NULL || directory.length == 0);
     if (directory.length == 0)
@@ -183,7 +183,7 @@ static tb_fs_result tb_fs_temp(tb_path_view directory, char *path, size_t capaci
         goto cleanup;
     }
     needed = length + 64;
-    candidate = malloc(needed);
+    candidate = (char *)malloc(needed);
     if (candidate == NULL)
     {
         result = TB_FS_NO_MEMORY;

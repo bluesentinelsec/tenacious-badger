@@ -122,8 +122,8 @@ static bool tb_gui_named_add(tb_gui *gui, const char *name, const tb_gui_value *
     if (gui->name_count == gui->name_capacity)
     {
         gui->name_capacity = gui->name_capacity == 0 ? TB_GUI_FIRST_NAMES : gui->name_capacity * 2;
-        gui->names = tb_blocks_realloc_array(&gui->blocks, gui->names, gui->name_capacity,
-                                             sizeof(*gui->names));
+        gui->names = (tb_gui_named *)tb_blocks_realloc_array(
+            &gui->blocks, gui->names, gui->name_capacity, sizeof(*gui->names));
     }
     gui->names[gui->name_count] =
         (tb_gui_named){.name = tb_blocks_copy_string(&gui->blocks, name), .value = *value};
@@ -188,7 +188,7 @@ bool tb_gui_unregister_command(tb_gui *gui, const char *name)
 
 bool tb_gui_find_command(tb_gui *gui, const char *name, tb_gui_command *command)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_ASSERT(gui != NULL);
     TB_ASSERT(name != NULL);

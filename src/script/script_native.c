@@ -136,7 +136,8 @@ tb_script_result tb_script_libraries_add(tb_script_libraries *libraries,
     if (libraries->count == libraries->capacity)
     {
         const size_t capacity = libraries->capacity == 0 ? 4 : libraries->capacity * 2;
-        libraries->entries = tb_realloc(libraries->entries, capacity * sizeof(*libraries->entries));
+        libraries->entries = (tb_script_native_entry **)tb_realloc(
+            libraries->entries, capacity * sizeof(*libraries->entries));
         libraries->capacity = capacity;
     }
     tb_script_native_entry *entry = TB_NEW(tb_script_native_entry);
@@ -287,7 +288,7 @@ typedef struct tb_script_native_object
 static void tb_script_native_object_free(mrb_state *mrb, void *data)
 {
     (void)mrb;
-    tb_script_native_object *wrapped = data;
+    tb_script_native_object *wrapped = (tb_script_native_object *)data;
     if (wrapped->owner->release != NULL)
     {
         wrapped->owner->release(wrapped->object, wrapped->owner->context);
@@ -481,7 +482,7 @@ static void tb_script_native_walk_path(mrb_state *mrb, tb_script_native_path_job
 
 static mrb_value tb_script_native_check_path(mrb_state *mrb, void *userdata)
 {
-    tb_script_native_walk_path(mrb, userdata);
+    tb_script_native_walk_path(mrb, (tb_script_native_path_job *)userdata);
     return mrb_nil_value();
 }
 
@@ -533,7 +534,7 @@ typedef struct tb_script_native_exception_job
 
 static mrb_value tb_script_native_make_exception(mrb_state *mrb, void *userdata)
 {
-    const tb_script_native_exception_job *job = userdata;
+    const tb_script_native_exception_job *job = (const tb_script_native_exception_job *)userdata;
     return mrb_exc_new_str(mrb, job->class_, mrb_str_new_cstr(mrb, job->message));
 }
 
@@ -557,7 +558,8 @@ static void tb_script_native_pend(tb_script_call *call, struct RClass *class_, c
  * pending, or returns its value. */
 static mrb_value tb_script_native_invoke(mrb_state *mrb, mrb_value self)
 {
-    const tb_script_native_method *method = mrb_cptr(mrb_proc_cfunc_env_get(mrb, 0));
+    const tb_script_native_method *method =
+        (const tb_script_native_method *)mrb_cptr(mrb_proc_cfunc_env_get(mrb, 0));
     const mrb_value *arguments = NULL;
     mrb_int count = 0;
     mrb_get_args(mrb, "*!", &arguments, &count);
@@ -584,7 +586,7 @@ typedef struct tb_script_native_class_job
 
 static mrb_value tb_script_native_define_class_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_native_class_job *job = userdata;
+    tb_script_native_class_job *job = (tb_script_native_class_job *)userdata;
     tb_script_native_path_job path = {job->definition->name, true, TB_SCRIPT_NATIVE_WALK_FREE, NULL,
                                       0};
     tb_script_native_walk_path(mrb, &path);
@@ -640,8 +642,8 @@ tb_script_result tb_script_define_class(tb_script *script, const tb_script_class
     record->release = definition->release;
     record->context = definition->context;
     record->method_count = definition->method_count;
-    record->methods = tb_calloc(definition->method_count == 0 ? 1 : definition->method_count,
-                                sizeof(*record->methods));
+    record->methods = (tb_script_native_method *)tb_calloc(
+        definition->method_count == 0 ? 1 : definition->method_count, sizeof(*record->methods));
     for (size_t index = 0; index < definition->method_count; index++)
     {
         const tb_script_method *method = &definition->methods[index];
@@ -668,7 +670,7 @@ tb_script_result tb_script_define_class(tb_script *script, const tb_script_class
 
 static mrb_value tb_script_native_define_error_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_native_path_job *path = userdata;
+    tb_script_native_path_job *path = (tb_script_native_path_job *)userdata;
     tb_script_native_walk_path(mrb, path);
     struct RClass *badger_error = mrb_class_get_under(mrb, mrb_module_get(mrb, "Badger"), "Error");
     (void)mrb_define_class_under_id(mrb, path->outer, path->last, badger_error);
@@ -781,7 +783,7 @@ void *tb_script_call_object(const tb_script_call *call)
     {
         return NULL;
     }
-    const tb_script_native_object *wrapped = DATA_PTR(call->self);
+    const tb_script_native_object *wrapped = (const tb_script_native_object *)DATA_PTR(call->self);
     return wrapped->object;
 }
 
@@ -820,7 +822,7 @@ typedef struct tb_script_native_value_job
 
 static mrb_value tb_script_native_make_value(mrb_state *mrb, void *userdata)
 {
-    const tb_script_native_value_job *job = userdata;
+    const tb_script_native_value_job *job = (const tb_script_native_value_job *)userdata;
     switch (job->kind)
     {
     case TB_SCRIPT_NATIVE_INTEGER:
@@ -888,7 +890,7 @@ typedef struct tb_script_native_find_job
 /* Finds the class a path names; NULL when it names none. */
 static mrb_value tb_script_native_find_class(mrb_state *mrb, void *userdata)
 {
-    tb_script_native_find_job *job = userdata;
+    tb_script_native_find_job *job = (tb_script_native_find_job *)userdata;
     tb_script_native_path_job path = {job->path, false, TB_SCRIPT_NATIVE_WALK_FREE, NULL, 0};
     job->found = NULL;
     tb_script_native_walk_path(mrb, &path);

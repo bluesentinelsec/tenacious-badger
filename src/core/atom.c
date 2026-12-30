@@ -70,9 +70,9 @@ typedef struct tb_atom_block
 } tb_atom_block;
 
 /* Atoms follow the structure in a block, so its size must leave them aligned. */
-TB_STATIC_ASSERT(sizeof(tb_atom_block) % _Alignof(tb_atom_header) == 0,
+TB_STATIC_ASSERT(sizeof(tb_atom_block) % TB_ALIGN_OF(tb_atom_header) == 0,
                  "the atoms of a block must be aligned after its structure");
-TB_STATIC_ASSERT(_Alignof(tb_atom_block) <= _Alignof(tb_atom_header),
+TB_STATIC_ASSERT(TB_ALIGN_OF(tb_atom_block) <= TB_ALIGN_OF(tb_atom_header),
                  "a block is allocated with the alignment of an atom");
 
 /* An array of slots, which follow this structure in memory. A slot holds a
@@ -87,9 +87,9 @@ typedef struct tb_atom_slots
 } tb_atom_slots;
 
 /* The slots follow the structure, so its size must leave them aligned. */
-TB_STATIC_ASSERT(sizeof(tb_atom_slots) % _Alignof(tb_platform_atomic_pointer) == 0,
+TB_STATIC_ASSERT(sizeof(tb_atom_slots) % TB_ALIGN_OF(tb_platform_atomic_pointer) == 0,
                  "the slots of an array must be aligned after its structure");
-TB_STATIC_ASSERT(_Alignof(tb_atom_slots) >= _Alignof(tb_platform_atomic_pointer),
+TB_STATIC_ASSERT(TB_ALIGN_OF(tb_atom_slots) >= TB_ALIGN_OF(tb_platform_atomic_pointer),
                  "an array of slots is allocated with the alignment of a slot");
 
 struct tb_atom_table
@@ -128,7 +128,7 @@ static const tb_atom_header *tb_atom_header_of(const char *atom)
  * when the size cannot be expressed. */
 static size_t tb_atom_size(size_t length)
 {
-    const size_t alignment = _Alignof(tb_atom_header);
+    const size_t alignment = TB_ALIGN_OF(tb_atom_header);
     size_t size = {0};
 
     if (!tb_size_add(length, sizeof(tb_atom_header) + 1 + (alignment - 1), &size))
@@ -159,7 +159,7 @@ uint64_t tb_atom_hash(const char *atom)
 static tb_atom_block *tb_atom_block_create(tb_atom_table *table, size_t size)
 {
     tb_atom_block *const block =
-        tb_allocator_alloc(&table->allocator, size, _Alignof(tb_atom_header));
+        (tb_atom_block *)tb_allocator_alloc(&table->allocator, size, TB_ALIGN_OF(tb_atom_header));
 
     block->size = size;
     block->next = table->blocks;
@@ -181,7 +181,7 @@ static tb_atom_header *tb_atom_allocate(tb_atom_table *table, size_t length)
 
         if (!tb_size_add(size, sizeof(tb_atom_block), &block_size))
         {
-            tb_memory_fail(1, size, _Alignof(tb_atom_header));
+            tb_memory_fail(1, size, TB_ALIGN_OF(tb_atom_header));
         }
         return (tb_atom_header *)(void *)(tb_atom_block_create(table, block_size) + 1);
     }
@@ -225,7 +225,7 @@ static tb_atom_header *tb_atom_search(tb_atom_slots *slots, const char *bytes, s
     for (;;)
     {
         tb_atom_header *const header =
-            tb_platform_atomic_pointer_load(tb_atom_slot_at(slots, index));
+            (tb_atom_header *)tb_platform_atomic_pointer_load(tb_atom_slot_at(slots, index));
 
         if (header == NULL)
         {
@@ -259,7 +259,7 @@ static bool tb_atom_has_room(const tb_atom_slots *slots, size_t count)
 
 static void tb_atom_slots_destroy(const tb_allocator *allocator, tb_atom_slots *slots)
 {
-    tb_allocator_free(allocator, slots, slots->size, _Alignof(tb_atom_slots));
+    tb_allocator_free(allocator, slots, slots->size, TB_ALIGN_OF(tb_atom_slots));
 }
 
 /* Replaces the array of slots with one of twice the capacity, with every
@@ -274,21 +274,22 @@ static tb_atom_slots *tb_atom_grow(tb_atom_table *table, tb_atom_slots *old_slot
     if (old_slots != NULL && !tb_size_multiply(old_slots->capacity, 2, &capacity))
     {
         tb_memory_fail(old_slots->capacity, sizeof(tb_platform_atomic_pointer),
-                       _Alignof(tb_atom_slots));
+                       TB_ALIGN_OF(tb_atom_slots));
     }
     if (!tb_size_multiply(capacity, sizeof(tb_platform_atomic_pointer), &size) ||
         !tb_size_add(size, sizeof(tb_atom_slots), &size))
     {
-        tb_memory_fail(capacity, sizeof(tb_platform_atomic_pointer), _Alignof(tb_atom_slots));
+        tb_memory_fail(capacity, sizeof(tb_platform_atomic_pointer), TB_ALIGN_OF(tb_atom_slots));
     }
     /* Zeroed: every slot is empty. */
-    slots = tb_allocator_calloc(&table->allocator, 1, size, _Alignof(tb_atom_slots));
+    slots = (tb_atom_slots *)tb_allocator_calloc(&table->allocator, 1, size,
+                                                 TB_ALIGN_OF(tb_atom_slots));
     slots->capacity = capacity;
     slots->size = size;
     for (size_t index = 0; old_slots != NULL && index < old_slots->capacity; index++)
     {
         tb_atom_header *const header =
-            tb_platform_atomic_pointer_load(tb_atom_slot_at(old_slots, index));
+            (tb_atom_header *)tb_platform_atomic_pointer_load(tb_atom_slot_at(old_slots, index));
         size_t new_index = {0};
 
         if (header != NULL)
@@ -351,11 +352,11 @@ void tb_atom_table_destroy(tb_atom_table *table)
     {
         tb_atom_block *const next = block->next;
 
-        tb_allocator_free(&allocator, block, block->size, _Alignof(tb_atom_header));
+        tb_allocator_free(&allocator, block, block->size, TB_ALIGN_OF(tb_atom_header));
         block = next;
     }
     /* The newest array, and in a shared table every one before it. */
-    slots = tb_platform_atomic_pointer_load(&table->slots);
+    slots = (tb_atom_slots *)tb_platform_atomic_pointer_load(&table->slots);
     while (slots != NULL)
     {
         tb_atom_slots *const outgrown = slots->outgrown;
@@ -384,7 +385,7 @@ const char *tb_atom_find(const tb_atom_table *table, const char *bytes, size_t l
 
     TB_ASSERT(table != NULL);
     TB_ASSERT(bytes != NULL || length == 0);
-    slots = tb_platform_atomic_pointer_load(&table->slots);
+    slots = (tb_atom_slots *)tb_platform_atomic_pointer_load(&table->slots);
     if (slots == NULL)
     {
         return NULL;
@@ -405,7 +406,7 @@ static tb_atom_header *tb_atom_search_again(tb_atom_table *table, tb_atom_slots 
                                             const char *bytes, size_t length, uint64_t hash,
                                             size_t *empty_index)
 {
-    *slots = tb_platform_atomic_pointer_load(&table->slots);
+    *slots = (tb_atom_slots *)tb_platform_atomic_pointer_load(&table->slots);
     if (*slots == NULL)
     {
         return NULL;
@@ -427,7 +428,7 @@ const char *tb_atom_new(tb_atom_table *table, const char *bytes, size_t length)
      * the empty slot where a new atom goes. An atom that exists is found
      * without the lock, in a shared table as in any other. */
     hash = tb_hash_bytes(bytes, length);
-    slots = tb_platform_atomic_pointer_load(&table->slots);
+    slots = (tb_atom_slots *)tb_platform_atomic_pointer_load(&table->slots);
     if (slots != NULL)
     {
         header = tb_atom_search(slots, bytes, length, hash, &empty_index);

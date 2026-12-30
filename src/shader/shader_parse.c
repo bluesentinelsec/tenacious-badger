@@ -337,7 +337,7 @@ tb_shader_name tb_shader_join_names(tb_shader_parser *parser, tb_shader_name lef
 {
     const size_t separator_length = tb_str_length(separator);
     const size_t length = left.length + separator_length + right.length;
-    char *const text = tb_arena_alloc(parser->arena, length + 1, 1);
+    char *const text = (char *)tb_arena_alloc(parser->arena, length + 1, 1);
     memcpy(text, left.text, left.length);
     memcpy(text + left.length, separator, separator_length);
     memcpy(text + left.length + separator_length, right.text, right.length);
@@ -373,14 +373,14 @@ typedef struct scope_change
 
 static uint64_t name_hash(const void *key)
 {
-    const tb_shader_name *const name = key;
+    const tb_shader_name *const name = (const tb_shader_name *)key;
     return tb_hash_bytes(name->text, name->length);
 }
 
 static bool name_equal(const void *left, const void *right)
 {
-    const tb_shader_name *const a = left;
-    const tb_shader_name *const b = right;
+    const tb_shader_name *const a = (const tb_shader_name *)left;
+    const tb_shader_name *const b = (const tb_shader_name *)right;
     return a->length == b->length && memcmp(a->text, b->text, a->length) == 0;
 }
 
@@ -424,7 +424,7 @@ void tb_shader_declare_scoped(tb_shader_parser *parser, tb_shader_name name,
     scope_change change = {0};
     tb_table_entry entry = {0};
     change.existed = tb_table_find(parser->scoped, &name, &entry);
-    change.key = change.existed ? entry.key : stored_name(parser, name);
+    change.key = (const tb_shader_name *)(change.existed ? entry.key : stored_name(parser, name));
     change.previous = entry.value;
     (void)tb_array_push(parser->scope_changes, &change);
     (void)tb_table_put(parser->scoped, change.key, kind_value(kind));
@@ -721,7 +721,7 @@ tb_shader_name tb_shader_scanned_name(tb_shader_parser *parser, size_t begin, si
     {
         length += token_at(parser, index)->length;
     }
-    char *const text = tb_arena_alloc(parser->arena, length + 1, 1);
+    char *const text = (char *)tb_arena_alloc(parser->arena, length + 1, 1);
     size_t offset = 0;
     for (size_t index = begin; index < end; index++)
     {
@@ -823,7 +823,7 @@ size_t tb_shader_scan_type(tb_shader_parser *parser, size_t index)
 
 static tb_shader_token end_token(const tb_shader_unit *unit)
 {
-    tb_shader_token end = {0};
+    tb_shader_token end = TB_ZERO;
     end.kind = TB_SHADER_TOKEN_END;
     end.text = "";
     end.location.file = 0;
@@ -864,7 +864,7 @@ tb_shader_result tb_shader_parse(const tb_shader_unit *unit, tb_arena *arena,
     syntax->declaration_count = declarations.count;
     syntax->files = unit->files;
     syntax->file_count = unit->file_count;
-    syntax->diagnostics = tb_array_data(parser.diagnostics);
+    syntax->diagnostics = (tb_shader_diagnostic *)tb_array_data(parser.diagnostics);
     syntax->diagnostic_count = tb_array_length(parser.diagnostics);
     syntax->error_count = parser.error_count;
     return parser.error_count > 0 ? TB_SHADER_FAILED : TB_SHADER_OK;

@@ -327,7 +327,8 @@ tb_command_result tb_command_register(tb_command_registry *registry, const tb_co
         {
             capacity = TB_COMMAND_FIRST_CAPACITY;
         }
-        registry->entries = tb_realloc_array(registry->entries, capacity, sizeof(tb_command));
+        registry->entries =
+            (tb_command *)tb_realloc_array(registry->entries, capacity, sizeof(tb_command));
         registry->capacity = capacity;
     }
     for (size_t index = registry->count; index > position; index--)
@@ -394,10 +395,10 @@ tb_cli_option tb_command_args_option(const char *const **arguments, size_t *coun
 {
     const tb_cli_option option = {
         .long_name = TB_COMMAND_ARGS,
-        .rest = arguments,
-        .count = count,
         .help = "Pass everything after it to the program, word for word, flags and -- "
-                "included, as gdb's --args does."};
+                "included, as gdb's --args does.",
+        .count = count,
+        .rest = arguments};
 
     TB_ASSERT(arguments != NULL && count != NULL);
     return option;
@@ -495,7 +496,8 @@ static tb_command_root tb_command_root_make(const tb_command_registry *registry,
 
     TB_ASSERT(program != NULL && program->name != NULL);
     /* One element at least, so that an empty registry has a table too. */
-    root.children = tb_calloc(registry->count > 0 ? registry->count : 1u, sizeof(tb_cli_command));
+    root.children = (tb_cli_command *)tb_calloc(registry->count > 0 ? registry->count : 1u,
+                                                sizeof(tb_cli_command));
     /* A registry with commands has a table of them. */
     TB_ASSERT(registry->entries != NULL || registry->count == 0);
     for (size_t index = 0; registry->entries != NULL && index < registry->count; index++)
@@ -577,7 +579,7 @@ static int tb_command_run_entry(const tb_command_registry *registry,
         return EXIT_FAILURE;
         /* coverage-on */
     }
-    arguments = tb_calloc(count, sizeof(*arguments));
+    arguments = (const char **)tb_calloc(count, sizeof(*arguments));
     arguments[0] = name;
     for (size_t index = 0; index < rest_count; index++)
     {
@@ -792,7 +794,7 @@ static int tb_command_help(const tb_command_call *call)
 {
     const char *topic = NULL;
     const tb_cli_option options[] = {
-        {.name = "COMMAND", .text = &topic, .help = "The command to explain; none for them all."},
+        {.name = "COMMAND", .help = "The command to explain; none for them all.", .text = &topic},
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -839,7 +841,7 @@ static int tb_command_version(const tb_command_call *call)
 
 tb_command_registry *tb_command_registry_create(void)
 {
-    tb_command_registry *const registry = tb_calloc(1, sizeof(*registry));
+    tb_command_registry *const registry = (tb_command_registry *)tb_calloc(1, sizeof(*registry));
     const tb_command help = {.name = "help",
                              .summary = "Explain the program, or one of its commands.",
                              .run = tb_command_help,

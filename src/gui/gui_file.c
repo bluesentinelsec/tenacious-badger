@@ -763,7 +763,7 @@ static bool tb_gui_read_font_member(tb_gui_loader *loader, const char *key,
 static bool tb_gui_read_font(tb_gui_loader *loader, const tb_gui_property *property,
                              const tb_json_value *json, tb_gui_value *value)
 {
-    tb_font_spec spec = {0};
+    tb_font_spec spec = TB_ZERO;
 
     (void)property;
     if (tb_json_type_of(json) != TB_JSON_OBJECT)
@@ -904,7 +904,7 @@ static bool tb_gui_load_value(tb_gui_loader *loader, tb_widget widget,
                               const tb_gui_property *property, const tb_json_value *json)
 {
     const tb_gui_codec *const codec = tb_gui_codec_of(property->type);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     if (codec == NULL)
     {
@@ -928,7 +928,7 @@ static bool tb_gui_load_value(tb_gui_loader *loader, tb_widget widget,
 static bool tb_gui_load_name(tb_gui_loader *loader, tb_widget widget, const tb_json_value *json)
 {
     tb_text name = {0};
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     if (!tb_gui_read_string(loader, json, &name))
     {
@@ -1137,7 +1137,7 @@ static bool tb_gui_load_overrides(tb_gui_loader *loader, tb_widget widget,
         const char *key = NULL;
         size_t key_length = 0;
         uint32_t states = 0;
-        tb_style_value value = {0};
+        tb_style_value value = TB_ZERO;
         const tb_json_value *const member = tb_json_member_at(object, index, &key, &key_length);
         const size_t back = tb_gui_path_key(loader, key);
         const char *reason = NULL;
@@ -1337,9 +1337,9 @@ static void tb_gui_remember_var(tb_gui_loader *loader, tb_var var)
     {
         loader->made_var_capacity =
             loader->made_var_capacity == 0 ? 4u : loader->made_var_capacity * 2;
-        loader->made_vars =
-            tb_blocks_realloc_array(&loader->gui->blocks, loader->made_vars,
-                                    loader->made_var_capacity, sizeof(*loader->made_vars));
+        loader->made_vars = (tb_var *)tb_blocks_realloc_array(
+            &loader->gui->blocks, loader->made_vars, loader->made_var_capacity,
+            sizeof(*loader->made_vars));
     }
     loader->made_vars[loader->made_var_count] = var;
     loader->made_var_count++;
@@ -1407,7 +1407,7 @@ static bool tb_gui_load_variable(tb_gui_loader *loader, const tb_json_value *obj
     const tb_json_value *const value_json = tb_gui_member(object, "value");
     const tb_json_value *const setting_json = tb_gui_member(object, "setting");
     tb_gui_type type = TB_GUI_TYPE_COUNT;
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     tb_text name = {0};
     tb_var var = TB_VAR_NONE;
     size_t back = 0;
@@ -1575,9 +1575,9 @@ tb_gui_file_result tb_gui_load(tb_widget parent, const char *text, size_t length
                                tb_widget *widget, tb_gui_file_error *error)
 {
     const tb_json_options options = {.max_depth = TB_GUI_FILE_JSON_DEPTH};
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
     tb_gui_loader loader = {0};
-    tb_json_error json_error = {0};
+    tb_json_error json_error = TB_ZERO;
     const tb_json_value *document = NULL;
     tb_widget made = TB_WIDGET_NONE;
     tb_arena *arena = NULL;
@@ -1654,7 +1654,7 @@ tb_gui_file_result tb_gui_read_file(const tb_blocks *blocks, struct tb_vfs *vfs,
         goto cleanup;
     }
     *length = (size_t)size;
-    *bytes = tb_blocks_alloc(blocks, *length + 1);
+    *bytes = (char *)tb_blocks_alloc(blocks, *length + 1);
     (*bytes)[*length] = '\0';
     if (tb_stream_read_exact(&stream, *bytes, *length) != TB_STREAM_OK)
     {
@@ -1673,7 +1673,7 @@ cleanup:
 tb_gui_file_result tb_gui_load_file(tb_widget parent, struct tb_vfs *vfs, const char *path,
                                     tb_widget *widget, tb_gui_file_error *error)
 {
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
     tb_gui_file_error *const found = error != NULL ? error : &ignored;
     char *bytes = NULL;
     size_t length = 0;
@@ -1732,8 +1732,8 @@ static bool tb_gui_differs(tb_gui_saver *saver, tb_widget widget, tb_widget scra
                            const tb_gui_property *property)
 {
     const tb_gui_codec *const codec = tb_gui_codec_of(property->type);
-    tb_gui_value value = {0};
-    tb_gui_value fresh = {0};
+    tb_gui_value value = TB_ZERO;
+    tb_gui_value fresh = TB_ZERO;
     size_t back = 0;
 
     if (!tb_gui_writable(property) || !tb_widget_get(widget, property->name, &value) ||
@@ -1807,7 +1807,7 @@ static void tb_gui_save_properties(tb_gui_saver *saver, tb_widget widget, tb_wid
 {
     const size_t total = tb_widget_property_count(widget);
     const tb_gui_property **const chosen =
-        tb_blocks_calloc(&saver->gui->blocks, total, sizeof(*chosen));
+        (const tb_gui_property **)tb_blocks_calloc(&saver->gui->blocks, total, sizeof(*chosen));
     const size_t count = tb_gui_choose(saver, widget, scratch, chosen);
 
     if (count > 0)
@@ -1816,7 +1816,7 @@ static void tb_gui_save_properties(tb_gui_saver *saver, tb_widget widget, tb_wid
         tb_gui_saver_check(saver, tb_json_write_begin_object(saver->writer));
         for (size_t index = 0; index < count; index++)
         {
-            tb_gui_value value = {0};
+            tb_gui_value value = TB_ZERO;
             (void)tb_widget_get(widget, chosen[index]->name, &value);
             tb_gui_write_key(saver, chosen[index]->name);
             const tb_gui_codec *const codec = tb_gui_codec_of(chosen[index]->type);
@@ -1843,8 +1843,8 @@ static void tb_gui_save_grid(tb_gui_saver *saver, tb_widget widget, tb_widget sc
         const tb_gui_property *const property =
             tb_widget_find_property(widget, tb_gui_placement[index]);
         const tb_gui_codec *codec = NULL;
-        tb_gui_value value = {0};
-        tb_gui_value fresh = {0};
+        tb_gui_value value = TB_ZERO;
+        tb_gui_value fresh = TB_ZERO;
         /* Every widget has the common placement properties, of types with codecs. */
         TB_ASSERT(property != NULL);
         codec = tb_gui_codec_of(property->type);
@@ -2014,7 +2014,7 @@ static void tb_gui_collect_vars(tb_gui_saver *saver, tb_widget widget, size_t de
     for (size_t index = 0; index < tb_widget_property_count(widget); index++)
     {
         const tb_gui_property *const property = tb_widget_property_at(widget, index);
-        tb_gui_value value = {0};
+        tb_gui_value value = TB_ZERO;
         bool seen = false;
         if (property->type != TB_GUI_TYPE_VARIABLE ||
             !tb_widget_get(widget, property->name, &value) ||
@@ -2033,7 +2033,8 @@ static void tb_gui_collect_vars(tb_gui_saver *saver, tb_widget widget, size_t de
         if (*count == *capacity)
         {
             *capacity = *capacity == 0 ? 4u : *capacity * 2;
-            *vars = tb_blocks_realloc_array(&saver->gui->blocks, *vars, *capacity, sizeof(**vars));
+            *vars = (tb_var *)tb_blocks_realloc_array(&saver->gui->blocks, *vars, *capacity,
+                                                      sizeof(**vars));
         }
         (*vars)[*count] = value.variable;
         (*count)++;
@@ -2124,7 +2125,7 @@ static void tb_gui_save_variables(tb_gui_saver *saver, tb_widget widget)
 
 tb_gui_file_result tb_gui_save(tb_widget widget, tb_stream *sink, tb_gui_file_error *error)
 {
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
     tb_gui_saver saver = {0};
     tb_json_result finished = TB_JSON_OK;
     size_t back = 0;

@@ -55,7 +55,7 @@ static bool tb_tool_text_append(tb_tool_text *text, const char *bytes, size_t le
         {
             capacity = capacity * 2;
         }
-        text->bytes = tb_realloc(text->bytes, capacity);
+        text->bytes = (char *)tb_realloc(text->bytes, capacity);
         text->capacity = capacity;
     }
     if (length > 0)
@@ -80,7 +80,7 @@ static bool tb_tool_capture_write(void *context, tb_script_stream stream, const 
                                   size_t length)
 {
     (void)stream;
-    return tb_tool_text_append(context, bytes, length);
+    return tb_tool_text_append((tb_tool_text *)context, bytes, length);
 }
 
 /* A test reads no input: its standard input is empty. */
@@ -123,7 +123,7 @@ static void tb_tool_names_push(tb_tool_names *names, char *name)
     if (names->count == names->capacity)
     {
         names->capacity = names->capacity == 0 ? 16 : names->capacity * 2;
-        names->names = tb_realloc(names->names, names->capacity * sizeof(char *));
+        names->names = (char **)tb_realloc(names->names, names->capacity * sizeof(char *));
     }
     names->names[names->count] = name;
     names->count += 1;
@@ -151,7 +151,7 @@ typedef struct tb_tool_listing
 static void tb_tool_list_one(void *context, const char *name, size_t length,
                              const tb_vfs_info *info)
 {
-    tb_tool_listing *listing = context;
+    tb_tool_listing *listing = (tb_tool_listing *)context;
     char *path = listing->directory[0] == '\0'
                      ? tb_fmt_string(NULL, "%.*s", (int)length, name)
                      : tb_fmt_string(NULL, "%s/%.*s", listing->directory, (int)length, name);
@@ -223,7 +223,7 @@ typedef struct tb_tool_report
 
 static void tb_tool_write(const tb_tool_report *report, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     va_start(arguments, format);
     char *text = tb_fmt_vstring(NULL, format, arguments);
     va_end(arguments);
@@ -320,7 +320,8 @@ static void tb_tool_add(tb_tool_report *report, tb_tool_result result)
     if (report->count == report->capacity)
     {
         report->capacity = report->capacity == 0 ? 16 : report->capacity * 2;
-        report->results = tb_realloc(report->results, report->capacity * sizeof(tb_tool_result));
+        report->results = (tb_tool_result *)tb_realloc(report->results,
+                                                       report->capacity * sizeof(tb_tool_result));
     }
     report->results[report->count] = result;
     report->count += 1;

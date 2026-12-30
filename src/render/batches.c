@@ -55,13 +55,14 @@ static void tb_batches_make_room(tb_batches *batches, size_t draws)
     if (draws > batches->draw_capacity)
     {
         batches->draw_capacity = draws + draws / 2u;
-        batches->order =
-            tb_realloc_array(batches->order, batches->draw_capacity, sizeof(*batches->order));
-        batches->of = tb_realloc_array(batches->of, batches->draw_capacity, sizeof(*batches->of));
-        batches->list =
-            tb_realloc_array(batches->list, batches->draw_capacity, sizeof(*batches->list));
-        batches->batches =
-            tb_realloc_array(batches->batches, batches->draw_capacity, sizeof(*batches->batches));
+        batches->order = (uint32_t *)tb_realloc_array(batches->order, batches->draw_capacity,
+                                                      sizeof(*batches->order));
+        batches->of =
+            (uint32_t *)tb_realloc_array(batches->of, batches->draw_capacity, sizeof(*batches->of));
+        batches->list = (uint32_t *)tb_realloc_array(batches->list, batches->draw_capacity,
+                                                     sizeof(*batches->list));
+        batches->batches = (tb_draw_batch *)tb_realloc_array(
+            batches->batches, batches->draw_capacity, sizeof(*batches->batches));
     }
     while (slots < draws * 2u)
     {
@@ -69,7 +70,8 @@ static void tb_batches_make_room(tb_batches *batches, size_t draws)
     }
     if (slots != batches->slot_count)
     {
-        batches->slots = tb_realloc_array(batches->slots, slots, sizeof(*batches->slots));
+        batches->slots =
+            (uint32_t *)tb_realloc_array(batches->slots, slots, sizeof(*batches->slots));
         batches->slot_count = slots;
     }
     memset(batches->slots, 0, batches->slot_count * sizeof(*batches->slots));
@@ -189,8 +191,8 @@ static void tb_batches_add_run(tb_batches *batches, tb_batch_run run)
     if (batches->run_count == batches->run_capacity)
     {
         batches->run_capacity = batches->run_capacity == 0 ? 256u : batches->run_capacity * 2u;
-        batches->runs =
-            tb_realloc_array(batches->runs, batches->run_capacity, sizeof(*batches->runs));
+        batches->runs = (tb_batch_run *)tb_realloc_array(batches->runs, batches->run_capacity,
+                                                         sizeof(*batches->runs));
     }
     batches->runs[batches->run_count] = run;
     batches->run_count++;
@@ -247,7 +249,7 @@ const tb_batch_run *tb_renderer_batch_run(const tb_renderer *renderer, const tb_
 
 bool tb_batch_seen_through(const void *context, const tb_renderer *renderer, uint32_t draw)
 {
-    const tb_frustum *const frustum = context;
+    const tb_frustum *const frustum = (const tb_frustum *)context;
     const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
 
     return tb_frustum_test_sphere(frustum,

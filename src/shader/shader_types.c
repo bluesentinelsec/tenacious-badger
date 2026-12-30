@@ -28,14 +28,14 @@ struct tb_shader_types
 
 uint64_t tb_shader_name_hash(const void *key)
 {
-    const tb_shader_name *const name = key;
+    const tb_shader_name *const name = (const tb_shader_name *)key;
     return tb_hash_bytes(name->text, name->length);
 }
 
 bool tb_shader_name_equal(const void *left, const void *right)
 {
-    const tb_shader_name *const a = left;
-    const tb_shader_name *const b = right;
+    const tb_shader_name *const a = (const tb_shader_name *)left;
+    const tb_shader_name *const b = (const tb_shader_name *)right;
     return a->length == b->length && memcmp(a->text, b->text, a->length) == 0;
 }
 
@@ -57,7 +57,7 @@ static const char *const scalar_names[TB_SHADER_SCALAR_COUNT] = {
 
 static uint64_t type_hash(const void *key)
 {
-    const tb_shader_type *const type = key;
+    const tb_shader_type *const type = (const tb_shader_type *)key;
     const uint64_t parts[] = {(uint64_t)type->type_class,
                               (uint64_t)type->scalar,
                               type->rows,
@@ -71,8 +71,8 @@ static uint64_t type_hash(const void *key)
 
 static bool type_equal(const void *left, const void *right)
 {
-    const tb_shader_type *const a = left;
-    const tb_shader_type *const b = right;
+    const tb_shader_type *const a = (const tb_shader_type *)left;
+    const tb_shader_type *const b = (const tb_shader_type *)right;
     return a->type_class == b->type_class && a->scalar == b->scalar && a->rows == b->rows &&
            a->columns == b->columns && a->element == b->element && a->length == b->length &&
            a->second_length == b->second_length && a->object == b->object;
@@ -82,7 +82,8 @@ static bool type_equal(const void *left, const void *right)
 static const tb_shader_type *intern(tb_shader_types *types, const tb_shader_type *probe,
                                     const char *name)
 {
-    const tb_shader_type *const found = tb_table_get(types->interned, probe);
+    const tb_shader_type *const found =
+        (const tb_shader_type *)tb_table_get(types->interned, probe);
     if (found != NULL)
     {
         return found;
@@ -96,7 +97,7 @@ static const tb_shader_type *intern(tb_shader_types *types, const tb_shader_type
 
 static tb_shader_type new_probe(tb_shader_type_class type_class)
 {
-    tb_shader_type probe = {0};
+    tb_shader_type probe = TB_ZERO;
     probe.type_class = type_class;
     probe.rows = 1;
     probe.columns = 1;
@@ -122,7 +123,7 @@ const tb_shader_type *tb_shader_vector_type(tb_shader_types *types, tb_shader_sc
     probe.columns = columns;
     if (tb_table_get(types->interned, &probe) != NULL)
     {
-        return tb_table_get(types->interned, &probe);
+        return (const tb_shader_type *)tb_table_get(types->interned, &probe);
     }
     return intern(
         types, &probe,
@@ -138,7 +139,7 @@ const tb_shader_type *tb_shader_matrix_type(tb_shader_types *types, tb_shader_sc
     probe.columns = columns;
     if (tb_table_get(types->interned, &probe) != NULL)
     {
-        return tb_table_get(types->interned, &probe);
+        return (const tb_shader_type *)tb_table_get(types->interned, &probe);
     }
     return intern(types, &probe,
                   tb_fmt_string(&types->allocator, "%s%ux%u", scalar_names[scalar], (unsigned)rows,
@@ -237,7 +238,7 @@ const tb_shader_type *tb_shader_array_type(tb_shader_types *types, const tb_shad
     probe.length = length;
     if (tb_table_get(types->interned, &probe) != NULL)
     {
-        return tb_table_get(types->interned, &probe);
+        return (const tb_shader_type *)tb_table_get(types->interned, &probe);
     }
     /* `int[2][3]` is an array of 2 of `int[3]`: its own size goes first. */
     const char *const element_name = element->name;
@@ -344,8 +345,8 @@ const tb_shader_object_info *tb_shader_find_object(tb_shader_name name)
 {
     for (size_t index = 0; index < COUNT_OF(objects); index++)
     {
-        if (tb_shader_name_equal(
-                &name, &(tb_shader_name){objects[index].name, tb_str_length(objects[index].name)}))
+        if (tb_shader_name_equal(&name, TB_TEMPORARY(tb_shader_name, objects[index].name,
+                                                     tb_str_length(objects[index].name))))
         {
             return &objects[index];
         }
@@ -554,7 +555,8 @@ const tb_shader_type *tb_shader_object_type(tb_shader_types *types, tb_shader_ob
     probe.element = element;
     probe.length = length;
     probe.second_length = second_length;
-    const tb_shader_type *const found = tb_table_get(types->interned, &probe);
+    const tb_shader_type *const found =
+        (const tb_shader_type *)tb_table_get(types->interned, &probe);
     if (found != NULL)
     {
         return found;
@@ -628,7 +630,8 @@ tb_shader_symbol *tb_shader_find_member(const tb_shader_type *type, tb_shader_na
 {
     for (const tb_shader_type *owner = type; owner != NULL; owner = owner->structure->base)
     {
-        tb_shader_symbol *const member = tb_table_get(owner->structure->members, &name);
+        tb_shader_symbol *const member =
+            (tb_shader_symbol *)tb_table_get(owner->structure->members, &name);
         if (member != NULL)
         {
             return member;
@@ -807,21 +810,14 @@ tb_shader_scalar tb_shader_concrete_scalar(tb_shader_scalar scalar)
 static int scalar_rank(tb_shader_scalar scalar)
 {
     static const int ranks[TB_SHADER_SCALAR_COUNT] = {
-        [TB_SHADER_SCALAR_BOOL] = 0,
-        [TB_SHADER_SCALAR_LITERAL_INT] = 1,
-        [TB_SHADER_SCALAR_MIN16INT] = 2,
-        [TB_SHADER_SCALAR_MIN16UINT] = 3,
-        [TB_SHADER_SCALAR_INT16] = 4,
-        [TB_SHADER_SCALAR_UINT16] = 5,
-        [TB_SHADER_SCALAR_INT] = 6,
-        [TB_SHADER_SCALAR_UINT] = 7,
-        [TB_SHADER_SCALAR_INT64] = 8,
-        [TB_SHADER_SCALAR_UINT64] = 9,
+        [TB_SHADER_SCALAR_BOOL] = 0,           [TB_SHADER_SCALAR_INT] = 6,
+        [TB_SHADER_SCALAR_UINT] = 7,           [TB_SHADER_SCALAR_INT16] = 4,
+        [TB_SHADER_SCALAR_UINT16] = 5,         [TB_SHADER_SCALAR_INT64] = 8,
+        [TB_SHADER_SCALAR_UINT64] = 9,         [TB_SHADER_SCALAR_MIN16INT] = 2,
+        [TB_SHADER_SCALAR_MIN16UINT] = 3,      [TB_SHADER_SCALAR_MIN16FLOAT] = 11,
+        [TB_SHADER_SCALAR_HALF] = 12,          [TB_SHADER_SCALAR_FLOAT] = 13,
+        [TB_SHADER_SCALAR_DOUBLE] = 14,        [TB_SHADER_SCALAR_LITERAL_INT] = 1,
         [TB_SHADER_SCALAR_LITERAL_FLOAT] = 10,
-        [TB_SHADER_SCALAR_MIN16FLOAT] = 11,
-        [TB_SHADER_SCALAR_HALF] = 12,
-        [TB_SHADER_SCALAR_FLOAT] = 13,
-        [TB_SHADER_SCALAR_DOUBLE] = 14,
     };
     return ranks[scalar];
 }

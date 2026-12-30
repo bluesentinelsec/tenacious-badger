@@ -438,7 +438,7 @@ static void tb_pipewire_report_moves(tb_pipewire *pipewire, bool all)
 
 static void tb_pipewire_core_info(void *data, const struct tb_pw_core_info *info)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
     const uint32_t rate = tb_spa_lookup_number(info->props, "default.clock.rate");
 
     if (rate >= TB_AUDIO_DEVICE_MIN_RATE && rate <= TB_AUDIO_DEVICE_MAX_RATE)
@@ -449,7 +449,7 @@ static void tb_pipewire_core_info(void *data, const struct tb_pw_core_info *info
 
 static void tb_pipewire_core_done(void *data, uint32_t id, int seq)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
 
     if (id == TB_PW_ID_CORE && seq == pipewire->sync_seq)
     {
@@ -460,7 +460,7 @@ static void tb_pipewire_core_done(void *data, uint32_t id, int seq)
 
 static void tb_pipewire_core_error(void *data, uint32_t id, int seq, int res, const char *message)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
 
     (void)seq;
     (void)res;
@@ -480,7 +480,7 @@ static const struct tb_pw_core_events tb_pipewire_core_events = {.version = 0,
 static int tb_pipewire_metadata_property(void *data, uint32_t subject, const char *key,
                                          const char *type, const char *value)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
     char name[TB_AUDIO_DEVICE_ID_CAPACITY] = {0};
 
     (void)subject;
@@ -503,15 +503,19 @@ static const struct tb_pw_metadata_events tb_pipewire_metadata_events = {
 
 static void tb_pipewire_bind_metadata(tb_pipewire *pipewire, uint32_t id)
 {
-    const struct tb_spa_interface *const registry = pipewire->registry;
-    const struct tb_pw_registry_methods *const methods = registry->cb.funcs;
+    const struct tb_spa_interface *const registry =
+        (const struct tb_spa_interface *)pipewire->registry;
+    const struct tb_pw_registry_methods *const methods =
+        (const struct tb_pw_registry_methods *)registry->cb.funcs;
 
     pipewire->metadata =
         methods->bind(registry->cb.data, id, TB_PW_TYPE_METADATA, TB_PW_VERSION_METADATA, 0);
     if (pipewire->metadata != NULL)
     {
-        const struct tb_spa_interface *const metadata = pipewire->metadata;
-        const struct tb_pw_metadata_methods *const metadata_methods = metadata->cb.funcs;
+        const struct tb_spa_interface *const metadata =
+            (const struct tb_spa_interface *)pipewire->metadata;
+        const struct tb_pw_metadata_methods *const metadata_methods =
+            (const struct tb_pw_metadata_methods *)metadata->cb.funcs;
         (void)metadata_methods->add_listener(metadata->cb.data, &pipewire->metadata_hook,
                                              &tb_pipewire_metadata_events, pipewire);
     }
@@ -520,7 +524,7 @@ static void tb_pipewire_bind_metadata(tb_pipewire *pipewire, uint32_t id)
 static void tb_pipewire_global(void *data, uint32_t id, uint32_t permissions, const char *type,
                                uint32_t version, const struct tb_spa_dict *props)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
 
     const char *const metadata_name = tb_spa_lookup(props, "metadata.name");
 
@@ -538,7 +542,8 @@ static void tb_pipewire_global(void *data, uint32_t id, uint32_t permissions, co
     {
         return;
     }
-    tb_pipewire_sink *const sink = tb_array_push(pipewire->sinks, &(tb_pipewire_sink){.id = id});
+    tb_pipewire_sink *const sink = (tb_pipewire_sink *)tb_array_push(
+        pipewire->sinks, TB_TEMPORARY(tb_pipewire_sink, .id = id));
     tb_pipewire_copy(sink->name, sizeof(sink->name), tb_spa_lookup(props, "node.name"));
     tb_pipewire_copy(sink->description, sizeof(sink->description),
                      tb_spa_lookup(props, "node.description"));
@@ -565,7 +570,7 @@ static void tb_pipewire_global(void *data, uint32_t id, uint32_t permissions, co
 
 static void tb_pipewire_global_remove(void *data, uint32_t id)
 {
-    tb_pipewire *const pipewire = data;
+    tb_pipewire *const pipewire = (tb_pipewire *)data;
     char removed[TB_AUDIO_DEVICE_ID_CAPACITY] = {0};
 
     for (size_t index = 0; index < tb_array_length(pipewire->sinks); index++)
@@ -616,7 +621,7 @@ static const struct tb_pw_registry_events tb_pipewire_registry_events = {
 
 static void tb_pipewire_close(void *native)
 {
-    tb_pipewire *const pipewire = native;
+    tb_pipewire *const pipewire = (tb_pipewire *)native;
 
     if (pipewire->loop != NULL)
     {
@@ -624,11 +629,11 @@ static void tb_pipewire_close(void *native)
     }
     if (pipewire->metadata != NULL)
     {
-        pipewire->pw.proxy_destroy(pipewire->metadata);
+        pipewire->pw.proxy_destroy((struct tb_pw_proxy *)pipewire->metadata);
     }
     if (pipewire->registry != NULL)
     {
-        pipewire->pw.proxy_destroy(pipewire->registry);
+        pipewire->pw.proxy_destroy((struct tb_pw_proxy *)pipewire->registry);
     }
     if (pipewire->core != NULL)
     {
@@ -662,7 +667,7 @@ static void tb_pipewire_info(void *native, tb_audio_system_info *info)
 
 static size_t tb_pipewire_list(void *native, tb_audio_device_info *devices, size_t capacity)
 {
-    tb_pipewire *const pipewire = native;
+    tb_pipewire *const pipewire = (tb_pipewire *)native;
     size_t count = 0;
 
     tb_pipewire_lock(pipewire);
@@ -687,7 +692,7 @@ static size_t tb_pipewire_list(void *native, tb_audio_device_info *devices, size
 /* On PipeWire's data thread: fill the buffer the stream dequeues. */
 static void tb_pipewire_process(void *data)
 {
-    tb_pipewire_stream *const stream = data;
+    tb_pipewire_stream *const stream = (tb_pipewire_stream *)data;
     const tb_pw_functions *const pw = &stream->pipewire->pw;
     struct tb_pw_buffer *const buffer = pw->stream_dequeue_buffer(stream->stream);
 
@@ -702,7 +707,7 @@ static void tb_pipewire_process(void *data)
     {
         frames = buffer->requested;
     }
-    tb_audio_device_render(stream->device, target->data, (size_t)frames, stream->channels);
+    tb_audio_device_render(stream->device, (float *)target->data, (size_t)frames, stream->channels);
     target->chunk->offset = 0;
     target->chunk->stride = (int32_t)stride;
     target->chunk->size = (uint32_t)frames * stride;
@@ -713,7 +718,7 @@ static void tb_pipewire_process(void *data)
 
 static void tb_pipewire_state_changed(void *data, int old, int state, const char *error)
 {
-    tb_pipewire_stream *const stream = data;
+    tb_pipewire_stream *const stream = (tb_pipewire_stream *)data;
 
     (void)old;
     (void)error;
@@ -797,8 +802,9 @@ static tb_audio_device_result tb_pipewire_open_stream(void *native,
                                                       tb_audio_device *device, void **opened,
                                                       tb_audio_device_error *error)
 {
-    tb_pipewire *const pipewire = native;
-    tb_pipewire_stream *const stream = tb_calloc(1, sizeof(*stream));
+    struct tb_pw_properties *props = NULL;
+    tb_pipewire *const pipewire = (tb_pipewire *)native;
+    tb_pipewire_stream *const stream = (tb_pipewire_stream *)tb_calloc(1, sizeof(*stream));
     char latency_text[32] = {0};
     uint64_t pod[TB_PIPEWIRE_FORMAT_POD_CAPACITY / sizeof(uint64_t)] = {0};
     const void *params[1] = {pod};
@@ -836,7 +842,7 @@ static tb_audio_device_result tb_pipewire_open_stream(void *native,
     }
     tb_pipewire_copy(stream->target, sizeof(stream->target), request->device_id);
     (void)tb_fmt_buffer(latency_text, sizeof(latency_text), "%u/%u", period, rate);
-    struct tb_pw_properties *const props = pipewire->pw.properties_new(
+    props = pipewire->pw.properties_new(
         "media.type", "Audio", "media.category", "Playback", "media.role", "Game", "media.name",
         request->stream_name, "node.latency", latency_text,
         stream->target[0] != '\0' ? "target.object" : NULL, stream->target, NULL);
@@ -875,14 +881,15 @@ failed:
 
 static void tb_pipewire_close_stream(void *native, void *opened)
 {
-    tb_pipewire_destroy_stream(native, opened);
+    tb_pipewire_destroy_stream((tb_pipewire *)native, (tb_pipewire_stream *)opened);
 }
 
 /* Wait, holding the lock, for the daemon to answer everything asked so far. */
 static bool tb_pipewire_roundtrip(tb_pipewire *pipewire)
 {
-    const struct tb_spa_interface *const core = pipewire->core;
-    const struct tb_pw_core_methods *const methods = core->cb.funcs;
+    const struct tb_spa_interface *const core = (const struct tb_spa_interface *)pipewire->core;
+    const struct tb_pw_core_methods *const methods =
+        (const struct tb_pw_core_methods *)core->cb.funcs;
 
     pipewire->synced = false;
     pipewire->sync_seq = methods->sync(core->cb.data, TB_PW_ID_CORE, 0);
@@ -899,8 +906,9 @@ static bool tb_pipewire_roundtrip(tb_pipewire *pipewire)
 /* Listen to the core and the registry, and wait for what the registry has. */
 static bool tb_pipewire_listen(tb_pipewire *pipewire)
 {
-    const struct tb_spa_interface *const core = pipewire->core;
-    const struct tb_pw_core_methods *const methods = core->cb.funcs;
+    const struct tb_spa_interface *const core = (const struct tb_spa_interface *)pipewire->core;
+    const struct tb_pw_core_methods *const methods =
+        (const struct tb_pw_core_methods *)core->cb.funcs;
 
     (void)methods->add_listener(core->cb.data, &pipewire->core_hook, &tb_pipewire_core_events,
                                 pipewire);
@@ -909,8 +917,10 @@ static bool tb_pipewire_listen(tb_pipewire *pipewire)
     {
         return false;
     }
-    const struct tb_spa_interface *const registry = pipewire->registry;
-    const struct tb_pw_registry_methods *const registry_methods = registry->cb.funcs;
+    const struct tb_spa_interface *const registry =
+        (const struct tb_spa_interface *)pipewire->registry;
+    const struct tb_pw_registry_methods *const registry_methods =
+        (const struct tb_pw_registry_methods *)registry->cb.funcs;
     (void)registry_methods->add_listener(registry->cb.data, &pipewire->registry_hook,
                                          &tb_pipewire_registry_events, pipewire);
     /* Twice: the registry's globals, then the metadata bound on seeing it. */
@@ -925,7 +935,8 @@ static const tb_audio_system_ops tb_pipewire_ops = {tb_pipewire_close, tb_pipewi
 tb_audio_device_result tb_pipewire_open(const tb_audio_system_ops **ops, void **native,
                                         tb_audio_device_error *error)
 {
-    tb_pipewire *const pipewire = tb_calloc(1, sizeof(*pipewire));
+    bool listening = false;
+    tb_pipewire *const pipewire = (tb_pipewire *)tb_calloc(1, sizeof(*pipewire));
     tb_pw_functions *const pw = &pipewire->pw;
     tb_library_error library_error = TB_LIBRARY_ERROR_INIT;
     const tb_library_binding bindings[] = {
@@ -1006,7 +1017,7 @@ tb_audio_device_result tb_pipewire_open(const tb_audio_system_ops **ops, void **
         goto failed;
     }
     tb_pipewire_lock(pipewire);
-    const bool listening = tb_pipewire_listen(pipewire);
+    listening = tb_pipewire_listen(pipewire);
     tb_pipewire_unlock(pipewire);
     if (!listening)
     {

@@ -143,7 +143,7 @@ static tb_fs_result tb_rf_walk_directory(tb_rf_walk *walk, const char *relative)
              * project would hold: it cannot be one the format applies to. */
             if (result == TB_FS_BUFFER_TOO_SMALL)
             {
-                char *skipped = tb_malloc(required);
+                char *skipped = (char *)tb_malloc(required);
                 (void)tb_directory_next(&directory, skipped, required, &required);
                 tb_free(skipped);
             }
@@ -162,7 +162,7 @@ static tb_fs_result tb_rf_walk_directory(tb_rf_walk *walk, const char *relative)
         char *child = relative[0] == '\0' ? tb_str_dup(NULL, entry)
                                           : tb_fmt_string(NULL, "%s/%s", relative, entry);
         char *child_full = tb_rf_join(full, entry);
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         tb_path_view child_view = {child_full, child_full == NULL ? 0 : tb_str_length(child_full)};
         bool hidden = entry[0] == '.';
         bool output = relative[0] == '\0' && tb_str_equal(entry, TB_RF_TREE_OUTPUT_DIRECTORY);
@@ -263,7 +263,7 @@ tb_fs_result tb_ruby_format_tree(const char *root, const tb_ruby_format_tree_opt
     *report = made;
     bool write = options != NULL && options->write;
 
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_path_view view = {root, tb_str_length(root)};
     tb_fs_result result = tb_fs_query(view, &info);
     if (result != TB_FS_OK)

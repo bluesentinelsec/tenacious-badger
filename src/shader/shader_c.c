@@ -117,7 +117,7 @@ static void fail(writer *w, const char *reason)
 
 static void *make(writer *w, size_t count, size_t size)
 {
-    return tb_allocator_calloc(&w->allocator, count == 0 ? 1 : count, size, _Alignof(uint64_t));
+    return tb_allocator_calloc(&w->allocator, count == 0 ? 1 : count, size, TB_ALIGN_OF(uint64_t));
 }
 
 static const tb_shader_form_type *type_at(const writer *w, uint32_t type)
@@ -341,8 +341,8 @@ static void storage_init(writer *w, storage *made, uint32_t type, bool indexed)
     made->type = type;
     made->count = leaves_of(w, type);
     made->array = indexed ? tb_c_variable(&w->text, made->count) : TB_C_NONE;
-    made->variables = make(w, made->count, sizeof(uint32_t));
-    made->known = make(w, made->count, sizeof(uint32_t));
+    made->variables = (uint32_t *)make(w, made->count, sizeof(uint32_t));
+    made->known = (uint32_t *)make(w, made->count, sizeof(uint32_t));
     for (uint32_t leaf = 0; leaf < made->count; leaf++)
     {
         made->variables[leaf] = indexed ? TB_C_NONE : tb_c_variable(&w->text, 0);
@@ -579,7 +579,7 @@ static uint32_t *load_constants(writer *w, const place *from, uint32_t type, uin
 static result load(writer *w, const place *from, uint32_t type)
 {
     const uint32_t count = leaves_of(w, type);
-    const result loaded = {.leaves = make(w, count, sizeof(uint32_t))};
+    const result loaded = {.leaves = (uint32_t *)make(w, count, sizeof(uint32_t))};
 
     if (from->in == NULL)
     {
@@ -662,7 +662,7 @@ static place moved_place(writer *w, const place *whole, uint32_t whole_type, uin
 static result pick_element(writer *w, const uint32_t *leaves, uint32_t whole_type, uint32_t index,
                            uint32_t type)
 {
-    storage *const held = make(w, 1, sizeof(storage));
+    storage *const held = (storage *)make(w, 1, sizeof(storage));
     const uint32_t mask = w->mask;
     const place start = {.in = held, .moved = TB_C_NONE};
 
@@ -706,7 +706,7 @@ static result element(writer *w, const tb_shader_form_expression *expression)
         found.leaves = whole.leaves + leaf_of(w, whole_type, index);
         return found;
     }
-    found.at = make(w, 1, sizeof(place));
+    found.at = (place *)make(w, 1, sizeof(place));
     if (in_lanes != TB_C_NONE)
     {
         *found.at = moved_place(w, whole.at, whole_type, in_lanes);
@@ -806,7 +806,7 @@ static result resource_method(writer *w, const tb_shader_form_expression *expres
     const uint32_t operands = expression->operand_count;
     const tb_shader_object object = type_of(w, operand(w, first, 0))->object;
     const uint32_t count = leaves_of(w, expression->type);
-    const result given = {.leaves = make(w, count < 4 ? 4 : count, sizeof(uint32_t))};
+    const result given = {.leaves = (uint32_t *)make(w, count < 4 ? 4 : count, sizeof(uint32_t))};
     const bool flat = object == TB_SHADER_OBJECT_TEXTURE2D;
     const bool samples = (method == TB_SHADER_METHOD_SAMPLE && operands == 3) ||
                          (method == TB_SHADER_METHOD_SAMPLE_BIAS && operands == 4) ||
@@ -1139,7 +1139,7 @@ static result intrinsic(writer *w, const tb_shader_form_expression *expression)
     const uint32_t first = expression->first_operand;
     const uint32_t count = leaves_of(w, expression->type);
     const tb_shader_intrinsic id = (tb_shader_intrinsic)expression->intrinsic;
-    const result given = {.leaves = make(w, count, sizeof(uint32_t))};
+    const result given = {.leaves = (uint32_t *)make(w, count, sizeof(uint32_t))};
     const char *name = NULL;
     char letter = 'f';
 
@@ -1293,7 +1293,7 @@ static result by_component(writer *w, const tb_shader_form_expression *expressio
     const result *const results = w->frame->results;
     const uint32_t *const a = results[expression->operands[0]].leaves;
     const char letter = letter_of(w, type_of(w, expression->operands[0]));
-    const result given = {.leaves = make(w, count, sizeof(uint32_t))};
+    const result given = {.leaves = (uint32_t *)make(w, count, sizeof(uint32_t))};
 
     for (uint32_t leaf = 0; leaf < count; leaf++)
     {
@@ -1323,7 +1323,8 @@ static result by_component(writer *w, const tb_shader_form_expression *expressio
 
 static result compose(writer *w, const tb_shader_form_expression *expression)
 {
-    const result whole = {.leaves = make(w, leaves_of(w, expression->type), sizeof(uint32_t))};
+    const result whole = {
+        .leaves = (uint32_t *)make(w, leaves_of(w, expression->type), sizeof(uint32_t))};
     uint32_t at = 0;
 
     for (uint32_t index = 0; index < expression->operand_count; index++)
@@ -1341,7 +1342,7 @@ static result choose(writer *w, const tb_shader_form_expression *expression)
 {
     const uint32_t count = leaves_of(w, expression->type);
     const uint32_t *const from = w->frame->results[expression->operands[0]].leaves;
-    const result chosen = {.leaves = make(w, count, sizeof(uint32_t))};
+    const result chosen = {.leaves = (uint32_t *)make(w, count, sizeof(uint32_t))};
 
     for (uint32_t leaf = 0; leaf < count; leaf++)
     {
@@ -1353,7 +1354,7 @@ static result choose(writer *w, const tb_shader_form_expression *expression)
 
 static result at_place(writer *w, place where)
 {
-    const result found = {.at = make(w, 1, sizeof(place))};
+    const result found = {.at = (place *)make(w, 1, sizeof(place))};
 
     *found.at = where;
     return found;
@@ -1362,7 +1363,7 @@ static result at_place(writer *w, place where)
 /* A value that is one leaf. */
 static result one_leaf(writer *w, uint32_t value)
 {
-    const result made = {.leaves = make(w, 1, sizeof(uint32_t))};
+    const result made = {.leaves = (uint32_t *)make(w, 1, sizeof(uint32_t))};
 
     made.leaves[0] = value;
     return made;
@@ -1679,7 +1680,7 @@ static void write_clip(writer *w, uint32_t given)
 static void write_call(writer *w, const tb_shader_form_statement *statement)
 {
     const uint32_t count = statement->operand_count;
-    result *const arguments = make(w, count, sizeof(result));
+    result *const arguments = (result *)make(w, count, sizeof(result));
 
     if (statement->function == TB_SHADER_FORM_NONE &&
         statement->intrinsic == TB_SHADER_INTRINSIC_CLIP)
@@ -1885,8 +1886,8 @@ static void begin_frame(writer *w, frame *inner)
     const size_t expressions = tb_shader_form_expression_count(function);
     const size_t locals = tb_array_length(function->locals);
 
-    inner->results = make(w, expressions, sizeof(result));
-    inner->locals = make(w, locals, sizeof(storage));
+    inner->results = (result *)make(w, expressions, sizeof(result));
+    inner->locals = (storage *)make(w, locals, sizeof(storage));
     for (size_t index = 0; index < locals; index++)
     {
         storage_init(w, &inner->locals[index],
@@ -1947,7 +1948,7 @@ static result write_function(writer *w, uint32_t index, result *arguments)
         change *const made = TB_ARRAY_AT(w->changes, change, at);
         if (made->in == &inner.returns)
         {
-            storage *const kept = make(w, 1, sizeof(storage));
+            storage *const kept = (storage *)make(w, 1, sizeof(storage));
             *kept = inner.returns;
             made->in = kept;
         }
@@ -2045,7 +2046,7 @@ static void init_globals(writer *w)
 {
     const size_t count = tb_array_length(w->form->globals);
 
-    w->globals = make(w, count, sizeof(storage));
+    w->globals = (storage *)make(w, count, sizeof(storage));
     for (size_t index = 0; index < count; index++)
     {
         const tb_shader_form_global *const global =
@@ -2080,14 +2081,14 @@ static void write_entry(writer *w, uint32_t entry)
 {
     const tb_shader_form_function *const function = tb_shader_form_function_at(w->form, entry);
     const size_t parameters = tb_array_length(function->parameters);
-    result *const arguments = make(w, parameters, sizeof(result));
+    result *const arguments = (result *)make(w, parameters, sizeof(result));
     uint32_t input = 0;
 
     for (size_t index = 0; index < parameters; index++)
     {
         const uint32_t count =
             leaves_of(w, TB_ARRAY_AT(function->parameters, tb_shader_form_parameter, index)->type);
-        arguments[index].leaves = make(w, count, sizeof(uint32_t));
+        arguments[index].leaves = (uint32_t *)make(w, count, sizeof(uint32_t));
         for (uint32_t leaf = 0; leaf < count; leaf++)
         {
             arguments[index].leaves[leaf] =
@@ -2224,7 +2225,7 @@ bool tb_shader_write_c(const tb_shader_form *form, const tb_shader_reflection *r
     {
         return false;
     }
-    *source = tb_array_data(text);
+    *source = (const char *)tb_array_data(text);
     *size = tb_array_length(text);
     return true;
 }

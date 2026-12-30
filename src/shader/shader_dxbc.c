@@ -136,7 +136,7 @@ static bool read_message(const char *text, size_t begin, size_t end, message *ou
         const char *text;
         tb_shader_severity severity;
     } markers[] = {{"error X", TB_SHADER_ERROR}, {"warning X", TB_SHADER_WARNING}};
-    const message empty = {0};
+    const message empty = TB_ZERO;
     *out = empty;
     size_t found = TB_STR_NOT_FOUND;
     for (size_t index = 0; index < sizeof(markers) / sizeof(markers[0]); index++)
@@ -201,7 +201,7 @@ static bool names_text(const char *path, const char *name)
 
 static const char *copy_range(tb_arena *arena, const char *text, size_t begin, size_t end)
 {
-    char *const copy = tb_arena_alloc(arena, end - begin + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(arena, end - begin + 1, 1);
     memcpy(copy, text + begin, end - begin);
     copy[end - begin] = '\0';
     return copy;
@@ -217,13 +217,13 @@ size_t tb_shader_d3dcompiler_diagnostics(const char *messages, size_t length, co
         size_t end = tb_str_find_char(messages, begin, length, '\n');
         end = end == TB_STR_NOT_FOUND ? length : end;
         const size_t next = end + 1;
-        message read = {0};
+        message read = TB_ZERO;
         if (!read_message(messages, begin, end, &read))
         {
             begin = next;
             continue;
         }
-        tb_shader_diagnostic diagnostic = {0};
+        tb_shader_diagnostic diagnostic = TB_ZERO;
         diagnostic.severity = read.severity;
         diagnostic.message = copy_range(arena, messages, read.text_begin, read.text_end);
         diagnostic.path = "";
@@ -280,7 +280,8 @@ static void *wrap(const tb_shader_hlsl *hlsl, const void *code, size_t code_size
                   size_t *size)
 {
     const size_t start = code_offset(hlsl->slot_count);
-    uint8_t *const bytes = tb_arena_calloc(arena, start + code_size, 1, sizeof(uint32_t));
+    uint8_t *const bytes =
+        (uint8_t *)tb_arena_calloc(arena, start + code_size, 1, sizeof(uint32_t));
     put_u32(bytes, TB_SHADER_DXBC_MAGIC);
     put_u32(bytes + 4, TB_SHADER_DXBC_VERSION);
     put_u32(bytes + 8, hlsl->slot_count);
@@ -308,7 +309,7 @@ static void *wrap(const tb_shader_hlsl *hlsl, const void *code, size_t code_size
 
 bool tb_shader_dxbc_read(const void *bytes, size_t size, tb_shader_dxbc_shader *shader)
 {
-    const uint8_t *const at = bytes;
+    const uint8_t *const at = (const uint8_t *)bytes;
     const tb_shader_dxbc_shader empty = {0};
     *shader = empty;
     if (bytes == NULL || size < TB_SHADER_DXBC_HEADER_BYTES ||
@@ -390,7 +391,7 @@ bool tb_shader_write_dxbc(const tb_shader_hlsl *hlsl, const tb_shader_compile_re
     else if (dxbc->error_count == 0)
     {
         /* A failure must say why, though the compiler's messages did not. */
-        tb_shader_diagnostic diagnostic = {0};
+        tb_shader_diagnostic diagnostic = TB_ZERO;
         diagnostic.severity = TB_SHADER_ERROR;
         diagnostic.path = "";
         diagnostic.message = tb_fmt_string(&allocator, "d3dcompiler: %s", error.message);

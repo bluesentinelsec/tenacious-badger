@@ -13,7 +13,7 @@
  * removed as dead. (This is not synchronization, for which volatile is never used.) */
 static void tb_chacha20_wipe(void *memory, size_t length)
 {
-    volatile unsigned char *bytes = memory;
+    volatile unsigned char *bytes = (volatile unsigned char *)memory;
     while (length > 0)
     {
         *bytes = 0;
@@ -92,8 +92,8 @@ void tb_chacha20_xor(const uint8_t key[TB_CHACHA20_KEY_SIZE],
                      const uint8_t nonce[TB_CHACHA20_NONCE_SIZE], uint64_t offset,
                      const void *input, void *output, size_t length)
 {
-    const uint8_t *source = input;
-    uint8_t *destination = output;
+    const uint8_t *source = (const uint8_t *)input;
+    uint8_t *destination = (uint8_t *)output;
     uint8_t block[TB_CHACHA20_BLOCK] = {0};
     TB_ASSERT(key != NULL);
     TB_ASSERT(nonce != NULL);
@@ -144,7 +144,7 @@ static bool tb_chacha20_fits(uint64_t offset, size_t length)
 static tb_stream_result tb_chacha20_stream_read(void *state, void *bytes, size_t capacity,
                                                 size_t *transferred)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     tb_stream_result result = TB_STREAM_OK;
     *transferred = 0;
     if (!tb_chacha20_fits(stream->position, capacity))
@@ -160,7 +160,7 @@ static tb_stream_result tb_chacha20_stream_read(void *state, void *bytes, size_t
 static tb_stream_result tb_chacha20_stream_read_at(void *state, uint64_t offset, void *bytes,
                                                    size_t capacity, size_t *transferred)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     tb_stream_result result = TB_STREAM_OK;
     *transferred = 0;
     if (!tb_chacha20_fits(offset, capacity))
@@ -175,7 +175,7 @@ static tb_stream_result tb_chacha20_stream_read_at(void *state, uint64_t offset,
 static tb_stream_result tb_chacha20_stream_write(void *state, const void *bytes, size_t length,
                                                  size_t *transferred)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     uint8_t buffer[TB_CHACHA20_WRITE_BUFFER] = {0};
     const size_t piece = length < sizeof(buffer) ? length : sizeof(buffer);
     tb_stream_result result = TB_STREAM_OK;
@@ -195,7 +195,7 @@ static tb_stream_result tb_chacha20_stream_write(void *state, const void *bytes,
 static tb_stream_result tb_chacha20_stream_seek(void *state, int64_t offset,
                                                 tb_stream_origin origin, uint64_t *position)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     const tb_stream_result result = tb_stream_seek(&stream->inner, offset, origin, position);
     if (result == TB_STREAM_OK)
     {
@@ -206,19 +206,19 @@ static tb_stream_result tb_chacha20_stream_seek(void *state, int64_t offset,
 
 static tb_stream_result tb_chacha20_stream_size(void *state, uint64_t *size)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     return tb_stream_size(&stream->inner, size);
 }
 
 static tb_stream_result tb_chacha20_stream_flush(void *state)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     return tb_stream_flush(&stream->inner);
 }
 
 static tb_stream_result tb_chacha20_stream_release(void *state)
 {
-    tb_chacha20_stream *const stream = state;
+    tb_chacha20_stream *const stream = (tb_chacha20_stream *)state;
     const tb_allocator allocator = stream->allocator;
     tb_chacha20_wipe(stream->key, sizeof(stream->key));
     TB_ALLOCATOR_DELETE(&allocator, tb_chacha20_stream, stream);

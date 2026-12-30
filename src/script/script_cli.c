@@ -69,7 +69,7 @@ typedef struct tb_script_cli_program
 
 static void tb_script_cli_release(mrb_state *mrb, void *data)
 {
-    tb_script_cli_program *program = data;
+    tb_script_cli_program *program = (tb_script_cli_program *)data;
     (void)mrb;
     if (program == NULL)
     {
@@ -90,7 +90,7 @@ static const mrb_data_type tb_script_cli_type = {"Badger::Cli::Program", tb_scri
 
 static tb_script_cli_program *tb_script_cli_program_of(mrb_state *mrb, mrb_value self)
 {
-    return mrb_data_check_get_ptr(mrb, self, &tb_script_cli_type);
+    return (tb_script_cli_program *)mrb_data_check_get_ptr(mrb, self, &tb_script_cli_type);
 }
 
 static struct RClass *tb_script_cli_error(mrb_state *mrb)
@@ -377,7 +377,7 @@ typedef struct tb_script_cli_sink
 
 static void tb_script_cli_write(void *context, const char *bytes, size_t length)
 {
-    tb_script_cli_sink *sink = context;
+    tb_script_cli_sink *sink = (tb_script_cli_sink *)context;
     const tb_script_console *console = sink->script->console;
     if (console != NULL && console->write_stream != NULL)
     {
@@ -465,14 +465,14 @@ static mrb_value tb_script_cli_parse(mrb_state *mrb, mrb_value self)
         }
     }
     const tb_cli_command command = {.name = program->name,
-                                    .version = program->version,
                                     .description = program->description,
+                                    .version = program->version,
                                     .options = options,
                                     .option_count = program->count};
 
     const mrb_int given = RARRAY_LEN(args);
     const size_t count = (size_t)given + 1u;
-    char **arguments = tb_calloc(count, sizeof(*arguments));
+    char **arguments = (char **)tb_calloc(count, sizeof(*arguments));
     arguments[0] = program->name;
     for (mrb_int index = 0; index < given; index++)
     {
@@ -490,7 +490,7 @@ static mrb_value tb_script_cli_parse(mrb_state *mrb, mrb_value self)
         tb_cli_parse(&command, count, (const char *const *)arguments, &outcome);
     if (result != TB_CLI_OK)
     {
-        tb_script *script = mrb->ud;
+        tb_script *script = (tb_script *)mrb->ud;
         tb_script_cli_sink out = {script, TB_SCRIPT_OUTPUT};
         tb_script_cli_sink err = {script, TB_SCRIPT_ERROR};
         const int status =

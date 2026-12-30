@@ -264,7 +264,7 @@ static void tb_gui_combo_reveal(tb_gui_combobox *box, int32_t index)
 
 static void tb_gui_combo_draw_list(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_combobox *const box = data;
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)data;
     const tb_style *const style = tb_style_of(box->list);
     const float border = style->border_width;
     const tb_canvas_rect list = tb_gui_paint_rect(paint);
@@ -354,7 +354,9 @@ static void tb_gui_combo_close(tb_widget widget, tb_gui_combobox *box)
 bool tb_combobox_open(tb_widget widget)
 {
     const tb_gui_combobox *const box =
-        tb_widget_class_of(widget) == tb_combobox_class() ? tb_widget_data(widget) : NULL;
+        (const tb_gui_combobox *)(tb_widget_class_of(widget) == tb_combobox_class()
+                                      ? tb_widget_data(widget)
+                                      : NULL);
     return box != NULL && tb_gui_combo_is_open(box);
 }
 
@@ -370,7 +372,7 @@ static tb_gui_edges tb_gui_combo_insets(tb_widget widget, const void *data)
 
 static tb_vec2 tb_gui_combo_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_combobox *const box = data;
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)data;
     const float line = tb_gui_values_measures(widget).line_height;
     float width = tb_gui_values_char_width(widget, TB_GUI_COMBO_LEAST_WIDTH);
 
@@ -392,7 +394,7 @@ static tb_vec2 tb_gui_combo_measure(tb_widget widget, const void *data)
 
 static void tb_gui_combo_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_combobox *const box = data;
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)data;
     const bool open = tb_gui_combo_is_open(box);
     /* Open, it is drawn pressed. */
     const tb_style *const style =
@@ -427,7 +429,7 @@ static void tb_gui_combo_draw(tb_widget widget, const void *data, tb_gui_paint *
  * after every other widget. */
 static void tb_gui_combo_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    const tb_gui_combobox *const box = data;
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)data;
 
     (void)widget;
     if (tb_gui_combo_is_open(box))
@@ -541,7 +543,7 @@ static bool tb_gui_combo_wheel(tb_widget widget, tb_gui_combobox *box, const tb_
 
 static bool tb_gui_combo_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
     switch (event->kind)
     {
     case TB_GUI_EVENT_PRESS:
@@ -591,7 +593,7 @@ static bool tb_gui_combo_event(tb_widget widget, void *data, const tb_gui_event 
 static tb_vec2 tb_gui_combo_list_measure(tb_widget widget, const void *data)
 {
     const tb_widget owner = tb_widget_parent(widget);
-    const tb_gui_combobox *const box = tb_widget_data(owner);
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)tb_widget_data(owner);
     const float border = tb_style_in(widget, 0)->border_width;
 
     (void)data;
@@ -613,7 +615,7 @@ static void tb_gui_combo_list_draw(tb_widget widget, const void *data, tb_gui_pa
 static bool tb_gui_combo_list_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
     const tb_widget owner = tb_widget_parent(widget);
-    tb_gui_combobox *const box = tb_widget_data(owner);
+    tb_gui_combobox *const box = (tb_gui_combobox *)tb_widget_data(owner);
 
     (void)data;
     switch (event->kind)
@@ -668,8 +670,8 @@ static bool tb_gui_combo_list_event(tb_widget widget, void *data, const tb_gui_e
 }
 
 static const tb_widget_class tb_gui_combo_list_kind = {.name = "combobox_list",
-                                                       .role = TB_GUI_ROLE_LIST,
                                                        .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                       .role = TB_GUI_ROLE_LIST,
                                                        .measure = tb_gui_combo_list_measure,
                                                        .draw = tb_gui_combo_list_draw,
                                                        .event = tb_gui_combo_list_event,
@@ -687,13 +689,13 @@ static const tb_widget_class *tb_gui_combo_list_class(void)
 static bool tb_gui_combo_get_current(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    *value = tb_gui_int(tb_gui_combo_current(data));
+    *value = tb_gui_int(tb_gui_combo_current((const tb_gui_combobox *)data));
     return true;
 }
 
 static bool tb_gui_combo_set_current(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
 
     (void)widget;
     if (value->integer == TB_GUI_NO_INDEX && !tb_var_alive(box->variable))
@@ -711,7 +713,7 @@ static bool tb_gui_combo_set_current(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_combo_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_combobox *const box = data;
+    const tb_gui_combobox *const box = (const tb_gui_combobox *)data;
 
     (void)widget;
     *value = tb_gui_variable(box->variable);
@@ -720,7 +722,7 @@ static bool tb_gui_combo_get_variable(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_combo_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
     const tb_gui_type type = tb_var_type(value->variable);
 
     if (!tb_gui_var_of_widget(widget, value->variable) ||
@@ -741,18 +743,18 @@ static bool tb_gui_combo_get_size(const tb_gui_combobox *box, bool height, tb_gu
 static bool tb_gui_combo_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    return tb_gui_combo_get_size(data, false, value);
+    return tb_gui_combo_get_size((const tb_gui_combobox *)data, false, value);
 }
 
 static bool tb_gui_combo_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
     (void)widget;
-    return tb_gui_combo_get_size(data, true, value);
+    return tb_gui_combo_get_size((const tb_gui_combobox *)data, true, value);
 }
 
 static bool tb_gui_combo_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
 
     (void)widget;
     if (value->integer < 0)
@@ -765,7 +767,7 @@ static bool tb_gui_combo_set_width(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_combo_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
 
     (void)widget;
     if (value->integer < 1)
@@ -778,7 +780,7 @@ static bool tb_gui_combo_set_height(tb_widget widget, void *data, const tb_gui_v
 
 static void tb_gui_combo_init(tb_widget widget, void *data)
 {
-    tb_gui_combobox *const box = data;
+    tb_gui_combobox *const box = (tb_gui_combobox *)data;
 
     (void)widget;
     box->current = TB_GUI_NO_INDEX;
@@ -812,12 +814,12 @@ static const tb_gui_property tb_gui_combo_properties[] = {
 
 static const tb_widget_class tb_gui_combo_kind = {
     .name = "combobox",
-    .role = TB_GUI_ROLE_COMBO_BOX,
     .data_size = sizeof(tb_gui_combobox),
     .properties = tb_gui_combo_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_combo_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_COMBO_BOX,
     .init = tb_gui_combo_init,
     .measure = tb_gui_combo_measure,
     .insets = tb_gui_combo_insets,
@@ -844,7 +846,7 @@ static char *tb_gui_combo_join(const tb_blocks *blocks, const char *const *value
         TB_ASSERT_MSG(size < SIZE_MAX - length - 2, "too many values");
         length += size + 1;
     }
-    joined = tb_blocks_alloc(blocks, length + 1);
+    joined = (char *)tb_blocks_alloc(blocks, length + 1);
     for (size_t index = 0; index < count; index++)
     {
         const size_t size = tb_str_length(values[index]);

@@ -863,6 +863,7 @@ These C and workflow standards are binding for all project code.
 ### Compiler Behavior
 - Enable the strongest practical warning set for each supported compiler, and treat warnings as errors in project-owned code and CI.
 - Keep compiler-specific warning flags in compiler-specific build settings.
+- Keep every source to what C++ takes as well as C: the engine is C17 and is built as C, and the `tb_cpp` target has a C++ compiler read each source ([what to write](docs/conventions.md#c-that-is-also-c)).
 - Do not suppress a warning silently. If a warning is intentional, explain why and use the narrowest possible suppression; ask the user before suppressing a warning.
 - Enable sanitizers when supported by the compiler. Sanitizer builds are intended for testing, so they should usually be standalone development binaries; release builds should not have sanitizer behavior.
 - Debug builds must have debug symbols enabled and optimization disabled; release builds should be stripped with optimization enabled (-O3 is preferred when available).

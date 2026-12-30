@@ -220,7 +220,7 @@ static void tb_ruby_repl_view_keep(tb_ruby_repl_view *view, tb_script_stream str
 static bool tb_ruby_repl_view_write_stream(void *context, tb_script_stream stream,
                                            const char *bytes, size_t length)
 {
-    tb_ruby_repl_view *view = context;
+    tb_ruby_repl_view *view = (tb_ruby_repl_view *)context;
     tb_mutex_lock(&view->mutex);
     tb_ruby_repl_view_keep(view, stream, TB_RUBY_REPL_STYLE_TEXT, tb_text_make(bytes, length));
     tb_mutex_unlock(&view->mutex);
@@ -230,7 +230,7 @@ static bool tb_ruby_repl_view_write_stream(void *context, tb_script_stream strea
 static void tb_ruby_repl_view_output(tb_script_stream stream, uint32_t style, tb_text text,
                                      void *user)
 {
-    tb_ruby_repl_view *view = user;
+    tb_ruby_repl_view *view = (tb_ruby_repl_view *)user;
     tb_mutex_lock(&view->mutex);
     tb_ruby_repl_view_keep(view, stream, style, text);
     tb_mutex_unlock(&view->mutex);
@@ -242,7 +242,7 @@ static void tb_ruby_repl_view_output(tb_script_stream stream, uint32_t style, tb
 static bool tb_ruby_repl_view_read_input(void *context, char *bytes, size_t capacity,
                                          size_t *length)
 {
-    tb_ruby_repl_view *view = context;
+    tb_ruby_repl_view *view = (tb_ruby_repl_view *)context;
     *length = 0;
     tb_mutex_lock(&view->mutex);
     if (view->line_taken >= view->line.length)
@@ -279,7 +279,7 @@ static bool tb_ruby_repl_view_flush(void *context)
 
 static void tb_ruby_repl_view_main(void *argument)
 {
-    tb_ruby_repl_view *view = argument;
+    tb_ruby_repl_view *view = (tb_ruby_repl_view *)argument;
     tb_text_builder entry = TB_TEXT_BUILDER_INIT;
     tb_mutex_lock(&view->mutex);
     for (;;)
@@ -341,7 +341,7 @@ static void tb_ruby_repl_view_stop(tb_ruby_repl_view *view)
 /* The transcript's text, borrowed until it changes. */
 static tb_text tb_ruby_repl_view_transcript_text(const tb_ruby_repl_view *view)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     if (!tb_widget_get(view->transcript, "text", &value) || value.type != TB_GUI_TYPE_TEXT)
     {
         return TB_TEXT("");
@@ -445,7 +445,7 @@ static void tb_ruby_repl_view_say(tb_ruby_repl_view *view, uint32_t style, tb_te
 static size_t tb_ruby_repl_view_highlight(tb_widget widget, tb_text text, size_t begin, size_t end,
                                           tb_text_box_span *spans, size_t capacity, void *user)
 {
-    const tb_ruby_repl_view *view = user;
+    const tb_ruby_repl_view *view = (const tb_ruby_repl_view *)user;
     (void)text;
     const tb_style *style = tb_style_of(widget);
     const tb_vec4 plain = style != NULL ? style->text_color : (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
@@ -618,7 +618,7 @@ static tb_edit_signal tb_ruby_repl_view_keep_typed(tb_ruby_repl_view *view, cons
     {
         return TB_EDIT_SIGNAL_BELL;
     }
-    tb_ruby_repl_view_typed typed = {0};
+    tb_ruby_repl_view_typed typed = TB_ZERO;
     if (key != NULL)
     {
         typed.key = *key;
@@ -805,7 +805,7 @@ static void tb_ruby_repl_view_tick(tb_gui *gui, double seconds, void *user)
 {
     (void)gui;
     (void)seconds;
-    tb_ruby_repl_view_poll(user);
+    tb_ruby_repl_view_poll((tb_ruby_repl_view *)user);
 }
 
 /* ---------------------------------------------------------------------------
@@ -832,7 +832,7 @@ static const tb_widget_style_desc tb_ruby_repl_input_style = {
 
 static tb_font_spec tb_ruby_repl_view_font(const tb_ruby_repl_view *view)
 {
-    tb_font_spec font = {0};
+    tb_font_spec font = TB_ZERO;
     font.role = TB_FONT_ROLE_MONOSPACE;
     font.weight = TB_FONT_WEIGHT_REGULAR;
     font.size = view->font_size;
@@ -916,7 +916,7 @@ static tb_ruby_repl_view_shown tb_ruby_repl_view_now(tb_ruby_repl_view *view, si
 
 static tb_vec2 tb_ruby_repl_input_measure(tb_widget widget, const void *data)
 {
-    const tb_ruby_repl_input *input = data;
+    const tb_ruby_repl_input *input = (const tb_ruby_repl_input *)data;
     tb_ruby_repl_view *view = input->view;
     if (view == NULL)
     {
@@ -1069,7 +1069,7 @@ static void tb_ruby_repl_view_draw_list(const tb_ruby_repl_view *view, tb_gui_pa
 
 static void tb_ruby_repl_input_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_ruby_repl_input *input = data;
+    const tb_ruby_repl_input *input = (const tb_ruby_repl_input *)data;
     tb_ruby_repl_view *view = input->view;
     const tb_style *style = tb_style_of(widget);
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
@@ -1173,7 +1173,7 @@ static void tb_ruby_repl_view_type_key(tb_ruby_repl_view *view, const tb_keystro
 
 static bool tb_ruby_repl_input_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_ruby_repl_input *input = data;
+    tb_ruby_repl_input *input = (tb_ruby_repl_input *)data;
     tb_ruby_repl_view *view = input->view;
     if (view == NULL || view->stopped)
     {
@@ -1202,7 +1202,7 @@ static bool tb_ruby_repl_input_event(tb_widget widget, void *data, const tb_gui_
             (void)tb_ruby_repl_view_key(view, &end_it);
             return true;
         }
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         if (!tb_window_keys_down(&view->window_keys, event->key, event->modifiers, &key))
         {
             /* Its text comes; a key no keystroke names is not the input's. */
@@ -1218,7 +1218,7 @@ static bool tb_ruby_repl_input_event(tb_widget widget, void *data, const tb_gui_
     }
     if (event->kind == TB_GUI_EVENT_TEXT && event->text != NULL)
     {
-        tb_keystroke keys[TB_WINDOW_KEYS_MOST] = {0};
+        tb_keystroke keys[TB_WINDOW_KEYS_MOST] = TB_ZERO;
         const size_t count = tb_window_keys_text(&view->window_keys, tb_text_from_cstr(event->text),
                                                  keys, TB_WINDOW_KEYS_MOST);
         for (size_t index = 0; index < count; index++)
@@ -1251,7 +1251,7 @@ static const tb_widget_class tb_ruby_repl_input_kind = {
  * stopped, and nothing more is drawn. */
 static void tb_ruby_repl_view_widget_destroyed(tb_widget widget, void *data)
 {
-    tb_ruby_repl_view_link *link = data;
+    tb_ruby_repl_view_link *link = (tb_ruby_repl_view_link *)data;
     (void)widget;
     if (link->view == NULL)
     {
@@ -1306,10 +1306,10 @@ static float tb_ruby_repl_view_font_size(const tb_ruby_repl_view_options *option
 static void tb_ruby_repl_view_make_widgets(tb_ruby_repl_view *view, tb_widget parent)
 {
     view->root = tb_widget_create(parent, &tb_ruby_repl_view_kind);
-    tb_ruby_repl_view_link *link = tb_widget_data(view->root);
+    tb_ruby_repl_view_link *link = (tb_ruby_repl_view_link *)tb_widget_data(view->root);
     link->view = view;
-    (void)tb_grid_row_configure(view->root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(view->root, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(view->root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(view->root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 
     tb_text_box_desc desc = {0};
     desc.read_only = true;
@@ -1317,18 +1317,18 @@ static void tb_ruby_repl_view_make_widgets(tb_ruby_repl_view *view, tb_widget pa
     desc.width = 80;
     desc.height = 20;
     view->transcript = tb_text_box(view->root, &desc);
-    tb_style_value font = {0};
+    tb_style_value font = TB_ZERO;
     font.type = TB_STYLE_FONT;
     font.font = tb_ruby_repl_view_font(view);
     (void)tb_widget_override_style(view->transcript, "font", 0, &font);
     (void)tb_text_box_set_highlighter(view->transcript, tb_ruby_repl_view_highlight, view);
-    (void)tb_grid(view->transcript,
-                  &(tb_grid_options){.row = 0, .sticky = TB_STICKY_NSEW, .pady = {0.0f, 4.0f}});
+    (void)tb_grid(view->transcript, TB_TEMPORARY(tb_grid_options, .row = 0,
+                                                 .sticky = TB_STICKY_NSEW, .pady = {0.0f, 4.0f}));
 
     view->input = tb_widget_create(view->root, &tb_ruby_repl_input_kind);
-    tb_ruby_repl_input *input = tb_widget_data(view->input);
+    tb_ruby_repl_input *input = (tb_ruby_repl_input *)tb_widget_data(view->input);
     input->view = view;
-    (void)tb_grid(view->input, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_EW});
+    (void)tb_grid(view->input, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_EW));
 }
 
 tb_script_result tb_ruby_repl_view_create(tb_widget parent,
@@ -1343,7 +1343,7 @@ tb_script_result tb_ruby_repl_view_create(tb_widget parent,
     {
         options = &none;
     }
-    tb_ruby_repl_view *made = tb_calloc(1, sizeof(*made));
+    tb_ruby_repl_view *made = (tb_ruby_repl_view *)tb_calloc(1, sizeof(*made));
     made->console.write_stream = tb_ruby_repl_view_write_stream;
     made->console.read_input = tb_ruby_repl_view_read_input;
     made->console.flush = tb_ruby_repl_view_flush;
@@ -1419,9 +1419,9 @@ void tb_ruby_repl_view_destroy(tb_ruby_repl_view *view)
         (void)tb_gui_timer_cancel(view->timer);
         if (tb_widget_alive(view->root))
         {
-            tb_ruby_repl_view_link *link = tb_widget_data(view->root);
+            tb_ruby_repl_view_link *link = (tb_ruby_repl_view_link *)tb_widget_data(view->root);
             link->view = NULL;
-            tb_ruby_repl_input *input = tb_widget_data(view->input);
+            tb_ruby_repl_input *input = (tb_ruby_repl_input *)tb_widget_data(view->input);
             if (input != NULL)
             {
                 input->view = NULL;

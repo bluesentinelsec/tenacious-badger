@@ -308,7 +308,7 @@ bool tb_gamepad_ignored(const char *list, uint16_t vendor, uint16_t product)
 tb_gamepad_system *tb_gamepad_system_make(const tb_gamepad_ops *ops, void *native,
                                           tb_gamepad_clock *clock)
 {
-    tb_gamepad_system *const system = tb_calloc(1, sizeof(*system));
+    tb_gamepad_system *const system = (tb_gamepad_system *)tb_calloc(1, sizeof(*system));
 
     TB_ASSERT(ops != NULL);
     TB_ASSERT(clock != NULL);

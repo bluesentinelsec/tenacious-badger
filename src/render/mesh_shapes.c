@@ -26,8 +26,8 @@ static uint32_t tb_shape_vertex(tb_shape *shape, tb_vec3 position, tb_vec3 norma
     if (shape->vertex_count == shape->vertex_capacity)
     {
         shape->vertex_capacity = shape->vertex_capacity == 0 ? 64 : shape->vertex_capacity * 2;
-        shape->vertices =
-            tb_realloc_array(shape->vertices, shape->vertex_capacity, sizeof(*shape->vertices));
+        shape->vertices = (tb_mesh_vertex *)tb_realloc_array(
+            shape->vertices, shape->vertex_capacity, sizeof(*shape->vertices));
     }
     shape->vertices[shape->vertex_count] =
         (tb_mesh_vertex){position, tb_vec3_normalize(normal), uv};
@@ -40,8 +40,8 @@ static void tb_shape_triangle(tb_shape *shape, uint32_t a, uint32_t b, uint32_t 
     if (shape->index_count + 3 > shape->index_capacity)
     {
         shape->index_capacity = shape->index_capacity == 0 ? 192 : shape->index_capacity * 2;
-        shape->indices =
-            tb_realloc_array(shape->indices, shape->index_capacity, sizeof(*shape->indices));
+        shape->indices = (uint32_t *)tb_realloc_array(shape->indices, shape->index_capacity,
+                                                      sizeof(*shape->indices));
     }
     shape->indices[shape->index_count] = a;
     shape->indices[shape->index_count + 1] = b;

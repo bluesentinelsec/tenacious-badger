@@ -70,9 +70,10 @@ uint32_t tb_rhi_table_take(tb_rhi_table *table)
     {
         if (table->used / TB_RHI_CHUNK_SLOTS == table->chunk_count)
         {
-            table->chunks =
-                tb_realloc_array(table->chunks, table->chunk_count + 1, sizeof(*table->chunks));
-            table->chunks[table->chunk_count] = tb_calloc(TB_RHI_CHUNK_SLOTS, sizeof(tb_rhi_slot));
+            table->chunks = (tb_rhi_slot **)tb_realloc_array(table->chunks, table->chunk_count + 1,
+                                                             sizeof(*table->chunks));
+            table->chunks[table->chunk_count] =
+                (tb_rhi_slot *)tb_calloc(TB_RHI_CHUNK_SLOTS, sizeof(tb_rhi_slot));
             table->chunk_count++;
         }
         index = table->used;
@@ -98,8 +99,8 @@ void tb_rhi_table_give(tb_rhi_table *table, uint32_t index)
     if (table->vacant_count == table->vacant_capacity)
     {
         table->vacant_capacity = table->vacant_capacity == 0 ? 16 : table->vacant_capacity * 2;
-        table->vacant =
-            tb_realloc_array(table->vacant, table->vacant_capacity, sizeof(*table->vacant));
+        table->vacant = (uint32_t *)tb_realloc_array(table->vacant, table->vacant_capacity,
+                                                     sizeof(*table->vacant));
     }
     table->vacant[table->vacant_count] = index;
     table->vacant_count++;
@@ -164,7 +165,7 @@ void tb_rhi_index_give(tb_rhi_index_pool *pool, uint32_t index)
     /* At most `capacity` indices are out, so the free list never exceeds it. */
     if (pool->vacant == NULL)
     {
-        pool->vacant = tb_calloc(pool->capacity, sizeof(*pool->vacant));
+        pool->vacant = (uint32_t *)tb_calloc(pool->capacity, sizeof(*pool->vacant));
     }
     pool->vacant[pool->vacant_count] = index;
     pool->vacant_count++;
@@ -329,8 +330,8 @@ void tb_rhi_retire(tb_rhi_device *device, tb_rhi_kind kind, uint32_t index, uint
     {
         device->retired_capacity =
             device->retired_capacity == 0 ? 16 : device->retired_capacity * 2;
-        device->retired =
-            tb_realloc_array(device->retired, device->retired_capacity, sizeof(*device->retired));
+        device->retired = (tb_rhi_retired *)tb_realloc_array(
+            device->retired, device->retired_capacity, sizeof(*device->retired));
     }
     device->retired[device->retired_count] = (tb_rhi_retired){
         .kind = kind, .object = slot->object, .indices = slot->indices, .after = device->submitted};
@@ -353,7 +354,7 @@ tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table, struct 
                                       tb_rhi_error *error)
 {
     tb_rhi_device *made = NULL;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     void *state = NULL;
     tb_rhi_result result = TB_RHI_OK;
 
@@ -370,7 +371,7 @@ tb_rhi_result tb_rhi_device_create_on(const tb_rhi_backend_table *table, struct 
     {
         return result;
     }
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_rhi_device *)tb_calloc(1, sizeof(*made));
     made->table = table;
     made->state = state;
     made->info = info;
@@ -415,9 +416,9 @@ static const tb_rhi_backend_entry *tb_rhi_entry_of(const tb_rhi_backend_list *li
 
 /* A backend chosen by name that the platform does not have: "not
  * implemented", with the next step, which ends the process. */
-static _Noreturn void tb_rhi_not_implemented(const tb_rhi_backend_list *list,
-                                             const tb_rhi_device_options *options,
-                                             const tb_rhi_backend_entry *entry)
+static TB_NORETURN void tb_rhi_not_implemented(const tb_rhi_backend_list *list,
+                                               const tb_rhi_device_options *options,
+                                               const tb_rhi_backend_entry *entry)
 {
     const char *const name = tb_rhi_backend_name(options->backend);
     const char *const why = entry == NULL ? "which does not build it" : "not written yet";
@@ -732,7 +733,7 @@ static void tb_rhi_texture_check(const tb_rhi_texture_desc *desc)
 tb_rhi_result tb_rhi_texture_create(tb_rhi_device *device, const tb_rhi_texture_desc *desc,
                                     tb_rhi_texture *texture, tb_rhi_error *error)
 {
-    tb_rhi_texture_desc filled = {0};
+    tb_rhi_texture_desc filled = TB_ZERO;
     tb_rhi_indices indices = {0};
     void *object = NULL;
     tb_rhi_slot *slot = NULL;
@@ -887,7 +888,7 @@ tb_rhi_result tb_rhi_shader_create_with_origin(tb_rhi_device *device,
                                                tb_rhi_error *error)
 {
     const tb_rhi_indices none = {.read = TB_RHI_NO_INDEX, .write = TB_RHI_NO_INDEX};
-    tb_rhi_shader_desc kept = {0};
+    tb_rhi_shader_desc kept = TB_ZERO;
     char entry[TB_RHI_ENTRY_CAPACITY] = {0};
     tb_rhi_shader_data *data = NULL;
     void *object = NULL;
@@ -1132,7 +1133,7 @@ tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *
                                        const tb_rhi_swap_chain_desc *desc,
                                        tb_rhi_swap_chain **chain, tb_rhi_error *error)
 {
-    tb_rhi_swap_chain_desc filled = {0};
+    tb_rhi_swap_chain_desc filled = TB_ZERO;
     tb_rhi_swap_chain_images images = {0};
     tb_rhi_swap_chain *made = NULL;
     void *object = NULL;
@@ -1162,7 +1163,7 @@ tb_rhi_result tb_rhi_swap_chain_create(tb_rhi_device *device, struct tb_window *
     {
         return result;
     }
-    made = tb_calloc(1, sizeof(*made));
+    made = (tb_rhi_swap_chain *)tb_calloc(1, sizeof(*made));
     made->device = device;
     made->object = object;
     made->vsync = filled.vsync;

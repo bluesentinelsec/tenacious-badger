@@ -485,7 +485,9 @@ static void tb_x11_clipboard_answer(tb_x11_clipboard *clipboard,
         size_t length = 0;
         char *bytes = NULL;
         tb_x11_clipboard_name(clipboard, request->target, name);
-        bytes = name[0] != '\0' ? tb_clipboard_store_serve(&selection->store, name, &length) : NULL;
+        bytes =
+            (char *)(name[0] != '\0' ? tb_clipboard_store_serve(&selection->store, name, &length)
+                                     : NULL);
         if (bytes != NULL)
         {
             /* TEXT lets the owner choose the encoding: UTF-8. */
@@ -723,10 +725,10 @@ static tb_clipboard_result tb_x11_clipboard_choose(tb_x11_clipboard *clipboard,
     {
         return tb_x11_clipboard_failure(state);
     }
-    atoms = tb_clipboard_incoming_take(&clipboard->incoming, &length);
+    atoms = (tb_x11_id *)tb_clipboard_incoming_take(&clipboard->incoming, &length);
     count = atoms != NULL && clipboard->incoming_format == 32 ? length / sizeof(tb_x11_id) : 0;
-    names = tb_calloc(count + 1u, sizeof(*names));
-    offered = tb_calloc(count + 1u, sizeof(*offered));
+    names = (char (*)[128])tb_calloc(count + 1u, sizeof(*names));
+    offered = (const char **)tb_calloc(count + 1u, sizeof(*offered));
     for (size_t index = 0; index < count; index++)
     {
         tb_x11_clipboard_name(clipboard, atoms[index], names[index]);
@@ -903,7 +905,7 @@ bool tb_x11_clipboard_event(tb_x11_clipboard *clipboard, void *event)
     type = *(const int *)event;
     if (clipboard->has_xfixes && type == clipboard->xfixes_event_base + TB_XFIXES_SELECTION_NOTIFY)
     {
-        const tb_xfixes_selection_notify *const changed = event;
+        const tb_xfixes_selection_notify *const changed = (const tb_xfixes_selection_notify *)event;
         tb_x11_selection *const selection =
             tb_x11_clipboard_selection(clipboard, changed->selection);
         /* This program's own copy was counted when it was made. */
@@ -917,10 +919,10 @@ bool tb_x11_clipboard_event(tb_x11_clipboard *clipboard, void *event)
     {
     case TB_X11_SELECTION_REQUEST:
         tb_x11_clipboard_forget_stale(clipboard);
-        tb_x11_clipboard_answer(clipboard, event);
+        tb_x11_clipboard_answer(clipboard, (const tb_x11_selection_request *)event);
         return true;
     case TB_X11_SELECTION_CLEAR: {
-        const tb_x11_selection_clear *const cleared = event;
+        const tb_x11_selection_clear *const cleared = (const tb_x11_selection_clear *)event;
         tb_x11_selection *const selection =
             tb_x11_clipboard_selection(clipboard, cleared->selection);
         if (selection != NULL)
@@ -939,10 +941,10 @@ bool tb_x11_clipboard_event(tb_x11_clipboard *clipboard, void *event)
             return false;
             /* coverage-on */
         }
-        tb_x11_clipboard_on_notify(clipboard, event);
+        tb_x11_clipboard_on_notify(clipboard, (const tb_x11_selection_notify *)event);
         return true;
     case TB_X11_PROPERTY_NOTIFY: {
-        const tb_x11_property_notify *const changed = event;
+        const tb_x11_property_notify *const changed = (const tb_x11_property_notify *)event;
         if (changed->window != clipboard->window)
         {
             return tb_x11_clipboard_send_part(clipboard, changed);
@@ -962,7 +964,7 @@ bool tb_x11_clipboard_event(tb_x11_clipboard *clipboard, void *event)
 
 tb_x11_clipboard *tb_x11_clipboard_open(tb_window_system *system, void *display, unsigned long root)
 {
-    tb_x11_clipboard *const clipboard = tb_calloc(1, sizeof(tb_x11_clipboard));
+    tb_x11_clipboard *const clipboard = (tb_x11_clipboard *)tb_calloc(1, sizeof(tb_x11_clipboard));
     long request_bytes = 0;
 
     clipboard->system = system;

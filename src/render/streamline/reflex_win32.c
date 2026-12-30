@@ -82,7 +82,7 @@ static void tb_reflex_set_mode(void *state, tb_latency_mode mode)
     static const uint32_t modes[] = {[TB_LATENCY_OFF] = TB_SL_REFLEX_OFF,
                                      [TB_LATENCY_ON] = TB_SL_REFLEX_LOW_LATENCY,
                                      [TB_LATENCY_BOOST] = TB_SL_REFLEX_BOOST};
-    const tb_reflex *const reflex = state;
+    const tb_reflex *const reflex = (const tb_reflex *)state;
     const tb_sl_reflex_options options = {.base = TB_SL_REFLEX_OPTIONS_BASE, .mode = modes[mode]};
 
     (void)reflex->set_options(&options);
@@ -141,7 +141,7 @@ static bool tb_reflex_start(tb_reflex *reflex, tb_latency_error *error)
 
 static void tb_reflex_destroy(void *state)
 {
-    tb_reflex *const reflex = state;
+    tb_reflex *const reflex = (tb_reflex *)state;
 
     if (tb_reflex_ping.reflex == reflex)
     {
@@ -170,7 +170,7 @@ static bool tb_reflex_create(tb_rhi_device *device, struct tb_log *log, void **s
     {
         return false;
     }
-    tb_reflex *const reflex = tb_calloc(1, sizeof(*reflex));
+    tb_reflex *const reflex = (tb_reflex *)tb_calloc(1, sizeof(*reflex));
     reflex->session = session;
     if (!tb_reflex_start(reflex, error))
     {
@@ -186,7 +186,7 @@ static bool tb_reflex_create(tb_rhi_device *device, struct tb_log *log, void **s
 
 static void tb_reflex_sleep(void *state, uint64_t frame)
 {
-    tb_reflex *const reflex = state;
+    tb_reflex *const reflex = (tb_reflex *)state;
 
     if (tb_streamline_token(reflex->session, frame, &reflex->token) != TB_SL_OK)
     {
@@ -200,7 +200,7 @@ static void tb_reflex_sleep(void *state, uint64_t frame)
 /* The engine's markers are Streamline's first, in their order. */
 static void tb_reflex_mark(void *state, uint64_t frame, tb_latency_marker marker)
 {
-    const tb_reflex *const reflex = state;
+    const tb_reflex *const reflex = (const tb_reflex *)state;
 
     if (reflex->token != NULL && reflex->frame == frame)
     {
@@ -215,7 +215,7 @@ static double tb_reflex_seconds(uint64_t from, uint64_t to)
 
 static bool tb_reflex_report(void *state, tb_latency_report *report)
 {
-    tb_reflex *const reflex = state;
+    tb_reflex *const reflex = (tb_reflex *)state;
     const tb_sl_reflex_report *last = NULL;
 
     if (!tb_reflex_read(reflex) || !reflex->state.reported)

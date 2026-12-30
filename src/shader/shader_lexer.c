@@ -266,7 +266,7 @@ static const char *spelling(const lexer *state, size_t begin, tb_arena *arena, s
         *length = raw_length;
         return raw;
     }
-    char *const copy = tb_arena_alloc(arena, raw_length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(arena, raw_length + 1, 1);
     size_t written = 0;
     lexer cursor = *state;
     cursor.offset = begin;
@@ -356,7 +356,7 @@ size_t tb_shader_lex(const char *text, size_t length, uint32_t file, tb_arena *a
     for (;;)
     {
         skip_space(&state, &line_start, &space);
-        tb_shader_token token = {0};
+        tb_shader_token token = TB_ZERO;
         token.location = location_of(&state);
         token.flags = (line_start ? TB_SHADER_TOKEN_LINE_START : 0u) |
                       (space ? TB_SHADER_TOKEN_SPACE_BEFORE : 0u);
@@ -375,6 +375,6 @@ size_t tb_shader_lex(const char *text, size_t length, uint32_t file, tb_arena *a
         line_start = false;
         space = false;
     }
-    *tokens = tb_array_data(list);
+    *tokens = (tb_shader_token *)tb_array_data(list);
     return tb_array_length(list);
 }

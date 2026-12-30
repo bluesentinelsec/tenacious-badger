@@ -134,7 +134,7 @@ static void tb_xinput_read(tb_xinput *xinput, DWORD user, bool probe, tb_gamepad
 
 static void tb_xinput_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    tb_xinput *const xinput = native;
+    tb_xinput *const xinput = (tb_xinput *)native;
     const bool probe = now >= xinput->next_probe;
 
     if (probe)
@@ -150,7 +150,7 @@ static void tb_xinput_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 static void tb_xinput_rumble(void *native, size_t slot, float low_frequency, float high_frequency,
                              double seconds)
 {
-    tb_xinput *const xinput = native;
+    tb_xinput *const xinput = (tb_xinput *)native;
     XINPUT_VIBRATION vibration = {.wLeftMotorSpeed = (WORD)(low_frequency * TB_XINPUT_MOTOR_MAX),
                                   .wRightMotorSpeed = (WORD)(high_frequency * TB_XINPUT_MOTOR_MAX)};
 
@@ -162,7 +162,7 @@ static void tb_xinput_rumble(void *native, size_t slot, float low_frequency, flo
 
 static void tb_xinput_close(void *native)
 {
-    tb_xinput *const xinput = native;
+    tb_xinput *const xinput = (tb_xinput *)native;
 
     tb_library_close(xinput->library);
     tb_free(xinput);
@@ -176,7 +176,7 @@ const tb_gamepad_ops tb_xinput_ops = {
 
 void *tb_xinput_make(const tb_xinput_functions *functions)
 {
-    tb_xinput *const xinput = tb_calloc(1, sizeof(*xinput));
+    tb_xinput *const xinput = (tb_xinput *)tb_calloc(1, sizeof(*xinput));
 
     TB_ASSERT(functions != NULL);
     TB_ASSERT(functions->get_state != NULL && functions->set_state != NULL &&
@@ -229,7 +229,7 @@ static tb_gamepad_result tb_xinput_open(void **native, tb_gamepad_error *error)
     xinput.get_state = (tb_xinput_get_state)functions[0];
     xinput.set_state = (tb_xinput_set_state)functions[1];
     xinput.get_capabilities = (tb_xinput_get_capabilities)functions[2];
-    made = tb_xinput_make(&xinput);
+    made = (tb_xinput *)tb_xinput_make(&xinput);
     made->library = library;
     *native = made;
     return TB_GAMEPAD_OK;

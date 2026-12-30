@@ -24,7 +24,7 @@ tb_app_profiles *tb_app_profiles_create(void)
     const tb_app_profile *const engine[] = {tb_app_profile_desktop(), tb_app_profile_game(),
                                             tb_app_profile_web(),     tb_app_profile_mobile(),
                                             tb_app_profile_console(), tb_app_profile_console_gui()};
-    tb_app_profiles *const profiles = tb_calloc(1, sizeof(*profiles));
+    tb_app_profiles *const profiles = (tb_app_profiles *)tb_calloc(1, sizeof(*profiles));
 
     for (size_t index = 0; index < TB_APP_COUNT_OF(engine); index++)
     {
@@ -69,8 +69,8 @@ bool tb_app_profiles_add(tb_app_profiles *profiles, const tb_app_profile *profil
     if (profiles->count == profiles->capacity)
     {
         profiles->capacity = profiles->capacity > 0 ? profiles->capacity * 2 : 8;
-        profiles->profiles =
-            tb_realloc(profiles->profiles, profiles->capacity * sizeof(*profiles->profiles));
+        profiles->profiles = (const tb_app_profile **)tb_realloc(
+            profiles->profiles, profiles->capacity * sizeof(*profiles->profiles));
     }
     profiles->profiles[profiles->count] = profile;
     profiles->count++;

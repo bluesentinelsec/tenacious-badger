@@ -383,7 +383,7 @@ static tb_gui_var_value tb_gui_setting_value(const tb_blocks *blocks, const tb_s
         {
             capacity = tb_setting_text_limit(setting) + 1;
         }
-        *buffer = tb_blocks_alloc(blocks, capacity);
+        *buffer = (char *)tb_blocks_alloc(blocks, capacity);
         (*buffer)[0] = '\0';
         if (kind == TB_SETTING_TEXT)
         {
@@ -431,7 +431,7 @@ static bool tb_gui_write_setting(const tb_blocks *blocks, tb_setting *setting,
 
     if (value->type == TB_GUI_TYPE_TEXT)
     {
-        char *const text = tb_blocks_alloc(blocks, value->text.length + 1);
+        char *const text = (char *)tb_blocks_alloc(blocks, value->text.length + 1);
         if (value->text.length > 0)
         {
             memcpy(text, value->text.bytes, value->text.length);
@@ -572,7 +572,7 @@ static bool tb_gui_setting_accepts(const tb_blocks *blocks, const tb_setting *se
         {
             return integer >= 0 && (size_t)integer < tb_setting_choice_count(setting);
         }
-        char *const name = tb_blocks_alloc(blocks, value->text.length + 1);
+        char *const name = (char *)tb_blocks_alloc(blocks, value->text.length + 1);
         if (value->text.length > 0)
         {
             memcpy(name, value->text.bytes, value->text.length);
@@ -659,7 +659,7 @@ static tb_gui_var_value tb_gui_setting_default(const tb_blocks *blocks, const tb
     tb_gui_var_value value = {.type = TB_GUI_TYPE_TEXT};
     size_t length = 0;
 
-    *buffer = tb_blocks_calloc(blocks, capacity, 1);
+    *buffer = (char *)tb_blocks_calloc(blocks, capacity, 1);
     length = tb_setting_format(setting, layer, *buffer, capacity);
     if (length >= capacity)
     {
@@ -685,7 +685,7 @@ static bool tb_gui_var_assign(tb_var var, const tb_gui_var_value *given)
 {
     tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     char scratch[TB_DECIMAL_SHORTEST_SIZE] = {0};
-    tb_gui_var_value value = {0};
+    tb_gui_var_value value = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(given, slot->type, scratch, sizeof(scratch), &value))
     {
@@ -731,8 +731,8 @@ static uint32_t tb_gui_take_var_slot(const tb_blocks *blocks, tb_gui_values *val
     if (values->count == values->capacity)
     {
         values->capacity = values->capacity == 0 ? TB_GUI_FIRST_VARS : values->capacity * 2;
-        values->slots = tb_blocks_realloc_array(blocks, values->slots, values->capacity,
-                                                sizeof(*values->slots));
+        values->slots = (tb_gui_var_slot *)tb_blocks_realloc_array(
+            blocks, values->slots, values->capacity, sizeof(*values->slots));
     }
     TB_ASSERT_MSG(values->count < UINT32_MAX, "too many variables");
     values->slots[values->count] = (tb_gui_var_slot){.generation = 1};
@@ -832,8 +832,8 @@ void tb_var_destroy(tb_var var)
         values->free_capacity =
             values->free_capacity == 0 ? TB_GUI_FIRST_VARS : values->free_capacity * 2;
         values->free_slots =
-            tb_blocks_realloc_array(&var.gui->blocks, values->free_slots, values->free_capacity,
-                                    sizeof(*values->free_slots));
+            (uint32_t *)tb_blocks_realloc_array(&var.gui->blocks, values->free_slots,
+                                                values->free_capacity, sizeof(*values->free_slots));
     }
     values->free_slots[values->free_count] = var.index;
     values->free_count++;
@@ -949,8 +949,9 @@ bool tb_var_set_text(tb_var var, const char *text)
 bool tb_var_get_bool(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
-    const tb_gui_var_value value = slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value){0};
-    tb_gui_var_value read = {0};
+    const tb_gui_var_value value =
+        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+    tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(&value, TB_GUI_TYPE_BOOL, NULL, 0, &read))
     {
@@ -962,8 +963,9 @@ bool tb_var_get_bool(tb_var var)
 int32_t tb_var_get_int(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
-    const tb_gui_var_value value = slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value){0};
-    tb_gui_var_value read = {0};
+    const tb_gui_var_value value =
+        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+    tb_gui_var_value read = TB_ZERO;
     int32_t rounded = 0;
 
     if (slot == NULL)
@@ -986,8 +988,9 @@ int32_t tb_var_get_int(tb_var var)
 double tb_var_get_float(tb_var var)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
-    const tb_gui_var_value value = slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value){0};
-    tb_gui_var_value read = {0};
+    const tb_gui_var_value value =
+        slot != NULL ? tb_gui_slot_value(slot) : (tb_gui_var_value)TB_ZERO;
+    tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(&value, TB_GUI_TYPE_FLOAT, NULL, 0, &read))
     {
@@ -1000,7 +1003,7 @@ tb_text tb_var_get_text(tb_var var)
 {
     tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     char scratch[TB_DECIMAL_SHORTEST_SIZE] = {0};
-    tb_gui_var_value read = {0};
+    tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL)
     {
@@ -1027,7 +1030,7 @@ bool tb_gui_var_holds(tb_var var, tb_text text)
 {
     const tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     const tb_gui_var_value given = {.type = TB_GUI_TYPE_TEXT, .text = text};
-    tb_gui_var_value read = {0};
+    tb_gui_var_value read = TB_ZERO;
 
     if (slot == NULL || !tb_gui_convert(&given, slot->type, NULL, 0, &read))
     {
@@ -1178,7 +1181,7 @@ bool tb_var_restore_default(tb_var var)
     tb_gui_var_slot *const slot = tb_gui_var_slot_of(var);
     char *buffer = NULL;
     char scratch[TB_DECIMAL_SHORTEST_SIZE] = {0};
-    tb_gui_var_value value = {0};
+    tb_gui_var_value value = TB_ZERO;
     bool restored = false;
 
     if (slot == NULL || slot->setting == NULL)
@@ -1318,8 +1321,8 @@ bool tb_var_trace(tb_var var, tb_var_callback *callback, void *user)
     {
         slot->trace_capacity =
             slot->trace_capacity == 0 ? TB_GUI_FIRST_TRACES : slot->trace_capacity * 2;
-        slot->traces = tb_blocks_realloc_array(slot->blocks, slot->traces, slot->trace_capacity,
-                                               sizeof(*slot->traces));
+        slot->traces = (tb_gui_trace *)tb_blocks_realloc_array(
+            slot->blocks, slot->traces, slot->trace_capacity, sizeof(*slot->traces));
     }
     slot->traces[slot->trace_count] = (tb_gui_trace){callback, user};
     slot->trace_count++;

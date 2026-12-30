@@ -49,7 +49,7 @@ static const char *tb_options_automatic_upscaler(const tb_options_graphics *grap
 static bool tb_options_offers_lighting(const tb_options_graphics *graphics,
                                        const tb_setting *setting, size_t choice)
 {
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
 
     (void)setting;
     (void)choice;
@@ -169,8 +169,9 @@ static void tb_options_list_fill(tb_options_list *list)
         }
         start = end + 1;
     }
-    (void)tb_widget_set(widget, "values",
-                        &(tb_gui_value){TB_GUI_TYPE_TEXT, {.text = tb_text_builder_text(&values)}});
+    (void)tb_widget_set(
+        widget, "values",
+        TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_TEXT, {.text = tb_text_builder_text(&values)}));
     tb_text_builder_release(&values);
     (void)tb_options_list_place(list);
     tb_options_show(widget, list->offered_count > 1);
@@ -180,7 +181,7 @@ static void tb_options_list_fill(tb_options_list *list)
 /* The setting's choice moved: by the widget, by Revert or by Defaults. */
 static void tb_options_on_chosen(tb_var var, void *user)
 {
-    tb_options_list *const list = user;
+    tb_options_list *const list = (tb_options_list *)user;
 
     (void)var;
     if (!tb_options_list_place(list))
@@ -192,7 +193,7 @@ static void tb_options_on_chosen(tb_var var, void *user)
 /* The player took a line of the widget's. */
 static void tb_options_on_position(tb_var var, void *user)
 {
-    const tb_options_list *const list = user;
+    const tb_options_list *const list = (const tb_options_list *)user;
     const size_t line = (size_t)tb_var_get_int(var);
 
     if (line < list->offered_count)
@@ -237,7 +238,7 @@ static void tb_options_graphics_fill(tb_options_graphics *graphics)
     if (graphics->renderer != NULL)
     {
         const tb_upscaler *upscalers[TB_RENDERER_MAX_UPSCALERS] = {0};
-        tb_renderer_capabilities capabilities = {0};
+        tb_renderer_capabilities capabilities = TB_ZERO;
         const size_t count =
             tb_renderer_upscalers(graphics->renderer, upscalers, TB_RENDERER_MAX_UPSCALERS);
 
@@ -278,7 +279,7 @@ static void tb_options_preset_values(const tb_options_graphics *graphics,
                                      const tb_graphics_preset *preset,
                                      tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES])
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
     if (graphics->renderer != NULL)
     {
@@ -291,7 +292,7 @@ static void tb_options_preset_values(const tb_options_graphics *graphics,
 /* Hold a preset's values, as if the player had set each. */
 static void tb_options_on_preset(tb_var var, void *user)
 {
-    const tb_options_graphics *const graphics = user;
+    const tb_options_graphics *const graphics = (const tb_options_graphics *)user;
     const size_t preset = (size_t)tb_var_get_int(var);
     tb_graphics_preset_value values[TB_GRAPHICS_PRESET_VALUES] = {0};
 
@@ -403,7 +404,7 @@ static void tb_options_list_open(tb_options_graphics *graphics, size_t index)
 {
     tb_options_list *const list = &graphics->lists[index];
     const tb_widget widget = tb_options_graphics_find(graphics, tb_options_lists[index].widget, "");
-    tb_gui_value values = {0};
+    tb_gui_value values = TB_ZERO;
 
     *list = (tb_options_list){
         .graphics = graphics,
@@ -459,7 +460,7 @@ void tb_options_graphics_open(tb_options_graphics *graphics, tb_gui *gui, tb_wid
 static void tb_options_graphics_explain(const tb_options_graphics *graphics, char *text,
                                         size_t capacity)
 {
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_upscaler_status upscaler = {0};
     tb_renderer_generation_status generation = {0};
     tb_renderer_hdr_output_status hdr = {0};

@@ -604,13 +604,14 @@ void tb_gui_bar_draw(tb_gui_paint *paint, const tb_gui_bar *bar, bool hot, const
 /* How wide a kind's bars are, by its style at rest. */
 float tb_gui_bar_width(tb_widget widget);
 
-/* The elements of a style whose kind draws scroll bars, among its others. */
-#define TB_GUI_BAR_STYLE_ELEMENTS                                                                  \
-    {"scrollbar_width", TB_STYLE_NUMBER}, {"scrollbar_inset", TB_STYLE_NUMBER},                    \
-        {"scrollbar_trough", TB_STYLE_COLOR}, {"scrollbar_thumb", TB_STYLE_COLOR},                 \
-    {                                                                                              \
-        "scrollbar_thumb_hot", TB_STYLE_COLOR                                                      \
-    }
+/* The elements of a style whose kind draws scroll bars, among its others: a table's
+ * entries from the index `first`. */
+#define TB_GUI_BAR_STYLE_ELEMENTS(first)                                                           \
+    [(first)] = {"scrollbar_width", TB_STYLE_NUMBER},                                              \
+    [(first) + 1] = {"scrollbar_inset", TB_STYLE_NUMBER},                                          \
+    [(first) + 2] = {"scrollbar_trough", TB_STYLE_COLOR},                                          \
+    [(first) + 3] = {"scrollbar_thumb", TB_STYLE_COLOR},                                           \
+    [(first) + 4] = {"scrollbar_thumb_hot", TB_STYLE_COLOR}
 #define TB_GUI_BAR_ELEMENTS 5u
 
 /* An element of a style by its name, of a type: zero when it is not. */

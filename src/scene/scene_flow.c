@@ -62,7 +62,7 @@ tb_scene_result tb_scene_stack_remove_behavior(tb_scene_stack *stack, const char
 
 tb_scene_stack *tb_scene_stack_create(void)
 {
-    return tb_calloc(1, sizeof(tb_scene_stack));
+    return (tb_scene_stack *)tb_calloc(1, sizeof(tb_scene_stack));
 }
 
 static void tb_scene_stack_drop_all(tb_scene_stack *stack);
@@ -117,7 +117,8 @@ tb_scene_result tb_scene_stack_push(tb_scene_stack *stack, tb_scene *scene)
     if (stack->count == stack->capacity)
     {
         stack->capacity = stack->capacity == 0 ? 4 : stack->capacity * 2;
-        stack->scenes = tb_realloc_array(stack->scenes, stack->capacity, sizeof(tb_scene *));
+        stack->scenes =
+            (tb_scene **)tb_realloc_array(stack->scenes, stack->capacity, sizeof(tb_scene *));
     }
     stack->scenes[stack->count] = scene;
     stack->count++;
@@ -276,7 +277,7 @@ bool tb_flow_create(tb_data_document *project, tb_flow **flow)
     {
         return false;
     }
-    made = tb_calloc(1, sizeof(tb_flow));
+    made = (tb_flow *)tb_calloc(1, sizeof(tb_flow));
     made->states = states;
     state = tb_flow_find(made, tb_data_string(initial, NULL), &key);
     if (state == NULL)

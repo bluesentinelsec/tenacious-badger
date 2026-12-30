@@ -99,7 +99,7 @@ static void tb_json_new_line(tb_json_writer *writer, size_t depth)
 static tb_json_level *tb_json_top(tb_json_writer *writer)
 {
     const size_t depth = tb_array_length(writer->levels);
-    return depth == 0 ? NULL : tb_array_at(writer->levels, depth - 1);
+    return (tb_json_level *)(depth == 0 ? NULL : tb_array_at(writer->levels, depth - 1));
 }
 
 /* What comes before a value: in an array a comma and a line; in an object,
@@ -320,7 +320,7 @@ tb_json_writer *tb_json_writer_create(tb_stream *sink, tb_json_style style,
     writer->allocator = resolved;
     writer->sink = *sink;
     writer->style = style;
-    writer->levels = tb_array_create(&resolved, sizeof(tb_json_level), _Alignof(tb_json_level));
+    writer->levels = tb_array_create(&resolved, sizeof(tb_json_level), TB_ALIGN_OF(tb_json_level));
     return writer;
 }
 
@@ -410,7 +410,7 @@ tb_json_result tb_json_write_string(tb_json_writer *writer, const char *text, si
     tb_json_result result = TB_JSON_OK;
     TB_ASSERT(writer != NULL);
     TB_ASSERT(text != NULL || length == 0);
-    if (!tb_utf8_validate(text, length, &(size_t){0}))
+    if (!tb_utf8_validate(text, length, TB_TEMPORARY(size_t, 0)))
     {
         return writer->failure != TB_JSON_OK ? writer->failure : TB_JSON_INVALID;
     }
@@ -430,7 +430,7 @@ tb_json_result tb_json_write_key(tb_json_writer *writer, const char *text, size_
     level = tb_json_top(writer);
     TB_ASSERT_MSG(level != NULL && level->kind == '{', "a key belongs in an object");
     TB_ASSERT_MSG(!writer->key_written, "a key needs a value before the next key");
-    if (!tb_utf8_validate(text, length, &(size_t){0}))
+    if (!tb_utf8_validate(text, length, TB_TEMPORARY(size_t, 0)))
     {
         return writer->failure != TB_JSON_OK ? writer->failure : TB_JSON_INVALID;
     }
@@ -537,11 +537,11 @@ tb_json_result tb_json_write_value(tb_json_writer *writer, const tb_json_value *
     tb_json_result result = TB_JSON_OK;
     TB_ASSERT(writer != NULL);
     TB_ASSERT(value != NULL);
-    walks = tb_array_create(&writer->allocator, sizeof(tb_json_walk), _Alignof(tb_json_walk));
+    walks = tb_array_create(&writer->allocator, sizeof(tb_json_walk), TB_ALIGN_OF(tb_json_walk));
     result = tb_json_open(writer, walks, value);
     while (result == TB_JSON_OK && tb_array_length(walks) > 0)
     {
-        tb_json_walk *const top = tb_array_at(walks, tb_array_length(walks) - 1);
+        tb_json_walk *const top = (tb_json_walk *)tb_array_at(walks, tb_array_length(walks) - 1);
         const tb_json_value *const container = top->value;
         const bool is_array = tb_json_type_of(container) == TB_JSON_ARRAY;
         const tb_json_value *child = NULL;

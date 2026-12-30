@@ -32,18 +32,16 @@ tb_rhi_result tb_renderer_text_create(tb_renderer *renderer, uint32_t side, tb_r
                       side <= renderer->info.max_texture_size,
                   "a glyph atlas of a size the device makes");
     renderer->glyph_side = side;
-    renderer->glyph_atlas = tb_font_atlas_create(
-        &(tb_font_atlas_options){
-            .width = side, .height = side, .subpixel_bins = TB_TEXT_SUBPIXEL_BINS},
-        NULL);
+    renderer->glyph_atlas =
+        tb_font_atlas_create(TB_TEMPORARY(tb_font_atlas_options, .width = side, .height = side,
+                                          .subpixel_bins = TB_TEXT_SUBPIXEL_BINS),
+                             NULL);
     renderer->text_arena = tb_arena_create(0);
-    result = tb_rhi_texture_create(renderer->device,
-                                   &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8_UNORM,
-                                                          .width = side,
-                                                          .height = side,
-                                                          .usage = TB_RHI_TEXTURE_SAMPLED,
-                                                          .name = "glyph atlas"},
-                                   &renderer->glyph_texture, error);
+    result = tb_rhi_texture_create(
+        renderer->device,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8_UNORM, .width = side,
+                     .height = side, .usage = TB_RHI_TEXTURE_SAMPLED, .name = "glyph atlas"),
+        &renderer->glyph_texture, error);
     if (result != TB_RHI_OK)
     {
         return result;
@@ -103,8 +101,8 @@ static void tb_text_remember(tb_renderer *renderer, const tb_canvas_glyph *glyph
     {
         renderer->glyph_capacity =
             renderer->glyph_capacity == 0 ? 256 : renderer->glyph_capacity * 2;
-        renderer->glyphs =
-            tb_realloc_array(renderer->glyphs, renderer->glyph_capacity, sizeof(*renderer->glyphs));
+        renderer->glyphs = (tb_canvas_glyph *)tb_realloc_array(
+            renderer->glyphs, renderer->glyph_capacity, sizeof(*renderer->glyphs));
     }
     renderer->glyphs[renderer->glyph_count] = *glyph;
     renderer->glyph_count++;
@@ -271,8 +269,8 @@ void tb_debug_text(tb_renderer *renderer, tb_vec3 position, tb_text text, tb_vec
     {
         renderer->label_capacity =
             renderer->label_capacity == 0 ? 64 : renderer->label_capacity * 2;
-        renderer->labels =
-            tb_realloc_array(renderer->labels, renderer->label_capacity, sizeof(*renderer->labels));
+        renderer->labels = (tb_renderer_label *)tb_realloc_array(
+            renderer->labels, renderer->label_capacity, sizeof(*renderer->labels));
     }
     TB_ASSERT_MSG(text.length <= SIZE_MAX - renderer->label_bytes_used, "labels within memory");
     if (renderer->label_bytes_used + text.length > renderer->label_bytes_capacity)
@@ -284,7 +282,7 @@ void tb_debug_text(tb_renderer *renderer, tb_vec3 position, tb_text text, tb_vec
             TB_ASSERT_MSG(capacity <= SIZE_MAX / 2, "labels within memory");
             capacity *= 2;
         }
-        renderer->label_bytes = tb_realloc(renderer->label_bytes, capacity);
+        renderer->label_bytes = (char *)tb_realloc(renderer->label_bytes, capacity);
         renderer->label_bytes_capacity = capacity;
     }
     if (text.length > 0)
@@ -431,7 +429,7 @@ static void tb_text_upload(tb_renderer *renderer)
     {
         size = tb_text_align_offset(size) + tb_text_pitch(&rects[index]) * rects[index].height;
     }
-    staged = tb_calloc(1, size);
+    staged = (uint8_t *)tb_calloc(1, size);
     for (size_t index = 0; index < count; index++)
     {
         const tb_font_atlas_rect *const rect = &rects[index];
@@ -445,9 +443,9 @@ static void tb_text_upload(tb_renderer *renderer)
         offset += pitch * rect->height;
     }
     if (tb_rhi_buffer_create(renderer->device,
-                             &(tb_rhi_buffer_desc){.size = size,
-                                                   .memory = TB_RHI_MEMORY_UPLOAD,
-                                                   .name = "glyph atlas pixels"},
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
+                                          .memory = TB_RHI_MEMORY_UPLOAD,
+                                          .name = "glyph atlas pixels"),
                              &staging, &error) != TB_RHI_OK)
     {
         tb_fatal("renderer: no memory for the glyph atlas's pixels: %s", error.message);
@@ -455,28 +453,27 @@ static void tb_text_upload(tb_renderer *renderer)
     tb_rhi_buffer_write(renderer->device, staging, 0, staged, size);
     tb_free(staged);
     list = tb_rhi_command_list_begin(renderer->device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = renderer->glyph_texture,
-                                               .before = renderer->glyph_texture_written
-                                                             ? TB_RHI_STATE_SHADER_READ
-                                                             : TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = renderer->glyph_texture,
+                                          .before = renderer->glyph_texture_written
+                                                        ? TB_RHI_STATE_SHADER_READ
+                                                        : TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
     offset = 0;
     for (size_t index = 0; index < count; index++)
     {
         const tb_font_atlas_rect *const rect = &rects[index];
         offset = tb_text_align_offset(offset);
         tb_rhi_cmd_copy_buffer_to_texture(
-            list, &(tb_rhi_texture_copy){
-                      .buffer = staging,
-                      .offset = offset,
-                      .row_pitch = (uint32_t)tb_text_pitch(rect),
-                      .texture = renderer->glyph_texture,
-                      .region = {(int32_t)rect->x, (int32_t)rect->y, rect->width, rect->height}});
+            list,
+            TB_TEMPORARY(
+                tb_rhi_texture_copy, .buffer = staging, .offset = offset,
+                .row_pitch = (uint32_t)tb_text_pitch(rect), .texture = renderer->glyph_texture,
+                .region = {(int32_t)rect->x, (int32_t)rect->y, rect->width, rect->height}));
         offset += tb_text_pitch(rect) * rect->height;
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = renderer->glyph_texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = renderer->glyph_texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     uint64_t submission = 0;
     const tb_rhi_result submitted = tb_rhi_submit(renderer->device, &list, 1, &submission);
     /* The staging buffer goes once the GPU has copied it. */

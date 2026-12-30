@@ -45,7 +45,7 @@ static void tb_gui_menu_label_set(const tb_blocks *blocks, tb_gui_menu_label *la
                                   const char *source)
 {
     const tb_text text = tb_text_from_cstr(source != NULL ? source : "");
-    char *const bytes = tb_blocks_alloc(blocks, text.length + 1);
+    char *const bytes = (char *)tb_blocks_alloc(blocks, text.length + 1);
     size_t length = 0;
 
     label->mnemonic_at = SIZE_MAX;
@@ -135,7 +135,7 @@ static void tb_gui_menu_draw_label(tb_gui_paint *paint, const tb_gui_menu_label 
     tb_gui *const gui = paint->gui;
     const tb_text text = tb_gui_string_text(&label->text);
     const tb_gui_text_block block = {.text = text, .anchor = TB_GUI_ANCHOR_W};
-    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec){0});
+    const tb_gui_resolved_font resolved = tb_gui_widget_font(paint->widget, (tb_font_spec)TB_ZERO);
     tb_ui_font_measures measures = {0};
 
     tb_gui_paint_text(paint, &block, rect, color);
@@ -195,7 +195,7 @@ static tb_gui_menu *tb_gui_menu_of(tb_widget widget);
 
 static void tb_gui_menu_init(tb_widget widget, void *data)
 {
-    tb_gui_menu *const menu = data;
+    tb_gui_menu *const menu = (tb_gui_menu *)data;
 
     menu->blocks = &widget.gui->blocks;
     menu->active = SIZE_MAX;
@@ -203,7 +203,7 @@ static void tb_gui_menu_init(tb_widget widget, void *data)
 
 static void tb_gui_menu_destroy(tb_widget widget, void *data)
 {
-    tb_gui_menu *const menu = data;
+    tb_gui_menu *const menu = (tb_gui_menu *)data;
 
     (void)widget;
     for (size_t index = 0; index < menu->count; index++)
@@ -258,7 +258,7 @@ static size_t tb_gui_menu_item_at(tb_widget widget, const tb_gui_menu *menu, tb_
 
 static tb_vec2 tb_gui_menu_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_menu *const menu = data;
+    const tb_gui_menu *const menu = (const tb_gui_menu *)data;
     const tb_style *const style = tb_style_in(widget, 0);
     const float row = tb_gui_menu_row_height(widget);
     float labels = 0.0f;
@@ -275,7 +275,7 @@ static tb_vec2 tb_gui_menu_measure(tb_widget widget, const void *data)
     if (accelerators > 0.0f)
     {
         accelerators +=
-            tb_gui_widget_font(widget, (tb_font_spec){0}).size * TB_GUI_MENU_ACCELERATOR_GAP;
+            tb_gui_widget_font(widget, (tb_font_spec)TB_ZERO).size * TB_GUI_MENU_ACCELERATOR_GAP;
     }
     /* A column for checks on the left, and for cascades' arrows on the right. */
     return (tb_vec2){2.0f * row + labels + accelerators + style->padding.left +
@@ -360,7 +360,7 @@ static void tb_gui_menu_draw_item(tb_widget widget, const tb_gui_menu *menu, tb_
 
 static void tb_gui_menu_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_menu *const menu = data;
+    const tb_gui_menu *const menu = (const tb_gui_menu *)data;
 
     tb_gui_paint_box(paint, tb_gui_paint_rect(paint), tb_style_of(widget));
     for (size_t index = 0; index < menu->count; index++)
@@ -428,9 +428,10 @@ static void tb_gui_menu_open_cascade(tb_widget widget, tb_gui_menu *menu, size_t
     }
     tb_gui_menu_close_cascade(widget);
     sub->active = by_key ? tb_gui_menu_step(sub, SIZE_MAX, true) : SIZE_MAX;
-    (void)tb_widget_popup(
-        submenu, &(tb_gui_popup_options){.anchor = tb_gui_menu_item_rect(widget, menu, index),
-                                         .placement = TB_GUI_POPUP_RIGHT});
+    (void)tb_widget_popup(submenu,
+                          TB_TEMPORARY(tb_gui_popup_options,
+                                       .anchor = tb_gui_menu_item_rect(widget, menu, index),
+                                       .placement = TB_GUI_POPUP_RIGHT));
 }
 
 /* Choose an item: a cascade opens; any other item closes the menus, is
@@ -545,7 +546,7 @@ static bool tb_gui_menu_key(tb_widget widget, tb_gui_menu *menu, const tb_gui_ev
 
 static bool tb_gui_menu_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_menu *const menu = data;
+    tb_gui_menu *const menu = (tb_gui_menu *)data;
 
     switch (event->kind)
     {
@@ -599,16 +600,16 @@ static bool tb_gui_menu_event(tb_widget widget, void *data, const tb_gui_event *
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_menu_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_menu *const menu = data;
+    const tb_gui_menu *const menu = (const tb_gui_menu *)data;
 
     (void)widget;
     return menu->count > 0 ? "menu items" : NULL;
 }
 
 static const tb_widget_class tb_gui_menu_kind = {.name = "menu",
-                                                 .role = TB_GUI_ROLE_MENU,
                                                  .data_size = sizeof(tb_gui_menu),
                                                  .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                 .role = TB_GUI_ROLE_MENU,
                                                  .init = tb_gui_menu_init,
                                                  .destroy = tb_gui_menu_destroy,
                                                  .measure = tb_gui_menu_measure,
@@ -619,7 +620,8 @@ static const tb_widget_class tb_gui_menu_kind = {.name = "menu",
 
 static tb_gui_menu *tb_gui_menu_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_menu_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_menu *)(tb_widget_class_of(widget) == &tb_gui_menu_kind ? tb_widget_data(widget)
+                                                                           : NULL);
 }
 
 const tb_widget_class *tb_menu_class(void)
@@ -645,8 +647,8 @@ size_t tb_menu_add(tb_widget menu, const tb_menu_item_desc *item)
     if (data->count == data->capacity)
     {
         data->capacity = data->capacity == 0 ? TB_GUI_MENU_FIRST : data->capacity * 2;
-        data->items = tb_blocks_realloc_array(data->blocks, data->items, data->capacity,
-                                              sizeof(*data->items));
+        data->items = (tb_gui_menu_item *)tb_blocks_realloc_array(
+            data->blocks, data->items, data->capacity, sizeof(*data->items));
     }
     tb_gui_menu_item *const added = &data->items[data->count];
     *added = (tb_gui_menu_item){.kind = (int32_t)item->kind,
@@ -767,9 +769,9 @@ bool tb_menu_popup(tb_widget menu, tb_vec2 position)
     }
     tb_gui_close_popups(menu.gui);
     data->active = SIZE_MAX;
-    return tb_widget_popup(menu,
-                           &(tb_gui_popup_options){.anchor = {.x = position.x, .y = position.y},
-                                                   .placement = TB_GUI_POPUP_AT});
+    return tb_widget_popup(menu, TB_TEMPORARY(tb_gui_popup_options,
+                                              .anchor = {.x = position.x, .y = position.y},
+                                              .placement = TB_GUI_POPUP_AT));
 }
 
 /* ---------------------------------------------------------------------------
@@ -797,7 +799,7 @@ static tb_gui_menubar *tb_gui_menubar_of(tb_widget widget);
 
 static void tb_gui_menubar_init(tb_widget widget, void *data)
 {
-    tb_gui_menubar *const bar = data;
+    tb_gui_menubar *const bar = (tb_gui_menubar *)data;
 
     bar->blocks = &widget.gui->blocks;
     bar->hot = SIZE_MAX;
@@ -806,7 +808,7 @@ static void tb_gui_menubar_init(tb_widget widget, void *data)
 
 static void tb_gui_menubar_destroy(tb_widget widget, void *data)
 {
-    tb_gui_menubar *const bar = data;
+    tb_gui_menubar *const bar = (tb_gui_menubar *)data;
 
     (void)widget;
     for (size_t index = 0; index < bar->count; index++)
@@ -874,14 +876,15 @@ static void tb_gui_menubar_open(tb_widget widget, const tb_gui_menubar *bar, siz
         return;
     }
     data->active = by_key ? tb_gui_menu_step(data, SIZE_MAX, true) : SIZE_MAX;
-    (void)tb_widget_popup(
-        menu, &(tb_gui_popup_options){.anchor = tb_gui_menubar_entry_rect(widget, bar, index),
-                                      .placement = TB_GUI_POPUP_BELOW});
+    (void)tb_widget_popup(menu,
+                          TB_TEMPORARY(tb_gui_popup_options,
+                                       .anchor = tb_gui_menubar_entry_rect(widget, bar, index),
+                                       .placement = TB_GUI_POPUP_BELOW));
 }
 
 static tb_vec2 tb_gui_menubar_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_menubar *const bar = data;
+    const tb_gui_menubar *const bar = (const tb_gui_menubar *)data;
     float width = 0.0f;
 
     for (size_t index = 0; index < bar->count; index++)
@@ -893,7 +896,7 @@ static tb_vec2 tb_gui_menubar_measure(tb_widget widget, const void *data)
 
 static void tb_gui_menubar_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_menubar *const bar = data;
+    const tb_gui_menubar *const bar = (const tb_gui_menubar *)data;
     const tb_style *const style = tb_style_of(widget);
     const size_t open = tb_gui_menubar_open_entry(bar);
 
@@ -939,7 +942,7 @@ static bool tb_gui_menubar_key(tb_widget widget, const tb_gui_menubar *bar,
 
 static bool tb_gui_menubar_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_menubar *const bar = data;
+    tb_gui_menubar *const bar = (tb_gui_menubar *)data;
 
     switch (event->kind)
     {
@@ -994,7 +997,7 @@ static bool tb_gui_menubar_event(tb_widget widget, void *data, const tb_gui_even
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_menubar_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_menubar *const bar = data;
+    const tb_gui_menubar *const bar = (const tb_gui_menubar *)data;
 
     (void)widget;
     return bar->count > 0 ? "menu bar entries" : NULL;
@@ -1007,11 +1010,11 @@ static const tb_gui_property tb_gui_menubar_properties[] = {
 };
 
 static const tb_widget_class tb_gui_menubar_kind = {.name = "menubar",
-                                                    .role = TB_GUI_ROLE_MENU_BAR,
                                                     .data_size = sizeof(tb_gui_menubar),
                                                     .properties = tb_gui_menubar_properties,
                                                     .property_count = 1,
                                                     .mouse_filter = TB_GUI_MOUSE_STOP,
+                                                    .role = TB_GUI_ROLE_MENU_BAR,
                                                     .init = tb_gui_menubar_init,
                                                     .destroy = tb_gui_menubar_destroy,
                                                     .measure = tb_gui_menubar_measure,
@@ -1022,7 +1025,9 @@ static const tb_widget_class tb_gui_menubar_kind = {.name = "menubar",
 
 static tb_gui_menubar *tb_gui_menubar_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_menubar_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_menubar *)(tb_widget_class_of(widget) == &tb_gui_menubar_kind
+                                  ? tb_widget_data(widget)
+                                  : NULL);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1356,8 +1361,8 @@ size_t tb_menubar_add(tb_widget menubar, const char *label, tb_widget menu)
     if (bar->count == bar->capacity)
     {
         bar->capacity = bar->capacity == 0 ? TB_GUI_MENU_FIRST : bar->capacity * 2;
-        bar->entries = tb_blocks_realloc_array(bar->blocks, bar->entries, bar->capacity,
-                                               sizeof(*bar->entries));
+        bar->entries = (tb_gui_menubar_entry *)tb_blocks_realloc_array(
+            bar->blocks, bar->entries, bar->capacity, sizeof(*bar->entries));
     }
     tb_gui_menubar_entry *const entry = &bar->entries[bar->count];
     *entry = (tb_gui_menubar_entry){.menu = menu};

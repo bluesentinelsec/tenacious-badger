@@ -77,7 +77,7 @@ size_t tb_bytes_find_byte(const char *bytes, size_t begin, size_t end, char byte
     {
         return TB_BYTES_NOT_FOUND;
     }
-    found = memchr(bytes + begin, (unsigned char)byte, end - begin);
+    found = (const char *)memchr(bytes + begin, (unsigned char)byte, end - begin);
     if (found == NULL)
     {
         return TB_BYTES_NOT_FOUND;
@@ -191,21 +191,28 @@ size_t tb_bytes_rspan(const char *bytes, size_t begin, size_t end, const tb_byte
  * ------------------------------------------------------------------------- */
 
 /* How common each byte value is in prose, source, paths, and data files. Only
- * the order matters, and a value that is not listed is rarer than every one
- * that is. A wrong guess costs speed, never correctness. */
+ * the order matters, and 0 is rarer than the rest. Sixteen values a row. A wrong
+ * guess costs speed, never correctness. */
+/* clang-format off */
 static const unsigned char tb_bytes_commonness[256] = {
-    [' '] = 255, ['e'] = 250, ['t'] = 245,  ['a'] = 240,  ['o'] = 235, ['i'] = 230, ['n'] = 225,
-    ['s'] = 220, ['r'] = 215, ['h'] = 210,  ['l'] = 205,  ['d'] = 200, ['c'] = 195, ['u'] = 190,
-    ['m'] = 185, ['f'] = 180, ['p'] = 175,  ['g'] = 170,  ['w'] = 165, ['y'] = 160, ['b'] = 155,
-    ['v'] = 150, ['k'] = 145, ['\n'] = 140, ['0'] = 135,  ['_'] = 130, ['/'] = 125, ['.'] = 120,
-    [','] = 118, ['1'] = 115, ['2'] = 112,  ['\0'] = 110, ['"'] = 108, ['x'] = 105, ['-'] = 102,
-    ['('] = 100, [')'] = 99,  ['='] = 98,   [';'] = 96,   [':'] = 94,  ['\t'] = 92, ['3'] = 90,
-    ['4'] = 88,  ['5'] = 86,  ['6'] = 84,   ['7'] = 82,   ['8'] = 80,  ['9'] = 78,  ['E'] = 70,
-    ['T'] = 68,  ['A'] = 66,  ['S'] = 64,   ['I'] = 62,   ['R'] = 60,  ['N'] = 58,  ['O'] = 56,
-    ['C'] = 54,  ['L'] = 52,  ['D'] = 50,   ['P'] = 48,   ['M'] = 46,  ['j'] = 40,  ['q'] = 38,
-    ['z'] = 36,  ['\r'] = 34, ['{'] = 30,   ['}'] = 29,   ['['] = 28,  [']'] = 27,  ['*'] = 26,
-    ['<'] = 24,  ['>'] = 23,  ['\''] = 22,  ['\\'] = 20,  [0xFF] = 18,
+    110,   0,   0,   0,   0,   0,   0,   0,   0,  92, 140,   0,   0,  34,   0,   0, /* control characters */
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, /* control characters */
+    255,   0, 108,   0,   0,   0,   0,  22, 100,  99,  26,   0, 118, 102, 120, 125, /* space ! " # $ % & ' ( ) * + , - . / */
+    135, 115, 112,  90,  88,  86,  84,  82,  80,  78,  94,  96,  24,  98,  23,   0, /* 0 to 9 : ; < = > ? */
+      0,  66,   0,  54,  50,  70,   0,   0,   0,  62,   0,   0,  52,  46,  58,  56, /* @ A to O */
+     48,   0,  60,  64,  68,   0,   0,   0,   0,   0,   0,  28,  20,  27,   0, 130, /* P to Z [ \ ] ^ _ */
+      0, 240, 155, 195, 200, 250, 180, 170, 210, 230,  40, 145, 205, 185, 225, 235, /* ` a to o */
+    175,  38, 215, 220, 245, 190, 150, 165, 105, 160,  36,  30,   0,  29,   0,   0, /* p to z { | } ~ */
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, /* beyond ASCII */
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  18,
 };
+/* clang-format on */
 
 /* Index of the rarest byte of a pattern, leaving out the byte at `excluded`;
  * pass the pattern's length to leave none out. The first of equally rare

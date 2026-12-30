@@ -86,7 +86,7 @@ static size_t tb_settings_family_of(const tb_settings *settings, const char *nam
 static const char *tb_settings_copy(tb_settings *settings, const char *string)
 {
     const size_t length = tb_str_length(string);
-    char *const copy = tb_arena_alloc(settings->arena, length + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(settings->arena, length + 1, 1);
 
     memcpy(copy, string, length + 1);
     return copy;
@@ -116,7 +116,7 @@ tb_setting_layer tb_setting_source_locked(const tb_setting *setting)
 
     while (layer > TB_SETTING_LAYER_BUILT_IN && !tb_setting_layer_present(setting, layer))
     {
-        layer--;
+        layer = (tb_setting_layer)(layer - 1);
     }
     return layer;
 }
@@ -218,9 +218,9 @@ static void tb_settings_unlock(const tb_settings *settings)
 
 tb_settings *tb_settings_create(void)
 {
-    tb_settings *const settings = tb_calloc(1, sizeof(tb_settings));
+    tb_settings *const settings = (tb_settings *)tb_calloc(1, sizeof(tb_settings));
 
-    settings->mutex = tb_calloc(1, sizeof(tb_mutex));
+    settings->mutex = (tb_mutex *)tb_calloc(1, sizeof(tb_mutex));
     settings->arena = tb_arena_create(0);
     settings->families = TB_ARRAY_CREATE(NULL, tb_settings_family_record);
     settings->settings = TB_ARRAY_CREATE(NULL, tb_setting *);
@@ -517,7 +517,7 @@ tb_setting *tb_settings_find(const tb_settings *settings, const char *name)
     TB_ASSERT(settings != NULL);
     TB_ASSERT(name != NULL);
     tb_settings_lock(settings);
-    setting = tb_table_get(settings->by_name, name);
+    setting = (tb_setting *)tb_table_get(settings->by_name, name);
     tb_settings_unlock(settings);
     return setting;
 }

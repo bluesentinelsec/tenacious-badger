@@ -101,7 +101,7 @@ static bool tb_rf_myers(const tb_rf_texts *texts, size_t old_begin, size_t n, si
     /* v[offset + k]: the furthest x on diagonal k; a slot more on each side
      * for the diagonals a step reads beside the ones it reaches. */
     size_t width = 2 * limit + 3;
-    ptrdiff_t *v = tb_calloc(width, sizeof(ptrdiff_t));
+    ptrdiff_t *v = (ptrdiff_t *)tb_calloc(width, sizeof(ptrdiff_t));
     tb_array *trace = TB_ARRAY_CREATE(NULL, ptrdiff_t);
     ptrdiff_t offset = (ptrdiff_t)limit + 1;
     ptrdiff_t old_size = (ptrdiff_t)n;
@@ -372,7 +372,7 @@ char *tb_ruby_format_diff(const char *path, const char *before, size_t before_le
         index = end;
     }
     *length = tb_array_length(out);
-    char *text = tb_malloc(*length + 1);
+    char *text = (char *)tb_malloc(*length + 1);
     if (*length > 0)
     {
         memcpy(text, tb_array_data(out), *length);

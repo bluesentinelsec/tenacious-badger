@@ -83,8 +83,8 @@ static tb_bitmap_rect tb_atlas_crop(const tb_bitmap *bitmap, const tb_bitmap_inf
 
 static int tb_atlas_largest_first(const void *left, const void *right, void *context)
 {
-    const tb_atlas_piece *const a = left;
-    const tb_atlas_piece *const b = right;
+    const tb_atlas_piece *const a = (const tb_atlas_piece *)left;
+    const tb_atlas_piece *const b = (const tb_atlas_piece *)right;
     const uint64_t area_a = (uint64_t)a->width * a->height;
     const uint64_t area_b = (uint64_t)b->width * b->height;
     (void)context;
@@ -298,6 +298,8 @@ tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs, size_
                                       const tb_allocator *allocator, tb_sprite_sheet *sheet,
                                       tb_bitmap **atlas)
 {
+    tb_atlas_box extent = TB_ZERO;
+    size_t before = 0;
     const tb_sprite_atlas_options defaults = {0};
     const tb_sprite_atlas_options *const config = options != NULL ? options : &defaults;
     const tb_atlas_box limit = {0, 0, tb_atlas_limit(config->max_width, config->power_of_two),
@@ -353,14 +355,13 @@ tb_sprite_result tb_sprite_atlas_pack(const tb_sprite_atlas_input *inputs, size_
                                       .pivot_x = input->pivot_x,
                                       .pivot_y = input->pivot_y};
     }
-    const tb_atlas_box extent =
-        tb_atlas_layout(pieces, count, frames, limit, config, gap, allocator);
+    extent = tb_atlas_layout(pieces, count, frames, limit, config, gap, allocator);
     if (extent.right == 0 || (uint64_t)extent.right * extent.bottom > SIZE_MAX / 4u)
     {
         result = TB_SPRITE_TOO_LARGE;
         goto cleanup;
     }
-    const size_t before = tb_sprite_sheet_frame_count(sheet);
+    before = tb_sprite_sheet_frame_count(sheet);
     for (size_t i = 0; i < count; i++)
     {
         result = tb_sprite_sheet_add_frame(sheet, &frames[i], NULL);

@@ -44,7 +44,7 @@ static void tb_bloom_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipel
                           tb_render_graph_texture input, tb_bloom_size from, tb_bloom_size to,
                           float exposure)
 {
-    const tb_bloom_step *const step = pass->context;
+    const tb_bloom_step *const step = (const tb_bloom_step *)pass->context;
     const tb_renderer *const renderer = step->recording->renderer;
     const tb_bloom_constants constants = {
         .input =
@@ -62,7 +62,7 @@ static void tb_bloom_draw(const tb_render_graph_pass_context *pass, tb_rhi_pipel
 
 static void tb_bloom_down(const tb_render_graph_pass_context *pass)
 {
-    const tb_bloom_step *const step = pass->context;
+    const tb_bloom_step *const step = (const tb_bloom_step *)pass->context;
     const tb_bloom_recording *const recording = step->recording;
     const tb_renderer *const renderer = recording->renderer;
     const uint32_t level = step->level;
@@ -80,7 +80,7 @@ static void tb_bloom_down(const tb_render_graph_pass_context *pass)
 
 static void tb_bloom_up(const tb_render_graph_pass_context *pass)
 {
-    const tb_bloom_step *const step = pass->context;
+    const tb_bloom_step *const step = (const tb_bloom_step *)pass->context;
     const tb_bloom_recording *const recording = step->recording;
     const uint32_t level = step->level;
 
@@ -122,8 +122,8 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
         *step = (tb_bloom_step){recording, level};
         recording->levels[level] = tb_render_graph_create_texture(
             renderer->graph,
-            &(tb_rhi_texture_desc){
-                .format = TB_BLOOM_FORMAT, .width = size.width, .height = size.height},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_BLOOM_FORMAT, .width = size.width,
+                         .height = size.height),
             "bloom");
         tb_bloom_add(renderer, step, tb_bloom_down, "bloom down",
                      level == 0 ? recording->scene : recording->levels[level - 1u],
@@ -145,7 +145,7 @@ void tb_renderer_bloom_record(tb_renderer *renderer, tb_bloom_recording *recordi
 
 tb_rhi_result tb_renderer_bloom_create(tb_renderer *renderer, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "bloom down", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "bloom down"};
     tb_rhi_result result = TB_RHI_OK;
 
     renderer->picture = (tb_picture)TB_PICTURE_INIT;

@@ -61,8 +61,8 @@ static void *tb_blocks_resize_sized(const tb_blocks *blocks, void *memory, size_
         header = (unsigned char *)memory - TB_BLOCKS_HEADER;
         old_total = tb_blocks_size_of(memory) + TB_BLOCKS_HEADER;
     }
-    resized = blocks->allocator.function(blocks->allocator.context, header, old_total, new_total,
-                                         TB_BLOCKS_ALIGNMENT);
+    resized = (unsigned char *)blocks->allocator.function(
+        blocks->allocator.context, header, old_total, new_total, TB_BLOCKS_ALIGNMENT);
     if (resized == NULL)
     {
         tb_memory_fail(1, wanted, TB_BLOCKS_ALIGNMENT);
@@ -147,7 +147,7 @@ char *tb_blocks_copy_text(const tb_blocks *blocks, const char *bytes, size_t len
     {
         tb_memory_fail(1, length, TB_BLOCKS_ALIGNMENT);
     }
-    copy = tb_blocks_alloc(blocks, size);
+    copy = (char *)tb_blocks_alloc(blocks, size);
     if (length > 0)
     {
         memcpy(copy, bytes, length);

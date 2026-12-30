@@ -171,9 +171,9 @@ tb_shader_cache_result tb_shader_cache_open(const char *directory, tb_shader_cac
     {
         return TB_SHADER_CACHE_FAILED;
     }
-    tb_shader_cache *const opened = tb_calloc(1, sizeof(*opened));
+    tb_shader_cache *const opened = (tb_shader_cache *)tb_calloc(1, sizeof(*opened));
     const size_t length = tb_str_length(directory);
-    opened->directory = tb_malloc(length + 1);
+    opened->directory = (char *)tb_malloc(length + 1);
     memcpy(opened->directory, directory, length + 1);
     *cache = opened;
     return TB_SHADER_CACHE_OK;
@@ -238,6 +238,8 @@ static bool entry_is_whole(const unsigned char *bytes, size_t length, const tb_s
 tb_shader_cache_result tb_shader_cache_get(tb_shader_cache *cache, const tb_shader_key *key,
                                            tb_arena *arena, const void **code, size_t *size)
 {
+    size_t code_length = 0;
+    void *copy = NULL;
     char *const path = entry_path(cache, key);
     tb_fs_buffer buffer = {0};
     tb_shader_cache_result result = TB_SHADER_CACHE_OK;
@@ -266,8 +268,8 @@ tb_shader_cache_result tb_shader_cache_get(tb_shader_cache *cache, const tb_shad
         result = TB_SHADER_CACHE_DAMAGED;
         goto cleanup;
     }
-    const size_t code_length = buffer.length - ENTRY_HEADER_SIZE;
-    void *const copy = tb_arena_alloc(arena, code_length, CODE_ALIGNMENT);
+    code_length = buffer.length - ENTRY_HEADER_SIZE;
+    copy = tb_arena_alloc(arena, code_length, CODE_ALIGNMENT);
     memcpy(copy, buffer.data + ENTRY_HEADER_SIZE, code_length);
     *code = copy;
     *size = code_length;
@@ -285,7 +287,7 @@ tb_shader_cache_result tb_shader_cache_put(tb_shader_cache *cache, const tb_shad
         return TB_SHADER_CACHE_FAILED;
     }
     const size_t length = ENTRY_HEADER_SIZE + size;
-    unsigned char *const bytes = tb_calloc(1, length);
+    unsigned char *const bytes = (unsigned char *)tb_calloc(1, length);
     memcpy(bytes + ENTRY_MAGIC_OFFSET, entry_magic, sizeof(entry_magic));
     tb_shader_store_u32(bytes + ENTRY_VERSION_OFFSET, ENTRY_VERSION);
     memcpy(bytes + ENTRY_KEY_OFFSET, key->bytes, TB_SHADER_KEY_SIZE);

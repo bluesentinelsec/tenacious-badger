@@ -19,7 +19,7 @@ static tb_fatal_binding tb_fatal_installed = {0};
 
 /* Set while the calling thread writes a report. A fatal condition that is met
  * then comes from the writing itself, and reporting it would not end. */
-static _Thread_local bool tb_fatal_is_writing = false;
+static TB_THREAD_LOCAL bool tb_fatal_is_writing = false;
 
 void tb_fatal_set_handler(tb_fatal_handler *handler, void *context)
 {
@@ -114,8 +114,8 @@ static void tb_fatal_trim(char *message)
 /* Reports and ends the process. `frames` is the stack of whoever met the
  * condition. Output is flushed first only when `may_flush`: a crashed thread
  * may hold a stream's lock. */
-static _Noreturn void tb_fatal_end(char *message, void *const *frames, size_t frame_count,
-                                   bool may_flush)
+static TB_NORETURN void tb_fatal_end(char *message, void *const *frames, size_t frame_count,
+                                     bool may_flush)
 {
     const tb_fatal_report report = {
         .message = message, .frames = frames, .frame_count = frame_count};

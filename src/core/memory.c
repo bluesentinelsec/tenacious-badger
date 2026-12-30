@@ -82,7 +82,7 @@ static tb_platform_atomic_size tb_memory_thread_count = {0};
 
 /* The number of the calling thread among them, counted from 1 in the order
  * the threads first allocated or freed; 0 until it does. */
-static _Thread_local size_t tb_memory_thread_number = 0;
+static TB_THREAD_LOCAL size_t tb_memory_thread_number = 0;
 
 /* The piece that the calling thread counts in. Threads take the pieces in
  * turn, so no two share one until there are more threads than pieces; those
@@ -118,7 +118,7 @@ static tb_memory_failure_binding tb_memory_failure_installed = {0};
  * Running out of memory.
  * ------------------------------------------------------------------------- */
 
-_Noreturn void tb_memory_fail(size_t count, size_t size, size_t alignment)
+TB_NORETURN void tb_memory_fail(size_t count, size_t size, size_t alignment)
 {
     const tb_memory_failure failure = {.count = count, .size = size, .alignment = alignment};
 
@@ -364,7 +364,7 @@ void *tb_try_aligned_alloc(size_t alignment, size_t size)
     {
         return NULL;
     }
-    underlying = tb_try_malloc(underlying_size);
+    underlying = (unsigned char *)tb_try_malloc(underlying_size);
     if (underlying == NULL)
     {
         return NULL;

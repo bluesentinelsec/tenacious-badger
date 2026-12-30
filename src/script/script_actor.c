@@ -387,7 +387,7 @@ static struct RClass *tb_script_error_class(mrb_state *mrb)
 static tb_data_type *tb_script_class_type(mrb_state *mrb, mrb_value klass)
 {
     mrb_value type = tb_script_class_iv(mrb, klass, TB_SCRIPT_TYPE);
-    return mrb_cptr_p(type) ? mrb_cptr(type) : NULL;
+    return (tb_data_type *)(mrb_cptr_p(type) ? mrb_cptr(type) : NULL);
 }
 
 /* Badger::Actor.inherited(klass): a class of Badger::Actor is defined. It
@@ -395,7 +395,7 @@ static tb_data_type *tb_script_class_type(mrb_state *mrb, mrb_value klass)
  * type, of its superclass's fields. */
 static mrb_value tb_script_actor_inherited(mrb_state *mrb, mrb_value self)
 {
-    tb_script *script = mrb->ud;
+    tb_script *script = (tb_script *)mrb->ud;
     mrb_value klass = mrb_nil_value();
     mrb_get_args(mrb, "C", &klass);
     mrb_value path = mrb_class_path(mrb, mrb_class_ptr(klass));
@@ -419,7 +419,7 @@ static mrb_value tb_script_actor_inherited(mrb_state *mrb, mrb_value self)
     const char *name = RSTRING_CSTR(mrb, path);
     tb_data_type *type = NULL;
     const tb_data_type_info info = {
-        .name = name, .role = TB_DATA_ROLE_STRUCT, .origin = "script", .doc = NULL};
+        .name = name, .role = TB_DATA_ROLE_STRUCT, .doc = NULL, .origin = "script"};
     tb_data_result defined = tb_data_define_type(script->registry, &info, &type);
     if (defined != TB_DATA_OK)
     {
@@ -776,7 +776,8 @@ static const mrb_data_type tb_script_input_type = {"Badger::InputEvent", NULL};
 
 static tb_scene_input_event *tb_script_event_of(mrb_state *mrb, mrb_value self)
 {
-    tb_scene_input_event *event = mrb_data_check_get_ptr(mrb, self, &tb_script_input_type);
+    tb_scene_input_event *event =
+        (tb_scene_input_event *)mrb_data_check_get_ptr(mrb, self, &tb_script_input_type);
     if (event == NULL)
     {
         mrb_raise(mrb, tb_script_error_class(mrb),
@@ -853,7 +854,7 @@ static mrb_value tb_script_event_consumed(mrb_state *mrb, mrb_value self)
 
 static mrb_value tb_script_define_body(mrb_state *mrb, void *userdata)
 {
-    tb_script *script = userdata;
+    tb_script *script = (tb_script *)userdata;
     struct RClass *badger = mrb_module_get(mrb, "Badger");
     struct RClass *actor = mrb_define_class_under(mrb, badger, "Actor", mrb->object_class);
     mrb_value actor_value = mrb_obj_value(actor);
@@ -1040,7 +1041,7 @@ typedef struct tb_script_fill
 /* Sets one declared property of a new instance. */
 static int tb_script_fill_property(mrb_state *mrb, mrb_value key, mrb_value declared, void *data)
 {
-    const tb_script_fill *fill = data;
+    const tb_script_fill *fill = (const tb_script_fill *)data;
     const mrb_sym name = mrb_symbol(key);
     const tb_script_kind *kind =
         tb_script_kind_named(tb_script_symbol_text(mrb, mrb_symbol(RARRAY_PTR(declared)[0])));
@@ -1058,7 +1059,7 @@ static int tb_script_fill_property(mrb_state *mrb, mrb_value key, mrb_value decl
 
 static mrb_value tb_script_create_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_create_job *job = userdata;
+    tb_script_create_job *job = (tb_script_create_job *)userdata;
     struct RClass *klass = tb_script_find_class(mrb, job->config->class_name);
     if (klass == NULL || !tb_script_is_actor_class(mrb, klass))
     {
@@ -1132,7 +1133,7 @@ void tb_script_instance_destroy(tb_script_instance *instance)
     mrb_state *mrb = script->mrb;
     for (mrb_int index = 0; index < RARRAY_LEN(instance->handlers); index++)
     {
-        tb_script_handler *handler = mrb_data_check_get_ptr(
+        tb_script_handler *handler = (tb_script_handler *)mrb_data_check_get_ptr(
             mrb, RARRAY_PTR(instance->handlers)[index], &tb_script_handler_type);
         TB_ASSERT(handler != NULL);
         handler->instance = NULL;
@@ -1188,7 +1189,7 @@ static bool tb_script_number_of(mrb_value value, double *number)
 
 static mrb_value tb_script_read_body(mrb_state *mrb, void *userdata)
 {
-    tb_script_read_job *job = userdata;
+    tb_script_read_job *job = (tb_script_read_job *)userdata;
     mrb_value name = mrb_str_new_lit(mrb, "@");
     mrb_str_cat_cstr(mrb, name, job->property);
     const mrb_value value = mrb_iv_get(mrb, job->object, mrb_intern_str(mrb, name));
@@ -1269,7 +1270,7 @@ typedef struct tb_script_hook_job
 
 static mrb_value tb_script_hook_body(mrb_state *mrb, void *userdata)
 {
-    const tb_script_hook_job *job = userdata;
+    const tb_script_hook_job *job = (const tb_script_hook_job *)userdata;
     const mrb_sym hook = mrb_intern_cstr(mrb, job->hook);
     if (!mrb_respond_to(mrb, job->object, hook))
     {
@@ -1373,8 +1374,8 @@ tb_script_result tb_script_instance_leave(tb_script_instance *instance)
 static mrb_value tb_script_handler_call(mrb_state *mrb, mrb_value self)
 {
     (void)self;
-    tb_script_handler *handler =
-        mrb_data_check_get_ptr(mrb, mrb_proc_cfunc_env_get(mrb, 0), &tb_script_handler_type);
+    tb_script_handler *handler = (tb_script_handler *)mrb_data_check_get_ptr(
+        mrb, mrb_proc_cfunc_env_get(mrb, 0), &tb_script_handler_type);
     if (handler != NULL && handler->instance != NULL)
     {
         handler->function(handler->context, handler->instance,
@@ -1393,14 +1394,15 @@ typedef struct tb_script_signal_job
 
 static mrb_value tb_script_connect_body(mrb_state *mrb, void *userdata)
 {
-    const tb_script_signal_job *job = userdata;
+    const tb_script_signal_job *job = (const tb_script_signal_job *)userdata;
     mrb_value signal = mrb_symbol_value(mrb_intern_cstr(mrb, job->signal));
     /* The data object comes first, empty, so that nothing leaks if a later
      * allocation raises: the garbage collector releases it, and what it holds. */
     struct RData *data =
         mrb_data_object_alloc(mrb, mrb->object_class, NULL, &tb_script_handler_type);
-    tb_script_handler *handler = mrb_malloc(mrb, sizeof(*handler));
-    *handler = (tb_script_handler){job->function, job->context, job->instance, mrb_symbol(signal)};
+    tb_script_handler *handler = (tb_script_handler *)mrb_malloc(mrb, sizeof(*handler));
+    *handler = (tb_script_handler){job->function, job->context, job->instance,
+                                   (mrb_sym)mrb_symbol(signal)};
     data->data = handler;
     const mrb_value environment[1] = {mrb_obj_value(data)};
     struct RProc *proc = mrb_proc_new_cfunc_with_env(mrb, tb_script_handler_call, 1, environment);
@@ -1420,7 +1422,7 @@ tb_script_result tb_script_instance_connect(tb_script_instance *instance, const 
 
 static mrb_value tb_script_emit_body(mrb_state *mrb, void *userdata)
 {
-    const tb_script_signal_job *job = userdata;
+    const tb_script_signal_job *job = (const tb_script_signal_job *)userdata;
     mrb_value signal = mrb_symbol_value(mrb_intern_cstr(mrb, job->signal));
     return mrb_funcall_argv(mrb, job->instance->object, mrb_intern_lit(mrb, "emit"), 1, &signal);
 }

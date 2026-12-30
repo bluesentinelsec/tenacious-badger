@@ -407,7 +407,7 @@ static uint32_t tb_theme_state_of(const char *word, size_t length)
 bool tb_style_key_read(const char *key, size_t length, char *name, size_t capacity,
                        uint32_t *states)
 {
-    const char *const colon = memchr(key, ':', length);
+    const char *const colon = (const char *)memchr(key, ':', length);
     const size_t name_length = colon != NULL ? (size_t)(colon - key) : length;
 
     *states = 0;
@@ -425,7 +425,7 @@ bool tb_style_key_read(const char *key, size_t length, char *name, size_t capaci
     const char *const end = key + length;
     while (at <= end)
     {
-        const char *const plus = memchr(at, '+', (size_t)(end - at));
+        const char *const plus = (const char *)memchr(at, '+', (size_t)(end - at));
         const char *const stop = plus != NULL ? plus : end;
         const uint32_t state = tb_theme_state_of(at, (size_t)(stop - at));
         if (state == 0)
@@ -658,7 +658,7 @@ typedef struct tb_theme_reader
 
 static const tb_image *tb_theme_find_image(void *context, const char *path)
 {
-    return tb_theme_image(context, path);
+    return tb_theme_image((const tb_theme *)context, path);
 }
 
 static size_t tb_theme_path_key(tb_theme_reader *reader, const char *key)
@@ -704,7 +704,7 @@ static tb_gui_file_result tb_theme_read_class(tb_theme_reader *reader, const cha
         const char *key = NULL;
         size_t length = 0;
         uint32_t states = 0;
-        tb_style_value value = {0};
+        tb_style_value value = TB_ZERO;
         const tb_json_value *const json = tb_json_member_at(values, member, &key, &length);
         const size_t back = tb_theme_path_key(reader, key);
         const char *reason = NULL;
@@ -823,14 +823,14 @@ static tb_gui_file_result tb_theme_read_document(tb_theme_reader *reader, const 
 tb_gui_file_result tb_theme_load(tb_theme *theme, const char *text, size_t length, const char *name,
                                  tb_gui_file_error *error)
 {
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
     tb_theme_reader reader = {.target = theme,
                               .text = text,
                               .length = length,
                               .file_name = name,
                               .error = error != NULL ? error : &ignored};
     const tb_json_options options = {.max_depth = TB_THEME_FILE_JSON_DEPTH};
-    tb_json_error json_error = {0};
+    tb_json_error json_error = TB_ZERO;
     const tb_json_value *root = NULL;
     tb_arena *const arena = tb_arena_create(0);
     tb_gui_file_result result = TB_GUI_FILE_OK;
@@ -864,7 +864,7 @@ cleanup:
 tb_gui_file_result tb_theme_load_file(tb_theme *theme, struct tb_vfs *vfs, const char *path,
                                       tb_gui_file_error *error)
 {
-    tb_gui_file_error ignored = {0};
+    tb_gui_file_error ignored = TB_ZERO;
     tb_gui_file_error *const found = error != NULL ? error : &ignored;
     char *bytes = NULL;
     size_t length = 0;

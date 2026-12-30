@@ -707,7 +707,7 @@ static uint64_t png_filtered_bytes(const png_header *header)
  * image data could decompress to at most bounds the image. */
 static uint64_t png_compressed_bytes(const png_decoder *decoder, size_t at)
 {
-    tb_bitmap_error ignored = {0};
+    tb_bitmap_error ignored = TB_ZERO;
     /* Damage is found, and reported, when the chunks are read. */
     png_decoder probe = *decoder;
     uint64_t total = 0;
@@ -748,7 +748,7 @@ static tb_bitmap_result png_begin_data(png_decoder *decoder, const png_chunk *ch
     }
     const size_t row = png_row_bytes(header, header->width) + 1u;
     decoder->rows_size = row * 2u;
-    decoder->rows = tb_allocator_try_alloc(decoder->allocator, decoder->rows_size, 16u);
+    decoder->rows = (uint8_t *)tb_allocator_try_alloc(decoder->allocator, decoder->rows_size, 16u);
     if (decoder->rows == NULL)
     {
         return tb_bitmap_fail(decoder->error, TB_BITMAP_NO_MEMORY, TB_BITMAP_NO_OFFSET,

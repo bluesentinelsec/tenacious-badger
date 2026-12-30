@@ -189,10 +189,10 @@ tb_light_id tb_renderer_add_light(tb_renderer *renderer, const tb_light *light)
         {
             renderer->light_capacity =
                 renderer->light_capacity == 0 ? 16 : renderer->light_capacity * 2;
-            renderer->lights = tb_realloc_array(renderer->lights, renderer->light_capacity,
-                                                sizeof(*renderer->lights));
+            renderer->lights = (tb_light_slot *)tb_realloc_array(
+                renderer->lights, renderer->light_capacity, sizeof(*renderer->lights));
         }
-        renderer->lights[slot] = (tb_light_slot){0};
+        renderer->lights[slot] = (tb_light_slot)TB_ZERO;
         renderer->light_slots++;
     }
     made = &renderer->lights[slot];
@@ -289,8 +289,8 @@ tb_light tb_renderer_default_light(const tb_renderer *renderer)
 
 static int tb_light_choice_compare(const void *left, const void *right, void *context)
 {
-    const tb_light_choice *const a = left;
-    const tb_light_choice *const b = right;
+    const tb_light_choice *const a = (const tb_light_choice *)left;
+    const tb_light_choice *const b = (const tb_light_choice *)right;
 
     (void)context;
     if (a->order != b->order)
@@ -369,8 +369,8 @@ static size_t tb_lights_pack(tb_renderer *renderer, size_t caster,
     if (renderer->packed_capacity < most)
     {
         renderer->packed_capacity = most;
-        renderer->packed_lights =
-            tb_realloc_array(renderer->packed_lights, most, sizeof(*renderer->packed_lights));
+        renderer->packed_lights = (tb_packed_light *)tb_realloc_array(
+            renderer->packed_lights, most, sizeof(*renderer->packed_lights));
     }
     if (renderer->light_count == 0)
     {
@@ -382,7 +382,8 @@ static size_t tb_lights_pack(tb_renderer *renderer, size_t caster,
     }
     if (renderer->light_count > renderer->quality.max_lights)
     {
-        tb_light_choice *const choices = tb_calloc(renderer->light_count, sizeof(*choices));
+        tb_light_choice *const choices =
+            (tb_light_choice *)tb_calloc(renderer->light_count, sizeof(*choices));
         tb_lights_choose_nearest(renderer, choices);
         for (count = 0; count < renderer->quality.max_lights; count++)
         {
@@ -425,8 +426,8 @@ static bool tb_lights_upload_grid(tb_renderer *renderer, tb_mat4 clip, size_t co
     if (renderer->light_masks_capacity < whole)
     {
         renderer->light_masks_capacity = whole;
-        renderer->light_masks =
-            tb_realloc_array(renderer->light_masks, whole, sizeof(*renderer->light_masks));
+        renderer->light_masks = (uint32_t *)tb_realloc_array(renderer->light_masks, whole,
+                                                             sizeof(*renderer->light_masks));
     }
     tb_light_grid_make(&view, renderer->packed_lights, count, renderer->light_masks, &slicing);
     offset = tb_renderer_upload(renderer, renderer->light_masks,
@@ -596,7 +597,7 @@ tb_rhi_result tb_renderer_lighting_create(tb_renderer *renderer, tb_rhi_error *e
 tb_rhi_result tb_renderer_tonemap_pipeline(tb_renderer *renderer, tb_rhi_format format,
                                            tb_rhi_pipeline *pipeline, tb_rhi_error *error)
 {
-    tb_rhi_graphics_pipeline_desc desc = {.name = "tonemap", .color_count = 1};
+    tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "tonemap"};
 
     desc.colors[0] = format;
     return tb_renderer_pipeline(renderer, "/Engine/Private/Tonemap.hlsl", NULL, &desc, pipeline,

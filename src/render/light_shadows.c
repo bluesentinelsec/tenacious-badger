@@ -94,8 +94,8 @@ static uint32_t shadow_class_for(float size, uint32_t atlas)
 
 static int shadow_choice_compare(const void *left, const void *right, void *context)
 {
-    const shadow_choice *const a = left;
-    const shadow_choice *const b = right;
+    const shadow_choice *const a = (const shadow_choice *)left;
+    const shadow_choice *const b = (const shadow_choice *)right;
 
     (void)context;
     if (a->size != b->size)
@@ -402,8 +402,8 @@ static void shadow_look(tb_renderer *renderer)
     if (shadows->signature_capacity < renderer->draw_count)
     {
         shadows->signature_capacity = renderer->draw_count;
-        shadows->signatures = tb_realloc_array(shadows->signatures, shadows->signature_capacity,
-                                               sizeof(*shadows->signatures));
+        shadows->signatures = (uint64_t *)tb_realloc_array(
+            shadows->signatures, shadows->signature_capacity, sizeof(*shadows->signatures));
     }
     for (size_t index = 0; index < renderer->draw_count; index++)
     {
@@ -414,7 +414,7 @@ static void shadow_look(tb_renderer *renderer)
 /* Whether a draw casts into what a tile sees. */
 static bool shadow_tile_sees(const void *context, const tb_renderer *renderer, uint32_t draw)
 {
-    const tb_light_tile_view *const view = context;
+    const tb_light_tile_view *const view = (const tb_light_tile_view *)context;
     const tb_shadow_sphere bounds = renderer->draws[draw].bounds;
 
     return renderer->light_shadows.signatures[draw] != 0 &&
@@ -460,8 +460,8 @@ static void shadow_view_map(tb_renderer *renderer, const tb_light_map *map,
             shadows->tiles[tile].signature = signature;
             shadows->drawn[shadows->drawn_count] = (tb_light_tile_draw){
                 .tile = tile,
-                .view = view,
-                .seen = tb_renderer_batches_see(renderer, shadow_tile_sees, &view)};
+                .seen = tb_renderer_batches_see(renderer, shadow_tile_sees, &view),
+                .view = view};
             shadows->drawn_count++;
         }
     }
@@ -536,7 +536,7 @@ void tb_renderer_light_shadows_prepare(tb_renderer *renderer, tb_light_shadow_re
     }
     shadow_make_atlas(renderer);
     shadows->frame++;
-    choices = tb_calloc(renderer->light_count, sizeof(*choices));
+    choices = (shadow_choice *)tb_calloc(renderer->light_count, sizeof(*choices));
     chosen = shadow_choose(renderer, choices);
     shadow_deal(renderer, choices, chosen, recording);
     tb_free(choices);
@@ -545,7 +545,7 @@ void tb_renderer_light_shadows_prepare(tb_renderer *renderer, tb_light_shadow_re
         return;
     }
     shadow_look(renderer);
-    packed = tb_calloc(TB_LIGHT_TILES, sizeof(*packed));
+    packed = (tb_packed_light_tile *)tb_calloc(TB_LIGHT_TILES, sizeof(*packed));
     for (size_t index = 0; index < recording->map_count; index++)
     {
         const tb_light_map *const map = recording->maps[index];
@@ -577,7 +577,8 @@ float tb_light_shadow_mark(const tb_light_shadow_recording *recording, size_t sl
 
 static void shadow_execute(const tb_render_graph_pass_context *pass)
 {
-    const tb_light_shadow_recording *const recording = pass->context;
+    const tb_light_shadow_recording *const recording =
+        (const tb_light_shadow_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
     const tb_light_shadows *const shadows = &renderer->light_shadows;
 

@@ -33,7 +33,7 @@ struct tb_bit
 
 /* The words are placed right after the structure, so its size must leave
  * them aligned. */
-TB_STATIC_ASSERT(sizeof(tb_bit) % _Alignof(uint64_t) == 0,
+TB_STATIC_ASSERT(sizeof(tb_bit) % TB_ALIGN_OF(uint64_t) == 0,
                  "the words of a bit vector must be aligned after its structure");
 
 /* How ranges of bits are changed. */
@@ -153,7 +153,7 @@ tb_bit *tb_bit_create(const tb_allocator *allocator, size_t length)
     const size_t word_count =
         length / TB_BIT_WORD_WIDTH + (length % TB_BIT_WORD_WIDTH != 0 ? 1 : 0);
     const size_t size = tb_bit_block_size(word_count);
-    tb_bit *const bits = tb_allocator_calloc(allocator, 1, size, _Alignof(tb_bit));
+    tb_bit *const bits = (tb_bit *)tb_allocator_calloc(allocator, 1, size, TB_ALIGN_OF(tb_bit));
 
     bits->allocator = tb_allocator_resolve(allocator);
     bits->length = length;
@@ -196,7 +196,7 @@ void tb_bit_destroy(tb_bit *bits)
     /* No thread may be inside a bit set that is going away. */
     TB_EXCLUSIVE_ENTER(&bits->exclusive, "a bit set");
     allocator = bits->allocator;
-    tb_allocator_free(&allocator, bits, tb_bit_block_size(bits->word_count), _Alignof(tb_bit));
+    tb_allocator_free(&allocator, bits, tb_bit_block_size(bits->word_count), TB_ALIGN_OF(tb_bit));
 }
 
 /* ---------------------------------------------------------------------------

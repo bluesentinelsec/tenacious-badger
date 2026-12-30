@@ -108,7 +108,7 @@ static void read_place(tb_text text, size_t begin, size_t end, message *out)
  * marker counts at the start of the line, or after the `: ` that ends a place. */
 static bool read_message(tb_text text, size_t begin, size_t end, message *out)
 {
-    const message empty = {0};
+    const message empty = TB_ZERO;
     *out = empty;
     size_t found = TB_TEXT_NOT_FOUND;
     for (size_t index = 0; index < sizeof(markers) / sizeof(markers[0]); index++)
@@ -223,7 +223,7 @@ static bool place(const tb_shader_rendered *rendered, size_t line, size_t column
 
 static const char *copy_range(tb_arena *arena, tb_text text, size_t begin, size_t end)
 {
-    char *const copy = tb_arena_alloc(arena, end - begin + 1, 1);
+    char *const copy = (char *)tb_arena_alloc(arena, end - begin + 1, 1);
     memcpy(copy, text.bytes + begin, end - begin);
     copy[end - begin] = '\0';
     return copy;
@@ -239,14 +239,14 @@ size_t tb_shader_dxc_diagnostics(const char *messages, size_t length, const char
     {
         size_t end = tb_text_find_char(text, begin, length, '\n');
         end = end == TB_TEXT_NOT_FOUND ? length : end;
-        message read = {0};
+        message read = TB_ZERO;
         const size_t next = end + 1;
         if (!read_message(text, begin, end, &read))
         {
             begin = next;
             continue;
         }
-        tb_shader_diagnostic diagnostic = {0};
+        tb_shader_diagnostic diagnostic = TB_ZERO;
         diagnostic.severity = read.severity;
         diagnostic.message = copy_range(arena, text, read.text_begin, read.text_end);
         diagnostic.path = copy_range(arena, text, read.path_begin, read.path_end);
@@ -285,7 +285,7 @@ bool tb_shader_write_dxil(const tb_shader_unit *unit, const tb_shader_compile_re
     char profile[TB_SHADER_PROFILE_CAPACITY] = {0};
     tb_shader_dxil_profile(request->stage, tb_shader_dxil_model(request), profile);
     tb_dxc_request dxc_request = {0};
-    dxc_request.source = tb_array_data(text);
+    dxc_request.source = (const char *)tb_array_data(text);
     dxc_request.source_length = tb_array_length(text);
     /* The main path without its first `/`, which DXC would read as an option. */
     dxc_request.name = request->source.path + 1;
@@ -299,7 +299,7 @@ bool tb_shader_write_dxil(const tb_shader_unit *unit, const tb_shader_compile_re
     rendered.unit = unit;
     rendered.text = dxc_request.source;
     rendered.length = dxc_request.source_length;
-    rendered.offsets = tb_array_data(offsets);
+    rendered.offsets = (const size_t *)tb_array_data(offsets);
     const tb_shader_dxil empty = {0};
     *dxil = empty;
     dxil->error_count = tb_shader_dxc_diagnostics(output.messages, output.messages_length,
@@ -314,7 +314,7 @@ bool tb_shader_write_dxil(const tb_shader_unit *unit, const tb_shader_compile_re
     else if (dxil->error_count == 0)
     {
         /* A failure must say why, though DXC's messages did not. */
-        tb_shader_diagnostic diagnostic = {0};
+        tb_shader_diagnostic diagnostic = TB_ZERO;
         diagnostic.severity = TB_SHADER_ERROR;
         diagnostic.path = "";
         diagnostic.message = tb_fmt_string(&allocator, "dxc: %s", error.message);

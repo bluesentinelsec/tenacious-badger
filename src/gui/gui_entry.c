@@ -59,7 +59,7 @@ static tb_canvas_rect tb_gui_entry_text_rect(tb_widget widget, tb_canvas_rect re
 
 static void tb_gui_entry_destroy(tb_widget widget, void *data)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     (void)widget;
     tb_gui_field_free(&entry->field);
@@ -67,7 +67,7 @@ static void tb_gui_entry_destroy(tb_widget widget, void *data)
 
 static void tb_gui_entry_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
     tb_gui_paint_box(paint, rect, tb_style_of(widget));
@@ -77,7 +77,7 @@ static void tb_gui_entry_draw(tb_widget widget, const void *data, tb_gui_paint *
 
 static bool tb_gui_entry_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     return tb_gui_field_event(widget, &entry->field, event,
                               tb_gui_entry_text_rect(widget, tb_widget_rect(widget)));
@@ -89,7 +89,7 @@ static bool tb_gui_entry_event(tb_widget widget, void *data, const tb_gui_event 
 
 static bool tb_gui_entry_get_text(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_text(tb_gui_field_shown_text(&entry->field));
@@ -98,7 +98,7 @@ static bool tb_gui_entry_get_text(tb_widget widget, const void *data, tb_gui_val
 
 static bool tb_gui_entry_set_text(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     (void)widget;
     tb_gui_field_set_text(&entry->field, value->text);
@@ -107,7 +107,7 @@ static bool tb_gui_entry_set_text(tb_widget widget, void *data, const tb_gui_val
 
 static bool tb_gui_entry_get_variable(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_variable(entry->field.variable);
@@ -116,13 +116,13 @@ static bool tb_gui_entry_get_variable(tb_widget widget, const void *data, tb_gui
 
 static bool tb_gui_entry_set_variable(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
     return tb_gui_field_bind(widget, &entry->field, value->variable);
 }
 
 static bool tb_gui_entry_get_width(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_int(entry->width);
@@ -131,7 +131,7 @@ static bool tb_gui_entry_get_width(tb_widget widget, const void *data, tb_gui_va
 
 static bool tb_gui_entry_set_width(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     (void)widget;
     if (value->integer < 1)
@@ -144,7 +144,7 @@ static bool tb_gui_entry_set_width(tb_widget widget, void *data, const tb_gui_va
 
 static bool tb_gui_entry_get_max(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_int(entry->max_length);
@@ -153,7 +153,7 @@ static bool tb_gui_entry_get_max(tb_widget widget, const void *data, tb_gui_valu
 
 static bool tb_gui_entry_set_max(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     (void)widget;
     if (value->integer < 0)
@@ -197,7 +197,7 @@ static bool tb_gui_entry_set_max(tb_widget widget, void *data, const tb_gui_valu
 
 static void tb_gui_entry_init(tb_widget widget, void *data)
 {
-    tb_gui_entry *const entry = data;
+    tb_gui_entry *const entry = (tb_gui_entry *)data;
 
     tb_gui_field_init(&entry->field, &widget.gui->blocks, false);
     entry->width = TB_GUI_ENTRY_WIDTH;
@@ -206,7 +206,7 @@ static void tb_gui_entry_init(tb_widget widget, void *data)
 
 static tb_vec2 tb_gui_entry_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_entry *const entry = data;
+    const tb_gui_entry *const entry = (const tb_gui_entry *)data;
 
     return (tb_vec2){tb_gui_values_char_width(widget, entry->width),
                      tb_gui_values_measures(widget).line_height};
@@ -229,12 +229,12 @@ static const tb_gui_property tb_gui_entry_properties[] = {
 
 static const tb_widget_class tb_gui_entry_kind = {
     .name = "entry",
-    .role = TB_GUI_ROLE_TEXT_FIELD,
     .data_size = sizeof(tb_gui_entry),
     .properties = tb_gui_entry_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_entry_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TEXT_FIELD,
     .init = tb_gui_entry_init,
     .destroy = tb_gui_entry_destroy,
     .measure = tb_gui_entry_measure,
@@ -288,7 +288,7 @@ tb_widget tb_entry(tb_widget parent, const tb_entry_desc *desc)
 
 static void tb_gui_text_box_init(tb_widget widget, void *data)
 {
-    tb_gui_entry *const box = data;
+    tb_gui_entry *const box = (tb_gui_entry *)data;
 
     tb_gui_field_init(&box->field, &widget.gui->blocks, true);
     box->width = TB_GUI_TEXT_BOX_WIDTH;
@@ -298,7 +298,7 @@ static void tb_gui_text_box_init(tb_widget widget, void *data)
 
 static tb_vec2 tb_gui_text_box_measure(tb_widget widget, const void *data)
 {
-    const tb_gui_entry *const box = data;
+    const tb_gui_entry *const box = (const tb_gui_entry *)data;
 
     return (tb_vec2){tb_gui_values_char_width(widget, box->width),
                      tb_gui_values_measures(widget).line_height * (float)box->height};
@@ -306,7 +306,7 @@ static tb_vec2 tb_gui_text_box_measure(tb_widget widget, const void *data)
 
 static bool tb_gui_text_box_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const box = data;
+    const tb_gui_entry *const box = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_int(box->height);
@@ -315,7 +315,7 @@ static bool tb_gui_text_box_get_height(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_text_box_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const box = data;
+    tb_gui_entry *const box = (tb_gui_entry *)data;
 
     (void)widget;
     if (value->integer < 1)
@@ -328,7 +328,7 @@ static bool tb_gui_text_box_set_height(tb_widget widget, void *data, const tb_gu
 
 static bool tb_gui_text_box_get_wrap(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const box = data;
+    const tb_gui_entry *const box = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_enum(box->wrap);
@@ -337,7 +337,7 @@ static bool tb_gui_text_box_get_wrap(tb_widget widget, const void *data, tb_gui_
 
 static bool tb_gui_text_box_set_wrap(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const box = data;
+    tb_gui_entry *const box = (tb_gui_entry *)data;
 
     (void)widget;
     box->wrap = value->integer;
@@ -348,7 +348,7 @@ static bool tb_gui_text_box_set_wrap(tb_widget widget, void *data, const tb_gui_
 
 static bool tb_gui_text_box_get_tab(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_entry *const box = data;
+    const tb_gui_entry *const box = (const tb_gui_entry *)data;
 
     (void)widget;
     *value = tb_gui_int(box->field.tab_spaces);
@@ -360,7 +360,7 @@ static bool tb_gui_text_box_get_tab(tb_widget widget, const void *data, tb_gui_v
 
 static bool tb_gui_text_box_set_tab(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_entry *const box = data;
+    tb_gui_entry *const box = (tb_gui_entry *)data;
 
     (void)widget;
     if (value->integer < 0 || value->integer > TB_GUI_TEXT_BOX_MOST_TAB)
@@ -402,12 +402,12 @@ static const tb_gui_property tb_gui_text_box_properties[] = {
 
 static const tb_widget_class tb_gui_text_box_kind = {
     .name = "text",
-    .role = TB_GUI_ROLE_TEXT_FIELD,
     .data_size = sizeof(tb_gui_entry),
     .properties = tb_gui_text_box_properties,
     .property_count = TB_GUI_VALUES_COUNT_OF(tb_gui_text_box_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TEXT_FIELD,
     .init = tb_gui_text_box_init,
     .destroy = tb_gui_entry_destroy,
     .measure = tb_gui_text_box_measure,
@@ -459,7 +459,7 @@ static tb_gui_entry *tb_gui_entry_of(tb_widget widget)
 
     if (kind == &tb_gui_text_box_kind || kind == &tb_gui_entry_kind)
     {
-        return tb_widget_data(widget);
+        return (tb_gui_entry *)tb_widget_data(widget);
     }
     return NULL;
 }
@@ -467,7 +467,9 @@ static tb_gui_entry *tb_gui_entry_of(tb_widget widget)
 /* A text box's data: NULL for any other kind, an entry too. */
 static tb_gui_entry *tb_gui_text_box_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_text_box_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_entry *)(tb_widget_class_of(widget) == &tb_gui_text_box_kind
+                                ? tb_widget_data(widget)
+                                : NULL);
 }
 
 bool tb_text_box_set_highlighter(tb_widget widget, tb_text_highlighter *highlighter, void *user)

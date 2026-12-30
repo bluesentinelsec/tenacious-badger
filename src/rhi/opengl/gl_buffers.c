@@ -15,7 +15,8 @@ static void track(gl_device *d, gl_buffer *b, bool kept)
         if (d->upload_count == d->upload_capacity)
         {
             d->upload_capacity = d->upload_capacity == 0 ? 64 : d->upload_capacity * 2;
-            d->uploads = tb_realloc_array(d->uploads, d->upload_capacity, sizeof(*d->uploads));
+            d->uploads =
+                (gl_buffer **)tb_realloc_array(d->uploads, d->upload_capacity, sizeof(*d->uploads));
         }
         d->uploads[d->upload_count] = b;
         d->upload_count++;
@@ -35,7 +36,7 @@ static void track(gl_device *d, gl_buffer *b, bool kept)
 tb_rhi_result tb_gl_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
                                   tb_rhi_indices indices, void **object, tb_rhi_error *error)
 {
-    gl_device *const d = state;
+    gl_device *const d = (gl_device *)state;
     if (desc->size > PTRDIFF_MAX)
     {
         return tb_rhi_fail(error, TB_RHI_OUT_OF_MEMORY,
@@ -73,7 +74,7 @@ tb_rhi_result tb_gl_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
     }
     if (desc->memory == TB_RHI_MEMORY_UPLOAD || (desc->usage & TB_RHI_BUFFER_CONSTANT) != 0)
     {
-        b->cpu = tb_calloc((size_t)desc->size, 1);
+        b->cpu = (uint8_t *)tb_calloc((size_t)desc->size, 1);
     }
     /* What is only copied from is copied from the CPU's memory. */
     if (desc->memory == TB_RHI_MEMORY_UPLOAD && desc->usage != 0)
@@ -87,8 +88,8 @@ tb_rhi_result tb_gl_buffer_create(void *state, const tb_rhi_buffer_desc *desc,
 
 void tb_gl_buffer_destroy(void *state, void *object)
 {
-    gl_device *const d = state;
-    gl_buffer *const b = object;
+    gl_device *const d = (gl_device *)state;
+    gl_buffer *const b = (gl_buffer *)object;
     tb_gl_enter(d);
     if (b->index != TB_RHI_NO_INDEX)
     {
@@ -105,8 +106,8 @@ void tb_gl_buffer_destroy(void *state, void *object)
 
 void tb_gl_buffer_write(void *state, void *object, uint64_t offset, const void *data, size_t size)
 {
-    gl_device *const d = state;
-    gl_buffer *const b = object;
+    gl_device *const d = (gl_device *)state;
+    gl_buffer *const b = (gl_buffer *)object;
     if (size == 0)
     {
         return;
@@ -125,8 +126,8 @@ void tb_gl_buffer_write(void *state, void *object, uint64_t offset, const void *
 
 void tb_gl_buffer_read(void *state, void *object, uint64_t offset, void *data, size_t size)
 {
-    gl_device *const d = state;
-    const gl_buffer *const b = object;
+    gl_device *const d = (gl_device *)state;
+    const gl_buffer *const b = (const gl_buffer *)object;
     tb_gl_enter(d);
     tb_gl_resolve_stamps(d, b, true);
     d->api.BindBuffer(GL_COPY_READ_BUFFER, b->name);

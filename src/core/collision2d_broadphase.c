@@ -125,10 +125,10 @@ tb_broadphase2d *tb_broadphase2d_create(const tb_broadphase2d_desc *desc)
     broadphase->allocator = allocator;
     broadphase->cell_size = desc->cell_size;
     broadphase->bucket_count = bucket_count;
-    broadphase->starts =
-        tb_allocator_calloc(&allocator, bucket_count + 1, sizeof(size_t), alignof(size_t));
+    broadphase->starts = (size_t *)tb_allocator_calloc(&allocator, bucket_count + 1, sizeof(size_t),
+                                                       alignof(size_t));
     broadphase->filled =
-        tb_allocator_calloc(&allocator, bucket_count, sizeof(size_t), alignof(size_t));
+        (size_t *)tb_allocator_calloc(&allocator, bucket_count, sizeof(size_t), alignof(size_t));
     broadphase->is_built = true;
     return broadphase;
 }
@@ -168,7 +168,7 @@ void tb_broadphase2d_insert(tb_broadphase2d *broadphase, size_t id, tb_aabb2d bo
     TB_ASSERT(broadphase != NULL);
     TB_ASSERT_MSG(tb_broadphase2d_box_valid(bounds),
                   "a finite box, its minimum at most its maximum");
-    broadphase->items = tb_broadphase2d_reserve(
+    broadphase->items = (tb_broadphase2d_item *)tb_broadphase2d_reserve(
         broadphase, broadphase->items, &broadphase->item_capacity, broadphase->item_count + 1,
         sizeof(*broadphase->items), alignof(tb_broadphase2d_item));
     tb_broadphase2d_item *const item = &broadphase->items[broadphase->item_count];
@@ -183,7 +183,7 @@ void tb_broadphase2d_insert(tb_broadphase2d *broadphase, size_t id, tb_aabb2d bo
     item->is_large = across * down > TB_BROADPHASE2D_MOST_CELLS;
     if (item->is_large)
     {
-        broadphase->large = tb_broadphase2d_reserve(
+        broadphase->large = (size_t *)tb_broadphase2d_reserve(
             broadphase, broadphase->large, &broadphase->large_capacity, broadphase->large_count + 1,
             sizeof(*broadphase->large), alignof(size_t));
         broadphase->large[broadphase->large_count] = broadphase->item_count;
@@ -262,7 +262,7 @@ static void tb_broadphase2d_build(tb_broadphase2d *broadphase)
     {
         broadphase->starts[bucket + 1] += broadphase->starts[bucket];
     }
-    broadphase->entries = tb_broadphase2d_reserve(
+    broadphase->entries = (tb_broadphase2d_entry *)tb_broadphase2d_reserve(
         broadphase, broadphase->entries, &broadphase->entry_capacity, broadphase->entry_count,
         sizeof(*broadphase->entries), alignof(tb_broadphase2d_entry));
     tb_broadphase2d_each_cell(broadphase, tb_broadphase2d_fill_cell);

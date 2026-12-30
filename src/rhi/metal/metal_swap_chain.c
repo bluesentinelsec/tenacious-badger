@@ -42,8 +42,8 @@ static double get_number(tb_metal_device *d, void *receiver, const char *selecto
  * once something shows it, and until then only what it could at best. */
 void tb_metal_display_of(void *state, tb_window *window, tb_rhi_display *display)
 {
-    tb_metal_device *const d = state;
-    tb_window_native native = {0};
+    tb_metal_device *const d = (tb_metal_device *)state;
+    tb_window_native native = TB_ZERO;
 
     tb_window_native_of(window, &native);
     if (native.backend != TB_WINDOW_BACKEND_COCOA)
@@ -106,9 +106,9 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
                                          bool vsync, tb_rhi_swap_chain_images *images,
                                          tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
-    metal_chain *const chain = object;
-    tb_window_state window = {0};
+    tb_metal_device *const d = (tb_metal_device *)state;
+    metal_chain *const chain = (metal_chain *)object;
+    tb_window_state window = TB_ZERO;
     tb_window_state_of(chain->window, &window);
     tb_rhi_swap_chain_images next = {.count = chain->ring.count,
                                      .format = chain->ring.format,
@@ -139,7 +139,7 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
     release_images(d, &chain->ring);
     chain->ring = next;
     chain->current = 0;
-    const metal_size size = {next.width, next.height};
+    const metal_size size = {(double)next.width, (double)next.height};
     TB_METAL_METHOD(d, void, double)(chain->layer, d->selector("setContentsScale:"),
                                      window.content_scale);
     TB_METAL_METHOD(d, void, metal_size)(chain->layer, d->selector("setDrawableSize:"), size);
@@ -150,8 +150,8 @@ tb_rhi_result tb_metal_swap_chain_resize(void *state, void *object, uint32_t wid
 
 void tb_metal_swap_chain_destroy(void *state, void *object)
 {
-    tb_metal_device *const d = state;
-    metal_chain *const chain = object;
+    tb_metal_device *const d = (tb_metal_device *)state;
+    metal_chain *const chain = (metal_chain *)object;
     void *const pool = d->pool_push();
     if (chain->layer && tb_metal_get(d, chain->view, "layer") == chain->layer)
     {
@@ -170,8 +170,8 @@ tb_rhi_result tb_metal_swap_chain_create(void *state, tb_window *window,
                                          const tb_rhi_swap_chain_desc *desc, void **object,
                                          tb_rhi_swap_chain_images *images, tb_rhi_error *error)
 {
-    tb_metal_device *const d = state;
-    tb_window_native native = {0};
+    tb_metal_device *const d = (tb_metal_device *)state;
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     const bool hdr = desc->color_space == TB_RHI_COLOR_SPACE_HDR10;
     if (native.backend != TB_WINDOW_BACKEND_COCOA ||
@@ -187,7 +187,7 @@ tb_rhi_result tb_metal_swap_chain_create(void *state, tb_window *window,
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "metal: HDR10 cannot be shown here");
     }
-    metal_chain *const chain = tb_calloc(1, sizeof(*chain));
+    metal_chain *const chain = (metal_chain *)tb_calloc(1, sizeof(*chain));
     void *const pool = d->pool_push();
     tb_library_error load = TB_LIBRARY_ERROR_INIT;
     tb_rhi_result result = TB_RHI_OK;
@@ -237,14 +237,14 @@ failed:
 uint32_t tb_metal_swap_chain_current(void *state, void *object)
 {
     (void)state;
-    const metal_chain *const chain = object;
+    const metal_chain *const chain = (const metal_chain *)object;
     return chain->current;
 }
 
 tb_rhi_result tb_metal_swap_chain_present(void *state, void *object)
 {
-    tb_metal_device *const d = state;
-    metal_chain *const chain = object;
+    tb_metal_device *const d = (tb_metal_device *)state;
+    metal_chain *const chain = (metal_chain *)object;
     void *const pool = d->pool_push();
     void *const drawable = tb_metal_get(d, chain->layer, "nextDrawable");
     tb_rhi_result result = TB_RHI_OK;

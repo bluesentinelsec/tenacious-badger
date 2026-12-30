@@ -153,8 +153,8 @@ static tb_tree_item tb_gui_tree_new_node(tb_gui_treeview *tree)
     if (tree->count == tree->capacity)
     {
         tree->capacity = tree->capacity == 0 ? TB_GUI_TREE_FIRST : tree->capacity * 2;
-        tree->items = tb_blocks_realloc_array(tree->blocks, tree->items, tree->capacity,
-                                              sizeof(*tree->items));
+        tree->items = (tb_gui_tree_node *)tb_blocks_realloc_array(
+            tree->blocks, tree->items, tree->capacity, sizeof(*tree->items));
     }
     TB_ASSERT_MSG(tree->count < UINT32_MAX, "too many items in a tree");
     tree->items[tree->count] = (tb_gui_tree_node){.alive = true};
@@ -167,8 +167,8 @@ static void tb_gui_tree_set_value(const tb_blocks *blocks, tb_gui_tree_node *nod
 {
     if (column >= node->value_count)
     {
-        node->values =
-            tb_blocks_realloc_array(blocks, node->values, column + 1, sizeof(*node->values));
+        node->values = (tb_gui_string *)tb_blocks_realloc_array(blocks, node->values, column + 1,
+                                                                sizeof(*node->values));
         for (size_t added = node->value_count; added <= column; added++)
         {
             node->values[added] = (tb_gui_string){0};
@@ -261,10 +261,10 @@ static void tb_gui_tree_push_row(tb_gui_treeview *tree, tb_tree_item item, size_
     if (tree->row_count == tree->row_capacity)
     {
         tree->row_capacity = tree->row_capacity == 0 ? TB_GUI_TREE_FIRST : tree->row_capacity * 2;
-        tree->rows = tb_blocks_realloc_array(tree->blocks, tree->rows, tree->row_capacity,
-                                             sizeof(*tree->rows));
-        tree->depths = tb_blocks_realloc_array(tree->blocks, tree->depths, tree->row_capacity,
-                                               sizeof(*tree->depths));
+        tree->rows = (tb_tree_item *)tb_blocks_realloc_array(
+            tree->blocks, tree->rows, tree->row_capacity, sizeof(*tree->rows));
+        tree->depths = (size_t *)tb_blocks_realloc_array(tree->blocks, tree->depths,
+                                                         tree->row_capacity, sizeof(*tree->depths));
     }
     tree->rows[tree->row_count] = item;
     tree->depths[tree->row_count] = depth;
@@ -685,8 +685,8 @@ static size_t tb_gui_tree_add_column(tb_gui_treeview *tree, const char *heading,
     if (tree->column_count == tree->column_capacity)
     {
         tree->column_capacity = tree->column_capacity == 0 ? 4u : tree->column_capacity * 2;
-        tree->columns = tb_blocks_realloc_array(tree->blocks, tree->columns, tree->column_capacity,
-                                                sizeof(*tree->columns));
+        tree->columns = (tb_gui_tree_column *)tb_blocks_realloc_array(
+            tree->blocks, tree->columns, tree->column_capacity, sizeof(*tree->columns));
     }
     tb_gui_tree_column *const column = &tree->columns[tree->column_count];
     *column = (tb_gui_tree_column){.minwidth = minwidth > 0.0f ? minwidth : TB_GUI_COLUMN_MINIMUM};
@@ -769,7 +769,7 @@ static const tb_style_element tb_gui_tree_elements[TB_GUI_TREE_ELEMENTS] = {
     [TB_GUI_TREE_SEPARATOR] = {"separator_color", TB_STYLE_COLOR},
     [TB_GUI_TREE_INDENT] = {"indent", TB_STYLE_NUMBER},
     [TB_GUI_TREE_MARK_WIDTH] = {"mark_width", TB_STYLE_NUMBER},
-    TB_GUI_BAR_STYLE_ELEMENTS};
+    TB_GUI_BAR_STYLE_ELEMENTS(TB_GUI_TREE_MARK_WIDTH + 1)};
 
 static const tb_widget_style_desc tb_gui_treeview_style = {.name = "Treeview",
                                                            .states = TB_WIDGET_FOCUSED |
@@ -1139,7 +1139,7 @@ void tb_treeview_refuse_move(tb_widget treeview)
 
 static void tb_gui_treeview_init(tb_widget widget, void *data)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
 
     tree->blocks = &widget.gui->blocks;
     tb_gui_field_init(&tree->edit, &widget.gui->blocks, false);
@@ -1154,7 +1154,7 @@ static void tb_gui_treeview_init(tb_widget widget, void *data)
 
 static void tb_gui_treeview_destroy(tb_widget widget, void *data)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
 
     (void)widget;
     for (size_t item = 0; item < tree->count; item++)
@@ -1174,7 +1174,7 @@ static void tb_gui_treeview_destroy(tb_widget widget, void *data)
 
 static tb_vec2 tb_gui_treeview_measure(tb_widget widget, const void *data)
 {
-    tb_gui_treeview *const tree = tb_widget_data(widget);
+    tb_gui_treeview *const tree = (tb_gui_treeview *)tb_widget_data(widget);
     const float border = tb_style_in(widget, 0)->border_width;
     const float row = tb_gui_tree_row_height(widget);
     float width = 0.0f;
@@ -1194,7 +1194,7 @@ static tb_vec2 tb_gui_treeview_measure(tb_widget widget, const void *data)
 
 static void tb_gui_treeview_arrange(tb_widget widget, void *data, tb_canvas_rect rect)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
     const float border = tb_style_in(widget, 0)->border_width;
     const float bar_width = tb_gui_bar_width(widget);
     const tb_canvas_rect inner = tb_ui_rect_inset(rect, border, border);
@@ -1363,7 +1363,7 @@ static void tb_gui_treeview_draw_drop(tb_widget widget, const tb_gui_treeview *t
 
 static void tb_gui_treeview_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const tb_gui_treeview *const tree = data;
+    const tb_gui_treeview *const tree = (const tb_gui_treeview *)data;
     const tb_style *const style = tb_style_of(widget);
     const float height = tb_gui_tree_row_height(widget);
     tb_gui_paint rows = *paint;
@@ -1688,7 +1688,7 @@ static bool tb_gui_treeview_key(tb_widget widget, tb_gui_treeview *tree, const t
 
 static bool tb_gui_treeview_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
     const float height = tb_gui_tree_row_height(widget);
 
     tb_gui_tree_rows(tree);
@@ -1791,7 +1791,7 @@ static bool tb_gui_treeview_event(tb_widget widget, void *data, const tb_gui_eve
 
 static bool tb_gui_treeview_set_height(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
 
     (void)widget;
     if (value->integer < 0)
@@ -1804,7 +1804,7 @@ static bool tb_gui_treeview_set_height(tb_widget widget, void *data, const tb_gu
 
 static bool tb_gui_treeview_get_height(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_treeview *const tree = data;
+    const tb_gui_treeview *const tree = (const tb_gui_treeview *)data;
 
     (void)widget;
     *value = tb_gui_int(tree->height);
@@ -1813,7 +1813,7 @@ static bool tb_gui_treeview_get_height(tb_widget widget, const void *data, tb_gu
 
 static bool tb_gui_treeview_set_heading(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
 
     (void)widget;
     tb_gui_string_set(tree->blocks, &tree->columns[0].heading, value->text);
@@ -1822,7 +1822,7 @@ static bool tb_gui_treeview_set_heading(tb_widget widget, void *data, const tb_g
 
 static bool tb_gui_treeview_get_heading(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_treeview *const tree = data;
+    const tb_gui_treeview *const tree = (const tb_gui_treeview *)data;
 
     (void)widget;
     *value = tb_gui_text(tb_gui_string_text(&tree->columns[0].heading));
@@ -1831,7 +1831,7 @@ static bool tb_gui_treeview_get_heading(tb_widget widget, const void *data, tb_g
 
 static bool tb_gui_treeview_set_offset(tb_widget widget, void *data, const tb_gui_value *value)
 {
-    tb_gui_treeview *const tree = data;
+    tb_gui_treeview *const tree = (tb_gui_treeview *)data;
 
     if (value->number < 0.0f)
     {
@@ -1843,7 +1843,7 @@ static bool tb_gui_treeview_set_offset(tb_widget widget, void *data, const tb_gu
 
 static bool tb_gui_treeview_get_offset(tb_widget widget, const void *data, tb_gui_value *value)
 {
-    const tb_gui_treeview *const tree = data;
+    const tb_gui_treeview *const tree = (const tb_gui_treeview *)data;
 
     (void)widget;
     *value = tb_gui_float(tree->offset);
@@ -1892,7 +1892,7 @@ static const tb_gui_property tb_gui_treeview_properties[] = {
 /* What a layout file cannot hold yet (tb_widget_class::unsaved). */
 static const char *tb_gui_treeview_unsaved(tb_widget widget, const void *data)
 {
-    const tb_gui_treeview *const tree = data;
+    const tb_gui_treeview *const tree = (const tb_gui_treeview *)data;
 
     (void)widget;
     for (size_t item = TB_TREE_ROOT + 1; item < tree->count; item++)
@@ -1907,12 +1907,12 @@ static const char *tb_gui_treeview_unsaved(tb_widget widget, const void *data)
 
 static const tb_widget_class tb_gui_treeview_kind = {
     .name = "treeview",
-    .role = TB_GUI_ROLE_TREE,
     .data_size = sizeof(tb_gui_treeview),
     .properties = tb_gui_treeview_properties,
     .property_count = TB_GUI_COUNT_OF(tb_gui_treeview_properties),
     .flags = TB_WIDGET_CLASS_FOCUSABLE | TB_WIDGET_CLASS_FOCUS_ON_CLICK | TB_WIDGET_CLASS_ENGAGES,
     .mouse_filter = TB_GUI_MOUSE_STOP,
+    .role = TB_GUI_ROLE_TREE,
     .init = tb_gui_treeview_init,
     .destroy = tb_gui_treeview_destroy,
     .measure = tb_gui_treeview_measure,
@@ -1924,7 +1924,9 @@ static const tb_widget_class tb_gui_treeview_kind = {
 
 static tb_gui_treeview *tb_gui_treeview_of(tb_widget widget)
 {
-    return tb_widget_class_of(widget) == &tb_gui_treeview_kind ? tb_widget_data(widget) : NULL;
+    return (tb_gui_treeview *)(tb_widget_class_of(widget) == &tb_gui_treeview_kind
+                                   ? tb_widget_data(widget)
+                                   : NULL);
 }
 
 const tb_widget_class *tb_treeview_class(void)
@@ -1934,7 +1936,7 @@ const tb_widget_class *tb_treeview_class(void)
 
 tb_widget tb_treeview(tb_widget parent, const tb_treeview_desc *desc)
 {
-    const tb_treeview_desc chosen = desc != NULL ? *desc : (tb_treeview_desc){0};
+    const tb_treeview_desc chosen = desc != NULL ? *desc : (tb_treeview_desc)TB_ZERO;
     const tb_widget widget = tb_widget_create(parent, &tb_gui_treeview_kind);
     const tb_gui_value values[] = {
         tb_gui_enum((int32_t)chosen.selectmode),

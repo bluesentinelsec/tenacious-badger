@@ -135,54 +135,54 @@ static int tb_host_play_read(tb_host_play_cli *cli, size_t count, const char *co
     const tb_cli_option options[] = {
         {.long_name = "set",
          .name = "NAME=VALUE",
+         .help = "Give a setting a value for this session; may be given more than once.",
          .texts = cli->values,
          .capacity = TB_HOST_MOST_VALUES,
-         .count = &cli->value_count,
-         .help = "Give a setting a value for this session; may be given more than once."},
+         .count = &cli->value_count},
         {.long_name = "renderer",
          .name = "NAME",
-         .text = &cli->renderer,
          .help = "The graphics API to draw through: auto, d3d12, d3d11, vulkan, opengl, metal, "
-                 "software, or null; the same as --set graphics.renderer=NAME."},
+                 "software, or null; the same as --set graphics.renderer=NAME.",
+         .text = &cli->renderer},
         {.long_name = "frames",
          .name = "COUNT",
+         .help = "Stop after this many frames, as tests do.",
          .integer = &cli->frames,
          .minimum = 1,
-         .maximum = INT64_MAX,
-         .help = "Stop after this many frames, as tests do."},
+         .maximum = INT64_MAX},
         {.long_name = "capture",
          .name = "FILE",
-         .text = &cli->capture,
          .help = "With --frames, save the last frame as this file: BMP when it ends in .bmp, PNG "
-                 "otherwise."},
+                 "otherwise.",
+         .text = &cli->capture},
         {.long_name = "navigate",
          .name = "ACTIONS",
-         .text = &cli->navigation,
          .help = "Give the menus these actions, one a frame, as tests do: up, down, left, right, "
-                 "accept, back, menu or wait, joined by commas; each screen is then written out."},
+                 "accept, back, menu or wait, joined by commas; each screen is then written out.",
+         .text = &cli->navigation},
         {.long_name = "settings-file",
          .name = "FILE",
-         .text = &cli->settings_file,
-         .help = "Use this settings file in place of the player's usual one."},
+         .help = "Use this settings file in place of the player's usual one.",
+         .text = &cli->settings_file},
         {.long_name = "no-audio",
-         .flag = &cli->no_audio,
-         .help = "Open no audio device: sounds play to nothing."},
+         .help = "Open no audio device: sounds play to nothing.",
+         .flag = &cli->no_audio},
         {.long_name = "software",
-         .flag = &cli->software,
-         .help = "Ask for a software graphics adapter."},
+         .help = "Ask for a software graphics adapter.",
+         .flag = &cli->software},
         {.long_name = "log-file",
          .name = "FILE",
-         .text = &cli->log_file,
          .help = "Write the log and all other output to this file, made or emptied, in place of "
-                 "standard output and standard error."},
+                 "standard output and standard error.",
+         .text = &cli->log_file},
         {.long_name = "selftest",
-         .flag = &cli->selftest,
-         .help = "Check that this program is whole, without opening a window, and exit."},
+         .help = "Check that this program is whole, without opening a window, and exit.",
+         .flag = &cli->selftest},
     };
     const tb_cli_command command = {.name = game->name,
+                                    .description = game->description,
                                     .version =
                                         game->version != NULL ? game->version : TB_VERSION_STRING,
-                                    .description = game->description,
                                     .options = options,
                                     .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
@@ -206,7 +206,7 @@ static int tb_host_play_read(tb_host_play_cli *cli, size_t count, const char *co
 
 int tb_host_play_command(const tb_host_game *game, size_t count, const char *const *arguments)
 {
-    tb_host_play_cli *const cli = tb_calloc(1, sizeof(*cli));
+    tb_host_play_cli *const cli = (tb_host_play_cli *)tb_calloc(1, sizeof(*cli));
     int status = EXIT_FAILURE;
 
     cli->game = game;

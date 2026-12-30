@@ -99,7 +99,7 @@ static void tb_gamepad_mux_assign(tb_gamepad_mux *mux, tb_gamepad_pad *pads)
 
 static void tb_gamepad_mux_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    tb_gamepad_mux *const mux = native;
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)native;
 
     for (size_t source = 0; source < mux->count; source++)
     {
@@ -113,7 +113,7 @@ static void tb_gamepad_mux_poll(void *native, uint64_t now, tb_gamepad_pad *pads
 static void tb_gamepad_mux_rumble(void *native, size_t slot, float low_frequency,
                                   float high_frequency, double seconds)
 {
-    tb_gamepad_mux *const mux = native;
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)native;
     const tb_gamepad_mux_owner *owner = NULL;
     const tb_gamepad_mux_source *from = NULL;
 
@@ -126,7 +126,7 @@ static void tb_gamepad_mux_rumble(void *native, size_t slot, float low_frequency
 
 static void tb_gamepad_mux_player(void *native, size_t slot, size_t player)
 {
-    tb_gamepad_mux *const mux = native;
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)native;
     const tb_gamepad_mux_owner *owner = NULL;
     const tb_gamepad_mux_source *from = NULL;
 
@@ -142,7 +142,7 @@ static void tb_gamepad_mux_player(void *native, size_t slot, size_t player)
 
 static void tb_gamepad_mux_mappings(void *native, const struct tb_gamepad_mappings *mappings)
 {
-    tb_gamepad_mux *const mux = native;
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)native;
 
     for (size_t source = 0; source < mux->count; source++)
     {
@@ -156,7 +156,7 @@ static void tb_gamepad_mux_mappings(void *native, const struct tb_gamepad_mappin
 
 static void tb_gamepad_mux_close(void *native)
 {
-    tb_gamepad_mux *const mux = native;
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)native;
 
     for (size_t source = 0; source < mux->count; source++)
     {
@@ -175,7 +175,7 @@ const tb_gamepad_ops tb_gamepad_mux_ops = {
 
 void *tb_gamepad_mux_make(const tb_gamepad_mux_child *children, size_t count)
 {
-    tb_gamepad_mux *const mux = tb_calloc(1, sizeof(*mux));
+    tb_gamepad_mux *const mux = (tb_gamepad_mux *)tb_calloc(1, sizeof(*mux));
 
     TB_ASSERT(children != NULL);
     TB_ASSERT_MSG(count > 0 && count <= TB_GAMEPAD_MUX_CAPACITY, "1 to 4 backends");

@@ -253,8 +253,8 @@ void tb_window_key(tb_window *window, tb_key key, uint32_t scancode, bool down, 
     const tb_window_event event = {.type = down ? TB_WINDOW_EVENT_KEY_DOWN : TB_WINDOW_EVENT_KEY_UP,
                                    .window = window,
                                    .key = key,
-                                   .scancode = scancode,
                                    .repeat = down && repeat,
+                                   .scancode = scancode,
                                    .modifiers = modifiers,
                                    .state = window->state};
 
@@ -299,7 +299,7 @@ void tb_window_mouse_button(tb_window *window, tb_mouse_button button, bool down
 
 void tb_window_mouse_moved(tb_window *window, double x, double y, uint32_t modifiers)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     if (window->state.relative_mouse)
     {
@@ -337,7 +337,7 @@ void tb_window_mouse_relative(tb_window *window, double delta_x, double delta_y)
 
 void tb_window_mouse_crossed(tb_window *window, bool inside, double x, double y)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     if (window->mouse_inside == inside)
     {
@@ -430,7 +430,7 @@ void tb_window_woken(tb_window_system *system)
 tb_window_result tb_window_system_open(const tb_window_system_options *options,
                                        tb_window_system **system, tb_window_error *error)
 {
-    const tb_window_system_options defaults = {0};
+    const tb_window_system_options defaults = TB_ZERO;
     tb_window_system *opened = NULL;
     tb_window_result result = TB_WINDOW_OK;
 
@@ -443,7 +443,7 @@ tb_window_result tb_window_system_open(const tb_window_system_options *options,
     TB_ASSERT_MSG(options->backend <= TB_WINDOW_BACKEND_COCOA,
                   "the backend is a tb_window_backend");
     tb_window_succeed(error);
-    opened = tb_calloc(1, sizeof(tb_window_system));
+    opened = (tb_window_system *)tb_calloc(1, sizeof(tb_window_system));
     opened->displays = TB_ARRAY_CREATE(NULL, tb_display);
     opened->events = TB_ARRAY_CREATE(NULL, tb_window_event);
     opened->windows = TB_ARRAY_CREATE(NULL, tb_window *);
@@ -599,7 +599,7 @@ tb_window_result tb_window_create(tb_window_system *system, const tb_window_opti
     }
     tb_window_check_options(options);
     tb_window_succeed(error);
-    created = tb_calloc(1, sizeof(tb_window));
+    created = (tb_window *)tb_calloc(1, sizeof(tb_window));
     created->system = system;
     created->options = *options;
     created->title = tb_window_copy_title(options->title);

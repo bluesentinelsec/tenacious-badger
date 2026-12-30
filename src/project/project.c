@@ -78,7 +78,7 @@ tb_project_result tb_project_load(const tb_data_registry *registry, const char *
                                   const tb_project_options *options, tb_project **project,
                                   tb_data_diagnostics *diagnostics)
 {
-    const tb_project_options defaults = {0};
+    const tb_project_options defaults = TB_ZERO;
     const tb_project_options *const chosen = options != NULL ? options : &defaults;
     tb_fs_buffer text = {0};
     char *path = NULL;
@@ -113,17 +113,16 @@ tb_project_result tb_project_load(const tb_data_registry *registry, const char *
         result = read == TB_FS_NOT_FOUND ? TB_PROJECT_NOT_FOUND : TB_PROJECT_INPUT_FAILED;
         goto cleanup;
     }
-    loaded =
-        tb_data_load(registry, (const char *)text.data, text.length,
-                     &(tb_data_load_options){
-                         .file_name = path, .format = "badger-project", .stage = chosen->stage},
-                     &document, diagnostics);
+    loaded = tb_data_load(registry, (const char *)text.data, text.length,
+                          TB_TEMPORARY(tb_data_load_options, .file_name = path,
+                                       .format = "badger-project", .stage = chosen->stage),
+                          &document, diagnostics);
     if (loaded != TB_DATA_OK)
     {
         result = loaded == TB_DATA_TOO_LARGE ? TB_PROJECT_INPUT_FAILED : TB_PROJECT_INVALID;
         goto cleanup;
     }
-    *project = tb_calloc(1, sizeof(tb_project));
+    *project = (tb_project *)tb_calloc(1, sizeof(tb_project));
     **project = (tb_project){.registry = registry,
                              .document = document,
                              .directory = tb_str_dup(NULL, directory),
@@ -395,7 +394,7 @@ static void tb_project_add_scene(tb_project_scenes *scenes, const char *path)
     if (scenes->count == scenes->capacity)
     {
         scenes->capacity = scenes->capacity == 0 ? 16 : scenes->capacity * 2;
-        scenes->paths = tb_realloc_array(scenes->paths, scenes->capacity, sizeof(char *));
+        scenes->paths = (char **)tb_realloc_array(scenes->paths, scenes->capacity, sizeof(char *));
     }
     scenes->paths[scenes->count] = tb_str_dup(NULL, path);
     scenes->count++;
@@ -409,7 +408,7 @@ static void tb_project_named_scenes(tb_data_node *root, tb_project_scenes *scene
     size_t capacity = 64;
     tb_data_field_info field = {0};
 
-    stack = tb_malloc(capacity * sizeof(*stack));
+    stack = (tb_data_node **)tb_malloc(capacity * sizeof(*stack));
     stack[count] = root;
     count++;
     while (count > 0)
@@ -426,7 +425,7 @@ static void tb_project_named_scenes(tb_data_node *root, tb_project_scenes *scene
             if (count == capacity)
             {
                 capacity *= 2;
-                stack = tb_realloc_array(stack, capacity, sizeof(*stack));
+                stack = (tb_data_node **)tb_realloc_array(stack, capacity, sizeof(*stack));
             }
             stack[count] = tb_data_at(node, index);
             count++;

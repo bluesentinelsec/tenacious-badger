@@ -135,8 +135,8 @@ static tb_history_step *tb_history_new_step(tb_history *history, const char *nam
     if (history->count == history->capacity)
     {
         history->capacity = history->capacity == 0 ? 16u : history->capacity * 2u;
-        history->steps =
-            tb_realloc_array(history->steps, history->capacity, sizeof(*history->steps));
+        history->steps = (tb_history_step *)tb_realloc_array(history->steps, history->capacity,
+                                                             sizeof(*history->steps));
     }
     tb_history_step *const step = &history->steps[history->count];
     *step = (tb_history_step){.name = name != NULL ? tb_str_dup(NULL, name) : NULL};
@@ -150,7 +150,8 @@ static void tb_history_add_entry(tb_history_step *step, const tb_history_action 
     if (step->count == step->capacity)
     {
         step->capacity = step->capacity == 0 ? 4u : step->capacity * 2u;
-        step->entries = tb_realloc_array(step->entries, step->capacity, sizeof(*step->entries));
+        step->entries = (tb_history_entry *)tb_realloc_array(step->entries, step->capacity,
+                                                             sizeof(*step->entries));
     }
     tb_history_entry *const entry = &step->entries[step->count];
     *entry = (tb_history_entry){.size = action->size,

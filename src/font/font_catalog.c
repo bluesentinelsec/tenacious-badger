@@ -63,7 +63,7 @@ static char *tb_font_catalog_copy_text(const tb_allocator *allocator, const char
                                        size_t length)
 {
     /* `length + 1` bytes of the text exist, its NUL the last, so the sum cannot overflow. */
-    char *copy = tb_allocator_calloc(allocator, length + 1, 1, 1);
+    char *copy = (char *)tb_allocator_calloc(allocator, length + 1, 1, 1);
     memcpy(copy, text, length);
     return copy;
 }
@@ -82,8 +82,8 @@ tb_font_catalog *tb_font_catalog_create(const tb_allocator *allocator)
     tb_font_catalog *catalog = TB_ALLOCATOR_NEW(&resolved, tb_font_catalog);
     size_t embedded = tb_font_embedded_count();
     catalog->allocator = resolved;
-    catalog->entries =
-        tb_array_create(&resolved, sizeof(tb_font_catalog_entry), _Alignof(tb_font_catalog_entry));
+    catalog->entries = tb_array_create(&resolved, sizeof(tb_font_catalog_entry),
+                                       TB_ALIGN_OF(tb_font_catalog_entry));
     tb_array_reserve(catalog->entries, embedded);
     for (size_t index = 0; index < embedded; index++)
     {
@@ -109,7 +109,8 @@ void tb_font_catalog_destroy(tb_font_catalog *catalog)
     allocator = catalog->allocator;
     for (size_t index = 0; index < tb_array_length(catalog->entries); index++)
     {
-        tb_font_catalog_entry *entry = tb_array_at(catalog->entries, index);
+        tb_font_catalog_entry *entry =
+            (tb_font_catalog_entry *)tb_array_at(catalog->entries, index);
         if (entry->bytes != NULL)
         {
             tb_allocator_free(&allocator, entry->bytes, entry->info.length, 1);
@@ -137,7 +138,7 @@ static const tb_font_catalog_entry *tb_font_catalog_entry_at(const tb_font_catal
     TB_ASSERT(catalog != NULL);
     TB_ASSERT_MSG(index < tb_array_length(catalog->entries),
                   "the index is less than tb_font_catalog_count()");
-    return tb_array_at(catalog->entries, index);
+    return (const tb_font_catalog_entry *)tb_array_at(catalog->entries, index);
 }
 
 void tb_font_catalog_get_info(const tb_font_catalog *catalog, size_t index, tb_font_info *info)
@@ -230,7 +231,8 @@ bool tb_font_catalog_find(const tb_font_catalog *catalog, const char *family, ui
     TB_ASSERT(index != NULL);
     for (size_t candidate = 0; candidate < tb_array_length(catalog->entries); candidate++)
     {
-        const tb_font_catalog_entry *entry = tb_array_at(catalog->entries, candidate);
+        const tb_font_catalog_entry *entry =
+            (const tb_font_catalog_entry *)tb_array_at(catalog->entries, candidate);
         bool slant_matches = entry->info.italic == italic;
         uint32_t rank = tb_font_weight_rank(weight, entry->info.weight);
         bool better = false;
@@ -266,7 +268,7 @@ tb_font_result tb_font_catalog_add(tb_font_catalog *catalog, const void *bytes, 
                                    tb_font_category category, size_t *index, tb_font_error *error)
 {
     tb_font_catalog_entry entry = {0};
-    tb_font_error failure = {0};
+    tb_font_error failure = TB_ZERO;
     tb_font *font = NULL;
     tb_font_style style = {0};
     tb_font_result result = TB_FONT_OK;

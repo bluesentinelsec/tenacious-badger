@@ -66,8 +66,8 @@ static void add_coarser(tb_simplifier *simplifier, size_t triangles, tb_mesh_lev
         {
             return;
         }
-        levels->indices =
-            tb_realloc_array(levels->indices, used + left * 3u, sizeof(*levels->indices));
+        levels->indices = (uint32_t *)tb_realloc_array(levels->indices, used + left * 3u,
+                                                       sizeof(*levels->indices));
         level->index_count = tb_simplifier_write(simplifier, &levels->indices[used]);
         level->error = fmaxf(error, tb_simplifier_error(simplifier));
         starts[levels->count] = used;
@@ -87,7 +87,7 @@ void tb_mesh_levels_make(const tb_mesh_vertex *vertices, size_t vertex_count,
     TB_ASSERT_MSG(index_count <= SIZE_MAX / sizeof(*indices) / TB_MESH_MAX_LEVELS,
                   "levels that fit in memory");
     *levels = (tb_mesh_levels)TB_MESH_LEVELS_INIT;
-    levels->indices = tb_malloc(index_count * sizeof(*indices));
+    levels->indices = (uint32_t *)tb_malloc(index_count * sizeof(*indices));
     memcpy(levels->indices, indices, index_count * sizeof(*indices));
     levels->levels[0] = (tb_mesh_level){.index_count = index_count};
     levels->count = 1;

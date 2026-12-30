@@ -28,7 +28,7 @@ static void tb_script_scene_report(tb_script *script, const char *doing, const c
 static bool tb_script_scene_attach(void *context, tb_scene *scene, tb_actor actor,
                                    tb_data_node *component, void **state)
 {
-    tb_script *script = context;
+    tb_script *script = (tb_script *)context;
     const tb_data_node *class_name = tb_data_get(component, "class");
     const char *id = tb_actor_id(scene, actor);
     tb_script_instance_config config = TB_SCRIPT_INSTANCE_CONFIG_INIT;
@@ -58,73 +58,87 @@ static void tb_script_scene_check(tb_script_instance *instance, tb_script_result
 static void tb_script_scene_enter(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_enter(state), "enter");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_enter((tb_script_instance *)state), "enter");
 }
 
 static void tb_script_scene_ready(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_ready(state), "ready");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_ready((tb_script_instance *)state), "ready");
 }
 
 static void tb_script_scene_fixed_update(void *context, void *state, double seconds)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_fixed_update(state, seconds), "fixed_update");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_fixed_update((tb_script_instance *)state, seconds),
+                          "fixed_update");
 }
 
 static void tb_script_scene_update(void *context, void *state, double seconds)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_update(state, seconds), "update");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_update((tb_script_instance *)state, seconds),
+                          "update");
 }
 
 static void tb_script_scene_late_update(void *context, void *state, double seconds)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_late_update(state, seconds), "late_update");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_late_update((tb_script_instance *)state, seconds),
+                          "late_update");
 }
 
 static void tb_script_scene_input(void *context, void *state, tb_scene_input_event *event)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_input(state, event), "on_input");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_input((tb_script_instance *)state, event), "on_input");
 }
 
 static void tb_script_scene_enabled(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_enabled(state), "on_enabled");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_enabled((tb_script_instance *)state), "on_enabled");
 }
 
 static void tb_script_scene_disabled(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_disabled(state), "on_disabled");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_disabled((tb_script_instance *)state), "on_disabled");
 }
 
 static void tb_script_scene_paused(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_paused(state), "on_paused");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_paused((tb_script_instance *)state), "on_paused");
 }
 
 static void tb_script_scene_resumed(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_resumed(state), "on_resumed");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_resumed((tb_script_instance *)state), "on_resumed");
 }
 
 static void tb_script_scene_leave(void *context, void *state)
 {
     (void)context;
-    tb_script_scene_check(state, tb_script_instance_leave(state), "leave");
+    tb_script_scene_check((tb_script_instance *)state,
+                          tb_script_instance_leave((tb_script_instance *)state), "leave");
 }
 
 static void tb_script_scene_detach(void *context, void *state)
 {
     (void)context;
-    tb_script_instance_destroy(state);
+    tb_script_instance_destroy((tb_script_instance *)state);
 }
 
 void tb_script_scene_behavior(tb_script *script, tb_scene_behavior *behavior)

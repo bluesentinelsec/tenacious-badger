@@ -140,13 +140,14 @@ static tb_rhi_result tb_renderer_shader_sources(tb_renderer *renderer,
 static tb_rhi_result attach_chain(tb_renderer *renderer, tb_renderer_attach *attach,
                                   tb_rhi_error *error)
 {
-    tb_rhi_texture_desc image = {0};
+    tb_rhi_texture_desc image = TB_ZERO;
     const tb_rhi_result result = attach(
         renderer->device, renderer->window,
-        &(tb_rhi_swap_chain_desc){
+        TB_TEMPORARY(
+            tb_rhi_swap_chain_desc,
             .format = renderer->hdr.on ? TB_RENDERER_HDR10_FORMAT : TB_RENDERER_COLOR_FORMAT,
             .color_space = renderer->hdr.on ? TB_RHI_COLOR_SPACE_HDR10 : TB_RHI_COLOR_SPACE_SRGB,
-            .vsync = renderer->vsync},
+            .vsync = renderer->vsync),
         &renderer->chain, error);
     if (result != TB_RHI_OK)
     {
@@ -233,9 +234,10 @@ static tb_rhi_result stage_resources(tb_renderer *renderer, bool for_frames,
     }
     const tb_rhi_sampler samplers[] = {renderer->material_sampler, renderer->canvas_samplers[0],
                                        renderer->canvas_samplers[1]};
-    const tb_rhi_resource_set resources = {.buffers = tb_array_data(buffers),
+    const tb_rhi_resource_set resources = {.buffers = (const tb_rhi_buffer *)tb_array_data(buffers),
                                            .buffer_count = tb_array_length(buffers),
-                                           .textures = tb_array_data(textures),
+                                           .textures =
+                                               (const tb_rhi_texture *)tb_array_data(textures),
                                            .texture_count = tb_array_length(textures),
                                            .samplers = samplers,
                                            .sampler_count = 3};
@@ -251,7 +253,7 @@ static tb_rhi_result stage_resources(tb_renderer *renderer, bool for_frames,
     }
     if (mipmapped)
     {
-        tb_rhi_device_info info = {0};
+        tb_rhi_device_info info = TB_ZERO;
         tb_rhi_device_info_of(target.device, &info);
         if ((info.features & TB_RHI_FEATURE_RASTER_ONLY) == 0 &&
             renderer->mip_pipeline.generation == 0 && library != NULL)
@@ -324,9 +326,57 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
                                 "%s has no presenting renderer on this platform",
                                 tb_rhi_backend_name(options->backend));
     }
+    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,
+                                       &renderer->line_pipeline,
+                                       &renderer->line_top_pipeline,
+                                       &renderer->material_pipeline,
+                                       &renderer->two_sided_pipeline,
+                                       &renderer->masked_pipeline,
+                                       &renderer->transparent_pipelines[0],
+                                       &renderer->transparent_pipelines[1],
+                                       &renderer->scene_behind_pipeline,
+                                       &renderer->sky_pipeline,
+                                       &renderer->lighting_pipeline,
+                                       &renderer->lighting_unshadowed_pipeline,
+                                       &renderer->output.tonemap,
+                                       &renderer->output.lines,
+                                       &renderer->output.canvas,
+                                       &renderer->output.upscale,
+                                       &renderer->exposure_meter_pipeline,
+                                       &renderer->exposure_adapt_pipeline,
+                                       &renderer->bloom_down_pipeline,
+                                       &renderer->bloom_up_pipeline,
+                                       &renderer->blur_pixels_pipeline,
+                                       &renderer->blur_pipeline,
+                                       &renderer->reach_tiles_pipeline,
+                                       &renderer->reach_near_pipeline,
+                                       &renderer->lens_half_pipeline,
+                                       &renderer->lens_blur_pipeline,
+                                       &renderer->lens_fill_pipeline,
+                                       &renderer->lens_apply_pipeline,
+                                       &renderer->decal_pipeline,
+                                       &renderer->decal_guide_pipeline,
+                                       &renderer->particle_pipeline,
+                                       &renderer->fog_light_pipeline,
+                                       &renderer->fog_gather_pipeline,
+                                       &renderer->fog_apply_pipeline,
+                                       &renderer->sky_filter_pipeline,
+                                       &renderer->occlusion_pipeline,
+                                       &renderer->occlusion_filter_pipeline,
+                                       &renderer->reflection_pipeline,
+                                       &renderer->reflection_apply_pipeline,
+                                       &renderer->upscale_opacity_pipeline,
+                                       &renderer->upscaler_motion_pipeline,
+                                       &renderer->upscaler_guides_pipeline,
+                                       &renderer->temporal_pipeline,
+                                       &renderer->canvas_opacity_pipeline,
+                                       &renderer->shadow_pipeline,
+                                       &renderer->shadow_cutout_pipeline,
+                                       &renderer->shadow_clear_pipeline};
+    tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
 
     /* On the heap: a renderer is large for a thread's stack. */
-    tb_renderer *const destination = tb_calloc(1, sizeof(*destination));
+    tb_renderer *const destination = (tb_renderer *)tb_calloc(1, sizeof(*destination));
     destination->window = renderer->window;
     destination->log = renderer->log;
     destination->vsync = renderer->vsync;
@@ -376,54 +426,6 @@ tb_rhi_result tb_renderer_switch_with(tb_renderer *renderer, const tb_rhi_device
     }
     /* Build every active pass before releasing the window. The source
      * descriptors carry shader identities for both directions of a switch. */
-    tb_rhi_pipeline *const active[] = {&renderer->mesh_pipeline,
-                                       &renderer->line_pipeline,
-                                       &renderer->line_top_pipeline,
-                                       &renderer->material_pipeline,
-                                       &renderer->two_sided_pipeline,
-                                       &renderer->masked_pipeline,
-                                       &renderer->transparent_pipelines[0],
-                                       &renderer->transparent_pipelines[1],
-                                       &renderer->scene_behind_pipeline,
-                                       &renderer->sky_pipeline,
-                                       &renderer->lighting_pipeline,
-                                       &renderer->lighting_unshadowed_pipeline,
-                                       &renderer->output.tonemap,
-                                       &renderer->output.lines,
-                                       &renderer->output.canvas,
-                                       &renderer->output.upscale,
-                                       &renderer->exposure_meter_pipeline,
-                                       &renderer->exposure_adapt_pipeline,
-                                       &renderer->bloom_down_pipeline,
-                                       &renderer->bloom_up_pipeline,
-                                       &renderer->blur_pixels_pipeline,
-                                       &renderer->blur_pipeline,
-                                       &renderer->reach_tiles_pipeline,
-                                       &renderer->reach_near_pipeline,
-                                       &renderer->lens_half_pipeline,
-                                       &renderer->lens_blur_pipeline,
-                                       &renderer->lens_fill_pipeline,
-                                       &renderer->lens_apply_pipeline,
-                                       &renderer->decal_pipeline,
-                                       &renderer->decal_guide_pipeline,
-                                       &renderer->particle_pipeline,
-                                       &renderer->fog_light_pipeline,
-                                       &renderer->fog_gather_pipeline,
-                                       &renderer->fog_apply_pipeline,
-                                       &renderer->sky_filter_pipeline,
-                                       &renderer->occlusion_pipeline,
-                                       &renderer->occlusion_filter_pipeline,
-                                       &renderer->reflection_pipeline,
-                                       &renderer->reflection_apply_pipeline,
-                                       &renderer->upscale_opacity_pipeline,
-                                       &renderer->upscaler_motion_pipeline,
-                                       &renderer->upscaler_guides_pipeline,
-                                       &renderer->temporal_pipeline,
-                                       &renderer->canvas_opacity_pipeline,
-                                       &renderer->shadow_pipeline,
-                                       &renderer->shadow_cutout_pipeline,
-                                       &renderer->shadow_clear_pipeline};
-    tb_rhi_pipeline replacements[sizeof(active) / sizeof(active[0])] = {0};
     for (size_t i = 0; i < sizeof(active) / sizeof(active[0]); i++)
     {
         if (active[i]->generation != 0)
@@ -588,7 +590,7 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
                                  tb_rhi_error *error)
 {
     tb_renderer *renderer = NULL;
-    tb_rhi_device_options device = {0};
+    tb_rhi_device_options device = TB_ZERO;
     tb_rhi_result result = TB_RHI_OK;
 
     TB_ASSERT(options != NULL && options->window != NULL && made != NULL);
@@ -597,7 +599,7 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     TB_ASSERT_MSG(anisotropy_offered, "an anisotropy of 1, 2, 4, 8 or 16");
     (void)anisotropy_offered;
     *made = NULL;
-    renderer = tb_calloc(1, sizeof(*renderer));
+    renderer = (tb_renderer *)tb_calloc(1, sizeof(*renderer));
     tb_list_init(&renderer->sources);
     renderer->window = options->window;
     renderer->log = options->log;
@@ -633,14 +635,13 @@ tb_rhi_result tb_renderer_create(const tb_renderer_options *options, tb_renderer
     }
     for (uint32_t slot = 0; slot < TB_RENDERER_FRAMES; slot++)
     {
-        result = tb_rhi_buffer_create(renderer->device,
-                                      &(tb_rhi_buffer_desc){.size = TB_RENDERER_UPLOAD_BYTES,
-                                                            .usage = TB_RHI_BUFFER_CONSTANT |
-                                                                     TB_RHI_BUFFER_VERTEX |
-                                                                     TB_RHI_BUFFER_SHADER_READ,
-                                                            .memory = TB_RHI_MEMORY_UPLOAD,
-                                                            .name = "frame uploads"},
-                                      &renderer->frames[slot].upload, error);
+        result = tb_rhi_buffer_create(
+            renderer->device,
+            TB_TEMPORARY(tb_rhi_buffer_desc, .size = TB_RENDERER_UPLOAD_BYTES,
+                         .usage = TB_RHI_BUFFER_CONSTANT | TB_RHI_BUFFER_VERTEX |
+                                  TB_RHI_BUFFER_SHADER_READ,
+                         .memory = TB_RHI_MEMORY_UPLOAD, .name = "frame uploads"),
+            &renderer->frames[slot].upload, error);
         if (result != TB_RHI_OK)
         {
             goto failed;

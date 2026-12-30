@@ -35,7 +35,7 @@ static void tb_sky_turn(tb_hdr *panorama, float turn)
 
     tb_hdr_size(panorama, &width, &height);
     const uint32_t shift = (uint32_t)lroundf((rounds - floorf(rounds)) * (float)width) % width;
-    tb_vec3 *const row = tb_calloc(width, sizeof(*row));
+    tb_vec3 *const row = (tb_vec3 *)tb_calloc(width, sizeof(*row));
     for (uint32_t y = 0; y < height; y++)
     {
         tb_vec3 *const line = &pixels[(size_t)y * width];
@@ -89,7 +89,7 @@ tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const ch
     tb_hdr_sun sun = {0};
 
     TB_ASSERT(renderer != NULL && path != NULL && image != NULL);
-    *image = (tb_sky_image){0};
+    *image = (tb_sky_image)TB_ZERO;
     const tb_bitmap_result result = tb_hdr_load(vfs, path, &given->decode, NULL, &panorama, error);
     if (result != TB_BITMAP_OK)
     {
@@ -110,14 +110,14 @@ tb_bitmap_result tb_sky_load(tb_renderer *renderer, struct tb_vfs *vfs, const ch
     }
     const uint32_t side = tb_sky_side(panorama, given->side);
     const size_t count = (size_t)side * side * 24u;
-    uint16_t *const texels = tb_calloc(count, sizeof(*texels));
+    uint16_t *const texels = (uint16_t *)tb_calloc(count, sizeof(*texels));
     tb_hdr_to_cube(panorama, side, texels, count);
     tb_hdr_destroy(panorama);
-    image->cube = tb_texture_create_cube(
-        renderer,
-        &(tb_texture_desc){
-            .width = side, .height = side, .content = TB_TEXTURE_LIGHT, .name = path},
-        (const uint8_t *)texels, count * sizeof(*texels));
+    image->cube =
+        tb_texture_create_cube(renderer,
+                               TB_TEMPORARY(tb_texture_desc, .width = side, .height = side,
+                                            .content = TB_TEXTURE_LIGHT, .name = path),
+                               (const uint8_t *)texels, count * sizeof(*texels));
     tb_free(texels);
     image->sky = (tb_sky){.kind = TB_SKY_CUBE, .cube = image->cube};
     return TB_BITMAP_OK;
@@ -127,5 +127,5 @@ void tb_sky_unload(tb_renderer *renderer, tb_sky_image *image)
 {
     TB_ASSERT(renderer != NULL && image != NULL);
     tb_texture_destroy(renderer, image->cube);
-    *image = (tb_sky_image){0};
+    *image = (tb_sky_image)TB_ZERO;
 }

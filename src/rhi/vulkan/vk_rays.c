@@ -39,7 +39,7 @@ static VkDeviceAddress tb_vk_buffer_address(const vk_device *device, VkBuffer bu
 /* Where a buffer is on the GPU; 0 for none, as when a size is asked. */
 static VkDeviceAddress tb_vk_address_of(const vk_device *device, const void *object)
 {
-    const vk_buffer *const buffer = object;
+    const vk_buffer *const buffer = (const vk_buffer *)object;
 
     return buffer == NULL ? 0 : tb_vk_buffer_address(device, buffer->buffer);
 }
@@ -104,7 +104,7 @@ static void tb_vk_ray_describe(const vk_device *device, const tb_rhi_acceleratio
 static void tb_vk_acceleration_sizes(void *state, const tb_rhi_acceleration_ref *ref,
                                      tb_rhi_ray_sizes *sizes)
 {
-    const vk_device *const device = state;
+    const vk_device *const device = (const vk_device *)state;
     vk_ray_inputs inputs = {0};
     VkAccelerationStructureBuildSizesInfoKHR found = {0};
 
@@ -121,8 +121,8 @@ static void tb_vk_acceleration_sizes(void *state, const tb_rhi_acceleration_ref 
 
 static void tb_vk_acceleration_destroy(void *state, void *object)
 {
-    vk_device *const device = state;
-    vk_acceleration *const acceleration = object;
+    vk_device *const device = (vk_device *)state;
+    vk_acceleration *const acceleration = (vk_acceleration *)object;
 
     if (acceleration->structure != VK_NULL_HANDLE)
     {
@@ -173,7 +173,7 @@ static tb_rhi_result tb_vk_acceleration_create(void *state, const tb_rhi_acceler
                                                const char *name, tb_rhi_indices indices,
                                                void **object, tb_rhi_error *error)
 {
-    vk_device *const device = state;
+    vk_device *const device = (vk_device *)state;
     vk_acceleration *const made = TB_NEW(vk_acceleration);
     VkAccelerationStructureCreateInfoKHR info = {0};
     VkAccelerationStructureDeviceAddressInfoKHR where = {0};
@@ -239,8 +239,8 @@ static void tb_vk_ray_instance(void *state, const tb_rhi_ray_instance *instance,
 static void tb_vk_cmd_build(void *object, const tb_rhi_acceleration_ref *ref, void *target,
                             void *scratch, uint64_t scratch_offset, bool update)
 {
-    const vk_list *const list = object;
-    const vk_acceleration *const acceleration = target;
+    const vk_list *const list = (const vk_list *)object;
+    const vk_acceleration *const acceleration = (const vk_acceleration *)target;
     vk_ray_inputs inputs = {0};
     VkAccelerationStructureBuildRangeInfoKHR ranges[TB_RHI_RAY_MAX_GEOMETRIES] = {0};
     const VkAccelerationStructureBuildRangeInfoKHR *const range = ranges;
@@ -261,7 +261,7 @@ static void tb_vk_cmd_build(void *object, const tb_rhi_acceleration_ref *ref, vo
 
 static void tb_vk_cmd_ray_barrier(void *object)
 {
-    const vk_list *const list = object;
+    const vk_list *const list = (const vk_list *)object;
     VkMemoryBarrier2 barrier = {0};
     VkDependencyInfo dependency = {0};
 

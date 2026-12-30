@@ -107,7 +107,7 @@ static uint64_t tb_hash_stripes(const unsigned char **cursor, size_t length)
 
 uint64_t tb_hash_bytes(const void *bytes, size_t length)
 {
-    const unsigned char *input = bytes;
+    const unsigned char *input = (const unsigned char *)bytes;
     size_t left = 0;
     uint64_t hash = TB_HASH_PRIME_5;
 

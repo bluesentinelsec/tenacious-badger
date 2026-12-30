@@ -18,7 +18,8 @@
 
 tb_data_document *tb_data_document_new(const tb_blocks *blocks, const tb_data_registry *registry)
 {
-    tb_data_document *const document = tb_blocks_calloc(blocks, 1, sizeof(tb_data_document));
+    tb_data_document *const document =
+        (tb_data_document *)tb_blocks_calloc(blocks, 1, sizeof(tb_data_document));
     document->blocks = *blocks;
     document->registry = registry;
     document->arena = tb_arena_create(TB_DATA_ARENA_CHUNK);
@@ -56,7 +57,7 @@ char *tb_data_copy_text(tb_data_document *document, const char *text, size_t len
     {
         tb_fatal_message("data: a text too long to copy");
     }
-    copy = tb_arena_alloc(document->arena, size, 1);
+    copy = (char *)tb_arena_alloc(document->arena, size, 1);
     if (length > 0)
     {
         memcpy(copy, text, length);
@@ -119,8 +120,8 @@ static void tb_data_node_grow(tb_data_node *node)
     {
         tb_fatal_message("data: an array or object too large to grow");
     }
-    items = tb_arena_calloc(node->document->arena, capacity, sizeof(tb_data_node *),
-                            _Alignof(tb_data_node *));
+    items = (tb_data_node **)tb_arena_calloc(node->document->arena, capacity,
+                                             sizeof(tb_data_node *), TB_ALIGN_OF(tb_data_node *));
     if (node->count > 0)
     {
         memcpy(items, node->items, node->count * sizeof(tb_data_node *));
@@ -128,7 +129,8 @@ static void tb_data_node_grow(tb_data_node *node)
     node->items = items;
     if (node->shape == TB_DATA_OBJECT)
     {
-        keys = tb_arena_calloc(node->document->arena, capacity, sizeof(char *), _Alignof(char *));
+        keys = (char **)tb_arena_calloc(node->document->arena, capacity, sizeof(char *),
+                                        TB_ALIGN_OF(char *));
         if (node->count > 0)
         {
             memcpy(keys, node->keys, node->count * sizeof(char *));
@@ -591,8 +593,9 @@ tb_data_node *tb_data_node_copy(tb_data_document *document, tb_data_node *parent
 
     tb_data_copy_scalar(top, source);
     capacity = 16;
-    sources = tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
-    copies = tb_blocks_alloc(&document->blocks, capacity * sizeof(*copies));
+    sources =
+        (const tb_data_node **)tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
+    copies = (tb_data_node **)tb_blocks_alloc(&document->blocks, capacity * sizeof(*copies));
     sources[0] = source;
     copies[0] = top;
     count = 1;
@@ -616,10 +619,10 @@ tb_data_node *tb_data_node_copy(tb_data_document *document, tb_data_node *parent
             if (count == capacity)
             {
                 capacity *= 2;
-                sources =
-                    tb_blocks_realloc_array(&document->blocks, sources, capacity, sizeof(*sources));
-                copies =
-                    tb_blocks_realloc_array(&document->blocks, copies, capacity, sizeof(*copies));
+                sources = (const tb_data_node **)tb_blocks_realloc_array(
+                    &document->blocks, sources, capacity, sizeof(*sources));
+                copies = (tb_data_node **)tb_blocks_realloc_array(&document->blocks, copies,
+                                                                  capacity, sizeof(*copies));
             }
             sources[count] = from->items[index];
             copies[count] = item;
@@ -693,8 +696,9 @@ tb_data_node *tb_data_node_from_json(tb_data_document *document, const tb_json_v
     size_t capacity = 16;
 
     tb_data_scalar_from_json(document, top, json);
-    sources = tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
-    nodes = tb_blocks_alloc(&document->blocks, capacity * sizeof(*nodes));
+    sources =
+        (const tb_json_value **)tb_blocks_alloc(&document->blocks, capacity * sizeof(*sources));
+    nodes = (tb_data_node **)tb_blocks_alloc(&document->blocks, capacity * sizeof(*nodes));
     sources[0] = json;
     nodes[0] = top;
     count = 1;
@@ -724,9 +728,10 @@ tb_data_node *tb_data_node_from_json(tb_data_document *document, const tb_json_v
             if (count == capacity)
             {
                 capacity *= 2;
-                sources =
-                    tb_blocks_realloc_array(&document->blocks, sources, capacity, sizeof(*sources));
-                nodes = tb_blocks_realloc_array(&document->blocks, nodes, capacity, sizeof(*nodes));
+                sources = (const tb_json_value **)tb_blocks_realloc_array(
+                    &document->blocks, sources, capacity, sizeof(*sources));
+                nodes = (tb_data_node **)tb_blocks_realloc_array(&document->blocks, nodes, capacity,
+                                                                 sizeof(*nodes));
             }
             sources[count] = value;
             nodes[count] = item;
@@ -859,7 +864,8 @@ size_t tb_data_node_path(const tb_data_node *node, char *buffer, size_t capacity
     {
         depth++;
     }
-    chain = tb_blocks_alloc(&node->document->blocks, (depth + 1) * sizeof(*chain));
+    chain = (const tb_data_node **)tb_blocks_alloc(&node->document->blocks,
+                                                   (depth + 1) * sizeof(*chain));
     {
         size_t index = depth;
         for (const tb_data_node *at = node; at != NULL; at = at->parent)
@@ -906,7 +912,7 @@ static int64_t tb_data_member_order(const tb_data_order_context *context, size_t
 
 static int tb_data_compare_members(const void *left, const void *right, void *context)
 {
-    const tb_data_order_context *const order = context;
+    const tb_data_order_context *const order = (const tb_data_order_context *)context;
     const size_t left_index = *(const size_t *)left;
     const size_t right_index = *(const size_t *)right;
     const int64_t left_order = tb_data_member_order(order, left_index);

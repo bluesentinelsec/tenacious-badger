@@ -135,7 +135,7 @@ static bool tb_metalfx_load(tb_metalfx_library *library, tb_upscaler_error *erro
 static bool tb_metalfx_open(tb_rhi_device *device, tb_metalfx_library *library, void **gpu,
                             tb_upscaler_error *error)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_native_device native = {0};
 
     *library = (tb_metalfx_library){0};
@@ -201,7 +201,7 @@ static void tb_metalfx_release_scaler(tb_metalfx *metalfx)
 
 static void tb_metalfx_destroy(void *state)
 {
-    tb_metalfx *const metalfx = state;
+    tb_metalfx *const metalfx = (tb_metalfx *)state;
     void *const pool = metalfx->library.pool_push();
 
     tb_metalfx_release_scaler(metalfx);
@@ -222,7 +222,7 @@ static bool tb_metalfx_create(tb_rhi_device *device, struct tb_log *log, void **
     {
         return false;
     }
-    tb_metalfx *const metalfx = tb_calloc(1, sizeof(*metalfx));
+    tb_metalfx *const metalfx = (tb_metalfx *)tb_calloc(1, sizeof(*metalfx));
     metalfx->library = library;
     metalfx->device = device;
     metalfx->gpu = gpu;
@@ -244,7 +244,7 @@ static bool tb_metalfx_render_size(void *state, tb_upscaler_mode mode, uint32_t 
                                                          [TB_UPSCALER_MODE_PERFORMANCE] = 2.0f,
                                                          [TB_UPSCALER_MODE_ULTRA_PERFORMANCE] =
                                                              3.0f};
-    const tb_metalfx *const metalfx = state;
+    const tb_metalfx *const metalfx = (const tb_metalfx *)state;
 
     TB_ASSERT((size_t)mode < TB_UPSCALER_MODE_COUNT);
     const float scale = scales[mode] < metalfx->max_scale ? scales[mode] : metalfx->max_scale;
@@ -322,7 +322,8 @@ static bool tb_metalfx_give(const tb_metalfx *metalfx, const char *set, const ch
 
 static bool tb_metalfx_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
 {
-    tb_metalfx *const metalfx = state;
+    void *commands = NULL;
+    tb_metalfx *const metalfx = (tb_metalfx *)state;
     const tb_metalfx_library *const library = &metalfx->library;
     void *const pool = library->pool_push();
     bool recorded = false;
@@ -345,7 +346,7 @@ static bool tb_metalfx_record(void *state, const tb_upscaler_frame *frame, tb_up
     tb_metalfx_set_real(library, metalfx->scaler, "setJitterOffsetX:", frame->jitter.x);
     tb_metalfx_set_real(library, metalfx->scaler, "setJitterOffsetY:", frame->jitter.y);
     tb_metalfx_set_flag(library, metalfx->scaler, "setReset:", frame->reset);
-    void *const commands = tb_rhi_cmd_begin_native(frame->list);
+    commands = tb_rhi_cmd_begin_native(frame->list);
     tb_metalfx_set(library, metalfx->scaler, "encodeToCommandBuffer:", commands);
     tb_rhi_cmd_end_native(frame->list);
     recorded = true;

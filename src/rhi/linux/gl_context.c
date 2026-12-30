@@ -15,7 +15,7 @@ tb_library_function tb_linux_gl_symbol(tb_library *lib, const char *name)
     tb_library_function fn = NULL;
     if (lib != NULL)
     {
-        (void)tb_library_bind(lib, &(tb_library_binding){name, &fn, false}, 1, NULL);
+        (void)tb_library_bind(lib, TB_TEMPORARY(tb_library_binding, name, &fn, false), 1, NULL);
     }
     return fn;
 }
@@ -158,8 +158,8 @@ tb_rhi_result tb_gl_context_leave(tb_gl_context *ctx, const tb_gl_current *saved
 }
 tb_rhi_result tb_gl_context_attach(tb_gl_context *ctx, tb_window *window, tb_rhi_error *error)
 {
-    tb_window_native native = {0};
-    tb_window_state size = {0};
+    tb_window_native native = TB_ZERO;
+    tb_window_state size = TB_ZERO;
     tb_window_native_of(window, &native);
     tb_window_state_of(window, &size);
     if (ctx->attached || !native.system || ctx->native.system != native.system ||
@@ -193,7 +193,7 @@ tb_rhi_result tb_gl_context_update(tb_gl_context *ctx, tb_rhi_error *error)
     {
         return tb_rhi_fail(error, TB_RHI_UNAVAILABLE, "OpenGL: no attached window");
     }
-    tb_window_state size = {0};
+    tb_window_state size = TB_ZERO;
     tb_window_state_of(ctx->attached, &size);
     ctx->ops->resize(ctx->driver, &size);
     return TB_RHI_OK;

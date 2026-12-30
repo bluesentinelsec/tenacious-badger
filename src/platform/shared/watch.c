@@ -51,7 +51,7 @@ static size_t tb_watch_queue_reserve_text(tb_watch_queue *queue, size_t length)
         {
             capacity *= 2;
         }
-        queue->text = tb_realloc(queue->text, capacity);
+        queue->text = (char *)tb_realloc(queue->text, capacity);
         queue->text_capacity = capacity;
     }
     queue->text_length = needed;
@@ -80,10 +80,11 @@ static tb_watch_queued *tb_watch_queue_add(tb_watch_queue *queue)
         {
             capacity = queue->capacity * 2;
         }
-        queue->items = tb_realloc_array(queue->items, capacity, sizeof(tb_watch_queued));
+        queue->items =
+            (tb_watch_queued *)tb_realloc_array(queue->items, capacity, sizeof(tb_watch_queued));
         queue->capacity = capacity;
     }
-    queue->items[queue->count] = (tb_watch_queued){0};
+    queue->items[queue->count] = (tb_watch_queued)TB_ZERO;
     queue->count++;
     return &queue->items[queue->count - 1];
 }
@@ -199,7 +200,7 @@ tb_watch_result tb_watch_open(tb_path_view directory, const tb_watch_options *op
     {
         return result;
     }
-    *watch = tb_calloc(1, sizeof(**watch));
+    *watch = (tb_watch *)tb_calloc(1, sizeof(**watch));
     (*watch)->native = native;
     return TB_WATCH_OK;
 }
@@ -234,7 +235,7 @@ static bool tb_watch_take(tb_watch *watch, tb_watch_event *event)
     needed = item->path_length + 1 + item->old_path_length + 1;
     if (needed > watch->current_capacity)
     {
-        watch->current = tb_realloc(watch->current, needed);
+        watch->current = (char *)tb_realloc(watch->current, needed);
         watch->current_capacity = needed;
     }
     memcpy(watch->current, queue->text + item->path_offset, item->path_length + 1);
@@ -264,7 +265,7 @@ tb_watch_result tb_watch_next(tb_watch *watch, uint64_t nanoseconds, tb_watch_ev
 
     TB_ASSERT(watch != NULL);
     TB_ASSERT(event != NULL);
-    *event = (tb_watch_event){0};
+    *event = (tb_watch_event)TB_ZERO;
     if (is_timed)
     {
         start = tb_platform_clock_nanoseconds();

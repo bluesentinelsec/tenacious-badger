@@ -82,7 +82,7 @@ size_t tb_base64_decoded_size_bound(size_t text_length)
 tb_base64_result tb_base64_encode(const void *bytes, size_t length, unsigned flags, char *text,
                                   size_t capacity, size_t *written)
 {
-    const unsigned char *const input = bytes;
+    const unsigned char *const input = (const unsigned char *)bytes;
     const char *const alphabet = tb_base64_alphabet(flags);
     size_t needed = 0;
     size_t in = 0;
@@ -272,7 +272,7 @@ tb_base64_result tb_base64_decode(const char *text, size_t length, unsigned flag
         *written = needed;
         return TB_BASE64_BUFFER_TOO_SMALL;
     }
-    result = tb_base64_walk(text, length, flags, bytes, written, &offset);
+    result = tb_base64_walk(text, length, flags, (unsigned char *)bytes, written, &offset);
     TB_ASSERT(result == TB_BASE64_OK && *written == needed);
     return result;
 }
@@ -297,7 +297,7 @@ tb_base64_result tb_base64_encode_alloc(const void *bytes, size_t length, unsign
     {
         return TB_BASE64_TOO_LARGE;
     }
-    output = tb_allocator_alloc(allocator, needed + 1, 1);
+    output = (char *)tb_allocator_alloc(allocator, needed + 1, 1);
     result = tb_base64_encode(bytes, length, flags, output, needed, text_length);
     TB_ASSERT(result == TB_BASE64_OK);
     output[needed] = '\0';
@@ -326,7 +326,7 @@ tb_base64_result tb_base64_decode_alloc(const char *text, size_t length, unsigne
     {
         return result;
     }
-    output = tb_allocator_alloc(allocator, needed + 1, 1);
+    output = (unsigned char *)tb_allocator_alloc(allocator, needed + 1, 1);
     result = tb_base64_decode(text, length, flags, output, needed, byte_length, error_offset);
     TB_ASSERT(result == TB_BASE64_OK);
     output[needed] = 0;

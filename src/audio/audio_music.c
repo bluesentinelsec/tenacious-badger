@@ -56,7 +56,8 @@ static bool tb_audio_track_write(tb_audio_track *track, size_t frames)
         tb_sound_destroy(sound);
         return false;
     }
-    (void)tb_mixer_stream_write(track->stream, tb_sound_samples(sound, &length), frames);
+    (void)tb_mixer_stream_write(track->stream, (const float *)tb_sound_samples(sound, &length),
+                                frames);
     tb_sound_destroy(sound);
     return true;
 }
@@ -188,7 +189,7 @@ static void tb_audio_track_feed(tb_audio_track *track)
 
 static void tb_audio_track_job(void *argument)
 {
-    tb_audio_track_feed(argument);
+    tb_audio_track_feed((tb_audio_track *)argument);
 }
 
 /* ---------------------------------------------------------------------------
@@ -270,10 +271,9 @@ static void tb_audio_track_service(tb_audio *audio, tb_audio_track *track)
         tb_audio_track_feed(track);
         return;
     }
-    track->job =
-        tb_jobs_submit(audio->jobs, &(tb_job_description){.function = tb_audio_track_job,
-                                                          .argument = track,
-                                                          .priority = TB_JOB_PRIORITY_BACKGROUND});
+    track->job = tb_jobs_submit(
+        audio->jobs, TB_TEMPORARY(tb_job_description, .function = tb_audio_track_job,
+                                  .argument = track, .priority = TB_JOB_PRIORITY_BACKGROUND));
     track->job_active = true;
 }
 
@@ -420,8 +420,8 @@ static tb_audio_result tb_audio_track_open_stream(tb_audio *audio, tb_audio_trac
                              "%s: %u frames a second cannot be streamed; play it decoded",
                              track->path, (unsigned)track->info.sample_rate);
     }
-    track->chunk = tb_blocks_calloc(&audio->blocks, TB_AUDIO_CHUNK_FRAMES * track->info.channels,
-                                    sizeof(float));
+    track->chunk = (float *)tb_blocks_calloc(
+        &audio->blocks, TB_AUDIO_CHUNK_FRAMES * track->info.channels, sizeof(float));
     tb_audio_track_feed(track);
     const tb_audio_result failed = (tb_audio_result)tb_platform_atomic_u32_load(&track->failed);
     if (failed != TB_AUDIO_OK)
@@ -449,7 +449,8 @@ tb_audio_result tb_audio_play_music(tb_audio *audio, const char *path,
     }
     const size_t fade = tb_audio_frames_of(audio, chosen.crossfade_seconds);
     const tb_mixer_voice old = audio->music != NULL ? audio->music->voice : (tb_mixer_voice){0};
-    tb_audio_track *const track = tb_blocks_calloc(&audio->blocks, 1, sizeof(*track));
+    tb_audio_track *const track =
+        (tb_audio_track *)tb_blocks_calloc(&audio->blocks, 1, sizeof(*track));
     track->audio = audio;
     track->path = tb_blocks_copy_string(&audio->blocks, path);
     track->loop = !chosen.once;

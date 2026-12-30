@@ -607,7 +607,7 @@ tb_json_reader *tb_json_reader_create(const char *text, size_t length,
     {
         reader->max_depth = length;
     }
-    reader->stack = tb_allocator_alloc(&resolved, reader->max_depth + 1, 1);
+    reader->stack = (unsigned char *)tb_allocator_alloc(&resolved, reader->max_depth + 1, 1);
     return reader;
 }
 
@@ -628,7 +628,7 @@ void tb_json_reader_destroy(tb_json_reader *reader)
 
 tb_json_result tb_json_reader_next(tb_json_reader *reader, tb_json_token *token)
 {
-    tb_json_token found = {0};
+    tb_json_token found = TB_ZERO;
     TB_ASSERT(reader != NULL);
     TB_ASSERT(token != NULL);
     if (reader->error.result != TB_JSON_OK)
