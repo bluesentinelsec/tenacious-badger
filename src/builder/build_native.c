@@ -45,17 +45,21 @@ static char *tb_build_slashes(const char *path)
     return text;
 }
 
-/* The CMake package installed with this program: in lib/ beside its bin/. NULL
- * for a program that is not installed. */
+/* The CMake package that came with this program; NULL for a program with none. */
 static char *tb_build_installed_package(void)
 {
+    /* Where the engine is from the executable's directory: installed, in an
+     * export, and in a macOS bundle (docs/releasing.md). */
+    static const char *const places[] = {"..", "Engine", "../Resources/Engine"};
     char *const directory = tb_build_executable_directory();
     char *package = NULL;
 
-    if (directory != NULL)
+    for (size_t index = 0;
+         directory != NULL && package == NULL && index < sizeof(places) / sizeof(places[0]);
+         index++)
     {
-        char *const above = tb_build_join(directory, "..");
-        char *const found = tb_build_join(above, TB_BUILD_PACKAGE_DIRECTORY);
+        char *const engine = tb_build_join(directory, places[index]);
+        char *const found = tb_build_join(engine, TB_BUILD_PACKAGE_DIRECTORY);
         char *const config = tb_build_join(found, TB_BUILD_PACKAGE_CONFIG);
         if (tb_build_is_file(config))
         {
@@ -63,7 +67,7 @@ static char *tb_build_installed_package(void)
         }
         tb_str_free(NULL, config);
         tb_str_free(NULL, found);
-        tb_str_free(NULL, above);
+        tb_str_free(NULL, engine);
     }
     tb_free(directory);
     return package;
