@@ -358,9 +358,9 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
                    "\"mit\" is not an SPDX license identifier. Did you mean MIT?\n  Use "
                    "\"proprietary\" if the code is not open source.");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "plugin",
-                   "\"plugin\" is not implemented yet. Use app, tool or library.");
-    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
-                   "\"game\" is not a type of project. Use app, tool or library.");
+                   "\"plugin\" is not implemented yet. Use app, game, tool or library.");
+    expect_refused(plan, TB_PROJECT_FIELD_TYPE, "demo",
+                   "\"demo\" is not a type of project. Use app, game, tool or library.");
     expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "rust",
                    "\"rust\" is not a language of badger's. Use c or cpp, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_BINARY, "my tool",
