@@ -70,8 +70,10 @@ tb_message_box_result tb_macos_message_box(const tb_message_box_desc *desc, doub
     return result;
 }
 
+/* coverage-off: this box waits for a person to answer it */
 tb_message_box_result tb_message_box_show(const tb_message_box_desc *desc,
                                           tb_message_box_error *error)
 {
     return tb_macos_message_box(desc, 0.0, error);
 }
+/* coverage-on */

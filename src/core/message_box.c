@@ -26,7 +26,9 @@ bool tb_message_box_tell_failure(const char *program, const char *message)
     {
         return false;
     }
+    /* coverage-off: on macOS the box waits for a person to answer it */
     const tb_message_box_desc desc = {
         .kind = TB_MESSAGE_BOX_ERROR, .title = program, .message = message};
     return tb_message_box_show(&desc, NULL) == TB_MESSAGE_BOX_SHOWN;
+    /* coverage-on */
 }

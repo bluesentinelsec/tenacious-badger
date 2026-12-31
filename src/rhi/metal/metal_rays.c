@@ -45,6 +45,7 @@ typedef struct metal_sizes
     unsigned long refit_scratch;
 } metal_sizes;
 
+/* coverage-off: CI's Macs cannot trace rays */
 void tb_metal_rays_open(tb_metal_device *d, tb_rhi_device_info *info)
 {
     typedef bool (*answers)(void *, void *);
@@ -217,6 +218,8 @@ static void metal_cmd_ray_barrier(void *list)
 {
     (void)list;
 }
+
+/* coverage-on */
 
 const tb_rhi_ray_table tb_metal_rays = {.instance_bytes = sizeof(metal_instance),
                                         .sizes = metal_ray_sizes,

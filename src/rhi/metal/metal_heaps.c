@@ -45,6 +45,7 @@ uint64_t tb_metal_resource_id(tb_metal_device *d, const void *resource)
         .value;
 }
 
+/* coverage-off: rays alone need these, which CI's Macs cannot trace */
 void tb_metal_resident_add(tb_metal_device *d, void *resource)
 {
     const tb_metal_resident entry = {resource, resource, TB_MSL_HEAP_COUNT, TB_RHI_NO_INDEX, 1};
@@ -68,6 +69,8 @@ void tb_metal_declare_bottoms(tb_metal_device *d, void *encoder)
     }
     tb_mutex_unlock(&d->lock);
 }
+
+/* coverage-on */
 
 void tb_metal_heap_add(tb_metal_device *d, void *owner, void *resource, tb_msl_heap heap,
                        uint32_t index, unsigned long usage)
@@ -126,8 +129,10 @@ void tb_metal_sampler_destroy(void *state, void *object)
 }
 
 /* Called under the device lock while recording direct bindings. */
+/* coverage-off: the GPU of CI's Macs has argument buffers, and needs no direct bindings */
 void *tb_metal_resource_at(tb_metal_device *d, tb_msl_heap heap, uint32_t index)
 {
     const uint32_t count = heap == TB_MSL_SAMPLERS ? TB_MSL_SAMPLER_COUNT : TB_MSL_RESOURCE_COUNT;
     return index < count ? (void *)(uintptr_t)d->entries[heap][index] : NULL;
 }
+/* coverage-on */
