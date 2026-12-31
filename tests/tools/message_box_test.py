@@ -112,6 +112,10 @@ with tempfile.TemporaryDirectory(prefix='tb-message-box-') as directory:
         blind = {name: value for name, value in environment.items()
                  if name not in ('DISPLAY', 'WAYLAND_DISPLAY')}
         assert start(['tell', 'Title', 'Message'], blind).wait(SECONDS) == 1
+        # Asked for one all the same, it says why there is none.
+        why = subprocess.run([probe, 'show', 'Title', 'Message'], capture_output=True, env=blind,
+                             timeout=SECONDS)
+        assert why.returncode == 1 and why.stdout.strip(), why
 
     message = 'A <b> & a "quote", caf\u00e9'
     status, said = shown(['tell', 'Probe', message], 'Probe', environment, temporary)
