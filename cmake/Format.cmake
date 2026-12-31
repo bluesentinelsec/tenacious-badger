@@ -27,6 +27,7 @@ if(TB_FORMAT_MODE STREQUAL "check" AND Git_FOUND AND EXISTS "${root}/.git")
         WORKING_DIRECTORY "${root}" OUTPUT_VARIABLE tracked
         OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
     string(REPLACE "\n" ";" tracked "${tracked}")
+    list(FILTER tracked EXCLUDE REGEX "${TB_FORMAT_TEMPLATES}")
     foreach(source IN LISTS tracked)
         # A file deleted from the working tree is still tracked until the
         # deletion is committed.
@@ -36,6 +37,31 @@ if(TB_FORMAT_MODE STREQUAL "check" AND Git_FOUND AND EXISTS "${root}/.git")
                 "TB_FORMAT_DIRECTORIES in cmake/FormatSources.cmake")
         endif()
     endforeach()
+endif()
+
+# The templates of new projects are checked as `badger new` writes them, with values that
+# a project may have.
+if(TB_FORMAT_MODE STREQUAL "check")
+    file(GLOB_RECURSE templates LIST_DIRECTORIES false RELATIVE "${root}"
+        "${root}/src/project/templates/*.c.in" "${root}/src/project/templates/*.cpp.in"
+        "${root}/src/project/templates/*.h.in")
+    string(RANDOM LENGTH 8 filled)
+    set(filled "${root}/.format-${filled}")
+    set(SYMBOL star_kit)
+    set(UPPER STAR_KIT)
+    set(NAME "Star Kit")
+    set(DESCRIPTION "Star Kit")
+    foreach(template IN LISTS templates)
+        string(REGEX REPLACE "\\.in$" "" written "${filled}/${template}")
+        configure_file("${root}/${template}" "${written}" @ONLY NEWLINE_STYLE LF)
+        execute_process(COMMAND "${TB_CLANG_FORMAT}" ${arguments} "${written}"
+            RESULT_VARIABLE result ERROR_VARIABLE said)
+        if(NOT result EQUAL 0)
+            file(REMOVE_RECURSE "${filled}")
+            message(FATAL_ERROR "What ${template} writes is not formatted:\n${said}")
+        endif()
+    endforeach()
+    file(REMOVE_RECURSE "${filled}")
 endif()
 
 # Windows limits a command line to 32767 characters, which the project's paths

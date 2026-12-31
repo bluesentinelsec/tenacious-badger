@@ -26,4 +26,7 @@ file(GLOB_RECURSE TB_FORMAT_SOURCES LIST_DIRECTORIES false RELATIVE "${tb_format
     ${tb_format_globs})
 # What a project of the repository's was built into, which `badger build` writes in it.
 list(FILTER TB_FORMAT_SOURCES EXCLUDE REGEX "/(out|\\.badger)/")
+# What `badger new` fills in is no C until it is. The check formats it filled in.
+set(TB_FORMAT_TEMPLATES "^src/project/templates/.*\\.in$")
+list(FILTER TB_FORMAT_SOURCES EXCLUDE REGEX "${TB_FORMAT_TEMPLATES}")
 list(SORT TB_FORMAT_SOURCES)

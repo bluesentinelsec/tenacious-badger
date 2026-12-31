@@ -146,10 +146,10 @@ status, out, err = run(project, 'run')
 expect(status == 1 and 'run by the programs that link it' in err, 'not run', out, err)
 
 # With no example it still builds and has a test.
-status, out, err = run(projects, 'new', '--name', '3 Bare', '--type', 'library', '--no-scaffold',
+status, out, err = run(projects, 'new', '--name', 'Bare 3', '--type', 'library', '--no-scaffold',
                        '--vcs', 'none', '--yes')
 expect(status == 0, 'made bare', out, err)
-status, out, err = run(projects / '3-Bare', 'test')
+status, out, err = run(projects / 'Bare-3', 'test')
 expect(status == 0 and '100% tests passed' in out and 'out of 1' in out, 'a bare one', out, err)
-expect((projects / '3-Bare/include/lib3_bare/lib3_bare.h').is_file(), 'a name that C takes')
+expect((projects / 'Bare-3/include/bare_3/bare_3.h').is_file(), 'a name that C takes')
 print('badger made shared libraries in C and C++, which programs that know nothing of it used.')

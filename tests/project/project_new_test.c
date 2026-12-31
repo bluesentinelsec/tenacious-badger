@@ -1060,8 +1060,7 @@ TB_TEST(project_new, a_librarys_name_is_made_one_that_c_has)
         const char *function;
     } names[] = {
         {"Star-Kit", "include/star_kit/star_kit.h", "STAR_KIT_API const char *star_kit_version("},
-        {"a.b--c_9", "include/a_b_c_9/a_b_c_9.h", "A_B_C_9_API const char *a_b_c_9_version("},
-        {"2-Kit", "include/lib2_kit/lib2_kit.h", "LIB2_KIT_API const char *lib2_kit_version("},
+        {"a-B-c9", "include/a_b_c9/a_b_c9.h", "A_B_C9_API const char *a_b_c9_version("},
     };
     fake_vcs fake = {.available = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);

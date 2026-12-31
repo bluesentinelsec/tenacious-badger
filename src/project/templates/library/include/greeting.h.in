@@ -11,9 +11,9 @@ extern "C"
 {
 #endif
 
-/* Writes the greeting for `name` to `buffer`, always terminated, and cut short where it
- * does not fit. */
-@UPPER@_API void @SYMBOL@_greet(const char *name, char *buffer, size_t capacity);
+    /* Writes the greeting for `name` to `buffer`, always terminated, and cut short where it
+     * does not fit. */
+    @UPPER@_API void @SYMBOL@_greet(const char *name, char *buffer, size_t capacity);
 
 #ifdef __cplusplus
 }

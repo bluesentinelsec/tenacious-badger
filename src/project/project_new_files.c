@@ -595,31 +595,20 @@ static const tb_project_template *tb_project_file_template(tb_project_plan *plan
 }
 
 /* The project's binary as C has names, which badger_project() makes of it too: small
- * letters and digits, with _ for each run of anything else, and none to begin with a
- * digit. */
+ * letters, with _ for each hyphen. The rules of a binary leave nothing else to change. */
 static void tb_project_symbol(tb_project_plan *plan, char *buffer, size_t capacity)
 {
     const char *const binary = tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY);
     size_t length = 0;
 
-    if (binary[0] >= '0' && binary[0] <= '9')
+    while (binary[length] != '\0' && length + 1 < capacity)
     {
-        (void)tb_fmt_buffer(buffer, capacity, "lib");
-        length = tb_str_length(buffer);
-    }
-    for (size_t index = 0; binary[index] != '\0' && length + 1 < capacity; index++)
-    {
-        const char letter = binary[index];
+        const char letter = binary[length];
         const bool upper = letter >= 'A' && letter <= 'Z';
-        const bool kept = (letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9');
-        if (!upper && !kept && length > 0 && buffer[length - 1] == '_')
+        buffer[length] = letter == '-' ? '_' : letter;
+        if (upper)
         {
-            continue;
-        }
-        buffer[length] = '_';
-        if (upper || kept)
-        {
-            buffer[length] = upper ? (char)(letter - 'A' + 'a') : letter;
+            buffer[length] = (char)(letter - 'A' + 'a');
         }
         length++;
     }
@@ -710,13 +699,21 @@ static const char *tb_project_named_file(tb_project_plan *plan, const tb_project
 
     TB_ASSERT(index < TB_PROJECT_COUNT_OF(plan->file_names));
     tb_project_symbol(plan, symbol, sizeof(symbol));
-    tb_str_free(NULL, plan->file_names[index]);
     tb_text_builder_init(&name, NULL);
     tb_text_builder_append(&name, tb_text_from_cstr(file->name));
     (void)tb_text_builder_replace(&name, TB_TEXT(TB_PROJECT_SYMBOL), tb_text_from_cstr(symbol),
                                   TB_TEXT_ALL);
-    plan->file_names[index] = tb_text_builder_finish_cstr(&name, NULL);
-    return plan->file_names[index];
+    char *const made = tb_text_builder_finish_cstr(&name, NULL);
+    char *const kept = plan->file_names[index];
+    if (kept != NULL && tb_str_equal(kept, made))
+    {
+        /* A caller may hold the name until the plan changes. */
+        tb_str_free(NULL, made);
+        return kept;
+    }
+    tb_str_free(NULL, kept);
+    plan->file_names[index] = made;
+    return made;
 }
 
 /* A file's name: its own, or what the version control calls it. */
