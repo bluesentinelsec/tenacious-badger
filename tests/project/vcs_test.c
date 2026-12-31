@@ -6,6 +6,7 @@
 
 #include "badger/file.h"
 #include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/str.h"
 
 #include "badger/test.h"
