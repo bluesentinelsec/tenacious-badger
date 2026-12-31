@@ -488,18 +488,18 @@ static void expect_project(const char *type, const char *language, bool examples
 
 TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
 {
-    expect_project("app", "c", true, 12, 0);
-    expect_project("app", "c", false, 8, 0);
-    expect_project("tool", "c", true, 9, 1);
-    expect_project("tool", "c", false, 6, 1);
+    expect_project("app", "c", true, 13, 0);
+    expect_project("app", "c", false, 9, 0);
+    expect_project("tool", "c", true, 10, 1);
+    expect_project("tool", "c", false, 7, 1);
 }
 
 TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
 {
-    expect_project("app", "cpp", true, 12, 0);
-    expect_project("app", "cpp", false, 8, 0);
-    expect_project("tool", "cpp", true, 9, 1);
-    expect_project("tool", "cpp", false, 6, 1);
+    expect_project("app", "cpp", true, 13, 0);
+    expect_project("app", "cpp", false, 9, 0);
+    expect_project("tool", "cpp", true, 10, 1);
+    expect_project("tool", "cpp", false, 7, 1);
 }
 
 TB_TEST(project_new, a_project_in_cpp_says_so_in_its_files)
@@ -522,6 +522,38 @@ TB_TEST(project_new, a_project_in_cpp_says_so_in_its_files)
     TB_TEST_EXPECT(tb_project_plan_file_text(plan, "src/main.c") == NULL);
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
+}
+
+/* What begins the LICENSE file of a project under a license; NULL for no file. */
+static void expect_license(const char *license, const char *beginning)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    TB_TEST_CONTEXT("%s", license);
+    set(plan, TB_PROJECT_FIELD_COPYRIGHT, "Copyright 2026 Star");
+    set(plan, TB_PROJECT_FIELD_LICENSE, license);
+    const char *const text = tb_project_plan_file_text(plan, "LICENSE");
+    TB_TEST_EXPECT((text != NULL) == (beginning != NULL));
+    TB_TEST_EXPECT(text == NULL || (tb_str_starts_with(text, beginning) &&
+                                    tb_str_find(text, 0, TB_STR_END, "@") == TB_STR_NOT_FOUND));
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
+TB_TEST(project_new, the_license_is_written_where_badger_has_its_text)
+{
+    expect_license("MIT", "MIT License\n\nCopyright 2026 Star\n");
+    expect_license("ISC", "ISC License\n\nCopyright 2026 Star\n");
+    expect_license("0BSD", "BSD Zero Clause License\n\nCopyright 2026 Star\n");
+    expect_license("BSD-2-Clause", "BSD 2-Clause License\n\nCopyright 2026 Star\n");
+    expect_license("BSD-3-Clause", "BSD 3-Clause License\n\nCopyright 2026 Star\n");
+    expect_license("Zlib", "zlib License\n\nCopyright 2026 Star\n");
+    expect_license("Apache-2.0", "Apache License\n");
+    expect_license("proprietary", "Copyright 2026 Star\nAll rights reserved.\n");
+    expect_license("GPL-3.0-only", NULL);
+    expect_license("MIT OR Apache-2.0", NULL);
 }
 
 TB_TEST(project_new, the_files_of_c_hold_the_projects_values)
@@ -572,7 +604,7 @@ TB_TEST(project_new, a_ruby_tool_is_written_and_loads_as_a_project)
     set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     set(plan, TB_PROJECT_FIELD_DESCRIPTION, "Prints today's forecast for a city");
-    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 9);
+    TB_TEST_REQUIRE_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
     TB_TEST_REQUIRE_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
                          TB_PROJECT_WRITE_OK);
     TB_TEST_EXPECT_UINT(fake.creates, ==, 1);
@@ -714,11 +746,11 @@ TB_TEST(project_new, the_ruby_is_as_the_formatter_writes_it)
     set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     TB_TEST_EXPECT(tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 9);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 10);
     expect_formatted(plan);
     tb_project_plan_set_examples(plan, false);
     TB_TEST_EXPECT(!tb_project_plan_examples(plan));
-    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 7);
+    TB_TEST_EXPECT_UINT(tb_project_plan_files(plan, names, TB_PROJECT_MOST_FILES), ==, 8);
     expect_formatted(plan);
     /* Without the greeter, main greets by itself. The command line does not.
      * Each call replaces the text the previous one returned. */

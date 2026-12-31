@@ -60,6 +60,7 @@ typedef struct tb_project_file
     const char *name;
     bool example; /* Left out with --no-scaffold. */
     bool ci;      /* Written only with --ci. */
+    bool license; /* The text of the plan's license, where badger has it. */
     tb_project_text_function *make;
     const char *template_path;
     const char *bare_path; /* The template with --no-scaffold; NULL for the same. */

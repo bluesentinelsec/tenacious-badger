@@ -733,6 +733,20 @@ static void tb_new_next_steps(tb_new_run *run)
                            "out/dist\n");
 }
 
+/* Whether the plan writes a file of this name. */
+static bool tb_new_writes(const tb_new_run *run, const char *name)
+{
+    const char *names[TB_PROJECT_MOST_FILES] = {NULL};
+    const size_t count = tb_project_plan_files(run->plan, names, TB_PROJECT_MOST_FILES);
+    bool found = false;
+
+    for (size_t index = 0; index < count && !found; index++)
+    {
+        found = tb_str_equal(names[index], name);
+    }
+    return found;
+}
+
 /* "Created tool `Weather-Report` in ./Weather-Report", and the repository
  * it is in when that was there before. */
 static void tb_new_say_created(tb_new_run *run, bool reused)
@@ -798,6 +812,11 @@ static int tb_new_create(tb_new_run *run)
     if (run->verbosity >= 0)
     {
         tb_new_say_created(run, repository == TB_PROJECT_REPOSITORY_REUSED);
+        if (!tb_new_writes(run, "LICENSE"))
+        {
+            tb_new_warning(run, "badger does not have the text of this license: add a LICENSE "
+                                "file, which `badger package` ships");
+        }
     }
     if (result == TB_PROJECT_WRITE_UNVERSIONED)
     {

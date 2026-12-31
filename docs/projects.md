@@ -25,6 +25,7 @@ Star-Road/
   project.json       its name, version, icon and features
   CMakeLists.txt     how it is built: a few lines, which list no file
   README.md          how to build it, and where things are
+  LICENSE            the text of its license, where badger has it
   .gitignore         what is built, what machines leave, and signing keys
   .gitattributes     line endings, and which files are art and sound
   src/

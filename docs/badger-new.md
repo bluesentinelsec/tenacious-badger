@@ -289,6 +289,7 @@ Would create tool `Weather-Report` in ./Weather-Report:
   project.json
   CMakeLists.txt
   README.md
+  LICENSE
   .gitignore
   .gitattributes
   src/main.c
@@ -304,6 +305,7 @@ Would create tool `Weather-Report` in ./Weather-Report, without the examples (--
   project.json
   CMakeLists.txt
   README.md
+  LICENSE
   .gitignore
   .gitattributes
   src/main.c
@@ -411,6 +413,7 @@ line in `internal/`, and each test beside the code it tests.
 Weather-Report/
 ├── project.json         every key written, defaults included (decision 0002)
 ├── README.md            name, description, and how to run, test and ship it
+├── LICENSE              the text of the license, where badger has it
 ├── .gitignore           badger's /.badger/ and /out/, OS and editor leftovers (section 9)
 ├── .gitattributes       line endings, and which files are art and sound
 ├── main.rb              the entry point: the command line, Badger::Log and the greeter
@@ -669,4 +672,5 @@ Go's tools and Cargo also use 2 for usage errors.
 | Short flags | None, except the global `-C` (recommended; the review left it standing) |
 | Default license | MIT (recommended; the review left it standing) |
 | README.md | Generated (recommended; the review left it standing) |
+| LICENSE | Written for MIT, ISC, 0BSD, BSD-2-Clause, BSD-3-Clause, Zlib, Apache-2.0 and `proprietary`. For any other license a warning says to add its text |
 | Templates | Later, with packages (recommended; the review left it standing) |
