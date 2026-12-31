@@ -113,8 +113,7 @@ typedef struct tb_project_pack_options
 } tb_project_pack_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_PACK_OPTIONS_INIT                                                               \
-    {NULL, NULL, 0, NULL, TB_BUILD_FILES_INIT, NULL, TB_COLOR_AUTO}
+#define TB_PROJECT_PACK_OPTIONS_INIT {NULL, NULL, 0, NULL, TB_BUILD_FILES_INIT, NULL, TB_COLOR_AUTO}
 
 /**
  * @brief Pack directories and files into one package, for a program that mounts it with

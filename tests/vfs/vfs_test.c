@@ -1,6 +1,7 @@
 /* The virtual file system: names it refuses; directories on disk, read live;
  * packages, ZIP, and TAR archives from files and from memory; what a program
- * carries, wherever it is; priorities and mount points; a source of one's own; and many threads reading at once. */
+ * carries, wherever it is; priorities and mount points; a source of one's own; and many threads
+ * reading at once. */
 #include "badger/arena.h"
 #include "badger/assert.h"
 #include "badger/fmt.h"
@@ -580,8 +581,7 @@ TB_TEST(vfs, a_package_beside_the_program_is_found_there)
         tb_fs_get_location(TB_FS_EXECUTABLE, directory, sizeof(directory), &required), ==,
         TB_FS_OK);
     char *const path = tb_path_join_new(
-        NULL, tb_fs_native_style(),
-        TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
         TB_LITERAL(tb_path_view){name, sizeof(name) - 1}, &joined);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     TB_TEST_REQUIRE_UINT(

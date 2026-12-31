@@ -629,8 +629,8 @@ static bool tb_project_has_ci(const tb_project_plan *plan)
 }
 
 /* The text of a template whose name ends in ".in", from malloc: a line that
- * begins with @EXAMPLE@ is of the examples, one with @CI@ of the workflows, @NAME@ and its like are the plan's
- * values, @LANGUAGE@ and its like say what its language is called, @SYMBOL@ and
+ * begins with @EXAMPLE@ is of the examples, one with @CI@ of the workflows, @NAME@ and its like are
+ * the plan's values, @LANGUAGE@ and its like say what its language is called, @SYMBOL@ and
  * @UPPER@ are its name in C, and @BADGER_VERSION@ is the engine's own. */
 static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *from)
 {
@@ -765,7 +765,8 @@ static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_
 static bool tb_project_writes(tb_project_plan *plan, const tb_project_file *file)
 {
     return (!file->example || tb_project_plan_examples(plan)) &&
-           (!file->starter || !tb_project_plan_examples(plan)) && (!file->ci || tb_project_has_ci(plan)) &&
+           (!file->starter || !tb_project_plan_examples(plan)) &&
+           (!file->ci || tb_project_has_ci(plan)) &&
            (!file->license || tb_project_license_template(plan) != NULL);
 }
 

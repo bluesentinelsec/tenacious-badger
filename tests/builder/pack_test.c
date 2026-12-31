@@ -56,7 +56,7 @@ static void pack_open(pack_place *place)
 
 static void pack_close(const pack_place *place)
 {
-    static const char *const names[] = {"all.bpk", "one.txt",  "art/deep/a.txt",
+    static const char *const names[] = {"all.bpk",   "one.txt",  "art/deep/a.txt",
                                         "art/b.txt", "art/deep", "art"};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
     {

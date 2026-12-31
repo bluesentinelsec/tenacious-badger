@@ -787,7 +787,8 @@ TB_TEST(codec_package, a_password_gives_the_key_that_cmake_gives)
 TB_TEST(codec_package, a_key_file_is_64_hexadecimal_digits_and_nothing_else)
 {
     static const char lower[] = "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeeff";
-    static const char upper[] = "00FF102030405060708090A0B0C0D0E0F0112233445566778899AABBCCDDEEFF\r\n";
+    static const char upper[] =
+        "00FF102030405060708090A0B0C0D0E0F0112233445566778899AABBCCDDEEFF\r\n";
     static const char *const wrong[] = {
         "", "00ff", "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeegg",
         "00ff102030405060708090a0b0c0d0e0f0112233445566778899aabbccddeeff00"};
