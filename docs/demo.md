@@ -118,7 +118,7 @@ exit, with no home screen, no list of demos and no commands. Its files may be
 ```c
 #include "badger/host.h"
 
-extern const tb_host_scene my_scene;
+TB_EXTERN const tb_host_scene my_scene;
 extern const tb_vfs_archive my_game_files; /* badger_target_files(my_game NAME my_game_files ...) */
 
 int main(int count, char **values)
@@ -483,7 +483,7 @@ static const tb_host_kit_scene grid_kit = {
     .create = grid_create, .draw = grid_draw, .destroy = grid_destroy,
     .clear = {0.1f, 0.1f, 0.12f, 1.0f}};
 
-const tb_host_scene demo_scene_grid = {.kit = &grid_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_grid = {.kit = &grid_kit};
 ```
 
 The kit draws the scene at its simulated time, which stands still while it

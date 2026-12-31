@@ -372,7 +372,8 @@ Every pull request and every push to `main` runs two workflows:
   Linux with GCC and Clang, and the macOS Release build with AppleClang. Each
   runs every test, then installs the SDK and drives it from Python and from
   independent consumers; the Release builds also package the desktop export
-  and launch it. Beside them: static analysis on Windows and Linux, coverage
+  and launch it. Beside them: [the project built as C++](development.md#the-project-as-c), with
+  its tests, on all three; static analysis on Windows and Linux, coverage
   on Linux, the build with the default platform adapter, formatting, the
   foundation checks, shader reflection, and, on pull requests, benchmarks
   against the base.

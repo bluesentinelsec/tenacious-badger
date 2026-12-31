@@ -204,13 +204,14 @@ in [scripting](scripting.md#native-libraries-ruby-defined-in-c).
 ## The registry
 
 ```c
+TB_MODULE_DECLARE(weather); /* at file scope: a module that is linked in */
+
 tb_module_registry *modules = tb_module_registry_create(&(tb_module_host){
     .gui = gui, .profiles = profiles, .data = data, .scenes = scenes, .commands = commands,
     .ruby = ruby});
 tb_module_error error = TB_MODULE_ERROR_INIT;
 
 /* linked in */
-TB_MODULE_DECLARE(weather);
 if (tb_module_registry_add(modules, tb_module_weather(), &error) != TB_MODULE_OK)
 {
     tb_fmt_print_error("%s\n", error.message);
