@@ -40,9 +40,11 @@ int tb_host_command_package(const tb_command_call *call)
         .name = call->name,
         .description =
             "Package the project in the current directory for people to download: its program, "
-            "built for release, signed, with its icon, licenses and a README, in one archive for "
-            "the system badger runs on. The archive is unpacked and its program run, and the "
-            "archive's path is written. Results go in out/dist. A tool in Ruby takes the options "
+            "built for release, signed, with its icon, licenses and a README, or its library with "
+            "its headers, in one archive for the system badger runs on. The archive is unpacked "
+            "and "
+            "its program run, or its library loaded, and the archive's path is written. Results go "
+            "in out/dist. A tool in Ruby takes the options "
             "of badger build instead.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger package\n"
@@ -67,9 +69,8 @@ int tb_host_command_package(const tb_command_call *call)
     {
         return tb_command_finish(call, &outcome);
     }
-    if (debug && release)
+    if (!tb_host_check_one_build(call, debug, release))
     {
-        tb_command_error(call, "--debug and --release are two packages: give one of them");
         return TB_BUILD_EXIT_USAGE;
     }
     tb_command_flush(call);

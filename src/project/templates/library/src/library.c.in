@@ -1,0 +1,8 @@
+#include "@SYMBOL@/@SYMBOL@.h"
+
+#include "badger_project.h"
+
+const char *@SYMBOL@_version(void)
+{
+    return PROJECT_VERSION;
+}

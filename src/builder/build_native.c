@@ -136,7 +136,8 @@ static bool tb_build_find_files(const tb_build_native *native)
  * makes of their headers. The engine's are kept: what was fetched does not change. */
 static void tb_build_forget_objects(const tb_build_native *native)
 {
-    static const char *const targets[] = {"program.dir", "program_code.dir", "program_tests.dir"};
+    static const char *const targets[] = {"program.dir", "program_code.dir", "program_tests.dir",
+                                          "library.dir", "library_code.dir", "library_tests.dir"};
 
     for (size_t index = 0; index < sizeof(targets) / sizeof(targets[0]); index++)
     {
@@ -233,13 +234,14 @@ static void tb_build_name_tree(tb_build_native *native)
     tb_str_free(NULL, name);
 }
 
-/* Where badger_project() has the program written. */
+/* Where badger_project() has the program, or the library, written. */
 static void tb_build_name_program(tb_build_native *native)
 {
     tb_build_session *const session = &native->session;
-    char *const name = tb_fmt_string(NULL, "bin/%s/%s%s", session->configuration,
-                                     session->project.binary, tb_build_host()->executable_suffix);
+    char *const product = tb_build_product_name(&session->project);
+    char *const name = tb_fmt_string(NULL, "bin/%s/%s", session->configuration, product);
     native->built = tb_build_join(native->tree, name);
+    tb_str_free(NULL, product);
     tb_str_free(NULL, name);
 }
 
@@ -249,6 +251,20 @@ void tb_build_native_release(tb_build_native *native)
     tb_str_free(NULL, native->engine);
     tb_str_free(NULL, native->built);
     tb_build_session_release(&native->session);
+}
+
+/* That there is a program to run. False, said. */
+static bool tb_build_check_runs(const tb_build_session *session)
+{
+    if (tb_build_is_library(&session->project))
+    {
+        tb_build_error(session,
+                       "project.json:1:1: error: a library is run by the programs that link it: "
+                       "badger test runs its tests, and badger package makes what those programs "
+                       "need [library]\n");
+        return false;
+    }
+    return true;
 }
 
 bool tb_build_native_run(tb_build_native *native, const tb_project_build_options *options)
@@ -263,8 +279,8 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     native->options.color = options->color;
     tb_build_session_begin(session, &native->options);
     session->native = true;
-    if (!tb_build_load_project(session) || !tb_build_choose_engine(native, options->engine) ||
-        !tb_build_find_toolchain(session))
+    if (!tb_build_load_project(session) || (native->runs && !tb_build_check_runs(session)) ||
+        !tb_build_choose_engine(native, options->engine) || !tb_build_find_toolchain(session))
     {
         return false;
     }
@@ -282,7 +298,7 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     if (!tb_build_is_file(native->built))
     {
         tb_build_error(session,
-                       "badger build: error: the project was built and its program is not %s: "
+                       "badger build: error: the project was built, and what it makes is not %s: "
                        "CMakeLists.txt calls badger_project(), which writes it there [layout]\n",
                        native->built);
         return false;
@@ -336,6 +352,7 @@ int tb_project_run(const tb_project_build_options *options, const char *const *a
     int code = TB_BUILD_EXIT_FAILURE;
 
     TB_ASSERT(arguments != NULL || argument_count == 0);
+    native.runs = true;
     if (tb_build_native_run(&native, options))
     {
         code = tb_build_run_inherited(&native.session, native.built, arguments, argument_count);

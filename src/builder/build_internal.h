@@ -46,7 +46,7 @@ typedef struct tb_build_project
     char *id;
     char *module;
     char *icon;   /* Relative to the project, or NULL. */
-    char *type;   /* "app" or "tool". */
+    char *type;   /* "app", "tool" or "library". */
     char *engine; /* The engine it is built with, as engine_version.h reads it, or NULL. */
     bool cpp;     /* It is in C++, whose compiler it needs beside C's. */
     char *homepage;
@@ -215,6 +215,9 @@ typedef struct tb_build_host_info
 {
     const char *os;                /* "windows", "macos" or "linux". */
     const char *executable_suffix; /* ".exe" or "". */
+    const char *library_directory; /* Where a package has shared libraries: "bin" or "lib". */
+    const char *library_prefix;    /* "lib" or "". */
+    const char *library_suffix;    /* ".dll", ".dylib" or ".so". */
     bool zip;                      /* Archives are .zip; otherwise .tar.gz. */
     bool strip;                    /* A release program is stripped as it is installed. */
     /* `<os>-<arch>`, a constant made when compiled: reading it needs no
@@ -225,6 +228,13 @@ typedef struct tb_build_host_info
 
 /* This operating system's. */
 const tb_build_host_info *tb_build_host(void);
+
+/* Whether a project is a shared library, which nothing runs. */
+bool tb_build_is_library(const tb_build_project *project);
+
+/* The file name of what a project makes, its program or its library, on this system. The
+ * caller frees. */
+char *tb_build_product_name(const tb_build_project *project);
 
 /* Finds the C compiler and how CMake reaches it, into the toolchain: the
  * generator, the platform and the identity. A host may also find CMake

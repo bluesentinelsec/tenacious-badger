@@ -21,6 +21,7 @@ int tb_host_command_test(const tb_command_call *call)
 {
     const char *run = NULL;
     bool json = false;
+    bool debug = false;
     bool release = false;
     const char *engine = NULL;
     const tb_cli_option options[] = {
@@ -32,6 +33,9 @@ int tb_host_command_test(const tb_command_call *call)
         {.long_name = "json",
          .help = "Report as one JSON document, for a program to read; for a tool in Ruby.",
          .flag = &json},
+        {.long_name = "debug",
+         .help = "Build a project in C to debug, with symbols and not optimized. The default.",
+         .flag = &debug},
         {.long_name = "release",
          .help = "Build a project in C optimized, as it ships, in place of one to debug.",
          .flag = &release},
@@ -41,13 +45,15 @@ int tb_host_command_test(const tb_command_call *call)
         .name = call->name,
         .description =
             "Run the tests of the project in the current directory, as go test and cargo test do. "
-            "In C they are every *_test.c under src/, built first. In Ruby they are every "
+            "In C and C++ they are every *_test.c and *_test.cpp under src/, built first. In Ruby "
+            "they are every "
             "*_test.rb, each class under Badger::Test and each of its test_ methods, granted "
             "only the features the project declares. It exits 0 when every test passes, and 1 "
             "otherwise.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger test\n"
                   "  badger test --run Greeting\n"
+                  "  badger test --release\n"
                   "  badger -C tools/weather test --json\n\n",
         .options = options,
         .option_count = TB_CLI_COUNT_OF(options),
@@ -58,6 +64,10 @@ int tb_host_command_test(const tb_command_call *call)
     if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
     {
         return tb_command_finish(call, &outcome);
+    }
+    if (!tb_host_check_one_build(call, debug, release))
+    {
+        return TB_CLI_EXIT_USAGE;
     }
     if (!tb_host_project_directory(call, directory, sizeof(directory)))
     {

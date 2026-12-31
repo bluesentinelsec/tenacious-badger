@@ -163,15 +163,17 @@ for arguments, status_wanted, said in [
         (['build', '--data', 'archive'], 2, 'takes --debug or --release, and --engine'),
         (['build', '--engine', './nowhere'], 1, 'nor a directory that has one'),
         (['build', '--debug', '--release'], 2, 'give one of them'),
+        (['run', '--debug', '--release'], 2, 'give one of them'),
+        (['test', '--debug', '--release'], 2, 'give one of them'),
         (['package', '--obfuscate'], 2, 'obfuscate'),
         (['test', '--json'], 2, '--json is not implemented')]:
     status, out, err = run(moved, *arguments)
     expect(status == status_wanted and said in err, ' '.join(arguments), status, out, err)
 manifest = moved / 'project.json'
 whole = json.loads(manifest.read_text(encoding='utf-8'))
-manifest.write_text(json.dumps({**whole, 'type': 'library'}), encoding='utf-8')
+manifest.write_text(json.dumps({**whole, 'type': 'plugin'}), encoding='utf-8')
 status, out, err = run(moved, 'build')
-expect(status == 1 and 'of type "library" is not an app or a tool' in err, 'a library', out, err)
+expect(status == 1 and 'of type "plugin" is not an app, a tool or a library' in err, 'a plugin', out, err)
 manifest.write_text(json.dumps(whole), encoding='utf-8')
 
 # A project whose CMakeLists.txt builds something else says so.

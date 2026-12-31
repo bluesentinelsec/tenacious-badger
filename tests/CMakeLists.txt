@@ -1114,6 +1114,16 @@ if(TARGET badger_studio)
         set_tests_properties(studio.a_project_in_cpp_is_built_tested_and_packaged PROPERTIES
             ENVIRONMENT "LDFLAGS=--coverage")
     endif()
+    # A library in each language: what its package gives the programs that link it.
+    add_test(NAME studio.a_project_is_a_shared_library
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_library_test.py"
+            "${CMAKE_COMMAND}" "${PROJECT_BINARY_DIR}" "$<CONFIG>"
+            "${CMAKE_CURRENT_BINARY_DIR}/badger_library")
+    set_tests_properties(studio.a_project_is_a_shared_library PROPERTIES TIMEOUT 900)
+    if(TB_ENABLE_COVERAGE)
+        set_tests_properties(studio.a_project_is_a_shared_library PROPERTIES
+            ENVIRONMENT "LDFLAGS=--coverage")
+    endif()
     # One packaged: what its archive holds, and what stops it.
     add_test(NAME studio.a_project_in_c_is_packaged
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_package_test.py"

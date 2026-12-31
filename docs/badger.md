@@ -46,10 +46,10 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `plugins` | Lists every native plugin: its name, its version and its title, and what it reads and writes ([plugins](plugins.md)). |
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
-| `run [--release] [--engine ENGINE] [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
-| `build [--release] [--engine ENGINE]` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
+| `run [--debug] [--release] [--engine ENGINE] [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
+| `build [--debug] [--release] [--engine ENGINE]` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
 | `package [--debug] [--no-check] [--engine ENGINE]`, `dist` | Packages a project in C for people to download, and writes its archive's path ([projects](projects.md#packaging-it)). For a tool in Ruby it is `badger build`, with its options. `dist` is the same command. |
-| `test [--release] [--engine ENGINE] [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
+| `test [--debug] [--release] [--engine ENGINE] [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
 | `upgrade [--engine ENGINE]` | Moves a project in C to the newest badger library, or to the one named: [badger upgrade](#badger-upgrade). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |

@@ -34,6 +34,10 @@
 /* The license's text, for the license the plan names. */
 #define TB_PROJECT_LICENSE_FILE {.name = "LICENSE", .license = true}
 
+/* In a file's name, and in a template, the project's name as C has names: weather_report. */
+#define TB_PROJECT_SYMBOL "@SYMBOL@"
+#define TB_PROJECT_SYMBOL_CAPACITY 128
+
 /* What has CMake fetch the engine. It is the project's own, so that it is built without
  * badger too. */
 #define TB_PROJECT_FETCH_FILE {.name = "cmake/badger.cmake", .template_path = "cmake/badger.cmake"}
@@ -416,6 +420,56 @@ static const tb_project_file tb_project_cpp_tool_files[] = {
     TB_PROJECT_WORKFLOW,
 };
 
+/* A shared library, whose headers are in C in either language. What is named after the
+ * library is so that no other's header has its name (tb_project_file_name()). */
+#define TB_PROJECT_LIBRARY_HEADERS                                                                 \
+    {.name = "include/" TB_PROJECT_SYMBOL "/export.h",                                             \
+     .template_path = "library/include/export.h.in"},                                              \
+        {.name = "include/" TB_PROJECT_SYMBOL "/" TB_PROJECT_SYMBOL ".h",                          \
+         .template_path = "library/include/library.h.in"},                                         \
+        {.name = "include/" TB_PROJECT_SYMBOL "/greeting.h",                                       \
+         .example = true,                                                                          \
+         .template_path = "library/include/greeting.h.in"}
+
+static const tb_project_file tb_project_c_library_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "library/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    TB_PROJECT_LIBRARY_HEADERS,
+    {.name = "src/" TB_PROJECT_SYMBOL ".c", .template_path = "library/src/library.c.in"},
+    {.name = "src/" TB_PROJECT_SYMBOL "_test.c", .template_path = "library/src/library_test.c.in"},
+    {.name = "src/greeting.c", .example = true, .template_path = "library/src/greeting.c.in"},
+    {.name = "src/greeting_test.c",
+     .example = true,
+     .template_path = "library/src/greeting_test.c.in"},
+    TB_PROJECT_WORKFLOW,
+};
+
+static const tb_project_file tb_project_cpp_library_files[] = {
+    {.name = TB_PROJECT_FILE_NAME},
+    {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
+    {.name = "README.md", .template_path = "library/README.md.in"},
+    TB_PROJECT_LICENSE_FILE,
+    {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
+    {.template_path = TB_PROJECT_ATTRIBUTES_TEMPLATE},
+    TB_PROJECT_LIBRARY_HEADERS,
+    {.name = "src/" TB_PROJECT_SYMBOL ".cpp", .template_path = "cpp/library/src/library.cpp.in"},
+    {.name = "src/" TB_PROJECT_SYMBOL "_test.cpp",
+     .template_path = "cpp/library/src/library_test.cpp.in"},
+    {.name = "src/greeting.cpp",
+     .example = true,
+     .template_path = "cpp/library/src/greeting.cpp.in"},
+    {.name = "src/greeting_test.cpp",
+     .example = true,
+     .template_path = "cpp/library/src/greeting_test.cpp.in"},
+    TB_PROJECT_WORKFLOW,
+};
+
 const tb_project_kind tb_project_kinds[] = {
     {.type = "app",
      .language = "c",
@@ -430,6 +484,12 @@ const tb_project_kind tb_project_kinds[] = {
      .feature = "console",
      .files = tb_project_c_tool_files,
      .file_count = TB_PROJECT_COUNT_OF(tb_project_c_tool_files)},
+    {.type = "library",
+     .language = "c",
+     .name = "My Library",
+     .description = "A library made with badger.",
+     .files = tb_project_c_library_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_c_library_files)},
     {.type = "app",
      .language = "cpp",
      .name = "My Game",
@@ -443,6 +503,12 @@ const tb_project_kind tb_project_kinds[] = {
      .feature = "console",
      .files = tb_project_cpp_tool_files,
      .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_tool_files)},
+    {.type = "library",
+     .language = "cpp",
+     .name = "My Library",
+     .description = "A library made with badger.",
+     .files = tb_project_cpp_library_files,
+     .file_count = TB_PROJECT_COUNT_OF(tb_project_cpp_library_files)},
     {.type = "tool",
      .language = "ruby",
      .name = "My Tool",
@@ -528,10 +594,31 @@ static const tb_project_template *tb_project_file_template(tb_project_plan *plan
     return tb_project_template_find(bare ? file->bare_path : file->template_path);
 }
 
+/* The project's binary as C has names, which badger_project() makes of it too: small
+ * letters, with _ for each hyphen. The rules of a binary leave nothing else to change. */
+static void tb_project_symbol(tb_project_plan *plan, char *buffer, size_t capacity)
+{
+    const char *const binary = tb_project_plan_get(plan, TB_PROJECT_FIELD_BINARY);
+    size_t length = 0;
+
+    while (binary[length] != '\0' && length + 1 < capacity)
+    {
+        const char letter = binary[length];
+        const bool upper = letter >= 'A' && letter <= 'Z';
+        buffer[length] = letter == '-' ? '_' : letter;
+        if (upper)
+        {
+            buffer[length] = (char)(letter - 'A' + 'a');
+        }
+        length++;
+    }
+    buffer[length] = '\0';
+}
+
 /* The text of a template whose name ends in ".in", from malloc: a line that
  * begins with @EXAMPLE@ is of the examples, @NAME@ and its like are the plan's
- * values, @LANGUAGE@ and its like say what its language is called, and
- * @BADGER_VERSION@ is the engine's own. */
+ * values, @LANGUAGE@ and its like say what its language is called, @SYMBOL@ and
+ * @UPPER@ are its name in C, and @BADGER_VERSION@ is the engine's own. */
 static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *from)
 {
     static const struct
@@ -547,11 +634,21 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
     };
     static const char example[] = "@EXAMPLE@";
     const bool cpp = tb_str_equal(tb_project_plan_kind(plan)->language, "cpp");
+    char symbol[TB_PROJECT_SYMBOL_CAPACITY] = {0};
+    tb_project_symbol(plan, symbol, sizeof(symbol));
+    char upper[TB_PROJECT_SYMBOL_CAPACITY] = {0};
+    for (size_t index = 0; symbol[index] != '\0'; index++)
+    {
+        const bool lower = symbol[index] >= 'a' && symbol[index] <= 'z';
+        upper[index] = lower ? (char)(symbol[index] - 'a' + 'A') : symbol[index];
+    }
     const struct
     {
         const char *word;
         const char *value;
     } said[] = {
+        {TB_PROJECT_SYMBOL, symbol},
+        {"@UPPER@", upper},
         {"@LANGUAGE@", cpp ? "C++" : "C"},
         /* CMake's names; what badger_project() writes for the program is in C. */
         {"@LANGUAGES@", cpp ? "C CXX" : "C"},
@@ -593,12 +690,40 @@ static char *tb_project_fill(tb_project_plan *plan, const tb_project_template *f
  * The plan's files.
  * ------------------------------------------------------------------------- */
 
+/* A file's name that has the project's in it, kept by the plan. */
+static const char *tb_project_named_file(tb_project_plan *plan, const tb_project_file *file)
+{
+    char symbol[TB_PROJECT_SYMBOL_CAPACITY] = {0};
+    const size_t index = (size_t)(file - tb_project_plan_kind(plan)->files);
+    tb_text_builder name = {0};
+
+    TB_ASSERT(index < TB_PROJECT_COUNT_OF(plan->file_names));
+    tb_project_symbol(plan, symbol, sizeof(symbol));
+    tb_text_builder_init(&name, NULL);
+    tb_text_builder_append(&name, tb_text_from_cstr(file->name));
+    (void)tb_text_builder_replace(&name, TB_TEXT(TB_PROJECT_SYMBOL), tb_text_from_cstr(symbol),
+                                  TB_TEXT_ALL);
+    char *const made = tb_text_builder_finish_cstr(&name, NULL);
+    char *const kept = plan->file_names[index];
+    if (kept != NULL && tb_str_equal(kept, made))
+    {
+        /* A caller may hold the name until the plan changes. */
+        tb_str_free(NULL, made);
+        return kept;
+    }
+    tb_str_free(NULL, kept);
+    plan->file_names[index] = made;
+    return made;
+}
+
 /* A file's name: its own, or what the version control calls it. */
 static const char *tb_project_file_name(tb_project_plan *plan, const tb_project_file *file)
 {
     if (file->name != NULL)
     {
-        return file->name;
+        return tb_str_find(file->name, 0, TB_STR_END, TB_PROJECT_SYMBOL) != TB_STR_NOT_FOUND
+                   ? tb_project_named_file(plan, file)
+                   : file->name;
     }
     const tb_vcs_backend *const backend =
         tb_vcs_find(plan->vcs, tb_project_plan_get(plan, TB_PROJECT_FIELD_VCS));

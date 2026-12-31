@@ -59,12 +59,26 @@ static char *tb_build_manifest_file(tb_data_node *root, const char *path)
     return file;
 }
 
+bool tb_build_is_library(const tb_build_project *project)
+{
+    return tb_str_equal(project->type, "library");
+}
+
+char *tb_build_product_name(const tb_build_project *project)
+{
+    const tb_build_host_info *const host = tb_build_host();
+    return tb_build_is_library(project)
+               ? tb_fmt_string(NULL, "%s%s%s", host->library_prefix, project->binary,
+                               host->library_suffix)
+               : tb_fmt_string(NULL, "%s%s", project->binary, host->executable_suffix);
+}
+
 /* Checks that this build is for a project of a type in a language; false, said. */
 static bool tb_build_check_kind(const tb_build_session *session, const char *type,
                                 const char *language)
 {
-    const bool tool = tb_str_equal(type, "tool");
-
+    const bool built =
+        session->native && (tb_str_equal(type, "app") || tb_str_equal(type, "library"));
     const bool compiled = tb_str_equal(language, "c") || tb_str_equal(language, "cpp");
 
     if (session->native ? !compiled : !tb_str_equal(language, "ruby"))
@@ -75,12 +89,12 @@ static bool tb_build_check_kind(const tb_build_session *session, const char *typ
                        session->native ? "building" : "shipping", language);
         return false;
     }
-    if (!tool && !(session->native && tb_str_equal(type, "app")))
+    if (!built && !tb_str_equal(type, "tool"))
     {
         tb_build_error(
             session, "project.json:1:1: error: a project of type \"%s\" is not %s [tool-type]\n",
             type,
-            session->native ? "an app or a tool, which are all that badger builds yet"
+            session->native ? "an app, a tool or a library, which are all that badger builds yet"
                             : "a tool, which is all badger build ships in Ruby yet: set \"type\": "
                               "\"tool\"");
         return false;

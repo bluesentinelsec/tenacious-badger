@@ -46,9 +46,13 @@ tb_cli_option tb_host_engine_option(const char **engine);
  * when it was not. False, said. */
 bool tb_host_check_no_engine(const tb_command_call *call, const char *engine);
 
-/* `NAME test [--run TEXT] [--json] [--release] [--engine ENGINE]`: the tests of the project in the
- * current directory run (badger/project_build.h, badger/tool.h); 0 when every test passes, and 1
- * otherwise. */
+/* Whether one build at most was asked for: false, said, for --debug and --release
+ * together. */
+bool tb_host_check_one_build(const tb_command_call *call, bool debug, bool release);
+
+/* `NAME test [--run TEXT] [--json] [--debug] [--release] [--engine ENGINE]`: the tests of the
+ * project in the current directory run (badger/project_build.h, badger/tool.h); 0 when every test
+ * passes, and 1 otherwise. */
 int tb_host_command_test(const tb_command_call *call);
 
 /* `NAME build`, and for a tool in Ruby `NAME package` and `NAME dist`: the

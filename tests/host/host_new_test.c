@@ -261,8 +261,8 @@ TB_TEST(host_new, enter_accepts_each_default_and_the_summary_shows_every_value)
         said(&result.output, "    \xe2\x97\x8f c              built by your C compiler\n"));
     TB_TEST_EXPECT(
         said(&result.output, "    \xe2\x97\x8b cpp            C++, built by your C++ compiler\n"));
-    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b library        Ruby code other projects "
-                                        "require    later\n"));
+    TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8b library        a shared library, for "
+                                        "programs to link\n"));
     TB_TEST_EXPECT(said(&result.output, "\n  0.1.0 \xe2\x80\xba "));
     TB_TEST_EXPECT(said(&result.output, "\n  Michael Long \xe2\x80\xba "));
     TB_TEST_EXPECT(said(&result.output, "    \xe2\x97\x8f MIT           \n"));

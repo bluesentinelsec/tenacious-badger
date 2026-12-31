@@ -1856,6 +1856,13 @@ licenses and a README. It then unpacks the archive, runs the program, and warns 
 that other machines may lack ([packaging it](projects.md#packaging-it)). In C it is
 `tb_project_package()`, in `badger/project_build.h`.
 
+`badger new --type library` makes a shared library in C or C++, with badger inside it, that
+programs link with no badger of their own ([a shared library](projects.md#a-shared-library)).
+`badger build`, `test`, `package` and `upgrade` serve it as they do the others, and
+`badger_project()` builds it. `badger run` and `badger test` take `--debug` too, which is what they
+do unless told otherwise. The static library's functions are hidden from the users of a
+shared library that carries it, and its objects can be linked into one on every platform.
+
 `badger package --debug` packages the debug build with its symbols, in an archive whose name
 ends in `-debug`: a `.pdb` on Windows, a `.dSYM` on macOS, and in the program on Linux. A release
 build with debug symbols is not packaged. In C it is `tb_project_package_options.debug`. The

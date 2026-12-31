@@ -6,8 +6,14 @@
 
 #include "badger/language.h"
 
+#if defined(TB_STATIC)
+/** @brief A public engine symbol of the static library, which a shared library that
+ * carries it keeps to itself. */
+#define TB_API TB_EXTERN_C
+#else
 /** @brief Publish a public engine symbol from the shared library. */
 #define TB_API TB_EXTERN_C __attribute__((visibility("default")))
+#endif
 
 /** @brief Publish a symbol from a shared library of a program's own, as a
  * native module publishes its entry (badger/module.h). */

@@ -1,5 +1,5 @@
-/* What a native program is linked to: the shared libraries the system finds
- * before the program starts, and whether it has symbols, read from its file. The three formats are
+/* What a native program is linked to: the shared libraries the system finds before the
+ * program starts, and whether it has symbols, read from its file. The three formats are
  * read on every system. Private to the builder. */
 #ifndef TB_BUILD_LINKS_H
 #define TB_BUILD_LINKS_H

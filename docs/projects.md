@@ -41,6 +41,9 @@ Star-Road/
   out/, .badger/     what is built; never committed
 ```
 
+There are three kinds, `--type app`, `tool` and [`library`](#a-shared-library), and every
+command and flag means the same for each.
+
 A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
 `src/greeting/` is its example. `--no-scaffold` leaves the example out of either, with one
 test of what is left, so that `badger test` works from the start.
@@ -61,6 +64,42 @@ test of what is left, so that `badger test` works from the start.
   | --- | --- |
   | `PROJECT_NAME`, `PROJECT_BINARY`, `PROJECT_VERSION`, `PROJECT_DESCRIPTION`, `PROJECT_ID` | The manifest's `name`, `binary`, `project_version`, `description` and `id`, as string literals |
   | `project_files` | The archive of `data/`, for `tb_app_desc.archive` or `tb_vfs_mount_archive()` |
+
+## A shared library
+
+`badger new --type library` makes a shared library, for programs that need not know of badger:
+in C or C++, in Python through `ctypes`, or in anything that calls a C function.
+
+```text
+Star-Kit/
+  include/star_kit/  the headers that ship with it
+    star_kit.h       its version; add to it what every user needs
+    greeting.h       the example's, which --no-scaffold leaves out
+    export.h         STAR_KIT_API, which marks what a program may call
+  src/               how it is done, with tests beside it
+  data/              files it reads, which ship inside it
+```
+
+`build`, `test`, `package`, `upgrade` and their flags are as for any project. `run` is not: a
+library is run by the programs that link it.
+
+- **badger is inside it**, linked statically, and its functions are not given to the library's
+  users. A header under `include/` includes none of badger's.
+- **What it gives is in C**, in a library written in C++ too. Each compiler has a `std::string`
+  of its own, and what the library allocates is the library's to release.
+- **Its name in C** is made of `binary`: `Star-Kit` gives `star_kit` and `STAR_KIT_API`.
+- **`badger package`** makes an archive with `include/`, the library in `bin/` on Windows and
+  `lib/` elsewhere, and a CMake package. It loads the library from there, in place of running a
+  program. Who has the archive writes:
+
+  ```cmake
+  find_package(Star-Kit REQUIRED CONFIG)   # with CMAKE_PREFIX_PATH naming the folder
+  target_link_libraries(my_program PRIVATE Star-Kit::Star-Kit)
+  ```
+
+- **A program made with badger** that links such a library has two badgers, its own and the
+  library's, which share nothing. To add to badger itself, write a
+  [native module](modules.md).
 
 ## In C++
 
