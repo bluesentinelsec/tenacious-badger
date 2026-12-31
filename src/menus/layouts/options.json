@@ -239,6 +239,18 @@
       "deferred": true
     },
     {
+      "name": "color_blind_mode",
+      "type": "int",
+      "setting": "accessibility.color_blind_mode",
+      "deferred": true
+    },
+    {
+      "name": "color_blind_strength",
+      "type": "float",
+      "setting": "accessibility.color_blind_strength",
+      "deferred": true
+    },
+    {
       "name": "crosshair",
       "type": "bool",
       "setting": "interface.crosshair",
@@ -2096,12 +2108,98 @@
                   },
                   {
                     "kind": "label",
+                    "name": "color_blind_mode_label",
+                    "properties": {
+                      "text": "Color blindness"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "combobox",
+                    "name": "color_blind_mode",
+                    "properties": {
+                      "values": "Off\nRed (protanopia)\nGreen (deuteranopia)\nBlue (tritanopia)",
+                      "width": 20,
+                      "variable": "color_blind_mode"
+                    },
+                    "grid": {
+                      "row": 2,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
+                    "name": "color_blind_strength_label",
+                    "properties": {
+                      "text": "Color correction"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "sticky": [
+                        "w"
+                      ],
+                      "padx": [
+                        0,
+                        16
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "scale",
+                    "name": "color_blind_strength",
+                    "properties": {
+                      "from": 0,
+                      "to": 1,
+                      "resolution": 0.05,
+                      "length": 240,
+                      "show_value": true,
+                      "format": "%.2f",
+                      "variable": "color_blind_strength"
+                    },
+                    "grid": {
+                      "row": 3,
+                      "column": 1,
+                      "sticky": [
+                        "w"
+                      ],
+                      "pady": [
+                        3,
+                        3
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "label",
                     "name": "crosshair_label",
                     "properties": {
                       "text": "Crosshair"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 4,
                       "sticky": [
                         "w"
                       ],
@@ -2123,7 +2221,7 @@
                       "variable": "crosshair"
                     },
                     "grid": {
-                      "row": 2,
+                      "row": 4,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2141,7 +2239,7 @@
                       "text": "HUD opacity"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 5,
                       "sticky": [
                         "w"
                       ],
@@ -2168,7 +2266,7 @@
                       "variable": "hud_opacity"
                     },
                     "grid": {
-                      "row": 3,
+                      "row": 5,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2186,7 +2284,7 @@
                       "text": "Performance"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 6,
                       "sticky": [
                         "w"
                       ],
@@ -2209,7 +2307,7 @@
                       "variable": "performance_overlay"
                     },
                     "grid": {
-                      "row": 4,
+                      "row": 6,
                       "column": 1,
                       "sticky": [
                         "w"
@@ -2227,7 +2325,7 @@
                       "text": "In the background"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 7,
                       "sticky": [
                         "w"
                       ],
@@ -2249,7 +2347,7 @@
                       "variable": "pause_when_unfocused"
                     },
                     "grid": {
-                      "row": 5,
+                      "row": 7,
                       "column": 1,
                       "sticky": [
                         "w"

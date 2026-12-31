@@ -1,7 +1,7 @@
-/* The player's brightness (tb_renderer_quality::brightness): where it is not as the
- * game was made, a frame is drawn into a texture, and one pass writes it brightened
- * into what is shown. A frame in high dynamic range has such a pass already
- * (hdr_output.c), which does it. */
+/* The player's brightness (tb_renderer_quality::brightness) and the correction of colors
+ * for their vision (color_vision.c): where either is not as the game was made, a frame is
+ * drawn into a texture, and one pass writes it changed into what is shown. A frame in high dynamic
+ * range has such a pass already (hdr_output.c), which does it. */
 #include "renderer_internal.h"
 
 #include "badger/assert.h"
@@ -13,6 +13,7 @@ typedef struct tb_brightness_constants
     uint32_t source;
     float power;
     uint32_t unused[2];
+    tb_color_correction correction;
 } tb_brightness_constants;
 
 float tb_renderer_brightness_power(const tb_renderer *renderer)
@@ -28,7 +29,9 @@ bool tb_renderer_brightens(tb_renderer *renderer)
     tb_rhi_graphics_pipeline_desc desc = {.color_count = 1, .name = "brightness"};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    if (!renderer->deferred || renderer->hdr.on || (power >= 1.0f && power <= 1.0f))
+    const bool as_made = power >= 1.0f && power <= 1.0f && !tb_renderer_corrects_colors(renderer);
+
+    if (!renderer->deferred || renderer->hdr.on || as_made)
     {
         return false;
     }
@@ -50,7 +53,8 @@ bool tb_renderer_brightens(tb_renderer *renderer)
     renderer->brightness_refused = true;
     if (renderer->log != NULL)
     {
-        (void)tb_log_warning(renderer->log, "the brightness cannot be changed: %s", error.message);
+        (void)tb_log_warning(renderer->log, "neither brightness nor colors can be changed: %s",
+                             error.message);
     }
     return false;
     /* coverage-on */
@@ -67,11 +71,13 @@ static void tb_brightness_execute(const tb_render_graph_pass_context *pass)
 {
     const tb_finish_recording *const recording = (const tb_finish_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
-    const tb_brightness_constants constants = {
+    tb_brightness_constants constants = {
         .source = tb_rhi_texture_index(renderer->device,
                                        tb_render_graph_rhi_texture(pass->graph, recording->source)),
         .power = tb_renderer_brightness_power(renderer)};
 
+    tb_color_vision_correction(renderer->quality.color_vision,
+                               renderer->quality.color_vision_strength, &constants.correction);
     tb_rhi_cmd_pipeline(pass->list, renderer->brightness_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);

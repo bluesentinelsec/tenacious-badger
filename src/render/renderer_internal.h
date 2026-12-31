@@ -1895,13 +1895,25 @@ void tb_renderer_hdr_record(tb_renderer *renderer, tb_finish_recording *recordin
                             tb_render_graph_texture source, tb_render_graph_texture output);
 /* The power of what is shown that is the player's brightness: 1 as the game was made. */
 float tb_renderer_brightness_power(const tb_renderer *renderer);
-/* Whether a frame in standard range has a last pass for it, whose pipeline is made the
- * first time. */
+/* What a last pass multiplies the colors by, in linear light: a row for each of red, green
+ * and blue. The first row's last is 1 where there is a correction, and 0 where the colors
+ * are to be left alone. */
+typedef struct tb_color_correction
+{
+    float rows[3][4];
+} tb_color_correction;
+/* Whether the player's color vision asks for one. */
+bool tb_renderer_corrects_colors(const tb_renderer *renderer);
+/* The correction for a color vision, from none of it at a strength of 0 to all at 1. */
+void tb_color_vision_correction(tb_color_vision vision, float strength,
+                                tb_color_correction *correction);
+/* Whether a frame in standard range has a last pass for the player's brightness or color
+ * vision, whose pipeline is made the first time. */
 bool tb_renderer_brightens(tb_renderer *renderer);
 /* Its pipeline gone, with the GPU idle and the device alive. */
 void tb_renderer_brightness_stop(tb_renderer *renderer);
-/* Add the pass that writes `source` brightened into `output`, both of the swap chain's
- * format. */
+/* Add the pass that writes `source`, brightened and corrected, into `output`, both of the swap
+ * chain's format. */
 void tb_renderer_brightness_record(tb_renderer *renderer, tb_finish_recording *recording,
                                    tb_render_graph_texture source, tb_render_graph_texture output);
 /* Add whichever pass ends the frame: HDR10's, or the brightness's. */

@@ -29,6 +29,7 @@ typedef struct tb_hdr_constants
     float white;
     float peak;
     float power;
+    tb_color_correction correction;
 } tb_hdr_constants;
 
 void tb_renderer_set_hdr_output(tb_renderer *renderer, const tb_renderer_hdr_output *output)
@@ -204,13 +205,15 @@ static void tb_hdr_execute(const tb_render_graph_pass_context *pass)
 {
     const tb_finish_recording *const recording = (const tb_finish_recording *)pass->context;
     tb_renderer *const renderer = recording->renderer;
-    const tb_hdr_constants constants = {
+    tb_hdr_constants constants = {
         .source = tb_rhi_texture_index(renderer->device,
                                        tb_render_graph_rhi_texture(pass->graph, recording->source)),
         .white = renderer->hdr.white,
         .peak = renderer->hdr.peak,
         .power = tb_renderer_brightness_power(renderer)};
 
+    tb_color_vision_correction(renderer->quality.color_vision,
+                               renderer->quality.color_vision_strength, &constants.correction);
     tb_rhi_cmd_pipeline(pass->list, renderer->hdr.encode_pipeline);
     tb_rhi_cmd_push_constants(pass->list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(pass->list, 3, 1, 0, 0);

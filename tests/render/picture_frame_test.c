@@ -793,3 +793,94 @@ TB_TEST(picture_frame, what_is_out_of_focus_is_spread_on_software)
 {
     golden_draw_on(TB_RHI_BACKEND_SOFTWARE, what_is_out_of_focus_is_spread_case);
 }
+
+/* A square of the canvas in a color, over a scene of a gray, corrected for a vision. */
+static const uint8_t *draw_corrected(screen *opened, tb_color_vision vision, float strength,
+                                     tb_vec4 square)
+{
+    const tb_camera camera = tb_camera_orthographic(2.0f);
+    const uint8_t *pixels = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .color_vision = vision, .color_vision_strength = strength,
+                                         .max_lights = 16));
+    tb_renderer_capture_next_frame(opened->renderer);
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                            TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.05f, 1}));
+    tb_canvas_fill_rect(opened->renderer,
+                        TB_LITERAL(tb_canvas_rect){(float)GOLDEN_WIDTH / 2.0f - 8.0f,
+                                                   (float)GOLDEN_HEIGHT / 2.0f - 8.0f, 16.0f,
+                                                   16.0f},
+                        square);
+    TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
+    pixels = tb_renderer_captured(opened->renderer, &width, &height);
+    TB_TEST_REQUIRE(pixels != NULL);
+    return pixels;
+}
+
+/* A pure red is given the green and blue that part it from a green, worked out by hand from
+ * the published matrices; a gray is left, and so is everything at no strength. */
+static void colors_are_corrected_for_a_vision_case(void)
+{
+    static const struct
+    {
+        tb_color_vision vision;
+        float strength;
+        int green;
+        int blue;
+    } cases[] = {{TB_COLOR_VISION_FULL, 1.0f, 0, 0},
+                 {TB_COLOR_VISION_DEUTERANOPIA, 0.0f, 0, 0},
+                 {TB_COLOR_VISION_DEUTERANOPIA, 0.5f, 81, 131},
+                 {TB_COLOR_VISION_DEUTERANOPIA, 1.0f, 112, 180}};
+    const size_t middle = ((size_t)GOLDEN_WIDTH * (GOLDEN_HEIGHT / 2u) + GOLDEN_WIDTH / 2u) * 4u;
+    screen opened = {0};
+
+    open_screen(&opened);
+    const int scene =
+        green(draw_corrected(&opened, TB_COLOR_VISION_FULL, 1.0f, TB_LITERAL(tb_vec4){1, 0, 0, 1}),
+              40, 0);
+    for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
+    {
+        TB_TEST_CONTEXT("vision %d by %f", (int)cases[index].vision, (double)cases[index].strength);
+        const uint8_t *const pixels = draw_corrected(
+            &opened, cases[index].vision, cases[index].strength, TB_LITERAL(tb_vec4){1, 0, 0, 1});
+        TB_TEST_EXPECT_INT(pixels[middle + 2u], ==, 255);
+        TB_TEST_EXPECT(abs((int)pixels[middle + 1u] - cases[index].green) <= 1);
+        TB_TEST_EXPECT(abs((int)pixels[middle] - cases[index].blue) <= 1);
+        TB_TEST_EXPECT(abs(green(pixels, 40, 0) - scene) <= 1);
+    }
+    close_screen(&opened);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_d3d12)
+{
+    golden_draw_on(TB_RHI_BACKEND_D3D12, colors_are_corrected_for_a_vision_case);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_d3d11)
+{
+    golden_draw_on(TB_RHI_BACKEND_D3D11, colors_are_corrected_for_a_vision_case);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_opengl)
+{
+    golden_draw_on(TB_RHI_BACKEND_OPENGL, colors_are_corrected_for_a_vision_case);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_vulkan)
+{
+    golden_draw_on(TB_RHI_BACKEND_VULKAN, colors_are_corrected_for_a_vision_case);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_metal)
+{
+    golden_draw_on(TB_RHI_BACKEND_METAL, colors_are_corrected_for_a_vision_case);
+}
+
+TB_TEST(picture_frame, colors_are_corrected_for_a_vision_on_software)
+{
+    golden_draw_on(TB_RHI_BACKEND_SOFTWARE, colors_are_corrected_for_a_vision_case);
+}

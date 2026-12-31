@@ -657,6 +657,7 @@ set(TB_INTERNAL_TEST_CASE_SOURCES
     render/fog_test.c
     render/particles_test.c
     render/picture_test.c
+    render/color_vision_test.c
     render/exposure_test.c
     render/hdr_output_test.c
     render/light_grid_test.c

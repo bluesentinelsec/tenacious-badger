@@ -1600,6 +1600,19 @@ it into the swap chain; the values between are those of 8 bits a channel, so a d
 gradient made much brighter shows its steps. In high dynamic range the pass that writes
 HDR10 does it, and what is brighter than the interface's white is left as it is.
 
+## Color vision
+
+`tb_renderer_quality::color_vision`, which `accessibility.color_blind_mode` sets, corrects
+all that is shown for a player who does not tell red from green (protanopia and
+deuteranopia) or blue from green (tritanopia). What they do not see of a color, by the
+simulation of Machado, Oliveira and Fernandes (2009), is moved into what they do: a red and a
+green that looked alike come to differ in blue. Grays, and so most text, stay.
+`color_vision_strength`, `accessibility.color_blind_strength`, says how much of it is made.
+
+It is a matrix in linear light, in the same last pass as the [brightness](#brightness), and
+costs nothing where it is off. It helps with colors that carry a meaning; a game that says
+the same with a shape or a word too serves more players.
+
 ## Quality and profiles
 
 A `tb_renderer_quality` holds what the quality settings set, as Unreal's
@@ -1619,6 +1632,7 @@ settings:
 | `graphics.particle_quality` | the part of an effect's [particles](#particles) that are drawn: 0.35, 0.65, 1, 1 |
 | `graphics.water_quality` | reflections of the screen in what is [seen through](#what-is-seen-through), by the places a ray looks: none, 12, 24, 48; none where `graphics.reflection_quality` is `low` |
 | `display.brightness` | [the brightness](#brightness) of all that is shown |
+| `accessibility.color_blind_mode`, `accessibility.color_blind_strength` | [the correction of colors](#color-vision) of all that is shown |
 | `graphics.light_quality` | lights: 16, 64, 256 or 1024 |
 | `graphics.reflection_quality` | reflections of the sky, unless `low`, and of the screen, by the places a ray looks: none, 12, 24, 48 |
 | `graphics.directional_occlusion_quality` | ambient occlusion, by the directions looked along and the places each way: none, 1 by 4, 2 by 4, 4 by 6 |

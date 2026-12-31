@@ -41,6 +41,7 @@ and **no** its absence, for which the last column gives the reason.
 | [Exposure](renderer.md#exposure), [bloom](renderer.md#bloom), [grading, vignette, grain, fringes](renderer.md#the-picture) | yes | yes | yes | yes | yes | yes | |
 | [Depth of field](renderer.md#depth-of-field), [motion blur](renderer.md#motion-blur) | yes | yes | yes | yes | yes | yes | |
 | [Brightness](renderer.md#brightness) | yes | yes | yes | yes | yes | yes | |
+| [Correction for color vision](renderer.md#color-vision) | yes | yes | yes | yes | yes | yes | |
 | [High dynamic range](renderer.md#high-dynamic-range) | yes | yes | yes | yes | no | no | On a display in its HDR mode |
 | [2D](renderer.md#2d-the-canvas), text and the GUI | yes | yes | yes | yes | yes | yes | |
 
