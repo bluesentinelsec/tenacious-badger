@@ -45,7 +45,8 @@ TB_API tb_fs_result tb_fs_read_file(tb_path_view path, const tb_allocator *alloc
                                     size_t maximum, tb_fs_buffer *output);
 
 /** @brief How long tb_fs_read_changed_file() keeps trying a file that cannot
- * be read, unless its options say otherwise: a tenth of a second. */
+ * be read, unless its options say otherwise, and tb_fs_replace_file() one
+ * that cannot be replaced: a tenth of a second. */
 #define TB_FS_RETRY_TOTAL_DEFAULT UINT64_C(100000000)
 
 /** @brief How long tb_fs_read_changed_file() waits between two tries, unless
@@ -130,9 +131,14 @@ TB_API tb_fs_result tb_fs_write_file_cached(tb_path_view path, const void *bytes
  * On Windows the system's rename is not atomic to a thread that looks the
  * name up at that instant: a read begun then may find no file
  * (#TB_FS_NOT_FOUND) or be refused (#TB_FS_ACCESS), and succeeds when tried
- * again, as tb_fs_read_changed_file() does. No power-loss durability for the directory
- * entry is promised. On failure cleanup is attempted; permission changes may
- * prevent removal of a temporary file named tb-*. No directory is created.
+ * again, as tb_fs_read_changed_file() does. The system also refuses the rename
+ * while the old file is being read at that instant, so a refusal is tried
+ * again for #TB_FS_RETRY_TOTAL_DEFAULT before #TB_FS_ACCESS is returned:
+ * a file that may not be replaced at all is reported that much later, on every
+ * platform, and one that is read without a pause may still be refused. tb_fs_rename(), the
+ * primitive, tries once. No power-loss durability for the directory entry is promised. On failure
+ * cleanup is attempted; permission changes may prevent removal of a temporary file named tb-*. No
+ * directory is created.
  */
 TB_API tb_fs_result tb_fs_replace_file(tb_path_view path, const void *bytes, size_t length);
 /** @brief Replace a file as tb_fs_replace_file() does, but leave the new

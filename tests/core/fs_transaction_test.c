@@ -6,6 +6,9 @@
 static size_t failure_stage = {0};
 static size_t write_calls = {0};
 static size_t flush_calls = {0};
+static size_t rename_calls = {0};
+/* The stage whose first rename is refused, and its next one not. */
+#define STAGE_REFUSED_ONCE 6
 static tb_path_view view(const char *text)
 {
     return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
@@ -37,8 +40,16 @@ static tb_fs_result injected_close(tb_file *file)
 }
 static tb_fs_result injected_rename(tb_path_view source, tb_path_view destination)
 {
-    return failure_stage == 5 ? TB_FS_ACCESS : tb_fs_rename(source, destination);
+    rename_calls++;
+    if (failure_stage == 5 || (failure_stage == STAGE_REFUSED_ONCE && rename_calls == 1))
+    {
+        return TB_FS_ACCESS;
+    }
+    return tb_fs_rename(source, destination);
 }
+/* A failure at any step leaves the old file, whole and alone. A rename that is
+ * refused once, as Windows refuses one while the old file is read, is no
+ * failure: it is tried again. */
 TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_removes_temporary)
 {
     static const tb_fs_write_operations operations = {injected_write, injected_flush,
@@ -51,18 +62,20 @@ TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_rem
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("target"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
-    for (size_t stage = {0}; stage < 6; stage++)
+    for (size_t stage = {0}; stage <= STAGE_REFUSED_ONCE; stage++)
     {
         tb_fs_buffer content = {0};
         tb_directory directory = {0};
         char name[64] = {0};
+        const bool succeeds = stage == 0 || stage == STAGE_REFUSED_ONCE;
         tb_fs_result result = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), "old", 3), ==, TB_FS_OK);
         failure_stage = stage;
         write_calls = 0;
+        rename_calls = 0;
         result = tb_fs_replace_with_operations(view(path), "replacement", 11, TB_FS_FLUSHED,
                                                &operations);
-        if (stage == 0)
+        if (succeeds)
         {
             TB_TEST_EXPECT_UINT(result, ==, TB_FS_OK);
             TB_TEST_EXPECT(write_calls > 1);
@@ -72,7 +85,7 @@ TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_rem
             TB_TEST_EXPECT(result != TB_FS_OK);
         }
         TB_TEST_REQUIRE_UINT(tb_fs_read_file(view(path), NULL, 100, &content), ==, TB_FS_OK);
-        TB_TEST_EXPECT_STRING((const char *)content.data, ==, stage == 0 ? "replacement" : "old");
+        TB_TEST_EXPECT_STRING((const char *)content.data, ==, succeeds ? "replacement" : "old");
         tb_fs_buffer_free(&content);
         TB_TEST_REQUIRE_UINT(tb_directory_open(view(root), &directory), ==, TB_FS_OK);
         TB_TEST_REQUIRE_UINT(tb_directory_next(&directory, name, sizeof(name), &required), ==,
@@ -87,7 +100,8 @@ TB_TEST(core_files_transaction, failure_at_every_step_preserves_old_file_and_rem
 }
 /* A cached replacement skips only the flush: every other failure still
  * leaves the old file and no temporary behind. Stage 3, a failed flush,
- * cannot happen to it, so it succeeds there. */
+ * cannot happen to it, so it succeeds there, as it does after a rename that
+ * is refused once. */
 TB_TEST(core_files_transaction, cached_replacement_never_flushes_and_fails_as_safely)
 {
     static const tb_fs_write_operations operations = {injected_write, injected_flush,
@@ -100,14 +114,15 @@ TB_TEST(core_files_transaction, cached_replacement_never_flushes_and_fails_as_sa
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(root), view("target"), path,
                                       sizeof(path), &required),
                          ==, TB_PATH_OK);
-    for (size_t stage = {0}; stage < 6; stage++)
+    for (size_t stage = {0}; stage <= STAGE_REFUSED_ONCE; stage++)
     {
         tb_fs_buffer content = {0};
-        const bool succeeds = stage == 0 || stage == 3;
+        const bool succeeds = stage == 0 || stage == 3 || stage == STAGE_REFUSED_ONCE;
         tb_fs_result result = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(path), "old", 3), ==, TB_FS_OK);
         failure_stage = stage;
         write_calls = 0;
+        rename_calls = 0;
         flush_calls = 0;
         result =
             tb_fs_replace_with_operations(view(path), "replacement", 11, TB_FS_CACHED, &operations);

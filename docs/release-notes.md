@@ -1909,3 +1909,7 @@ nothing reads standard output or error, and `no_message_box` turns it off. The b
 
 `tb_app_desc::renderer` is refused, with `TB_APP_INVALID`, when it names no backend, as `--renderer`
 is. It was ignored, and the application opened with whatever the settings said.
+
+`tb_fs_replace_file()` and `tb_fs_replace_file_cached()` try again for a tenth of a second when
+Windows refuses to put the new file in place, as it does while another program reads the old one. A
+settings file or a saved game could fail to be written because something was reading it.

@@ -206,7 +206,9 @@ TB_API tb_fs_result tb_fs_remove(tb_path_view path);
  * @param source Existing UTF-8 name. @param destination New UTF-8 name.
  * @return OK; INVALID for an empty or malformed name; NO_MEMORY where Windows has no memory
  * for the request; otherwise a native failure, as the result that names it: a move across devices
- * fails. Directory replacement is not portable. Atomic visibility is distinct from durability after
+ * fails. It tries once: on Windows ACCESS is also what comes of a destination that is being read
+ * at that instant, which tb_fs_replace_file() tries again. Directory replacement is not portable.
+ * Atomic visibility is distinct from durability after
  * power loss. */
 TB_API tb_fs_result tb_fs_rename(tb_path_view source, tb_path_view destination);
 /** @brief Make a regular file read-only, or writable again, as a cache of

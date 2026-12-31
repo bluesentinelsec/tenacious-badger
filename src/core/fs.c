@@ -195,6 +195,28 @@ tb_fs_result tb_fs_write_file_cached(tb_path_view path, const void *bytes, size_
     return tb_fs_write_whole(path, bytes, length, TB_FS_CACHED);
 }
 
+/* How long to wait between two tries to put a new file in place: short, since
+ * what refuses one is a read of the old file, over in far less. */
+#define TB_FS_REPLACE_INTERVAL UINT64_C(1000000)
+
+/* Give the new file the old one's name. Windows refuses to while a thread is
+ * at that instant opening or closing the old file, however it shares it, so a
+ * refusal is tried again for a moment before it is believed. */
+static tb_fs_result tb_fs_put_in_place(tb_path_view source, tb_path_view destination,
+                                       const tb_fs_write_operations *operations)
+{
+    const uint64_t start = tb_platform_clock_nanoseconds();
+    tb_fs_result result = operations->rename_file(source, destination);
+
+    while (result == TB_FS_ACCESS &&
+           tb_platform_clock_nanoseconds() - start < TB_FS_RETRY_TOTAL_DEFAULT)
+    {
+        tb_platform_sleep(TB_FS_REPLACE_INTERVAL);
+        result = operations->rename_file(source, destination);
+    }
+    return result;
+}
+
 tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes, size_t length,
                                            tb_fs_durability durability,
                                            const tb_fs_write_operations *operations)
@@ -271,8 +293,8 @@ tb_fs_result tb_fs_replace_with_operations(tb_path_view path, const void *bytes,
     }
     if (result == TB_FS_OK)
     {
-        result = operations->rename_file(
-            TB_LITERAL(tb_path_view){temporary, tb_str_length(temporary)}, path);
+        result = tb_fs_put_in_place(TB_LITERAL(tb_path_view){temporary, tb_str_length(temporary)},
+                                    path, operations);
     }
     if (result == TB_FS_OK)
     {
