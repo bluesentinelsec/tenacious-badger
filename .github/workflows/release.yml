@@ -19,6 +19,10 @@ jobs:
       - name: Require the tag to match the single version source
         shell: bash
         run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      # GitHub takes no more, and says so only as the release is published.
+      - name: Require release notes that GitHub takes
+        shell: bash
+        run: test "$(wc -m < docs/release-notes.md)" -lt 125000
 
   ci:
     needs: version
@@ -72,8 +76,9 @@ jobs:
         shell: bash
         run: |
           refs="repos/$GH_REPO/git/refs"
+          commit="$(git rev-parse HEAD)"
           if gh api "repos/$GH_REPO/git/ref/heads/latest" > /dev/null 2>&1; then
-            gh api --method PATCH "$refs/heads/latest" -f sha="$GITHUB_SHA" -F force=true
+            gh api --method PATCH "$refs/heads/latest" -f sha="$commit" -F force=true
           else
-            gh api --method POST "$refs" -f ref=refs/heads/latest -f sha="$GITHUB_SHA"
+            gh api --method POST "$refs" -f ref=refs/heads/latest -f sha="$commit"
           fi
