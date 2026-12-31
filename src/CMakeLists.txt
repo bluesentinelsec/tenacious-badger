@@ -39,13 +39,15 @@ if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     # Only what TB_API marks is exported. The default adapter is standard C,
     # which has no way to mark a symbol: its TB_API is empty, so hiding the
     # rest would leave a shared library that exports nothing.
-    set_target_properties(badger PROPERTIES C_VISIBILITY_PRESET hidden)
+    set_target_properties(badger PROPERTIES
+        C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 endif()
 # The static library is also linked into shared ones, a project's own, which give their
 # programs none of its functions.
 set_target_properties(badger_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
-    set_target_properties(badger_static PROPERTIES C_VISIBILITY_PRESET hidden)
+    set_target_properties(badger_static PROPERTIES
+        C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
 endif()
 add_dependencies(badger tb_version)
 add_dependencies(badger_static tb_version)
