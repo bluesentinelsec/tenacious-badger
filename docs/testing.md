@@ -376,7 +376,8 @@ Every pull request and every push to `main` runs two workflows:
   on Linux, the build with the default platform adapter, formatting, the
   foundation checks, shader reflection, and, on pull requests, benchmarks
   against the base.
-- **Sanitizers** (`sanitizers.yml`): AddressSanitizer on Windows, and
+- **Sanitizers** (`sanitizers.yml`): AddressSanitizer on Windows, in two jobs
+  that take every second test each, and
   AddressSanitizer with UndefinedBehaviorSanitizer and ThreadSanitizer on
   Linux with GCC and Clang.
 
