@@ -497,12 +497,16 @@ typedef struct tb_host_options
     /** With developer.frame_count, save the last frame as this file: BMP
      * when its name ends in .bmp, PNG otherwise. NULL for none. */
     const char *capture;
-    bool developer;                  /**< Read the source content, and watch it. */
-    bool software;                   /**< Ask for a software adapter. */
-    bool validation;                 /**< Turn on the graphics API's validation. */
-    bool audio;                      /**< Open the audio device when a scene asks. */
-    bool trace;                      /**< Write each screen, scene and choice to standard output. */
-    tb_host_launch launch;           /**< What the command line asked of the scenes. */
+    bool developer;        /**< Read the source content, and watch it. */
+    bool software;         /**< Ask for a software adapter. */
+    bool validation;       /**< Turn on the graphics API's validation. */
+    bool audio;            /**< Open the audio device when a scene asks. */
+    bool trace;            /**< Write each screen, scene and choice to standard output. */
+    tb_host_launch launch; /**< What the command line asked of the scenes. */
+    /** Told of each failure that ends the run, after it is written to standard
+     * error: what failed and why, borrowed for the call; NULL for none. */
+    void (*failed)(const char *message, void *user);
+    void *failed_user;               /**< Given to `failed`. */
     tb_host_pause_check pause_check; /**< A check of the device at the first pause; or none. */
     /** Leave the settings as they are defined, where they would begin as the preset
      * for the device's GPU (tb_graphics_preset_for_device()). */
@@ -626,6 +630,9 @@ typedef struct tb_host_game
     const char *content_directory;
     /** A developer build: the engine's developer settings. */
     bool developer;
+    /** Never show a box for a failure: a player started from a desktop finds
+     * it in `log.txt` alone. */
+    bool no_message_box;
 } tb_host_game;
 
 /**
@@ -647,7 +654,11 @@ typedef struct tb_host_game
  *
  * What it writes, its log and its failures, goes to standard output and
  * error; where both are discarded (tb_process_is_discarded()), as for a game
- * started from a desktop, to `log.txt` beside the player's settings file.
+ * started from a desktop, to `log.txt` beside the player's settings file,
+ * and the failure that ended it is shown in a box (badger/message_box.h) that
+ * names that file, unless #tb_host_game::no_message_box is set or an option
+ * makes it a test's run: `--frames`, `--navigate`, `--selftest`,
+ * `--log-file`.
  *
  * It catches crashes (tb_crash_catch()) and writes their dumps.
  * @param game Required.

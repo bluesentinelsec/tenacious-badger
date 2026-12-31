@@ -36,6 +36,7 @@
 
 #include <inttypes.h>
 #include <limits.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,6 +147,22 @@ void tb_host_settings_add(tb_settings *settings, tb_host_settings *host)
                                .type = TB_SETTING_CHOICE,
                                .choice = {tb_host_easing_choices, TB_HOST_EASING_COUNT,
                                           TB_HOST_EASING_SMOOTH}));
+}
+
+/* Say why the run ends, on standard error and to a caller that asks. */
+static void tb_host_failed(const tb_host_options *options, const char *format, ...)
+{
+    va_list arguments;
+
+    va_start(arguments, format);
+    char *const message = tb_fmt_vstring(NULL, format, arguments);
+    va_end(arguments);
+    (void)tb_fmt_print_error("%s: error: %s\n", options->name, message);
+    if (options->failed != NULL)
+    {
+        options->failed(message, options->failed_user);
+    }
+    tb_str_free(NULL, message);
 }
 
 /* ---------------------------------------------------------------------------
@@ -473,7 +490,7 @@ static void tb_host_end_direct(tb_host *host)
 
     if (failure[0] != '\0')
     {
-        (void)tb_fmt_print_error("%s: %s\n", host->options->name, failure);
+        tb_host_failed(host->options, "%s", failure);
         host->status = EXIT_FAILURE;
     }
     tb_game_loop_quit(host->loop);
@@ -570,8 +587,7 @@ static void tb_host_recover(tb_host *host)
         (void)tb_fmt_print("%s: recovered the graphics device\n", host->options->name);
         return;
     }
-    (void)tb_fmt_print_error("%s: the graphics device was lost: %s\n", host->options->name,
-                             error.message);
+    tb_host_failed(host->options, "the graphics device was lost: %s", error.message);
     host->status = EXIT_FAILURE;
     tb_game_loop_quit(host->loop);
 }
@@ -924,9 +940,10 @@ static bool tb_host_mount_carried(const tb_host_options *options, tb_vfs *vfs)
         tb_vfs_mount_archive_memory(vfs, "", 0, archive->bytes, archive->size, archive->key, 0);
     if (result != TB_VFS_OK)
     {
-        (void)tb_fmt_print_error("%s: error: the files this program carries cannot be read: %s; "
-                                 "the program is damaged: get it again\n",
-                                 options->name, tb_vfs_result_name(result));
+        tb_host_failed(options,
+                       "the files this program carries cannot be read: %s; "
+                       "the program is damaged: get it again",
+                       tb_vfs_result_name(result));
     }
     return result == TB_VFS_OK;
 }
@@ -1062,9 +1079,8 @@ static int tb_host_open_renderer(tb_host *host)
     tb_engine_settings_device_options(host->engine, &options.device);
     if (tb_renderer_create(&options, &host->renderer, &error) != TB_RHI_OK)
     {
-        (void)tb_fmt_print_error("%s: error: no renderer: %s; --renderer=null runs "
-                                 "without drawing\n",
-                                 host->options->name, error.message);
+        tb_host_failed(host->options, "no renderer: %s; --renderer=null runs without drawing",
+                       error.message);
         return EXIT_FAILURE;
     }
     /* What `graphics.upscaler` names, where the machine has it. */
@@ -1155,8 +1171,7 @@ static int tb_host_open_shell(tb_host *host)
     host->shell = tb_host_shell_create(&shell, error);
     if (host->shell == NULL)
     {
-        (void)tb_fmt_print_error("%s: error: the home screen cannot be built: %s\n",
-                                 host->options->name, error);
+        tb_host_failed(host->options, "the home screen cannot be built: %s", error);
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
@@ -1281,7 +1296,7 @@ static int tb_host_open(tb_host *host)
 
     if (tb_window_system_open(NULL, &host->system, &error) != TB_WINDOW_OK)
     {
-        (void)tb_fmt_print_error("%s: error: no window: %s\n", host->options->name, error.message);
+        tb_host_failed(host->options, "no window: %s", error.message);
         return EXIT_FAILURE;
     }
     tb_engine_settings_window_options(
@@ -1290,8 +1305,7 @@ static int tb_host_open(tb_host *host)
     /* coverage-off: only a system out of resources refuses a window */
     if (tb_window_create(host->system, &window, &host->window, &error) != TB_WINDOW_OK)
     {
-        (void)tb_fmt_print_error("%s: error: the window could not be made: %s\n",
-                                 host->options->name, error.message);
+        tb_host_failed(host->options, "the window could not be made: %s", error.message);
         return EXIT_FAILURE;
     }
     /* coverage-on */
@@ -1383,8 +1397,7 @@ int tb_host_check_content(const tb_host_options *options)
     made = tb_host_shell_create(&shell, error);
     if (made == NULL)
     {
-        (void)tb_fmt_print_error("%s: error: the home screen cannot be built: %s\n", options->name,
-                                 error);
+        tb_host_failed(options, "the home screen cannot be built: %s", error);
         status = EXIT_FAILURE;
         goto cleanup;
     }

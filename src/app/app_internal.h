@@ -39,6 +39,9 @@ struct tb_app_front_functions
     void (*close_front)(tb_app *app);
     void (*quit)(tb_app *app); /* NULL when quitting needs nothing of the front */
     void (*wake)(tb_app *app); /* NULL when the front waits on the runner's condition */
+    /* Tell the user of a failure, once everything is closed; NULL for a front whose
+     * user reads the streams. */
+    bool (*tell)(const char *program, const char *message);
 };
 
 /* The engine's drivers, each defined in its front's source. */

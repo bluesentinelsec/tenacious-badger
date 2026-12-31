@@ -135,7 +135,8 @@ of `badger_target_files()` put in it, and the scene's files. In a project in C,
 (`--set`, `--renderer`, `--frames`, `--capture`, `--navigate`, `--settings-file`,
 `--no-audio`, `--software`, `--log-file`), and `--selftest`, which checks that the game is
 whole. Started from a desktop, where nothing reads its output, it keeps `log.txt` beside the
-player's settings file.
+player's settings file, and shows the failure that ended it in a
+[message box](platforms.md#a-message-box).
 
 ## Adding a demo
 

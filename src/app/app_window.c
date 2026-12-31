@@ -16,6 +16,7 @@
 #include "badger/fs.h"
 #include "badger/graphics_presets.h"
 #include "badger/material.h"
+#include "badger/message_box.h"
 #include "badger/path.h"
 #include "badger/rhi.h"
 #include "badger/save.h"
@@ -296,7 +297,7 @@ static bool tb_app_apply_arguments(tb_app *app)
 
 /* The settings: the caller's, or the runner's own with the player's file,
  * kept in the user's configuration directory under the application's name;
- * then the command line's. False when an argument was refused. */
+ * then the command line's, and the description's. False when one was refused. */
 static bool tb_app_open_settings(tb_app *app)
 {
     const tb_app_desc *const desc = app->desc;
@@ -329,8 +330,14 @@ static bool tb_app_open_settings(tb_app *app)
     }
     if (desc->renderer != NULL)
     {
-        (void)tb_setting_parse(app->engine->graphics.renderer, TB_SETTING_LAYER_COMMAND_LINE,
-                               desc->renderer, tb_str_length(desc->renderer), NULL);
+        tb_setting_error refused = TB_SETTING_ERROR_INIT;
+        if (tb_setting_parse(app->engine->graphics.renderer, TB_SETTING_LAYER_COMMAND_LINE,
+                             desc->renderer, tb_str_length(desc->renderer),
+                             &refused) != TB_SETTING_OK)
+        {
+            tb_app_fail(app, TB_APP_INVALID, desc->renderer, refused.message);
+            return false;
+        }
     }
     if (desc->frames > 0)
     {
@@ -1076,7 +1083,8 @@ const tb_app_front_functions tb_app_window_front = {.front = TB_APP_FRONT_WINDOW
                                                     .step = tb_app_step_window,
                                                     .close_front = tb_app_close_front,
                                                     .quit = tb_app_quit_window,
-                                                    .wake = tb_app_wake_window};
+                                                    .wake = tb_app_wake_window,
+                                                    .tell = tb_message_box_tell_failure};
 
 /* ---------------------------------------------------------------------------
  * The look, as an application sets it.

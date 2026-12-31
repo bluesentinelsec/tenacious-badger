@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3271 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3273 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2955,6 +2955,13 @@ The running process: its command-line arguments, as UTF-8; its standard streams,
 - `tb_process_status tb_process_run(const tb_process_command *command, tb_process_outcome *outcome)`: Run another program and wait for it to end
 - `void tb_process_outcome_release(tb_process_outcome *outcome)`: Release what an outcome holds
 - `const char *tb_process_status_name(tb_process_status status)`: Name a status
+
+### `badger/message_box.h`
+
+A message in the operating system's own box, with one button: what a program can still show when it has no window.
+
+- `tb_message_box_result tb_message_box_show(desc, error)`: Show a message in the system's own box
+- `bool tb_message_box_tell_failure(const char *program, const char *message)`: Tell a user that a program failed, where nothing else can
 
 ### `badger/environment.h`
 

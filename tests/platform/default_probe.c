@@ -14,6 +14,7 @@
 #include "badger/environment.h"
 #include "badger/gamepad.h"
 #include "badger/library.h"
+#include "badger/message_box.h"
 #include "badger/platform.h"
 #include "badger/process.h"
 #include "badger/random.h"
@@ -577,6 +578,12 @@ TB_TEST(platform_default, tb_platform_atomic_pointer_compare_exchange)
     void *expected = NULL;
 
     (void)tb_platform_atomic_pointer_compare_exchange(&atomic, &expected, NULL);
+}
+
+TB_TEST(platform_default, tb_message_box_show)
+{
+    (void)tb_message_box_show(
+        TB_TEMPORARY(tb_message_box_desc, .title = "title", .message = "message"), NULL);
 }
 
 TB_TEST(platform_default, tb_random_bytes)

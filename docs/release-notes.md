@@ -1901,3 +1901,11 @@ that is shown for a player who does not tell red from green, or blue from green
 `accessibility.reduce_flashing` holds back what flashes, for a player whom that harms
 (`tb_renderer_quality::reduce_flashing`): any part of the picture may flash once, and once more a
 second, by the measure of WCAG 2.2, where the guideline allows three. Both options menus show it.
+
+A game or an application that is started from a desktop and cannot start says why in the system's
+own message box: `tb_app_run()` and `tb_host_play()` show it once their window is closed, where
+nothing reads standard output or error, and `no_message_box` turns it off. The box is
+`badger/message_box.h`: `tb_message_box_show()`, and `tb_message_box_tell_failure()` over it.
+
+`tb_app_desc::renderer` is refused, with `TB_APP_INVALID`, when it names no backend, as `--renderer`
+is. It was ignored, and the application opened with whatever the settings said.

@@ -52,6 +52,7 @@ The foundation layer so far, one public header per module under
 | `semver.h` | [Semantic versions](badger.md#names-versions-and-licenses), rigidly checked, and ordered by precedence |
 | `naming.h` | [A project's names](badger.md#names-versions-and-licenses): its binary and directory from its display name, its identifier and module path, and their rules |
 | `license.h` | [Licenses](badger.md#names-versions-and-licenses) by SPDX identifier, with suggestions for one mistyped |
+| `message_box.h` | [A message in the system's own box](platforms.md#a-message-box), for a program with no window to show it in |
 | `process.h` | [The process's command-line arguments](platforms.md#command-line-arguments), as UTF-8 on every platform, its [standard streams](platforms.md#standard-streams), its [working directory](platforms.md#the-working-directory-and-the-terminal), and [other programs run](platforms.md#running-another-program) and waited for |
 | `base64.h` | [Base64](codecs.md#base64): bytes as text and back, strictly |
 | `checksum.h` | [Checksums](codecs.md#checksums): CRC-32 and Adler-32 |

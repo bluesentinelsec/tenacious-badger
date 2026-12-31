@@ -69,7 +69,8 @@
  * - **The job scheduler**: `jobs` or `no_jobs`.
  * - **The renderer following `graphics.renderer`**: `no_renderer_switch`.
  * - **The command line's settings**: `no_arguments`.
- * - **Failures written to standard error**: the `report` callback.
+ * - **Failures written to standard error**, and shown in a box where that is
+ *   discarded: the `report` callback, or `no_message_box` for the box alone.
  *
  * **A module rides an application** without the application calling it:
  * tb_app_attach() gives the runner a module's own `frame`, `event`,
@@ -481,7 +482,8 @@ typedef struct tb_app_callbacks
      * open: for a failure to open, only tb_app_name() and
      * tb_app_profile_of() are asked of it. NULL writes "<name>: error:
      * <message>" to standard error, and "<name>: warning: <message>" for a
-     * failure the run goes on from. tb_app_open() and tb_app_close() give
+     * failure the run goes on from, and no box is shown with one of the
+     * caller's (`no_message_box`). tb_app_open() and tb_app_close() give
      * the same report to their callers. */
     void (*report)(tb_app *app, const tb_app_report *report, void *user);
     void *user; /**< Given to each. */
@@ -524,7 +526,8 @@ typedef struct tb_app_desc
      * stop. For tests. */
     uint64_t frames;
     /** A window: the graphics backend, by `graphics.renderer`'s names, set
-     * as a command line would; NULL for the settings' own. "null" draws
+     * as a command line would, and refused as one would be where it names
+     * none; NULL for the settings' own. "null" draws
      * nothing and opens the sound offline, so that nothing is heard: for
      * tests. */
     const char *renderer;
@@ -642,6 +645,11 @@ typedef struct tb_app_desc
      * that is heavy to draw: a preset holds a rate below most displays', which
      * a tool or a light game has no use for, so it is asked for. */
     bool device_preset;
+    /** A window: never show a box for a failure that ends the run. Without it,
+     * and with no `report` callback and no `frames`, one is shown once
+     * everything is closed, where nothing can read standard output or error
+     * (tb_message_box_tell_failure()), and waits for its user. */
+    bool no_message_box;
 } tb_app_desc;
 
 /**

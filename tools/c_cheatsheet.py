@@ -61,7 +61,7 @@ GROUPS = [
     ('A game\'s rules', 'Mathematics, shapes, collisions and random numbers.',
      ['math.h', 'geometry.h', 'collision2d.h', 'rng.h']),
     ('Console programs', 'Arguments, streams, a terminal, logging and an exit code.',
-     ['cli.h', 'command.h', 'process.h', 'environment.h', 'log.h', 'terminal.h', 'screen.h',
+     ['cli.h', 'command.h', 'process.h', 'message_box.h', 'environment.h', 'log.h', 'terminal.h', 'screen.h',
       'cells.h', 'line_editor.h', 'color.h', 'progress.h']),
     ('Editing and the REPL', 'Text a user types, its history, keys and completion, and the Ruby '
      'REPL on a terminal or in a GUI.',

@@ -1769,5 +1769,12 @@ TB_TEST(app_service, the_command_line_sets_settings_as_a_player_gives_them)
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(ignored.frames, ==, 2);
     TB_TEST_EXPECT_INT(ignored.reports, ==, 0);
+
+    /* The description's own renderer is refused as an argument is. */
+    desc.renderer = "vector";
+    TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, 1);
+    TB_TEST_EXPECT_UINT(report.result, ==, TB_APP_INVALID);
+    TB_TEST_EXPECT(tb_str_find(report.message, 0, TB_STR_END, "vector") != TB_STR_NOT_FOUND);
+    TB_TEST_EXPECT_INT(ignored.reports, ==, 1);
     close_window_case(&made);
 }

@@ -799,7 +799,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             render/recovery_vulkan_test.c)
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/macos/gamepad_macos_test.c)
+    list(APPEND TB_INTERNAL_TEST_CASE_SOURCES platform/macos/gamepad_macos_test.c
+        platform/macos/message_box_macos_test.c)
     if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
         list(APPEND TB_INTERNAL_TEST_CASE_SOURCES rhi/rhi_metal_test.c rhi/gl_context_test.c rhi/rhi_opengl_test.c rhi/gl_macos_test.c render/recovery_metal_test.c ${TB_RHI_HLSL_SOURCE})
     endif()
@@ -847,7 +848,7 @@ set(TB_ENGINE_SOURCES ${TB_CORE_SOURCES} ${TB_PLATFORM_SOURCES} ${TB_JOBS_SOURCE
     ${TB_UI_SOURCES} ${TB_GUI_SOURCES} ${TB_MENUS_SOURCES} ${TB_HOST_SOURCES} ${TB_APP_SOURCES} ${TB_MODULE_SOURCES} ${TB_INPUT_SOURCES} ${TB_GAMEPAD_SOURCES}
     ${TB_AUDIO_DEVICE_SOURCES} ${TB_AUDIO_SOURCES} ${TB_TERMINAL_SOURCES} ${TB_EDIT_SOURCES} ${TB_REPL_SOURCES}
     ${TB_SAVE_SOURCES}
-    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MRUBY_OBJECTS})
+    ${TB_TERMINAL_DRIVER_SOURCES} ${TB_WATCH_SOURCES} ${TB_MESSAGE_BOX_SOURCES} ${TB_MRUBY_OBJECTS})
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND TB_AUDIO_DEVICE_SOURCES)
     # Named null PCMs let the ALSA test open a late registry entry on any host.
@@ -913,6 +914,13 @@ add_test(NAME core_log.stderr_output_and_failure
 add_test(NAME platform_process.output_goes_to_a_file
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/output_file_test.py"
         "$<TARGET_FILE:tb_probe>")
+# What a program started from a desktop shows when it fails.
+add_executable(tb_message_box_probe tools/message_box_probe.c)
+target_link_libraries(tb_message_box_probe PRIVATE TenaciousBadger::badger_static)
+tb_configure_target(tb_message_box_probe)
+add_test(NAME platform_message_box.a_failure_nobody_reads_is_shown
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/message_box_test.py"
+        "$<TARGET_FILE:tb_message_box_probe>")
 add_test(NAME platform_memory.inaccessible_pages_fault
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/virtual_memory_fault_test.py"
         "$<TARGET_FILE:tb_probe>")
@@ -1493,6 +1501,7 @@ set(TB_PLATFORM_INTERFACE_HEADERS
     "${PROJECT_SOURCE_DIR}/include/badger/file.h"
     "${PROJECT_SOURCE_DIR}/include/badger/gamepad.h"
     "${PROJECT_SOURCE_DIR}/include/badger/library.h"
+    "${PROJECT_SOURCE_DIR}/include/badger/message_box.h"
     "${PROJECT_SOURCE_DIR}/include/badger/platform.h"
     "${PROJECT_SOURCE_DIR}/include/badger/process.h"
     "${PROJECT_SOURCE_DIR}/include/badger/random.h"
@@ -1508,7 +1517,7 @@ add_test(NAME platform_default.every_function_reports_not_implemented
     COMMAND "${CMAKE_COMMAND}" "-DTB_PROBE=$<TARGET_FILE:tb_platform_default_probe>"
         "-DTB_HEADERS=${tb_platform_interface_headers}"
         "-DTB_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}"
-        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/environment.c,${PROJECT_SOURCE_DIR}/src/core/watch.c"
+        "-DTB_ENGINE_SOURCES=${PROJECT_SOURCE_DIR}/src/core/gamepad.c,${PROJECT_SOURCE_DIR}/src/core/audio_device.c,${PROJECT_SOURCE_DIR}/src/platform/shared/process_outcome.c,${PROJECT_SOURCE_DIR}/src/terminal/terminal.c,${PROJECT_SOURCE_DIR}/src/core/shutdown.c,${PROJECT_SOURCE_DIR}/src/core/message_box.c,${PROJECT_SOURCE_DIR}/src/core/environment.c,${PROJECT_SOURCE_DIR}/src/core/watch.c"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectPlatformDefault.cmake")
 # The package key: compiled in from a key file and from a password, it comes
 # back whole and is nowhere in the executable; and keys are made and kept.

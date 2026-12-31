@@ -1640,6 +1640,8 @@ tb_mesh_levels_make
 tb_mesh_levels_release
 tb_mesh_simplify
 tb_message_box_class
+tb_message_box_show
+tb_message_box_tell_failure
 tb_mixer_apply_settings
 tb_mixer_bus_paused
 tb_mixer_clip_destroy

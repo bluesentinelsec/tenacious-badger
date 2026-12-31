@@ -110,3 +110,11 @@ set(TB_WATCH_SOURCES
     CACHE INTERNAL "Selected directory watching sources")
 target_sources(badger PRIVATE ${TB_WATCH_SOURCES})
 target_sources(badger_static PRIVATE ${TB_WATCH_SOURCES})
+
+# The message box: MessageBoxW, from user32 loaded
+# at run time. It is built on the foundation modules, as
+# windowing is.
+set(TB_MESSAGE_BOX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/message_box.c"
+    CACHE INTERNAL "Selected message box sources")
+target_sources(badger PRIVATE ${TB_MESSAGE_BOX_SOURCES})
+target_sources(badger_static PRIVATE ${TB_MESSAGE_BOX_SOURCES})
