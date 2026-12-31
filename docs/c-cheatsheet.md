@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3275 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3276 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -2245,6 +2245,7 @@ Native synchronous binary files and directories.
 - `tb_fs_result tb_file_tell(tb_file *file, uint64_t *position)`: Read the cursor
 - `tb_fs_result tb_file_size(tb_file *file, uint64_t *size)`: Query byte size without changing the cursor
 - `tb_fs_result tb_file_flush(tb_file *file)`: Flush file data and metadata to the OS storage contract
+- `tb_fs_result tb_file_try_lock(tb_file *file)`: Lock a file against every other handle that locks it, in this process or another, without waiting
 - `tb_fs_result tb_file_close(tb_file *file)`: Close and zero a handle even when close reports an error
 - `tb_fs_result tb_fs_query(tb_path_view path, tb_fs_info *info)`: Query a path without following its final symlink/reparse point
 - `tb_fs_result tb_fs_make_directory(tb_path_view path)`: Create one directory

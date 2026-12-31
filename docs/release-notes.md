@@ -1856,6 +1856,9 @@ licenses and a README. It then unpacks the archive, runs the program, and warns 
 that other machines may lack ([packaging it](projects.md#packaging-it)). In C it is
 `tb_project_package()`, in `badger/project_build.h`.
 
+A `badger build` that was stopped no longer holds up the next one: builds take turns by
+`tb_file_try_lock()`, a lock on an open file that the system releases with the process.
+
 `badger new --type library` makes a shared library in C or C++, with badger inside it, that
 programs link with no badger of their own ([a shared library](projects.md#a-shared-library)).
 `badger build`, `test`, `package` and `upgrade` serve it as they do the others, and

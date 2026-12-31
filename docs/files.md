@@ -60,6 +60,11 @@ reports as negative is `TOO_LARGE` on every platform. Rename within a
 filesystem provides replacement visibility, not a guarantee of
 survival after power loss. Cross-filesystem moves fail instead of copying.
 
+**Taking turns.** `tb_file_try_lock()` locks an open file against every other handle that asks,
+in any process, without waiting. The lock goes when the handle is closed or its process ends,
+so that a program that was stopped holds nobody up. It binds only those who ask: reads and
+writes go on. Leave the file in place, for the next to lock the same one.
+
 `tb_fs_set_read_only` makes a regular file read-only, or writable again, as
 the cache of fetched packages keeps its sources ([dependencies](dependencies.md)).
 Linux and macOS clear every write permission with `chmod`, and give the

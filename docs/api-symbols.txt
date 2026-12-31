@@ -832,6 +832,7 @@ tb_file_read_at
 tb_file_seek
 tb_file_size
 tb_file_tell
+tb_file_try_lock
 tb_file_write
 tb_file_write_at
 tb_first_person_basis

@@ -185,6 +185,18 @@ TB_API tb_fs_result tb_file_size(tb_file *file, uint64_t *size);
  * @return OK; NO_SPACE for a full disk or an exhausted quota; otherwise a native failure, as the
  * result that names it. Hardware may have weaker guarantees. */
 TB_API tb_fs_result tb_file_flush(tb_file *file);
+/** @brief Lock a file against every other handle that locks it, in this process or
+ * another, without waiting.
+ *
+ * It is how programs take turns: the lock goes when the handle is closed, and with its
+ * process however that ends, so that one that was stopped holds nobody up. It binds only
+ * those who ask for it: reads and writes go on without. Leave the file where it is, since
+ * one who opened it before it was removed would lock a file that nobody else finds.
+ * @param file Required handle, opened to write; one that has the lock already keeps it on Linux
+ * and macOS, and is refused on Windows.
+ * @return OK; ACCESS while another handle has the lock; otherwise a native failure, as the
+ * result that names it, such as on a network's file system that has no locks. */
+TB_API tb_fs_result tb_file_try_lock(tb_file *file);
 /** @brief Close and zero a handle even when close reports an error.
  * @param file Required; a zero handle is accepted. @return Status; never retry a failed close. */
 TB_API tb_fs_result tb_file_close(tb_file *file);

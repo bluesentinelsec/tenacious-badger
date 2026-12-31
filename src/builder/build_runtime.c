@@ -7,7 +7,7 @@
  * one entry for each feature set, configuration, toolchain and badger
  * version. It is built once; a later build finds it, unless the source
  * has changed since, when CMake brings it up to date. Builds that share an
- * entry take turns with a lock file.
+ * entry take turns by the lock of a file beside it.
  *
  * The program is the generic tool runner (src/tool/runner), configured
  * against that runtime with the inputs the package step wrote, and
@@ -16,6 +16,7 @@
 
 #include "badger/file.h"
 #include "badger/fmt.h"
+#include "badger/fs.h"
 #include "badger/memory.h"
 #include "badger/platform.h"
 #include "badger/sha256.h"
@@ -41,10 +42,8 @@
 #define TB_BUILD_RUNNER_PROJECT "src/tool/runner"
 /* Hexadecimal digits of a cache entry's name. */
 #define TB_BUILD_ENTRY_DIGITS 16
-/* How long a build waits for another that holds the lock, in seconds, and
- * how old a lock may be before it is taken as left by a build that died. */
+/* How long a build waits for another that holds the lock, in seconds. */
 #define TB_BUILD_LOCK_WAIT_SECONDS (60 * 60)
-#define TB_BUILD_LOCK_STALE_SECONDS (3 * 60 * 60)
 #define TB_BUILD_NANOSECONDS_PER_SECOND 1000000000ull
 /* The directories and files of the source whose change rebuilds the runtime. */
 static const char *const tb_build_stamped[] = {"src", "include", "cmake", "CMakeLists.txt",
@@ -244,41 +243,27 @@ static char *tb_build_source_stamp(const char *source)
     return tb_str_dup(NULL, hex);
 }
 
-/* Takes the entry's lock, waiting for another build that holds it; false,
- * said, when it waits too long. */
-static bool tb_build_lock(const tb_build_session *session, const char *lock)
+/* Takes the entry's lock, waiting for another build that holds it. The lock is `file`'s,
+ * and goes when that is closed, or when badger is stopped. False, said. */
+static bool tb_build_lock(const tb_build_session *session, const char *lock, tb_file *file)
 {
     const tb_path_view view = {lock, tb_str_length(lock)};
     const uint64_t start = tb_platform_clock_nanoseconds();
+    tb_fs_result result = tb_file_open(view, TB_FILE_WRITE | TB_FILE_CREATE, file);
     bool said = false;
-    for (;;)
+
+    while (result == TB_FS_OK)
     {
-        tb_file file = {0};
-        tb_fs_result made =
-            tb_file_open(view, TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_EXCLUSIVE, &file);
-        if (made == TB_FS_OK)
+        result = tb_file_try_lock(file);
+        if (result == TB_FS_OK)
         {
-            (void)tb_file_close(&file);
             return true;
         }
-        tb_fs_info info = TB_ZERO;
-        const int64_t now =
-            tb_platform_utc_nanoseconds() / (int64_t)TB_BUILD_NANOSECONDS_PER_SECOND;
-        if (made == TB_FS_EXISTS && tb_fs_query(view, &info) == TB_FS_OK &&
-            now - info.modified_seconds > TB_BUILD_LOCK_STALE_SECONDS)
-        {
-            (void)tb_fs_remove(view);
-            continue;
-        }
-        if (made != TB_FS_EXISTS ||
+        if (result != TB_FS_ACCESS ||
             tb_platform_clock_nanoseconds() - start >
                 TB_BUILD_LOCK_WAIT_SECONDS * TB_BUILD_NANOSECONDS_PER_SECOND)
         {
-            tb_build_error(session,
-                           "badger build: error: the runtime's cache could not be locked: %s; "
-                           "remove it if no badger build is running [runtime]\n",
-                           lock);
-            return false;
+            break;
         }
         if (!said)
         {
@@ -287,7 +272,16 @@ static bool tb_build_lock(const tb_build_session *session, const char *lock)
             said = true;
         }
         tb_platform_sleep(TB_BUILD_NANOSECONDS_PER_SECOND);
+        result = TB_FS_OK;
     }
+    (void)tb_file_close(file);
+    /* Only a wait has been said before it is given up. */
+    tb_build_error(
+        session, "badger build: error: the runtime's cache could not be locked: %s: %s [runtime]\n",
+        lock,
+        said && result == TB_FS_ACCESS ? "another badger build has had it for an hour"
+                                       : tb_fs_result_name(result));
+    return false;
 }
 
 /* The processors to build on, as text for --parallel. */
@@ -417,10 +411,11 @@ bool tb_build_prepare_runtime(tb_build_session *session)
                        "[runtime]\n",
                        entry);
     }
-    if (good && tb_build_lock(session, lock))
+    tb_file held = {0};
+    if (good && tb_build_lock(session, lock, &held))
     {
         good = tb_build_runtime_locked(session, entry);
-        (void)tb_fs_remove(TB_LITERAL(tb_path_view){lock, tb_str_length(lock)});
+        (void)tb_file_close(&held);
     }
     else
     {

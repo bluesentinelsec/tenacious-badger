@@ -78,6 +78,12 @@ tb_fs_result tb_file_flush(tb_file *file)
     tb_default_not_implemented("platform.files", "tb_file_flush");
 }
 
+tb_fs_result tb_file_try_lock(tb_file *file)
+{
+    (void)file;
+    tb_default_not_implemented("platform.files", "tb_file_try_lock");
+}
+
 tb_fs_result tb_file_close(tb_file *file)
 {
     (void)file;
