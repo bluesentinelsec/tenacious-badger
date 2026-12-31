@@ -558,6 +558,10 @@ if(WIN32)
     set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
         "${CMAKE_CURRENT_SOURCE_DIR}/render/DlssGeneratorAlone.cmake")
 endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/MouseTakesTurns.cmake")
+endif()
 # The engine's shaders: the manifest, and the libraries the build compiles
 # from it beside the executables (tools/shaderc), which the cases on D3D12 and D3D11
 # compare with what they compile at run time.
