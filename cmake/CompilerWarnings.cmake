@@ -22,11 +22,13 @@ function(tb_configure_as_cpp target)
     target_compile_definitions(${target} PRIVATE TB_BUILDING_AS_CPP)
     if(MSVC)
         target_compile_options(${target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:/permissive-;/Zc:__cplusplus;/W3;/WX;/utf-8;/fp:precise>"
+            "$<$<COMPILE_LANGUAGE:CXX>:/permissive-;/Zc:__cplusplus;/W3;/utf-8;/fp:precise>"
+            "$<$<AND:$<BOOL:${TB_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:CXX>>:/WX>"
             "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:/Od;/Zi>")
     else()
         target_compile_options(${target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Werror;-ffp-contract=off>"
+            "$<$<COMPILE_LANGUAGE:CXX>:-Wall;-ffp-contract=off>"
+            "$<$<AND:$<BOOL:${TB_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:CXX>>:-Werror>"
             "$<$<CONFIG:Debug>:-O0>" "$<$<CONFIG:Debug>:-g>"
             "$<$<CONFIG:Release>:-O3>")
     endif()
@@ -56,7 +58,8 @@ function(tb_configure_compiler target)
         C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     if(MSVC)
         target_compile_options(${target} PRIVATE
-            "$<$<COMPILE_LANGUAGE:C>:/W4;/WX;/sdl;/utf-8>"
+            "$<$<COMPILE_LANGUAGE:C>:/W4;/sdl;/utf-8>"
+            "$<$<AND:$<BOOL:${TB_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:C>>:/WX>"
             # Floats are rounded as written; /fp:precise fuses no multiply-add
             # unless /fp:contract asks, so the same build gives the same
             # results (docs/math.md).
@@ -65,7 +68,8 @@ function(tb_configure_compiler target)
     elseif(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
         target_compile_options(${target} PRIVATE
             # The engine's own languages; what is C++ has flags of its own.
-            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wall;-Wextra;-Wpedantic;-Werror>"
+            "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wall;-Wextra;-Wpedantic>"
+            "$<$<AND:$<BOOL:${TB_WARNINGS_AS_ERRORS}>,$<NOT:$<COMPILE_LANGUAGE:CXX>>>:-Werror>"
             "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wconversion;-Wsign-conversion>"
             "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wshadow;-Wstrict-prototypes>"
             "$<$<NOT:$<COMPILE_LANGUAGE:CXX>>:-Wmissing-prototypes;-Wformat=2>"

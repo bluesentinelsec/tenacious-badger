@@ -1,5 +1,6 @@
-# Writes generated/badger/version.h from the VERSION file and, when this
-# tree is a git checkout, the abbreviated commit that produced the build.
+# Writes generated/badger/version.h from the VERSION file and the abbreviated commit
+# of the source: a git checkout's, or what an archive made by git says of itself. A
+# source with neither, in a repository of its user's, takes nothing from that one.
 # The header is replaced only when its text changes, so a later build does
 # not recompile the engine for the same commit.
 if(NOT DEFINED SOURCE_DIR OR NOT DEFINED OUTPUT)
@@ -19,18 +20,23 @@ list(GET tb_version_numbers 1 TB_VERSION_MINOR)
 list(GET tb_version_numbers 2 TB_VERSION_PATCH)
 
 set(TB_VERSION_STRING "${TB_VERSION_RELEASE}")
-find_package(Git QUIET)
-if(Git_FOUND)
-    execute_process(
-        COMMAND "${GIT_EXECUTABLE}" -C "${SOURCE_DIR}" rev-parse --short=12 HEAD
-        OUTPUT_VARIABLE tb_git_hash
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        ERROR_QUIET
-        RESULT_VARIABLE tb_git_result)
-    if(tb_git_result EQUAL 0 AND tb_git_hash MATCHES "^[0-9A-Fa-f]+$")
-        string(TOLOWER "${tb_git_hash}" tb_git_hash)
-        set(TB_VERSION_STRING "${TB_VERSION_RELEASE}+${tb_git_hash}")
+set(tb_git_hash "")
+if(EXISTS "${SOURCE_DIR}/.git")
+    find_package(Git QUIET)
+    if(Git_FOUND)
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" -C "${SOURCE_DIR}" rev-parse --short=12 HEAD
+            OUTPUT_VARIABLE tb_git_hash
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET)
     endif()
+elseif(EXISTS "${SOURCE_DIR}/cmake/source-commit.txt")
+    file(STRINGS "${SOURCE_DIR}/cmake/source-commit.txt" tb_git_hash LIMIT_COUNT 1)
+    string(SUBSTRING "${tb_git_hash}" 0 12 tb_git_hash)
+endif()
+if(tb_git_hash MATCHES "^[0-9A-Fa-f]+$")
+    string(TOLOWER "${tb_git_hash}" tb_git_hash)
+    set(TB_VERSION_STRING "${TB_VERSION_RELEASE}+${tb_git_hash}")
 endif()
 
 get_filename_component(tb_version_directory "${OUTPUT}" DIRECTORY)

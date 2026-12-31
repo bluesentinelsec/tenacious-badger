@@ -69,4 +69,8 @@ tb_sign_windows_target(fetch_carried_files)
 add_test(NAME shared.fetch_content_carried_files COMMAND fetch_carried_files)
 set_tests_properties(shared.fetch_content_carried_files PROPERTIES
     PASS_REGULAR_EXPRESSION "Carried inside the program")
+
+# A project of badger new's, built with the engine in its own tree: its program, with
+# badger's icon and shaders, and its test.
+add_subdirectory(project)
 tb_add_windows_signing_tests()
