@@ -7,7 +7,7 @@ TB_TEST(window, counts_the_words_that_are_typed)
 {
     window state = {0};
     tb_gui *const gui = tb_gui_create(NULL);
-    const tb_window_event typed = {.type = TB_WINDOW_EVENT_TEXT, .text = "one two"};
+    const tb_window_event typed = {.type = TB_WINDOW_EVENT_TEXT_INPUT, .text = "one two"};
     const tb_window_event new_text = {
         .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_N, .modifiers = TB_MODIFIER_CONTROL};
 
