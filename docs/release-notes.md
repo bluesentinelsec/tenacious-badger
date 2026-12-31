@@ -1862,7 +1862,8 @@ A `badger build` that was stopped no longer holds up the next one: builds take t
 `badger new --type library` makes a shared library in C or C++, with badger inside it, that
 programs link with no badger of their own ([a shared library](projects.md#a-shared-library)).
 `badger build`, `test`, `package` and `upgrade` serve it as they do the others, and
-`badger_project()` builds it. The static library's functions are hidden from the users of a
+`badger_project()` builds it. `badger run` and `badger test` take `--debug` too, which is what they
+do unless told otherwise. The static library's functions are hidden from the users of a
 shared library that carries it, and its objects can be linked into one on every platform.
 
 `badger package --debug` packages the debug build with its symbols, in an archive whose name
