@@ -75,3 +75,4 @@ A record is named `NNNN-short-title.md`. It has these sections:
 | [0058](0058-the-project-compiles-as-cpp.md) | MSVC, g++ and clang++ each compile the whole project as C++ and pass its tests; it stays C17, and is built and shipped as C |
 | [0059](0059-projects-fetch-the-engine.md) | A project in C fetches the engine and compiles it with itself: `latest` unless `project.json` names another; `--engine` overrides it for a build, and `badger upgrade` moves it |
 | [0060](0060-debug-and-release-packages.md) | `badger package` makes a stripped release package, checked to have no symbols; `--debug` makes a debug one, with them, named `-debug` |
+| [0061](0061-shared-library-projects.md) | `badger new --type library` makes a shared library in C or C++ with badger hidden inside it, a C interface and a CMake package; the commands treat it as they do an app and a tool |

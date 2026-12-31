@@ -32,6 +32,8 @@ struct tb_project_plan
     const char *written_in;
     /* Whether --no-scaffold left the examples out. */
     bool no_examples;
+    /* The names of its kind's files, by their places, that have the project's in them. */
+    char *file_names[TB_PROJECT_MOST_FILES];
     /* The text tb_project_plan_file_text() last made. */
     char *file_text;
 };

@@ -1,0 +1,14 @@
+/* What @UPPER@_API is: it marks what the library gives the programs that use it. All else
+ * is private to it. */
+#ifndef @UPPER@_EXPORT_H
+#define @UPPER@_EXPORT_H
+
+#if !defined(_WIN32)
+#define @UPPER@_API __attribute__((visibility("default")))
+#elif defined(@UPPER@_BUILDING) /* badger_project() says so of the library's own code. */
+#define @UPPER@_API __declspec(dllexport)
+#else
+#define @UPPER@_API __declspec(dllimport)
+#endif
+
+#endif

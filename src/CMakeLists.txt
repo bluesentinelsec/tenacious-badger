@@ -41,6 +41,12 @@ if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
     # rest would leave a shared library that exports nothing.
     set_target_properties(badger PROPERTIES C_VISIBILITY_PRESET hidden)
 endif()
+# The static library is also linked into shared ones, a project's own, which give their
+# programs none of its functions.
+set_target_properties(badger_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(NOT TB_USE_DEFAULT_PLATFORM_ADAPTER)
+    set_target_properties(badger_static PROPERTIES C_VISIBILITY_PRESET hidden)
+endif()
 add_dependencies(badger tb_version)
 add_dependencies(badger_static tb_version)
 add_subdirectory(core)

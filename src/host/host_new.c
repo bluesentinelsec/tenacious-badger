@@ -67,7 +67,7 @@ typedef struct tb_new_choice
 static const tb_new_choice tb_new_types[] = {
     {"app", "a game or a multi-media application", false},
     {"tool", "a command-line program", false},
-    {"library", "Ruby code other projects require", true},
+    {"library", "a shared library, for programs to link", false},
     {"plugin", "one tool of the studio", true},
 };
 
@@ -723,8 +723,16 @@ static void tb_new_next_steps(tb_new_run *run)
     }
     if (!tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_LANGUAGE), "ruby"))
     {
-        const bool tool =
-            tb_str_equal(tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE), "tool");
+        const char *const type = tb_project_plan_get(run->plan, TB_PROJECT_FIELD_TYPE);
+        const bool tool = tb_str_equal(type, "tool");
+        if (tb_str_equal(type, "library"))
+        {
+            (void)tb_command_print(run->call,
+                                   "  badger test     build it and run its tests\n"
+                                   "  badger build    build it, and say where the library is\n"
+                                   "  badger package  make what the programs that use it need\n");
+            return;
+        }
         (void)tb_command_print(run->call,
                                "  badger run%s    build it and run it\n"
                                "  badger test%s   build it and run its tests\n"
@@ -1005,13 +1013,14 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_option options[] = {
         {.long_name = "name",
          .name = "TEXT",
-         .help = "The display name, from which the others are derived. Default: My Game or My "
-                 "Tool, or the name of --directory.",
+         .help = "The display name, from which the others are derived. Default: My Game, My "
+                 "Tool or My Library, or the name of --directory.",
          .text = &flags.values[TB_PROJECT_FIELD_NAME]},
         {.long_name = "type",
          .name = "TYPE",
-         .help = "The kind of project: app, a game or a multi-media application, or tool, a "
-                 "command-line program (library and plugin come later). Default: app.",
+         .help = "The kind of project: app, a game or a multi-media application; tool, a "
+                 "command-line program; or library, a shared library (plugin comes later). "
+                 "Default: app.",
          .text = &flags.values[TB_PROJECT_FIELD_TYPE]},
         {.long_name = "language",
          .name = "LANGUAGE",

@@ -365,9 +365,9 @@ TB_TEST(project_new, a_refused_value_says_why_as_the_spec_shows)
                    "\"mit\" is not an SPDX license identifier. Did you mean MIT?\n  Use "
                    "\"proprietary\" if the code is not open source.");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "plugin",
-                   "\"plugin\" is not implemented yet. Use app or tool.");
+                   "\"plugin\" is not implemented yet. Use app, tool or library.");
     expect_refused(plan, TB_PROJECT_FIELD_TYPE, "game",
-                   "\"game\" is not a type of project. Use app or tool.");
+                   "\"game\" is not a type of project. Use app, tool or library.");
     expect_refused(plan, TB_PROJECT_FIELD_LANGUAGE, "rust",
                    "\"rust\" is not a language of badger's. Use c or cpp, or ruby for a tool.");
     expect_refused(plan, TB_PROJECT_FIELD_BINARY, "my tool",
@@ -493,6 +493,8 @@ TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
     expect_project("app", "c", false, 11, 0);
     expect_project("tool", "c", true, 11, 1);
     expect_project("tool", "c", false, 9, 1);
+    expect_project("library", "c", true, 14, 0);
+    expect_project("library", "c", false, 11, 0);
 }
 
 TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
@@ -501,6 +503,8 @@ TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
     expect_project("app", "cpp", false, 11, 0);
     expect_project("tool", "cpp", true, 11, 1);
     expect_project("tool", "cpp", false, 9, 1);
+    expect_project("library", "cpp", true, 14, 0);
+    expect_project("library", "cpp", false, 11, 0);
 }
 
 TB_TEST(project_new, names_the_engine_it_is_built_with)
@@ -1044,6 +1048,37 @@ TB_TEST(project_new, a_project_is_put_on_the_forge_it_is_given)
     tb_project_plan_destroy(plan);
     tb_vcs_registry_destroy(registry);
     remove_tree(workspace);
+}
+
+/* Files and functions of a library are named after it, as C has names. */
+TB_TEST(project_new, a_librarys_name_is_made_one_that_c_has)
+{
+    static const struct
+    {
+        const char *binary;
+        const char *header;
+        const char *function;
+    } names[] = {
+        {"Star-Kit", "include/star_kit/star_kit.h", "STAR_KIT_API const char *star_kit_version("},
+        {"a.b--c_9", "include/a_b_c_9/a_b_c_9.h", "A_B_C_9_API const char *a_b_c_9_version("},
+        {"2-Kit", "include/lib2_kit/lib2_kit.h", "LIB2_KIT_API const char *lib2_kit_version("},
+    };
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    set(plan, TB_PROJECT_FIELD_TYPE, "library");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_NAME), ==, "My Library");
+    for (size_t index = 0; index < sizeof(names) / sizeof(names[0]); index++)
+    {
+        TB_TEST_CONTEXT("%s", names[index].binary);
+        set(plan, TB_PROJECT_FIELD_BINARY, names[index].binary);
+        const char *const text = tb_project_plan_file_text(plan, names[index].header);
+        TB_TEST_REQUIRE(text != NULL);
+        TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, names[index].function) != TB_STR_NOT_FOUND);
+    }
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
 }
 
 /* The workflow is written only when asked, and names the badger that wrote it. */

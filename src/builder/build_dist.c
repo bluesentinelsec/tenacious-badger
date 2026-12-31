@@ -66,8 +66,11 @@ bool tb_build_prepare_dist(tb_build_session *session)
     char *dist = tb_build_join(session->output, "dist");
     session->dist_folder = tb_build_join(dist, session->dist_name);
     tb_str_free(NULL, dist);
-    session->program =
-        tb_fmt_string(NULL, "%s%s", project->binary, tb_build_host()->executable_suffix);
+    char *const product = tb_build_product_name(project);
+    session->program = tb_build_is_library(project)
+                           ? tb_build_join(tb_build_host()->library_directory, product)
+                           : tb_str_dup(NULL, product);
+    tb_str_free(NULL, product);
     session->zip = tb_build_host()->zip;
     if (!tb_build_clear_dist(session) || !tb_build_make_directories(session->dist_folder) ||
         (!session->native && !tb_build_make_directories(session->work)))
@@ -260,7 +263,16 @@ static bool tb_build_dist_readme_txt(const tb_build_session *session)
     const tb_build_desktop desktop = tb_build_host()->desktop;
     char *start = NULL;
 
-    if (tool)
+    if (tb_build_is_library(project))
+    {
+        start = tb_fmt_string(NULL,
+                              "A program built with CMake names this folder in CMAKE_PREFIX_PATH, "
+                              "then: find_package(%s REQUIRED CONFIG) and "
+                              "target_link_libraries(my_program PRIVATE %s::%s). Its headers are "
+                              "in include/. Ship %s with the program.",
+                              project->binary, project->binary, project->binary, session->program);
+    }
+    else if (tool)
     {
         start = tb_fmt_string(NULL, "Run it in a terminal: %s --help", session->program);
     }

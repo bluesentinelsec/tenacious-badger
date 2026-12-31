@@ -14,6 +14,7 @@ typedef struct tb_build_native
 {
     tb_build_options options; /* What the session's parts read. */
     tb_build_session session;
+    bool runs;   /* What is built is to be run, so a library is refused. */
     char *tree;  /* out/debug or out/release, absolute; for another engine than the
                   * project's, the same in a directory of out/engines. */
     char *built; /* The program CMake makes, absolute. */

@@ -1,0 +1,13 @@
+#include "@SYMBOL@/greeting.h"
+
+#include "badger/fmt.h"
+
+#include <string>
+
+/* What a program calls is in C: each compiler has a std::string of its own, and memory that
+ * the library allocates is the library's to release. Inside, it is C++. */
+void @SYMBOL@_greet(const char *name, char *buffer, size_t capacity)
+{
+    const std::string greeting = "Hello, " + std::string(name) + "!";
+    (void)tb_fmt_buffer(buffer, capacity, "%s", greeting.c_str());
+}

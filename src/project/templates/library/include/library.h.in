@@ -1,0 +1,19 @@
+/* @NAME@: what a program includes to use it. */
+#ifndef @UPPER@_H
+#define @UPPER@_H
+
+#include "@SYMBOL@/export.h"
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+/* The library's version, such as "0.1.0", which project.json says. */
+@UPPER@_API const char *@SYMBOL@_version(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

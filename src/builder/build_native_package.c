@@ -11,6 +11,7 @@
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/icon.h"
+#include "badger/library.h"
 #include "badger/memory.h"
 #include "badger/process.h"
 #include "badger/project_build.h"
@@ -140,8 +141,10 @@ static bool tb_build_stage(tb_build_native *native, const tb_build_layout_paths 
 {
     tb_build_session *const session = &native->session;
     char *const installed = tb_build_join(native->tree, TB_BUILD_INSTALLED);
-    char *const binary =
-        tb_fmt_string(NULL, "%s%s", session->project.binary, tb_build_host()->executable_suffix);
+    /* A library is installed where the package has it. */
+    char *const binary = tb_build_is_library(&session->project)
+                             ? tb_str_dup(NULL, session->program)
+                             : tb_build_product_name(&session->project);
     const char *const arguments[] = {"--install", native->tree, "--config", session->configuration,
                                      "--prefix",  installed};
     tb_build_strings files = {0};
@@ -363,6 +366,24 @@ static bool tb_build_check_version(const tb_build_session *session, const char *
     return good;
 }
 
+/* Loads the library, as a program that links it is loaded with it. False, said. */
+static bool tb_build_check_loads(const tb_build_session *session, const char *path)
+{
+    tb_library *library = NULL;
+    tb_library_error error = TB_LIBRARY_ERROR_INIT;
+
+    if (tb_library_open(path, TB_LIBRARY_SEARCH_PATH, &library, &error) != TB_LIBRARY_OK)
+    {
+        tb_build_error(session,
+                       "badger package: error: the library, unpacked, does not load: %s. "
+                       "--no-check packages it as it is [check]\n",
+                       error.message);
+        return false;
+    }
+    tb_library_close(library);
+    return true;
+}
+
 /* Whether a library ships beside the program, by the last part of its name. */
 static bool tb_build_is_shipped(const tb_build_strings *files, const char *library)
 {
@@ -449,7 +470,9 @@ static bool tb_build_check_archive(tb_build_native *native)
         tb_build_run_program(session, "unpacking the archive", session->toolchain.cmake, arguments,
                              sizeof(arguments) / sizeof(arguments[0]), unpacked) &&
         tb_build_check_links(session, program, folder) &&
-        tb_build_check_symbols(session, program) && tb_build_check_version(session, program);
+        tb_build_check_symbols(session, program) &&
+        (tb_build_is_library(&session->project) ? tb_build_check_loads(session, program)
+                                                : tb_build_check_version(session, program));
 
     (void)tb_build_remove_tree(unpacked);
     tb_str_free(NULL, program);
@@ -503,10 +526,13 @@ int tb_project_package(const tb_project_package_options *options, char **archive
     if (good)
     {
         const tb_build_session *const session = &native.session;
+        const char *const checked = tb_build_is_library(&session->project)
+                                        ? "; it loads from its archive"
+                                        : "; it runs from its archive";
         char *const said = tb_fmt_string(
             NULL, "Packaged %s %s for %s%s%s\n", session->project.binary, session->project.version,
             session->target, options->debug ? ", with its symbols" : "",
-            options->no_check ? ", not checked" : "; it runs from its archive");
+            options->no_check ? ", not checked" : checked);
         tb_build_echo(session, said, tb_str_length(said));
         tb_str_free(NULL, said);
     }

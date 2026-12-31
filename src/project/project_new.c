@@ -25,7 +25,7 @@
 #define TB_PROJECT_UNKNOWN_HANDLE "unknown"
 
 /* The types that a project may have and badger makes none of yet. */
-static const char *const tb_project_types_to_come[] = {"library", "plugin"};
+static const char *const tb_project_types_to_come[] = {"plugin"};
 
 static const struct
 {
@@ -78,6 +78,10 @@ const char *tb_project_type_summary(const char *type)
     {
         return "a game or a multi-media application";
     }
+    if (tb_str_equal(type, "library"))
+    {
+        return "a shared library";
+    }
     return "a project type to come";
 }
 
@@ -109,6 +113,10 @@ void tb_project_plan_destroy(tb_project_plan *plan)
         tb_str_free(NULL, plan->current[index]);
     }
     tb_str_free(NULL, plan->working_directory);
+    for (size_t index = 0; index < TB_PROJECT_MOST_FILES; index++)
+    {
+        tb_str_free(NULL, plan->file_names[index]);
+    }
     tb_str_free(NULL, plan->file_text);
     tb_free(plan);
 }
@@ -788,18 +796,18 @@ static bool tb_project_check_type(const tb_project_plan *plan, const char *value
     if (tb_project_kind_find(value, NULL) != NULL)
     {
         (void)tb_fmt_buffer(message, capacity,
-                            "An app in Ruby is not implemented yet. Use tool, or --language c or "
-                            "cpp.");
+                            "%s in Ruby is not implemented yet. Use tool, or --language c or cpp.",
+                            tb_str_equal(value, "app") ? "An app" : "A library");
     }
     else if (tb_project_among(value, tb_project_types_to_come, to_come))
     {
-        (void)tb_fmt_buffer(message, capacity, "\"%s\" is not implemented yet. Use app or tool.",
-                            value);
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" is not implemented yet. Use app, tool or library.", value);
     }
     else
     {
-        (void)tb_fmt_buffer(message, capacity, "\"%s\" is not a type of project. Use app or tool.",
-                            value);
+        (void)tb_fmt_buffer(message, capacity,
+                            "\"%s\" is not a type of project. Use app, tool or library.", value);
     }
     return false;
 }
@@ -814,8 +822,9 @@ static bool tb_project_check_language(const tb_project_plan *plan, const char *v
     }
     if (tb_project_kind_find(NULL, value) != NULL)
     {
-        (void)tb_fmt_buffer(message, capacity,
-                            "An app in Ruby is not implemented yet. Use c or cpp, or --type tool.");
+        (void)tb_fmt_buffer(
+            message, capacity, "%s in Ruby is not implemented yet. Use c or cpp, or --type tool.",
+            tb_str_equal(plan->given[TB_PROJECT_FIELD_TYPE], "app") ? "An app" : "A library");
     }
     else
     {

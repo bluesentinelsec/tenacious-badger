@@ -28,8 +28,15 @@
 #define TB_BUILD_SIGN_INSTALLED "lib/cmake/TenaciousBadger/Sign-Binary.ps1"
 #define TB_BUILD_SIGN_SOURCE "scripts/windows/Sign-Binary.ps1"
 
-static const tb_build_host_info tb_build_windows = {
-    "windows", ".exe", true, false, "windows-" TB_BUILD_HOST_ARCH, TB_BUILD_DESKTOP_RESOURCES};
+static const tb_build_host_info tb_build_windows = {"windows",
+                                                    ".exe",
+                                                    "bin",
+                                                    "",
+                                                    ".dll",
+                                                    true,
+                                                    false,
+                                                    "windows-" TB_BUILD_HOST_ARCH,
+                                                    TB_BUILD_DESKTOP_RESOURCES};
 
 const tb_build_host_info *tb_build_host(void)
 {

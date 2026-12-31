@@ -17,7 +17,9 @@ Nothing is listed: a file added under src/ or data/ is found by the next build.
 
   src/            Every .c and .cpp file, in any directories. A header is included
                   by its path from src/: "player/player.h".
-  src/main.c      The entry point, or main.cpp, which tests are built without.
+  src/main.c      The entry point, or main.cpp, which tests are built without. A
+                  library has none.
+  include/        A library's headers, which are installed with it.
   src/**/*_test.c Tests, or *_test.cpp, in cases of TB_TEST() (badger/test.h). Each
                   is a test of CTest's, and none is in the program.
   data/           What the program reads. It is packed into the program, under
@@ -30,6 +32,13 @@ It makes these targets, which a CMakeLists.txt may add to after the call:
   program         The program, named by the manifest's `binary`.
   program_code    The code that the program and its tests share: all but main.
   program_tests   The tests, where there are any.
+
+Of a project whose type is "library" these are `library`, a shared library,
+`library_code` and `library_tests`. badger is in it, linked statically, and none of
+badger's functions are its own: what its headers mark with <NAME>_API is all that a
+program sees, where <NAME> is `binary` in capitals, with _ for what C has no letter for.
+badger_project() defines <NAME>_BUILDING for its own code. It is installed as a CMake
+package: a program finds it with find_package(<binary>) and links <binary>::<binary>.
 
 `cmake --install` installs the program at the top of its prefix, and beside the program of
 a Debug build its symbols, where they are not in it. What else the
@@ -74,6 +83,11 @@ function(badger_project)
         set(CMAKE_BUILD_TYPE Debug CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
     endif()
 
+    # What the targets are named after: `program`, or `library`.
+    set(kind program)
+    if(project_type STREQUAL "library")
+        set(kind library)
+    endif()
     set(root "${CMAKE_CURRENT_SOURCE_DIR}/src")
     file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${root}/*.c" "${root}/*.cpp")
     file(GLOB_RECURSE headers CONFIGURE_DEPENDS "${root}/*.h" "${root}/*.hpp")
@@ -82,20 +96,23 @@ function(badger_project)
     list(FILTER tests INCLUDE REGEX "_test\\.(c|cpp)$")
     list(FILTER sources EXCLUDE REGEX "_test\\.(c|cpp)$")
     set(main "")
+    if(kind STREQUAL "library" AND NOT sources)
+        message(FATAL_ERROR "badger_project: ${root} has no .c or .cpp file for the library")
+    endif()
     foreach(file IN ITEMS "${root}/main.c" "${root}/main.cpp")
-        if(file IN_LIST sources)
+        if(kind STREQUAL "program" AND file IN_LIST sources)
             list(APPEND main "${file}")
         endif()
     endforeach()
     list(LENGTH main count)
-    if(count EQUAL 0)
+    if(kind STREQUAL "program" AND count EQUAL 0)
         message(FATAL_ERROR
             "badger_project: ${root} has no main.c or main.cpp, where the program starts")
     elseif(count EQUAL 2)
         message(FATAL_ERROR
             "badger_project: ${root} has both main.c and main.cpp: a program starts in one")
     endif()
-    list(REMOVE_ITEM sources "${main}")
+    list(REMOVE_ITEM sources ${main})
     source_group(TREE "${root}" FILES "${main}" ${sources} ${headers} ${tests})
 
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -108,24 +125,28 @@ function(badger_project)
         set(files "data=${CMAKE_CURRENT_SOURCE_DIR}/data")
     endif()
 
-    add_executable(program "${main}" ${headers})
-    set(targets program)
+    if(kind STREQUAL "library")
+        add_library(library SHARED ${headers})
+    else()
+        add_executable(program "${main}" ${headers})
+    endif()
+    set(targets ${kind})
     set(code "")
     if(sources)
-        add_library(program_code OBJECT ${sources})
-        list(APPEND targets program_code)
-        set(code program_code)
+        add_library(${kind}_code OBJECT ${sources})
+        list(APPEND targets ${kind}_code)
+        set(code ${kind}_code)
     endif()
     if(tests)
-        badger_add_test_executable(program_tests SOURCES ${tests})
-        list(APPEND targets program_tests)
+        badger_add_test_executable(${kind}_tests SOURCES ${tests})
+        list(APPEND targets ${kind}_tests)
     endif()
     foreach(target IN LISTS targets)
         target_include_directories(${target} PRIVATE "${root}" "${generated}")
         badger_project_compile_settings(${target})
         # The shared code brings the libraries with it: named here again, each
         # would be on the linker's command line twice, which Apple's warns of.
-        if(target STREQUAL "program_code" OR NOT code)
+        if(target STREQUAL "${kind}_code" OR NOT code)
             target_link_libraries(${target} PUBLIC ${arg_LIBRARIES} TenaciousBadger::badger_static)
         else()
             target_link_libraries(${target} PRIVATE ${code})
@@ -133,13 +154,19 @@ function(badger_project)
     endforeach()
 
     # The same place with every generator: bin/Debug/<binary>.
-    set_target_properties(program PROPERTIES OUTPUT_NAME "${project_binary}"
-        RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
-    badger_project_link_settings(program)
-    install(TARGETS program RUNTIME DESTINATION .)
-    badger_project_install_symbols(program "${project_binary}")
+    set(output "$<1:${CMAKE_CURRENT_BINARY_DIR}/bin/$<CONFIG>>")
+    set_target_properties(${kind} PROPERTIES OUTPUT_NAME "${project_binary}"
+        RUNTIME_OUTPUT_DIRECTORY "${output}" LIBRARY_OUTPUT_DIRECTORY "${output}"
+        ARCHIVE_OUTPUT_DIRECTORY "${output}")
+    badger_project_link_settings(${kind})
+    if(kind STREQUAL "library")
+        badger_project_library(library "${targets}" "${project_binary}" "${project_project_version}")
+    else()
+        install(TARGETS program RUNTIME DESTINATION .)
+        badger_project_install_symbols(program "." "${project_binary}")
+    endif()
     if(WIN32)
-        badger_project_resources(program "${manifest}" "${generated}")
+        badger_project_resources(${kind} "${manifest}" "${generated}")
     endif()
     set(carried "")
     if(arg_SCREENS)
@@ -157,9 +184,58 @@ function(badger_project)
             target_link_options(program PRIVATE "/ENTRY:mainCRTStartup")
         endif()
     endif()
-    badger_target_files(program NAME project_files ${carried} EMPTY FILES ${files})
+    badger_target_files(${kind} NAME project_files ${carried} EMPTY FILES ${files})
     if(tests)
-        badger_target_files(program_tests NAME project_files EMPTY FILES ${files})
+        badger_target_files(${kind}_tests NAME project_files EMPTY FILES ${files})
+    endif()
+endfunction()
+
+# What makes a library of a project one that other programs link: it gives them what its
+# headers mark with <NAME>_API and nothing else, badger's own functions least of all, and
+# CMake finds it, installed, as <binary>::<binary>.
+function(badger_project_library target targets binary version)
+    # The name as C has names: weather_report. badger new makes it of `binary` too.
+    string(TOLOWER "${binary}" symbol)
+    string(REGEX REPLACE "[^a-z0-9]+" "_" symbol "${symbol}")
+    string(REGEX REPLACE "^([0-9])" "lib\\1" symbol "${symbol}")
+    string(TOUPPER "${symbol}" upper)
+    foreach(each IN LISTS targets)
+        target_include_directories(${each} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        target_compile_definitions(${each} PRIVATE "${upper}_BUILDING")
+        set_target_properties(${each} PROPERTIES POSITION_INDEPENDENT_CODE ON
+            C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+    endforeach()
+    if(NOT APPLE AND NOT MSVC)
+        target_link_options(${target} PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined)
+    endif()
+    set_target_properties(${target} PROPERTIES EXPORT_NAME "${binary}")
+    target_include_directories(${target} INTERFACE "$<INSTALL_INTERFACE:include>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+    add_library(${binary}::${binary} ALIAS ${target})
+
+    set(package "lib/cmake/${binary}")
+    # Before 1.0.0 a minor version may break what the last one had.
+    set(compatible SameMajorVersion)
+    if(version MATCHES "^0\\.")
+        set(compatible SameMinorVersion)
+    endif()
+    string(REGEX MATCH "^[0-9.]+" release "${version}")
+    include(CMakePackageConfigHelpers)
+    write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/${binary}ConfigVersion.cmake"
+        VERSION "${release}" COMPATIBILITY ${compatible})
+    install(TARGETS ${target} EXPORT badger_project_library RUNTIME DESTINATION bin
+        LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
+    install(EXPORT badger_project_library FILE "${binary}Config.cmake"
+        NAMESPACE "${binary}::" DESTINATION "${package}")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${binary}ConfigVersion.cmake"
+        DESTINATION "${package}")
+    if(IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        install(DIRECTORY include/ DESTINATION include)
+    endif()
+    if(WIN32)
+        badger_project_install_symbols(${target} bin "${binary}")
+    else()
+        badger_project_install_symbols(${target} lib "lib${binary}.dylib")
     endif()
 endfunction()
 
@@ -207,16 +283,16 @@ endfunction()
 # What a debugger reads of a build that has it, installed beside the program: a .pdb on
 # Windows, and a .dSYM on macOS, gathered from the object files, which stay where they were
 # compiled. On Linux it is in the program.
-function(badger_project_install_symbols target binary)
+function(badger_project_install_symbols target directory name)
     if(MSVC)
-        install(FILES "$<TARGET_PDB_FILE:${target}>" DESTINATION .
+        install(FILES "$<TARGET_PDB_FILE:${target}>" DESTINATION "${directory}"
             CONFIGURATIONS Debug RelWithDebInfo)
     elseif(APPLE)
         find_program(BADGER_DSYMUTIL dsymutil REQUIRED)
         install(CODE "
             if(CMAKE_INSTALL_CONFIG_NAME MATCHES \"^(Debug|RelWithDebInfo)$\")
                 execute_process(COMMAND \"${BADGER_DSYMUTIL}\" \"$<TARGET_FILE:${target}>\"
-                    -o \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${binary}.dSYM\"
+                    -o \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${directory}/${name}.dSYM\"
                     COMMAND_ERROR_IS_FATAL ANY)
             endif()")
     endif()
@@ -264,6 +340,22 @@ function(badger_project_resources target manifest generated)
             message(FATAL_ERROR "badger_project: the manifest's icon is not there: ${picture}")
         endif()
     endif()
+    get_target_property(type ${target} TYPE)
+    if(type STREQUAL "SHARED_LIBRARY")
+        # Explorer shows no icon of a library's own.
+        set(PROJECT_RC_icon "")
+        set(PROJECT_RC_type VFT_DLL)
+        set(PROJECT_RC_suffix .dll)
+        configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/badger_project.rc.in"
+            "${generated}/${target}.rc" @ONLY)
+        set_source_files_properties("${generated}/${target}.rc" PROPERTIES
+            COMPILE_DEFINITIONS "$<$<CONFIG:Debug>:PROJECT_DEBUG>")
+        target_sources(${target} PRIVATE "${generated}/${target}.rc")
+        return()
+    endif()
+    set(PROJECT_RC_icon "1 ICON \"${generated}/program.ico\"")
+    set(PROJECT_RC_type VFT_APP)
+    set(PROJECT_RC_suffix .exe)
     set(tool badger-icon)
     if(TARGET TenaciousBadger::badger-icon)
         set(tool TenaciousBadger::badger-icon)

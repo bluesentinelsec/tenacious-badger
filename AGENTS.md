@@ -70,7 +70,7 @@ A project is one of four kinds (decision 0010):
 | --- | --- |
 | `app` | A game or a multi-media application, started from a scene |
 | `tool` | A command-line program or a daemon: `main(args)` |
-| `library` | Ruby code other projects require |
+| `library` | A shared library in C or C++, with the runtime inside it (decision 0061), or Ruby code other projects require |
 | `plugin` | One tool of the studio, exchanging files with the others |
 
 Windows is the reference platform, where the D3D12 path and the vendor

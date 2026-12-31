@@ -7,8 +7,15 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-static const tb_build_host_info tb_build_macos = {
-    "macos", "", false, true, "macos-" TB_BUILD_HOST_ARCH, TB_BUILD_DESKTOP_BUNDLE};
+static const tb_build_host_info tb_build_macos = {"macos",
+                                                  "",
+                                                  "lib",
+                                                  "lib",
+                                                  ".dylib",
+                                                  false,
+                                                  true,
+                                                  "macos-" TB_BUILD_HOST_ARCH,
+                                                  TB_BUILD_DESKTOP_BUNDLE};
 
 const tb_build_host_info *tb_build_host(void)
 {

@@ -1,0 +1,10 @@
+/* A file named _test.cpp holds tests: it is found, and never ships. */
+#include "@SYMBOL@/@SYMBOL@.h"
+
+#include "badger/semver.h"
+#include "badger/test.h"
+
+TB_TEST(library, has_a_version)
+{
+    TB_TEST_EXPECT(tb_semver_is_valid(@SYMBOL@_version()));
+}

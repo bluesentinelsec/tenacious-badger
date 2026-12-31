@@ -121,7 +121,7 @@
 typedef enum tb_project_field
 {
     TB_PROJECT_FIELD_NAME,     /**< The display name, free text. */
-    TB_PROJECT_FIELD_TYPE,     /**< The type: `app` or `tool`. */
+    TB_PROJECT_FIELD_TYPE,     /**< The type: `app`, `tool` or `library`. */
     TB_PROJECT_FIELD_LANGUAGE, /**< What it is written in: `c`, `cpp` or `c++`, which is `cpp`; or
                                   `ruby` for a tool. */
     TB_PROJECT_FIELD_VERSION,  /**< The starting version, a semantic version. */

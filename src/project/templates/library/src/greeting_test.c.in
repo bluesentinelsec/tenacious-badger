@@ -1,0 +1,19 @@
+#include "@SYMBOL@/greeting.h"
+
+#include "badger/test.h"
+
+TB_TEST(greeting, greets_a_name)
+{
+    char text[64] = {0};
+
+    @SYMBOL@_greet("Seattle", text, sizeof(text));
+    TB_TEST_EXPECT_STRING(text, ==, "Hello, Seattle!");
+}
+
+TB_TEST(greeting, cuts_a_name_that_does_not_fit)
+{
+    char text[8] = {0};
+
+    @SYMBOL@_greet("Seattle", text, sizeof(text));
+    TB_TEST_EXPECT_STRING(text, ==, "Hello, ");
+}

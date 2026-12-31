@@ -168,7 +168,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
         expect(manifest['type'] == kind and manifest['language'] == language, name,
                manifest)
         expect(manifest['engine'] == 'latest', name, manifest)
-    for options in [['--type', 'library'], ['--type', 'plugin'],
+    for options in [['--type', 'library', '--language', 'ruby'], ['--type', 'plugin'],
                     ['--type', 'app', '--language', 'ruby']]:
         status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)
         expect(status == 2 and 'not implemented yet' in err, f'{options}: {status}', out + err)

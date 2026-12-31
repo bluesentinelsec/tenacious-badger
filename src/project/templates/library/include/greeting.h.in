@@ -1,0 +1,22 @@
+/* Greets a name. Replace it with the library's own work. */
+#ifndef @UPPER@_GREETING_H
+#define @UPPER@_GREETING_H
+
+#include "@SYMBOL@/export.h"
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+/* Writes the greeting for `name` to `buffer`, always terminated, and cut short where it
+ * does not fit. */
+@UPPER@_API void @SYMBOL@_greet(const char *name, char *buffer, size_t capacity);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

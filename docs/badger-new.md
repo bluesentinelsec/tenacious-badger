@@ -71,7 +71,8 @@ badger init [--flag value]...       the same command: init is an alias of new
 - **The project type is `--type`:**
   - `app`, a game or a multi-media application, is the default;
   - `tool` is a command-line program;
-  - `library` and `plugin` come later.
+  - `library`, a shared library in C or C++ ([projects](projects.md#a-shared-library)).
+  - `plugin` comes later.
 - **The language is `--language`:**
   - `c` is the default;
   - `cpp`, also written `c++`, is C++;
@@ -108,7 +109,7 @@ Type
 
     ● app        a game or a multi-media application
     ○ tool       a command-line program
-    ○ library    Ruby code other projects require       later
+    ○ library    a shared library, for programs to link
     ○ plugin     one tool of the studio                 later
 
   app › tool
@@ -322,7 +323,7 @@ and run `git init`.
 | Flag | What it sets | Default | Asked when missing? |
 | --- | --- | --- | --- |
 | `--name <text>` | The display name, from which the others are derived | `My Game` or `My Tool`, or the name of `--directory` when it's given | Yes |
-| `--type <app\|tool>` | The kind of project (`library` and `plugin` later) | `app`; `tool` with `--language ruby` | Yes |
+| `--type <app\|tool\|library>` | The kind of project (`plugin` later) | `app`; `tool` with `--language ruby` | Yes |
 | `--language <c\|cpp\|ruby>` | What it is written in: `ruby` is for a tool | `c` | Yes |
 | `--version <semver>` | Starting version, `MAJOR.MINOR.PATCH` | `0.1.0` | Yes |
 | `--description <text>` | One-line description | `A game made with badger.` or `A command-line tool made with badger.` | Yes |
