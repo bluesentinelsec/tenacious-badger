@@ -30,10 +30,18 @@ jobs:
       # (decision 0021), since macOS runners are scarce.
       matrix:
         include:
+          # Direct3D draws on the processor here, which is slow under a sanitizer:
+          # two jobs share the tests, each taking every second one.
           - os: windows-2025-vs2026
-            compiler: MSVC ASan
+            compiler: MSVC ASan, 1 of 2
             cc: cl
             option: TB_ENABLE_SANITIZERS
+            tests: 1,,2
+          - os: windows-2025-vs2026
+            compiler: MSVC ASan, 2 of 2
+            cc: cl
+            option: TB_ENABLE_SANITIZERS
+            tests: 2,,2
           - os: ubuntu-26.04
             compiler: GCC ASan + UBSan
             cc: gcc
@@ -91,4 +99,4 @@ jobs:
       # than the job running out of time with no test to blame. The tests of the
       # ordinary programs, which are built here too, are the CI workflow's to run.
       - name: Test
-        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$"
+        run: ctest --test-dir build/sanitizer -C Debug --output-on-failure --no-tests=error --parallel --timeout 300 --tests-regex "\.sanitized$" ${{ matrix.tests && format('--tests-information "{0}"', matrix.tests) }}
