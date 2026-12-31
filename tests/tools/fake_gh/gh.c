@@ -4,6 +4,7 @@
 #include "badger/environment.h"
 #include "badger/file.h"
 #include "badger/fmt.h"
+#include "badger/process.h"
 #include "badger/str.h"
 
 #include <stdbool.h>
@@ -68,7 +69,7 @@ static void read_variable(const char *name, char *buffer, size_t capacity)
     }
 }
 
-static bool write_log(const char *path, int count, char **arguments)
+static bool write_log(const char *path, size_t count, const char *const *arguments)
 {
     tb_file file = {0};
     uint64_t end = 0;
@@ -76,7 +77,7 @@ static bool write_log(const char *path, int count, char **arguments)
     char line[TEXT_CAPACITY] = {0};
     size_t used = 0;
 
-    for (int index = 1; index < count && used < sizeof(line); index++)
+    for (size_t index = 1; index < count && used < sizeof(line); index++)
     {
         used += tb_fmt_buffer(line + used, sizeof(line) - used, "%s%s", index > 1 ? "|" : "",
                               arguments[index]);
@@ -92,7 +93,7 @@ static bool write_log(const char *path, int count, char **arguments)
     return tb_file_close(&file) == TB_FS_OK && kept && written == used + 1;
 }
 
-int main(int count, char **arguments)
+static int answer(size_t count, const char *const *arguments)
 {
     char mode[TEXT_CAPACITY] = {0};
     char value[TEXT_CAPACITY] = {0};
@@ -118,4 +119,18 @@ int main(int count, char **arguments)
         status = create(mode);
     }
     return tb_fmt_flush() ? status : EXIT_FAILURE;
+}
+
+/* The arguments are read as UTF-8, as gh reads them, and not in Windows' code page. */
+int main(int count, char **values)
+{
+    tb_arguments arguments = TB_ARGUMENTS_INIT;
+    int status = EXIT_FAILURE;
+
+    if (tb_process_get_arguments(count, values, &arguments))
+    {
+        status = answer(arguments.count, arguments.values);
+        tb_process_release_arguments(&arguments);
+    }
+    return status;
 }
