@@ -98,6 +98,22 @@ static uint64_t tb_build_pe_offset(tb_build_image *image, const tb_build_section
     return 0;
 }
 
+/* Reads where a PE32+ file's optional header is, and its sections. */
+static bool tb_build_open_pe(tb_build_image *image, uint64_t *optional, tb_build_sections *sections)
+{
+    const uint64_t header = tb_build_number(image, 0x3C, 4);
+
+    *optional = header + 24;
+    sections->at = *optional + tb_build_number(image, header + 20, 2);
+    sections->count = (size_t)tb_build_number(image, header + 6, 2);
+    if (tb_build_number(image, header, 4) != 0x4550u ||
+        tb_build_number(image, *optional, 2) != 0x20Bu)
+    {
+        image->good = false;
+    }
+    return image->good;
+}
+
 static void tb_build_read_pe(tb_build_image *image, tb_build_strings *links)
 {
     /* Each table: its place among the directories, the size of an entry, and where
@@ -108,15 +124,11 @@ static void tb_build_read_pe(tb_build_image *image, tb_build_strings *links)
         uint32_t entry;
         uint32_t name;
     } tables[] = {{1, 20, 12}, {13, 32, 4}};
-    const uint64_t header = tb_build_number(image, 0x3C, 4);
-    const uint64_t optional = header + 24;
-    const tb_build_sections sections = {optional + tb_build_number(image, header + 20, 2),
-                                        (size_t)tb_build_number(image, header + 6, 2)};
+    uint64_t optional = 0;
+    tb_build_sections sections = {0};
 
-    if (tb_build_number(image, header, 4) != 0x4550u ||
-        tb_build_number(image, optional, 2) != 0x20Bu)
+    if (!tb_build_open_pe(image, &optional, &sections))
     {
-        image->good = false;
         return;
     }
     for (size_t index = 0; index < TB_BUILD_COUNT_OF(tables); index++)
@@ -136,6 +148,36 @@ static void tb_build_read_pe(tb_build_image *image, tb_build_strings *links)
             name = tb_build_number(image, entry + tables[index].name, 4);
         }
     }
+}
+
+/* An entry of the debug directory that names a file of symbols; the others say how the
+ * program was made. */
+static bool tb_build_pe_symbols(tb_build_image *image)
+{
+    uint64_t optional = 0;
+    tb_build_sections sections = {0};
+
+    if (!tb_build_open_pe(image, &optional, &sections))
+    {
+        return false;
+    }
+    const uint64_t directory = optional + 112 + 8 * 6;
+    const uint64_t table = tb_build_number(image, directory, 4);
+    const uint64_t count = tb_build_number(image, directory + 4, 4) / 28;
+    if (table == 0)
+    {
+        return false;
+    }
+    const uint64_t entries = tb_build_pe_offset(image, &sections, table);
+    for (uint64_t index = 0; image->good && index < count; index++)
+    {
+        /* IMAGE_DEBUG_TYPE_CODEVIEW. */
+        if (tb_build_number(image, entries + 28 * index + 12, 4) == 2)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
@@ -206,6 +248,27 @@ static void tb_build_read_elf(tb_build_image *image, tb_build_strings *links)
     }
 }
 
+/* A section that is a symbol table, which strip removes with all else of a debugger's. */
+static bool tb_build_elf_symbols(tb_build_image *image)
+{
+    const uint64_t sections = tb_build_number(image, 40, 8);
+    const uint64_t count = tb_build_number(image, 60, 2);
+
+    if (tb_build_number(image, 4, 2) != 0x0102u)
+    {
+        image->good = false;
+    }
+    for (uint64_t index = 0; image->good && index < count; index++)
+    {
+        /* SHT_SYMTAB. */
+        if (tb_build_number(image, sections + 64 * index + 4, 4) == 2)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* ---------------------------------------------------------------------------
  * macOS: the library commands of a 64-bit Mach-O file.
  * ------------------------------------------------------------------------- */
@@ -232,6 +295,71 @@ static void tb_build_read_mach_o(tb_build_image *image, tb_build_strings *links)
         }
         command += size;
     }
+}
+
+/* A symbol that is a debugger's, among those of one symbol table command. */
+static bool tb_build_mach_o_table_symbols(tb_build_image *image, uint64_t command)
+{
+    const uint64_t symbols = tb_build_number(image, command + 8, 4);
+    const uint64_t count = tb_build_number(image, command + 12, 4);
+
+    for (uint64_t index = 0; image->good && index < count; index++)
+    {
+        /* N_STAB. */
+        if ((tb_build_number(image, symbols + 16 * index + 4, 1) & 0xE0u) != 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool tb_build_mach_o_symbols(tb_build_image *image)
+{
+    const uint64_t count = tb_build_number(image, 16, 4);
+    uint64_t command = 32;
+
+    for (uint64_t index = 0; image->good && index < count; index++)
+    {
+        const uint64_t size = tb_build_number(image, command + 4, 4);
+        /* LC_SYMTAB. */
+        if (tb_build_number(image, command, 4) == 2)
+        {
+            return tb_build_mach_o_table_symbols(image, command);
+        }
+        if (size < 8)
+        {
+            image->good = false;
+        }
+        command += size;
+    }
+    return false;
+}
+
+bool tb_build_read_symbols(const uint8_t *bytes, size_t size, bool *symbols)
+{
+    tb_build_image image = {bytes, size, true};
+    const uint64_t magic = tb_build_number(&image, 0, 4);
+    bool found = false;
+
+    if ((magic & 0xFFFFu) == 0x5A4Du)
+    {
+        found = tb_build_pe_symbols(&image);
+    }
+    else if (magic == 0x464C457Fu)
+    {
+        found = tb_build_elf_symbols(&image);
+    }
+    else if (magic == 0xFEEDFACFu)
+    {
+        found = tb_build_mach_o_symbols(&image);
+    }
+    else
+    {
+        image.good = false;
+    }
+    *symbols = image.good && found;
+    return image.good;
 }
 
 bool tb_build_read_links(const uint8_t *bytes, size_t size, tb_build_strings *links)

@@ -38,7 +38,8 @@ out/dist/Weather-Report-0.1.0-windows-x64.json          the dist manifest, for b
 ```
 
 - **Its name** is `<binary>-<version>-<os>-<arch>`. The OS is `windows`,
-  `macos` or `linux`, and the architecture is `x64` or `arm64`.
+  `macos` or `linux`, and the architecture is `x64` or `arm64`. A build with `--debug`
+  ends in `-debug`.
 - **The archive** is a `.zip` on Windows and a `.tar.gz` on macOS and Linux.
   It holds the folder, with the program executable.
 - **The folder is made fresh** on every build, so nothing from an earlier
@@ -195,6 +196,7 @@ for the build, and removed when the build ends.
   "id": "io.github.bluesentinelsec.weather-report",
   "module": "github.com/bluesentinelsec/weather-report",
   "target": "linux-x64",
+  "configuration": "release",
   "badger_version": "0.13.0",
   "entry": "Weather-Report",
   "data": "embed",

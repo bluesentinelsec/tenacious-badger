@@ -1,4 +1,4 @@
-/* A project in C packaged (badger/project_build.h): its Release build, with what its
+/* A project in C packaged (badger/project_build.h): its build, with what its
  * CMakeLists.txt installs, laid out as its system has a program, signed, and put in
  * an archive with its licenses. The archive is then unpacked and its program run, so
  * that what is given to people has been seen to start. */
@@ -116,6 +116,24 @@ static void tb_build_choose_layout(tb_build_session *session, tb_build_layout_pa
     session->zip = true;
 }
 
+/* Where in the folder that ships a file that CMake installed goes: the program to its
+ * place, and the rest beside it, or in its bundle. The symbols that badger_project()
+ * installs of a debug build are beside the bundle, which macOS finds them by. The caller
+ * frees. */
+static char *tb_build_place(const tb_build_session *session, const tb_build_layout_paths *paths,
+                            const char *file, bool program)
+{
+    if (program)
+    {
+        return tb_str_dup(NULL, session->program);
+    }
+    char *const symbols = tb_fmt_string(NULL, "%s.dSYM/", session->project.binary);
+    char *const place = tb_str_starts_with(file, symbols) ? tb_str_dup(NULL, file)
+                                                          : tb_str_cat(NULL, paths->extras, file);
+    tb_str_free(NULL, symbols);
+    return place;
+}
+
 /* Has CMake install the project, and moves each file to its place, which keeps a
  * program one that can be run. False, said. */
 static bool tb_build_stage(tb_build_native *native, const tb_build_layout_paths *paths)
@@ -138,8 +156,7 @@ static bool tb_build_stage(tb_build_native *native, const tb_build_layout_paths 
     {
         const bool program = tb_str_equal(files.items[index], binary);
         char *const from = tb_build_join(installed, files.items[index]);
-        char *const place = program ? tb_str_dup(NULL, session->program)
-                                    : tb_str_cat(NULL, paths->extras, files.items[index]);
+        char *const place = tb_build_place(session, paths, files.items[index], program);
         char *const to = tb_build_join(session->dist_folder, place);
         found = found || program;
         good = tb_build_make_parent(session, to) &&
@@ -397,6 +414,27 @@ static bool tb_build_check_links(const tb_build_session *session, const char *pr
     return good;
 }
 
+/* That a release build has no symbols, which tell of its source and make it large. False,
+ * said. */
+static bool tb_build_check_symbols(const tb_build_session *session, const char *program)
+{
+    size_t size = 0;
+    uint8_t *const bytes = tb_build_read_file(program, &size);
+    bool symbols = false;
+    const bool read = bytes != NULL && tb_build_read_symbols(bytes, size, &symbols);
+
+    tb_free(bytes);
+    if (read && symbols && !session->options->debug)
+    {
+        tb_build_error(session,
+                       "CMakeLists.txt:1:1: error: the release build has debug symbols: take out "
+                       "what adds them, such as /DEBUG or -g in its link options, or package the "
+                       "debug build with --debug. --no-check packages it as it is [symbols]\n");
+        return false;
+    }
+    return true;
+}
+
 /* Unpacks the archive, by CMake's reader of archives and not the writer's own, and
  * checks the program in it. False, said. */
 static bool tb_build_check_archive(tb_build_native *native)
@@ -410,7 +448,8 @@ static bool tb_build_check_archive(tb_build_native *native)
         tb_build_remove_tree(unpacked) && tb_build_make_directories(unpacked) &&
         tb_build_run_program(session, "unpacking the archive", session->toolchain.cmake, arguments,
                              sizeof(arguments) / sizeof(arguments[0]), unpacked) &&
-        tb_build_check_links(session, program, folder) && tb_build_check_version(session, program);
+        tb_build_check_links(session, program, folder) &&
+        tb_build_check_symbols(session, program) && tb_build_check_version(session, program);
 
     (void)tb_build_remove_tree(unpacked);
     tb_str_free(NULL, program);
@@ -454,7 +493,7 @@ int tb_project_package(const tb_project_package_options *options, char **archive
 
     TB_ASSERT(options != NULL && options->directory != NULL);
     const tb_project_build_options build = {.directory = options->directory,
-                                            .release = true,
+                                            .release = !options->debug,
                                             .verbose = options->verbose,
                                             .console = options->console,
                                             .color = options->color,
@@ -465,8 +504,9 @@ int tb_project_package(const tb_project_package_options *options, char **archive
     {
         const tb_build_session *const session = &native.session;
         char *const said = tb_fmt_string(
-            NULL, "Packaged %s %s for %s%s\n", session->project.binary, session->project.version,
-            session->target, options->no_check ? ", not checked" : "; it runs from its archive");
+            NULL, "Packaged %s %s for %s%s%s\n", session->project.binary, session->project.version,
+            session->target, options->debug ? ", with its symbols" : "",
+            options->no_check ? ", not checked" : "; it runs from its archive");
         tb_build_echo(session, said, tb_str_length(said));
         tb_str_free(NULL, said);
     }

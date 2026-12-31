@@ -164,19 +164,24 @@ typedef struct tb_project_package_options
     tb_color_when color;
     /** As tb_project_build_options::engine. */
     const char *engine;
+    /** Package the debug build, with what a debugger reads: for a tester, or to find what
+     * goes wrong on another machine. Otherwise the release build, which has none of it. */
+    bool debug;
 } tb_project_package_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL}
+#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL, false}
 
 /**
  * @brief Package a project's program for people to download and run on systems like
  * this one.
  *
- * The program is built for release, and what the project's `CMakeLists.txt`
+ * The program is built for release, stripped of symbols, and what the project's `CMakeLists.txt`
  * installs, with CMake's install(), goes with it. In `out/dist` are then a folder
  * named `<binary>-<version>-<target>`, an archive of it, the archive's SHA-256, and a
- * JSON file that describes both. The folder has the program, `LICENSE`, `NOTICES` with
+ * JSON file that describes both. With `options->debug` it is the debug build, `-debug`
+ * ends its name, and its symbols go with it: `<binary>.pdb` on Windows, `<binary>.dSYM` on
+ * macOS, and in the program on Linux. The folder has the program, `LICENSE`, `NOTICES` with
  * the licenses of what the engine carries, and `README.txt`. An app has what its
  * system's desktop reads: on macOS it is a bundle, `Name.app`, and on Linux it comes with
  * a desktop entry, AppStream metadata and an icon; on Windows these are in the
@@ -185,7 +190,8 @@ typedef struct tb_project_package_options
  *
  * The archive is then unpacked, and its program is run with `--version`, which
  * must write the project's version and exit 0. A library the program needs that is
- * no part of the system, and does not ship with it, is a warning. A package that fails
+ * no part of the system, and does not ship with it, is a warning. A release program with
+ * symbols in it is an error. A package that fails
  * is not left behind.
  *
  * @param options Required; `options->directory` is required.
