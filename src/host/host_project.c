@@ -64,6 +64,16 @@ bool tb_host_check_no_engine(const tb_command_call *call, const char *engine)
     return true;
 }
 
+bool tb_host_check_one_build(const tb_command_call *call, bool debug, bool release)
+{
+    if (debug && release)
+    {
+        tb_command_error(call, "--debug and --release are two builds: give one of them");
+        return false;
+    }
+    return true;
+}
+
 bool tb_host_project_is_native(const char *directory)
 {
     return tb_host_project_is(directory, false);

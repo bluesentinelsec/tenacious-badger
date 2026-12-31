@@ -20,9 +20,13 @@ int tb_host_command_run(const tb_command_call *call)
 {
     const char *const *arguments = NULL;
     size_t argument_count = 0;
+    bool debug = false;
     bool release = false;
     const char *engine = NULL;
     const tb_cli_option options[] = {
+        {.long_name = "debug",
+         .help = "Build a project in C to debug, with symbols and not optimized. The default.",
+         .flag = &debug},
         {.long_name = "release",
          .help = "Build a project in C optimized, as it ships, in place of one to debug.",
          .flag = &release},
@@ -40,6 +44,7 @@ int tb_host_command_run(const tb_command_call *call)
         .epilog = "Examples:\n\n"
                   "  badger run\n"
                   "  badger run --args Seattle\n"
+                  "  badger run --release\n"
                   "  badger -C tools/weather run --args --verbose Seattle\n\n"
                   "The last runs a project elsewhere, and gives its program both words.\n\n",
         .options = options,
@@ -55,6 +60,10 @@ int tb_host_command_run(const tb_command_call *call)
     if (tb_cli_parse(&command, call->count, call->arguments, &outcome) != TB_CLI_OK)
     {
         return tb_command_finish(call, &outcome);
+    }
+    if (!tb_host_check_one_build(call, debug, release))
+    {
+        return TB_CLI_EXIT_USAGE;
     }
     if (!tb_host_project_directory(call, directory, sizeof(directory)))
     {

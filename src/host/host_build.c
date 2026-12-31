@@ -111,7 +111,8 @@ int tb_host_command_build(const tb_command_call *call)
         .description =
             "Build the project in the current directory. It needs a C compiler and CMake. The "
             "program and the tests of a project in C are built, with its own CMakeLists.txt, in "
-            "out/debug or out/release, and the program's path is written. A tool in Ruby is "
+            "out/debug or out/release, and the path of the program, or of the library, is written. "
+            "A tool in Ruby is "
             "shipped as one native program: its Ruby compiled, its data/ packed, and the "
             "runtime with only the features it declares linked in; the folder, its archive and "
             "checksum, and a manifest for badger get go in out/dist. The options but "
@@ -137,9 +138,8 @@ int tb_host_command_build(const tb_command_call *call)
     {
         return TB_BUILD_EXIT_FAILURE;
     }
-    if (debug && release)
+    if (!tb_host_check_one_build(call, debug, release))
     {
-        tb_command_error(call, "--debug and --release are two builds: give one of them");
         return TB_BUILD_EXIT_USAGE;
     }
     if (tb_host_project_is_native(directory))

@@ -1095,7 +1095,7 @@ int tb_host_command_new(const tb_command_call *call)
          .flag = &flags.dry_run},
         {.long_name = "no-scaffold",
          .help = "Leave out the example code and its tests, which show how a project is "
-                 "written. What is left still builds and runs, and in C has one test.",
+                 "written. What is left still builds, and in C has one test.",
          .flag = &flags.no_scaffold},
         {.long_name = "quiet", .help = "Say nothing once it is made.", .flag = &flags.quiet},
         {.long_name = "verbose", .help = "Say more.", .flag = &flags.verbose},
@@ -1110,7 +1110,8 @@ int tb_host_command_new(const tb_command_call *call)
     const tb_cli_command command = {
         .name = call->name,
         .description =
-            "Create a project: a game or a command-line tool, in C unless --language says "
+            "Create a project: a game, a command-line tool or a shared library, in C unless "
+            "--language says "
             "otherwise, that builds and passes its tests as it is. It has a manifest, a README, "
             "a repository and, unless --no-scaffold, example code to replace. Every value is a "
             "named flag. What is not given is asked "
@@ -1121,6 +1122,7 @@ int tb_host_command_new(const tb_command_call *call)
                   "  badger new\n"
                   "  badger new --name \"Weather Report\"\n"
                   "  badger new --name \"Weather Report\" --type tool --yes\n"
+                  "  badger new --name \"Star Kit\" --type library\n"
                   "  badger new --language cpp\n"
                   "  badger new --type tool --language ruby\n"
                   "  badger new --name \"Star Road\" --github --ci github\n"
