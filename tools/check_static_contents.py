@@ -26,7 +26,7 @@ How it knows:
    for one kind: Visual Studio's projects name an object by its source's
    name alone unless two sources of a project share it. Such an object's
    source is looked for by that name under `--sources`, the library's `src`.
-3. **What the program holds.** Its external symbols: from the linker's map
+3. **What the program holds.** Its symbols: from the linker's map
    on Windows (`/MAP`), from `nm` elsewhere. An object is in the program
    when the program holds a symbol that the object, and no other object of
    the library, defines. A name several objects define is no one's: an
@@ -230,11 +230,16 @@ def read_map(text):
 
 
 def read_nm_program(text):
-    """A program's external symbols that it defines, from `nm -g`."""
+    """A program's external symbols that it defines, from `nm`. The library's are hidden from
+    what the program loads, and macOS's linker makes what is hidden local, in a small letter:
+    there, where names begin with an underscore, the local ones count too."""
     symbols = set()
     for line in text.splitlines():
         symbol = NM_SYMBOL.match(line)
-        if symbol and symbol.group(1) != 'U' and symbol.group(1).isupper():
+        if symbol is None or symbol.group(1) == 'U':
+            continue
+        hidden = symbol.group(2).startswith('_') and OWN_NAME.match(symbol.group(2))
+        if symbol.group(1).isupper() or hidden:
             symbols.add(symbol.group(2))
     return symbols
 
@@ -362,7 +367,7 @@ def library_objects(arguments):
 def program_symbols(arguments):
     if arguments.map:
         return read_map(Path(arguments.map).read_text(encoding='utf-8', errors='replace'))
-    return read_nm_program(run([arguments.nm, '-g', str(arguments.program)]))
+    return read_nm_program(run([arguments.nm, str(arguments.program)]))
 
 
 SELF_TEST_DUMPBIN = r"""
@@ -469,8 +474,8 @@ SELF_TEST_NM_MACOS_OBJECTS = """
 
 SELF_TEST_NM_MACOS_PROGRAM = """
 0000000100003f00 T _main
-0000000100003f40 T _tb_fmt_print
-0000000100003f80 T _tb_window_create
+0000000100003f40 t _tb_fmt_print
+0000000100003f80 t _tb_window_create
 """
 
 
