@@ -3,6 +3,18 @@
 
 #include "badger/test.h"
 
+namespace
+{
+
+// The GUI answers what it was given when it is next updated, as in each frame.
+void give(tb_gui *gui, const tb_window_event &event)
+{
+    tb_gui_feed_event(gui, &event);
+    tb_gui_update(gui, 0.0);
+}
+
+} // namespace
+
 TB_TEST(window, counts_the_words_that_are_typed)
 {
     Window window;
@@ -15,13 +27,13 @@ TB_TEST(window, counts_the_words_that_are_typed)
 
     typed.text[0] = 'o';
     typed.text[1] = 'k';
-    tb_gui_feed_event(gui, &typed);
+    give(gui, typed);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(window.status), TB_TEXT("1 word")));
 
     // The menu's key, pressed in the text.
     new_text.key = TB_KEY_N;
     new_text.modifiers = TB_MODIFIER_CONTROL;
-    tb_gui_feed_event(gui, &new_text);
+    give(gui, new_text);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(window.text), TB_TEXT("")));
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(window.status), TB_TEXT("0 words")));
     tb_gui_destroy(gui);
