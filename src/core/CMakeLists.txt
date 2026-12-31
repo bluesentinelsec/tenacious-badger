@@ -45,6 +45,7 @@ set(TB_CORE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/command.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/license.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/naming.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/engine_version.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/semver.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/d3dcompiler.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/decimal.c"

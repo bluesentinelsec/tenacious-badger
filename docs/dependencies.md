@@ -161,7 +161,7 @@ through the versions selected.
 | Highest wins | A diamond takes the highest version any dependent asks for, never a newer one no one asked for |
 | One major | Two major versions of a package asked for by the build are refused, naming both dependents and both versions |
 | Retraction | A version that the newest release of its package retracts is passed over for the lowest later one of its major that is not; the selection says which was skipped and why. With none left, it is refused with the reason |
-| Engine | A package whose `engine` is above this engine's version is refused with the version it needs |
+| Engine | A package whose `engine` is a release above this engine's version is refused with the version it needs. One that names `latest`, a commit or a directory asks for none |
 | Tests | The root's `test_dependencies` are followed, and marked test-only when nothing else reaches them; another package's never are |
 | Platforms | `platform_dependencies` of the platform selected for, the host's by default, are followed |
 | Replace | The root's `replace` takes a package's manifest from a directory, whatever version is asked |

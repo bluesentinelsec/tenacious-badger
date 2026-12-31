@@ -21,10 +21,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Where the engine's CMake package is in the directory it is installed in. */
-#define TB_BUILD_PACKAGE_SUFFIX "/lib/cmake/TenaciousBadger"
-/* The icon of a project that names none, in the engine's CMake package. */
-#define TB_BUILD_DEFAULT_ICON "badger_project.png"
+/* The icon of a project that names none, in an installed engine and in its source. */
+#define TB_BUILD_ICON_INSTALLED "lib/cmake/TenaciousBadger/badger_project.png"
+#define TB_BUILD_ICON_SOURCE "resources/icons/badger.png"
 /* In the tree: what CMake installs, and the archive unpacked. */
 #define TB_BUILD_INSTALLED "installed"
 #define TB_BUILD_UNPACKED "unpacked"
@@ -183,10 +182,9 @@ static bool tb_build_put_icon(const tb_build_native *native, const char *relativ
 {
     const tb_build_session *const session = &native->session;
     const char *const named = session->project.icon;
-    char *const path = named != NULL
-                           ? tb_build_join(session->directory, named)
-                           : tb_fmt_string(NULL, "%s%s/%s", session->sdk, TB_BUILD_PACKAGE_SUFFIX,
-                                           TB_BUILD_DEFAULT_ICON);
+    char *const path = named != NULL ? tb_build_join(session->directory, named)
+                                     : tb_build_engine_file(session, TB_BUILD_ICON_INSTALLED,
+                                                            TB_BUILD_ICON_SOURCE);
     size_t size = 0;
     uint8_t *const bytes = tb_build_read_file(path, &size);
     tb_bitmap *picture = NULL;
@@ -425,35 +423,12 @@ static bool tb_build_check_archive(tb_build_native *native)
  * The package.
  * ------------------------------------------------------------------------- */
 
-/* Finds the directory the engine is installed in, which has its licenses. False,
- * said. */
-static bool tb_build_find_installation(tb_build_native *native)
-{
-    tb_build_session *const session = &native->session;
-    char *const package = tb_build_native_cached(native, "TenaciousBadger_DIR");
-    if (package != NULL && tb_str_ends_with(package, TB_BUILD_PACKAGE_SUFFIX))
-    {
-        session->sdk = tb_str_sub(NULL, package, 0,
-                                  tb_str_length(package) - (sizeof(TB_BUILD_PACKAGE_SUFFIX) - 1));
-    }
-    tb_str_free(NULL, package);
-    if (session->sdk == NULL)
-    {
-        tb_build_error(session,
-                       "badger package: error: the project was built with an engine that is not "
-                       "installed, so its licenses cannot be found: CMakeLists.txt finds one with "
-                       "find_package(TenaciousBadger) [engine]\n");
-        return false;
-    }
-    return true;
-}
-
 /* Everything after the build. False, said. */
 static bool tb_build_package_native(tb_build_native *native, bool check)
 {
     tb_build_session *const session = &native->session;
     tb_build_layout_paths paths = {0};
-    bool good = tb_build_find_installation(native) && tb_build_prepare_dist(session);
+    bool good = tb_build_prepare_dist(session);
 
     if (good)
     {
@@ -482,7 +457,8 @@ int tb_project_package(const tb_project_package_options *options, char **archive
                                             .release = true,
                                             .verbose = options->verbose,
                                             .console = options->console,
-                                            .color = options->color};
+                                            .color = options->color,
+                                            .engine = options->engine};
     const bool good = tb_build_native_run(&native, &build) &&
                       tb_build_package_native(&native, !options->no_check);
     if (good)

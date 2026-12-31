@@ -24,12 +24,14 @@
 static const char *const tb_host_build_data_choices[] = {"embed", "archive"};
 
 /* Builds a project in C, and says where its program is. */
-static int tb_host_build_native(const tb_command_call *call, const char *directory, bool release)
+static int tb_host_build_native(const tb_command_call *call, const char *directory, bool release,
+                                const char *engine)
 {
     const tb_project_build_options native = {.directory = directory,
                                              .release = release,
                                              .verbose = call->style->verbosity > 0,
-                                             .color = call->style->color};
+                                             .color = call->style->color,
+                                             .engine = engine};
     char *program = NULL;
 
     const int code = tb_project_build(&native, &program);
@@ -54,6 +56,7 @@ int tb_host_command_build(const tb_command_call *call)
     bool release = false;
     const char *output = NULL;
     const char *target = NULL;
+    const char *engine = NULL;
     const tb_cli_option options[] = {
         {.short_name = 'd',
          .long_name = "data",
@@ -101,6 +104,7 @@ int tb_host_command_build(const tb_command_call *call)
          .name = "OS-ARCH",
          .help = "Reserved: the machine badger runs on, such as windows-x64, is the only one.",
          .text = &target},
+        tb_host_engine_option(&engine),
     };
     const tb_cli_command command = {
         .name = call->name,
@@ -110,11 +114,12 @@ int tb_host_command_build(const tb_command_call *call)
             "out/debug or out/release, and the program's path is written. A tool in Ruby is "
             "shipped as one native program: its Ruby compiled, its data/ packed, and the "
             "runtime with only the features it declares linked in; the folder, its archive and "
-            "checksum, and a manifest for badger get go in out/dist. The options but --debug "
-            "and --release are for a tool in Ruby.\n\n",
+            "checksum, and a manifest for badger get go in out/dist. The options but "
+            "--debug, --release and --engine are for a tool in Ruby.\n\n",
         .epilog = "Examples:\n\n"
                   "  badger build\n"
                   "  badger build --release\n"
+                  "  badger build --engine 0.14.0\n"
                   "  badger build --data archive --obfuscate\n"
                   "  badger build --obfuscate --password-file secrets/password.txt\n"
                   "  badger -C tools/weather --verbose build --debug -o build-out\n\n",
@@ -142,11 +147,15 @@ int tb_host_command_build(const tb_command_call *call)
         if (data_given || obfuscate || random_key || key_file != NULL || password != NULL ||
             password_file != NULL || output != NULL || target != NULL)
         {
-            tb_command_error(call, "a project in C takes --debug or --release alone");
+            tb_command_error(call, "a project in C takes --debug or --release, and --engine");
             return TB_BUILD_EXIT_USAGE;
         }
         tb_command_flush(call);
-        return tb_host_build_native(call, directory, release);
+        return tb_host_build_native(call, directory, release, engine);
+    }
+    if (!tb_host_check_no_engine(call, engine))
+    {
+        return TB_BUILD_EXIT_USAGE;
     }
     if (password != NULL)
     {

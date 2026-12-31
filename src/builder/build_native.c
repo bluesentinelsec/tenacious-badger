@@ -1,10 +1,10 @@
 /* A project in C built, run and tested (badger/project_build.h): CMake run on
  * the project's own CMakeLists.txt, with the compiler the host adapter finds
- * and the engine installed beside this badger. */
+ * and the engine that the project or the caller names (build_engine.c). */
 #include "build_native.h"
 
 #include "badger/assert.h"
-#include "badger/environment.h"
+#include "badger/engine_version.h"
 #include "badger/fmt.h"
 #include "badger/memory.h"
 #include "badger/process.h"
@@ -13,103 +13,32 @@
 #include "badger/system.h"
 #include "badger/text.h"
 #include "badger/text_builder.h"
-#include "badger/version.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Where the engine's CMake package is, from the directory it is installed in. */
-#define TB_BUILD_PACKAGE_DIRECTORY "lib/cmake/TenaciousBadger"
-#define TB_BUILD_PACKAGE_CONFIG "TenaciousBadgerConfig.cmake"
-/* Where CMake is told to look for packages by its user. */
-#define TB_BUILD_PREFIX_VARIABLE "CMAKE_PREFIX_PATH"
 /* What a tree was configured with: one configured otherwise is made anew. */
 #define TB_BUILD_CONFIGURED_FILE "badger-configured.txt"
+/* How many digits of a directory's hash, or of a commit, name the tree that is built with
+ * the engine there. Two that share them take turns: the tree is made anew. */
+#define TB_BUILD_TREE_DIGITS 4
+#define TB_BUILD_COMMIT_DIGITS 8
 
-/* Text with each backslash made a slash, which CMake reads on every system. */
-static char *tb_build_slashes(const char *path)
-{
-    char *const text = tb_str_dup(NULL, path);
-    for (size_t index = 0; text[index] != '\0'; index++)
-    {
-        text[index] = text[index] == '\\' ? '/' : text[index];
-    }
-    return text;
-}
-
-/* The CMake package that came with this program; NULL for a program with none. */
-static char *tb_build_installed_package(void)
-{
-    /* Where the engine is from the executable's directory: installed, in an
-     * export, and in a macOS bundle (docs/releasing.md). */
-    static const char *const places[] = {"..", "Engine", "../Resources/Engine"};
-    char *const directory = tb_build_executable_directory();
-    char *package = NULL;
-
-    for (size_t index = 0;
-         directory != NULL && package == NULL && index < sizeof(places) / sizeof(places[0]);
-         index++)
-    {
-        char *const engine = tb_build_join(directory, places[index]);
-        char *const found = tb_build_join(engine, TB_BUILD_PACKAGE_DIRECTORY);
-        char *const config = tb_build_join(found, TB_BUILD_PACKAGE_CONFIG);
-        if (tb_build_is_file(config))
-        {
-            package = tb_build_slashes(found);
-        }
-        tb_str_free(NULL, config);
-        tb_str_free(NULL, found);
-        tb_str_free(NULL, engine);
-    }
-    tb_free(directory);
-    return package;
-}
-
-/* What the user names as where to find the engine, to be released with tb_str_free(), or NULL. */
-static char *tb_build_named_prefixes(void)
-{
-    char *prefixes = NULL;
-    (void)tb_environment_get_string(NULL, TB_BUILD_PREFIX_VARIABLE, &prefixes);
-    return prefixes;
-}
-
-/* Finds the engine to link; false, said. */
-static bool tb_build_find_engine(tb_build_native *native)
-{
-    char *const prefixes = tb_build_named_prefixes();
-    const bool named = prefixes != NULL && prefixes[0] != '\0';
-
-    tb_str_free(NULL, prefixes);
-    native->package = tb_build_installed_package();
-    if (native->package != NULL || named)
-    {
-        return true;
-    }
-    tb_build_error(&native->session,
-                   "badger build: error: this badger is not installed, so it has no engine to "
-                   "link a program with: run an installed badger, or name the directory of one "
-                   "in " TB_BUILD_PREFIX_VARIABLE " [engine]\n");
-    return false;
-}
-
-/* What a tree is configured with, one to a line. This badger's version is one: MSBuild
- * takes no notice of a header that changed under a user's AppData, where badger may be
- * installed, and would keep objects of an older engine's. */
+/* What a tree is configured with, one to a line. The engine's own version is one: MSBuild
+ * takes no notice of a header that changed under a user's AppData, and would keep
+ * objects of an older engine's. */
 static char *tb_build_configuration_key(const tb_build_native *native)
 {
     const tb_build_toolchain *const toolchain = &native->session.toolchain;
-    char *const prefixes = tb_build_named_prefixes();
-    char *const key = tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n%s\n", TB_VERSION_STRING,
-                                    native->session.directory,
-                                    native->package != NULL ? native->package
-                                    : prefixes != NULL      ? prefixes
-                                                            : "",
-                                    toolchain->generator != NULL ? toolchain->generator : "",
-                                    toolchain->platform != NULL ? toolchain->platform : "",
-                                    toolchain->identity != NULL ? toolchain->identity : "");
-    tb_str_free(NULL, prefixes);
+    char *const identity = tb_build_engine_identity(native);
+    char *const key =
+        tb_fmt_string(NULL, "%s\n%s\n%s\n%s\n%s\n%s\n", native->session.directory, native->engine,
+                      identity, toolchain->generator != NULL ? toolchain->generator : "",
+                      toolchain->platform != NULL ? toolchain->platform : "",
+                      toolchain->identity != NULL ? toolchain->identity : "");
+    tb_str_free(NULL, identity);
     return key;
 }
 
@@ -119,7 +48,7 @@ static bool tb_build_configure(tb_build_native *native)
 {
     tb_build_session *const session = &native->session;
     char *const stamp = tb_build_join(native->tree, TB_BUILD_CONFIGURED_FILE);
-    char *const key = tb_build_configuration_key(native);
+    char *key = tb_build_configuration_key(native);
     size_t size = 0;
     uint8_t *const kept = tb_build_is_file(stamp) ? tb_build_read_file(stamp, &size) : NULL;
     tb_build_strings arguments = {0};
@@ -146,13 +75,24 @@ static bool tb_build_configure(tb_build_native *native)
     tb_build_generator_arguments(session, &arguments);
     tb_build_strings_push_owned(
         &arguments, tb_fmt_string(NULL, "-DCMAKE_BUILD_TYPE=%s", session->configuration));
-    if (native->package != NULL)
+    if (native->engine_is_other)
     {
         tb_build_strings_push_owned(
-            &arguments, tb_fmt_string(NULL, "-DTenaciousBadger_DIR:PATH=%s", native->package));
+            &arguments, tb_fmt_string(NULL, "-DBADGER_ENGINE:STRING=%s", native->engine));
+    }
+    if (!native->engine_is_directory && !tb_build_is_directory(session->sdk))
+    {
+        char *const said = tb_fmt_string(
+            NULL, "Fetching badger %s, to compile it with the project\n", native->engine);
+        tb_build_echo(session, said, tb_str_length(said));
+        tb_str_free(NULL, said);
+        tb_build_flush(session);
     }
     configured = tb_build_run_program(session, "preparing the build", session->toolchain.cmake,
                                       (const char *const *)arguments.items, arguments.count, NULL);
+    /* Fetched by now, the engine says which it is. */
+    tb_str_free(NULL, key);
+    key = tb_build_configuration_key(native);
     if (configured && !tb_build_write_file(stamp, key, tb_str_length(key)))
     {
         tb_build_error(session, "badger build: error: %s could not be written [output]\n", stamp);
@@ -192,6 +132,20 @@ static bool tb_build_find_files(const tb_build_native *native)
                                 arguments, sizeof(arguments) / sizeof(arguments[0]), NULL);
 }
 
+/* Removes the project's own objects, so that they are compiled again whatever MSBuild
+ * makes of their headers. The engine's are kept: what was fetched does not change. */
+static void tb_build_forget_objects(const tb_build_native *native)
+{
+    static const char *const targets[] = {"program.dir", "program_code.dir", "program_tests.dir"};
+
+    for (size_t index = 0; index < sizeof(targets) / sizeof(targets[0]); index++)
+    {
+        char *const objects = tb_build_join(native->tree, targets[index]);
+        (void)tb_build_remove_tree(objects);
+        tb_str_free(NULL, objects);
+    }
+}
+
 /* Compiles and links; false, said with what the compiler wrote. */
 static bool tb_build_compile(tb_build_native *native)
 {
@@ -200,8 +154,13 @@ static bool tb_build_compile(tb_build_native *native)
     const char *const arguments[] = {
         "--build",    native->tree, "--config",     session->configuration,
         "--parallel", parallel,     "--clean-first"};
-    const size_t count = sizeof(arguments) / sizeof(arguments[0]) -
-                         (tb_build_misses_headers(session, session->directory) ? 0u : 1u);
+    const bool all = native->engine_is_directory && tb_build_misses_headers(session, session->sdk);
+    const size_t count = sizeof(arguments) / sizeof(arguments[0]) - (all ? 0u : 1u);
+
+    if (!all && tb_build_misses_headers(session, session->directory))
+    {
+        tb_build_forget_objects(native);
+    }
     const bool built =
         tb_build_run_program(session, "building", session->toolchain.cmake, arguments, count, NULL);
     tb_str_free(NULL, parallel);
@@ -241,6 +200,39 @@ char *tb_build_native_cached(const tb_build_native *native, const char *name)
     return value;
 }
 
+/* Where CMake builds. Another engine than the project's has trees of its own, so that a
+ * build with it leaves the project's as they were. Their names are short: Windows' tools
+ * take paths of 260 characters at most, and what CMake adds to one is long. */
+static void tb_build_name_tree(tb_build_native *native)
+{
+    const tb_build_session *const session = &native->session;
+    const char *const configuration = session->options->debug ? "debug" : "release";
+    char digits[65] = {0};
+    char *name = NULL;
+
+    if (!native->engine_is_other)
+    {
+        native->tree = tb_build_join(session->output, configuration);
+        return;
+    }
+    if (native->engine_is_directory)
+    {
+        tb_build_sha256_hex(native->engine, tb_str_length(native->engine), digits);
+        name = tb_fmt_string(NULL, "%s-%.*s", configuration, TB_BUILD_TREE_DIGITS, digits);
+    }
+    else if (tb_engine_version_read(native->engine) == TB_ENGINE_VERSION_COMMIT)
+    {
+        name =
+            tb_fmt_string(NULL, "%s-%.*s", configuration, TB_BUILD_COMMIT_DIGITS, native->engine);
+    }
+    else
+    {
+        name = tb_fmt_string(NULL, "%s-%s", configuration, native->engine);
+    }
+    native->tree = tb_build_join(session->output, name);
+    tb_str_free(NULL, name);
+}
+
 /* Where badger_project() has the program written. */
 static void tb_build_name_program(tb_build_native *native)
 {
@@ -254,7 +246,7 @@ static void tb_build_name_program(tb_build_native *native)
 void tb_build_native_release(tb_build_native *native)
 {
     tb_str_free(NULL, native->tree);
-    tb_str_free(NULL, native->package);
+    tb_str_free(NULL, native->engine);
     tb_str_free(NULL, native->built);
     tb_build_session_release(&native->session);
 }
@@ -271,12 +263,12 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     native->options.color = options->color;
     tb_build_session_begin(session, &native->options);
     session->native = true;
-    native->tree = tb_build_join(session->output, options->release ? "release" : "debug");
-    if (!tb_build_load_project(session) || !tb_build_find_toolchain(session) ||
-        !tb_build_find_engine(native))
+    if (!tb_build_load_project(session) || !tb_build_choose_engine(native, options->engine) ||
+        !tb_build_find_toolchain(session))
     {
         return false;
     }
+    tb_build_name_tree(native);
     tb_build_name_program(native);
     char *const said = tb_fmt_string(NULL, "Building %s %s (%s)\n", session->project.binary,
                                      session->project.version, session->configuration);

@@ -59,6 +59,7 @@ typedef struct tb_project_file
      * attributes files, which its template tells apart. */
     const char *name;
     bool example; /* Left out with --no-scaffold. */
+    bool starter; /* Written with --no-scaffold alone: the test of what it leaves. */
     bool ci;      /* Written only with --ci. */
     bool license; /* The text of the plan's license, where badger has it. */
     tb_project_text_function *make;

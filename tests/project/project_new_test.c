@@ -214,6 +214,7 @@ TB_TEST(project_new, every_field_has_a_default)
         "git",
         "none",
         "none",
+        "latest",
     };
 
     for (size_t index = 0; index < TB_PROJECT_FIELD_COUNT; index++)
@@ -488,18 +489,56 @@ static void expect_project(const char *type, const char *language, bool examples
 
 TB_TEST(project_new, projects_in_c_are_written_and_load_as_projects)
 {
-    expect_project("app", "c", true, 13, 0);
-    expect_project("app", "c", false, 9, 0);
-    expect_project("tool", "c", true, 10, 1);
-    expect_project("tool", "c", false, 7, 1);
+    expect_project("app", "c", true, 14, 0);
+    expect_project("app", "c", false, 11, 0);
+    expect_project("tool", "c", true, 11, 1);
+    expect_project("tool", "c", false, 9, 1);
 }
 
 TB_TEST(project_new, projects_in_cpp_are_written_and_load_as_projects)
 {
-    expect_project("app", "cpp", true, 13, 0);
-    expect_project("app", "cpp", false, 9, 0);
-    expect_project("tool", "cpp", true, 10, 1);
-    expect_project("tool", "cpp", false, 7, 1);
+    expect_project("app", "cpp", true, 14, 0);
+    expect_project("app", "cpp", false, 11, 0);
+    expect_project("tool", "cpp", true, 11, 1);
+    expect_project("tool", "cpp", false, 9, 1);
+}
+
+TB_TEST(project_new, names_the_engine_it_is_built_with)
+{
+    static const char *const refused[] = {"newest", "v0.14.0", "0.14", "../engine", ""};
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE), ==, "latest");
+    for (size_t index = 0; index < sizeof(refused) / sizeof(refused[0]); index++)
+    {
+        char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
+        TB_TEST_CONTEXT("%s", refused[index]);
+        TB_TEST_EXPECT(!tb_project_plan_set(plan, TB_PROJECT_FIELD_ENGINE, refused[index], message,
+                                            sizeof(message)));
+        TB_TEST_EXPECT(tb_str_find(message, 0, TB_STR_END, "is not a version of badger. Use") !=
+                       TB_STR_NOT_FOUND);
+    }
+    set(plan, TB_PROJECT_FIELD_ENGINE, "0.14.0");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE), ==, "0.14.0");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
+}
+
+TB_TEST(project_new, a_project_in_ruby_names_no_engine)
+{
+    fake_vcs fake = {.available = true, .user_name = "M"};
+    tb_vcs_registry *const registry = fake_registry(&fake);
+    tb_project_plan *const plan = make_plan("/work", registry);
+
+    set(plan, TB_PROJECT_FIELD_LANGUAGE, "ruby");
+    TB_TEST_EXPECT_STRING(tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE), ==, "");
+    expect_refused(plan, TB_PROJECT_FIELD_ENGINE, "latest",
+                   "A project in Ruby is run and shipped by the badger you have, and names no "
+                   "engine.");
+    tb_project_plan_destroy(plan);
+    tb_vcs_registry_destroy(registry);
 }
 
 TB_TEST(project_new, a_project_in_cpp_says_so_in_its_files)

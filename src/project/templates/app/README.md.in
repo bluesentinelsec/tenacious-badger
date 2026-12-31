@@ -2,8 +2,8 @@
 
 @DESCRIPTION@
 
-It is written in @LANGUAGE@ with badger, and needs CMake, a @LANGUAGE@ compiler and an
-installed badger to build.
+It is written in @LANGUAGE@ with badger, and needs CMake and a @LANGUAGE@ compiler to build.
+badger's library is fetched by the first build, and compiled with it.
 
 ## Build it, run it and test it
 
@@ -29,10 +29,24 @@ cmake --build out/build
 ctest --test-dir out/build -C Debug
 ```
 
+## Which badger it is built with
+
+`engine` in `project.json` says it: `latest`, the newest release when it is fetched, or one
+release, such as `0.14.0`. What was fetched stays until you ask for another:
+
+```
+badger upgrade
+badger build --engine 0.14.0
+```
+
+`badger upgrade` moves the project to the newest. `--engine` is for that build alone, and
+takes the directory of a copy of badger too.
+
 ## Where things are
 
 - `project.json`: the name, the version and what else is said of the project.
   `badger_project.h` gives them to the code.
+- `cmake/badger.cmake`: fetches badger's library, the one that `engine` in `project.json` names.
 - `src/main.@EXTENSION@`: where the program starts. It is thin, and tests are built without it.
 - `src/game.@EXTENSION@`: the game: what happens as it starts, at each step of its time, and in
   each frame. For an application that is no game, have it use `tb_app_profile_desktop()`.

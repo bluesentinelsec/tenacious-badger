@@ -765,6 +765,7 @@ tb_engine_settings_device_options
 tb_engine_settings_quality
 tb_engine_settings_set_quality
 tb_engine_settings_window_options
+tb_engine_version_read
 tb_entry
 tb_entry_class
 tb_environment_get
@@ -1863,6 +1864,7 @@ tb_project_start_scene
 tb_project_test
 tb_project_type
 tb_project_type_summary
+tb_project_upgrade
 tb_quat_from_axis_angle
 tb_quat_from_mat3
 tb_quat_nlerp

@@ -34,6 +34,10 @@
 /* The license's text, for the license the plan names. */
 #define TB_PROJECT_LICENSE_FILE {.name = "LICENSE", .license = true}
 
+/* What has CMake fetch the engine. It is the project's own, so that it is built without
+ * badger too. */
+#define TB_PROJECT_FETCH_FILE {.name = "cmake/badger.cmake", .template_path = "cmake/badger.cmake"}
+
 /* -------------------------------------------------------------------------
  * The files.
  * ------------------------------------------------------------------------- */
@@ -316,6 +320,7 @@ static const tb_project_file tb_project_ruby_tool_files[] = {
 static const tb_project_file tb_project_c_app_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
     {.name = "README.md", .template_path = "app/README.md.in"},
     TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
@@ -328,6 +333,7 @@ static const tb_project_file tb_project_c_app_files[] = {
     {.name = "src/player/player_test.c",
      .example = true,
      .template_path = "app/src/player/player_test.c"},
+    {.name = "src/game_test.c", .starter = true, .template_path = "app/bare/game_test.c"},
     {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
     TB_PROJECT_WORKFLOW,
 };
@@ -335,6 +341,7 @@ static const tb_project_file tb_project_c_app_files[] = {
 static const tb_project_file tb_project_c_tool_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
     {.name = "README.md", .template_path = "tool/README.md.in"},
     TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
@@ -349,6 +356,7 @@ static const tb_project_file tb_project_c_tool_files[] = {
     {.name = "src/greeting/greeting_test.c",
      .example = true,
      .template_path = "tool/src/greeting/greeting_test.c"},
+    {.name = "src/project_test.c", .starter = true, .template_path = "tool/bare/project_test.c"},
     TB_PROJECT_WORKFLOW,
 };
 
@@ -356,6 +364,7 @@ static const tb_project_file tb_project_c_tool_files[] = {
 static const tb_project_file tb_project_cpp_app_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
     {.name = "README.md", .template_path = "app/README.md.in"},
     TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
@@ -376,6 +385,7 @@ static const tb_project_file tb_project_cpp_app_files[] = {
     {.name = "src/player/player_test.cpp",
      .example = true,
      .template_path = "cpp/app/src/player/player_test.cpp"},
+    {.name = "src/game_test.cpp", .starter = true, .template_path = "cpp/app/bare/game_test.cpp"},
     {.name = "data/player.png", .example = true, .template_path = "app/data/player.png"},
     TB_PROJECT_WORKFLOW,
 };
@@ -383,6 +393,7 @@ static const tb_project_file tb_project_cpp_app_files[] = {
 static const tb_project_file tb_project_cpp_tool_files[] = {
     {.name = TB_PROJECT_FILE_NAME},
     {.name = "CMakeLists.txt", .template_path = "CMakeLists.txt.in"},
+    TB_PROJECT_FETCH_FILE,
     {.name = "README.md", .template_path = "tool/README.md.in"},
     TB_PROJECT_LICENSE_FILE,
     {.template_path = TB_PROJECT_IGNORE_TEMPLATE},
@@ -399,6 +410,9 @@ static const tb_project_file tb_project_cpp_tool_files[] = {
     {.name = "src/greeting/greeting_test.cpp",
      .example = true,
      .template_path = "cpp/tool/src/greeting/greeting_test.cpp"},
+    {.name = "src/project_test.cpp",
+     .starter = true,
+     .template_path = "cpp/tool/bare/project_test.cpp"},
     TB_PROJECT_WORKFLOW,
 };
 
@@ -601,7 +615,8 @@ static bool tb_project_writes(tb_project_plan *plan, const tb_project_file *file
 {
     const char *const ci = plan->given[TB_PROJECT_FIELD_CI];
     const bool checked = ci != NULL && !tb_str_equal(ci, "none");
-    return (!file->example || tb_project_plan_examples(plan)) && (!file->ci || checked) &&
+    return (!file->example || tb_project_plan_examples(plan)) &&
+           (!file->starter || !tb_project_plan_examples(plan)) && (!file->ci || checked) &&
            (!file->license || tb_project_license_template(plan) != NULL);
 }
 
@@ -710,6 +725,7 @@ static bool tb_project_manifest(tb_project_plan *plan, char **text, size_t *leng
     tb_project_set_string(root, "license", tb_project_plan_get(plan, TB_PROJECT_FIELD_LICENSE));
     tb_project_set_string(root, "id", tb_project_plan_get(plan, TB_PROJECT_FIELD_ID));
     tb_project_set_string(root, "module", tb_project_plan_get(plan, TB_PROJECT_FIELD_MODULE));
+    tb_project_set_string(root, "engine", tb_project_plan_get(plan, TB_PROJECT_FIELD_ENGINE));
     features = tb_data_get(root, "features");
     TB_ASSERT(features != NULL);
     tb_data_set_array(features);

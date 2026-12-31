@@ -18,6 +18,7 @@ endif()
 set(TB_BUILD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/build.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_dist.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build_engine.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_files.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_icon.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_key.c"
@@ -29,6 +30,7 @@ set(TB_BUILD_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/build_project.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_runtime.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/build_toolchain.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/build_upgrade.c"
     ${tb_build_host_sources}
     CACHE INTERNAL "Build sources")
 target_sources(badger PRIVATE ${TB_BUILD_SOURCES})

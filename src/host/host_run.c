@@ -21,10 +21,12 @@ int tb_host_command_run(const tb_command_call *call)
     const char *const *arguments = NULL;
     size_t argument_count = 0;
     bool release = false;
+    const char *engine = NULL;
     const tb_cli_option options[] = {
         {.long_name = "release",
          .help = "Build a project in C optimized, as it ships, in place of one to debug.",
          .flag = &release},
+        tb_host_engine_option(&engine),
         tb_command_args_option(&arguments, &argument_count),
     };
     const tb_cli_command command = {
@@ -46,7 +48,7 @@ int tb_host_command_run(const tb_command_call *call)
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     char directory[TB_RUN_PATH_CAPACITY] = {0};
 
-    if (!tb_command_check_args(call))
+    if (!tb_command_check_args(call, &command))
     {
         return TB_CLI_EXIT_USAGE;
     }
@@ -64,8 +66,13 @@ int tb_host_command_run(const tb_command_call *call)
         const tb_project_build_options native = {.directory = directory,
                                                  .release = release,
                                                  .verbose = call->style->verbosity > 0,
-                                                 .color = call->style->color};
+                                                 .color = call->style->color,
+                                                 .engine = engine};
         return tb_project_run(&native, argument_count > 0 ? arguments : NULL, argument_count);
+    }
+    if (!tb_host_check_no_engine(call, engine))
+    {
+        return TB_CLI_EXIT_USAGE;
     }
     tb_tool_options run = TB_TOOL_OPTIONS_INIT;
     run.directory = directory;

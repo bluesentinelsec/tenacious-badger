@@ -38,7 +38,15 @@ bool tb_host_project_directory(const tb_command_call *call, char *directory, siz
 bool tb_host_project_is_native(const char *directory);
 bool tb_host_project_is_ruby(const char *directory);
 
-/* `NAME test [--run TEXT] [--json] [--release]`: the tests of the project in the
+/* --engine, as every command that builds a project takes it: the engine to build with
+ * this time, in place of the project's own. */
+tb_cli_option tb_host_engine_option(const char **engine);
+
+/* Whether --engine may be given for a tool in Ruby, which this badger itself runs: only
+ * when it was not. False, said. */
+bool tb_host_check_no_engine(const tb_command_call *call, const char *engine);
+
+/* `NAME test [--run TEXT] [--json] [--release] [--engine ENGINE]`: the tests of the project in the
  * current directory run (badger/project_build.h, badger/tool.h); 0 when every test passes, and 1
  * otherwise. */
 int tb_host_command_test(const tb_command_call *call);
@@ -49,8 +57,13 @@ int tb_host_command_test(const tb_command_call *call);
  * and 2 for options that contradict. */
 int tb_host_command_build(const tb_command_call *call);
 
-/* `NAME package [--no-check]`: the project in the current directory made into what
- * people download (badger/project_build.h), or, of a tool in Ruby, what
+/* `NAME upgrade [--engine ENGINE]`: the project in the current directory moved to a newer
+ * engine, or the one named (badger/project_build.h); 0 when it is built with it from now
+ * on, 1 when it could not be moved, and 2 for a usage error. */
+int tb_host_command_upgrade(const tb_command_call *call);
+
+/* `NAME package [--no-check] [--engine ENGINE]`: the project in the current directory made into
+ * what people download (badger/project_build.h), or, of a tool in Ruby, what
  * tb_host_command_build() does; 0 when it was, 1 when it could not be, and 2 for a
  * usage error. */
 int tb_host_command_package(const tb_command_call *call);

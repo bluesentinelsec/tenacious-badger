@@ -63,7 +63,8 @@ def package():
     environment = dict(os.environ, NO_COLOR='1')
     environment['PATH'] = os.pathsep.join([str(Path(options.cmake).resolve().parent),
                                            environment.get('PATH', '')])
-    environment.pop('CMAKE_PREFIX_PATH', None)
+    # The engine that was installed, compiled already, in place of the tree the foundry is in.
+    environment['BADGER_ENGINE'] = str(prefix)
     badger = prefix / 'bin' / ('badger.exe' if os.name == 'nt' else 'badger')
     for command in [['test', '--release'], ['package']]:
         made = subprocess.run([str(badger), *command], cwd=project, env=environment, timeout=600,

@@ -2,8 +2,8 @@
 
 `badger new` makes a game or a command-line tool in C that builds, runs and
 passes its first tests as it is (decision [0056](decisions/0056-projects-in-c.md)).
-It needs CMake, a C compiler and an installed badger, and none of badger's
-source. With `--language cpp` it is [in C++](#in-c), and all else here is the same.
+It needs CMake and a C compiler. badger's library does not have to be installed: the
+first build [fetches it](#the-badger-it-is-built-with). With `--language cpp` it is [in C++](#in-c), and all else here is the same.
 
 ```text
 badger new                                          # a game, asking for what it needs
@@ -14,6 +14,8 @@ badger new --name "Star Road" --language cpp        # a game in C++
 badger run                                          # build it and run it
 badger test                                         # build it and run its tests
 badger build --release                              # build it as it ships
+badger package                                      # make what people download
+badger upgrade                                      # move it to a newer badger
 ```
 
 [`badger new`](badger-new.md) has every flag and rule.
@@ -24,6 +26,7 @@ badger build --release                              # build it as it ships
 Star-Road/
   project.json       its name, version, icon and features
   CMakeLists.txt     how it is built: a few lines, which list no file
+  cmake/badger.cmake fetches badger's library
   README.md          how to build it, and where things are
   LICENSE            the text of its license, where badger has it
   .gitignore         what is built, what machines leave, and signing keys
@@ -38,7 +41,8 @@ Star-Road/
 ```
 
 A tool has no `game.c` and no `data/`: its `main.c` reads the command line, and
-`src/greeting/` is its example. `--no-scaffold` leaves the example out of either.
+`src/greeting/` is its example. `--no-scaffold` leaves the example out of either, with one
+test of what is left, so that `badger test` works from the start.
 
 - **Files are found.** Any `.c` under `src/`, in any directories, is built by the
   next build. A header is included by its path from `src/`:
@@ -86,6 +90,39 @@ They are `project.json`'s, and the program carries them with every build, an IDE
 
 A `--release` build is stripped of what only a debugger needs.
 
+## The badger it is built with
+
+A project in C or C++ is compiled together with badger's library, from its source, and links
+it statically. Which badger that is, `engine` in `project.json` says:
+
+| `engine` | Is |
+| --- | --- |
+| `"latest"` | The newest release when it is fetched. What `badger new` writes |
+| `"0.14.0"` | That release: `badger new --engine 0.14.0` |
+| 40 hexadecimal digits | That commit |
+| `"../badger"` | A directory, from the project's, with badger's source or an installed one |
+
+- **It is fetched once**, by the first build, into `.badger/engine`, with CMake's
+  FetchContent and no git. That takes a network, and compiling it takes a minute or more.
+  Builds after that take neither.
+- **`latest` does not move under you.** What was fetched stays until `badger upgrade`, so a
+  release never changes a build that worked. A new clone, and a CI run, fetch the newest.
+  Name a release for every machine to have the same.
+- **`badger upgrade`** asks what the newest release is. A project that names `latest` fetches it
+  at its next build, and one that names a release has its manifest changed to the newest.
+  `badger upgrade --engine 0.14.0` moves it to that one, newer or older. The project alone
+  moves: the `badger` command is another download.
+- **`--engine`** builds with another this time, and changes nothing of the project's:
+  `badger build --engine 0.14.0`, or the path of a copy of badger that is being worked on.
+  `run`, `test` and `package` take it too. What it builds goes in a directory of its own, such
+  as `out/debug-0.14.0`. `BADGER_ENGINE`, in the environment, does the same for every build.
+- **CMake alone does the same**, since `cmake/badger.cmake` is the project's own. There,
+  another engine is `-DBADGER_ENGINE=0.14.0`, in a build directory of its own.
+- **From elsewhere:** `BADGER_REPOSITORY`, in the environment, is the address of a copy of
+  badger's repository, for a network that does not reach GitHub.
+
+A tool in Ruby has no `engine`: the `badger` that is installed runs it and ships it.
+
 ## Building, running and testing it
 
 | Command | Does |
@@ -103,13 +140,9 @@ A `--release` build is stripped of what only a debugger needs.
 - **What changed is told by its time**, as CMake's generators tell it. The `make` that macOS
   has compares whole seconds, so a file saved in the second it was compiled in is built at
   its next change.
-- **The engine is the one that came with the `badger` that is run**, compiled already:
-  installed with it, or in the `Engine` directory of a downloaded release. One with no
-  engine, such as a `badger` run from its build directory, uses the one that
-  `CMAKE_PREFIX_PATH` leads to.
 
 They are a C API first, `badger/project_build.h`: `tb_project_build()`, `tb_project_run()`,
-`tb_project_test()` and, for what follows, `tb_project_package()`.
+`tb_project_test()`, `tb_project_upgrade()` and, for what follows, `tb_project_package()`.
 
 CMake alone does the same, and so does an IDE that opens a directory with a
 `CMakeLists.txt`:
@@ -123,9 +156,7 @@ ctest --test-dir out/build -C Debug
 Run all of it again once a file was added or removed: Visual Studio reads its projects
 before CMake writes them anew. `badger build` sees to that itself.
 
-The program is `out/build/bin/Debug/<binary>`, with every generator. CMake finds badger
-where its `bin` directory is on `PATH`, or in `CMAKE_PREFIX_PATH`, which for a downloaded
-release is given its `Engine` directory.
+The program is `out/build/bin/Debug/<binary>`, with every generator.
 
 ## Packaging it
 
@@ -182,12 +213,13 @@ and packages it on Windows, macOS and Linux after each push, and keeps the packa
 run. Neither is done unasked ([the rules](badger-new.md#on-github-when-asked)).
 
 The workflow downloads the release of badger that its `BADGER_VERSION` names, and stops when the
-archive's checksum is not the release's. Change that line to move to a newer badger.
+archive's checksum is not the release's. Change that line to move to a newer `badger` command.
+The library is the project's `engine`, fetched there as anywhere.
 
 ## `badger_project()`
 
-The project's `CMakeLists.txt` finds badger and calls one function, which comes with the
-SDK (`cmake/BadgerProject.cmake`). It makes three targets, to which a `CMakeLists.txt` may
+The project's `CMakeLists.txt` fetches badger and calls one function, which comes with it
+(`cmake/BadgerProject.cmake`). It makes three targets, to which a `CMakeLists.txt` may
 add after the call:
 
 | Target | Is |
@@ -210,7 +242,8 @@ one. Code is compiled as C17 or C++20 with strong warnings.
 
 [`demo/scenes/foundry`](../demo/scenes/foundry) is a game of one scene as such a project: its
 code and its test, its pictures, and a `CMakeLists.txt` that ships a vendor's libraries beside
-the program. CI tests it, packages it and plays it on every platform.
+the program. Its `engine` is the tree it is in. CI tests it, packages it and plays it on every
+platform.
 
 ## Not implemented yet
 

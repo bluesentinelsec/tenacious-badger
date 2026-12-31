@@ -138,7 +138,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
 # In C and in C++: an app unless it says otherwise, a tool, and what is not made yet.
 with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
     root = Path(temporary)
-    common = ['project.json', 'CMakeLists.txt', 'README.md', 'LICENSE', '.gitignore', '.gitattributes',
+    common = ['project.json', 'CMakeLists.txt', 'cmake/badger.cmake', 'README.md', 'LICENSE', '.gitignore', '.gitattributes',
               'src/main.c']
     game = ['src/game.c', 'src/game.h']
     player = ['data/player.png', 'src/player/player.c', 'src/player/player.h',
@@ -151,9 +151,9 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
 
     for name, kind, options, files in [
             ('Star-Road', 'app', [], common + game + player),
-            ('Bare-Road', 'app', ['--no-scaffold'], common + game),
+            ('Bare-Road', 'app', ['--no-scaffold'], common + game + ['src/game_test.c']),
             ('Word-Count', 'tool', ['--type', 'tool'], common + greeting),
-            ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common),
+            ('Bare-Count', 'tool', ['--type', 'tool', '--no-scaffold'], common + ['src/project_test.c']),
             ('Cpp-Road', 'app', ['--language', 'cpp'], in_cpp(common + game + player)),
             ('Cpp-Count', 'tool', ['--language', 'c++', '--type', 'tool'],
              in_cpp(common + greeting))]:
@@ -167,10 +167,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-new-') as temporary:
         manifest = json.loads((root / name / 'project.json').read_text(encoding='utf-8'))
         expect(manifest['type'] == kind and manifest['language'] == language, name,
                manifest)
-        # This badger is not installed, so it has no engine to build them with.
-        for command in ['run', 'test', 'build']:
-            status, out, err = run(root / name, command)
-            expect(status == 1 and 'this badger is not installed' in err, f'{command} in {name}', out + err)
+        expect(manifest['engine'] == 'latest', name, manifest)
     for options in [['--type', 'library'], ['--type', 'plugin'],
                     ['--type', 'app', '--language', 'ruby']]:
         status, out, err = run(root, 'new', '--name', 'Later', '--yes', *options)

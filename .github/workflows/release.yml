@@ -62,3 +62,18 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz dist/SHA256SUMS \
             --verify-tag --title "Tenacious Badger $GITHUB_REF_NAME" \
             --notes-file docs/release-notes.md --latest
+      # What a project in C fetches unless it names a release (decision 0059). It is
+      # moved last, so that it never stands for a release that is not there.
+      - name: Move latest to the release
+        if: ${{ !contains(github.ref_name, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          refs="repos/$GH_REPO/git/refs"
+          if gh api "repos/$GH_REPO/git/ref/heads/latest" > /dev/null 2>&1; then
+            gh api --method PATCH "$refs/heads/latest" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh api --method POST "$refs" -f ref=refs/heads/latest -f sha="$GITHUB_SHA"
+          fi

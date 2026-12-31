@@ -190,7 +190,7 @@ static bool tb_build_dist_notices(const tb_build_session *session)
     return written;
 }
 
-/* Adds a file of the installed engine's to NOTICES, under a heading; false, said,
+/* Adds a file of the engine's to NOTICES, under a heading; false, said,
  * when it is not there. */
 static bool tb_build_add_notice(const tb_build_session *session, tb_text_builder *notices,
                                 const char *name)
@@ -226,29 +226,26 @@ static bool tb_build_dist_engine_notices(const tb_build_session *session)
 {
     tb_text_builder notices = {0};
     tb_build_strings licenses = {0};
-    size_t links = 0;
-    char *const directory = tb_build_join(session->sdk, "licenses");
+    char *const version = tb_build_engine_version(session);
     char *const first =
         tb_fmt_string(NULL, "%s is made with Tenacious Badger %s, and carries what these name.\n",
-                      session->project.binary, TB_VERSION_STRING);
+                      session->project.binary, version);
 
     tb_text_builder_init(&notices, NULL);
     tb_text_builder_append(&notices, tb_text_from_cstr(first));
     bool good = tb_build_add_notice(session, &notices, "NOTICE") &&
                 tb_build_add_notice(session, &notices, "LICENSE") &&
-                tb_build_list_files(directory, NULL, &licenses, &links);
+                tb_build_engine_licenses(session, &licenses);
     for (size_t index = 0; good && index < licenses.count; index++)
     {
-        char *const name = tb_fmt_string(NULL, "licenses/%s", licenses.items[index]);
-        good = tb_build_add_notice(session, &notices, name);
-        tb_str_free(NULL, name);
+        good = tb_build_add_notice(session, &notices, licenses.items[index]);
     }
     size_t length = 0;
     char *const text = tb_text_builder_finish_cstr(&notices, &length);
     good = good && tb_build_dist_write(session, "NOTICES", text, length);
     tb_str_free(NULL, text);
     tb_str_free(NULL, first);
-    tb_str_free(NULL, directory);
+    tb_str_free(NULL, version);
     tb_build_strings_release(&licenses);
     return good;
 }

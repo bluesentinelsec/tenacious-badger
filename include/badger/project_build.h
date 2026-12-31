@@ -1,11 +1,12 @@
 /** @file project_build.h
  * @brief A project in C built, run, tested and packaged: what `badger build`,
- * `badger run`, `badger test` and `badger package` do in one (decision 0056,
- * docs/projects.md).
+ * `badger run`, `badger test`, `badger package` and `badger upgrade` do in one
+ * (decisions 0056 and 0059, docs/projects.md).
  *
  * The project's own `CMakeLists.txt` is what is built, by CMake and the
- * machine's C compiler, against the engine that is installed with this
- * badger. An IDE that opens the project builds the same program.
+ * machine's C compiler. It fetches the engine that the project's manifest names,
+ * and compiles it with the project: none has to be installed. An IDE that opens
+ * the project builds the same program.
  *
  * @code
  * tb_project_build_options options = TB_PROJECT_BUILD_OPTIONS_INIT;
@@ -57,10 +58,17 @@ typedef struct tb_project_build_options
     const tb_script_console *console;
     /** When the diagnostics are colored, as tb_build_options::color says. */
     tb_color_when color;
+    /** The engine to build with, borrowed for the call: `latest`, a release such as
+     * `0.14.0`, a commit, or a directory, from the project's, that has the engine's
+     * source or an installed one; NULL for the one the environment's `BADGER_ENGINE`
+     * names, or else the project's own. A build with another engine than the project's
+     * goes in a directory of its own, such as `out/debug-0.14.0`, and leaves the
+     * project's builds as they were. */
+    const char *engine;
 } tb_project_build_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_BUILD_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO}
+#define TB_PROJECT_BUILD_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL}
 
 /**
  * @brief Build a project's program and its tests.
@@ -69,9 +77,9 @@ typedef struct tb_project_build_options
  * 3.25 or later. A missing one is a diagnostic that says what to install. An
  * error of the compiler's is shown as the compiler wrote it.
  *
- * The engine is the one that came with the running program, installed or in an
- * export, found from where its executable is. A badger with none uses the one that
- * `CMAKE_PREFIX_PATH`, in the environment, leads CMake to.
+ * The engine is fetched once, into `.badger/engine` of the project, which takes a
+ * network; builds after that take none, and have the same engine until it is moved to
+ * another.
  *
  * @param options Required; `options->directory` is required.
  * @param[out] program Optional: receives the path of the program that was built,
@@ -116,6 +124,29 @@ TB_API int tb_project_run(const tb_project_build_options *options, const char *c
  */
 TB_API int tb_project_test(const tb_project_build_options *options, const char *text);
 
+/**
+ * @brief Move a project to another engine than the one it is built with: what its
+ * manifest's `engine` names.
+ *
+ * With no engine named, one that says `latest` has the newest release fetched again by
+ * its next build, and one that names a release is moved to the newest, in its manifest.
+ * A project already there is left as it is. What was fetched of the engine it leaves is
+ * removed. It takes a network, except to name a directory.
+ *
+ * It is the manifest that changes, and not the running program. A build with another
+ * engine that leaves the project as it is has tb_project_build_options::engine.
+ *
+ * @param options Required; `options->directory` is required. `options->engine` is what
+ * to move to, as a manifest names it: `latest`, a release, a commit, or a directory that
+ * begins with `./` or `../`; NULL for the newest. `options->release` is not read, nor is
+ * the environment's `BADGER_ENGINE`.
+ * @return #TB_BUILD_EXIT_SUCCESS; or #TB_BUILD_EXIT_FAILURE, said, for an engine that is
+ * not there, and with the project as it was; for a file that could not be written; and
+ * for a project whose engine is a commit or a directory, which has no newest.
+ * @par Threading Stage-owned by the calling thread until it returns.
+ */
+TB_API int tb_project_upgrade(const tb_project_build_options *options);
+
 /** @brief What to package, and how. Zero-initialize with
  * #TB_PROJECT_PACKAGE_OPTIONS_INIT. */
 typedef struct tb_project_package_options
@@ -131,10 +162,12 @@ typedef struct tb_project_package_options
     const tb_script_console *console;
     /** When the diagnostics are colored, as tb_build_options::color says. */
     tb_color_when color;
+    /** As tb_project_build_options::engine. */
+    const char *engine;
 } tb_project_package_options;
 
 /** @brief Options with every field at its default. */
-#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO}
+#define TB_PROJECT_PACKAGE_OPTIONS_INIT {NULL, false, false, NULL, TB_COLOR_AUTO, NULL}
 
 /**
  * @brief Package a project's program for people to download and run on systems like

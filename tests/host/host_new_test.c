@@ -532,17 +532,20 @@ TB_TEST(host_new, no_scaffold_leaves_the_examples_out)
                           "examples (--no-scaffold):\n"
                           "  project.json\n"
                           "  CMakeLists.txt\n"
+                          "  cmake/badger.cmake\n"
                           "  README.md\n"
                           "  LICENSE\n"
                           "  .gitignore\n"
                           "  .gitattributes\n"
                           "  src/main.c\n"
+                          "  src/project_test.c\n"
                           "and run `git init`.\n");
     remove_tree(result.workspace);
 
     run_new(&result, made, TB_TEST_COUNT_OF(made), NULL, 0, false);
     TB_TEST_EXPECT_INT(result.status, ==, EXIT_SUCCESS);
     TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/game.c"));
+    TB_TEST_EXPECT(exists_in(&result, "Weather-Report/src/game_test.c"));
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/src/player"));
     TB_TEST_EXPECT(!exists_in(&result, "Weather-Report/data"));
     remove_tree(result.workspace);

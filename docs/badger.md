@@ -23,6 +23,9 @@ badger run --args Seattle       # run the project here, given "Seattle"; in C, b
 badger -C tools/weather run     # run one elsewhere
 badger test                     # run the project's tests
 badger build                    # build a project in C, or ship a tool in Ruby
+badger build --release          # the same project, as it ships
+badger build --engine 0.14.0    # with another badger library, this once
+badger upgrade                  # move a project in C to the newest badger library
 badger build --data archive --obfuscate   # its data beside it, obfuscated
 badger test --run Greeting      # only those whose names hold "Greeting"
 badger test --json              # the report as JSON, for a program
@@ -43,10 +46,11 @@ badger fmt -c                   # list what is not formatted, and fail; for CI
 | `plugins` | Lists every native plugin: its name, its version and its title, and what it reads and writes ([plugins](plugins.md)). |
 | `selftest` | Checks that this badger is whole, without a window: its runtime library loads, and its home, pause and options screens build from its content. An export runs it to prove that it starts and carries its files ([releasing](releasing.md)). |
 | `new`, `init` | Creates a project: [badger new](#badger-new). `init` is the same command. |
-| `run [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
-| `build` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
-| `package [--no-check]`, `dist` | Packages a project in C for people to download, and writes its archive's path ([projects](projects.md#packaging-it)). For a tool in Ruby it is `badger build`, with its options. `dist` is the same command. |
-| `test [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
+| `run [--release] [--engine ENGINE] [--args ARGUMENTS...]` | Runs the project in the current directory, in C built first: [badger run](#badger-run). |
+| `build [--release] [--engine ENGINE]` | Builds a project in C and writes its program's path ([projects](projects.md#building-running-and-testing-it)), or ships a tool in Ruby as one native program: [badger build](#badger-build). |
+| `package [--no-check] [--engine ENGINE]`, `dist` | Packages a project in C for people to download, and writes its archive's path ([projects](projects.md#packaging-it)). For a tool in Ruby it is `badger build`, with its options. `dist` is the same command. |
+| `test [--release] [--engine ENGINE] [--run TEXT] [--json]` | Runs the tests of the project in the current directory, in C built first: [badger test](#badger-test). `--json` is for a tool in Ruby. |
+| `upgrade [--engine ENGINE]` | Moves a project in C to the newest badger library, or to the one named: [badger upgrade](#badger-upgrade). |
 | `doc [--symbol SYMBOL] [--unexported] [--all] [--src] [--json]` | Shows the documentation of the project in the current directory: [badger doc](#badger-doc). |
 | `format [--check \| -c] [--diff \| -d]`, `fmt` | Formats the Ruby of the project in the current directory: [badger format](#badger-format). `fmt` is the same command. |
 | `repl [--no-history] [--keys KEYS] [--gui]` | Evaluates Ruby as it is typed, in the current directory: [badger repl](#badger-repl). |
@@ -114,7 +118,7 @@ C ([projects](projects.md)), or a command-line tool in Ruby.
 
 - **Every value is a named flag**: `--name`, `--type`, `--language`, `--version`,
   `--description`, `--publisher`, `--license`, and the derived `--binary`,
-  `--copyright`, `--id`, `--module`, `--directory`, `--vcs`, `--github` and `--ci`. Each is
+  `--copyright`, `--id`, `--module`, `--directory`, `--vcs`, `--github`, `--ci` and `--engine`. Each is
   given once, in any order. There are no positional arguments.
 - **At a terminal**, the seven values a project must have and that were not given are asked for, each
   with a default that Enter accepts and its flag named. A wrong answer says
@@ -238,6 +242,20 @@ as [docs/badger-build.md](badger-build.md) specifies ([decision
 - **It writes** `out/dist/<binary>-<version>-<os>-<arch>/` with the
   program, LICENSE, NOTICES and README.md, its `.zip` or `.tar.gz`, the
   archive's `.sha256`, and the dist manifest for `badger get`.
+
+## badger upgrade
+
+`badger upgrade` moves the project in C or C++ in the current directory to a newer badger
+library ([the badger it is built with](projects.md#the-badger-it-is-built-with)). It is the
+front end of `tb_project_upgrade()` (`badger/project_build.h`):
+
+- **Nothing else moves a project.** A release changes no project that was built before it.
+- **`--engine`** names the one to move to, newer or older. The same flag means the same on every
+  command: `badger new --engine` starts a project with it, `badger upgrade --engine` moves the
+  project to it, and `build`, `run`, `test` and `package` use it once.
+- **It checks first** that the engine is there. One that is not leaves the project as it was.
+- **It upgrades the library, not `badger`**, which is downloaded. So a tool in Ruby, which
+  `badger` itself runs, has nothing to upgrade.
 
 ## badger format
 

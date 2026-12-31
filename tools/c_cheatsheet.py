@@ -69,7 +69,7 @@ GROUPS = [
       'window_keys.h', 'ruby_repl.h', 'ruby_repl_view.h']),
     ('The toolchain', 'What the `badger` command line is made of.',
      ['host.h', 'host_kit.h', 'tool.h', 'build.h', 'project_build.h', 'project_new.h',
-      'naming.h', 'license.h', 'semver.h', 'vcs.h', 'forge.h', 'dependencies.h', 'doc.h', 'ruby_format.h']),
+      'naming.h', 'license.h', 'semver.h', 'engine_version.h', 'vcs.h', 'forge.h', 'dependencies.h', 'doc.h', 'ruby_format.h']),
     ('The foundation', 'Memory, containers, text and the platform, under everything else.',
      ['language.h', 'memory.h', 'allocator.h', 'arena.h', 'pool.h', 'memory_debug.h', 'virtual_memory.h',
       'array.h', 'list.h', 'ring.h', 'table.h', 'set.h', 'bit.h', 'atom.h', 'sort.h', 'hash.h',

@@ -308,9 +308,10 @@ def check_links(prefix, executable, config, engine_build):
     shutil.rmtree(consumers['static'].parent, ignore_errors=True)
 
 
-def check_projects(executable, config):
+def check_projects(executable, config, engine):
     """A project that badger makes is built, tested and run as it is by the
-    installed badger, with no part of the engine's source."""
+    installed badger, with the engine installed in a directory."""
+    os.environ['BADGER_ENGINE'] = str(Path(engine).resolve())
     system = platform.system()
     scratch = Path.home() / '.cache/tenacious-badger/install-checks' if system == 'Windows' else None
     drawn = ['--renderer=null', '--frames=3', '--display.window_mode=windowed']
@@ -350,7 +351,7 @@ def verify(prefix, build, source, config, expect_asserts):
     if expect_asserts is not None:
         check_assertions(prefix, expect_asserts)
     check_links(prefix, executable, config, build)
-    check_projects(executable, config)
+    check_projects(executable, config, prefix)
 
 
 def self_test():

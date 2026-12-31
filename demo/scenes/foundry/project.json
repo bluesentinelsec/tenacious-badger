@@ -23,7 +23,7 @@
     "linux": []
   },
   "libraries": [],
-  "engine": "",
+  "engine": "../../..",
   "retract": [],
   "replace": [],
   "packages": [],

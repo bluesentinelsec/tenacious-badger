@@ -4,6 +4,7 @@
 #include "project_new_internal.h"
 
 #include "badger/assert.h"
+#include "badger/engine_version.h"
 #include "badger/fmt.h"
 #include "badger/fs.h"
 #include "badger/license.h"
@@ -46,6 +47,7 @@ static const struct
     {"--vcs", "Version control"},
     {"--github", "GitHub"},
     {"--ci", "CI"},
+    {"--engine", "Engine"},
 };
 
 const char *tb_project_field_flag(tb_project_field field)
@@ -248,6 +250,12 @@ const tb_project_kind *tb_project_plan_kind(tb_project_plan *plan)
                                 plan->given[TB_PROJECT_FIELD_LANGUAGE]);
 }
 
+/* Whether it is of the language that badger itself runs. */
+static bool tb_project_plan_in_ruby(tb_project_plan *plan)
+{
+    return tb_str_equal(tb_project_plan_kind(plan)->language, "ruby");
+}
+
 static const char *tb_project_default(tb_project_plan *plan, tb_project_field field)
 {
     char value[TB_PROJECT_VALUE_CAPACITY] = {0};
@@ -300,6 +308,9 @@ static const char *tb_project_default(tb_project_plan *plan, tb_project_field fi
     case TB_PROJECT_FIELD_GITHUB:
     case TB_PROJECT_FIELD_CI:
         return tb_project_keep(plan, field, "none");
+    case TB_PROJECT_FIELD_ENGINE:
+        return tb_project_keep(plan, field,
+                               tb_project_plan_in_ruby(plan) ? "" : TB_ENGINE_VERSION_NEWEST);
     case TB_PROJECT_FIELD_COUNT:
         break;
     }
@@ -877,13 +888,42 @@ static bool tb_project_check_ci(tb_project_plan *plan, const char *value, char *
                             "\"%s\" is not a CI service badger knows. Use github.", value);
         return false;
     }
-    if (tb_str_equal(tb_project_plan_kind(plan)->language, "ruby"))
+    if (tb_project_plan_in_ruby(plan))
     {
         (void)tb_fmt_buffer(message, capacity,
                             "A workflow for a project in Ruby is not implemented yet.");
         return false;
     }
     return true;
+}
+
+/* The engine that the project is built with. */
+static bool tb_project_check_engine(tb_project_plan *plan, const char *value, char *message,
+                                    size_t capacity)
+{
+    if (tb_project_plan_in_ruby(plan))
+    {
+        if (value[0] == '\0')
+        {
+            return true;
+        }
+        (void)tb_fmt_buffer(message, capacity,
+                            "A project in Ruby is run and shipped by the badger you have, and "
+                            "names no engine.");
+        return false;
+    }
+    const tb_engine_version kind = tb_engine_version_read(value);
+    if (kind != TB_ENGINE_VERSION_NONE && kind != TB_ENGINE_VERSION_DIRECTORY)
+    {
+        return true;
+    }
+    (void)tb_fmt_buffer(message, capacity,
+                        "\"%s\" is not a version of badger. Use latest, or a release such as "
+                        "0.14.0.\n"
+                        "  A copy of badger on this computer is given to badger build, with its "
+                        "own --engine.",
+                        value);
+    return false;
 }
 
 /* A name rule's reason, said of a value: "it must start with a letter". */
@@ -938,6 +978,8 @@ static bool tb_project_check_value(tb_project_plan *plan, tb_project_field field
         return tb_project_check_github(plan, value, message, capacity);
     case TB_PROJECT_FIELD_CI:
         return tb_project_check_ci(plan, value, message, capacity);
+    case TB_PROJECT_FIELD_ENGINE:
+        return tb_project_check_engine(plan, value, message, capacity);
     case TB_PROJECT_FIELD_COUNT:
         break;
     }

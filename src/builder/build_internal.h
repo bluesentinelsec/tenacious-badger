@@ -45,9 +45,10 @@ typedef struct tb_build_project
     char *license;
     char *id;
     char *module;
-    char *icon; /* Relative to the project, or NULL. */
-    char *type; /* "app" or "tool". */
-    bool cpp;   /* It is in C++, whose compiler it needs beside C's. */
+    char *icon;   /* Relative to the project, or NULL. */
+    char *type;   /* "app" or "tool". */
+    char *engine; /* The engine it is built with, as engine_version.h reads it, or NULL. */
+    bool cpp;     /* It is in C++, whose compiler it needs beside C's. */
     char *homepage;
     char *macos_bundle_id;
     char *macos_category;
@@ -73,7 +74,7 @@ typedef struct tb_build_session
     char *output;              /* out/, absolute. */
     char *work;                /* .badger/build/<target>-<configuration>, absolute. */
     char *source;              /* The runtime's source. */
-    char *sdk;                 /* The runtime, installed: in the cache, or with badger. */
+    char *sdk;                 /* The runtime, installed: in the cache. In C, the engine. */
     tb_build_project project;
     tb_build_toolchain toolchain;
     bool obfuscate;
@@ -113,6 +114,9 @@ void tb_build_echo(const tb_build_session *session, const char *text, size_t len
 
 /* `first` and `second` joined with the native separator; the caller frees. */
 char *tb_build_join(const char *first, const char *second);
+
+/* Whether a path is absolute, in this system's form. */
+bool tb_build_is_absolute(const char *path);
 
 /* Whether a path is an existing file, or directory. */
 bool tb_build_is_file(const char *path);
@@ -278,5 +282,24 @@ bool tb_build_finish_dist(tb_build_session *session);
 
 /* Removes the folder, the archive and what is beside it. */
 void tb_build_remove_dist(const tb_build_session *session);
+
+/* ---------------------------------------------------------------------------
+ * The engine a project in C is built with, at the session's `sdk` (build_engine.c).
+ * ------------------------------------------------------------------------- */
+
+/* Whether it is an installed one, already compiled, and not its source. */
+bool tb_build_engine_is_installed(const tb_build_session *session);
+
+/* A file of it, which the caller frees: `installed` in one that is installed, and
+ * `source` in its source. */
+char *tb_build_engine_file(const tb_build_session *session, const char *installed,
+                           const char *source);
+
+/* Its version, which the caller frees; empty where it does not say. */
+char *tb_build_engine_version(const tb_build_session *session);
+
+/* The license of each thing of others that it carries, by its path in the engine.
+ * False when they cannot be listed. */
+bool tb_build_engine_licenses(const tb_build_session *session, tb_build_strings *licenses);
 
 #endif

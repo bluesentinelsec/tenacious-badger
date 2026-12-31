@@ -288,6 +288,7 @@ $ badger new --name "Weather Report" --type tool --yes --dry-run
 Would create tool `Weather-Report` in ./Weather-Report:
   project.json
   CMakeLists.txt
+  cmake/badger.cmake
   README.md
   LICENSE
   .gitignore
@@ -304,11 +305,13 @@ $ badger new --name "Weather Report" --type tool --yes --no-scaffold --dry-run
 Would create tool `Weather-Report` in ./Weather-Report, without the examples (--no-scaffold):
   project.json
   CMakeLists.txt
+  cmake/badger.cmake
   README.md
   LICENSE
   .gitignore
   .gitattributes
   src/main.c
+  src/project_test.c
 and run `git init`.
 ```
 
@@ -333,9 +336,10 @@ and run `git init`.
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--github [private\|public]` | Put it on GitHub, for the people you let in or for everyone; alone it means `private` | `none`: it stays on this computer | No: editable |
 | `--ci <github>` | Write a workflow for GitHub Actions that builds, tests and packages a project in C | `none` | No: editable |
+| `--engine <engine>` | The badger library a project in C is built with, which its first build fetches: `latest`, or a release such as `0.14.0` ([which](projects.md#the-badger-it-is-built-with)) | `latest`; none for Ruby | No: editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
-| `--no-scaffold` | Leave out the example code and its tests. What is left builds and runs | Off: the example is written | |
+| `--no-scaffold` | Leave out the example code and its tests. What is left builds and runs, and in C has one test | Off: the example is written | |
 | `-C <dir>` | Run as if started in `<dir>` (global, as in go, git and cargo) | Current directory | |
 | `--quiet` / `--verbose` | Less or more output (global) | Normal | |
 | `--color <auto\|always\|never>` | Color (global; `NO_COLOR` is honored; [decision 0019](decisions/0019-console-color.md)) | `auto` | |

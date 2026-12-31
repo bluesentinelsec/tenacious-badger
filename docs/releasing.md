@@ -39,13 +39,12 @@ run path names `@executable_path/../Frameworks` first, the bundle's library,
 then `@executable_path/lib`, the build tree's. badger finds its files beside
 itself, or in `../Resources` when it runs in a bundle.
 
-**The engine.** The export carries the compiled engine in `Engine/`, or in
-`Badger.app/Contents/Resources/Engine`: the libraries, the public headers, the
-CMake package and `badger-pack`, as an install has them. `badger build`, `run`
-and `test` link a [project in C](projects.md) with it, so that a compiler and
-CMake are all it needs. The export's check has the extracted badger make four
-projects, and build, test and run them. On Windows and Linux a CI job does so
-again with nothing of this repository but the archive.
+**No engine for projects.** The export has badger's shared library and nothing to link a
+[project in C](projects.md) with: a project fetches the engine's source as it is first
+built. The export's check has the extracted badger make four projects, and build, test,
+package and run them with the engine of the same build. A CI job on each platform then runs
+a new project's own workflow, which fetches the engine from an archive of the commit and
+compiles it.
 
 **badger's files.** The shader libraries the build writes (`bin/Shaders`,
 `d3d12.tbsl` and the rest) travel in `Shaders/`, and badger's content

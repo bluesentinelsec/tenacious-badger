@@ -1030,6 +1030,9 @@ Tests and agents may run on the author's real devices.
 | --- | --- |
 | Project | One of four kinds (`app`, `tool`, `library`, `plugin`): its `project.json`, and the code and content that kind holds (decision 0010) |
 | Language (of a project) | What a project is written in, which its manifest says: C unless it says otherwise, C++ or Ruby (decisions 0056 and 0057) |
+| Engine (of a project) | The runtime's source, or an installed runtime, that a project in C is built with: what `engine` in its manifest names, or `--engine` for one build (decision 0059) |
+| `latest` | The branch of this repository that stands for the newest release, moved by the release job: what a project fetches unless it names another |
+| Upgrade | To move a project to a newer engine, which happens only when it is asked for: `badger upgrade` |
 | Template (of a project) | A file under `src/project/templates`, which `badger new` writes to a new project with its values filled in |
 | App | A project that is a game or a multi-media application, started from a scene |
 | Tool | A project that is a command-line program: `main(args)` at the root (decision 0011). A daemon is a tool that runs until it is stopped |

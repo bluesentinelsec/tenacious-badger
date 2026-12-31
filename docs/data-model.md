@@ -634,7 +634,7 @@ A game or an application: its identity, start-up, content and exports.
 | `test_dependencies` | list of [`dependency`](#dependency) | `[]` |  | The packages its tests use, never shipped, and not followed in a package used by another. |
 | `platform_dependencies` | [`platform_dependencies`](#platform_dependencies) | its fields' |  | The packages it uses on one platform only, fetched only there. |
 | `libraries` | list of [`library`](#library) | `[]` |  | What a library package offers an importer: each a Ruby entry file or a native module. |
-| `engine` | string | `""` |  | The lowest version of the engine it works with; none for any. |
+| `engine` | string | `""` |  | The engine it is built with: latest, a release such as 0.14.0, a commit, or a directory that begins with ./ or ../; none for latest. Of a package that another project uses, a release is the lowest that it works with. |
 | `retract` | list of [`retraction`](#retraction) | `[]` |  | Versions of this package not to use, each with why. |
 | `replace` | list of [`replacement`](#replacement) | `[]` |  | Packages taken from a local directory instead of fetched, while they are developed; only the project being built's count. |
 | `packages` | list of [`repository_package`](#repository_package) | `[]` |  | At a repository's root: the packages it holds in directories, and how each releases. |

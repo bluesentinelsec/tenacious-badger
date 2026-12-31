@@ -9,6 +9,7 @@
  * 0056). */
 #include "data_internal.h"
 
+#include "badger/engine_version.h"
 #include "badger/license.h"
 #include "badger/naming.h"
 #include "badger/semver.h"
@@ -536,7 +537,9 @@ static const tb_data_field_info tb_data_project_fields[] = {
      .type = "library"},
     {.name = "engine",
      .kind = TB_DATA_KIND_STRING,
-     .doc = "The lowest version of the engine it works with; none for any."},
+     .doc = "The engine it is built with: latest, a release such as 0.14.0, a commit, or a "
+            "directory that begins with ./ or ../; none for latest. Of a package that another "
+            "project uses, a release is the lowest that it works with."},
     {.name = "retract",
      .kind = TB_DATA_KIND_LIST,
      .doc = "Versions of this package not to use, each with why.",
@@ -759,8 +762,10 @@ static void tb_data_check_packages(tb_data_check *check, tb_data_node *project)
         tb_data_check_dependency_list(check, tb_data_find(project, scoped[index]));
     }
     tb_data_check_named(check, engine,
-                        engine == NULL || tb_semver_is_valid(tb_data_string(engine, NULL)),
-                        "expected a semantic version, MAJOR.MINOR.PATCH");
+                        engine == NULL || tb_engine_version_read(tb_data_string(engine, NULL)) !=
+                                              TB_ENGINE_VERSION_NONE,
+                        "expected latest, a release such as 0.14.0, a commit's 40 digits, or a "
+                        "directory that begins with ./ or ../");
     for (size_t index = 0; retract != NULL && index < tb_data_count(retract); index++)
     {
         const tb_data_node *const version = tb_data_get(tb_data_at(retract, index), "version");

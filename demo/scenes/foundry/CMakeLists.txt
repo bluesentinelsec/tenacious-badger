@@ -1,9 +1,9 @@
-# The foundry as a project of its own, built by badger, by an IDE, or by CMake with an
-# installed badger. The studio plays the same scene as a demo (demo.cmake).
+# The foundry as a project of its own, built by badger, by an IDE, or by CMake, with the
+# engine of the tree it is in. The studio plays the same scene as a demo (demo.cmake).
 cmake_minimum_required(VERSION 3.25)
 project(Foundry LANGUAGES C)
 enable_testing()
-find_package(TenaciousBadger REQUIRED CONFIG)
+include(cmake/badger.cmake)
 badger_project(SCREENS)
 
 # NVIDIA's libraries for DLSS and Reflex go beside the program on Windows, with their

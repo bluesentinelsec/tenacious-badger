@@ -58,6 +58,9 @@ Developers in C expect `src/`.
 - A build of `badger`'s own beside the one an IDE sees.
 - Creating anything on a remote host that the developer did not ask for.
 
+**Replaced in part:** that an installed `badger` is enough, by
+[0059](0059-projects-fetch-the-engine.md).
+
 **Replaces:** in [0022](0022-badger-build.md), `package` and `dist` as other names of
 `build`; the rest of it stands for tools in Ruby.
 [0011](0011-tool-project-layout.md) stays the layout of projects in Ruby.

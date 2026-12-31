@@ -533,23 +533,25 @@ typedef struct program_arguments
     /* The words, kept: the command line they point into is the call's. */
     const char *words[8];
     int status;
+    const char *with;
 } program_arguments;
 
-/* A command that runs a program: `--verbose`, then `--args`. */
+/* A command that runs a program: `--verbose`, `--with`, then `--args`. */
 static int runner(const tb_command_call *call)
 {
     program_arguments *const into = (program_arguments *)call->context;
-    tb_cli_option options[2] = {
+    tb_cli_option options[3] = {
         {.long_name = "verbose", .help = "Say more.", .flag = &into->verbose},
+        {.short_name = 'w', .long_name = "with", .help = "Use this.", .text = &into->with},
         {0},
     };
-    options[1] = tb_command_args_option(&into->rest, &into->count);
+    options[2] = tb_command_args_option(&into->rest, &into->count);
     const tb_cli_command command = {
         .name = call->name, .options = options, .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
     into->calls++;
-    if (!tb_command_check_args(call))
+    if (!tb_command_check_args(call, &command))
     {
         return TB_CLI_EXIT_USAGE;
     }
@@ -594,6 +596,27 @@ TB_TEST(core_command, args_gives_the_program_every_word_after_it)
     const char *const last[] = {"tool", "run", "--args"};
     TB_TEST_EXPECT_INT(run_runner(&empty, 3, last, &out), ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_UINT(empty.count, ==, 0);
+}
+
+TB_TEST(core_command, an_options_value_before_args_is_its_own)
+{
+    static const char *const apart[] = {"tool", "run", "--with", "a.txt", "--args", "b.txt"};
+    static const char *const joined[] = {"tool",      "run",    "--with=a.txt",
+                                         "--verbose", "--args", "b.txt"};
+    static const char *const letter[] = {"tool", "run", "-w", "a.txt", "--args", "b.txt"};
+    const char *const *const lines[] = {apart, joined, letter};
+
+    for (size_t index = 0; index < TB_CLI_COUNT_OF(lines); index++)
+    {
+        program_arguments given = {0};
+        streams out;
+        TB_TEST_CONTEXT("line %zu", index);
+        TB_TEST_EXPECT_INT(run_runner(&given, 6, lines[index], &out), ==, EXIT_SUCCESS);
+        TB_TEST_REQUIRE(given.with != NULL);
+        TB_TEST_EXPECT_STRING(given.with, ==, "a.txt");
+        TB_TEST_REQUIRE_UINT(given.count, ==, 1);
+        TB_TEST_EXPECT_STRING(given.words[0], ==, "b.txt");
+    }
 }
 
 TB_TEST(core_command, a_word_or_a_double_dash_before_args_points_to_args)
