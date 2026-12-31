@@ -36,7 +36,7 @@ It makes these targets, which a CMakeLists.txt may add to after the call:
 Of a project whose type is "library" these are `library`, a shared library,
 `library_code` and `library_tests`. badger is in it, linked statically, and none of
 badger's functions are its own: what its headers mark with <NAME>_API is all that a
-program sees, where <NAME> is `binary` in capitals, with _ for what C has no letter for.
+program sees, where <NAME> is `binary` in capitals, with _ for each hyphen.
 badger_project() defines <NAME>_BUILDING for its own code. It is installed as a CMake
 package: a program finds it with find_package(<binary>) and links <binary>::<binary>.
 
