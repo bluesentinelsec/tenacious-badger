@@ -90,7 +90,8 @@ typedef struct tb_project_build_options
  * @param[out] program Optional: receives the path of the program that was built,
  * absolute, owned by the caller, who releases it with tb_str_free(); NULL when
  * the build failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread for the build.
  */
 TB_API int tb_project_build(const tb_project_build_options *options, char **program);
@@ -206,7 +207,8 @@ typedef struct tb_project_package_options
  * @param options Required; `options->directory` is required.
  * @param[out] archive Optional: receives the archive's path, absolute, owned by the
  * caller, who releases it with tb_str_free(); NULL when it failed.
- * @return #TB_BUILD_EXIT_SUCCESS, or #TB_BUILD_EXIT_FAILURE, said.
+ * @return #TB_BUILD_EXIT_SUCCESS; or, said, #TB_BUILD_EXIT_USAGE for more than one key, or
+ * #TB_BUILD_EXIT_FAILURE for anything else.
  * @par Threading Stage-owned by the calling thread until it returns.
  */
 TB_API int tb_project_package(const tb_project_package_options *options, char **archive);

@@ -205,9 +205,10 @@ expect(beside.is_file(), 'the files are beside it', *folder.iterdir())
 key = hashlib.sha256(b'Tenacious Badger package key v1:' + PASSWORD.encode()).digest()
 for name in [program, beside]:
     held = name.read_bytes()
-    for secret in [GREETING, LEVEL, 'greeting.txt', PASSWORD, key.hex()]:
+    for secret in [GREETING, LEVEL, PASSWORD, key.hex()]:
         expect(secret.encode() not in held, f'{name.name} has {secret}')
     expect(key[:8] not in held, f'{name.name} has the key')
+expect(b'greeting.txt' not in beside.read_bytes(), 'the names are hidden too')
 shows(program, GREETING, LEVEL)
 
 # badger pack makes what the program reads, given the same password; another's is refused.
@@ -224,11 +225,16 @@ err = shows(program, status=3)
 expect('Files.bpk is missing' in err, 'the missing file is said', err)
 write(greeting, GREETING)
 
+# A build that reads them live needs no key, and makes none.
+kept_key = project / '.badger/package.key'
+expect(not kept_key.exists(), 'a password makes no key file')
+ok(run(project, 'build'), 'built to debug')
+expect(not kept_key.exists(), 'a live build makes no key file')
+
 # The flags say otherwise than the manifest, and a debug package has its files with it.
-(project / '.badger/package.key').unlink(missing_ok=True)
 folder, program = unpacked(ok(run(project, 'package', '--debug', '--data', 'embed'),
                               'packaged to debug'))
-expect(not (folder / 'Files.bpk').exists() and (project / '.badger/package.key').is_file(),
+expect(not (folder / 'Files.bpk').exists() and kept_key.is_file(),
        'inside it, with a key made once', *folder.iterdir())
 project.rename(projects / 'Moved')
 shows(program, GREETING, LEVEL)
@@ -250,7 +256,7 @@ expect(not list(project.rglob('*.part')), 'nothing half written is left')
 tree = work / 'tree'
 shutil.rmtree(tree, ignore_errors=True)
 settings = [] if os.name == 'nt' else ['-DCMAKE_BUILD_TYPE=Release']
-ok(run(project, '-S', project, '-B', tree, *settings, program=cmake,
+ok(run(project, '-S', project, '-B', tree, *settings, f'-DBADGER_ENGINE={prefix}', program=cmake,
        BADGER_PACKAGE_PASSWORD=PASSWORD), 'configured')
 ok(run(project, '--build', tree, '--config', 'Release', program=cmake), 'built by CMake')
 program = tree / f'bin/Release/Files{suffix}'

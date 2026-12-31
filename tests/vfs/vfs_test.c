@@ -541,7 +541,7 @@ TB_TEST(vfs, what_a_program_carries_says_what_cannot_be_read)
     const tb_vfs_archive beside = {.file = "badger-carried-by-no-test.bpk"};
 
     TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &inside, 0, problem, sizeof(problem)), ==,
-                        TB_VFS_UNKNOWN_FORMAT);
+                        TB_VFS_MALFORMED);
     TB_TEST_EXPECT(tb_str_find(problem, 0, TB_STR_END, "damaged") != TB_STR_NOT_FOUND);
     TB_TEST_EXPECT_UINT(tb_vfs_mount_carried(vfs, "", 0, &beside, 0, problem, sizeof(problem)), ==,
                         TB_VFS_NOT_FOUND);

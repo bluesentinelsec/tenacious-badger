@@ -24,6 +24,8 @@ typedef struct tb_build_native
     bool engine_is_directory;
     bool engine_is_other; /* Not the project's own, but one named for this build. */
     bool packages;        /* It is to be packaged, and so carries its files even to debug. */
+    int failure;          /* What a build that fails exits with: TB_BUILD_EXIT_USAGE where its
+                           * options cannot go together. */
 } tb_build_native;
 
 /* Checks the project and the toolchain, and builds; false, said. */

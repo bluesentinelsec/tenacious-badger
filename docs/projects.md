@@ -222,8 +222,8 @@ they are. Where that is changes from development to release, and the program doe
 }
 ```
 
-- **`directories`** are the project's, each under its own name: `art/levels/snow.json`. Without
-  it, `data` is, where there is one.
+- **`directories`** are the project's, each under its own name: `art/levels/snow.json`. `data` is the
+  one unless it says so, and need not be there.
 - **`obfuscate`** hides them, the names too, with ChaCha20 and a key that the program has
   inside it in three parts, so that `strings`, or an archive tool, shows nothing. **It is not
   security:** who runs the program in a debugger can find the key.

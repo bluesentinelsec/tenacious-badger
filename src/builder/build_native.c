@@ -59,9 +59,9 @@ static bool tb_build_is_live(const tb_build_native *native)
     return options->debug && !native->packages && !tb_build_says_files(&options->files);
 }
 
-/* That the project's files can ship as is asked; and, of a build that reads them live, that
- * neither a key nor a place is needed. False, said. */
-static bool tb_build_check_files(tb_build_native *native)
+/* Decides where the project's files are to be, and by which key; a build that reads them live
+ * needs neither, and makes no key. False, said, where they cannot ship as is asked. */
+static bool tb_build_decide_files(tb_build_native *native)
 {
     tb_build_session *const session = &native->session;
     if (tb_build_is_live(native))
@@ -69,6 +69,12 @@ static bool tb_build_check_files(tb_build_native *native)
         session->obfuscate = false;
         session->project.data = TB_BUILD_DATA_EMBED;
         return true;
+    }
+    const int resolved = tb_build_resolve_key(session);
+    if (resolved != TB_BUILD_EXIT_SUCCESS)
+    {
+        native->failure = resolved;
+        return false;
     }
     if (session->project.data == TB_BUILD_DATA_ARCHIVE && tb_build_is_library(&session->project))
     {
@@ -401,6 +407,7 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     tb_build_session *const session = &native->session;
 
     TB_ASSERT(options != NULL && options->directory != NULL);
+    native->failure = TB_BUILD_EXIT_FAILURE;
     native->options.directory = options->directory;
     native->options.debug = !options->release;
     native->options.verbose = options->verbose;
@@ -410,8 +417,8 @@ bool tb_build_native_run(tb_build_native *native, const tb_project_build_options
     tb_build_session_begin(session, &native->options);
     session->native = true;
     if (!tb_build_load_project(session) || (native->runs && !tb_build_check_runs(session)) ||
-        tb_build_resolve_key(session) != TB_BUILD_EXIT_SUCCESS ||
-        !tb_build_check_files(native) || !tb_build_choose_engine(native, options->engine) || !tb_build_find_toolchain(session))
+        !tb_build_decide_files(native) || !tb_build_choose_engine(native, options->engine) ||
+        !tb_build_find_toolchain(session))
     {
         return false;
     }
@@ -468,13 +475,14 @@ int tb_project_build(const tb_project_build_options *options, char **program)
 {
     tb_build_native native = TB_ZERO;
     const bool built = tb_build_native_run(&native, options);
+    const int code = built ? TB_BUILD_EXIT_SUCCESS : native.failure;
 
     if (program != NULL)
     {
         *program = built ? tb_str_dup(NULL, native.built) : NULL;
     }
     tb_build_native_release(&native);
-    return built ? TB_BUILD_EXIT_SUCCESS : TB_BUILD_EXIT_FAILURE;
+    return code;
 }
 
 int tb_project_run(const tb_project_build_options *options, const char *const *arguments,
@@ -488,6 +496,10 @@ int tb_project_run(const tb_project_build_options *options, const char *const *a
     if (tb_build_native_run(&native, options))
     {
         code = tb_build_run_inherited(&native.session, native.built, arguments, argument_count);
+    }
+    else
+    {
+        code = native.failure;
     }
     tb_build_native_release(&native);
     return code;
@@ -553,6 +565,10 @@ int tb_project_test(const tb_project_build_options *options, const char *text)
         tb_str_free(NULL, pattern);
         tb_str_free(NULL, parallel);
         tb_str_free(NULL, ctest);
+    }
+    else
+    {
+        code = native.failure;
     }
     tb_build_native_release(&native);
     return code;

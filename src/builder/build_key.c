@@ -71,7 +71,8 @@ static bool tb_build_key_from_file(tb_build_session *session, const char *path)
                            path);
             return false;
         }
-        tb_build_say(session, "Made a new package key: %s (keep it; it reads the data)\n", path);
+        /* Not on standard output, which holds the path of what was built and nothing else. */
+        tb_build_error(session, "Made a new package key: %s (keep it; it reads the data)\n", path);
         return true;
     }
     bool parsed = text != NULL && tb_package_key_from_hex((const char *)text, size, session->key);
@@ -167,8 +168,8 @@ static bool tb_build_key_at_random(tb_build_session *session)
         return false;
         /* coverage-on */
     }
-    tb_build_say(session, "Obfuscating with a random key: ship the program and its data "
-                          "together\n");
+    tb_build_error(session, "Obfuscating with a random key: ship the program and its data "
+                            "together\n");
     return true;
 }
 

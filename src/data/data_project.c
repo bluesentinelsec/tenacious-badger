@@ -446,7 +446,8 @@ static const tb_data_field_info tb_data_build_fields[] = {
     {.name = "directories",
      .kind = TB_DATA_KIND_LIST,
      .doc = "In C or C++: the directories of the project whose files the program carries, such as "
-            "art/levels, each under that name. Without it, data, where there is one.",
+            "art/levels, each under that name. data need not be there.",
+     .default_json = "[\"data\"]",
      .element_kind = TB_DATA_KIND_STRING},
     {.name = "data",
      .kind = TB_DATA_KIND_ENUM,

@@ -183,6 +183,10 @@ static bool tb_build_is_directory_name(const char *name)
     }
 }
 
+/* The directory that a manifest names unless it says otherwise, which a project may not have
+ * yet. */
+#define TB_BUILD_DATA_DIRECTORY "data"
+
 /* Checks the directories whose files the program carries, which are there to be read.
  * False, said. */
 static bool tb_build_check_directories(const tb_build_session *session)
@@ -204,7 +208,7 @@ static bool tb_build_check_directories(const tb_build_session *session)
             continue;
         }
         char *const path = tb_build_join(session->directory, name);
-        if (!tb_build_is_directory(path))
+        if (!tb_build_is_directory(path) && !tb_str_equal(name, TB_BUILD_DATA_DIRECTORY))
         {
             tb_build_error(session,
                            "project.json:1:1: error: the project has no directory %s, which "
