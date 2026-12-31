@@ -24,7 +24,9 @@ jobs:
     # Windows Debug spends several minutes on the signing contract, which
     # builds the engine three times, and the rest of the suite still has to
     # run. Release also packages the export and plays it on every backend.
-    timeout-minutes: 45
+    # Machines of one kind differ by half in speed, and the slowest must be
+    # able to finish: a test that hangs is ended by its own limit.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
