@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='tb-badger-github-') as temporary:
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
                                 env=environment)
         return (result.returncode, result.stdout.decode('utf-8'), result.stderr.decode('utf-8'),
-                [line.split('|') for line in log.read_text().splitlines()])
+                [line.split('|') for line in log.read_text(encoding='utf-8').splitlines()])
 
     def git(name, *arguments):
         return subprocess.run(['git', *arguments], cwd=root / name, capture_output=True, text=True,
