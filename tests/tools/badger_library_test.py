@@ -136,7 +136,7 @@ expect(status == 0 and 'with its symbols; it loads from its archive' in err, 'to
 folder = Path(out.strip().removesuffix('.zip').removesuffix('.tar.gz'))
 expect(folder.name.endswith('-debug'), 'its name says so', folder)
 if not windows and not macos:
-    expect(b'project_files' in (folder / 'lib' / file_of(name)).read_bytes(), 'symbols')
+    expect(b'.symtab' in (folder / 'lib' / file_of(name)).read_bytes(), 'symbols')
 else:
     symbols = f'bin/{name}.pdb' if windows else f'lib/{file_of(name)}.dSYM/Contents/Info.plist'
     expect(symbols in files(folder), 'symbols', files(folder))
