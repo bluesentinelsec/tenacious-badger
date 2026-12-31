@@ -374,7 +374,10 @@ def main():
                 with zipfile.ZipFile(archive) as stream:
                     stream.extractall(extracted)
             metadata_check(Path(extracted) / name, metadata, system)
-            check_projects(badger_of(Path(extracted) / name, system), 'Release')
+            # The engine that projects are built with, in place of one that is fetched.
+            engine = Path(extracted) / 'engine'
+            run(['cmake', '--install', build, '--config', 'Release', '--prefix', engine])
+            check_projects(badger_of(Path(extracted) / name, system), 'Release', engine)
     with archive.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     archive.with_name(archive.name + '.sha256').write_text(f'{digest}  {archive.name}\n')
