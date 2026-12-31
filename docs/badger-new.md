@@ -323,7 +323,7 @@ and run `git init`.
 | `--directory <path>` | Where to create it | `./<binary>` | No: shown, editable |
 | `--vcs <git\|none>` | Version control | `git` when git is found; `none` when it isn't, or when the directory is already inside a repository | No: shown, editable |
 | `--github [private\|public]` | Put it on GitHub, for the people you let in or for everyone; alone it means `private` | `none`: it stays on this computer | No: editable |
-| `--ci <github>` | Write a workflow for GitHub Actions that builds, tests and packages a project in C | `none` | No: editable |
+| `--ci <github>` | Write workflows for GitHub Actions that build, test, package and release a project in C | `none` | No: editable |
 | `--engine <engine>` | The badger library a project in C is built with, which its first build fetches: `latest`, or a release such as `0.14.0` ([which](projects.md#the-badger-it-is-built-with)) | `latest`; none for Ruby | No: editable |
 | `--yes` | Accept every default and don't ask | Off | |
 | `--dry-run` | Show what would be created, and create nothing | Off | |
@@ -651,10 +651,12 @@ Pushed it to https://github.com/bluesentinelsec/star-road (private)
 
 - **badger sees no password and no token.** Signing in is `gh`'s.
 
-`--ci github` writes `.github/workflows/ci.yml`, with `--github` or without it. On each push it
-builds, tests and packages the project on `windows-latest`, `macos-latest` and `ubuntu-latest`,
-and keeps the packages. It downloads the release of badger that made the project, by its
-version, and compares its checksum with the release's. GitHub lets `gh` push a workflow only
+`--ci github` writes two workflows and what they share, with `--github` or without it:
+`ci.yml`, which on each push tests and packages the project on `windows-latest`,
+`macos-latest` and `ubuntu-latest`, to release and to debug, and `release.yml`, which publishes the
+packages when `badger release` pushes a version's tag ([on GitHub](projects.md#on-github)). They
+download the release of badger that made the project, by its version, and compare its checksum
+with the release's. GitHub lets `gh` push a workflow only
 with a permission of its own, unless `gh` pushes by SSH, so `badger new` looks for it before it
 makes anything there, and says how to give it: `gh auth refresh --hostname github.com --scopes
 workflow`. A tool in Ruby has no workflow yet.

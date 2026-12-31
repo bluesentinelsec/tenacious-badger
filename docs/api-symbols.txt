@@ -1864,6 +1864,9 @@ tb_project_plan_reuses_repository
 tb_project_plan_set
 tb_project_plan_set_examples
 tb_project_plan_write
+tb_project_release
+tb_project_release_check
+tb_project_release_publish
 tb_project_result_name
 tb_project_run
 tb_project_start_scene

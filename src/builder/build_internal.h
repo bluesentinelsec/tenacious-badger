@@ -68,6 +68,7 @@ typedef struct tb_build_session
     const tb_script_console *console;
     bool color_error;
     bool native; /* The project is compiled (build_native.c), not a tool in Ruby. */
+    bool releases; /* Nothing is built, so the project is of any type and language. */
     bool zip;    /* The archive is a .zip, as the host has them or the layout asks. */
     const char *target;
     const char *configuration; /* "Release" or "Debug". */

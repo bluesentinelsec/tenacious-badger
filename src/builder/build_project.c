@@ -107,7 +107,8 @@ static bool tb_build_read_manifest(tb_build_session *session, tb_project *loaded
 {
     tb_build_project *project = &session->project;
     tb_data_node *root = tb_data_root(tb_project_document(loaded));
-    if (!tb_build_check_kind(session, tb_project_type(loaded), tb_project_language(loaded)))
+    if (!session->releases &&
+        !tb_build_check_kind(session, tb_project_type(loaded), tb_project_language(loaded)))
     {
         return false;
     }

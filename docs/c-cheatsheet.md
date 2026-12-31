@@ -7,7 +7,7 @@ parameters' names. The header has the rest: each parameter, what comes back, how
 call fails, who owns what it gives and which thread may call it
 ([conventions](conventions.md#comments)).
 
-`tools/c_cheatsheet.py` writes this page from the 3282 functions the public
+`tools/c_cheatsheet.py` writes this page from the 3285 functions the public
 headers declare, and the suite fails when a header and the page disagree. Do not edit
 it by hand. [The Ruby cheat sheet](ruby-cheatsheet.md) is its counterpart for Ruby.
 
@@ -4193,6 +4193,14 @@ Directories and files packed into one package (badger/package.h): the assets of 
 - `bool tb_pack_write(const tb_pack_options *options, tb_stream *sink, tb_pack_report *report)`: Pack files into a stream
 - `bool tb_pack_write_file(options, path, report)`: Pack files into a file
 - `int tb_project_pack(const tb_project_pack_options *options)`: Pack directories and files into one package
+
+### `badger/project_release.h`
+
+A project's version released: tagged by its developer, and its packages published by the machines that made them.
+
+- `int tb_project_release(const tb_project_release_options *options, char **tag)`: Tag the version that a project's manifest says
+- `int tb_project_release_check(const tb_project_release_options *options, const char *tag)`: Whether a tag is the one of the version a project's manifest says
+- `int tb_project_release_publish(options, tag, url)`: Make a forge's release of a tag that it has, out of the project's packages in `out/dist`
 
 ### `badger/regex.h`
 

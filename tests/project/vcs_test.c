@@ -137,3 +137,49 @@ TB_TEST(project_vcs, git_makes_a_repository_and_finds_a_path_inside_it)
     TB_TEST_EXPECT(tb_str_starts_with(message, "git init failed: "));
     remove_tree(workspace);
 }
+
+/* What a release asks of git where there is nothing to release from: each says why, and a tag
+ * that could not be pushed is not kept. `badger release` is studio's test. */
+TB_TEST(project_vcs, git_describes_a_repository_and_keeps_no_tag_it_cannot_push)
+{
+    const tb_vcs_backend *const git = tb_vcs_git();
+    static tb_vcs_repository repository;
+    char workspace[TEST_PATH_CAPACITY] = {0};
+    char file[TEST_PATH_CAPACITY] = {0};
+    char message[TB_VCS_MESSAGE_CAPACITY] = {0};
+
+    if (!git->available(git->context))
+    {
+        TB_TEST_SKIP("git is not installed");
+    }
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
+    if (!git->inside_repository(git->context, workspace))
+    {
+        TB_TEST_EXPECT(
+            !git->describe(git->context, workspace, &repository, message, sizeof(message)));
+        TB_TEST_EXPECT(tb_str_starts_with(message, "git status failed: "));
+    }
+    TB_TEST_REQUIRE(git->create_repository(git->context, workspace, message, sizeof(message)));
+    TB_TEST_REQUIRE(
+        git->describe(git->context, workspace, &repository, message, sizeof(message)));
+    TB_TEST_EXPECT(repository.is_root);
+    TB_TEST_EXPECT_STRING(repository.changed, ==, "");
+    TB_TEST_EXPECT(repository.branch[0] != '\0');
+    TB_TEST_EXPECT_STRING(repository.remote, ==, "");
+
+    (void)tb_fmt_buffer(file, sizeof(file), "%s/new.txt", workspace);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){file, tb_str_length(file)}, "new", 3), ==,
+        TB_FS_OK);
+    TB_TEST_REQUIRE(
+        git->describe(git->context, workspace, &repository, message, sizeof(message)));
+    TB_TEST_EXPECT_STRING(repository.changed, ==, "new.txt");
+
+    /* Nothing is committed, so there is nothing to tag. */
+    TB_TEST_EXPECT(!git->push_tag(git->context, workspace, repository.branch, "v1.0.0", "One",
+                                  message, sizeof(message)));
+    TB_TEST_EXPECT(tb_str_starts_with(message, "git tag failed: "));
+    remove_tree(workspace);
+}

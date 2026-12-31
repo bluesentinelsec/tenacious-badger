@@ -8,8 +8,12 @@
  * `gh` as a child process (badger/process.h): signing in is gh's, and badger neither
  * asks for a password nor sees a token.
  *
+ * `badger release` publishes a project's packages through it too
+ * (badger/project_release.h).
+ *
  * This is the primitive layer: each function does one thing when it is called.
- * tb_project_plan_publish() is the productivity layer over it.
+ * tb_project_plan_publish() and tb_project_release_publish() are the productivity layer
+ * over it.
  *
  * @par Threading
  * A table is immutable. Whether its functions may be called at once is its own to
@@ -40,6 +44,27 @@ typedef struct tb_forge_repository
     bool is_public;
 } tb_forge_repository;
 
+/** @brief A release to make, of a tag that the forge has. Each pointer is borrowed for the
+ * call. */
+typedef struct tb_forge_release
+{
+    /** Required: the root of a local copy of the repository, which says which it is. */
+    const char *directory;
+    /** Required: the tag it is of, "v1.2.0". */
+    const char *tag;
+    /** Required: what it is called, "Star Road 1.2.0". */
+    const char *title;
+    /** The file that says what is new, from `directory`; NULL for the forge's own list of
+     * what changed since the last. */
+    const char *notes_file;
+    /** The files that people download, from `directory`; NULL with a count of 0. */
+    const char *const *files;
+    /** Number of `files`. */
+    size_t file_count;
+    /** Whether it is one to try, which is not offered as the newest. */
+    bool is_prerelease;
+} tb_forge_release;
+
 /** @brief A forge, as a table of what a project needs of it. */
 typedef struct tb_forge
 {
@@ -49,7 +74,8 @@ typedef struct tb_forge
     const char *label;
     /** Its host, with which a module path begins: "github.com". Required. */
     const char *host;
-    /** The version of the table's contract this entry was written for: 1. */
+    /** The version of the table's contract this entry was written for: 2, which added
+     * `release`. */
     uint32_t version;
     /** Given to every function; NULL for none. */
     void *context;
@@ -72,6 +98,11 @@ typedef struct tb_forge
      * in the repository's directory. Required. */
     void (*command)(void *context, const tb_forge_repository *repository, char *buffer,
                     size_t capacity);
+    /** Make a release with its files, seen by people once every file is there. `url` receives
+     * where it is. When false, there is none, and `message` holds why. Optional: a forge
+     * without it has no releases. */
+    bool (*release)(void *context, const tb_forge_release *release, char *url, size_t url_capacity,
+                    char *message, size_t capacity);
 } tb_forge;
 
 /**

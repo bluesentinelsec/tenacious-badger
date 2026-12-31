@@ -1064,6 +1064,13 @@ if(TARGET badger_studio)
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_github_test.py"
             "$<TARGET_FILE:badger_studio>" "$<TARGET_FILE:tb_fake_gh>")
     set_tests_properties(studio.new_puts_a_project_on_github PROPERTIES SKIP_RETURN_CODE 77)
+    # badger release: a version tagged and pushed to a repository on this disk, and
+    # packages published through the same program in place of gh; skipped without git.
+    add_test(NAME studio.release_tags_and_publishes_a_version
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/badger_release_test.py"
+            "$<TARGET_FILE:badger_studio>" "$<TARGET_FILE:tb_fake_gh>")
+    set_tests_properties(studio.release_tags_and_publishes_a_version PROPERTIES
+        SKIP_RETURN_CODE 77)
     # badger run: tool projects run with their arguments, their exit codes,
     # their streams, and what cannot run.
     add_test(NAME studio.run_runs_a_tool_project
