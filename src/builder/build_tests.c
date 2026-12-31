@@ -104,7 +104,9 @@ static size_t tb_build_say_names(const tb_build_session *session, const char *de
         {
             const tb_json_value *const name =
                 tb_json_find(tb_json_at(tests, index), "name", sizeof("name") - 1);
-            tb_build_say(session, "%s\n", name != NULL ? tb_json_as_text(name, NULL) : "");
+            size_t length = 0;
+            const char *const text = name != NULL ? tb_json_as_text(name, &length) : NULL;
+            tb_build_say(session, "%s\n", text != NULL ? text : "");
         }
     }
     tb_arena_destroy(arena);
