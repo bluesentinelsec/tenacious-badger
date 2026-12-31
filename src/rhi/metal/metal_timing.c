@@ -60,6 +60,7 @@ static bool answers_yes(tb_metal_device *d, const char *method, unsigned long va
     return TB_METAL_METHOD(d, bool, unsigned long)(d->gpu, d->selector(method), value);
 }
 
+/* coverage-off: only Apple's own GPUs have the clock, and CI's Macs have a virtual one */
 /* The counter set that holds the clock, or NULL. */
 static void *timestamp_set(tb_metal_device *d)
 {
@@ -111,6 +112,7 @@ uint64_t tb_metal_timing_open(tb_metal_device *d)
     tb_metal_release(d, desc);
     return d->sample_buffers[0] != NULL ? TIMING_NANOSECONDS : 0;
 }
+/* coverage-on */
 
 void tb_metal_timing_close(tb_metal_device *d)
 {
@@ -128,6 +130,7 @@ tb_metal_timing *tb_metal_timing_create(const tb_metal_device *d)
                                                             : NULL);
 }
 
+/* coverage-off: only Apple's own GPUs have the clock, and CI's Macs have a virtual one */
 void tb_metal_timing_destroy(tb_metal_device *d, tb_metal_timing *timing)
 {
     if (timing == NULL)
@@ -343,3 +346,4 @@ void tb_metal_timing_discard(tb_metal_device *d, tb_metal_timing *timing)
     tb_mutex_unlock(&d->lock);
     tb_metal_timing_destroy(d, timing);
 }
+/* coverage-on */

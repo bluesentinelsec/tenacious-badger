@@ -6,6 +6,7 @@
 #include "badger/canvas.h"
 #include "badger/font_catalog.h"
 #include "badger/gui.h"
+#include "badger/log.h"
 #include "badger/window.h"
 
 #include "../render/golden.h"
@@ -36,12 +37,14 @@ static void open_look_screen(look_screen *opened)
     }
     opened->window = golden_window(opened->system, "gui");
     options.window = opened->window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     tb_rhi_device_info_of(tb_renderer_device(opened->renderer), &info);
@@ -50,6 +53,7 @@ static void open_look_screen(look_screen *opened)
         tb_renderer_destroy(opened->renderer);
         tb_window_destroy(opened->window);
         tb_window_system_close(opened->system);
+        (void)tb_log_shutdown();
         TB_TEST_SKIP("no bindless resources on this device, which the canvas needs");
     }
 }
@@ -59,6 +63,7 @@ static void close_look_screen(look_screen *opened)
     tb_renderer_destroy(opened->renderer);
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 /* Draw a GUI's last update and match the frame with its golden image. */

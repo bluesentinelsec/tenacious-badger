@@ -50,6 +50,7 @@ typedef struct tb_metalfx
 #define TB_METALFX_METHOD(library, result, ...)                                                    \
     ((result (*)(void *, void *, __VA_ARGS__))(library)->send)
 
+/* coverage-off: MetalFX does not run on the virtual GPU of CI's Macs */
 static void *tb_metalfx_get(const tb_metalfx_library *library, void *object, const char *method)
 {
     return ((void *(*)(void *, void *))library->send)(object, library->selector(method));
@@ -84,6 +85,8 @@ static void tb_metalfx_set_flag(const tb_metalfx_library *library, void *object,
 {
     TB_METALFX_METHOD(library, void, bool)(object, library->selector(method), value);
 }
+
+/* coverage-on */
 
 /* ---------------------------------------------------------------------------
  * Starting and stopping.
@@ -176,6 +179,7 @@ static bool tb_metalfx_available(tb_rhi_device *device, tb_upscaler_error *error
     return true;
 }
 
+/* coverage-off: MetalFX does not run on the virtual GPU of CI's Macs */
 /* The most a scaler enlarges each way on a GPU. */
 static float tb_metalfx_max_scale(const tb_metalfx_library *library, void *gpu)
 {
@@ -184,7 +188,7 @@ static float tb_metalfx_max_scale(const tb_metalfx_library *library, void *gpu)
     if (!TB_METALFX_METHOD(library, bool, void *)(library->descriptor,
                                                   library->selector("respondsToSelector:"), ask))
     {
-        return TB_METALFX_MAX_SCALE; /* coverage-off: macOS 13 alone */ /* coverage-on */
+        return TB_METALFX_MAX_SCALE; /* macOS 13 alone */
     }
     return TB_METALFX_METHOD(library, float, void *)(library->descriptor, ask, gpu);
 }
@@ -352,6 +356,8 @@ done:
     library->pool_pop(pool);
     return recorded;
 }
+
+/* coverage-on */
 
 const tb_upscaler *tb_upscaler_metalfx(void)
 {

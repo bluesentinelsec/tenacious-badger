@@ -59,15 +59,18 @@ void tb_metal_display_of(void *state, tb_window *window, tb_rhi_display *display
         const double now = get_number(d, screen, "maximumExtendedDynamicRangeColorComponentValue");
         if (most > 1.0)
         {
+            /* coverage-off: CI's Macs have no display that shows more than white */
             *display =
                 TB_LITERAL(tb_rhi_display){.hdr = true,
                                            .peak = (float)(METAL_WHITE * (now > 1.0 ? now : most)),
                                            .sdr_white = (float)METAL_WHITE};
+            /* coverage-on */
         }
     }
     d->pool_pop(pool);
 }
 
+/* coverage-off: CI's Macs have no display that shows more than white */
 /* Have a layer read its pixels as HDR10, and show them as bright as they say. The
  * system then maps no tones: what the display has no room for is its brightest. */
 static bool show_hdr10(tb_metal_device *d, void *layer, tb_library_error *error)
@@ -93,6 +96,7 @@ static bool show_hdr10(tb_metal_device *d, void *layer, tb_library_error *error)
     tb_library_close(graphics);
     return shown;
 }
+/* coverage-on */
 
 static void release_images(tb_metal_device *d, tb_rhi_swap_chain_images *images)
 {

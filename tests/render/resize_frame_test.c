@@ -4,6 +4,7 @@
  * unscaled; and the renderer follows a window through many sizes, with its viewport
  * recomputed for each, renders nothing while it is minimized, and renders again once it
  * is restored, without losing its device. */
+#include "badger/log.h"
 #include "badger/renderer.h"
 #include "badger/rhi.h"
 #include "badger/viewport.h"
@@ -42,6 +43,7 @@ static void close_screen(screen *opened)
 {
     tb_window_destroy(opened->window);
     tb_window_system_close(opened->system);
+    (void)tb_log_shutdown();
 }
 
 /* Read what the window system queued, so that the window's state is now. */
@@ -96,7 +98,8 @@ static void a_swap_chain_resizes_many_times_in_a_row_case(void)
 
     open_screen(&opened);
     if (tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = golden_backend(),
-                                          .adapter = golden_adapter(), .validation = true),
+                                          .adapter = golden_adapter(), .validation = true,
+                                          .log = golden_log()),
                              &device, &error) != TB_RHI_OK)
     {
         close_screen(&opened);
@@ -207,6 +210,7 @@ static void follows_a_window_through_many_sizes_case(void)
 
     open_screen(&opened);
     options.window = opened.window;
+    options.log = golden_log();
     options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)

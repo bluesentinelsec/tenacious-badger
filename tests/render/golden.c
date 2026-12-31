@@ -185,6 +185,18 @@ tb_rhi_adapter_preference golden_adapter(void)
                : TB_RHI_ADAPTER_HIGH_PERFORMANCE;
 }
 
+tb_log *golden_log(void)
+{
+    tb_log *const log = tb_log_get("test.frame");
+    tb_log_handler *const handler = tb_log_handler_create_stderr();
+
+    TB_TEST_REQUIRE_UINT(tb_log_set_level(log, TB_LOG_WARNING), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_set_propagate(log, false), ==, TB_LOG_OK);
+    TB_TEST_REQUIRE_UINT(tb_log_add_handler(log, handler), ==, TB_LOG_OK);
+    tb_log_handler_release(handler);
+    return log;
+}
+
 void golden_skip_without_backend(tb_rhi_backend backend)
 {
     if (!tb_rhi_backend_implemented(backend))
