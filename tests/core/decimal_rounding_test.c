@@ -52,7 +52,7 @@ typedef struct tally
 static void expect_significant(uint64_t bits, tally *count)
 {
     const tb_decimal_parts parts = tb_decimal_split(double_of(bits));
-    tb_decimal_exact exact = {0};
+    tb_decimal_exact exact = TB_ZERO;
 
     if (parts.is_nan || parts.is_infinite)
     {
@@ -62,7 +62,7 @@ static void expect_significant(uint64_t bits, tally *count)
     for (size_t significant = 1; significant <= MOST_FAST_SIGNIFICANT; significant++)
     {
         tb_decimal_exact rounded = exact;
-        tb_decimal_exact fast = {0};
+        tb_decimal_exact fast = TB_ZERO;
 
         tb_decimal_round(&rounded, (ptrdiff_t)significant);
         count->asked++;
@@ -86,7 +86,7 @@ static void expect_significant(uint64_t bits, tally *count)
 static void expect_fraction(uint64_t bits, tally *count)
 {
     const tb_decimal_parts parts = tb_decimal_split(double_of(bits));
-    tb_decimal_exact exact = {0};
+    tb_decimal_exact exact = TB_ZERO;
 
     if (parts.is_nan || parts.is_infinite)
     {
@@ -96,7 +96,7 @@ static void expect_fraction(uint64_t bits, tally *count)
     for (size_t fraction = 0; fraction <= MOST_TESTED_FRACTION_DIGITS; fraction++)
     {
         tb_decimal_exact rounded = exact;
-        tb_decimal_exact fast = {0};
+        tb_decimal_exact fast = TB_ZERO;
 
         if (rounded.count > 0)
         {
@@ -229,7 +229,7 @@ TB_TEST(core_decimal_rounding, everyday_fractions_are_rounded_fast)
 
         for (size_t fraction = 0; fraction <= 9; fraction++)
         {
-            tb_decimal_exact fast = {0};
+            tb_decimal_exact fast = TB_ZERO;
             count.asked++;
             if (tb_decimal_round_fraction_fast(parts.mantissa, parts.exponent, fraction, &fast))
             {
@@ -267,7 +267,7 @@ TB_TEST(core_decimal_rounding, shortest_digits_of_random_doubles_read_fast_and_b
         const uint64_t exponent = 1u + random_below(HIGHEST_FINITE_EXPONENT);
         const uint64_t bits = (exponent << FRACTION_BITS) | (tb_test_random_u64() & FRACTION_MASK);
         const tb_decimal_parts parts = tb_decimal_split(double_of(bits));
-        tb_decimal_exact shortest = {0};
+        tb_decimal_exact shortest = TB_ZERO;
         uint64_t digits = 0;
         double fast = 0.0;
 

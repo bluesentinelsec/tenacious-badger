@@ -31,7 +31,7 @@ typedef struct recorded
 
 static bool recorded_write(void *context, tb_script_stream stream, const char *bytes, size_t length)
 {
-    recorded *console = context;
+    recorded *console = (recorded *)context;
     if (console->refuses_writes)
     {
         return false;
@@ -45,7 +45,7 @@ static bool recorded_write(void *context, tb_script_stream stream, const char *b
 
 static bool recorded_read(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    recorded *console = context;
+    recorded *console = (recorded *)context;
     size_t left = tb_str_length(console->input) - console->given;
     size_t take = left < console->piece ? left : console->piece;
     take = take < capacity ? take : capacity;
@@ -60,7 +60,7 @@ static bool recorded_read(void *context, char *bytes, size_t capacity, size_t *l
 
 static bool recorded_flush(void *context)
 {
-    recorded *console = context;
+    recorded *console = (recorded *)context;
     console->flushes += 1;
     return true;
 }
@@ -85,8 +85,8 @@ static void feature_start(feature_fixture *fixture, const char *const *features,
     fixture->console.error = tb_str_dup(NULL, "");
     fixture->console.input = input;
     fixture->console.piece = 3;
-    fixture->functions =
-        (tb_script_console){recorded_write, recorded_read, recorded_flush, &fixture->console};
+    fixture->functions = TB_LITERAL(tb_script_console){recorded_write, recorded_read,
+                                                       recorded_flush, &fixture->console};
     tb_script_config config = TB_SCRIPT_CONFIG_INIT;
     config.vfs = fixture->vfs;
     config.features = features;

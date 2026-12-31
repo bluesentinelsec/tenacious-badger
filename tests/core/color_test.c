@@ -23,7 +23,7 @@ typedef struct capture
 
 static void capture_write(void *context, const char *bytes, size_t length)
 {
-    capture *const into = context;
+    capture *const into = (capture *)context;
     const size_t room = CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -187,9 +187,9 @@ TB_TEST(core_color, each_style_has_its_escape)
  * plain, it is the same bytes alone. */
 TB_TEST(core_color, styled_text_is_escaped_only_when_colored)
 {
-    capture colored = {0};
-    capture uncolored = {0};
-    capture plain = {0};
+    capture colored = TB_ZERO;
+    capture uncolored = TB_ZERO;
+    capture plain = TB_ZERO;
 
     const size_t written =
         tb_color_write(capture_write, &colored, true, TB_COLOR_STYLE_SUCCESS, "PASS %d", 3);
@@ -207,8 +207,8 @@ TB_TEST(core_color, styled_text_is_escaped_only_when_colored)
 
 static void expect_diagnostic(const char *line, const char *expected)
 {
-    capture colored = {0};
-    capture uncolored = {0};
+    capture colored = TB_ZERO;
+    capture uncolored = TB_ZERO;
     tb_color_write_diagnostic(capture_write, &colored, true, line, tb_str_length(line));
     tb_color_write_diagnostic(capture_write, &uncolored, false, line, tb_str_length(line));
     TB_TEST_EXPECT_STRING(colored.text, ==, expected);
@@ -276,8 +276,8 @@ TB_TEST(core_color, lines_without_a_severity_are_left_alone)
 TB_TEST(core_color, a_diff_is_colored_line_by_line)
 {
     static const char diff[] = "--- a/x.rb\n+++ b/x.rb\n@@ -1,2 +1,2 @@\n-old\n+new\n same\n";
-    capture colored = {0};
-    capture uncolored = {0};
+    capture colored = TB_ZERO;
+    capture uncolored = TB_ZERO;
 
     tb_color_write_diff(capture_write, &colored, true, diff, sizeof(diff) - 1);
     tb_color_write_diff(capture_write, &uncolored, false, diff, sizeof(diff) - 1);
@@ -293,7 +293,7 @@ TB_TEST(core_color, a_diff_is_colored_line_by_line)
 TB_TEST(core_color, a_removed_line_like_a_header_is_still_removed)
 {
     static const char diff[] = "@@ -1 +1 @@\n--- note\n+++ note\n--- gone\n";
-    capture colored = {0};
+    capture colored = TB_ZERO;
 
     tb_color_write_diff(capture_write, &colored, true, diff, sizeof(diff) - 1);
     TB_TEST_EXPECT_STRING(colored.text, ==,

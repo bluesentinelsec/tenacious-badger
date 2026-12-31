@@ -16,7 +16,7 @@ static tb_vec2 tile_measure(tb_widget widget, const void *data)
 {
     (void)widget;
     (void)data;
-    return (tb_vec2){40.0f, 40.0f};
+    return TB_LITERAL(tb_vec2){40.0f, 40.0f};
 }
 
 static bool tile_event(tb_widget widget, void *data, const tb_gui_event *event);
@@ -96,7 +96,7 @@ TB_TEST(gui_registry, a_widget_destroyed_during_events_keeps_its_kind_until_they
 
     result_while_pressed = TB_GUI_REGISTRY_OK;
     widgets_while_pressed = 0;
-    gui_click(&fixture, (tb_vec2){20.0f, 20.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){20.0f, 20.0f});
     gui_update(&fixture);
     TB_TEST_EXPECT(!tb_widget_alive(tile));
     TB_TEST_EXPECT_UINT(widgets_while_pressed, ==, 1);
@@ -116,7 +116,7 @@ TB_TEST(gui_registry, an_engine_kind_taken_out_is_not_found_by_name)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     tb_widget made = {0};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
         tb_gui_load(tb_gui_root(fixture.gui), layout, sizeof(layout) - 1, NULL, &made, &error), ==,
@@ -136,7 +136,7 @@ static void plum_palette(tb_gui_appearance appearance, tb_ui_theme *palette)
 {
     const float ground = appearance == TB_GUI_APPEARANCE_DARK ? 0.1f : 0.9f;
 
-    palette->colors[TB_UI_COLOR_WINDOW] = (tb_vec4){ground, 0.0f, ground, 1.0f};
+    palette->colors[TB_UI_COLOR_WINDOW] = TB_LITERAL(tb_vec4){ground, 0.0f, ground, 1.0f};
 }
 
 static void plum_styles(tb_theme *theme, const tb_ui_theme *palette, tb_gui_appearance appearance)
@@ -158,7 +158,8 @@ TB_TEST(gui_registry, a_look_is_taken_out_unless_the_gui_is_drawn_by_it)
                                      .styles = plum_styles};
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
     const size_t engine = tb_gui_look_count(fixture.gui);
 
     TB_TEST_EXPECT_UINT(tb_gui_unregister_look(fixture.gui, "plum"), ==, TB_GUI_REGISTRY_NOT_FOUND);

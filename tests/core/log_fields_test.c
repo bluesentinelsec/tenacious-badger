@@ -43,7 +43,7 @@ typedef struct seen
 static bool see_the_record(void *context, const tb_log_record *record, const char *text,
                            size_t length)
 {
-    seen *const state = context;
+    seen *const state = (seen *)context;
     if (record->field_count > SEEN_FIELDS || length >= sizeof(state->lines) - state->length)
     {
         return false;
@@ -66,7 +66,7 @@ static bool see_the_record(void *context, const tb_log_record *record, const cha
     {
         const tb_log_field *const field = &record->fields[index];
         seen_field *const copy = &state->fields[index];
-        *copy = (seen_field){0};
+        *copy = TB_LITERAL(seen_field) TB_ZERO;
         (void)tb_fmt_buffer(copy->key, sizeof(copy->key), "%s", field->key);
         copy->type = field->type;
         switch (field->type)
@@ -172,7 +172,7 @@ TB_TEST(core_log_fields, a_call_gives_its_fields_to_a_function_handler)
 {
     tb_log *const root = quiet_root();
     tb_log *const log = tb_log_get("app.cook");
-    seen state = {0};
+    seen state = TB_ZERO;
     const char bytes[] = {'a', '\0', 'b'};
     const tb_log_field fields[] = {
         tb_log_field_text("asset", "hero.png"),
@@ -236,7 +236,7 @@ TB_TEST(core_log_fields, a_call_gives_its_fields_to_a_function_handler)
 TB_TEST(core_log_fields, a_record_without_fields_has_none)
 {
     tb_log *const root = quiet_root();
-    seen state = {0};
+    seen state = TB_ZERO;
     (void)see_on(root, &state);
     TB_TEST_EXPECT_UINT(tb_log_info(root, "plain"), ==, TB_LOG_OK);
     TB_TEST_EXPECT_UINT(state.records, ==, 1);
@@ -269,8 +269,8 @@ TB_TEST(core_log_fields, fields_are_checked_before_a_record_is_written)
         "file",      "line",
         "thread",    "a234567890123456789012345678901234567890123456789012345678901234"};
     tb_log *const root = quiet_root();
-    seen state = {0};
-    tb_log_field many[TB_LOG_FIELD_MOST + 1] = {0};
+    seen state = TB_ZERO;
+    tb_log_field many[TB_LOG_FIELD_MOST + 1] = TB_ZERO;
     (void)see_on(root, &state);
     TB_TEST_REQUIRE_UINT(tb_log_set_level(root, TB_LOG_INFO), ==, TB_LOG_OK);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(valid); index++)
@@ -338,7 +338,7 @@ TB_TEST(core_log_fields, a_logger_carries_fields_to_its_records_and_its_descenda
     tb_log *const app = tb_log_get("app");
     tb_log *const net = tb_log_get("app.net");
     tb_log *const other = tb_log_get("other");
-    seen state = {0};
+    seen state = TB_ZERO;
     char service[16] = "assetd";
     char key[8] = "service";
     (void)see_on(root, &state);
@@ -415,7 +415,7 @@ TB_TEST(core_log_fields, a_key_given_again_replaces_the_earlier_one)
 {
     tb_log *const root = quiet_root();
     tb_log *const app = tb_log_get("app");
-    seen state = {0};
+    seen state = TB_ZERO;
     (void)see_on(root, &state);
     TB_TEST_REQUIRE_UINT(tb_log_set_fields(root, TB_LOG_FIELDS(tb_log_field_text("stage", "root"),
                                                                tb_log_field_integer("a", 1))),
@@ -456,10 +456,10 @@ TB_TEST(core_log_fields, a_key_given_again_replaces_the_earlier_one)
 TB_TEST(core_log_fields, as_many_fields_as_the_loggers_and_the_call_may_give_are_gathered)
 {
     static const char *const names[] = {"deep", "deep.er", "deep.er.still"};
-    char keys[4][TB_LOG_FIELD_MOST][16] = {0};
-    tb_log_field fields[4][TB_LOG_FIELD_MOST] = {0};
+    char keys[4][TB_LOG_FIELD_MOST][16] = TB_ZERO;
+    tb_log_field fields[4][TB_LOG_FIELD_MOST] = TB_ZERO;
     tb_log *const root = quiet_root();
-    seen state = {0};
+    seen state = TB_ZERO;
     (void)see_on(root, &state);
     for (size_t group = 0; group < 4; group++)
     {
@@ -706,15 +706,15 @@ TB_TEST(core_log_fields, json_lines_read_back_as_the_values_that_were_logged)
     static const char not_utf8[] = {'o', 'k', '\xff', '\xc3', '(', '\xe6', '\x97', '!'};
     tb_log *const root = quiet_root();
     tb_log *const log = tb_log_get("app.cook");
-    seen state = {0};
+    seen state = TB_ZERO;
     tb_arena *const arena = tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE);
     tb_log_handler *const handler = see_on(root, &state);
-    tb_log_field fields[8 + TB_TEST_COUNT_OF(numbers)] = {0};
-    char number_keys[TB_TEST_COUNT_OF(numbers)][8] = {0};
+    tb_log_field fields[8 + TB_TEST_COUNT_OF(numbers)] = TB_ZERO;
+    char number_keys[TB_TEST_COUNT_OF(numbers)][8] = TB_ZERO;
     size_t count = {0};
     const tb_json_value *object = NULL;
     const tb_json_value *value = NULL;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     int64_t integer = {0};
     uint64_t natural = {0};
     double number = {0};
@@ -730,15 +730,15 @@ TB_TEST(core_log_fields, json_lines_read_back_as_the_values_that_were_logged)
                          ==, TB_LOG_OK);
     add_field(fields, &count, tb_log_field_text("awkward", awkward));
     add_field(fields, &count,
-              (tb_log_field){.key = "with_nul",
-                             .type = TB_LOG_FIELD_TEXT,
-                             .text = with_nul,
-                             .length = sizeof(with_nul)});
+              TB_LITERAL(tb_log_field){.key = "with_nul",
+                                       .type = TB_LOG_FIELD_TEXT,
+                                       .text = with_nul,
+                                       .length = sizeof(with_nul)});
     add_field(fields, &count,
-              (tb_log_field){.key = "not_utf8",
-                             .type = TB_LOG_FIELD_TEXT,
-                             .text = not_utf8,
-                             .length = sizeof(not_utf8)});
+              TB_LITERAL(tb_log_field){.key = "not_utf8",
+                                       .type = TB_LOG_FIELD_TEXT,
+                                       .text = not_utf8,
+                                       .length = sizeof(not_utf8)});
     add_field(fields, &count, tb_log_field_integer("least", INT64_MIN));
     add_field(fields, &count, tb_log_field_integer("most", INT64_MAX));
     add_field(fields, &count, tb_log_field_unsigned("greatest", UINT64_MAX));
@@ -850,9 +850,9 @@ TB_TEST(core_log_fields, json_lines_read_back_as_the_values_that_were_logged)
 TB_TEST(core_log_fields, each_handler_formats_with_the_formatter_it_was_given)
 {
     tb_log *const root = quiet_root();
-    seen as_text = {0};
-    seen as_json = {0};
-    seen as_pairs = {0};
+    seen as_text = TB_ZERO;
+    seen as_json = TB_ZERO;
+    seen as_pairs = TB_ZERO;
     tb_log_handler *const text = see_on(root, &as_text);
     tb_log_handler *const json = see_on(root, &as_json);
     tb_log_handler *const pairs = see_on(root, &as_pairs);
@@ -897,7 +897,7 @@ TB_TEST(core_log_fields, each_handler_formats_with_the_formatter_it_was_given)
 static void format_as_csv(void *context, const tb_log_record *record, tb_log_sink *sink,
                           void *output)
 {
-    size_t *const calls = context;
+    size_t *const calls = (size_t *)context;
     (*calls)++;
     sink(output, record->level_name, tb_str_length(record->level_name));
     (void)tb_fmt_write(sink, output, ",%s,%zu", record->name, record->field_count);
@@ -910,7 +910,7 @@ static void format_as_csv(void *context, const tb_log_record *record, tb_log_sin
 TB_TEST(core_log_fields, a_formatter_function_writes_the_line_its_handler_sends)
 {
     tb_log *const root = quiet_root();
-    seen state = {0};
+    seen state = TB_ZERO;
     size_t calls = {0};
     tb_log_handler *const handler = see_on(root, &state);
     TB_TEST_REQUIRE_UINT(tb_log_handler_set_formatter_function(handler, format_as_csv, &calls), ==,
@@ -959,7 +959,7 @@ static void format_nothing(void *context, const tb_log_record *record, tb_log_si
 static bool reenter_from_a_handler(void *context, const tb_log_record *record, const char *text,
                                    size_t length)
 {
-    reentry *const state = context;
+    reentry *const state = (reentry *)context;
     const tb_log_field field = tb_log_field_boolean("nested", true);
     (void)record;
     (void)text;
@@ -1004,7 +1004,7 @@ TB_TEST(core_log_fields, a_handler_that_changes_fields_or_formatters_is_refused)
 static void log_from_a_formatter(void *context, const tb_log_record *record, tb_log_sink *sink,
                                  void *output)
 {
-    tb_log_result *const result = context;
+    tb_log_result *const result = (tb_log_result *)context;
     *result = tb_log_info(tb_log_get(""), "inner");
     sink(output, record->message, record->length);
 }
@@ -1012,7 +1012,7 @@ static void log_from_a_formatter(void *context, const tb_log_record *record, tb_
 TB_TEST(core_log_fields, a_formatter_function_that_logs_is_refused)
 {
     tb_log *const root = quiet_root();
-    seen state = {0};
+    seen state = TB_ZERO;
     tb_log_result result = TB_LOG_OK;
     tb_log_handler *const handler = see_on(root, &state);
     TB_TEST_REQUIRE_UINT(
@@ -1038,7 +1038,7 @@ typedef struct writer
 
 static void write_records_with_fields(void *context)
 {
-    writer *const state = context;
+    writer *const state = (writer *)context;
     for (unsigned sequence = 0; sequence < RECORDS_EACH; sequence++)
     {
         const tb_log_field fields[] = {tb_log_field_unsigned("writer", state->id),
@@ -1064,7 +1064,7 @@ typedef struct checked
 static bool check_the_fields(void *context, const tb_log_record *record, const char *text,
                              size_t length)
 {
-    checked *const state = context;
+    checked *const state = (checked *)context;
     const tb_log_field *const fields = record->fields;
     bool whole = false;
     (void)text;
@@ -1105,8 +1105,8 @@ TB_TEST(core_log_fields, records_have_whole_fields_while_threads_log_and_another
     tb_log *const root = quiet_root();
     tb_log *const workers = tb_log_get("load.workers");
     checked state = {0};
-    tb_thread threads[WRITERS] = {0};
-    writer writers[WRITERS] = {0};
+    tb_thread threads[WRITERS] = TB_ZERO;
+    writer writers[WRITERS] = TB_ZERO;
     tb_log_handler *const handler = tb_log_handler_create(check_the_fields, NULL, &state);
     TB_TEST_REQUIRE_UINT(tb_log_add_handler(root, handler), ==, TB_LOG_OK);
     tb_log_handler_release(handler);
@@ -1115,7 +1115,7 @@ TB_TEST(core_log_fields, records_have_whole_fields_while_threads_log_and_another
         ==, TB_LOG_OK);
     for (unsigned index = 0; index < WRITERS; index++)
     {
-        writers[index] = (writer){workers, index, 0};
+        writers[index] = TB_LITERAL(writer){workers, index, 0};
         tb_thread_create(&threads[index], write_records_with_fields, &writers[index]);
     }
     for (unsigned change = 0; change < 300; change++)
@@ -1155,7 +1155,7 @@ TB_TEST(core_log_fields, records_have_whole_fields_while_threads_log_and_another
 
 static void bad_fields_contract(void *context)
 {
-    const size_t *const choice = context;
+    const size_t *const choice = (const size_t *)context;
     tb_log *const root = tb_log_get("");
     const tb_log_record record = {.field_count = 1};
     char text[16] = {0};

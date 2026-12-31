@@ -28,28 +28,28 @@ static bool orrery_register(tb_data_registry *registry)
     static const tb_data_field_info fields[] = {
         {.name = "radius",
          .kind = TB_DATA_KIND_FLOAT,
-         .flags = TB_DATA_FIELD_MINIMUM,
-         .doc = "How far from its parent it circles, in units."},
+         .doc = "How far from its parent it circles, in units.",
+         .flags = TB_DATA_FIELD_MINIMUM},
         {.name = "period",
          .kind = TB_DATA_KIND_FLOAT,
+         .doc = "Seconds it takes to go round.",
          .default_json = "10",
-         .flags = TB_DATA_FIELD_MINIMUM | TB_DATA_FIELD_EXCLUSIVE_MINIMUM,
-         .doc = "Seconds it takes to go round."},
+         .flags = TB_DATA_FIELD_MINIMUM | TB_DATA_FIELD_EXCLUSIVE_MINIMUM},
         {.name = "phase", .kind = TB_DATA_KIND_FLOAT, .doc = "Where it starts, in turns."},
         {.name = "size",
          .kind = TB_DATA_KIND_FLOAT,
+         .doc = "Its radius, in units.",
          .default_json = "12",
-         .flags = TB_DATA_FIELD_MINIMUM,
-         .doc = "Its radius, in units."},
+         .flags = TB_DATA_FIELD_MINIMUM},
         {.name = "color", .kind = TB_DATA_KIND_COLOR, .doc = "Its color."},
     };
     tb_data_type *orbit = NULL;
 
     if (tb_data_register_engine(registry) != TB_DATA_OK ||
         tb_data_define_type(registry,
-                            &(tb_data_type_info){.name = "demo.orbit",
-                                                 .doc = "An actor that circles its parent.",
-                                                 .origin = "game"},
+                            TB_TEMPORARY(tb_data_type_info, .name = "demo.orbit",
+                                         .doc = "An actor that circles its parent.",
+                                         .origin = "game"),
                             &orbit) != TB_DATA_OK)
     {
         return false;
@@ -66,7 +66,7 @@ static bool orrery_register(tb_data_registry *registry)
 
 static void orrery_log(tb_host_context *context, const tb_data_diagnostics *diagnostics)
 {
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
@@ -77,7 +77,7 @@ static void orrery_log(tb_host_context *context, const tb_data_diagnostics *diag
 
 static bool orrery_create(tb_host_context *context, void **state)
 {
-    orrery_scene *const orrery = tb_calloc(1, sizeof(orrery_scene));
+    orrery_scene *const orrery = (orrery_scene *)tb_calloc(1, sizeof(orrery_scene));
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_scene_result loaded = TB_SCENE_OK;
 
@@ -103,18 +103,19 @@ static bool orrery_create(tb_host_context *context, void **state)
 
 static void orrery_enter(tb_host_context *context, void *state)
 {
-    const orrery_scene *const orrery = state;
+    const orrery_scene *const orrery = (const orrery_scene *)state;
     double background[4] = {0.0, 0.0, 0.0, 1.0};
 
     (void)tb_data_floats(tb_data_find(tb_scene_root(orrery->scene), "environment.background"),
                          background, 4);
-    tb_host_context_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
-                                                 (float)background[2], (float)background[3]});
+    tb_host_context_set_clear(context,
+                              TB_LITERAL(tb_vec4){(float)background[0], (float)background[1],
+                                                  (float)background[2], (float)background[3]});
 }
 
 static void orrery_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    orrery_scene *const orrery = state;
+    orrery_scene *const orrery = (orrery_scene *)state;
 
     (void)context;
     orrery->seconds = time->seconds + time->alpha * time->tick_seconds;
@@ -137,12 +138,12 @@ typedef struct orrery_frame
  * around it, without recursion. */
 static void orrery_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    orrery_scene *const orrery = state;
+    orrery_scene *const orrery = (orrery_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
-    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
-    orrery_frame stack[64] = {0};
+    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
+    orrery_frame stack[64] = TB_ZERO;
     size_t count = 0;
 
     (void)time;
@@ -151,7 +152,7 @@ static void orrery_draw(tb_host_context *context, void *state, const tb_host_tim
          !tb_actor_is_none(actor) && count < 64;
          actor = tb_scene_next_sibling(orrery->scene, actor))
     {
-        stack[count] = (orrery_frame){actor, middle};
+        stack[count] = TB_LITERAL(orrery_frame){actor, middle};
         count++;
     }
     while (count > 0)
@@ -179,17 +180,17 @@ static void orrery_draw(tb_host_context *context, void *state, const tb_host_tim
             if (radius > 0.0f)
             {
                 tb_canvas_stroke_circle(renderer, frame.at, radius, 1.0f,
-                                        (tb_vec4){1.0f, 1.0f, 1.0f, 0.1f});
+                                        TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.1f});
             }
-            tb_canvas_fill_circle(
-                renderer, at, orrery_float(orbit, "size", 12.0f),
-                (tb_vec4){(float)color[0], (float)color[1], (float)color[2], (float)color[3]});
+            tb_canvas_fill_circle(renderer, at, orrery_float(orbit, "size", 12.0f),
+                                  TB_LITERAL(tb_vec4){(float)color[0], (float)color[1],
+                                                      (float)color[2], (float)color[3]});
         }
         for (tb_actor child = tb_scene_first_child(orrery->scene, frame.actor);
              !tb_actor_is_none(child) && count < 64;
              child = tb_scene_next_sibling(orrery->scene, child))
         {
-            stack[count] = (orrery_frame){child, at};
+            stack[count] = TB_LITERAL(orrery_frame){child, at};
             count++;
         }
     }
@@ -197,7 +198,7 @@ static void orrery_draw(tb_host_context *context, void *state, const tb_host_tim
 
 static void orrery_destroy(tb_host_context *context, void *state)
 {
-    orrery_scene *const orrery = state;
+    orrery_scene *const orrery = (orrery_scene *)state;
 
     (void)context;
     if (orrery == NULL)
@@ -210,8 +211,8 @@ static void orrery_destroy(tb_host_context *context, void *state)
     tb_free(orrery);
 }
 
-const tb_host_scene demo_scene_data_orrery = {.create = orrery_create,
-                                              .enter = orrery_enter,
-                                              .update = orrery_update,
-                                              .draw = orrery_draw,
-                                              .destroy = orrery_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_data_orrery = {.create = orrery_create,
+                                                          .enter = orrery_enter,
+                                                          .update = orrery_update,
+                                                          .draw = orrery_draw,
+                                                          .destroy = orrery_destroy};

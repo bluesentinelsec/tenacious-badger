@@ -54,7 +54,7 @@ typedef struct visit
 
 static void record_visit(void *argument)
 {
-    visit *const visited = argument;
+    visit *const visited = (visit *)argument;
 
     visited->argument_seen = argument;
     (void)tb_platform_atomic_size_add(&visited->run_count, 1);
@@ -62,8 +62,8 @@ static void record_visit(void *argument)
 
 TB_TEST(platform_thread, every_thread_runs_its_function_once_with_its_argument)
 {
-    visit visits[STARTED_THREAD_COUNT] = {0};
-    tb_thread threads[STARTED_THREAD_COUNT] = {0};
+    visit visits[STARTED_THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[STARTED_THREAD_COUNT] = TB_ZERO;
 
     for (size_t round = 1; round <= START_ROUND_COUNT; round++)
     {
@@ -88,7 +88,7 @@ TB_TEST(platform_thread, every_thread_runs_its_function_once_with_its_argument)
 
 /* A value of its own in every thread, by the C keyword that badger/thread.h
  * names as the way to have one. */
-static _Thread_local size_t thread_local_value = 0;
+static TB_THREAD_LOCAL size_t thread_local_value = 0;
 
 #define MAIN_THREAD_VALUE ((size_t)0xBADCAFE)
 
@@ -117,7 +117,7 @@ typedef struct member
 
 static void arrive_and_wait(void *argument)
 {
-    member *const self = argument;
+    member *const self = (member *)argument;
     gathering *const group = self->group;
 
     self->id = tb_thread_current_id();
@@ -170,9 +170,9 @@ static void release(gathering *group, tb_thread *threads)
 
 TB_TEST(platform_thread, running_threads_have_different_identifiers)
 {
-    gathering group = {0};
-    member members[THREAD_COUNT] = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    gathering group = TB_ZERO;
+    member members[THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
     const uint64_t own_id = tb_thread_current_id();
     const bool has_gathered = gather(&group, members, threads);
 
@@ -196,9 +196,9 @@ TB_TEST(platform_thread, running_threads_have_different_identifiers)
 
 TB_TEST(platform_thread, a_thread_local_variable_is_separate_in_every_thread)
 {
-    gathering group = {0};
-    member members[THREAD_COUNT] = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    gathering group = TB_ZERO;
+    member members[THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
     bool has_gathered = false;
 
     thread_local_value = MAIN_THREAD_VALUE;
@@ -234,7 +234,7 @@ typedef struct guarded_counter
 
 static void count_under_the_lock(void *argument)
 {
-    guarded_counter *const counter = argument;
+    guarded_counter *const counter = (guarded_counter *)argument;
 
     for (size_t round = 0; round < LOCK_ROUND_COUNT; round++)
     {
@@ -253,8 +253,8 @@ static void count_under_the_lock(void *argument)
  * additions to the plain counter are lost. */
 TB_TEST(platform_mutex, one_thread_at_a_time_holds_a_lock)
 {
-    guarded_counter counter = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    guarded_counter counter = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {
@@ -278,7 +278,7 @@ typedef struct attempt
  * gives it up again when it got it. */
 static void try_the_lock(void *argument)
 {
-    attempt *const tried = argument;
+    attempt *const tried = (attempt *)argument;
 
     tried->was_taken = tb_mutex_try_lock(tried->lock);
     if (tried->was_taken)
@@ -355,7 +355,7 @@ static void update_queue_flags(queue *shared)
 
 static void produce(void *argument)
 {
-    const producer *const self = argument;
+    const producer *const self = (const producer *)argument;
     queue *const shared = self->shared;
 
     for (size_t offset = 0; offset < VALUES_PER_PRODUCER; offset++)
@@ -379,7 +379,7 @@ static void produce(void *argument)
 
 static void consume(void *argument)
 {
-    queue *const shared = argument;
+    queue *const shared = (queue *)argument;
 
     tb_mutex_lock(&shared->lock);
     for (;;)
@@ -406,10 +406,10 @@ static void consume(void *argument)
 
 TB_TEST(platform_condition, every_value_passes_from_a_producer_to_one_consumer)
 {
-    queue shared = {0};
-    producer producers[PRODUCER_COUNT] = {0};
-    tb_thread producer_threads[PRODUCER_COUNT] = {0};
-    tb_thread consumer_threads[CONSUMER_COUNT] = {0};
+    queue shared = TB_ZERO;
+    producer producers[PRODUCER_COUNT] = TB_ZERO;
+    tb_thread producer_threads[PRODUCER_COUNT] = TB_ZERO;
+    tb_thread consumer_threads[CONSUMER_COUNT] = TB_ZERO;
     size_t wrong_count = 0;
 
     update_queue_flags(&shared);
@@ -463,7 +463,7 @@ typedef struct sleepers
 
 static void sleep_until_woken(void *argument)
 {
-    sleepers *const group = argument;
+    sleepers *const group = (sleepers *)argument;
 
     tb_mutex_lock(&group->lock);
     group->waiting_count++;
@@ -484,8 +484,8 @@ static void sleep_until_woken(void *argument)
 
 TB_TEST(platform_condition, wake_all_wakes_every_waiting_thread)
 {
-    sleepers group = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    sleepers group = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {
@@ -559,7 +559,7 @@ typedef struct limited_waiter
 
 static void wait_with_a_long_limit(void *argument)
 {
-    limited_waiter *const waiter = argument;
+    limited_waiter *const waiter = (limited_waiter *)argument;
     uint64_t start = {0};
 
     tb_mutex_lock(&waiter->lock);
@@ -575,7 +575,7 @@ static void wait_with_a_long_limit(void *argument)
 
 TB_TEST(platform_condition, a_wait_with_a_time_limit_ends_when_it_is_woken)
 {
-    limited_waiter waiter = {0};
+    limited_waiter waiter = TB_ZERO;
     tb_thread thread = {0};
 
     tb_thread_create(&thread, wait_with_a_long_limit, &waiter);
@@ -606,7 +606,7 @@ typedef struct patient_waiter
 
 static void wait_with_the_limit_it_was_given(void *argument)
 {
-    patient_waiter *const waiter = argument;
+    patient_waiter *const waiter = (patient_waiter *)argument;
 
     tb_mutex_lock(&waiter->lock);
     waiter->is_waiting = true;

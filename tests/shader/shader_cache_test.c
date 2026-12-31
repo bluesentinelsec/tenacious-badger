@@ -32,12 +32,12 @@ typedef struct key_case
 
 static void key_case_init(key_case *out)
 {
-    const key_case empty = {0};
+    const key_case empty = TB_ZERO;
     *out = empty;
-    out->files[0] = (tb_shader_file){MAIN_PATH, main_text, sizeof(main_text) - 1};
-    out->files[1] = (tb_shader_file){COMMON_PATH, common_text, sizeof(common_text) - 1};
-    out->defines[0] = (tb_shader_define){"SCALE", "2"};
-    out->defines[1] = (tb_shader_define){"QUALITY", NULL};
+    out->files[0] = TB_LITERAL(tb_shader_file){MAIN_PATH, main_text, sizeof(main_text) - 1};
+    out->files[1] = TB_LITERAL(tb_shader_file){COMMON_PATH, common_text, sizeof(common_text) - 1};
+    out->defines[0] = TB_LITERAL(tb_shader_define){"SCALE", "2"};
+    out->defines[1] = TB_LITERAL(tb_shader_define){"QUALITY", NULL};
     out->request.source.path = MAIN_PATH;
     out->request.source.files = out->files;
     out->request.source.file_count = 2;
@@ -62,8 +62,8 @@ static bool keys_equal(const tb_shader_key *left, const tb_shader_key *right)
 
 TB_TEST(shader_cache, the_same_request_has_the_same_key)
 {
-    key_case first = {0};
-    key_case second = {0};
+    key_case first = TB_ZERO;
+    key_case second = TB_ZERO;
     key_case_init(&first);
     key_case_init(&second);
     const tb_shader_key a = key_of(&first);
@@ -77,12 +77,12 @@ TB_TEST(shader_cache, the_same_request_has_the_same_key)
 
 TB_TEST(shader_cache, target_keys_match_individually_cooked_shader_models)
 {
-    key_case source = {0};
+    key_case source = TB_ZERO;
     key_case_init(&source);
     source.request.shader_model = TB_SHADER_MODEL(6, 7);
     const tb_shader_target targets[] = {TB_SHADER_TARGET_DXBC, TB_SHADER_TARGET_MSL,
                                         TB_SHADER_TARGET_DXIL};
-    tb_shader_key keys[TB_TEST_COUNT_OF(targets)] = {0};
+    tb_shader_key keys[TB_TEST_COUNT_OF(targets)] = TB_ZERO;
     TB_TEST_REQUIRE_UINT(
         tb_shader_keys_for_targets(&source.request, targets, TB_TEST_COUNT_OF(targets), keys), ==,
         TB_SHADER_OK);
@@ -119,7 +119,7 @@ TB_TEST(shader_cache, every_input_changes_the_key)
                                         "the stage",         "the target",       "the shader model",
                                         "the compile flags", "the main path"};
     tb_shader_key keys[TB_TEST_COUNT_OF(names) + 1] = {{{0}}};
-    key_case source = {0};
+    key_case source = TB_ZERO;
     key_case_init(&source);
     keys[0] = key_of(&source);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
@@ -179,7 +179,7 @@ TB_TEST(shader_cache, the_default_shader_model_and_a_define_of_one_are_spelled_o
     /* A request that leaves the shader model at zero asks for the default,
      * and a define without a value is `1`: each compiles as its spelled-out
      * form does, so each has its key. */
-    key_case source = {0};
+    key_case source = TB_ZERO;
     key_case_init(&source);
     const tb_shader_key implicit = key_of(&source);
     source.request.shader_model = TB_SHADER_MODEL_DEFAULT;
@@ -196,7 +196,7 @@ TB_TEST(shader_cache, the_default_shader_model_and_a_define_of_one_are_spelled_o
 TB_TEST(shader_cache, a_request_that_cannot_be_read_has_no_key)
 {
     static const char broken[] = "#error not this one\n";
-    key_case source = {0};
+    key_case source = TB_ZERO;
     tb_shader_key key = {0};
     key_case_init(&source);
     source.request.entry_point = "";
@@ -217,7 +217,7 @@ TB_TEST(shader_cache, a_request_that_cannot_be_read_has_no_key)
 
 TB_TEST(shader_cache, the_cache_key_names_the_compiler)
 {
-    key_case source = {0};
+    key_case source = TB_ZERO;
     key_case_init(&source);
     const tb_shader_key shader = key_of(&source);
     source.request.entry_point = "OtherPS";
@@ -258,7 +258,7 @@ TB_TEST(shader_cache, a_key_is_written_in_hexadecimal)
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 /* A cache in a new directory of its own, which remove_cache() removes. */
@@ -279,8 +279,9 @@ static void join(const char *first, const char *second, char *out)
 
 static void open_cache(cache_fixture *fixture)
 {
-    TB_TEST_REQUIRE_INT(tb_fs_temp_directory((tb_path_view){0}, fixture->root, PATH_CAPACITY), ==,
-                        TB_FS_OK);
+    TB_TEST_REQUIRE_INT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, fixture->root, PATH_CAPACITY), ==,
+        TB_FS_OK);
     /* The cache makes its directory, and the parents it lacks. */
     join(fixture->root, "Saved/ShaderCache", fixture->directory);
     TB_TEST_REQUIRE_INT(tb_shader_cache_open(fixture->directory, &fixture->cache), ==,
@@ -330,7 +331,7 @@ static const unsigned char code_b[] = {'D', 'X', 'B', 'C', 9, 8, 7};
 
 TB_TEST(shader_cache, a_put_is_found_by_its_key)
 {
-    cache_fixture fixture = {0};
+    cache_fixture fixture = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_key key = key_numbered(1);
     const tb_shader_key other = key_numbered(2);
@@ -384,7 +385,7 @@ static void write_entry(const char *path, const unsigned char *bytes, size_t len
 
 TB_TEST(shader_cache, a_damaged_entry_is_a_miss_that_a_put_repairs)
 {
-    cache_fixture fixture = {0};
+    cache_fixture fixture = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_key key = key_numbered(3);
     const tb_shader_key other = key_numbered(4);
@@ -448,7 +449,8 @@ TB_TEST(shader_cache, a_cache_cannot_be_made_under_a_file)
     char file[PATH_CAPACITY] = {0};
     char below[PATH_CAPACITY] = {0};
     tb_shader_cache *cache = NULL;
-    TB_TEST_REQUIRE_INT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_INT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                        TB_FS_OK);
     join(root, "file", file);
     join(file, "cache", below);
     TB_TEST_REQUIRE_INT(tb_fs_write_file(view(file), "x", 1), ==, TB_FS_OK);
@@ -479,7 +481,7 @@ typedef struct sharer
  * with its own code, as compiles of one shader on several threads do. */
 static void share(void *argument)
 {
-    sharer *const self = argument;
+    sharer *const self = (sharer *)argument;
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_key keys[2] = {key_numbered(10), key_numbered(11)};
     const unsigned char *const codes[2] = {code_a, code_b};
@@ -507,7 +509,7 @@ static void share(void *argument)
 
 TB_TEST(shader_cache, threads_share_a_cache_and_see_entries_whole)
 {
-    cache_fixture fixture = {0};
+    cache_fixture fixture = TB_ZERO;
     tb_thread threads[SHARING_THREADS] = {{0}};
     sharer sharers[SHARING_THREADS] = {{0}};
     open_cache(&fixture);

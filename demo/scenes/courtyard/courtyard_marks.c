@@ -60,7 +60,7 @@ struct courtyard_marks
 courtyard_marks *courtyard_marks_create(tb_host_context *context)
 {
     static const float roughness[MARK_PICTURE_COUNT] = {0.95f, 0.04f, 0.25f, 0.9f};
-    courtyard_marks *const marks = tb_calloc(1, sizeof(*marks));
+    courtyard_marks *const marks = (courtyard_marks *)tb_calloc(1, sizeof(*marks));
 
     marks->renderer = tb_host_context_renderer(context);
     marks->pictures = courtyard_load_texture(context, "courtyard/marks.png", TB_TEXTURE_COLOR);
@@ -78,8 +78,9 @@ courtyard_marks *courtyard_marks_create(tb_host_context *context)
         desc.base_color = marks->pictures;
         desc.normal = marks->normals;
         desc.roughness = roughness[picture];
-        desc.uv_scale = (tb_vec2){0.5f, 0.5f};
-        desc.uv_offset = (tb_vec2){0.5f * (float)(picture % 2), 0.5f * (float)(picture / 2)};
+        desc.uv_scale = TB_LITERAL(tb_vec2){0.5f, 0.5f};
+        desc.uv_offset =
+            TB_LITERAL(tb_vec2){0.5f * (float)(picture % 2), 0.5f * (float)(picture / 2)};
         desc.name = "courtyard mark";
         marks->materials[picture] = tb_material_create(marks->renderer, &desc);
     }
@@ -118,8 +119,8 @@ static void marks_add_step(courtyard_marks *marks, int walker, double step)
 
     print.material = marks->materials[MARK_SHOE];
     print.opacity = 0.75f;
-    print.transform = tb_decal_on(foot, (tb_vec3){0, 1, 0}, atan2f(-way.x, -way.z),
-                                  (tb_vec3){STEP_SHOE, STEP_SHOE, 0.1f});
+    print.transform = tb_decal_on(foot, TB_LITERAL(tb_vec3){0, 1, 0}, atan2f(-way.x, -way.z),
+                                  TB_LITERAL(tb_vec3){STEP_SHOE, STEP_SHOE, 0.1f});
     tb_decals_add(marks->steps, &print, STEP_DRIES);
 }
 

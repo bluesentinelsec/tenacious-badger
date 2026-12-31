@@ -65,7 +65,7 @@ TB_TEST(media_sound_edit, fewer_bits_round_and_clamp)
     tb_sound *sound = make_mono(TB_SOUND_FORMAT_F32, 8000, values, 5);
     size_t length = 0;
     TB_TEST_REQUIRE_UINT(tb_sound_convert_format(sound, TB_SOUND_FORMAT_U8), ==, TB_SOUND_OK);
-    const unsigned char *const bytes = tb_sound_samples(sound, &length);
+    const unsigned char *const bytes = (const unsigned char *)tb_sound_samples(sound, &length);
     TB_TEST_EXPECT_UINT(bytes[0], ==, 255);
     TB_TEST_EXPECT_UINT(bytes[1], ==, 0);
     TB_TEST_EXPECT_UINT(bytes[2], ==, 129);
@@ -79,7 +79,7 @@ TB_TEST(media_sound_edit, fewer_bits_round_and_clamp)
                          TB_SOUND_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_convert_format(sound, TB_SOUND_FORMAT_F32), ==, TB_SOUND_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_convert_format(sound, TB_SOUND_FORMAT_S32), ==, TB_SOUND_OK);
-    const int32_t *const back = tb_sound_samples(sound, &length);
+    const int32_t *const back = (const int32_t *)tb_sound_samples(sound, &length);
     TB_TEST_EXPECT_HEX((uint32_t)back[0] & 0xFFFFFF00u, ==, 0x12345600u);
     TB_TEST_EXPECT_INT(back[1], ==, INT32_MIN);
     tb_sound_destroy(sound);
@@ -100,7 +100,7 @@ TB_TEST(media_sound_edit, channels_mix_by_the_documented_gains)
 {
     const float values[3] = {0.5f, -0.25f, 1.0f};
     tb_sound *const sound = make_mono(TB_SOUND_FORMAT_F32, 8000, values, 3);
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     float frames[12] = {0};
 
     TB_TEST_REQUIRE_UINT(tb_sound_convert_channels(sound, 2, 0x3), ==, TB_SOUND_OK);

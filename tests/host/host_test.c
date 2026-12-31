@@ -77,9 +77,9 @@ static void probe_enter(tb_host_context *context, void *state)
 
     (void)state;
     probe.entered++;
-    camera.position = (tb_vec3){0.0f, 1.0f, 4.0f};
+    camera.position = TB_LITERAL(tb_vec3){0.0f, 1.0f, 4.0f};
     tb_host_context_set_camera(context, &camera);
-    tb_host_context_set_clear(context, (tb_vec4){0.2f, 0.3f, 0.4f, 1.0f});
+    tb_host_context_set_clear(context, TB_LITERAL(tb_vec4){0.2f, 0.3f, 0.4f, 1.0f});
     tb_host_context_set_whole_window(context, true);
 }
 
@@ -169,8 +169,8 @@ typedef struct host_case
 static void open_case(host_case *made, const char *frames)
 {
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
-                           &made->engine);
+    tb_engine_settings_add(
+        made->settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &made->engine);
     tb_host_settings_add(made->settings, &made->host);
     TB_TEST_REQUIRE_UINT(tb_settings_set(made->settings, TB_SETTING_LAYER_COMMAND_LINE,
                                          "graphics.renderer", "null", NULL),
@@ -183,23 +183,23 @@ static void open_case(host_case *made, const char *frames)
                                          "gameplay.pause_when_unfocused", "false", NULL),
                          ==, TB_SETTING_OK);
     made->options =
-        (tb_host_options){.name = "host_test",
-                          .settings = made->settings,
-                          .engine = &made->engine,
-                          .host = &made->host,
-                          .entries = probe_entries,
-                          .entry_count = TB_TEST_COUNT_OF(probe_entries),
-                          .categories = probe_categories,
-                          .category_count = TB_TEST_COUNT_OF(probe_categories),
-                          .content_directory = "Demo",
-                          .source_content = probe_source_content,
-                          .source_content_count = TB_TEST_COUNT_OF(probe_source_content),
-                          .start = "probe",
-                          .direct = true,
-                          .fixed_clock = true,
-                          .developer = true,
-                          .trace = true,
-                          .launch = {.ui_scale = 1.0f}};
+        TB_LITERAL(tb_host_options){.name = "host_test",
+                                    .settings = made->settings,
+                                    .engine = &made->engine,
+                                    .host = &made->host,
+                                    .entries = probe_entries,
+                                    .entry_count = TB_TEST_COUNT_OF(probe_entries),
+                                    .categories = probe_categories,
+                                    .category_count = TB_TEST_COUNT_OF(probe_categories),
+                                    .content_directory = "Demo",
+                                    .source_content = probe_source_content,
+                                    .source_content_count = TB_TEST_COUNT_OF(probe_source_content),
+                                    .start = "probe",
+                                    .direct = true,
+                                    .fixed_clock = true,
+                                    .developer = true,
+                                    .trace = true,
+                                    .launch = {.ui_scale = 1.0f}};
 }
 
 static void close_case(host_case *made)
@@ -265,7 +265,7 @@ TB_TEST(host_run, a_scene_runs_by_itself_through_its_lifecycle)
     host_case made = {0};
 
     require_windowing();
-    probe = (probe_record){0};
+    probe = TB_LITERAL(probe_record){0};
     open_case(&made, "30");
     TB_TEST_EXPECT_INT(tb_host_run(&made.options), ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_INT(probe.created, ==, 1);
@@ -287,7 +287,7 @@ TB_TEST(host_run, a_scene_run_by_itself_ends_when_it_returns)
     host_case made = {0};
 
     require_windowing();
-    probe = (probe_record){.return_at = 2};
+    probe = TB_LITERAL(probe_record){.return_at = 2};
     open_case(&made, "200");
     TB_TEST_EXPECT_INT(tb_host_run(&made.options), ==, EXIT_SUCCESS);
     TB_TEST_EXPECT_INT(probe.left, ==, 1);
@@ -302,7 +302,7 @@ TB_TEST(host_run, a_scene_run_by_itself_that_cannot_be_made_fails)
     host_case made = {0};
 
     require_windowing();
-    probe = (probe_record){.refuse = true};
+    probe = TB_LITERAL(probe_record){.refuse = true};
     open_case(&made, "50");
     TB_TEST_EXPECT_INT(tb_host_run(&made.options), ==, EXIT_FAILURE);
     TB_TEST_EXPECT_INT(probe.created, ==, 1);
@@ -324,7 +324,7 @@ TB_TEST(host_run, the_pad_in_use_going_pauses_the_scene)
     {
         host_case made = {0};
         TB_TEST_CONTEXT("gameplay.pause_when_gamepad_disconnects = %s", values[index]);
-        probe = (probe_record){0};
+        probe = TB_LITERAL(probe_record){0};
         open_case(&made, "400");
         TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
                                              "demo.fade_seconds", "0", NULL),
@@ -361,7 +361,7 @@ TB_TEST(host_run, losing_the_focus_pauses_a_game_and_not_a_tool)
         tb_host_entry entries[1] = {probe_entries[0]};
         entries[0].tool = tools[index];
         TB_TEST_CONTEXT("tool = %s", tools[index] ? "true" : "false");
-        probe = (probe_record){0};
+        probe = TB_LITERAL(probe_record){0};
         open_case(&made, "400");
         TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
                                              "demo.fade_seconds", "0", NULL),
@@ -391,7 +391,7 @@ TB_TEST(host_run, a_script_plays_a_scene_from_home_and_exits)
     host_case made = {0};
 
     require_windowing();
-    probe = (probe_record){0};
+    probe = TB_LITERAL(probe_record){0};
     open_case(&made, "400");
     TB_TEST_REQUIRE_UINT(tb_settings_set(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
                                          "demo.fade_seconds", "0", NULL),

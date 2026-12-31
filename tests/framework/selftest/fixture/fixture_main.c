@@ -9,7 +9,7 @@
 static void announce_before_case(void *context)
 {
     const tb_test_case *const test = tb_test_current_case();
-    const char *const label = context;
+    const char *const label = (const char *)context;
 
     printf("hook-before %s.%s (%s)\n", test->suite, test->name, label);
     if (strcmp(test->name, "is_skipped_by_the_before_hook") == 0)

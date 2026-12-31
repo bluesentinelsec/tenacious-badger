@@ -48,7 +48,7 @@ static bool kit_test_create(tb_host_kit *kit, void **state)
     record.created++;
     record.kit = kit;
     TB_TEST_EXPECT(tb_host_kit_shapes_create(kit, &shapes));
-    record.shapes = shapes;
+    record.shapes = (tb_host_kit_shapes *)shapes;
     *state = &record;
     return true;
 }
@@ -116,35 +116,30 @@ static void open_case(kit_case *made, bool inspector)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *made = (kit_case){0};
-    record = (kit_record){0};
+    *made = TB_LITERAL(kit_case){0};
+    record = TB_LITERAL(kit_record){0};
     if (tb_window_system_open(NULL, &made->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            made->system,
-            &(tb_window_options){.title = "kit", .width = 320, .height = 200, .fixed_size = true},
-            &made->window, NULL),
+        tb_window_create(made->system,
+                         TB_TEMPORARY(tb_window_options, .title = "kit", .width = 320,
+                                      .height = 200, .fixed_size = true),
+                         &made->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = made->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &made->renderer, &error), ==, TB_RHI_OK);
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
-                           &made->engine);
+    tb_engine_settings_add(
+        made->settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &made->engine);
     made->catalog = tb_font_catalog_create(NULL);
     made->context = tb_host_context_create(
-        &(tb_host_context_desc){.name = "test",
-                                .renderer = made->renderer,
-                                .system = made->system,
-                                .window = made->window,
-                                .settings = made->settings,
-                                .engine = &made->engine,
-                                .fonts = made->catalog,
-                                .launch = {.ui_scale = 1.0f, .inspector = inspector},
-                                .quiet = true});
+        TB_TEMPORARY(tb_host_context_desc, .name = "test", .renderer = made->renderer,
+                     .system = made->system, .window = made->window, .settings = made->settings,
+                     .engine = &made->engine, .fonts = made->catalog,
+                     .launch = {.ui_scale = 1.0f, .inspector = inspector}, .quiet = true));
     tb_host_context_begin(made->context, &kit_test_entry);
     TB_TEST_REQUIRE(tb_host_kit_create(made->context, &kit_test_scene, &made->state));
     tb_host_kit_enter(made->context, made->state);
@@ -175,7 +170,8 @@ static void kit_frame(kit_case *made, uint64_t frame, bool paused)
     const tb_camera camera = tb_camera_perspective(1.0f);
 
     tb_host_kit_update(made->context, made->state, &time);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(made->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(made->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_host_kit_draw(made->context, made->state, &time);
     (void)tb_renderer_end_frame(made->renderer);
 }
@@ -253,7 +249,8 @@ TB_TEST(host_kit, the_inspector_is_drawn_by_the_players_look)
                                               (size_t)TB_GUI_APPEARANCE_DARK),
                         ==, TB_SETTING_OK);
     const tb_camera camera = tb_camera_perspective(1.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(made.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(made.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_host_kit_inspector_draw(inspector, &box, "test", 1.0 / 60.0);
     (void)tb_renderer_end_frame(made.renderer);
     expected = tb_ui_theme_dark();
@@ -266,7 +263,8 @@ TB_TEST(host_kit, the_inspector_is_drawn_by_the_players_look)
     /* A look the engine does not have: its default, in the same appearance. */
     TB_TEST_REQUIRE_INT(tb_setting_set_text(made.engine.user_interface.look, "a game's own"), ==,
                         TB_SETTING_OK);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(made.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(made.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_host_kit_inspector_draw(inspector, &box, "test", 1.0 / 60.0);
     (void)tb_renderer_end_frame(made.renderer);
     theme = tb_host_kit_inspector_theme(inspector);
@@ -286,37 +284,39 @@ TB_TEST(host_kit, events_reach_the_scene_the_inspector_and_the_camera)
 
     open_case(&made, false);
     record.take_events = true;
-    TB_TEST_EXPECT(
-        kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F1}));
-    TB_TEST_EXPECT(
-        kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_F1}));
+    TB_TEST_EXPECT(kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F1}));
+    TB_TEST_EXPECT(kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_F1}));
     TB_TEST_EXPECT_INT(record.events, ==, 2);
     record.take_events = false;
     /* The inspector takes F1 and the backquote now the scene does not. */
-    TB_TEST_EXPECT(
-        kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F1}));
+    TB_TEST_EXPECT(kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F1}));
     kit_frame(&made, 0, false);
-    TB_TEST_EXPECT(
-        kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_GRAVE}));
+    TB_TEST_EXPECT(kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_GRAVE}));
     /* The fly camera: W held moves it forward over a frame. */
     const tb_vec3 before = record.kit->camera.position;
-    TB_TEST_EXPECT(
-        !kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W}));
+    TB_TEST_EXPECT(!kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_W}));
     kit_frame(&made, 1, false);
     const tb_vec3 after = record.kit->camera.position;
     TB_TEST_EXPECT(after.z < before.z);
+    TB_TEST_EXPECT(!kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_W}));
+    (void)kit_event(&made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
+                                                       .button = TB_MOUSE_BUTTON_RIGHT});
     TB_TEST_EXPECT(
-        !kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_KEY_UP, .key = TB_KEY_W}));
-    (void)kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_DOWN,
-                                             .button = TB_MOUSE_BUTTON_RIGHT});
-    TB_TEST_EXPECT(kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION,
-                                                      .delta_x = 10.0,
-                                                      .delta_y = -5.0}));
-    (void)kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_UP,
-                                             .button = TB_MOUSE_BUTTON_RIGHT});
+        kit_event(&made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_RELATIVE_MOTION,
+                                                     .delta_x = 10.0,
+                                                     .delta_y = -5.0}));
+    (void)kit_event(&made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_BUTTON_UP,
+                                                       .button = TB_MOUSE_BUTTON_RIGHT});
+    TB_TEST_EXPECT(kit_event(
+        &made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = 2.0}));
     TB_TEST_EXPECT(
-        kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_MOUSE_WHEEL, .delta_y = 2.0}));
-    TB_TEST_EXPECT(!kit_event(&made, (tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
+        !kit_event(&made, TB_LITERAL(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST}));
     tb_host_kit_pause(made.context, made.state);
     kit_frame(&made, 2, true);
     close_case(&made);

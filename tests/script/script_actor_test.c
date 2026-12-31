@@ -130,7 +130,7 @@ static tb_data_document *actor_scene(const tb_data_registry *registry, const cha
         tb_data_load(registry, text, tb_str_length(text), &options, &document, diagnostics);
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
         TB_TEST_CONTEXT("%s: %s", diagnostic.path, diagnostic.message);
     }
@@ -264,9 +264,10 @@ TB_TEST(script_actor, malformed_declarations_raise)
     actor_fixture fixture = actor_start(true);
     /* A type that a game, say, registered first keeps its name. */
     tb_data_type *taken = NULL;
-    TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(fixture.registry, &(tb_data_type_info){.name = "Taken"}, &taken), ==,
-        TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_define_type(fixture.registry,
+                                             TB_TEMPORARY(tb_data_type_info, .name = "Taken"),
+                                             &taken),
+                         ==, TB_DATA_OK);
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++)
     {
         actor_expect_raise(fixture.script, cases[index].source, cases[index].class_name,
@@ -457,8 +458,8 @@ TB_TEST(script_actor, hooks_are_called_with_their_arguments)
                  "Check.that($calls == expected, $calls.inspect)");
 
     /* A phase that is no one phase has none. */
-    tb_scene_input_event odd = {"odd", TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_COMPLETED, NULL, 0,
-                                false};
+    tb_scene_input_event odd = {
+        "odd", (tb_input_event)(TB_INPUT_EVENT_STARTED | TB_INPUT_EVENT_COMPLETED), NULL, 0, false};
     TB_TEST_EXPECT_UINT(tb_script_instance_input(ship, &odd), ==, TB_SCRIPT_OK);
     actor_expect(fixture.script, "Check.that($calls.last == [:on_input, :odd, true, nil], "
                                  "$calls.last.inspect)");
@@ -531,7 +532,7 @@ typedef struct actor_heard
 
 static void actor_hear(void *context, tb_script_instance *instance, const char *signal)
 {
-    actor_heard *heard = context;
+    actor_heard *heard = (actor_heard *)context;
     heard->count += 1;
     heard->instance = instance;
     (void)tb_fmt_buffer(heard->signal, sizeof(heard->signal), "%s", signal);

@@ -163,7 +163,7 @@ TB_TEST(shader_library, a_damaged_library_is_refused_whole)
     const void *bytes = NULL;
     size_t size = 0;
     write_three(order, arena, &bytes, &size);
-    unsigned char *const copy = tb_arena_alloc(arena, size + 8, 8);
+    unsigned char *const copy = (unsigned char *)tb_arena_alloc(arena, size + 8, 8);
     memcpy(copy, bytes, size);
 
     /* Every truncation, from nothing to all but the last byte. */
@@ -201,7 +201,7 @@ TB_TEST(shader_library, a_damaged_library_is_refused_whole)
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void join(const char *first, const char *second, char *out)
@@ -227,7 +227,8 @@ TB_TEST(shader_library, a_library_loads_through_the_vfs)
     size_t size = 0;
     tb_shader_library *library = NULL;
     write_three(order, arena, &bytes, &size);
-    TB_TEST_REQUIRE_INT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_INT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                        TB_FS_OK);
     join(root, "Shaders", directory);
     join(directory, "D3D12.tbsl", path);
     join(directory, "Damaged.tbsl", damaged_path);

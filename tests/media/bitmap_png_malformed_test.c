@@ -69,7 +69,7 @@ static void expect_refused(const png_build *file, const tb_bitmap_decode_options
                            tb_bitmap_result result, const char *message)
 {
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     TB_TEST_CONTEXT("%s", message);
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file->bytes, file->length, options, NULL, &bitmap, &error),
@@ -92,7 +92,7 @@ static void change_byte(png_build *file, size_t at, uint8_t value)
 
 TB_TEST(media_bitmap_png, the_valid_files_are_read)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
 
     valid_rgba(&file);
@@ -113,7 +113,7 @@ TB_TEST(media_bitmap_png, the_valid_files_are_read)
 /* Chunks that are not whole, not named, or not as their CRC says. */
 TB_TEST(media_bitmap_png, damaged_chunks_are_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
 
     png_build_begin(&file);
     expect_malformed(&file, "byte 8: the file ends before its IEND chunk");
@@ -144,7 +144,7 @@ TB_TEST(media_bitmap_png, damaged_chunks_are_refused)
  * PNG file has; and one over the limits. */
 TB_TEST(media_bitmap_png, damaged_headers_are_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     const size_t data = PNG_BUILD_IHDR_DATA;
 
     png_build_begin(&file);
@@ -198,7 +198,7 @@ TB_TEST(media_bitmap_png, damaged_headers_are_refused)
 /* Chunks out of order, twice, or where their color type has none. */
 TB_TEST(media_bitmap_png, chunks_out_of_place_are_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     uint8_t rows[64] = {0};
     const size_t length = rgba_rows(2, rows);
 
@@ -235,7 +235,7 @@ TB_TEST(media_bitmap_png, chunks_out_of_place_are_refused)
 
 TB_TEST(media_bitmap_png, damaged_palettes_are_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     static const uint8_t colors[257 * 3] = {0};
 
     palette_start(&file, 4);
@@ -281,7 +281,7 @@ TB_TEST(media_bitmap_png, damaged_palettes_are_refused)
 
 TB_TEST(media_bitmap_png, damaged_transparency_is_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     static const uint8_t alphas[8] = {0};
 
     palette_start(&file, 4);
@@ -328,7 +328,7 @@ TB_TEST(media_bitmap_png, damaged_transparency_is_refused)
  * image, or rows of a filter type there is not. */
 TB_TEST(media_bitmap_png, damaged_image_data_is_refused)
 {
-    png_build file = {0};
+    png_build file = TB_ZERO;
     uint8_t rows[64] = {0};
     const size_t length = rgba_rows(2, rows);
 
@@ -395,11 +395,11 @@ TB_TEST(media_bitmap_png, damaged_image_data_is_refused)
  * refused before 256 MiB of pixels are allocated. */
 TB_TEST(media_bitmap_png, a_decompression_bomb_allocates_nothing)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
-    png_build file = {0};
+    png_build file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     static const uint8_t zeros[4096] = {0};
 
     png_build_begin(&file);
@@ -417,11 +417,11 @@ TB_TEST(media_bitmap_png, a_decompression_bomb_allocates_nothing)
  * nothing leaks. */
 TB_TEST(media_bitmap_png, no_memory_for_the_pixels)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
-    png_build file = {0};
+    png_build file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
 
     valid_rgba(&file);
     /* The pixels are the first block a decode allocates, and the rows the third. */

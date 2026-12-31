@@ -17,11 +17,12 @@
 
 static tb_widget box_of(gui_fixture *fixture, const char *text, tb_text_wrap wrap)
 {
-    const tb_widget box =
-        tb_text_box(tb_gui_root(fixture->gui),
-                    &(tb_text_box_desc){.text = text, .width = 30, .height = 5, .wrap = wrap});
+    const tb_widget box = tb_text_box(
+        tb_gui_root(fixture->gui),
+        TB_TEMPORARY(tb_text_box_desc, .text = text, .width = 30, .height = 5, .wrap = wrap));
 
-    TB_TEST_REQUIRE(tb_grid(box, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(box, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     gui_update(fixture);
     TB_TEST_REQUIRE(tb_widget_focus(box));
     gui_update(fixture);
@@ -44,7 +45,7 @@ static size_t text_commands(const gui_fixture *fixture)
 /* A text of `lines` numbered lines, which the caller frees. */
 static char *numbered(size_t lines)
 {
-    char *const text = tb_malloc(lines * 32 + 1);
+    char *const text = (char *)tb_malloc(lines * 32 + 1);
     size_t length = 0;
 
     for (size_t line = 0; line < lines; line++)
@@ -138,7 +139,7 @@ TB_TEST(gui_text_box, a_byte_is_a_line_and_a_column_and_back)
 TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
 {
     gui_fixture fixture = {0};
-    tb_text_box_line lines[16] = {0};
+    tb_text_box_line lines[16] = TB_ZERO;
     tb_vec2 offset = {0};
     tb_vec2 content = {0};
     tb_vec2 view = {0};
@@ -164,7 +165,7 @@ TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
     TB_TEST_EXPECT_FLOAT_NEAR(view.y, 5.0f * lines[0].height, 1.0);
 
     /* Ten rows down: the first in view is the eleventh line. */
-    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){0.0f, 10.0f * lines[0].height}));
+    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, TB_LITERAL(tb_vec2){0.0f, 10.0f * lines[0].height}));
     gui_update(&fixture);
     count = tb_text_box_lines(box, lines, 16);
     TB_TEST_REQUIRE_UINT(count, >=, 5);
@@ -172,10 +173,10 @@ TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
     TB_TEST_EXPECT(tb_text_equal(tb_text_make(text + lines[0].begin, lines[0].end - lines[0].begin),
                                  TB_TEXT("line 11 of the text")));
     /* Past its end, it stops at its end; before its start, at its start. */
-    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){0.0f, 99999.0f}));
+    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, TB_LITERAL(tb_vec2){0.0f, 99999.0f}));
     TB_TEST_REQUIRE(tb_text_box_scroll(box, &offset, NULL, NULL));
     TB_TEST_EXPECT_FLOAT_NEAR(offset.y, content.y - view.y, 1e-2);
-    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){-5.0f, -5.0f}));
+    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, TB_LITERAL(tb_vec2){-5.0f, -5.0f}));
     TB_TEST_REQUIRE(tb_text_box_scroll(box, &offset, NULL, NULL));
     TB_TEST_EXPECT_FLOAT(offset.y, ==, 0.0f);
     /* The caret at the text's end, shown again. */
@@ -207,7 +208,7 @@ TB_TEST(gui_text_box, the_rows_in_view_say_their_lines_and_follow_the_scroll)
 TB_TEST(gui_text_box, a_wrapped_lines_rows_share_its_number)
 {
     gui_fixture fixture = {0};
-    tb_text_box_line lines[8] = {0};
+    tb_text_box_line lines[8] = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box =
@@ -249,7 +250,7 @@ static const tb_vec4 green = {0.0f, 1.0f, 0.0f, 1.0f};
 static size_t color_words(tb_widget widget, tb_text text, size_t begin, size_t end,
                           tb_text_box_span *spans, size_t capacity, void *user)
 {
-    coloring *const how = user;
+    coloring *const how = (coloring *)user;
     size_t count = 0;
 
     (void)widget;
@@ -260,13 +261,13 @@ static size_t color_words(tb_widget widget, tb_text text, size_t begin, size_t e
     {
         if (at + 3 <= end && memcmp(text.bytes + at, "int", 3) == 0)
         {
-            spans[count] = (tb_text_box_span){at, at + 3, red};
+            spans[count] = TB_LITERAL(tb_text_box_span){at, at + 3, red};
             count++;
             at += 2;
         }
         else if (text.bytes[at] >= '0' && text.bytes[at] <= '9')
         {
-            spans[count] = (tb_text_box_span){at, at + 1, green};
+            spans[count] = TB_LITERAL(tb_text_box_span){at, at + 1, green};
             count++;
         }
     }
@@ -274,7 +275,7 @@ static size_t color_words(tb_widget widget, tb_text text, size_t begin, size_t e
     {
         /* One that starts before the last ended, and one past what was
          * asked: the first is cut to what is left, the second dropped. */
-        spans[count] = (tb_text_box_span){begin, end + 50, green};
+        spans[count] = TB_LITERAL(tb_text_box_span){begin, end + 50, green};
         count++;
     }
     return count;
@@ -350,7 +351,7 @@ TB_TEST(gui_text_box, a_highlighters_ranges_are_drawn_in_their_colors)
 
     /* Of a long text, it is asked for what is in view, wherever that is. */
     TB_TEST_REQUIRE(tb_widget_set_text(box, text));
-    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){0.0f, 100000.0f}));
+    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, TB_LITERAL(tb_vec2){0.0f, 100000.0f}));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(how.asked_end, ==, tb_str_length(text));
     TB_TEST_EXPECT_UINT(how.asked_begin, >, tb_str_length(text) - 200);
@@ -374,7 +375,7 @@ TB_TEST(gui_text_box, a_highlighters_ranges_are_drawn_in_their_colors)
 TB_TEST(gui_text_box, a_range_replaced_is_one_step)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     size_t caret = 0;
     size_t anchor = 0;
 
@@ -418,12 +419,13 @@ TB_TEST(gui_text_box, tab_and_enter_are_typed_as_an_editor_types_them)
 {
     gui_fixture fixture = {0};
     tb_gui_stats stats = {0};
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_of(&fixture, "", TB_TEXT_WRAP_NONE);
-    const tb_widget other = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "OK"});
-    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    const tb_widget other =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "OK"));
+    TB_TEST_REQUIRE(tb_grid(other, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
 
     /* Left alone, Tab goes to the next widget. */
@@ -481,7 +483,7 @@ TB_TEST(gui_text_box, a_long_text_costs_what_is_seen)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_of(&fixture, text, TB_TEXT_WRAP_NONE);
     TB_TEST_EXPECT_UINT(text_commands(&fixture), <, 12);
-    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, (tb_vec2){0.0f, 30000.0f}));
+    TB_TEST_REQUIRE(tb_text_box_scroll_to(box, TB_LITERAL(tb_vec2){0.0f, 30000.0f}));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(text_commands(&fixture), <, 12);
     TB_TEST_EXPECT_UINT(text_commands(&fixture), >=, 5);
@@ -572,8 +574,8 @@ static uint32_t next_number(uint32_t *state)
 /* Every row of two text boxes, top to bottom, is the same row. */
 static void expect_same_rows(gui_fixture *fixture, tb_widget edited, tb_widget fresh)
 {
-    tb_text_box_line left[16] = {0};
-    tb_text_box_line right[16] = {0};
+    tb_text_box_line left[16] = TB_ZERO;
+    tb_text_box_line right[16] = TB_ZERO;
     tb_vec2 left_content = {0};
     tb_vec2 right_content = {0};
     tb_vec2 view = {0};
@@ -584,8 +586,8 @@ static void expect_same_rows(gui_fixture *fixture, tb_widget edited, tb_widget f
     TB_TEST_REQUIRE_FLOAT_NEAR(left_content.y, right_content.y, 1e-3);
     for (float down = 0.0f; down < left_content.y; down += view.y)
     {
-        TB_TEST_REQUIRE(tb_text_box_scroll_to(edited, (tb_vec2){0.0f, down}));
-        TB_TEST_REQUIRE(tb_text_box_scroll_to(fresh, (tb_vec2){0.0f, down}));
+        TB_TEST_REQUIRE(tb_text_box_scroll_to(edited, TB_LITERAL(tb_vec2){0.0f, down}));
+        TB_TEST_REQUIRE(tb_text_box_scroll_to(fresh, TB_LITERAL(tb_vec2){0.0f, down}));
         gui_update(fixture);
         const size_t count = tb_text_box_lines(edited, left, 16);
         TB_TEST_REQUIRE_UINT(tb_text_box_lines(fresh, right, 16), ==, count);
@@ -627,9 +629,10 @@ TB_TEST(gui_text_box, rows_mended_by_edits_are_the_rows_of_the_text)
         gui_fixture_open(&fixture, 1.0f);
         const tb_widget edited = box_of(&fixture, text, wraps[pass]);
         const tb_widget fresh =
-            tb_text_box(tb_gui_root(fixture.gui),
-                        &(tb_text_box_desc){.width = 30, .height = 5, .wrap = wraps[pass]});
-        TB_TEST_REQUIRE(tb_grid(fresh, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W}));
+            tb_text_box(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_text_box_desc, .width = 30,
+                                                               .height = 5, .wrap = wraps[pass]));
+        TB_TEST_REQUIRE(
+            tb_grid(fresh, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W)));
         gui_update(&fixture);
         for (int32_t edit = 0; edit < 120; edit++)
         {
@@ -655,7 +658,7 @@ TB_TEST(gui_text_box, rows_mended_by_edits_are_the_rows_of_the_text)
             gui_update(&fixture);
             if (edit % 10 == 9)
             {
-                char *const now = tb_malloc(tb_widget_text(edited).length + 1);
+                char *const now = (char *)tb_malloc(tb_widget_text(edited).length + 1);
                 memcpy(now, tb_widget_text(edited).bytes, tb_widget_text(edited).length);
                 now[tb_widget_text(edited).length] = '\0';
                 TB_TEST_REQUIRE(tb_widget_set_text(fresh, now));
@@ -676,7 +679,7 @@ TB_TEST(gui_text_box, rows_mended_by_edits_are_the_rows_of_the_text)
 TB_TEST(gui_text_box, text_the_program_puts_is_no_edit_of_the_users)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     size_t caret = 0;
     size_t anchor = 0;
 
@@ -704,9 +707,9 @@ TB_TEST(gui_text_box, text_the_program_puts_is_no_edit_of_the_users)
     TB_TEST_EXPECT(!tb_widget_put_text(tb_gui_root(fixture.gui), 0, 0, TB_TEXT("x")));
 
     const tb_widget fresh =
-        tb_text_box(tb_gui_root(fixture.gui),
-                    &(tb_text_box_desc){.width = 30, .height = 5, .wrap = TB_TEXT_WRAP_WORD});
-    TB_TEST_REQUIRE(tb_grid(fresh, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W}));
+        tb_text_box(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_text_box_desc, .width = 30,
+                                                           .height = 5, .wrap = TB_TEXT_WRAP_WORD));
+    TB_TEST_REQUIRE(tb_grid(fresh, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W)));
     gui_update(&fixture);
     for (size_t line = 0; line < 40; line++)
     {
@@ -715,7 +718,7 @@ TB_TEST(gui_text_box, text_the_program_puts_is_no_edit_of_the_users)
             tb_widget_put_text(box, end, end, TB_TEXT("\na line of a log, long enough to wrap")));
         gui_update(&fixture);
     }
-    char *const now = tb_malloc(tb_widget_text(box).length + 1);
+    char *const now = (char *)tb_malloc(tb_widget_text(box).length + 1);
     memcpy(now, tb_widget_text(box).bytes, tb_widget_text(box).length);
     now[tb_widget_text(box).length] = '\0';
     TB_TEST_REQUIRE(tb_widget_set_text(fresh, now));
@@ -735,7 +738,7 @@ TB_TEST(gui_text_box, a_selection_kept_is_drawn_without_the_focus)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_of(&fixture, "find me here", TB_TEXT_WRAP_NONE);
     const tb_widget other = tb_entry(tb_gui_root(fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(other, TB_TEMPORARY(tb_grid_options, .row = 1)));
     TB_TEST_REQUIRE(tb_widget_select(box, 7, 5));
     gui_update(&fixture);
     size_t count = 0;
@@ -760,12 +763,12 @@ TB_TEST(gui_text_box, a_selection_kept_is_drawn_without_the_focus)
 TB_TEST(gui_text_box, the_space_bar_types_a_space_and_no_more)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_of(&fixture, "", TB_TEXT_WRAP_NONE);
     const tb_widget entry = tb_entry(tb_gui_root(fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(entry, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(entry, TB_TEMPORARY(tb_grid_options, .row = 1)));
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_KEY, gui_record, &log));
     gui_update(&fixture);
     /* As a keyboard sends it: the key, then its text. */

@@ -33,7 +33,7 @@ static void compile_text(compiled *out, const char *text, const char *entry_poin
     file.path = MAIN_PATH;
     file.text = text;
     file.length = tb_str_length(text);
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = MAIN_PATH;
     request.source.files = &file;
     request.source.file_count = 1;
@@ -572,14 +572,14 @@ static const char *format_name(tb_shader_component component)
 static const char *interpolation_name(tb_shader_interpolation interpolation)
 {
     static const char *const names[] = {
-        [TB_SHADER_INTERPOLATION_NONE] = "",
-        [TB_SHADER_INTERPOLATION_LINEAR] = "linear",
-        [TB_SHADER_INTERPOLATION_CONSTANT] = "nointerpolation",
-        [TB_SHADER_INTERPOLATION_NOPERSPECTIVE] = "noperspective",
-        [TB_SHADER_INTERPOLATION_CENTROID] = "centroid",
-        [TB_SHADER_INTERPOLATION_NOPERSPECTIVE_CENTROID] = "noperspective centroid",
-        [TB_SHADER_INTERPOLATION_SAMPLE] = "sample",
-        [TB_SHADER_INTERPOLATION_NOPERSPECTIVE_SAMPLE] = "noperspective sample",
+        TB_ENTRY(TB_SHADER_INTERPOLATION_NONE, ""),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_LINEAR, "linear"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_CONSTANT, "nointerpolation"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_NOPERSPECTIVE, "noperspective"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_CENTROID, "centroid"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_NOPERSPECTIVE_CENTROID, "noperspective centroid"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_SAMPLE, "sample"),
+        TB_ENTRY(TB_SHADER_INTERPOLATION_NOPERSPECTIVE_SAMPLE, "noperspective sample"),
     };
     if ((size_t)interpolation >= sizeof(names) / sizeof(names[0]))
     {
@@ -742,7 +742,7 @@ static const char *render(report *out, const tb_shader_reflection *reflection)
     }
     const char nul = '\0';
     (void)tb_array_push(text, &nul);
-    return tb_array_data(text);
+    return (const char *)tb_array_data(text);
 }
 
 /* `// dxc: -T ps_6_6 -E main`: the stage and the entry point a shader is compiled for. */

@@ -41,17 +41,17 @@ static values given;
 static const char *const modes[] = {"fast", "small", "debug"};
 
 static const tb_cli_option build_options[] = {
-    {.long_name = "release", .flag = &given.release, .help = "Build optimized."},
+    {.long_name = "release", .help = "Build optimized.", .flag = &given.release},
     {.short_name = 'v',
      .long_name = "verbose",
-     .counter = &given.verbosity,
-     .help = "Say more; give it twice to say everything."},
-    {.name = "TARGET", .text = &given.target, .required = true, .help = "What to build."},
+     .help = "Say more; give it twice to say everything.",
+     .counter = &given.verbosity},
+    {.name = "TARGET", .help = "What to build.", .required = true, .text = &given.target},
     {.name = "FILE",
+     .help = "Sources to build it from.",
      .texts = given.files,
      .capacity = 4,
-     .count = &given.file_count,
-     .help = "Sources to build it from."},
+     .count = &given.file_count},
 };
 
 static int run_build(const tb_cli_outcome *outcome, void *context)
@@ -71,42 +71,42 @@ static const tb_cli_command commands[] = {
 };
 
 static const tb_cli_option tool_options[] = {
-    {.short_name = 'v', .long_name = "verbose", .flag = &given.verbose, .help = "Say more."},
-    {.short_name = 'q', .flag = &given.quiet, .help = "Say less."},
+    {.short_name = 'v', .long_name = "verbose", .help = "Say more.", .flag = &given.verbose},
+    {.short_name = 'q', .help = "Say less.", .flag = &given.quiet},
     {.short_name = 'o',
      .long_name = "output",
-     .text = &given.output,
      .name = "FILE",
-     .given = &given.output_given,
-     .help = "Where to write the result."},
+     .help = "Where to write the result.",
+     .text = &given.output,
+     .given = &given.output_given},
     {.short_name = 'j',
      .long_name = "jobs",
+     .name = "N",
+     .help = "Run N jobs at once.",
      .integer = &given.jobs,
      .minimum = 1,
-     .maximum = 64,
-     .name = "N",
-     .help = "Run N jobs at once."},
-    {.long_name = "scale", .number = &given.scale, .name = "FACTOR", .help = "Scale by FACTOR."},
+     .maximum = 64},
+    {.long_name = "scale", .name = "FACTOR", .help = "Scale by FACTOR.", .number = &given.scale},
     {.short_name = 'm',
      .long_name = "mode",
+     .help = "How to build.",
      .choice = &given.mode,
      .choices = modes,
-     .choice_count = TB_CLI_COUNT_OF(modes),
-     .help = "How to build."},
+     .choice_count = TB_CLI_COUNT_OF(modes)},
     {.short_name = 'D',
      .long_name = "define",
+     .name = "NAME",
+     .help = "Define NAME.",
      .texts = given.defines,
      .capacity = 3,
-     .count = &given.define_count,
-     .name = "NAME",
-     .help = "Define NAME."},
+     .count = &given.define_count},
 };
 
 static const tb_cli_command tool = {
     .name = "tool",
-    .version = "1.2.3",
     .description = "Builds things.\n\nGive it a command; each has a help of its own.",
     .epilog = "See the manual for more.",
+    .version = "1.2.3",
     .options = tool_options,
     .option_count = TB_CLI_COUNT_OF(tool_options),
     .commands = commands,
@@ -136,8 +136,9 @@ static tb_cli_result parse_arguments(const tb_cli_command *program, tb_cli_outco
 }
 
 #define PARSE(outcome, ...)                                                                        \
-    parse_arguments(&tool, (outcome), (const char *const[]){__VA_ARGS__, NULL})
-#define PARSE_NOTHING(outcome) parse_arguments(&tool, (outcome), (const char *const[]){NULL})
+    parse_arguments(&tool, (outcome), TB_TEMPORARY_ARRAY(const char *, __VA_ARGS__, NULL))
+#define PARSE_NOTHING(outcome)                                                                     \
+    parse_arguments(&tool, (outcome), TB_TEMPORARY_ARRAY(const char *, NULL))
 
 /* Collects written text. */
 typedef struct collected
@@ -148,7 +149,7 @@ typedef struct collected
 
 static void collect(void *context, const char *bytes, size_t length)
 {
-    collected *const into = context;
+    collected *const into = (collected *)context;
     TB_TEST_REQUIRE(into->length + length < sizeof(into->text));
     memcpy(into->text + into->length, bytes, length);
     into->length += length;
@@ -225,9 +226,9 @@ TB_TEST(core_cli, an_option_alone_takes_the_text_it_names)
     bool loud = false;
     const tb_cli_option options[] = {{.short_name = 'g',
                                       .long_name = "github",
-                                      .single_dash = "gh",
-                                      .text = &who,
                                       .name = "WHO",
+                                      .text = &who,
+                                      .single_dash = "gh",
                                       .alone = "private"},
                                      {.long_name = "loud", .flag = &loud}};
     const tb_cli_command program = {
@@ -243,7 +244,7 @@ TB_TEST(core_cli, an_option_alone_takes_the_text_it_names)
         {{"-gh", "--loud"}, "private"},     {{"-gh", "public"}, "public"},
     };
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected help = {0};
+    collected help = TB_ZERO;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
@@ -315,24 +316,29 @@ TB_TEST(core_cli, an_integer_without_a_range_takes_all_of_int64)
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"-9223372036854775808", NULL}),
+        parse_arguments(&program, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "-9223372036854775808", NULL)),
         ==, TB_CLI_OK);
     TB_TEST_EXPECT_INT(value, ==, INT64_MIN);
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"9223372036854775807", NULL}), ==,
-        TB_CLI_OK);
+        parse_arguments(&program, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "9223372036854775807", NULL)),
+        ==, TB_CLI_OK);
     TB_TEST_EXPECT_INT(value, ==, INT64_MAX);
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"0x7fffffffffffffff", NULL}), ==,
-        TB_CLI_OK);
+        parse_arguments(&program, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "0x7fffffffffffffff", NULL)),
+        ==, TB_CLI_OK);
     TB_TEST_EXPECT_INT(value, ==, INT64_MAX);
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"9223372036854775808", NULL}), ==,
-        TB_CLI_ERROR);
+        parse_arguments(&program, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "9223372036854775808", NULL)),
+        ==, TB_CLI_ERROR);
     TB_TEST_EXPECT_STRING(outcome.message, ==,
                           "argument N: '9223372036854775808' is not an integer");
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"-9223372036854775809", NULL}),
+        parse_arguments(&program, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "-9223372036854775809", NULL)),
         ==, TB_CLI_ERROR);
 }
 
@@ -481,14 +487,14 @@ TB_TEST(core_cli, what_is_required_and_missing_is_named_all_at_once)
     const char *name = NULL;
     const char *file = NULL;
     const tb_cli_option options[] = {
-        {.long_name = "name", .text = &name, .required = true},
-        {.name = "FILE", .text = &file, .required = true},
+        {.long_name = "name", .required = true, .text = &name},
+        {.name = "FILE", .required = true, .text = &file},
     };
     const tb_cli_command program = {.name = "need", .options = options, .option_count = 2};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
-    TB_TEST_EXPECT_UINT(parse_arguments(&program, &outcome, (const char *const[]){NULL}), ==,
-                        TB_CLI_ERROR);
+    TB_TEST_EXPECT_UINT(parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, NULL)),
+                        ==, TB_CLI_ERROR);
     TB_TEST_EXPECT_STRING(outcome.message, ==, "the following are required: --name, FILE");
 
     reset();
@@ -520,8 +526,9 @@ TB_TEST(core_cli, a_program_may_run_without_a_command_when_it_says_so)
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     program.command_optional = true;
     reset();
-    TB_TEST_EXPECT_UINT(parse_arguments(&program, &outcome, (const char *const[]){"-v", NULL}), ==,
-                        TB_CLI_OK);
+    TB_TEST_EXPECT_UINT(
+        parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, "-v", NULL)), ==,
+        TB_CLI_OK);
     TB_TEST_EXPECT_UINT(outcome.depth, ==, 1);
     TB_TEST_EXPECT_POINTER(outcome.command, ==, &program);
 }
@@ -570,21 +577,23 @@ TB_TEST(core_cli, a_command_that_declares_a_capital_h_keeps_it)
     /* curl's -H is a header; --HELP and -h are help still. */
     const char *header = NULL;
     const tb_cli_option options[] = {
-        {.short_name = 'H', .name = "HEADER", .text = &header, .help = "Send this header."}};
+        {.short_name = 'H', .name = "HEADER", .help = "Send this header.", .text = &header}};
     const tb_cli_command curl = {
         .name = "curl", .options = options, .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
 
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&curl, &outcome, (const char *const[]){"-H", "Accept: x", NULL}), ==,
-        TB_CLI_OK);
+        parse_arguments(&curl, &outcome, TB_TEMPORARY_ARRAY(const char *, "-H", "Accept: x", NULL)),
+        ==, TB_CLI_OK);
     TB_TEST_EXPECT_STRING(header, ==, "Accept: x");
-    TB_TEST_EXPECT_UINT(parse_arguments(&curl, &outcome, (const char *const[]){"--HELP", NULL}), ==,
-                        TB_CLI_HELP);
+    TB_TEST_EXPECT_UINT(
+        parse_arguments(&curl, &outcome, TB_TEMPORARY_ARRAY(const char *, "--HELP", NULL)), ==,
+        TB_CLI_HELP);
     /* After a mistake, -H is still the header's, and not help. */
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&curl, &outcome, (const char *const[]){"--nope", "-H", "x", NULL}), ==,
-        TB_CLI_ERROR);
+        parse_arguments(&curl, &outcome,
+                        TB_TEMPORARY_ARRAY(const char *, "--nope", "-H", "x", NULL)),
+        ==, TB_CLI_ERROR);
 }
 
 TB_TEST(core_cli, help_wins_over_a_mistake_before_it)
@@ -620,8 +629,8 @@ TB_TEST(core_cli, version_is_offered_only_by_a_program_with_one)
     TB_TEST_EXPECT_UINT(PARSE(&outcome, "--version"), ==, TB_CLI_VERSION);
     TB_TEST_EXPECT_UINT(PARSE(&outcome, "build", "--version"), ==, TB_CLI_VERSION);
     TB_TEST_EXPECT_UINT(
-        parse_arguments(&program, &outcome, (const char *const[]){"--version", NULL}), ==,
-        TB_CLI_ERROR);
+        parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, "--version", NULL)),
+        ==, TB_CLI_ERROR);
     TB_TEST_EXPECT_STRING(outcome.message, ==, "unknown option '--version'");
 }
 
@@ -679,7 +688,7 @@ TB_TEST(core_cli, the_programs_help_lists_its_options_commands_and_defaults)
         "See the manual for more.\n"
         "\n";
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected help = {0};
+    collected help = TB_ZERO;
 
     reset();
     TB_TEST_REQUIRE_UINT(PARSE(&outcome, "--help"), ==, TB_CLI_HELP);
@@ -714,7 +723,7 @@ TB_TEST(core_cli, a_commands_help_lists_the_options_of_the_program_too)
         "  -D, --define NAME           Define NAME. (up to 3 times)\n"
         "\n";
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected help = {0};
+    collected help = TB_ZERO;
 
     reset();
     TB_TEST_REQUIRE_UINT(PARSE(&outcome, "build", "--help"), ==, TB_CLI_HELP);
@@ -729,10 +738,10 @@ TB_TEST(core_cli, long_help_wraps_under_its_column)
     const char *long_word = NULL;
     const tb_cli_option options[] = {
         {.long_name = "word",
-         .text = &long_word,
          .help = "This sentence is long enough that it cannot fit on one line of the help, and "
                  "goes on to a second one, then "
-                 "an_extraordinarily_long_word_that_fits_on_no_line_of_the_help_at_all_anywhere."},
+                 "an_extraordinarily_long_word_that_fits_on_no_line_of_the_help_at_all_anywhere.",
+         .text = &long_word},
     };
     const tb_cli_command program = {.name = "wrap", .options = options, .option_count = 1};
     static const char expected[] =
@@ -746,10 +755,11 @@ TB_TEST(core_cli, long_help_wraps_under_its_column)
         "an_extraordinarily_long_word_that_fits_on_no_line_of_the_help_at_all_anywhere.\n"
         "\n";
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected help = {0};
+    collected help = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(parse_arguments(&program, &outcome, (const char *const[]){"-h", NULL}), ==,
-                         TB_CLI_HELP);
+    TB_TEST_REQUIRE_UINT(
+        parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, "-h", NULL)), ==,
+        TB_CLI_HELP);
     tb_cli_write_help(&outcome, collect, &help);
     TB_TEST_EXPECT_STRING(help.text, ==, expected);
 }
@@ -764,10 +774,11 @@ TB_TEST(core_cli, a_paragraph_that_begins_with_a_space_keeps_its_lines)
         .epilog = "Examples:\n\n  tool\n  tool --name \"Weather Report\"   # quoted\n\nThe end.",
     };
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected help = {0};
+    collected help = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(parse_arguments(&program, &outcome, (const char *const[]){"-h", NULL}), ==,
-                         TB_CLI_HELP);
+    TB_TEST_REQUIRE_UINT(
+        parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, "-h", NULL)), ==,
+        TB_CLI_HELP);
     tb_cli_write_help(&outcome, collect, &help);
     TB_TEST_EXPECT(tb_str_find(help.text, 0, TB_STR_END,
                                "Examples:\n\n  tool\n  tool --name \"Weather Report\"   # "
@@ -780,9 +791,9 @@ TB_TEST(core_cli, a_long_usage_line_wraps_under_the_programs_name)
 {
     const char *texts[4] = {0};
     const tb_cli_option options[] = {
-        {.long_name = "first-required-option", .text = &texts[0], .required = true},
-        {.long_name = "second-required-option", .text = &texts[1], .required = true},
-        {.name = "SOURCE_DIRECTORY", .text = &texts[2], .required = true},
+        {.long_name = "first-required-option", .required = true, .text = &texts[0]},
+        {.long_name = "second-required-option", .required = true, .text = &texts[1]},
+        {.name = "SOURCE_DIRECTORY", .required = true, .text = &texts[2]},
         {.name = "DESTINATION_DIRECTORY", .text = &texts[3]},
     };
     const tb_cli_command program = {.name = "copy", .options = options, .option_count = 4};
@@ -790,10 +801,11 @@ TB_TEST(core_cli, a_long_usage_line_wraps_under_the_programs_name)
         "usage: copy [options] --first-required-option VALUE\n"
         "       --second-required-option VALUE SOURCE_DIRECTORY [DESTINATION_DIRECTORY]\n";
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
-    collected usage = {0};
+    collected usage = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(parse_arguments(&program, &outcome, (const char *const[]){"-h", NULL}), ==,
-                         TB_CLI_HELP);
+    TB_TEST_REQUIRE_UINT(
+        parse_arguments(&program, &outcome, TB_TEMPORARY_ARRAY(const char *, "-h", NULL)), ==,
+        TB_CLI_HELP);
     tb_cli_write_usage(&outcome, collect, &usage);
     TB_TEST_EXPECT_STRING(usage.text, ==, expected);
 }
@@ -842,7 +854,7 @@ TB_TEST(core_cli, finishing_a_successful_parse_writes_nothing)
 
 static void parse_declaration(void *context)
 {
-    const tb_cli_command *const program = context;
+    const tb_cli_command *const program = (const tb_cli_command *)context;
     const char *line[] = {"wrong"};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
     (void)tb_cli_parse(program, 1, line, &outcome);
@@ -859,7 +871,7 @@ TB_TEST(core_cli, a_wrong_declaration_violates_the_contract)
     static const tb_cli_option twice[] = {{.long_name = "same", .flag = &flag},
                                           {.long_name = "same", .text = &text}};
     static const tb_cli_option required_after_optional[] = {
-        {.name = "FIRST", .text = &text}, {.name = "SECOND", .text = &text, .required = true}};
+        {.name = "FIRST", .text = &text}, {.name = "SECOND", .required = true, .text = &text}};
     static const tb_cli_option flag_argument[] = {{.name = "FLAG", .flag = &flag}};
     static tb_cli_command programs[] = {
         {.name = "a", .options = two_destinations, .option_count = 1},
@@ -886,7 +898,7 @@ TB_TEST(core_cli, generated_completions_describe_each_scope)
     const char *shells[] = {"bash", "zsh", "fish", "powershell"};
     for (size_t i = 0; i < TB_CLI_COUNT_OF(shells); i++)
     {
-        collected script = {0};
+        collected script = TB_ZERO;
         TB_TEST_REQUIRE(tb_cli_write_completion(&tool, shells[i], collect, &script));
         TB_TEST_EXPECT(tb_str_find(script.text, 0, TB_STR_END, "0/build") != TB_STR_NOT_FOUND);
         TB_TEST_EXPECT(tb_str_find(script.text, 0, TB_STR_END, "1/--release") != TB_STR_NOT_FOUND);
@@ -895,7 +907,7 @@ TB_TEST(core_cli, generated_completions_describe_each_scope)
     }
     tb_cli_command unsafe = tool;
     unsafe.name = "tool;echo";
-    collected empty = {0};
+    collected empty = TB_ZERO;
     TB_TEST_EXPECT(!tb_cli_write_completion(&unsafe, "bash", collect, &empty));
     TB_TEST_EXPECT(!tb_cli_write_completion(&tool, "other", collect, &empty));
     TB_TEST_EXPECT_UINT(empty.length, ==, 0);
@@ -919,8 +931,8 @@ static tb_cli_result parse_terminated(terminated *into, size_t count, const char
                                       tb_cli_outcome *outcome)
 {
     const tb_cli_option options[] = {
-        {.long_name = "quiet", .flag = &into->quiet, .help = "Say less."},
-        {.long_name = "args", .rest = &into->rest, .count = &into->count, .help = "Its arguments."},
+        {.long_name = "quiet", .help = "Say less.", .flag = &into->quiet},
+        {.long_name = "args", .help = "Its arguments.", .count = &into->count, .rest = &into->rest},
     };
     const tb_cli_command command = {
         .name = "runner", .options = options, .option_count = TB_CLI_COUNT_OF(options)};

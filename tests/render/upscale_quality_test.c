@@ -75,13 +75,13 @@ static void open_stage(stage *opened)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
     tb_light light = TB_LIGHT_INIT;
     tb_sky sky = TB_SKY_PROCEDURAL_INIT;
     uint8_t texels[CHECKS_SIDE * CHECKS_SIDE * 4] = {0};
 
-    *opened = (stage){0};
+    *opened = TB_LITERAL(stage){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -91,7 +91,7 @@ static void open_stage(stage *opened)
     options.window = opened->window;
     options.log = opened->log;
     options.profile = TB_RENDERER_PROFILE_FULL;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -123,17 +123,19 @@ static void open_stage(stage *opened)
     opened->plane = tb_mesh_create_shape(opened->renderer, TB_MESH_PLANE, 0);
     opened->sphere = tb_mesh_create_shape(opened->renderer, TB_MESH_SPHERE, 24);
     tb_image_fill_checkerboard(texels, sizeof(texels), CHECKS_SIDE, CHECKS_SIDE, 8,
-                               (tb_vec4){0.8f, 0.8f, 0.8f, 1}, (tb_vec4){0.1f, 0.12f, 0.2f, 1});
+                               TB_LITERAL(tb_vec4){0.8f, 0.8f, 0.8f, 1},
+                               TB_LITERAL(tb_vec4){0.1f, 0.12f, 0.2f, 1});
     opened->checks = tb_texture_create(
-        opened->renderer, &(tb_texture_desc){.width = CHECKS_SIDE, .height = CHECKS_SIDE}, texels,
+        opened->renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = CHECKS_SIDE, .height = CHECKS_SIDE), texels,
         sizeof(texels));
     desc.base_color = opened->checks;
-    desc.uv_scale = (tb_vec2){6, 6};
+    desc.uv_scale = TB_LITERAL(tb_vec2){6, 6};
     opened->floor = tb_material_create(opened->renderer, &desc);
-    desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
-    desc.base_color_factor = (tb_vec4){0.9f, 0.85f, 0.7f, 1};
+    desc = TB_LITERAL(tb_material_desc) TB_MATERIAL_DESC_INIT;
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.9f, 0.85f, 0.7f, 1};
     opened->pole = tb_material_create(opened->renderer, &desc);
-    desc.base_color_factor = (tb_vec4){0.8f, 0.08f, 0.05f, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.8f, 0.08f, 0.05f, 1};
     opened->ball = tb_material_create(opened->renderer, &desc);
     tb_renderer_set_sky(opened->renderer, &sky);
     light.kind = TB_LIGHT_DIRECTIONAL;
@@ -175,23 +177,25 @@ static void draw_instant(stage *opened, instant at, float right, float down, boo
     {
         tb_renderer_capture_next_frame(opened->renderer);
     }
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_set_object(opened->renderer, 1);
     tb_renderer_draw_mesh_material(opened->renderer, opened->plane,
-                                   tb_mat4_scaling((tb_vec3){30, 1, 30}), opened->floor);
+                                   tb_mat4_scaling(TB_LITERAL(tb_vec3){30, 1, 30}), opened->floor);
     for (int index = 0; index < POLES; index++)
     {
         const float across = (float)(index - POLES / 2);
-        const tb_quat lean = tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, 0.06f * across);
+        const tb_quat lean = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, 0.06f * across);
         tb_renderer_set_object(opened->renderer, 10u + (uint64_t)index);
-        tb_renderer_draw_mesh_material(opened->renderer, opened->cube,
-                                       tb_mat4_from_trs((tb_vec3){across * 0.8f, 1.2f, -1.5f}, lean,
-                                                        (tb_vec3){0.018f, 2.6f, 0.018f}),
-                                       opened->pole);
+        tb_renderer_draw_mesh_material(
+            opened->renderer, opened->cube,
+            tb_mat4_from_trs(TB_LITERAL(tb_vec3){across * 0.8f, 1.2f, -1.5f}, lean,
+                             TB_LITERAL(tb_vec3){0.018f, 2.6f, 0.018f}),
+            opened->pole);
     }
     tb_renderer_set_object(opened->renderer, at.unnamed ? 0u : 2u);
     tb_renderer_draw_mesh_material(opened->renderer, opened->sphere,
-                                   tb_mat4_translation((tb_vec3){at.ball, 1.0f, 0.8f}),
+                                   tb_mat4_translation(TB_LITERAL(tb_vec3){at.ball, 1.0f, 0.8f}),
                                    opened->ball);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
 }
@@ -280,7 +284,7 @@ static marks measure(stage *opened, float render_scale, const char *upscaler, tb
 {
     const size_t size = (size_t)GOLDEN_WIDTH * GOLDEN_HEIGHT;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
-    float *const pictures = tb_calloc(size * 10u, sizeof(float));
+    float *const pictures = (float *)tb_calloc(size * 10u, sizeof(float));
     const instant still = {0.0f, 2.0f, false};
     instant at = still;
     marks made = {0};
@@ -302,7 +306,7 @@ static marks measure(stage *opened, float render_scale, const char *upscaler, tb
     tb_renderer_camera_cut(opened->renderer);
     for (int frame = 0; frame <= SETTLED; frame++)
     {
-        at = (instant){0.004f * (float)(frame - SETTLED), 2.0f, false};
+        at = TB_LITERAL(instant){0.004f * (float)(frame - SETTLED), 2.0f, false};
         draw_instant(opened, at, 0, 0, frame == SETTLED);
     }
     keep_picture(opened, &pictures[2u * size], 1.0f);
@@ -311,7 +315,7 @@ static marks measure(stage *opened, float render_scale, const char *upscaler, tb
     tb_renderer_camera_cut(opened->renderer);
     for (int frame = 0; frame <= SETTLED; frame++)
     {
-        at = (instant){0.0f, -2.5f + 0.07f * (float)(frame - SETTLED + 48), false};
+        at = TB_LITERAL(instant){0.0f, -2.5f + 0.07f * (float)(frame - SETTLED + 48), false};
         draw_instant(opened, at, 0, 0, frame == SETTLED);
     }
     keep_picture(opened, &pictures[4u * size], 1.0f);
@@ -320,7 +324,7 @@ static marks measure(stage *opened, float render_scale, const char *upscaler, tb
     tb_renderer_camera_cut(opened->renderer);
     for (int frame = 0; frame <= SETTLED; frame++)
     {
-        at = (instant){0.0f, -2.5f + 0.07f * (float)(frame - SETTLED + 48), true};
+        at = TB_LITERAL(instant){0.0f, -2.5f + 0.07f * (float)(frame - SETTLED + 48), true};
         draw_instant(opened, at, 0, 0, frame == SETTLED);
     }
     keep_picture(opened, &pictures[6u * size], 1.0f);
@@ -425,7 +429,7 @@ TB_TEST(upscale_quality, metalfx_comes_near_the_picture)
     quality.upscaler = metalfx->name;
     quality.upscaler_mode = TB_UPSCALER_MODE_QUALITY;
     tb_renderer_set_quality(opened.renderer, &quality);
-    draw_instant(&opened, (instant){0.0f, 2.0f, false}, 0, 0, false);
+    draw_instant(&opened, TB_LITERAL(instant){0.0f, 2.0f, false}, 0, 0, false);
     tb_renderer_upscaler_status_of(opened.renderer, &status);
     TB_TEST_CONTEXT("%s", status.why_not.message);
     TB_TEST_REQUIRE(status.running == metalfx);
@@ -487,7 +491,7 @@ static void sharpening_takes_back_what_upscaling_softened_case(void)
     stage opened = {0};
 
     open_stage(&opened); /* or the case is skipped, with nothing to free */
-    float *const pictures = tb_calloc(size * 5u, sizeof(float));
+    float *const pictures = (float *)tb_calloc(size * 5u, sizeof(float));
     quality.shadow_size = 0;
     quality.render_scale = 2.0f / 3.0f;
     settle(&opened, &quality, &pictures[0]);

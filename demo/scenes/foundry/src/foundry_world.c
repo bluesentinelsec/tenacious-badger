@@ -45,15 +45,15 @@ typedef struct surface_look
 } surface_look;
 
 static const surface_look looks[FOUNDRY_SURFACE_COUNT] = {
-    [FOUNDRY_PLATES] = {"metal_plate_02", 3.0f},
-    [FOUNDRY_GRID] = {"rusty_metal_grid", 2.0f},
-    [FOUNDRY_SLABS] = {"concrete_slab_wall_02", 3.0f},
-    [FOUNDRY_TREAD] = {"metal_plate", 1.5f},
-    [FOUNDRY_TILES] = {"large_grey_tiles", 3.0f},
-    [FOUNDRY_IRON] = {"corrugated_iron_02", 2.0f},
-    [FOUNDRY_ROCK] = {"dark_rock", 4.0f},
-    [FOUNDRY_PAINT] = {"blue_metal_plate", 2.5f},
-    [FOUNDRY_LAVA] = {NULL, 4.0f},
+    TB_ENTRY(FOUNDRY_PLATES, {"metal_plate_02", 3.0f}),
+    TB_ENTRY(FOUNDRY_GRID, {"rusty_metal_grid", 2.0f}),
+    TB_ENTRY(FOUNDRY_SLABS, {"concrete_slab_wall_02", 3.0f}),
+    TB_ENTRY(FOUNDRY_TREAD, {"metal_plate", 1.5f}),
+    TB_ENTRY(FOUNDRY_TILES, {"large_grey_tiles", 3.0f}),
+    TB_ENTRY(FOUNDRY_IRON, {"corrugated_iron_02", 2.0f}),
+    TB_ENTRY(FOUNDRY_ROCK, {"dark_rock", 4.0f}),
+    TB_ENTRY(FOUNDRY_PAINT, {"blue_metal_plate", 2.5f}),
+    TB_ENTRY(FOUNDRY_LAVA, {NULL, 4.0f}),
 };
 
 /* A pipe, from one end to the other. */
@@ -202,7 +202,7 @@ static tb_texture *load_picture(foundry_world *world, const char *path, tb_textu
     tb_bitmap *bitmap = NULL;
     tb_bitmap *rgba = NULL;
     tb_bitmap_info info = {0};
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     tb_texture *texture = NULL;
 
     if (tb_bitmap_load(tb_host_context_files(world->context), path, NULL, NULL, &bitmap, &error) !=
@@ -214,12 +214,9 @@ static tb_texture *load_picture(foundry_world *world, const char *path, tb_textu
     rgba = tb_bitmap_convert(bitmap, TB_BITMAP_RGBA8, NULL);
     tb_bitmap_info_of(rgba, &info);
     texture = tb_texture_create(world->renderer,
-                                &(tb_texture_desc){.width = info.width,
-                                                   .height = info.height,
-                                                   .content = content,
-                                                   .name = path,
-                                                   .compressed = true,
-                                                   .jobs = world->jobs},
+                                TB_TEMPORARY(tb_texture_desc, .width = info.width,
+                                             .height = info.height, .content = content,
+                                             .name = path, .compressed = true, .jobs = world->jobs),
                                 tb_bitmap_const_pixels(rgba), info.size);
     tb_bitmap_destroy(rgba);
     tb_bitmap_destroy(bitmap);
@@ -259,7 +256,8 @@ static void ripple_texel(float x, float y, float step, uint8_t *texel)
 {
     const float across = waves_at(x + step, y, 1.0f) - waves_at(x - step, y, 1.0f);
     const float down = waves_at(x, y + step, 1.0f) - waves_at(x, y - step, 1.0f);
-    const tb_vec3 normal = tb_vec3_normalize((tb_vec3){-across * 1.4f, -down * 1.4f, 1.0f});
+    const tb_vec3 normal =
+        tb_vec3_normalize(TB_LITERAL(tb_vec3){-across * 1.4f, -down * 1.4f, 1.0f});
 
     texel[0] = byte_of(0.5f + 0.5f * normal.x);
     texel[1] = byte_of(0.5f + 0.5f * normal.y);
@@ -270,7 +268,7 @@ static tb_texture *draw_picture(foundry_world *world, bool lava)
 {
     const size_t size = (size_t)DRAWN_SIDE * DRAWN_SIDE * 4u;
     const float step = 2.0f * TB_PI / (float)DRAWN_SIDE;
-    uint8_t *const pixels = tb_malloc(size);
+    uint8_t *const pixels = (uint8_t *)tb_malloc(size);
     tb_texture *texture = NULL;
 
     for (uint32_t index = 0; index < DRAWN_SIDE * DRAWN_SIDE; index++)
@@ -290,12 +288,10 @@ static tb_texture *draw_picture(foundry_world *world, bool lava)
     }
     texture =
         tb_texture_create(world->renderer,
-                          &(tb_texture_desc){.width = DRAWN_SIDE,
-                                             .height = DRAWN_SIDE,
-                                             .content = lava ? TB_TEXTURE_COLOR : TB_TEXTURE_NORMAL,
-                                             .name = lava ? "foundry lava" : "foundry ripples",
-                                             .compressed = true,
-                                             .jobs = world->jobs},
+                          TB_TEMPORARY(tb_texture_desc, .width = DRAWN_SIDE, .height = DRAWN_SIDE,
+                                       .content = lava ? TB_TEXTURE_COLOR : TB_TEXTURE_NORMAL,
+                                       .name = lava ? "foundry lava" : "foundry ripples",
+                                       .compressed = true, .jobs = world->jobs),
                           pixels, size);
     tb_free(pixels);
     return texture;
@@ -310,13 +306,13 @@ static bool load_surface(foundry_world *world, foundry_surface surface)
     tb_texture **const pictures = world->pictures[surface];
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
-    desc.uv_scale = (tb_vec2){1.0f / look->meters, 1.0f / look->meters};
+    desc.uv_scale = TB_LITERAL(tb_vec2){1.0f / look->meters, 1.0f / look->meters};
     if (look->name == NULL)
     {
         pictures[0] = draw_picture(world, true);
-        desc.base_color_factor = (tb_vec4){0.02f, 0.02f, 0.02f, 1.0f};
+        desc.base_color_factor = TB_LITERAL(tb_vec4){0.02f, 0.02f, 0.02f, 1.0f};
         desc.emissive = pictures[0];
-        desc.emissive_factor = (tb_vec3){6.0f, 6.0f, 6.0f};
+        desc.emissive_factor = TB_LITERAL(tb_vec3){6.0f, 6.0f, 6.0f};
         desc.name = "foundry lava";
         world->materials[surface] = tb_material_create(world->renderer, &desc);
         return true;
@@ -339,7 +335,7 @@ static bool load_surface(foundry_world *world, foundry_surface surface)
     desc.name = look->name;
     world->materials[surface] = tb_material_create(world->renderer, &desc);
     /* A box's coordinates go from 0 to 1 across each of its faces. */
-    desc.uv_scale = (tb_vec2){0.5f, 0.5f};
+    desc.uv_scale = TB_LITERAL(tb_vec2){0.5f, 0.5f};
     world->box_materials[surface] = tb_material_create(world->renderer, &desc);
     return true;
 }
@@ -361,9 +357,10 @@ static tb_mesh *make_part(tb_renderer *renderer, const foundry_face *faces, size
         }
         for (uint32_t corner = 0; corner < 4u; corner++)
         {
-            vertices[made * 4u + corner] = (tb_mesh_vertex){.position = face->corners[corner],
-                                                            .normal = face->normal,
-                                                            .uv = face->across[corner]};
+            vertices[made * 4u + corner] =
+                TB_LITERAL(tb_mesh_vertex){.position = face->corners[corner],
+                                           .normal = face->normal,
+                                           .uv = face->across[corner]};
         }
         for (uint32_t corner = 0; corner < 6u; corner++)
         {
@@ -380,9 +377,10 @@ static tb_mesh *make_part(tb_renderer *renderer, const foundry_face *faces, size
 
 static void make_map(foundry_world *world)
 {
-    foundry_face *const faces = tb_calloc(PART_FACES, sizeof(*faces));
-    tb_mesh_vertex *const vertices = tb_calloc((size_t)PART_FACES * 4u, sizeof(*vertices));
-    uint32_t *const indices = tb_calloc((size_t)PART_FACES * 6u, sizeof(*indices));
+    foundry_face *const faces = (foundry_face *)tb_calloc(PART_FACES, sizeof(*faces));
+    tb_mesh_vertex *const vertices =
+        (tb_mesh_vertex *)tb_calloc((size_t)PART_FACES * 4u, sizeof(*vertices));
+    uint32_t *const indices = (uint32_t *)tb_calloc((size_t)PART_FACES * 6u, sizeof(*indices));
 
     for (int part = 0; part < PARTS_ACROSS * PARTS_DOWN; part++)
     {
@@ -420,13 +418,13 @@ static void make_effects(foundry_world *world)
             effect.life_most = 4.5f;
             effect.speed_least = 0.4f;
             effect.speed_most = 1.4f;
-            effect.pull = (tb_vec3){0.0f, 0.5f, 0.0f};
+            effect.pull = TB_LITERAL(tb_vec3){0.0f, 0.5f, 0.0f};
             effect.swirl = 0.8f;
             effect.swirl_size = 1.5f;
         }
         else if (effects[index].kind == EFFECT_STEAM)
         {
-            effect = (tb_particle_effect)TB_PARTICLE_SMOKE_INIT;
+            effect = TB_LITERAL(tb_particle_effect) TB_PARTICLE_SMOKE_INIT;
             effect.look.texture = world->puffs;
             effect.look.columns = 2;
             effect.look.rows = 2;
@@ -451,18 +449,18 @@ static void make_clear_materials(foundry_world *world)
     water.roughness = 0.03f;
     water.index_of_refraction = 1.33f;
     water.thickness = 1.0f;
-    water.attenuation_color = (tb_vec3){0.18f, 0.62f, 0.66f};
+    water.attenuation_color = TB_LITERAL(tb_vec3){0.18f, 0.62f, 0.66f};
     water.attenuation_distance = 0.9f;
     water.normal = world->ripples;
     water.normal_scale = 0.5f;
     water.detail_normal = world->ripples;
     water.detail_normal_scale = 0.4f;
-    water.uv_scale = (tb_vec2){3.0f, 2.4f};
-    water.detail_uv_scale = (tb_vec2){7.0f, 5.6f};
+    water.uv_scale = TB_LITERAL(tb_vec2){3.0f, 2.4f};
+    water.detail_uv_scale = TB_LITERAL(tb_vec2){7.0f, 5.6f};
     world->water = tb_material_create(world->renderer, &water);
     glass.transmission = 1.0f;
     glass.roughness = 0.12f;
-    glass.base_color_factor = (tb_vec4){0.7f, 0.95f, 0.9f, 1.0f};
+    glass.base_color_factor = TB_LITERAL(tb_vec4){0.7f, 0.95f, 0.9f, 1.0f};
     world->glass = tb_material_create(world->renderer, &glass);
 }
 
@@ -484,13 +482,14 @@ static bool load_rest(foundry_world *world)
         mark.base_color = world->mark_pictures;
         mark.normal = world->mark_normals;
         mark.roughness = roughness[picture];
-        mark.uv_scale = (tb_vec2){0.5f, 0.5f};
-        mark.uv_offset = (tb_vec2){0.5f * (float)(picture % 2), 0.5f * (float)(picture / 2)};
+        mark.uv_scale = TB_LITERAL(tb_vec2){0.5f, 0.5f};
+        mark.uv_offset =
+            TB_LITERAL(tb_vec2){0.5f * (float)(picture % 2), 0.5f * (float)(picture / 2)};
         mark.name = "foundry mark";
         world->mark_materials[picture] = tb_material_create(world->renderer, &mark);
     }
     make_clear_materials(world);
-    steel.base_color_factor = (tb_vec4){0.42f, 0.4f, 0.38f, 1.0f};
+    steel.base_color_factor = TB_LITERAL(tb_vec4){0.42f, 0.4f, 0.38f, 1.0f};
     steel.roughness = 0.38f;
     steel.metallic = 1.0f;
     world->steel = tb_material_create(world->renderer, &steel);
@@ -500,7 +499,7 @@ static bool load_rest(foundry_world *world)
 
 foundry_world *foundry_world_create(tb_host_context *context)
 {
-    foundry_world *const world = tb_calloc(1, sizeof(*world));
+    foundry_world *const world = (foundry_world *)tb_calloc(1, sizeof(*world));
 
     world->context = context;
     world->renderer = tb_host_context_renderer(context);
@@ -622,10 +621,10 @@ void foundry_world_update(foundry_world *world, double seconds)
     {
         tb_particles_update(world->effects[effect], (float)behind);
     }
-    tb_material_set_offsets(world->materials[FOUNDRY_LAVA], (tb_vec2){0.006f * t, 0.004f * t},
-                            (tb_vec2){0});
-    tb_material_set_offsets(world->water, (tb_vec2){0.02f * t, 0.012f * t},
-                            (tb_vec2){-0.03f * t, 0.025f * t});
+    tb_material_set_offsets(world->materials[FOUNDRY_LAVA],
+                            TB_LITERAL(tb_vec2){0.006f * t, 0.004f * t}, TB_LITERAL(tb_vec2){0});
+    tb_material_set_offsets(world->water, TB_LITERAL(tb_vec2){0.02f * t, 0.012f * t},
+                            TB_LITERAL(tb_vec2){-0.03f * t, 0.025f * t});
 }
 
 static void draw_pipe(const foundry_world *world, const world_pipe *pipe)
@@ -638,11 +637,11 @@ static void draw_pipe(const foundry_world *world, const world_pipe *pipe)
 
     if (fabsf(along.x) > 0.1f)
     {
-        turn = tb_quat_from_axis_angle((tb_vec3){0.0f, 0.0f, 1.0f}, TB_PI * 0.5f);
+        turn = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 0.0f, 1.0f}, TB_PI * 0.5f);
     }
     else if (fabsf(along.z) > 0.1f)
     {
-        turn = tb_quat_from_axis_angle((tb_vec3){1.0f, 0.0f, 0.0f}, TB_PI * 0.5f);
+        turn = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 0.0f, 0.0f}, TB_PI * 0.5f);
     }
     tb_renderer_draw_mesh_material(world->renderer, world->cylinder,
                                    tb_mat4_from_trs(middle, turn, size), world->steel);
@@ -659,18 +658,18 @@ static void draw_fixtures(const foundry_world *world)
         const foundry_lamp *const lamp = &lamps[index];
         const float bright = 7.0f * foundry_lamp_level(index, world->seconds);
         const tb_vec3 glow = tb_vec3_scale(lamp->color, bright);
-        const tb_vec3 above = tb_vec3_add(lamp->position, (tb_vec3){0.0f, 0.09f, 0.0f});
+        const tb_vec3 above = tb_vec3_add(lamp->position, TB_LITERAL(tb_vec3){0.0f, 0.09f, 0.0f});
         if (!lamp->has_fixture)
         {
             continue;
         }
         tb_renderer_draw_mesh_shaded(
             world->renderer, world->cube,
-            tb_mat4_from_trs(lamp->position, level, (tb_vec3){0.26f, 0.06f, 0.26f}),
-            (tb_vec4){glow.x, glow.y, glow.z, 1.0f}, TB_MESH_FLAT);
+            tb_mat4_from_trs(lamp->position, level, TB_LITERAL(tb_vec3){0.26f, 0.06f, 0.26f}),
+            TB_LITERAL(tb_vec4){glow.x, glow.y, glow.z, 1.0f}, TB_MESH_FLAT);
         tb_renderer_draw_mesh_material(
             world->renderer, world->cube,
-            tb_mat4_from_trs(above, level, (tb_vec3){0.34f, 0.1f, 0.34f}), world->steel);
+            tb_mat4_from_trs(above, level, TB_LITERAL(tb_vec3){0.34f, 0.1f, 0.34f}), world->steel);
     }
 }
 
@@ -683,7 +682,8 @@ static void draw_things(const foundry_world *world)
     for (size_t index = 0; index < BOX_COUNT; index++)
     {
         const world_box *const box = &boxes[index];
-        const tb_quat turn = tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, box->turn);
+        const tb_quat turn =
+            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, box->turn);
         tb_renderer_draw_mesh_material(world->renderer, world->cube,
                                        tb_mat4_from_trs(box->middle, turn, box->size),
                                        world->box_materials[box->surface]);
@@ -714,14 +714,14 @@ void foundry_world_draw(const foundry_world *world)
     draw_things(world);
     draw_fixtures(world);
     /* The cistern's water, and a pane beside its door. */
-    tb_renderer_draw_mesh_material(
-        world->renderer, world->plane,
-        tb_mat4_from_trs((tb_vec3){55.0f, -0.1f, 12.0f}, level, (tb_vec3){10.0f, 1.0f, 8.0f}),
-        world->water);
-    tb_renderer_draw_mesh_material(
-        world->renderer, world->cube,
-        tb_mat4_from_trs((tb_vec3){49.9f, 1.25f, 7.6f}, level, (tb_vec3){0.06f, 2.5f, 3.0f}),
-        world->glass);
+    tb_renderer_draw_mesh_material(world->renderer, world->plane,
+                                   tb_mat4_from_trs(TB_LITERAL(tb_vec3){55.0f, -0.1f, 12.0f}, level,
+                                                    TB_LITERAL(tb_vec3){10.0f, 1.0f, 8.0f}),
+                                   world->water);
+    tb_renderer_draw_mesh_material(world->renderer, world->cube,
+                                   tb_mat4_from_trs(TB_LITERAL(tb_vec3){49.9f, 1.25f, 7.6f}, level,
+                                                    TB_LITERAL(tb_vec3){0.06f, 2.5f, 3.0f}),
+                                   world->glass);
     for (int effect = 0; effect < EFFECT_COUNT; effect++)
     {
         tb_particles_draw(world->effects[effect], world->renderer);

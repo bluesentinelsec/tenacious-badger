@@ -2,7 +2,9 @@
  * system send: Wayland's buttons, by their evdev codes, which a headless
  * compositor without a seat never sends; and XInput2's raw motion, whose
  * valuators come packed by a mask. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "platform/linux/window_linux.h"
 
 #include "badger/memory.h"

@@ -33,7 +33,8 @@ static void open_field(ui_fixture *fixture, const char *text)
     ui_frame(fixture);
     const tb_canvas_rect field = ui_rect_of(fixture, fixture->ids[0]);
     /* Past the text's end, so that the caret goes to its end. */
-    ui_click(fixture, (tb_vec2){field.x + field.width - 4.0f, field.y + field.height * 0.5f});
+    ui_click(fixture,
+             TB_LITERAL(tb_vec2){field.x + field.width - 4.0f, field.y + field.height * 0.5f});
     TB_TEST_REQUIRE_UINT(ui_stats(fixture).focus, ==, fixture->ids[0]);
 }
 
@@ -293,7 +294,7 @@ TB_TEST(ui_text_field, the_mouse_places_the_caret_and_selects)
     const float glyph = text->rect.width / 4.0f;
     const float middle = field.y + field.height * 0.5f;
 
-    ui_click(&fixture, (tb_vec2){text->rect.x + glyph * 2.0f + 1.0f, middle});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){text->rect.x + glyph * 2.0f + 1.0f, middle});
     TB_TEST_EXPECT_UINT(tb_ui_cursor(fixture.ui), ==, TB_CURSOR_TEXT);
     ui_type(&fixture, "|");
     ui_frame(&fixture);
@@ -311,7 +312,7 @@ TB_TEST(ui_text_field, the_mouse_places_the_caret_and_selects)
     TB_TEST_EXPECT_STRING(fixture.text, ==, "_|mm");
 
     fixture.input.modifiers = TB_MODIFIER_SHIFT;
-    ui_click(&fixture, (tb_vec2){field.x + field.width - 2.0f, middle});
+    ui_click(&fixture, TB_LITERAL(tb_vec2){field.x + field.width - 2.0f, middle});
     fixture.input.modifiers = 0;
     key(&fixture, TB_KEY_DELETE, 0);
     TB_TEST_EXPECT_STRING(fixture.text, ==, "_");

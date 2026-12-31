@@ -106,7 +106,7 @@ static void note(ride *made, char name)
 
 static void rider_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    rider *const module = user;
+    rider *const module = (rider *)user;
 
     (void)app;
     (void)time;
@@ -126,7 +126,7 @@ static bool is_the_key(const tb_window_event *event)
 
 static bool rider_event(tb_app *app, const tb_window_event *event, void *user)
 {
-    rider *const module = user;
+    rider *const module = (rider *)user;
 
     (void)app;
     if (!is_the_key(event))
@@ -139,7 +139,7 @@ static bool rider_event(tb_app *app, const tb_window_event *event, void *user)
 
 static void rider_draw(tb_app *app, void *user)
 {
-    rider *const module = user;
+    rider *const module = (rider *)user;
 
     (void)app;
     /* In lower case: drawn, not updated. */
@@ -149,7 +149,7 @@ static void rider_draw(tb_app *app, void *user)
 
 static void rider_stop(tb_app *app, void *user)
 {
-    rider *const module = user;
+    rider *const module = (rider *)user;
     ride *const made = module->ride;
 
     (void)app;
@@ -163,16 +163,16 @@ static void rider_stop(tb_app *app, void *user)
 
 static tb_app_attachment rider_attachment(rider *module)
 {
-    return (tb_app_attachment){.frame = rider_frame,
-                               .event = rider_event,
-                               .draw_over_gui = rider_draw,
-                               .stop = rider_stop,
-                               .user = module};
+    return TB_LITERAL(tb_app_attachment){.frame = rider_frame,
+                                         .event = rider_event,
+                                         .draw_over_gui = rider_draw,
+                                         .stop = rider_stop,
+                                         .user = module};
 }
 
 static bool ride_start(tb_app *app, void *user)
 {
-    ride *const made = user;
+    ride *const made = (ride *)user;
     const tb_app_attachment first = rider_attachment(&made->first);
     const tb_app_attachment second = rider_attachment(&made->second);
 
@@ -183,13 +183,14 @@ static bool ride_start(tb_app *app, void *user)
 
 static void press_the_key(tb_app *app)
 {
-    tb_game_loop_inject(tb_app_loop(app),
-                        &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F9});
+    tb_game_loop_inject(
+        tb_app_loop(app),
+        TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_F9));
 }
 
 static void ride_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    ride *const made = user;
+    ride *const made = (ride *)user;
 
     (void)time;
     made->frames++;
@@ -216,7 +217,7 @@ static void ride_frame(tb_app *app, const tb_game_time *time, void *user)
 
 static void ride_draw(tb_app *app, const tb_game_time *time, void *user)
 {
-    ride *const made = user;
+    ride *const made = (ride *)user;
 
     (void)app;
     (void)time;
@@ -225,7 +226,7 @@ static void ride_draw(tb_app *app, const tb_game_time *time, void *user)
 
 static bool ride_event(tb_app *app, const tb_window_event *event, void *user)
 {
-    ride *const made = user;
+    ride *const made = (ride *)user;
 
     (void)app;
     if (is_the_key(event))
@@ -237,7 +238,7 @@ static bool ride_event(tb_app *app, const tb_window_event *event, void *user)
 
 static void ride_stop(tb_app *app, void *user)
 {
-    ride *const made = user;
+    ride *const made = (ride *)user;
 
     (void)app;
     if (made->stop_count + 1 < sizeof(made->stops))
@@ -249,9 +250,9 @@ static void ride_stop(tb_app *app, void *user)
 
 static void name_riders(ride *made)
 {
-    made->first = (rider){.ride = made, .name = 'A'};
-    made->second = (rider){.ride = made, .name = 'B', .takes_the_key = true};
-    made->late = (rider){.ride = made, .name = 'C'};
+    made->first = TB_LITERAL(rider){.ride = made, .name = 'A'};
+    made->second = TB_LITERAL(rider){.ride = made, .name = 'B', .takes_the_key = true};
+    made->late = TB_LITERAL(rider){.ride = made, .name = 'C'};
 }
 
 /* Modules attached to an application are called beside it, in the order
@@ -264,7 +265,7 @@ static void name_riders(ride *made)
 TB_TEST(app_attach, a_module_attached_rides_the_application_in_the_documented_order)
 {
     window_case made = {0};
-    ride record = {0};
+    ride record = TB_ZERO;
 
     require_windowing();
     open_window_case(&made);
@@ -317,21 +318,21 @@ TB_TEST(app_attach, a_module_attached_rides_the_application_in_the_documented_or
  * is not called; and a handle that names nothing detaches nothing. */
 TB_TEST(app_attach, an_attachment_is_told_of_the_stop_on_every_front_and_when_start_refuses)
 {
-    ride record = {0};
+    ride record = TB_ZERO;
     ride refused = {.refuse = true};
     tb_app_desc desc = {.name = "tb_app_attach_test",
                         .profile = tb_app_profile_console(),
                         .callbacks = {.start = ride_start, .stop = ride_stop, .user = &record},
                         .no_shutdown = true};
     tb_app *app = NULL;
-    tb_app_report report = {0};
+    tb_app_report report = TB_ZERO;
 
     name_riders(&record);
     TB_TEST_REQUIRE_UINT(tb_app_open(&desc, &app, NULL), ==, TB_APP_OK);
     TB_TEST_EXPECT(record.first_handle.id != 0);
     TB_TEST_EXPECT(record.second_handle.id != record.first_handle.id);
-    TB_TEST_EXPECT(!tb_app_detach(app, (tb_app_attached){0}));
-    TB_TEST_EXPECT(!tb_app_detach(app, (tb_app_attached){.id = 99}));
+    TB_TEST_EXPECT(!tb_app_detach(app, TB_LITERAL(tb_app_attached){0}));
+    TB_TEST_EXPECT(!tb_app_detach(app, TB_LITERAL(tb_app_attached){.id = 99}));
     TB_TEST_EXPECT_INT(tb_app_close(app, NULL), ==, 0);
     TB_TEST_EXPECT_STRING(record.stops, ==, "BAg");
     TB_TEST_EXPECT_INT(record.first.stops, ==, 1);
@@ -354,15 +355,14 @@ static tb_data_registry *save_registry(void)
     tb_data_type *state = NULL;
 
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "state"}, &state), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "state"), &state), ==,
         TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(state, TB_TEMPORARY(tb_data_field_info, .name = "level",
+                                                               .kind = TB_DATA_KIND_INT)),
+                         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(state, &(tb_data_field_info){.name = "level", .kind = TB_DATA_KIND_INT}),
-        ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "attach-save", .version = 1, .root_type = "state"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "attach-save",
+                                                     .version = 1, .root_type = "state")),
         ==, TB_DATA_OK);
     return registry;
 }
@@ -377,7 +377,7 @@ typedef struct saves_seen
 
 static bool saves_start(tb_app *app, void *user)
 {
-    saves_seen *const seen = user;
+    saves_seen *const seen = (saves_seen *)user;
     struct tb_save_games *const saves = tb_app_saves(app);
 
     seen->starts++;
@@ -408,8 +408,8 @@ TB_TEST(app_saves, saved_games_are_opened_for_a_game_that_asks_for_them)
     saves_seen asked = {0};
     saves_seen unasked = {0};
     saves_seen unregistered = {0};
-    memory_storage storage = {0};
-    tb_app_report report = {0};
+    memory_storage storage = TB_ZERO;
+    tb_app_report report = TB_ZERO;
 
     require_windowing();
     open_window_case(&made);

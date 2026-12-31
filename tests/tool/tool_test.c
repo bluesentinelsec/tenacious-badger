@@ -33,8 +33,8 @@ static char *tool_path(const tool_tree *tree, const char *name)
 {
     tb_path_result result = TB_PATH_OK;
     char *path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                  (tb_path_view){tree->root, tb_str_length(tree->root)},
-                                  (tb_path_view){name, tb_str_length(name)}, &result);
+                                  TB_LITERAL(tb_path_view){tree->root, tb_str_length(tree->root)},
+                                  TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &result);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     return path;
 }
@@ -49,17 +49,17 @@ static void tool_keep(tool_tree *tree, char *path)
 static void tool_directory(tool_tree *tree, const char *name)
 {
     char *path = tool_path(tree, name);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directory((tb_path_view){path, tb_str_length(path)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directory(TB_LITERAL(tb_path_view){path, tb_str_length(path)}),
+                         ==, TB_FS_OK);
     tool_keep(tree, path);
 }
 
 static void tool_file(tool_tree *tree, const char *name, const char *text)
 {
     char *path = tool_path(tree, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
     tool_keep(tree, path);
 }
 
@@ -68,11 +68,13 @@ static void tool_close(tool_tree *tree)
     for (size_t index = tree->count; index > 0; index--)
     {
         char *path = tree->made[index - 1];
-        TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+        TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                            TB_FS_OK);
         tb_str_free(NULL, path);
     }
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){tree->root, tb_str_length(tree->root)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_remove(TB_LITERAL(tb_path_view){tree->root, tb_str_length(tree->root)}), ==,
+        TB_FS_OK);
 }
 
 /* A tool's manifest granting `features`, a JSON list's insides. */
@@ -88,9 +90,10 @@ static char *tool_manifest(const char *features)
 /* A project: its manifest, and its main.rb unless `main` is NULL. */
 static void tool_open(tool_tree *tree, const char *features, const char *main)
 {
-    *tree = (tool_tree){0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, tree->root, sizeof(tree->root)),
-                         ==, TB_FS_OK);
+    *tree = TB_LITERAL(tool_tree) TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, tree->root, sizeof(tree->root)), ==,
+        TB_FS_OK);
     char *manifest = tool_manifest(features);
     tool_file(tree, "project.json", manifest);
     tb_str_free(NULL, manifest);
@@ -112,7 +115,7 @@ typedef struct tool_console
 
 static bool tool_write(void *context, tb_script_stream stream, const char *bytes, size_t length)
 {
-    tool_console *console = context;
+    tool_console *console = (tool_console *)context;
     char **text = stream == TB_SCRIPT_ERROR ? &console->error : &console->output;
     char *longer = tb_fmt_string(NULL, "%s%.*s", *text, (int)length, bytes);
     tb_str_free(NULL, *text);
@@ -220,7 +223,7 @@ static void tool_expect_error(const tool_console *console, const char *text)
 TB_TEST(tool, main_is_called_with_the_arguments_and_returns_zero)
 {
     TOOL_REQUIRE_CONSOLE();
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"console\"",
               "require(\"lib/greeting\")\n"
               "\n"
@@ -246,7 +249,7 @@ TB_TEST(tool, main_is_called_with_the_arguments_and_returns_zero)
 TB_TEST(tool, data_files_are_read_from_the_project_s_data_directory)
 {
     TOOL_REQUIRE_CONSOLE();
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"console\"",
               "def main(args)\n"
               "  puts(Badger::Data.read(\"words/hello.txt\"))\n"
@@ -266,7 +269,7 @@ TB_TEST(tool, data_files_are_read_from_the_project_s_data_directory)
 TB_TEST(tool, exit_sets_the_code_wherever_it_is_called)
 {
     TOOL_REQUIRE_CONSOLE();
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"console\"", "def main(args)\n  exit(Integer(args[0]))\nend\n");
     tool_console console = {0};
     static const char *const seven[] = {"7"};
@@ -284,7 +287,7 @@ TB_TEST(tool, exit_sets_the_code_wherever_it_is_called)
 
 TB_TEST(tool, an_exception_main_does_not_rescue_is_written_and_exits_one)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def jam\n  raise(\"jammed\")\nend\n\ndef main(args)\n  jam\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
@@ -298,7 +301,7 @@ TB_TEST(tool, an_exception_main_does_not_rescue_is_written_and_exits_one)
 TB_TEST(tool, a_feature_the_manifest_does_not_declare_is_missing)
 {
     /* As the shipped program would be: the host grants no more. */
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\n  exit(3)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
@@ -310,7 +313,7 @@ TB_TEST(tool, a_feature_the_manifest_does_not_declare_is_missing)
 
 TB_TEST(tool, a_feature_refused_is_a_diagnostic)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"teleport\"", "def main(args)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
@@ -322,7 +325,7 @@ TB_TEST(tool, a_feature_refused_is_a_diagnostic)
 
 TB_TEST(tool, a_missing_main_names_the_fix)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def helper(args)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
@@ -343,7 +346,7 @@ TB_TEST(tool, a_missing_main_names_the_fix)
 
 TB_TEST(tool, a_syntax_error_is_a_diagnostic)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\n  puts(\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
@@ -356,9 +359,10 @@ TB_TEST(tool, a_syntax_error_is_a_diagnostic)
 
 TB_TEST(tool, a_directory_without_a_project_is_a_diagnostic)
 {
-    tool_tree tree = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
-                         TB_FS_OK);
+    tool_tree tree = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, tree.root, sizeof(tree.root)), ==,
+        TB_FS_OK);
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
     tool_expect_error(&console, "no project file");
@@ -370,15 +374,16 @@ TB_TEST(tool, a_directory_without_a_project_is_a_diagnostic)
 TB_TEST(tool, a_project_of_another_type_is_not_run_as_a_tool)
 {
     /* A version 1 game is an app, which starts in a scene, not in main. */
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     TB_TEST_REQUIRE_UINT(tree.count, ==, 2);
     static const char app[] = "{\"format\":\"badger-project\",\"version\":2,\"type\":\"app\","
                               "\"id\":\"io.github.someone.game\",\"name\":\"Game\","
                               "\"startup\":{\"scene\":\"/Game/title.scene.json\"}}";
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){tree.made[0], tb_str_length(tree.made[0])},
-                                          app, sizeof(app) - 1),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){tree.made[0], tb_str_length(tree.made[0])}, app,
+                         sizeof(app) - 1),
+        ==, TB_FS_OK);
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run(&tree, &console, NULL, 0), ==, TB_TOOL_EXIT_FAILURE);
     TB_TEST_EXPECT_STRING(console.error, ==,
@@ -407,7 +412,7 @@ TB_TEST(tool, every_test_file_is_found_and_its_tests_pass)
 {
     /* Beside the code, at any depth; never in a hidden directory, one
      * beginning with "_", or out/. */
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_directory(&tree, "lib");
     tool_file(&tree, "lib/greeting.rb", tool_greeting);
@@ -452,7 +457,7 @@ TB_TEST(tool, every_test_file_is_found_and_its_tests_pass)
 TB_TEST(tool, a_failure_says_where_and_an_error_says_what)
 {
     TOOL_REQUIRE_CONSOLE();
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"console\"", "def main(args)\nend\n");
     tool_file(&tree, "checks_test.rb",
               "class ChecksTest < Badger::Test\n"
@@ -494,7 +499,7 @@ TB_TEST(tool, a_failure_says_where_and_an_error_says_what)
 
 TB_TEST(tool, the_tests_of_one_file_are_selected_and_reported_as_json)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_file(&tree, "checks_test.rb",
               "class ChecksTest < Badger::Test\n"
@@ -541,7 +546,7 @@ TB_TEST(tool, tests_have_only_the_features_the_manifest_declares)
 {
     /* As the shipped program would: a test that needs console, undeclared,
      * errs with the feature named. */
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_file(&tree, "speaks_test.rb",
               "class SpeaksTest < Badger::Test\n"
@@ -559,7 +564,7 @@ TB_TEST(tool, tests_have_only_the_features_the_manifest_declares)
 
 TB_TEST(tool, a_project_without_tests_passes)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_test(&tree, &console, NULL, false), ==, TB_TOOL_EXIT_SUCCESS);
@@ -577,7 +582,7 @@ TB_TEST(tool, a_project_without_tests_passes)
  * rule dim. */
 TB_TEST(tool, always_colors_a_diagnostic)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def helper(args)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_run_colored(&tree, &console, NULL, 0, TB_COLOR_ALWAYS), ==,
@@ -595,7 +600,7 @@ TB_TEST(tool, always_colors_a_diagnostic)
 TB_TEST(tool, always_leaves_what_the_program_writes_alone)
 {
     TOOL_REQUIRE_CONSOLE();
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "\"console\"",
               "def main(args)\n  $stderr.puts(\"x.rb:1:1: error: mine [own]\")\nend\n");
     tool_console console = {0};
@@ -610,7 +615,7 @@ TB_TEST(tool, always_leaves_what_the_program_writes_alone)
  * summary's FAIL red; and none of it under auto, nor in JSON. */
 TB_TEST(tool, always_colors_the_report_of_the_tests)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_file(&tree, "checks_test.rb",
               "class ChecksTest < Badger::Test\n"
@@ -653,7 +658,7 @@ TB_TEST(tool, always_colors_the_report_of_the_tests)
 
 TB_TEST(tool, always_colors_the_ok_of_a_project_that_passes)
 {
-    tool_tree tree = {0};
+    tool_tree tree = TB_ZERO;
     tool_open(&tree, "", "def main(args)\nend\n");
     tool_console console = {0};
     TB_TEST_EXPECT_INT(tool_test_colored(&tree, &console, NULL, false, TB_COLOR_ALWAYS), ==,

@@ -22,7 +22,7 @@ typedef struct ap_state
 
 static void run_add(void *context)
 {
-    const ap_state *const state = context;
+    const ap_state *const state = (const ap_state *)context;
     int sign = 0;
 
     for (size_t call = 0; call < state->calls; call++)
@@ -37,7 +37,7 @@ static void run_add(void *context)
 
 static void run_multiply(void *context)
 {
-    const ap_state *const state = context;
+    const ap_state *const state = (const ap_state *)context;
     int sign = 0;
 
     for (size_t call = 0; call < state->calls; call++)
@@ -52,7 +52,7 @@ static void run_multiply(void *context)
 
 static void run_divide(void *context)
 {
-    const ap_state *const state = context;
+    const ap_state *const state = (const ap_state *)context;
     int sign = 0;
 
     for (size_t call = 0; call < state->calls; call++)
@@ -67,7 +67,7 @@ static void run_divide(void *context)
 
 static void run_power(void *context)
 {
-    const ap_state *const state = context;
+    const ap_state *const state = (const ap_state *)context;
     int sign = 0;
 
     for (size_t call = 0; call < state->power_calls; call++)

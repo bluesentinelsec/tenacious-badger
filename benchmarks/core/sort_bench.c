@@ -42,8 +42,8 @@ static int compare_u32(const void *left, const void *right)
 
 static int compare_records(const void *left, const void *right)
 {
-    const sort_record *const first = left;
-    const sort_record *const second = right;
+    const sort_record *const first = (const sort_record *)left;
+    const sort_record *const second = (const sort_record *)right;
 
     return (first->key > second->key) - (first->key < second->key);
 }
@@ -64,7 +64,7 @@ static int compare_records_with_context(const void *left, const void *right, voi
 
 static uint64_t first_and_last(const sort_state *state)
 {
-    const unsigned char *const bytes = state->work;
+    const unsigned char *const bytes = (const unsigned char *)state->work;
     uint64_t sum = 0;
 
     sum += bytes[0];
@@ -74,7 +74,7 @@ static uint64_t first_and_last(const sort_state *state)
 
 static void run_sort(void *context)
 {
-    sort_state *const state = context;
+    sort_state *const state = (sort_state *)context;
 
     memcpy(state->work, state->source, state->count * state->size);
     tb_sort(state->work, state->count, state->size, state->compare_with_context, NULL);
@@ -83,7 +83,7 @@ static void run_sort(void *context)
 
 static void run_stable(void *context)
 {
-    sort_state *const state = context;
+    sort_state *const state = (sort_state *)context;
 
     memcpy(state->work, state->source, state->count * state->size);
     tb_sort_stable(state->work, state->count, state->size, state->compare_with_context, NULL, NULL);
@@ -92,7 +92,7 @@ static void run_stable(void *context)
 
 static void run_qsort(void *context)
 {
-    sort_state *const state = context;
+    sort_state *const state = (sort_state *)context;
 
     memcpy(state->work, state->source, state->count * state->size);
     qsort(state->work, state->count, state->size, state->compare);
@@ -129,16 +129,16 @@ void tb_bench_sort(tb_bench *bench)
     {
         return;
     }
-    integers = tb_malloc(count * sizeof(uint32_t));
-    in_order = tb_malloc(count * sizeof(uint32_t));
-    records = tb_malloc(count * sizeof(sort_record));
+    integers = (uint32_t *)tb_malloc(count * sizeof(uint32_t));
+    in_order = (uint32_t *)tb_malloc(count * sizeof(uint32_t));
+    records = (sort_record *)tb_malloc(count * sizeof(sort_record));
     state.work = tb_malloc(count * sizeof(sort_record));
     for (size_t index = 0; index < count; index++)
     {
         integers[index] = (uint32_t)tb_bench_random(&random_state);
         in_order[index] = (uint32_t)index;
-        records[index] = (sort_record){.key = tb_bench_random(&random_state),
-                                       .payload = {index, ~(uint64_t)index}};
+        records[index] = TB_LITERAL(sort_record){.key = tb_bench_random(&random_state),
+                                                 .payload = {index, ~(uint64_t)index}};
     }
     state.size = sizeof(uint32_t);
     state.compare = compare_u32;

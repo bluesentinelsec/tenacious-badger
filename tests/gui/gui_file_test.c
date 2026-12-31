@@ -63,7 +63,7 @@ static const tb_gui_property swatch_properties[] = {
 /* Defaults that are not zero, which a file leaves out all the same. */
 static void swatch_init(tb_widget widget, void *data)
 {
-    swatch *const made = data;
+    swatch *const made = (swatch *)data;
 
     (void)widget;
     made->size = 1.0f;
@@ -101,7 +101,7 @@ static char *save_text(tb_widget widget)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_gui_save(widget, &stream, NULL), ==, TB_GUI_FILE_OK);
     bytes = tb_stream_buffer_bytes(&stream, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(text, bytes, length);
@@ -114,7 +114,7 @@ static char *save_text(tb_widget widget)
 static tb_widget load_text(tb_widget parent, const char *text)
 {
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     const tb_gui_file_result result =
         tb_gui_load(parent, text, tb_str_length(text), "test.json", &made, &error);
 
@@ -284,7 +284,7 @@ TB_TEST(gui_file, a_canonical_file_saves_back_byte_for_byte)
     TB_TEST_REQUIRE(tb_gui_register_command(fixture.gui, "apply_settings", ping, NULL));
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget options = load_text(root, canonical);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     tb_grid_options grid = {0};
 
     /* What the file says is what the widgets are. */
@@ -363,26 +363,28 @@ TB_TEST(gui_file, every_type_of_property_comes_back_the_same)
         .role = TB_FONT_ROLE_MONOSPACE, .weight = 600, .italic = true, .size = 13.5f};
 
     TB_TEST_REQUIRE(
-        tb_widget_set(made, "on", &(tb_gui_value){TB_GUI_TYPE_BOOL, {.boolean = true}}));
+        tb_widget_set(made, "on", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_BOOL, {.boolean = true})));
     TB_TEST_REQUIRE(
-        tb_widget_set(made, "count", &(tb_gui_value){TB_GUI_TYPE_INT, {.integer = -7}}));
-    TB_TEST_REQUIRE(
-        tb_widget_set(made, "size", &(tb_gui_value){TB_GUI_TYPE_FLOAT, {.number = 0.1f}}));
-    TB_TEST_REQUIRE(
-        tb_widget_set(made, "offset", &(tb_gui_value){TB_GUI_TYPE_VEC2, {.vec2 = {1.5f, -2.0f}}}));
+        tb_widget_set(made, "count", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_INT, {.integer = -7})));
+    TB_TEST_REQUIRE(tb_widget_set(made, "size",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_FLOAT, {.number = 0.1f})));
     TB_TEST_REQUIRE(tb_widget_set(
-        made, "tint", &(tb_gui_value){TB_GUI_TYPE_COLOR, {.color = {0.2f, 0.4f, 1e-7f, 1.0f}}}));
+        made, "offset", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_VEC2, {.vec2 = {1.5f, -2.0f}})));
+    TB_TEST_REQUIRE(tb_widget_set(
+        made, "tint",
+        TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_COLOR, {.color = {0.2f, 0.4f, 1e-7f, 1.0f}})));
     TB_TEST_REQUIRE(tb_widget_set(
         made, "label",
-        &(tb_gui_value){TB_GUI_TYPE_TEXT, {.text = TB_TEXT("Caf\xC3\xA9 \"quoted\"")}}));
+        TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_TEXT, {.text = TB_TEXT("Caf\xC3\xA9 \"quoted\"")})));
     TB_TEST_REQUIRE(
-        tb_widget_set(made, "shape", &(tb_gui_value){TB_GUI_TYPE_ENUM, {.integer = 2}}));
+        tb_widget_set(made, "shape", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_ENUM, {.integer = 2})));
+    TB_TEST_REQUIRE(tb_widget_set(made, "sides",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_FLAGS, {.flags = 0x9u})));
     TB_TEST_REQUIRE(
-        tb_widget_set(made, "sides", &(tb_gui_value){TB_GUI_TYPE_FLAGS, {.flags = 0x9u}}));
-    TB_TEST_REQUIRE(tb_widget_set(made, "font", &(tb_gui_value){TB_GUI_TYPE_FONT, {.font = font}}));
-    TB_TEST_REQUIRE(tb_widget_set(
-        made, "command",
-        &(tb_gui_value){TB_GUI_TYPE_COMMAND, {.command = {.callback = ping, .user = &pings}}}));
+        tb_widget_set(made, "font", TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_FONT, {.font = font})));
+    TB_TEST_REQUIRE(tb_widget_set(made, "command",
+                                  TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_COMMAND,
+                                               {.command = {.callback = ping, .user = &pings}})));
 
     char *const saved = save_text(made);
     TB_TEST_EXPECT_STRING(saved, ==, expected);
@@ -393,8 +395,8 @@ TB_TEST(gui_file, every_type_of_property_comes_back_the_same)
     for (size_t index = 0; index < tb_widget_property_count(made); index++)
     {
         const tb_gui_property *const property = tb_widget_property_at(made, index);
-        tb_gui_value first = {0};
-        tb_gui_value second = {0};
+        tb_gui_value first = TB_ZERO;
+        tb_gui_value second = TB_ZERO;
         TB_TEST_CONTEXT("%s", property->name);
         TB_TEST_REQUIRE(tb_widget_get(made, property->name, &first));
         TB_TEST_REQUIRE(tb_widget_get(again, property->name, &second));
@@ -432,10 +434,11 @@ TB_TEST(gui_file, defaults_are_left_out)
 
     /* A command set in code, not by a name, cannot be written: saving fails
      * and says where, rather than lose it silently. */
-    TB_TEST_REQUIRE(tb_widget_set(made, "command",
-                                  &(tb_gui_value){TB_GUI_TYPE_COMMAND, {.command = {ping, NULL}}}));
+    TB_TEST_REQUIRE(
+        tb_widget_set(made, "command",
+                      TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_COMMAND, {.command = {ping, NULL}})));
     tb_stream stream = {0};
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_EXPECT_UINT(tb_gui_save(made, &stream, &error), ==, TB_GUI_FILE_INVALID);
     TB_TEST_EXPECT_STRING(error.path, ==, "$.root.properties.command");
@@ -451,8 +454,8 @@ TB_TEST(gui_file, a_property_one_setter_changes_comes_back_as_it_was)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget frame =
-        tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.background = true});
-    tb_gui_value value = {0};
+        tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_frame_desc, .background = true));
+    tb_gui_value value = TB_ZERO;
 
     tb_widget_set_mouse_filter(frame, TB_GUI_MOUSE_PASS);
     char *const saved = save_text(frame);
@@ -566,7 +569,7 @@ TB_TEST(gui_file, a_widget_that_cannot_be_built_says_where_and_why)
     {
         char *const text = file_of(cases[index].root);
         tb_widget made = root;
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         TB_TEST_CONTEXT("%s", text);
         TB_TEST_EXPECT_UINT(tb_gui_load(root, text, tb_str_length(text), NULL, &made, &error), ==,
                             TB_GUI_FILE_INVALID);
@@ -606,7 +609,7 @@ TB_TEST(gui_file, a_file_that_is_not_a_layout_says_why)
     {
         const char *const text = cases[index].root;
         tb_widget made = TB_WIDGET_NONE;
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         TB_TEST_CONTEXT("%s", text);
         TB_TEST_EXPECT_UINT(
             tb_gui_load(tb_gui_root(fixture.gui), text, tb_str_length(text), NULL, &made, &error),
@@ -635,7 +638,7 @@ TB_TEST(gui_file, an_error_is_placed_at_its_line_and_column)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(
         tb_gui_load(tb_gui_root(fixture.gui), text, sizeof(text) - 1, "panel.json", &made, &error),
@@ -697,7 +700,7 @@ TB_TEST(gui_file, widgets_nested_too_deep_are_refused)
     tb_widget top = TB_WIDGET_NONE;
     tb_stream stream = {0};
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     char *text = NULL;
 
     for (int level = 0; level < 65; level++)
@@ -760,11 +763,12 @@ TB_TEST(gui_file, saving_fails_when_it_cannot_write)
                                                            .release = nothing_to_release};
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget label = tb_label(tb_gui_root(fixture.gui), &(tb_label_desc){.text = "Hi"});
+    const tb_widget label =
+        tb_label(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_label_desc, .text = "Hi"));
     tb_stream refusing = {&refusing_functions, NULL};
     tb_stream buffer = {0};
 
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_gui_save(label, &refusing, &error), ==, TB_GUI_FILE_OUTPUT_FAILED);
     TB_TEST_EXPECT_STRING(error.reason, ==, "the stream refused what was written");
 
@@ -802,7 +806,7 @@ TB_TEST(gui_file, damaged_files_never_crash_and_leave_nothing)
     const tb_widget root = tb_gui_root(fixture.gui);
     const size_t length = sizeof(canonical) - 1;
     const size_t before = widget_count(fixture.gui);
-    char *const text = tb_malloc(length * 2);
+    char *const text = (char *)tb_malloc(length * 2);
     tb_rng rng = {0};
     size_t results[TB_GUI_FILE_OUTPUT_FAILED + 1] = {0};
 
@@ -813,7 +817,7 @@ TB_TEST(gui_file, damaged_files_never_crash_and_leave_nothing)
         const size_t at = (size_t)tb_rng_below(&rng, length);
         const size_t run = 1 + (size_t)tb_rng_below(&rng, 16);
         tb_widget made = TB_WIDGET_NONE;
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
         memcpy(text, canonical, length);
         switch (tb_rng_below(&rng, 4))
         {

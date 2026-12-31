@@ -97,7 +97,7 @@ TB_TEST(fade, a_fade_is_drawn_in_its_color_at_its_cover)
 {
     tb_fade fade = TB_FADE_CLEAR;
 
-    fade.color = (tb_vec4){1.0f, 0.5f, 0.25f, 0.8f};
+    fade.color = TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.25f, 0.8f};
     TB_TEST_EXPECT_FLOAT(tb_fade_color(&fade).w, ==, 0.0f);
     tb_fade_start(&fade, 1.0, 2.0, TB_FADE_EASE_LINEAR);
     tb_fade_advance(&fade, 1.0);
@@ -111,7 +111,7 @@ TB_TEST(fade, a_fade_is_drawn_in_its_color_at_its_cover)
 
 static double late_curve(void *user, double share)
 {
-    size_t *const asked = user;
+    size_t *const asked = (size_t *)user;
 
     (*asked)++;
     return share < 0.5 ? 0.0 : 1.0;
@@ -147,7 +147,7 @@ typedef struct stage
 
 static void swap_scene(void *user)
 {
-    stage *const set = user;
+    stage *const set = (stage *)user;
 
     set->swaps++;
     /* What the frame showed just before the swap: it was fading out, and
@@ -156,10 +156,9 @@ static void swap_scene(void *user)
     if (set->chain)
     {
         set->chain = false;
-        tb_fade_transition_start(&set->transition, &(tb_fade_transition_desc){.out_seconds = 0.0,
-                                                                              .in_seconds = 0.5,
-                                                                              .swap = swap_scene,
-                                                                              .user = set});
+        tb_fade_transition_start(&set->transition,
+                                 TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = 0.0,
+                                              .in_seconds = 0.5, .swap = swap_scene, .user = set));
     }
 }
 
@@ -172,11 +171,9 @@ TB_TEST(fade_transition, it_fades_out_swaps_once_under_cover_and_fades_in)
     TB_TEST_EXPECT(!tb_fade_transition_active(&set.transition));
     TB_TEST_EXPECT(!tb_fade_transition_advance(&set.transition, 1.0));
     tb_fade_transition_start(&set.transition,
-                             &(tb_fade_transition_desc){.out_seconds = 0.5,
-                                                        .in_seconds = 0.25,
-                                                        .ease = TB_FADE_EASE_LINEAR,
-                                                        .swap = swap_scene,
-                                                        .user = &set});
+                             TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = 0.5,
+                                          .in_seconds = 0.25, .ease = TB_FADE_EASE_LINEAR,
+                                          .swap = swap_scene, .user = &set));
     TB_TEST_EXPECT(tb_fade_transition_active(&set.transition));
     TB_TEST_EXPECT_INT(set.transition.phase, ==, TB_FADE_TRANSITION_OUT);
     /* A color with no alpha, as a zeroed description has, is black. */
@@ -211,17 +208,16 @@ TB_TEST(fade_transition, it_cuts_with_no_length_and_fades_with_no_swap)
 {
     stage set = {.transition = TB_FADE_TRANSITION_INIT};
 
-    tb_fade_transition_start(&set.transition,
-                             &(tb_fade_transition_desc){.swap = swap_scene, .user = &set});
+    tb_fade_transition_start(
+        &set.transition, TB_TEMPORARY(tb_fade_transition_desc, .swap = swap_scene, .user = &set));
     TB_TEST_EXPECT(tb_fade_transition_advance(&set.transition, 0.016));
     TB_TEST_EXPECT_UINT(set.swaps, ==, 1);
     TB_TEST_EXPECT(!tb_fade_transition_advance(&set.transition, 0.016));
     TB_TEST_EXPECT_FLOAT(tb_fade_cover(&set.transition.fade), ==, 0.0);
 
     tb_fade_transition_start(&set.transition,
-                             &(tb_fade_transition_desc){.out_seconds = 0.1,
-                                                        .in_seconds = 0.1,
-                                                        .color = {1.0f, 1.0f, 1.0f, 0.5f}});
+                             TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = 0.1,
+                                          .in_seconds = 0.1, .color = {1.0f, 1.0f, 1.0f, 0.5f}));
     TB_TEST_EXPECT_FLOAT(set.transition.fade.color.x, ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(set.transition.fade.color.w, ==, 0.5f);
     TB_TEST_EXPECT(tb_fade_transition_advance(&set.transition, 0.1));
@@ -239,26 +235,23 @@ TB_TEST(fade_transition, a_new_one_takes_the_place_of_one_under_way)
     stage second = {.transition = TB_FADE_TRANSITION_INIT};
 
     tb_fade_transition_start(&first.transition,
-                             &(tb_fade_transition_desc){.out_seconds = 1.0,
-                                                        .in_seconds = 1.0,
-                                                        .ease = TB_FADE_EASE_LINEAR,
-                                                        .swap = swap_scene,
-                                                        .user = &first});
+                             TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = 1.0,
+                                          .in_seconds = 1.0, .ease = TB_FADE_EASE_LINEAR,
+                                          .swap = swap_scene, .user = &first));
     (void)tb_fade_transition_advance(&first.transition, 0.5);
     tb_fade_transition_start(&first.transition,
-                             &(tb_fade_transition_desc){.out_seconds = 1.0,
-                                                        .in_seconds = 1.0,
-                                                        .ease = TB_FADE_EASE_LINEAR,
-                                                        .swap = swap_scene,
-                                                        .user = &second});
+                             TB_TEMPORARY(tb_fade_transition_desc, .out_seconds = 1.0,
+                                          .in_seconds = 1.0, .ease = TB_FADE_EASE_LINEAR,
+                                          .swap = swap_scene, .user = &second));
     TB_TEST_EXPECT_FLOAT_NEAR(tb_fade_cover(&first.transition.fade), 0.5, 1e-9);
     (void)tb_fade_transition_advance(&first.transition, 1.0);
     TB_TEST_EXPECT_UINT(first.swaps, ==, 0);
     TB_TEST_EXPECT_UINT(second.swaps, ==, 1);
 
     stage chained = {.transition = TB_FADE_TRANSITION_INIT, .chain = true};
-    tb_fade_transition_start(&chained.transition,
-                             &(tb_fade_transition_desc){.swap = swap_scene, .user = &chained});
+    tb_fade_transition_start(
+        &chained.transition,
+        TB_TEMPORARY(tb_fade_transition_desc, .swap = swap_scene, .user = &chained));
     TB_TEST_EXPECT(tb_fade_transition_advance(&chained.transition, 0.1));
     TB_TEST_EXPECT_UINT(chained.swaps, ==, 1);
     TB_TEST_EXPECT_INT(chained.transition.phase, ==, TB_FADE_TRANSITION_OUT);
@@ -288,13 +281,13 @@ TB_TEST(fade, it_draws_one_rectangle_and_none_when_clear)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "fade", .width = 160, .height = 120, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "fade", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(window);
@@ -303,7 +296,7 @@ TB_TEST(fade, it_draws_one_rectangle_and_none_when_clear)
     }
     const tb_camera camera = tb_camera_orthographic(10.0f);
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_fade_draw(&fade, renderer, NULL);
     tb_renderer_end_frame(renderer);
     tb_canvas_stats_of(renderer, &stats);
@@ -311,7 +304,7 @@ TB_TEST(fade, it_draws_one_rectangle_and_none_when_clear)
 
     tb_fade_start(&fade, 1.0, 1.0, TB_FADE_EASE_LINEAR);
     tb_fade_advance(&fade, 0.5);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     tb_canvas_set_layer(renderer, 100);
     tb_fade_draw(&fade, renderer, NULL);

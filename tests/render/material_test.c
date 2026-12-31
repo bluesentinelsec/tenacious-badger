@@ -26,19 +26,19 @@ static void open_screen(screen *opened, uint32_t anisotropy)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "materials", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "materials", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     options.anisotropy = anisotropy;
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
 }
@@ -56,9 +56,9 @@ static uint8_t *checker_pixels(uint32_t width, uint32_t height, size_t *size)
     uint8_t *pixels = NULL;
 
     *size = (size_t)width * height * 4u;
-    pixels = tb_malloc(*size);
-    tb_image_fill_checkerboard(pixels, *size, width, height, 1, (tb_vec4){1, 1, 1, 1},
-                               (tb_vec4){0, 0, 0, 1});
+    pixels = (uint8_t *)tb_malloc(*size);
+    tb_image_fill_checkerboard(pixels, *size, width, height, 1, TB_LITERAL(tb_vec4){1, 1, 1, 1},
+                               TB_LITERAL(tb_vec4){0, 0, 0, 1});
     return pixels;
 }
 
@@ -78,17 +78,16 @@ TB_TEST(material_texture, a_texture_has_the_mip_chain_of_its_size)
 
     open_screen(&opened, 0);
     pixels = checker_pixels(16, 6, &size);
-    color = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = 16, .height = 6}, pixels,
-                              size);
+    color = tb_texture_create(
+        opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 16, .height = 6), pixels, size);
     data = tb_texture_create(opened.renderer,
-                             &(tb_texture_desc){.width = 16,
-                                                .height = 6,
-                                                .content = TB_TEXTURE_DATA,
-                                                .no_mipmaps = true,
-                                                .name = "data"},
+                             TB_TEMPORARY(tb_texture_desc, .width = 16, .height = 6,
+                                          .content = TB_TEXTURE_DATA, .no_mipmaps = true,
+                                          .name = "data"),
                              pixels, size);
     normal = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 16, .height = 6, .content = TB_TEXTURE_NORMAL},
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 16, .height = 6, .content = TB_TEXTURE_NORMAL),
         pixels, size);
     tb_texture_size(color, &width, &height, &mips);
     TB_TEST_EXPECT_UINT(width, ==, 16);
@@ -157,8 +156,9 @@ TB_TEST(material_texture, staging_requires_a_cooked_library_only_for_generated_m
     tb_rhi_device *staged = NULL;
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
     const uint8_t pixels[16] = {0};
-    tb_texture *const texture = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 2, .height = 2}, pixels, sizeof(pixels));
+    tb_texture *const texture =
+        tb_texture_create(opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 2, .height = 2),
+                          pixels, sizeof(pixels));
     const tb_rhi_device_options unavailable = {.backend = TB_RHI_BACKEND_NULL};
     tb_rhi_error unavailable_error = TB_RHI_ERROR_INIT;
     TB_TEST_EXPECT_UINT(
@@ -182,7 +182,7 @@ TB_TEST(material_texture, a_texture_borrows_a_callers_rhi_texture)
     screen opened = {0};
     tb_rhi_device *device = NULL;
     tb_rhi_texture made = {0};
-    tb_rhi_texture_desc desc = {0};
+    tb_rhi_texture_desc desc = TB_ZERO;
     tb_texture *texture = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -190,16 +190,13 @@ TB_TEST(material_texture, a_texture_borrows_a_callers_rhi_texture)
 
     open_screen(&opened, 0);
     device = tb_renderer_device(opened.renderer);
-    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device,
-                                               &(tb_rhi_texture_desc){
-                                                   .format = TB_RHI_FORMAT_R8G8B8A8_SRGB,
-                                                   .width = 32,
-                                                   .height = 8,
-                                                   .mips = 2,
-                                                   .usage = TB_RHI_TEXTURE_SAMPLED,
-                                               },
-                                               &made, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_texture_create(device,
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_SRGB, .width = 32,
+                                           .height = 8, .mips = 2, .usage = TB_RHI_TEXTURE_SAMPLED),
+                              &made, NULL),
+        ==, TB_RHI_OK);
     texture = tb_texture_from_rhi(opened.renderer, made);
     tb_texture_size(texture, &width, &height, &mips);
     TB_TEST_EXPECT_UINT(width, ==, 32);
@@ -233,14 +230,16 @@ TB_TEST(material_frame, materials_draw_on_the_null_backend)
     open_screen(&opened, 4);
     pixels = checker_pixels(8, 8, &size);
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
-    base = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = 8, .height = 8}, pixels,
-                             size);
+    base = tb_texture_create(opened.renderer,
+                             TB_TEMPORARY(tb_texture_desc, .width = 8, .height = 8), pixels, size);
     normal = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 8, .height = 8, .content = TB_TEXTURE_NORMAL},
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 8, .height = 8, .content = TB_TEXTURE_NORMAL),
         pixels, size);
     surface = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 8, .height = 8, .content = TB_TEXTURE_DATA},
-        pixels, size);
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 8, .height = 8, .content = TB_TEXTURE_DATA), pixels,
+        size);
     plain = tb_material_create(opened.renderer, &desc);
     desc.base_color = base;
     desc.normal = normal;
@@ -249,19 +248,22 @@ TB_TEST(material_frame, materials_draw_on_the_null_backend)
     desc.unlit = true;
     desc.name = "textured";
     textured = tb_material_create(opened.renderer, &desc);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 1, 4}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 1, 4}, TB_LITERAL(tb_vec3){0, 0, 0}));
     for (int frame = 0; frame < 3; frame++)
     {
         if (frame == 1)
         {
             tb_renderer_set_anisotropy(opened.renderer, 16);
         }
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         tb_renderer_draw_mesh_material(opened.renderer, cube, tb_mat4_identity(), plain);
-        tb_renderer_draw_mesh(opened.renderer, cube, tb_mat4_translation((tb_vec3){2, 0, 0}),
-                              (tb_vec4){1, 0, 0, 1});
-        tb_renderer_draw_mesh_material(opened.renderer, cube,
-                                       tb_mat4_translation((tb_vec3){-2, 0, 0}), textured);
+        tb_renderer_draw_mesh(opened.renderer, cube,
+                              tb_mat4_translation(TB_LITERAL(tb_vec3){2, 0, 0}),
+                              TB_LITERAL(tb_vec4){1, 0, 0, 1});
+        tb_renderer_draw_mesh_material(
+            opened.renderer, cube, tb_mat4_translation(TB_LITERAL(tb_vec3){-2, 0, 0}), textured);
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     }
     tb_material_destroy(opened.renderer, textured);
@@ -280,7 +282,7 @@ TB_TEST(material_frame, materials_draw_on_the_null_backend)
 TB_TEST(material_settings, anisotropic_filtering_comes_from_the_setting)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     TB_TEST_EXPECT_UINT(tb_engine_settings_anisotropy(&engine), ==, 8);
@@ -301,7 +303,7 @@ typedef struct anisotropy_request
 
 static void set_the_anisotropy(void *context)
 {
-    const anisotropy_request *const request = context;
+    const anisotropy_request *const request = (const anisotropy_request *)context;
 
     tb_renderer_set_anisotropy(request->renderer, request->anisotropy);
 }
@@ -342,13 +344,13 @@ typedef struct anisotropy_creation
 
 static void create_with_the_anisotropy(void *context)
 {
-    const anisotropy_creation *const creation = context;
+    const anisotropy_creation *const creation = (const anisotropy_creation *)context;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer *renderer = NULL;
     tb_renderer_options options = {0};
 
     options.window = creation->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     options.anisotropy = creation->anisotropy;
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
     tb_renderer_destroy(renderer);

@@ -16,14 +16,14 @@ static tb_widget placed_combo(gui_fixture *fixture, const tb_combobox_desc *desc
 {
     const tb_widget combo = tb_combobox(tb_gui_root(fixture->gui), desc);
 
-    TB_TEST_REQUIRE(tb_grid(combo, &(tb_grid_options){.sticky = TB_STICKY_W}));
+    TB_TEST_REQUIRE(tb_grid(combo, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W)));
     gui_update(fixture);
     return combo;
 }
 
 static int32_t current_of(tb_widget combo)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(combo, "current", &value));
     return value.integer;
@@ -51,13 +51,15 @@ TB_TEST(gui_combobox, the_mouse_opens_its_list_and_picks_a_value)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var mode = tb_var_string(fixture.gui, "Borderless");
-    const tb_widget combo = placed_combo(
-        &fixture, &(tb_combobox_desc){.values = modes, .value_count = 3, .variable = mode});
+    const tb_widget combo =
+        placed_combo(&fixture, TB_TEMPORARY(tb_combobox_desc, .values = modes, .value_count = 3,
+                                            .variable = mode));
     /* A button under where the list drops: the list is above it. */
-    const tb_widget under = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Under"});
-    gui_log log = {0};
+    const tb_widget under =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Under"));
+    gui_log log = TB_ZERO;
 
-    TB_TEST_REQUIRE(tb_grid(under, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W}));
+    TB_TEST_REQUIRE(tb_grid(under, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W)));
     gui_update(&fixture);
     gui_record_all(combo, &log);
     TB_TEST_EXPECT_INT(current_of(combo), ==, 1);
@@ -87,7 +89,7 @@ TB_TEST(gui_combobox, the_mouse_opens_its_list_and_picks_a_value)
     /* A press outside the list closes it, and is used by it. */
     gui_click(&fixture, gui_middle(rect));
     TB_TEST_EXPECT(tb_combobox_open(combo));
-    gui_click(&fixture, (tb_vec2){700.0f, 500.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){700.0f, 500.0f});
     TB_TEST_EXPECT(!tb_combobox_open(combo));
     /* So does a second press on the box. */
     gui_click(&fixture, gui_middle(rect));
@@ -106,12 +108,12 @@ TB_TEST(gui_combobox, the_keys_open_move_through_and_choose)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var index = tb_var_int(fixture.gui, 0);
-    const tb_widget combo = placed_combo(
-        &fixture,
-        &(tb_combobox_desc){.values = modes, .value_count = 3, .variable = index, .height = 2});
+    const tb_widget combo =
+        placed_combo(&fixture, TB_TEMPORARY(tb_combobox_desc, .values = modes, .value_count = 3,
+                                            .variable = index, .height = 2));
     const tb_widget other = tb_entry(tb_gui_root(fixture.gui), NULL);
 
-    TB_TEST_REQUIRE(tb_grid(other, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(other, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(combo));
     /* Closed, Up and Down choose; Home and End too. */
@@ -136,7 +138,7 @@ TB_TEST(gui_combobox, the_keys_open_move_through_and_choose)
     TB_TEST_EXPECT_INT(tb_var_get_int(index), ==, 2);
 
     /* Escape closes it unchosen, and is not left to its ancestors. */
-    gui_log root_log = {0};
+    gui_log root_log = TB_ZERO;
     TB_TEST_REQUIRE(tb_bind(tb_gui_root(fixture.gui), TB_GUI_EVENT_KEY, gui_record, &root_log));
     gui_key(&fixture, TB_KEY_SPACE, 0);
     TB_TEST_EXPECT(tb_combobox_open(combo));
@@ -179,9 +181,9 @@ TB_TEST(gui_combobox, its_own_value_and_its_values_as_lines)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget combo =
-        placed_combo(&fixture, &(tb_combobox_desc){.values = modes, .value_count = 3});
+        placed_combo(&fixture, TB_TEMPORARY(tb_combobox_desc, .values = modes, .value_count = 3));
     const tb_widget empty = tb_combobox(tb_gui_root(fixture.gui), NULL);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_INT(current_of(combo), ==, 0);
     TB_TEST_REQUIRE(tb_widget_get(combo, "values", &value));
@@ -199,8 +201,8 @@ TB_TEST(gui_combobox, its_own_value_and_its_values_as_lines)
     const tb_gui_value lines = tb_gui_text(TB_TEXT("Low\nHigh\n"));
     TB_TEST_REQUIRE(tb_widget_set(combo, "values", &lines));
     TB_TEST_EXPECT(tb_widget_set(combo, "current", &two) == false);
-    TB_TEST_EXPECT(
-        tb_widget_set(combo, "current", &(tb_gui_value){TB_GUI_TYPE_INT, {.integer = 1}}));
+    TB_TEST_EXPECT(tb_widget_set(combo, "current",
+                                 TB_TEMPORARY(tb_gui_value, TB_GUI_TYPE_INT, {.integer = 1})));
 
     /* Only text and integer variables are a combo box's. */
     const tb_gui_value flag = tb_gui_variable(tb_var_bool(fixture.gui, true));
@@ -210,7 +212,7 @@ TB_TEST(gui_combobox, its_own_value_and_its_values_as_lines)
     TB_TEST_EXPECT(!tb_widget_set(combo, "width", &none));
 
     /* With no values, it opens nothing. */
-    TB_TEST_REQUIRE(tb_grid(empty, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(empty, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
     gui_click(&fixture, gui_middle(tb_widget_rect(empty)));
     TB_TEST_EXPECT(!tb_combobox_open(empty));
@@ -224,10 +226,10 @@ TB_TEST(gui_combobox, its_list_opens_above_it_at_the_bottom_and_follows_it)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget combo =
-        tb_combobox(root, &(tb_combobox_desc){.values = modes, .value_count = 3});
+        tb_combobox(root, TB_TEMPORARY(tb_combobox_desc, .values = modes, .value_count = 3));
 
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid(combo, &(tb_grid_options){.sticky = TB_STICKY_S}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid(combo, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_S)));
     gui_update(&fixture);
     const tb_canvas_rect rect = tb_widget_rect(combo);
     gui_click(&fixture, gui_middle(rect));
@@ -257,14 +259,15 @@ TB_TEST(gui_combobox, its_list_opens_above_it_at_the_bottom_and_follows_it)
 /* One of each kind that edits values. */
 static void make_each(tb_widget parent, tb_widget *widgets)
 {
-    widgets[0] = tb_checkbutton(parent, &(tb_checkbutton_desc){.text = "Check"});
-    widgets[1] = tb_radiobutton(parent, &(tb_radiobutton_desc){.text = "Radio"});
+    widgets[0] = tb_checkbutton(parent, TB_TEMPORARY(tb_checkbutton_desc, .text = "Check"));
+    widgets[1] = tb_radiobutton(parent, TB_TEMPORARY(tb_radiobutton_desc, .text = "Radio"));
     widgets[2] = tb_entry(parent, NULL);
     widgets[3] = tb_text_box(parent, NULL);
     widgets[4] = tb_spinbox(parent, NULL);
-    widgets[5] = tb_scale(parent, &(tb_scale_desc){.show_value = true});
+    widgets[5] = tb_scale(parent, TB_TEMPORARY(tb_scale_desc, .show_value = true));
     widgets[6] = tb_progressbar(parent, NULL);
-    widgets[7] = tb_combobox(parent, &(tb_combobox_desc){.values = modes, .value_count = 3});
+    widgets[7] =
+        tb_combobox(parent, TB_TEMPORARY(tb_combobox_desc, .values = modes, .value_count = 3));
 }
 
 #define EACH_KIND 8
@@ -273,7 +276,7 @@ TB_TEST(gui_combobox, every_kind_reads_and_sets_its_properties_by_name)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    tb_widget widgets[EACH_KIND] = {0};
+    tb_widget widgets[EACH_KIND] = TB_ZERO;
     static const char *const names[EACH_KIND] = {"checkbutton", "radiobutton", "entry",
                                                  "text",        "spinbox",     "scale",
                                                  "progressbar", "combobox"};
@@ -289,7 +292,7 @@ TB_TEST(gui_combobox, every_kind_reads_and_sets_its_properties_by_name)
         for (size_t index = 0; index < tb_widget_property_count(widget); index++)
         {
             const tb_gui_property *const property = tb_widget_property_at(widget, index);
-            tb_gui_value value = {0};
+            tb_gui_value value = TB_ZERO;
             if ((property->flags & TB_GUI_PROPERTY_READ_ONLY) != 0 ||
                 tb_str_equal(property->name, "gridded"))
             {
@@ -310,7 +313,7 @@ TB_TEST(gui_combobox, every_kind_reads_and_sets_its_properties_by_name)
             TB_TEST_EXPECT(tb_widget_set(widget, property->name, &value));
         }
         /* A value of another type is refused. */
-        const tb_gui_value pair = tb_gui_vec2((tb_vec2){0});
+        const tb_gui_value pair = tb_gui_vec2(TB_LITERAL(tb_vec2){0});
         TB_TEST_EXPECT(!tb_widget_set(widget, "variable", &pair));
     }
     gui_fixture_close(&fixture);
@@ -319,21 +322,22 @@ TB_TEST(gui_combobox, every_kind_reads_and_sets_its_properties_by_name)
 TB_TEST(gui_combobox, every_kind_measures_alike_at_each_scale_on_whole_pixels)
 {
     static const float scales[] = {1.0f, 1.5f, 2.0f};
-    tb_vec2 sizes[3][EACH_KIND] = {0};
+    tb_vec2 sizes[3][EACH_KIND] = TB_ZERO;
 
     for (size_t scale = 0; scale < 3; scale++)
     {
         gui_fixture fixture = {0};
-        tb_widget widgets[EACH_KIND] = {0};
+        tb_widget widgets[EACH_KIND] = TB_ZERO;
         gui_fixture_open(&fixture, scales[scale]);
-        const tb_widget form = tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.padding = 3});
+        const tb_widget form =
+            tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_frame_desc, .padding = 3));
         TB_TEST_REQUIRE(tb_grid(form, NULL));
         make_each(form, widgets);
         for (size_t kind = 0; kind < EACH_KIND; kind++)
         {
-            TB_TEST_REQUIRE(tb_grid(widgets[kind], &(tb_grid_options){.row = (int32_t)kind,
-                                                                      .sticky = TB_STICKY_W,
-                                                                      .pady = {2.0f, 2.0f}}));
+            TB_TEST_REQUIRE(
+                tb_grid(widgets[kind], TB_TEMPORARY(tb_grid_options, .row = (int32_t)kind,
+                                                    .sticky = TB_STICKY_W, .pady = {2.0f, 2.0f})));
         }
         gui_update(&fixture);
         for (size_t kind = 0; kind < EACH_KIND; kind++)

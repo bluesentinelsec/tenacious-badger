@@ -26,7 +26,7 @@ typedef struct heard
 
 static bool hear(void *context, const tb_log_record *record, const char *text, size_t length)
 {
-    heard *const state = context;
+    heard *const state = (heard *)context;
     (void)record;
     if (state->fail || length >= sizeof(state->text) - state->length)
     {
@@ -106,7 +106,7 @@ static void ruby_raises(const ruby *started, const char *statement)
  * message is made with Ruby's interpolation. */
 TB_TEST(script_log, ruby_logs_at_every_level_with_interpolation)
 {
-    heard state = {0};
+    heard state = TB_ZERO;
     ruby started = ruby_start();
     (void)tb_engine_test_log("app.net", hear, &state);
     ruby_run(&started, "log = Badger::Log.get(\"app.net\")\n"
@@ -135,7 +135,7 @@ TB_TEST(script_log, ruby_logs_at_every_level_with_interpolation)
 /* A record from Ruby has the Ruby file and line that logged it. */
 TB_TEST(script_log, a_ruby_record_has_its_file_and_line)
 {
-    heard state = {0};
+    heard state = TB_ZERO;
     ruby started = ruby_start();
     tb_log *const log = tb_engine_test_log("app", hear, &state);
     tb_log_handler *const handler = tb_log_handler_create(hear, NULL, &state);
@@ -154,7 +154,7 @@ TB_TEST(script_log, a_ruby_record_has_its_file_and_line)
 /* Custom levels are registered and logged by name, as the engine's are. */
 TB_TEST(script_log, custom_levels_are_named_with_symbols)
 {
-    heard state = {0};
+    heard state = TB_ZERO;
     ruby started = ruby_start();
     (void)tb_engine_test_log("app", hear, &state);
     ruby_run(&started, "Check.that(Badger::Log.add_level(25, :audit) == :audit, \"added\")\n"
@@ -175,7 +175,7 @@ TB_TEST(script_log, custom_levels_are_named_with_symbols)
 /* Levels, inheritance and propagation are configured and read from Ruby. */
 TB_TEST(script_log, loggers_are_configured_from_ruby)
 {
-    heard at_root = {0};
+    heard at_root = TB_ZERO;
     ruby started = ruby_start();
     tb_log *const root = tb_log_get("");
     tb_log_handler *const handler = tb_log_handler_create(hear, NULL, &at_root);
@@ -235,7 +235,7 @@ TB_TEST(script_log, handlers_are_made_and_attached_from_ruby)
 /* Each failure raises Badger::Log::Error, a Badger::Error. */
 TB_TEST(script_log, failures_raise_badger_log_error)
 {
-    heard state = {0};
+    heard state = TB_ZERO;
     ruby started = ruby_start();
     (void)tb_engine_test_log("app", hear, &state);
     ruby_raises(&started, "Badger::Log.get(\"app..net\")");
@@ -278,8 +278,8 @@ TB_TEST(script_log, failures_raise_badger_log_error)
  * still reaches every other handler (decision 0020's addendum). */
 TB_TEST(script_log, a_failing_handler_never_raises_into_ruby)
 {
-    heard broken = {0};
-    heard working = {0};
+    heard broken = TB_ZERO;
+    heard working = TB_ZERO;
     ruby started = ruby_start();
     tb_log *const log = tb_engine_test_log("app", hear, &working);
     tb_log_handler *const failing = tb_log_handler_create(hear, NULL, &broken);

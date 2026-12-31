@@ -26,8 +26,8 @@ static double double_of(uint64_t bits)
 static void expect_same(uint64_t bits)
 {
     const tb_decimal_parts parts = tb_decimal_split(double_of(bits));
-    tb_decimal_exact fast = {0};
-    tb_decimal_exact exact = {0};
+    tb_decimal_exact fast = TB_ZERO;
+    tb_decimal_exact exact = TB_ZERO;
 
     if (parts.is_nan || parts.is_infinite || parts.mantissa == 0)
     {

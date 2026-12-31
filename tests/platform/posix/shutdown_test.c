@@ -1,4 +1,6 @@
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 /* The shutdown driver of Linux and macOS, with signals the test raises at
  * its own process: each is recorded and told with its reason in place of
@@ -27,7 +29,7 @@ typedef struct told
 
 static void tell(tb_shutdown_reason reason, void *context)
 {
-    told *listener = context;
+    told *listener = (told *)context;
     tb_platform_atomic_u32_store(&listener->reason, (uint32_t)reason);
     (void)tb_platform_atomic_size_add(&listener->calls, 1);
 }
@@ -55,7 +57,7 @@ static const int caught_signals[] = {SIGINT, SIGTERM, SIGHUP};
 
 static void make_default(struct sigaction saved[CAUGHT_SIGNAL_COUNT])
 {
-    struct sigaction standard = {0};
+    struct sigaction standard = TB_ZERO;
     standard.sa_handler = SIG_DFL;
     (void)sigemptyset(&standard.sa_mask);
     for (size_t index = 0; index < CAUGHT_SIGNAL_COUNT; index++)
@@ -74,7 +76,7 @@ static void put_back(const struct sigaction saved[CAUGHT_SIGNAL_COUNT])
 
 static bool handler_is_default(int number)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     return sigaction(number, NULL, &current) == 0 && (current.sa_flags & SA_SIGINFO) == 0 &&
            current.sa_handler == SIG_DFL;
 }
@@ -94,12 +96,12 @@ TB_TEST(platform_shutdown_posix, each_signal_is_recorded_and_told_with_its_reaso
         {SIGHUP, TB_SHUTDOWN_HANGUP},
     };
 
-    struct sigaction saved[CAUGHT_SIGNAL_COUNT] = {0};
+    struct sigaction saved[CAUGHT_SIGNAL_COUNT] = TB_ZERO;
 
     make_default(saved);
     for (size_t row = 0; row < sizeof(rows) / sizeof(rows[0]); row++)
     {
-        told listener = {0};
+        told listener = TB_ZERO;
         TB_TEST_CONTEXT("signal %d", rows[row].number);
         TB_TEST_REQUIRE_UINT(tb_shutdown_acquire(), ==, TB_SHUTDOWN_OK);
         TB_TEST_REQUIRE_UINT(tb_shutdown_listen(tell, &listener), ==, TB_SHUTDOWN_OK);
@@ -118,7 +120,7 @@ TB_TEST(platform_shutdown_posix, each_signal_is_recorded_and_told_with_its_reaso
  * later signal would end the process by. */
 TB_TEST(platform_shutdown_posix, releasing_puts_the_handlers_back)
 {
-    struct sigaction saved[CAUGHT_SIGNAL_COUNT] = {0};
+    struct sigaction saved[CAUGHT_SIGNAL_COUNT] = TB_ZERO;
 
     make_default(saved);
     TB_TEST_REQUIRE_UINT(tb_shutdown_acquire(), ==, TB_SHUTDOWN_OK);
@@ -134,9 +136,9 @@ TB_TEST(platform_shutdown_posix, releasing_puts_the_handlers_back)
  * interface leaves an ignored signal ignored, and hears nothing of it. */
 TB_TEST(platform_shutdown_posix, an_ignored_signal_stays_ignored)
 {
-    struct sigaction ignore = {0};
-    struct sigaction before = {0};
-    struct sigaction during = {0};
+    struct sigaction ignore = TB_ZERO;
+    struct sigaction before = TB_ZERO;
+    struct sigaction during = TB_ZERO;
 
     ignore.sa_handler = SIG_IGN;
     (void)sigemptyset(&ignore.sa_mask);
@@ -166,9 +168,9 @@ static void earlier_handler(int number)
  * where a program would have the default, which ends it. */
 TB_TEST(platform_shutdown_posix, a_request_past_the_limit_goes_to_the_handler_that_was_there)
 {
-    struct sigaction earlier = {0};
-    struct sigaction before = {0};
-    struct sigaction after = {0};
+    struct sigaction earlier = TB_ZERO;
+    struct sigaction before = TB_ZERO;
+    struct sigaction after = TB_ZERO;
 
     earlier.sa_handler = earlier_handler;
     (void)sigemptyset(&earlier.sa_mask);
@@ -200,11 +202,11 @@ TB_TEST(platform_shutdown_posix, a_request_past_the_limit_goes_to_the_handler_th
  * been there. */
 TB_TEST(platform_shutdown_posix, a_handler_installed_since_is_left_and_called_on_through)
 {
-    struct sigaction earlier = {0};
-    struct sigaction before = {0};
-    struct sigaction ours = {0};
-    struct sigaction later = {0};
-    struct sigaction current = {0};
+    struct sigaction earlier = TB_ZERO;
+    struct sigaction before = TB_ZERO;
+    struct sigaction ours = TB_ZERO;
+    struct sigaction later = TB_ZERO;
+    struct sigaction current = TB_ZERO;
 
     earlier.sa_handler = earlier_handler;
     (void)sigemptyset(&earlier.sa_mask);

@@ -62,7 +62,7 @@ static tb_vfs_result script_mount_open(void *state, const char *name, size_t len
                                        const tb_allocator *allocator, tb_stream *stream)
 {
     size_t text_length = 0;
-    const char *text = script_mount_find(state, name, length, &text_length);
+    const char *text = script_mount_find((const script_mount *)state, name, length, &text_length);
     if (text == NULL)
     {
         return TB_VFS_NOT_FOUND;
@@ -75,11 +75,11 @@ static tb_vfs_result script_mount_query(void *state, const char *name, size_t le
                                         tb_vfs_info *info)
 {
     size_t text_length = 0;
-    if (script_mount_find(state, name, length, &text_length) == NULL)
+    if (script_mount_find((const script_mount *)state, name, length, &text_length) == NULL)
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = text_length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = text_length};
     return TB_VFS_OK;
 }
 
@@ -108,6 +108,6 @@ void script_fixture_mount(tb_vfs *vfs, const char *directory, const char *prefix
     mount->directory = directory;
     mount->prefix = prefix;
     TB_TEST_REQUIRE_UINT(
-        tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&script_mount_functions, mount}, 0), ==,
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&script_mount_functions, mount}, 0), ==,
         TB_VFS_OK);
 }

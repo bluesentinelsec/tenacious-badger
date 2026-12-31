@@ -24,13 +24,13 @@ TB_TEST(latency_d3d12, a_frames_time_is_reckoned_whatever_the_mode)
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(system,
-                         &(tb_window_options){
-                             .title = "latency", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "latency", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
-                                             .adapter = TB_RHI_ADAPTER_SOFTWARE};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
+                                                       .adapter = TB_RHI_ADAPTER_SOFTWARE};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, NULL), ==, TB_RHI_OK);
     for (int mode = TB_LATENCY_OFF; mode <= TB_LATENCY_BOOST; mode++)
     {
@@ -41,7 +41,8 @@ TB_TEST(latency_d3d12, a_frames_time_is_reckoned_whatever_the_mode)
         for (int frame = 0; frame < FRAMES; frame++)
         {
             tb_renderer_wait_for_input(renderer);
-            TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+            TB_TEST_REQUIRE(
+                tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
             TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
         }
         tb_renderer_latency_status_of(renderer, &status);

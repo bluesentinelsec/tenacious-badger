@@ -29,9 +29,9 @@ static uint32_t pattern(uint32_t x, uint32_t y, uint32_t channel, uint32_t depth
 
 static tb_bitmap_color palette_color(uint32_t index)
 {
-    return (tb_bitmap_color){(uint8_t)((index * 71u + 5u) & 255u),
-                             (uint8_t)((index * 113u + 40u) & 255u),
-                             (uint8_t)((index * 29u + 7u) & 255u), 255};
+    return TB_LITERAL(tb_bitmap_color){(uint8_t)((index * 71u + 5u) & 255u),
+                                       (uint8_t)((index * 113u + 40u) & 255u),
+                                       (uint8_t)((index * 29u + 7u) & 255u), 255};
 }
 
 /* A sample of `depth` bits at 8: spread evenly, or 16 rounded to nearest. */
@@ -58,7 +58,7 @@ static tb_bitmap_color expected_pixel(uint32_t color, uint32_t depth, bool trans
     case 0: {
         const uint8_t gray = widen(samples[0], depth);
         const bool clear = transparent && samples[0] == pattern(1, 0, 0, depth);
-        return (tb_bitmap_color){gray, gray, gray, clear ? 0u : 255u};
+        return TB_LITERAL(tb_bitmap_color){gray, gray, gray, (uint8_t)(clear ? 0u : 255u)};
     }
     case 2: {
         bool clear = transparent;
@@ -66,8 +66,8 @@ static tb_bitmap_color expected_pixel(uint32_t color, uint32_t depth, bool trans
         {
             clear = clear && samples[channel] == pattern(1, 0, channel, depth);
         }
-        return (tb_bitmap_color){widen(samples[0], depth), widen(samples[1], depth),
-                                 widen(samples[2], depth), clear ? 0u : 255u};
+        return TB_LITERAL(tb_bitmap_color){widen(samples[0], depth), widen(samples[1], depth),
+                                           widen(samples[2], depth), (uint8_t)(clear ? 0u : 255u)};
     }
     case 3: {
         tb_bitmap_color entry = palette_color(samples[0]);
@@ -79,11 +79,11 @@ static tb_bitmap_color expected_pixel(uint32_t color, uint32_t depth, bool trans
     }
     case 4: {
         const uint8_t gray = widen(samples[0], depth);
-        return (tb_bitmap_color){gray, gray, gray, widen(samples[1], depth)};
+        return TB_LITERAL(tb_bitmap_color){gray, gray, gray, widen(samples[1], depth)};
     }
     default:
-        return (tb_bitmap_color){widen(samples[0], depth), widen(samples[1], depth),
-                                 widen(samples[2], depth), widen(samples[3], depth)};
+        return TB_LITERAL(tb_bitmap_color){widen(samples[0], depth), widen(samples[1], depth),
+                                           widen(samples[2], depth), widen(samples[3], depth)};
     }
 }
 
@@ -103,7 +103,7 @@ static tb_bitmap *decode_file(const char *name)
 {
     const tb_test_file *const file = find_file(name);
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_decode_options options = {.name = name};
 
     const tb_bitmap_result result =
@@ -325,7 +325,7 @@ TB_TEST(media_bitmap_png, every_filter_at_every_pixel_width)
                 filtered[used++] = (uint8_t)(raw[y][index] - predicted);
             }
         }
-        png_build file = {0};
+        png_build file = TB_ZERO;
         png_build_begin(&file);
         png_build_header(&file, width, height, layouts[layout].depth, layouts[layout].color, 0);
         png_build_data(&file, filtered, used, 0);
@@ -376,7 +376,7 @@ TB_TEST(media_bitmap_png, every_filter_at_every_pixel_width)
 static void write_to_buffer(const tb_bitmap *bitmap, const tb_bitmap_png_options *options,
                             tb_stream *sink)
 {
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     tb_stream_open_buffer(NULL, sink);
     TB_TEST_REQUIRE_UINT(tb_bitmap_write_png(bitmap, options, sink, &error), ==, TB_BITMAP_OK);
     TB_TEST_EXPECT_STRING(error.message, ==, "");
@@ -387,7 +387,7 @@ static tb_bitmap *read_back(tb_stream *sink, uint32_t *color)
     size_t length = 0;
     const unsigned char *const bytes = tb_stream_buffer_bytes(sink, &length);
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     TB_TEST_REQUIRE_UINT(length, >, 26u);
     *color = bytes[25];
     const tb_bitmap_result result = tb_bitmap_decode(bytes, length, NULL, NULL, &bitmap, &error);
@@ -434,7 +434,8 @@ TB_TEST(media_bitmap_png, auto_chooses_the_fewest_samples)
         for (uint32_t x = 0; x < 9u; x++)
         {
             const uint8_t value = (uint8_t)(x * 29u + y * 61u);
-            tb_bitmap_set_pixel(bitmap, x, y, (tb_bitmap_color){value, value, value, 255});
+            tb_bitmap_set_pixel(bitmap, x, y,
+                                TB_LITERAL(tb_bitmap_color){value, value, value, 255});
         }
     }
     write_to_buffer(bitmap, NULL, &sink);
@@ -444,7 +445,7 @@ TB_TEST(media_bitmap_png, auto_chooses_the_fewest_samples)
     tb_bitmap_destroy(copy);
     (void)tb_stream_close(&sink);
 
-    tb_bitmap_set_pixel(bitmap, 3, 2, (tb_bitmap_color){1, 2, 3, 255});
+    tb_bitmap_set_pixel(bitmap, 3, 2, TB_LITERAL(tb_bitmap_color){1, 2, 3, 255});
     write_to_buffer(bitmap, NULL, &sink);
     copy = read_back(&sink, &color);
     TB_TEST_EXPECT_UINT(color, ==, 2);
@@ -452,7 +453,7 @@ TB_TEST(media_bitmap_png, auto_chooses_the_fewest_samples)
     tb_bitmap_destroy(copy);
     (void)tb_stream_close(&sink);
 
-    tb_bitmap_set_pixel(bitmap, 8, 3, (tb_bitmap_color){1, 1, 1, 254});
+    tb_bitmap_set_pixel(bitmap, 8, 3, TB_LITERAL(tb_bitmap_color){1, 1, 1, 254});
     write_to_buffer(bitmap, NULL, &sink);
     copy = read_back(&sink, &color);
     TB_TEST_EXPECT_UINT(color, ==, 6);
@@ -487,9 +488,9 @@ TB_TEST(media_bitmap_png, writes_each_color_type_on_request)
         for (uint32_t x = 0; x < 6u; x++)
         {
             tb_bitmap_set_pixel(bitmap, x, y,
-                                (tb_bitmap_color){(uint8_t)(x * 40u), (uint8_t)(y * 90u),
-                                                  (uint8_t)(x * y * 13u),
-                                                  (uint8_t)(255u - x * 20u)});
+                                TB_LITERAL(tb_bitmap_color){(uint8_t)(x * 40u), (uint8_t)(y * 90u),
+                                                            (uint8_t)(x * y * 13u),
+                                                            (uint8_t)(255u - x * 20u)});
         }
     }
     const tb_bitmap_png_options rgb = {.color = TB_BITMAP_PNG_RGB8};
@@ -561,7 +562,7 @@ TB_TEST(media_bitmap_png, writing_fails_cleanly)
     tb_bitmap *const empty = tb_bitmap_create(0, 4, TB_BITMAP_RGBA8, NULL);
     tb_bitmap *const bitmap = tb_bitmap_create(4, 4, TB_BITMAP_RGBA8, NULL);
     tb_stream sink = {0};
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_png_options level = {.level = 10};
     const tb_bitmap_png_options color = {.color = (tb_bitmap_png_color)7};
 
@@ -585,7 +586,7 @@ typedef struct short_sink
 static tb_stream_result short_sink_write(void *state, const void *bytes, size_t length,
                                          size_t *transferred)
 {
-    short_sink *const sink = state;
+    short_sink *const sink = (short_sink *)state;
     (void)bytes;
     *transferred = 0;
     if (sink->taken + length > sink->limit)
@@ -622,7 +623,7 @@ TB_TEST(media_bitmap_png, a_sink_that_fills_fails_the_write)
     {
         short_sink state = {.limit = limit};
         tb_stream sink = {.functions = &functions, .state = &state};
-        tb_bitmap_error error = {0};
+        tb_bitmap_error error = TB_ZERO;
         TB_TEST_CONTEXT("limit %zu", limit);
         TB_TEST_EXPECT_UINT(tb_bitmap_write_png(bitmap, NULL, &sink, &error), ==,
                             TB_BITMAP_OUTPUT_FAILED);

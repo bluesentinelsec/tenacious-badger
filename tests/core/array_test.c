@@ -25,7 +25,7 @@ typedef struct particle
 /* A type that needs more alignment than any scalar, as SIMD data does. */
 typedef struct wide_vector
 {
-    _Alignas(64) float lanes[16];
+    TB_ALIGN_AS(64) float lanes[16];
 } wide_vector;
 
 static bool is_aligned(const void *memory, size_t alignment)
@@ -59,7 +59,7 @@ static void expect_ints(const tb_array *array, const int *expected, size_t expec
 
 TB_TEST(core_array, a_new_array_is_empty_and_has_no_storage)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const array = TB_ARRAY_CREATE(&allocator, particle);
 
@@ -86,7 +86,7 @@ TB_TEST(core_array, destroying_null_does_nothing)
 
 TB_TEST(core_array, all_memory_comes_from_the_allocator_and_goes_back_to_it)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const size_t heap_blocks = tb_memory_allocation_count();
     tb_array *const array = create_counting_array(&allocator, 1000);
@@ -116,7 +116,7 @@ TB_TEST(core_array, elements_are_stored_by_value_in_order_and_contiguously)
 
     for (size_t index = 0; index < ELEMENT_COUNT; index++)
     {
-        particle element = {0};
+        particle element = TB_ZERO;
 
         element.position[0] = (double)index;
         element.position[2] = (double)index * 0.5;
@@ -128,7 +128,7 @@ TB_TEST(core_array, elements_are_stored_by_value_in_order_and_contiguously)
     }
     TB_TEST_REQUIRE_UINT(tb_array_length(particles), ==, ELEMENT_COUNT);
     data = TB_ARRAY_DATA(particles, particle);
-    TB_TEST_EXPECT(is_aligned(data, _Alignof(particle)));
+    TB_TEST_EXPECT(is_aligned(data, TB_ALIGN_OF(particle)));
     for (size_t index = 0; index < ELEMENT_COUNT; index++)
     {
         const particle *const element = TB_ARRAY_AT(particles, particle, index);
@@ -213,8 +213,8 @@ TB_TEST(core_array, typed_macros_store_and_return_the_element_type)
 TB_TEST(core_array, push_without_an_element_adds_a_zero_filled_one)
 {
     tb_array *const array = TB_ARRAY_CREATE(NULL, particle);
-    static const particle zero = {0};
-    particle dirty = {0};
+    static const particle zero = TB_ZERO;
+    particle dirty = TB_ZERO;
     particle *added = NULL;
 
     /* Fill the storage with non-zero bytes, then reuse it. */
@@ -224,10 +224,10 @@ TB_TEST(core_array, push_without_an_element_adds_a_zero_filled_one)
         (void)tb_array_push(array, &dirty);
     }
     tb_array_clear(array);
-    added = tb_array_push(array, NULL);
+    added = (particle *)tb_array_push(array, NULL);
     TB_TEST_EXPECT_POINTER(added, ==, tb_array_at(array, 0));
     TB_TEST_EXPECT_BYTES(added, &zero, sizeof(zero));
-    added = tb_array_insert(array, 0, NULL);
+    added = (particle *)tb_array_insert(array, 0, NULL);
     TB_TEST_EXPECT_BYTES(added, &zero, sizeof(zero));
     TB_TEST_EXPECT_UINT(tb_array_length(array), ==, 2);
     tb_array_destroy(array);
@@ -267,7 +267,7 @@ TB_TEST(core_array, insert_places_an_element_and_moves_the_rest_up)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
         tb_array *const array = create_counting_array(NULL, 5);
-        int *const slot = tb_array_insert(array, rows[index].index, &inserted);
+        int *const slot = (int *)tb_array_insert(array, rows[index].index, &inserted);
 
         TB_TEST_CONTEXT("inserting at %zu", rows[index].index);
         TB_TEST_EXPECT_POINTER(slot, ==, tb_array_at(array, rows[index].index));
@@ -379,7 +379,7 @@ TB_TEST(core_array, capacity_doubles_so_that_appending_is_cheap)
          * million elements. */
         GROWTH_LIMIT = 18
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const array = TB_ARRAY_CREATE(&allocator, int);
     size_t capacity = {0};
@@ -412,7 +412,7 @@ TB_TEST(core_array, capacity_doubles_so_that_appending_is_cheap)
 
 TB_TEST(core_array, reserve_makes_room_once_and_keeps_pointers_valid)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const array = TB_ARRAY_CREATE(&allocator, int);
     const int *first = NULL;
@@ -490,7 +490,7 @@ TB_TEST(core_array, clear_removes_every_element_and_keeps_the_storage)
 
 TB_TEST(core_array, shrink_to_fit_gives_back_the_unused_storage)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const array = create_counting_array(&allocator, 100);
     static const int head[] = {0, 1, 2, 3, 4};
@@ -524,7 +524,7 @@ TB_TEST(core_array, shrink_to_fit_gives_back_the_unused_storage)
 
 TB_TEST(core_array, copy_makes_an_independent_array_in_any_allocator)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const original = create_counting_array(NULL, 100);
     tb_array *const copy = tb_array_copy(original, &allocator);
@@ -596,22 +596,22 @@ static void push_one(void *context)
 
 static void reserve_a_thousand(void *context)
 {
-    tb_array_reserve(context, 1000);
+    tb_array_reserve((tb_array *)context, 1000);
 }
 
 static void reserve_more_than_memory_can_hold(void *context)
 {
-    tb_array_reserve(context, SIZE_MAX / sizeof(int) + 1);
+    tb_array_reserve((tb_array *)context, SIZE_MAX / sizeof(int) + 1);
 }
 
 static void create_an_array(void *context)
 {
-    (void)TB_ARRAY_CREATE(context, int);
+    (void)TB_ARRAY_CREATE((const tb_allocator *)context, int);
 }
 
 TB_TEST(core_array, an_exhausted_allocator_ends_growth_and_leaves_the_array_intact)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     static const int expected[] = {0, 1, 2, 3, 4, 5, 6, 7};
     tb_allocator failing = allocator;
@@ -641,7 +641,7 @@ TB_TEST(core_array, an_exhausted_allocator_ends_growth_and_leaves_the_array_inta
 
 TB_TEST(core_array, a_capacity_that_cannot_be_expressed_is_refused)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_array *const array = create_counting_array(&allocator, 3);
     const size_t requests = tracker.allocation_count + tracker.reallocation_count;
@@ -665,7 +665,7 @@ typedef struct limited_allocator
 static void *limited_function(void *context, void *memory, size_t old_size, size_t new_size,
                               size_t alignment)
 {
-    limited_allocator *const limited = context;
+    limited_allocator *const limited = (limited_allocator *)context;
     const tb_allocator heap = tb_allocator_heap();
 
     if (new_size > limited->size_limit)
@@ -732,7 +732,7 @@ static int model_remove(array_model *model, size_t index)
 
 static void run_model(const tb_allocator *allocator)
 {
-    static array_model model = {0};
+    static array_model model = TB_ZERO;
     tb_array *array = TB_ARRAY_CREATE(allocator, int);
     size_t removal_count = {0};
 
@@ -824,7 +824,7 @@ static void run_model(const tb_allocator *allocator)
 
 TB_TEST(core_array, random_operations_agree_with_a_plain_array)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     run_model(&allocator);
@@ -973,49 +973,49 @@ typedef struct element_request
 
 static void at_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)tb_array_at(request->array, request->index);
 }
 
 static void get_index(void *context)
 {
-    element_request *const request = context;
+    element_request *const request = (element_request *)context;
 
     tb_array_get(request->array, request->index, &request->element);
 }
 
 static void put_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     tb_array_put(request->array, request->index, &request->element);
 }
 
 static void remove_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     tb_array_remove(request->array, request->index, NULL);
 }
 
 static void remove_unordered_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     tb_array_remove_unordered(request->array, request->index, NULL);
 }
 
 static void insert_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)tb_array_insert(request->array, request->index, &request->element);
 }
 
 static void typed_at_index(void *context)
 {
-    const element_request *const request = context;
+    const element_request *const request = (const element_request *)context;
 
     (void)TB_ARRAY_AT(request->array, int, request->index);
 }
@@ -1053,22 +1053,22 @@ TB_TEST(core_array, an_index_outside_the_array_violates_the_contract)
 
 static void pop_from(void *context)
 {
-    tb_array_pop(context, NULL);
+    tb_array_pop((tb_array *)context, NULL);
 }
 
 static void get_into_null(void *context)
 {
-    tb_array_get(context, 0, NULL);
+    tb_array_get((const tb_array *)context, 0, NULL);
 }
 
 static void put_from_null(void *context)
 {
-    tb_array_put(context, 0, NULL);
+    tb_array_put((tb_array *)context, 0, NULL);
 }
 
 static void append_null_elements(void *context)
 {
-    tb_array_append(context, NULL, 3);
+    tb_array_append((tb_array *)context, NULL, 3);
 }
 
 static void at_as_another_type(void *context)

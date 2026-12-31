@@ -10,7 +10,7 @@ static const tb_audio_format mono = {.sample_rate = 8000, .channels = 1};
 
 static tb_mixer_clip *make_clip(tb_mixer *mixer, const float *values, size_t frames)
 {
-    const tb_sound_spec spec = {.sample_rate = 8000, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = 8000, .channels = 1};
     tb_sound *sound = NULL;
     tb_mixer_clip *clip = NULL;
     TB_TEST_REQUIRE_UINT(

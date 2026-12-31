@@ -33,7 +33,7 @@ typedef struct repl_capture
 static bool repl_capture_write(void *context, tb_script_stream stream, const char *bytes,
                                size_t length)
 {
-    repl_capture *capture = context;
+    repl_capture *capture = (repl_capture *)context;
     tb_text_builder_append(stream == TB_SCRIPT_ERROR ? &capture->error : &capture->output,
                            tb_text_make(bytes, length));
     return true;
@@ -41,7 +41,7 @@ static bool repl_capture_write(void *context, tb_script_stream stream, const cha
 
 static bool repl_capture_read(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    repl_capture *capture = context;
+    repl_capture *capture = (repl_capture *)context;
     *length = 0;
     if (capture->input == NULL)
     {
@@ -73,11 +73,11 @@ typedef struct repl_fixture
 
 static void repl_open_with(repl_fixture *fixture, tb_ruby_repl_options *options)
 {
-    *fixture = (repl_fixture){0};
+    *fixture = TB_LITERAL(repl_fixture) TB_ZERO;
     tb_text_builder_init(&fixture->capture.output, NULL);
     tb_text_builder_init(&fixture->capture.error, NULL);
-    fixture->console = (tb_script_console){repl_capture_write, repl_capture_read,
-                                           repl_capture_flush, &fixture->capture};
+    fixture->console = TB_LITERAL(tb_script_console){repl_capture_write, repl_capture_read,
+                                                     repl_capture_flush, &fixture->capture};
     options->console = &fixture->console;
     TB_TEST_REQUIRE_UINT(tb_ruby_repl_create(options, &fixture->repl), ==, TB_SCRIPT_OK);
 }
@@ -121,7 +121,7 @@ static tb_edit_signal repl_press(repl_fixture *fixture, const char *keys)
     tb_text word = {0};
     while (tb_text_split_next(&words, &word))
     {
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t count = 0;
         if (word.length > 1 && tb_keystroke_parse(word, &key, 1, &count, NULL))
         {
@@ -159,7 +159,7 @@ static tb_text repl_buffer(const repl_fixture *fixture)
  * value after =>, its locals kept for the next, and `_` the last value. */
 TB_TEST(ruby_repl, typed_entries_are_evaluated_and_their_values_printed)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     TB_TEST_EXPECT_UINT(repl_press(&fixture, "x Space = Space 6 Space * Space 7 Enter"), ==,
                         TB_EDIT_SIGNAL_ACCEPT);
@@ -184,7 +184,7 @@ typedef struct repl_runs
 
 static void repl_runs_output(tb_script_stream stream, uint32_t style, tb_text text, void *user)
 {
-    repl_runs *runs = user;
+    repl_runs *runs = (repl_runs *)user;
     TB_TEST_EXPECT(text.length > 0);
     (void)tb_text_builder_append_format(&runs->text, "[%u%s]", style,
                                         stream == TB_SCRIPT_ERROR ? "!" : "");
@@ -199,7 +199,7 @@ TB_TEST(ruby_repl, an_output_function_is_given_what_the_repl_writes_a_styled_run
     options.echo = true;
     options.output = repl_runs_output;
     options.output_user = &runs;
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open_with(&fixture, &options);
 
     repl_press(&fixture, "x Space = Space :sym Enter");
@@ -231,7 +231,7 @@ TB_TEST(ruby_repl, an_output_function_is_given_what_the_repl_writes_a_styled_run
  * taken whole once it is finished. */
 TB_TEST(ruby_repl, an_unfinished_entry_goes_on_to_a_new_line)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     TB_TEST_EXPECT_UINT(repl_press(&fixture, "def Space twice(n) Enter"), ==, TB_EDIT_SIGNAL_NONE);
     repl_press(&fixture, "n Space * Space 2 Enter");
@@ -249,7 +249,7 @@ TB_TEST(ruby_repl, an_unfinished_entry_goes_on_to_a_new_line)
  * the REPL goes on. */
 TB_TEST(ruby_repl, errors_are_printed_with_their_backtrace_and_the_repl_goes_on)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     repl_press(&fixture, "def Space boom Enter raise(\"no\") Enter end Enter boom Enter");
     TB_TEST_EXPECT_STRING(repl_error(&fixture), ==,
@@ -274,7 +274,7 @@ TB_TEST(ruby_repl, the_ways_to_leave)
     for (size_t index = 0; index < sizeof(leaving) / sizeof(leaving[0]); index++)
     {
         TB_TEST_CONTEXT("%s", leaving[index]);
-        repl_fixture fixture = {0};
+        repl_fixture fixture = TB_ZERO;
         repl_open(&fixture);
         TB_TEST_EXPECT_UINT(repl_press(&fixture, leaving[index]), ==, TB_EDIT_SIGNAL_END);
         TB_TEST_EXPECT(tb_ruby_repl_ended(fixture.repl));
@@ -289,7 +289,7 @@ TB_TEST(ruby_repl, the_ways_to_leave)
 /* Ctrl+C abandons the entry being typed, unevaluated and unremembered. */
 TB_TEST(ruby_repl, ctrl_c_abandons_the_entry)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     TB_TEST_EXPECT_UINT(repl_press(&fixture, "def Space f Enter 1 C-c"), ==,
                         TB_EDIT_SIGNAL_INTERRUPT);
@@ -309,7 +309,7 @@ TB_TEST(ruby_repl, ctrl_c_abandons_the_entry)
  * could be. */
 TB_TEST(ruby_repl, tab_completes_rubys_names)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     repl_press(&fixture, "greeting Space = Space \"hello\" Enter");
     repl_press(&fixture, "gree Tab");
@@ -342,7 +342,7 @@ TB_TEST(ruby_repl, tab_completes_rubys_names)
 /* Completion runs no code: a method's result is no receiver it finds. */
 TB_TEST(ruby_repl, completion_runs_nothing)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     repl_press(&fixture, "$calls Space = Space 0 Enter");
     repl_press(&fixture, "def Space made; Space $calls Space += Space 1; Space \"x\"; Space end "
@@ -357,20 +357,20 @@ TB_TEST(ruby_repl, completion_runs_nothing)
 TB_TEST(ruby_repl, a_require_completes_the_directorys_scripts)
 {
     char root[1024] = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, root, sizeof(root)), ==, TB_FS_OK);
     char lib[1100] = {0};
     char ship[1200] = {0};
     (void)tb_fmt_buffer(lib, sizeof(lib), "%s/lib", root);
     (void)tb_fmt_buffer(ship, sizeof(ship), "%s/lib/spaceship.rb", root);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){lib, tb_str_length(lib)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directories(TB_LITERAL(tb_path_view){lib, tb_str_length(lib)}),
+                         ==, TB_FS_OK);
     const char source[] = "class Spaceship\n  def speed\n    return 9\n  end\nend\n";
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){ship, tb_str_length(ship)}, source, sizeof(source) - 1), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){ship, tb_str_length(ship)},
+                                          source, sizeof(source) - 1),
+                         ==, TB_FS_OK);
 
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.directory = root;
     repl_open_with(&fixture, &options);
@@ -380,9 +380,9 @@ TB_TEST(ruby_repl, a_require_completes_the_directorys_scripts)
     TB_TEST_EXPECT_STRING(repl_output(&fixture), ==, "=> true\n=> 9\n");
     repl_close(&fixture);
 
-    (void)tb_fs_remove((tb_path_view){ship, tb_str_length(ship)});
-    (void)tb_fs_remove((tb_path_view){lib, tb_str_length(lib)});
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){ship, tb_str_length(ship)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){lib, tb_str_length(lib)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
 }
 
 /* ---------------------------------------------------------------------------
@@ -391,7 +391,7 @@ TB_TEST(ruby_repl, a_require_completes_the_directorys_scripts)
 
 static void repl_command_shout(tb_ruby_repl *repl, tb_text argument, void *user)
 {
-    size_t *calls = user;
+    size_t *calls = (size_t *)user;
     (*calls)++;
     tb_text upper = tb_text_upper(NULL, argument);
     tb_ruby_repl_write(repl, TB_SCRIPT_OUTPUT, upper);
@@ -403,7 +403,7 @@ static void repl_command_shout(tb_ruby_repl *repl, tb_text argument, void *user)
  * says how to find them. */
 TB_TEST(ruby_repl, commands_answer_and_a_program_adds_its_own)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     repl_press(&fixture, ".help Enter");
     TB_TEST_EXPECT(repl_says(repl_output(&fixture), ".keys"));
@@ -451,12 +451,12 @@ TB_TEST(ruby_repl, commands_answer_and_a_program_adds_its_own)
  * colors a value is printed in its tokens' colors; without, plainly. */
 TB_TEST(ruby_repl, colors_follow_the_tokens)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.color = true;
     repl_open_with(&fixture, &options);
     repl_press(&fixture, "def Space f");
-    tb_edit_span spans[8] = {0};
+    tb_edit_span spans[8] = TB_ZERO;
     const size_t count = tb_edit_buffer_styles(tb_ruby_repl_buffer(fixture.repl), 0, 5, spans, 8);
     TB_TEST_REQUIRE_UINT(count, ==, 1u);
     TB_TEST_EXPECT_UINT(spans[0].begin, ==, 0u);
@@ -487,10 +487,10 @@ static bool repl_read_lines(void *context, char *bytes, size_t capacity, size_t 
  * whole. */
 TB_TEST(ruby_repl, plain_input_is_read_an_entry_at_a_time)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     repl_open_with(&fixture, &options);
-    repl_capture lines = {0};
+    repl_capture lines = TB_ZERO;
     lines.input = "total = 0\n[1, 2, 3].each do |n|\n  total += n\nend\ntotal\ndef broken\n";
     TB_TEST_EXPECT_INT(tb_ruby_repl_run_plain(fixture.repl, repl_read_lines, &lines), ==, 0);
     TB_TEST_EXPECT_STRING(repl_output(&fixture), ==, "=> 0\n=> [1, 2, 3]\n=> 6\n");
@@ -498,7 +498,7 @@ TB_TEST(ruby_repl, plain_input_is_read_an_entry_at_a_time)
     repl_close(&fixture);
 
     repl_open_with(&fixture, &options);
-    lines = (repl_capture){0};
+    lines = TB_LITERAL(repl_capture) TB_ZERO;
     lines.input = "exit(5)\nputs(\"never\")\n";
     TB_TEST_EXPECT_INT(tb_ruby_repl_run_plain(fixture.repl, repl_read_lines, &lines), ==, 5);
     TB_TEST_EXPECT_STRING(repl_output(&fixture), ==, "");
@@ -509,7 +509,7 @@ TB_TEST(ruby_repl, plain_input_is_read_an_entry_at_a_time)
  * completion and keymap, and draws its tokens' colors. */
 TB_TEST(ruby_repl, a_terminal_is_read_through_the_line_editor)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.color = true;
     options.banner = "";
@@ -540,14 +540,14 @@ TB_TEST(ruby_repl, a_terminal_is_read_through_the_line_editor)
 TB_TEST(ruby_repl, the_history_outlives_the_repl_in_its_file)
 {
     char root[1024] = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, root, sizeof(root)), ==, TB_FS_OK);
     char path[1200] = {0};
     char directory[1100] = {0};
     (void)tb_fmt_buffer(directory, sizeof(directory), "%s/home", root);
     (void)tb_fmt_buffer(path, sizeof(path), "%s/repl_history", directory);
 
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.history_path = path;
     repl_open_with(&fixture, &options);
@@ -563,9 +563,9 @@ TB_TEST(ruby_repl, the_history_outlives_the_repl_in_its_file)
     TB_TEST_EXPECT_STRING(repl_error(&fixture), ==, "");
     repl_close(&fixture);
 
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
-    (void)tb_fs_remove((tb_path_view){directory, tb_str_length(directory)});
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
 }
 
 /* A state of the caller's is borrowed: the REPL runs in it and leaves it,
@@ -577,7 +577,7 @@ TB_TEST(ruby_repl, a_callers_state_is_borrowed)
     config.vfs = vfs;
     tb_script *script = NULL;
     TB_TEST_REQUIRE_UINT(tb_script_create(&config, &script), ==, TB_SCRIPT_OK);
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.script = script;
     repl_open_with(&fixture, &options);
@@ -608,7 +608,7 @@ typedef struct repl_interrupter
  * while the entry runs however slowly the machine starts it. */
 static void repl_interrupt_until_stopped(void *argument)
 {
-    repl_interrupter *from = argument;
+    repl_interrupter *from = (repl_interrupter *)argument;
     while (tb_platform_atomic_u32_load(&from->stopped) == 0)
     {
         tb_platform_sleep(10u * 1000u * 1000u);
@@ -628,7 +628,7 @@ static void repl_interrupt_until_stopped(void *argument)
  * kept, and the REPL goes on to the next entry. */
 TB_TEST(ruby_repl, an_entry_that_runs_is_interrupted_and_the_repl_goes_on)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     repl_open(&fixture);
     (void)repl_press(&fixture, "count = 0 Enter");
     repl_interrupter from = {0};
@@ -653,7 +653,7 @@ TB_TEST(ruby_repl, an_entry_that_runs_is_interrupted_and_the_repl_goes_on)
  * process ending. */
 TB_TEST(ruby_repl, ctrl_c_at_a_terminal_interrupts_the_running_entry)
 {
-    repl_fixture fixture = {0};
+    repl_fixture fixture = TB_ZERO;
     tb_ruby_repl_options options = {0};
     options.banner = "";
     repl_open_with(&fixture, &options);

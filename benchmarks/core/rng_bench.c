@@ -18,7 +18,7 @@ typedef struct rng_state
 
 static void run_next(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
     uint64_t sum = 0;
 
     for (size_t draw = 0; draw < state->draws; draw++)
@@ -30,7 +30,7 @@ static void run_next(void *context)
 
 static void run_below_small(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
     uint64_t sum = 0;
 
     for (size_t draw = 0; draw < state->draws; draw++)
@@ -42,7 +42,7 @@ static void run_below_small(void *context)
 
 static void run_below_large(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
     uint64_t sum = 0;
 
     for (size_t draw = 0; draw < state->draws; draw++)
@@ -54,7 +54,7 @@ static void run_below_large(void *context)
 
 static void run_double(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
     double sum = 0;
     uint64_t bits = 0;
 
@@ -68,7 +68,7 @@ static void run_double(void *context)
 
 static void run_float_between(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
     float sum = 0;
     uint32_t bits = 0;
 
@@ -82,7 +82,7 @@ static void run_float_between(void *context)
 
 static void run_jump(void *context)
 {
-    rng_state *const state = context;
+    rng_state *const state = (rng_state *)context;
 
     for (size_t jump = 0; jump < state->draws; jump++)
     {

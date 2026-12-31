@@ -32,7 +32,7 @@ typedef struct text_editor_scene
 
 static bool text_editor_scene_create(tb_host_kit *box, void **state)
 {
-    text_editor_scene *const scene = tb_calloc(1, sizeof(*scene));
+    text_editor_scene *const scene = (text_editor_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme palette = tb_ui_theme_dark();
     char *settings_path = NULL;
 
@@ -45,8 +45,8 @@ static bool text_editor_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&palette, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &palette, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     /* A run that is a test or a capture, which ends after a count of frames
      * or draws a card, is the same every time: it reads and keeps no
      * preferences. */
@@ -56,17 +56,17 @@ static bool text_editor_scene_create(tb_host_kit *box, void **state)
         (void)tb_settings_player_file_path(TEXT_EDITOR_PROGRAM, NULL, &settings_path);
     }
     scene->editor = text_editor_create(
-        scene->gui, &(text_editor_options){.settings_path = settings_path,
-                                           .look = box->engine->user_interface.look,
-                                           .appearance = box->engine->user_interface.appearance,
-                                           .samples = true});
+        scene->gui,
+        TB_TEMPORARY(text_editor_options, .settings_path = settings_path,
+                     .look = box->engine->user_interface.look,
+                     .appearance = box->engine->user_interface.appearance, .samples = true));
     tb_str_free(NULL, settings_path);
     return true;
 }
 
 static void text_editor_scene_destroy(tb_host_kit *box, void *state)
 {
-    text_editor_scene *const scene = state;
+    text_editor_scene *const scene = (text_editor_scene *)state;
 
     if (scene == NULL)
     {
@@ -92,7 +92,7 @@ static void text_editor_scene_destroy(tb_host_kit *box, void *state)
 
 static bool text_editor_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    const text_editor_scene *const scene = state;
+    const text_editor_scene *const scene = (const text_editor_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -115,7 +115,7 @@ static bool text_editor_scene_event(tb_host_kit *box, void *state, const tb_wind
 
 static void text_editor_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    const text_editor_scene *const scene = state;
+    const text_editor_scene *const scene = (const text_editor_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -136,4 +136,4 @@ static const tb_host_kit_scene text_editor_kit = {.create = text_editor_scene_cr
                                                   .whole_window = true,
                                                   .no_status = true};
 
-const tb_host_scene demo_scene_text_editor = {.kit = &text_editor_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_text_editor = {.kit = &text_editor_kit};

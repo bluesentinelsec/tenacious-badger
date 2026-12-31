@@ -13,7 +13,7 @@ typedef struct collected
 
 static void collect(void *context, const tb_terminal_event *event)
 {
-    collected *into = context;
+    collected *into = (collected *)context;
     if (into->count < TB_TEST_COUNT_OF(into->events))
     {
         into->events[into->count] = *event;
@@ -26,8 +26,8 @@ static void collect(void *context, const tb_terminal_event *event)
 TB_TEST(terminal_decoder, an_event_comes_with_its_last_byte)
 {
     static const char bytes[] = "\x1b[1;5D";
-    tb_terminal_decoder decoder = {0};
-    collected got = {0};
+    tb_terminal_decoder decoder = TB_ZERO;
+    collected got = TB_ZERO;
 
     tb_terminal_decoder_init(&decoder, NULL);
     for (size_t index = 0; index + 1 < sizeof(bytes) - 1; index++)
@@ -47,8 +47,8 @@ TB_TEST(terminal_decoder, an_event_comes_with_its_last_byte)
 /* A flush makes keys of what waits; with nothing waiting it does nothing. */
 TB_TEST(terminal_decoder, a_flush_gives_what_waits_as_keys)
 {
-    tb_terminal_decoder decoder = {0};
-    collected got = {0};
+    tb_terminal_decoder decoder = TB_ZERO;
+    collected got = TB_ZERO;
 
     tb_terminal_decoder_init(&decoder, NULL);
     tb_terminal_decoder_flush(&decoder, collect, &got);
@@ -67,8 +67,8 @@ TB_TEST(terminal_decoder, a_flush_gives_what_waits_as_keys)
  * feed, are keys again. */
 TB_TEST(terminal_decoder, a_paste_ends_with_its_end_or_the_input)
 {
-    tb_terminal_decoder decoder = {0};
-    collected got = {0};
+    tb_terminal_decoder decoder = TB_ZERO;
+    collected got = TB_ZERO;
 
     tb_terminal_decoder_init(&decoder, NULL);
     tb_terminal_decoder_feed(&decoder, "\x1b[200~ab", 8, collect, &got);

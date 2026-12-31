@@ -49,7 +49,7 @@ typedef struct trickle
 
 static tb_stream_result trickle_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    trickle *const source = state;
+    trickle *const source = (trickle *)state;
     (void)capacity;
     if (source->moved >= source->fail_after)
     {
@@ -69,7 +69,7 @@ static tb_stream_result trickle_read(void *state, void *bytes, size_t capacity, 
 static tb_stream_result trickle_write(void *state, const void *bytes, size_t length,
                                       size_t *transferred)
 {
-    trickle *const sink = state;
+    trickle *const sink = (trickle *)state;
     (void)length;
     if (sink->moved >= sink->fail_after)
     {
@@ -93,7 +93,7 @@ static tb_stream_result trickle_write(void *state, const void *bytes, size_t len
 static tb_stream_result trickle_read_at(void *state, uint64_t offset, void *bytes, size_t capacity,
                                         size_t *transferred)
 {
-    trickle *const source = state;
+    trickle *const source = (trickle *)state;
     (void)capacity;
     if (source->moved >= source->fail_after)
     {
@@ -111,7 +111,7 @@ static tb_stream_result trickle_read_at(void *state, uint64_t offset, void *byte
 
 static tb_stream_result trickle_close(void *state)
 {
-    trickle *const stream = state;
+    trickle *const stream = (trickle *)state;
     stream->closes++;
     return TB_STREAM_OK;
 }
@@ -126,7 +126,7 @@ static const tb_stream_functions trickle_functions = {
 static tb_stream trickle_open(trickle *state, const char *text)
 {
     tb_stream stream = {0};
-    *state = (trickle){0};
+    *state = TB_LITERAL(trickle) TB_ZERO;
     state->length = tb_str_length(text);
     memcpy(state->bytes, text, state->length);
     state->fail_after = SIZE_MAX;
@@ -180,7 +180,7 @@ TB_TEST(core_stream, an_operation_the_stream_lacks_is_unsupported)
  * then never sees a request it could not make progress on. */
 TB_TEST(core_stream, zero_length_transfers_do_not_reach_the_stream)
 {
-    trickle state = {0};
+    trickle state = TB_ZERO;
     tb_stream stream = trickle_open(&state, "abc");
     size_t count = 99;
     state.fail_after = 0;
@@ -200,7 +200,7 @@ TB_TEST(core_stream, zero_length_transfers_do_not_reach_the_stream)
  * is too short, and pass on the first failure as it was reported. */
 TB_TEST(core_stream, helpers_loop_over_short_transfers_and_pass_failures_on)
 {
-    trickle state = {0};
+    trickle state = TB_ZERO;
     tb_stream stream = {0};
     unsigned char output[16] = {0};
 
@@ -246,8 +246,8 @@ TB_TEST(core_stream, copy_respects_its_limit_and_reports_failures)
 {
     static const char text[] = "a source of bytes";
     const size_t length = sizeof(text) - 1;
-    trickle source_state = {0};
-    trickle sink_state = {0};
+    trickle source_state = TB_ZERO;
+    trickle sink_state = TB_ZERO;
     tb_stream source = {0};
     tb_stream sink = {0};
     unsigned char buffer[3] = {0};
@@ -301,7 +301,7 @@ TB_TEST(core_stream, copy_respects_its_limit_and_reports_failures)
     TB_TEST_EXPECT_UINT(copied, ==, 5);
 
     /* A source that fills the buffer, so a block can fail part of the way. */
-    source = (tb_stream){0};
+    source = TB_LITERAL(tb_stream){0};
     tb_stream_open_memory(text, length, NULL, &source);
     sink = trickle_open(&sink_state, "");
     sink_state.fail_after = 4;
@@ -330,7 +330,7 @@ typedef struct endless
 
 static tb_stream_result endless_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    endless *source = state;
+    endless *source = (endless *)state;
     memset(bytes, 'x', capacity);
     *transferred = capacity;
     source->reads += 1;
@@ -358,7 +358,7 @@ typedef struct progress_log
 
 static void log_progress(uint64_t copied, void *context)
 {
-    progress_log *log = context;
+    progress_log *log = (progress_log *)context;
     if (log->count < TB_TEST_COUNT_OF(log->totals))
     {
         log->totals[log->count] = copied;
@@ -417,7 +417,7 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
     unsigned char buffer[8] = {0};
     tb_stream_copy_outcome outcome = {0};
     size_t written = {0};
-    progress_log log = {0};
+    progress_log log = TB_ZERO;
     tb_stream_copy_options options = TB_STREAM_COPY_OPTIONS_INIT;
 
     options.buffer = buffer;
@@ -456,8 +456,8 @@ TB_TEST(core_stream, a_copy_with_options_reports_its_progress_and_keeps_its_limi
 TB_TEST(core_stream, a_copy_with_options_says_which_stream_failed)
 {
     static const char text[] = "a source of bytes";
-    trickle source_state = {0};
-    trickle sink_state = {0};
+    trickle source_state = TB_ZERO;
+    trickle sink_state = TB_ZERO;
     tb_stream source = {0};
     tb_stream sink = {0};
     unsigned char buffer[8] = {0};
@@ -620,7 +620,7 @@ TB_TEST(core_stream, seeks_stay_between_zero_and_int64_max)
 TB_TEST(core_stream, memory_reads_seeks_and_reads_at_offsets_without_writing)
 {
     static const char text[] = "0123456789";
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_stream stream = {0};
     unsigned char output[16] = {0};
@@ -669,7 +669,7 @@ TB_TEST(core_stream, memory_reads_seeks_and_reads_at_offsets_without_writing)
 TB_TEST(core_stream, a_buffer_grows_fills_gaps_with_zeros_and_reads_back)
 {
     static const unsigned char zeros[5] = {0};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_stream stream = {0};
     unsigned char output[32] = {0};
@@ -807,7 +807,7 @@ TB_TEST(core_stream, a_buffer_agrees_with_a_simple_model)
 TB_TEST(core_stream, a_range_is_a_window_of_its_parent_and_nests)
 {
     static const char text[] = "0123456789abcdef";
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_stream parent = {0};
     tb_stream range = {0};
@@ -875,7 +875,7 @@ TB_TEST(core_stream, a_range_needs_reads_at_an_offset_and_passes_failures_on)
 {
     static const tb_stream_functions sequential = {.read_bytes = trickle_read,
                                                    .release = trickle_close};
-    trickle state = {0};
+    trickle state = TB_ZERO;
     tb_stream parent = trickle_open(&state, "parent");
     tb_stream range = {0};
     unsigned char output[8] = {0};
@@ -904,15 +904,16 @@ TB_TEST(core_stream, a_file_stream_keeps_a_position_of_its_own)
 {
     char directory[32768] = {0};
     char path[32768] = {0};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_stream stream = {0};
     tb_stream other = {0};
     unsigned char output[32] = {0};
     size_t count = {0};
     uint64_t value = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     child_name(path, sizeof(path), directory, "stream.bin");
 
     TB_TEST_EXPECT_UINT(tb_stream_open_file(path_view(path), TB_FILE_READ, &allocator, &stream), ==,
@@ -1005,7 +1006,7 @@ static uint64_t shared_next(uint64_t *state)
 
 static void shared_read(void *argument)
 {
-    shared_reader *const reader = argument;
+    shared_reader *const reader = (shared_reader *)argument;
     unsigned char buffer[512] = {0};
     uint64_t state = reader->seed;
     for (size_t read = {0}; read < SHARED_READS; read++)
@@ -1031,8 +1032,8 @@ static void shared_read(void *argument)
 
 static void read_from_threads(tb_stream *stream, uint64_t base, uint64_t length)
 {
-    tb_thread threads[SHARED_THREADS] = {0};
-    shared_reader readers[SHARED_THREADS] = {0};
+    tb_thread threads[SHARED_THREADS] = TB_ZERO;
+    shared_reader readers[SHARED_THREADS] = TB_ZERO;
     for (size_t index = {0}; index < SHARED_THREADS; index++)
     {
         readers[index].stream = stream;
@@ -1066,8 +1067,9 @@ TB_TEST(core_stream, reads_at_an_offset_run_together_on_every_built_in_stream)
     TB_TEST_CONTEXT("memory");
     read_from_threads(&memory, 0, SHARED_SIZE);
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     child_name(path, sizeof(path), directory, "shared.bin");
     TB_TEST_REQUIRE_UINT(tb_fs_write_file(path_view(path), pattern, sizeof(pattern)), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_stream_open_file(path_view(path), TB_FILE_READ, NULL, &file), ==,
@@ -1122,7 +1124,7 @@ static void broken_stream_contract(void *context)
     unsigned char byte = {0};
     size_t count = {0};
     uint64_t value = {0};
-    trickle state = {0};
+    trickle state = TB_ZERO;
     tb_stream closed = {0};
     tb_stream open = trickle_open(&state, "abcd");
     tb_stream other = {0};

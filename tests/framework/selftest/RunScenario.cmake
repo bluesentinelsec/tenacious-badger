@@ -542,7 +542,7 @@ function(scenario_scan_registers_cases_with_their_lines)
     run_scan("${unix_source}" "${windows_source}")
     expect_status(0)
 
-    expect_file_text("${registry}" "extern const tb_test_case tb_test_case_alpha__first;")
+    expect_file_text("${registry}" "TB_TEST_PRIVATE_EXTERN const tb_test_case tb_test_case_alpha__first;")
     expect_file_text("${registry}" "    &tb_test_case_alpha__first,\n    &tb_test_case_alpha__second_case2,\n    &tb_test_case_beta__only,\n")
     expect_file_text("${registry}" "int tb_test_main(int argc, char **argv)")
 

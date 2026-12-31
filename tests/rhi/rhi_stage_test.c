@@ -19,16 +19,15 @@ TB_TEST(rhi_stage, selected_resources_keep_their_generations_and_sparse_heap_ind
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             source,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                   .width = 4,
-                                   .height = 4,
-                                   .mips = 3,
-                                   .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 4,
+                         .height = 4, .mips = 3,
+                         .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE),
             &texture, NULL),
         ==, TB_RHI_OK);
     tb_rhi_sampler sampler = {0};
-    TB_TEST_REQUIRE_UINT(tb_rhi_sampler_create(source, &(tb_rhi_sampler_desc){0}, &sampler, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_sampler_create(source, TB_TEMPORARY_ZERO(tb_rhi_sampler_desc), &sampler, NULL), ==,
+        TB_RHI_OK);
     const tb_rhi_buffer duplicates[] = {kept, kept};
     const tb_rhi_resource_set resources = {.buffers = duplicates,
                                            .buffer_count = 2,

@@ -21,7 +21,7 @@ TB_TEST(platform_memory, reserve_commit_discard_recommit_and_release)
         TB_TEST_EXPECT_UINT(region.size, ==, size);
         TB_TEST_EXPECT_UINT((uintptr_t)region.address % info.allocation_granularity, ==, 0);
         TB_TEST_REQUIRE_UINT(tb_vm_commit(&region, 0, size), ==, TB_VM_OK);
-        bytes = region.address;
+        bytes = (unsigned char *)region.address;
         for (size_t index = {0}; index < size; index++)
         {
             TB_TEST_REQUIRE_UINT(bytes[index], ==, 0);
@@ -57,7 +57,7 @@ TB_TEST(platform_memory, large_reservations_commit_only_the_touched_pages)
     TB_TEST_REQUIRE_UINT(tb_vm_commit(&region, 0, info.page_size), ==, TB_VM_OK);
     TB_TEST_REQUIRE_UINT(tb_vm_commit(&region, size - info.page_size, info.page_size), ==,
                          TB_VM_OK);
-    bytes = region.address;
+    bytes = (unsigned char *)region.address;
     bytes[0] = 1;
     bytes[size - 1] = 2;
     TB_TEST_EXPECT_UINT(bytes[0], ==, 1);
@@ -87,7 +87,7 @@ TB_TEST(platform_memory, optional_large_pages_have_a_regular_fallback)
 {
     tb_vm_region region = {0};
     tb_vm_info info = {0};
-    tb_vm_result result = {0};
+    tb_vm_result result = TB_ZERO;
     info = tb_vm_get_info();
     result = tb_vm_allocate_large(info.large_page_size, &region);
     TB_TEST_REQUIRE(result == TB_VM_OK || result == TB_VM_UNAVAILABLE);
@@ -169,7 +169,7 @@ typedef struct region_user
  * over and over. */
 static void use_a_region_of_its_own(void *argument)
 {
-    region_user *const self = argument;
+    region_user *const self = (region_user *)argument;
     const tb_vm_info info = tb_vm_get_info();
     const size_t size = REGION_PAGES * info.page_size;
     const unsigned char fill = (unsigned char)(0x40 + self->number);
@@ -184,7 +184,7 @@ static void use_a_region_of_its_own(void *argument)
             self->wrong_count++;
             return;
         }
-        bytes = region.address;
+        bytes = (unsigned char *)region.address;
         memset(bytes, fill, size);
         if (tb_vm_decommit(&region, info.page_size, info.page_size) != TB_VM_OK ||
             tb_vm_commit(&region, info.page_size, info.page_size) != TB_VM_OK)
@@ -211,8 +211,8 @@ static void use_a_region_of_its_own(void *argument)
  * them. */
 TB_TEST(platform_memory, every_thread_can_use_a_region_of_its_own)
 {
-    region_user users[REGION_THREAD_COUNT] = {0};
-    tb_thread threads[REGION_THREAD_COUNT] = {0};
+    region_user users[REGION_THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[REGION_THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < REGION_THREAD_COUNT; index++)
     {

@@ -21,7 +21,7 @@
 
 static tb_path_view view_of(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 static void join(const char *directory, const char *name, char *path)
@@ -45,7 +45,7 @@ static void write_in(const char *directory, const char *name, const char *text)
 static bool exists_in(const char *directory, const char *name)
 {
     char path[PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
 
     join(directory, name, path);
     return tb_fs_query(view_of(path), &info) == TB_FS_OK;
@@ -65,7 +65,7 @@ static void remove_tree(const char *directory)
     }
     while (tb_directory_next(&reading, name, sizeof(name), &required) == TB_FS_OK)
     {
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
         join(directory, name, path);
         if (tb_fs_query(view_of(path), &info) == TB_FS_OK && info.kind == TB_FS_DIRECTORY)
         {
@@ -89,7 +89,7 @@ static void make_tree(char *root)
     char sub[PATH_CAPACITY] = {0};
     char other[PATH_CAPACITY] = {0};
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, PATH_CAPACITY), ==,
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, PATH_CAPACITY), ==,
                          TB_FS_OK);
     join(root, "sub", sub);
     join(root, "Another", other);
@@ -115,7 +115,7 @@ static void wait_loaded(gui_fixture *fixture, tb_widget browser)
 /* The name shown at a place. */
 static tb_text shown_name(tb_widget browser, size_t position)
 {
-    tb_file_entry entry = {0};
+    tb_file_entry entry = TB_ZERO;
 
     if (!tb_file_browser_entry(browser, tb_file_browser_shown_at(browser, position), &entry))
     {
@@ -126,7 +126,7 @@ static tb_text shown_name(tb_widget browser, size_t position)
 
 static size_t index_of(tb_widget browser, const char *name)
 {
-    tb_file_entry entry = {0};
+    tb_file_entry entry = TB_ZERO;
 
     for (size_t index = 0; tb_file_browser_entry(browser, index, &entry); index++)
     {
@@ -142,11 +142,11 @@ static tb_widget browser_in(gui_fixture *fixture, const tb_file_browser_desc *de
 {
     const tb_widget browser = tb_file_browser(tb_gui_root(fixture->gui), desc);
 
-    TB_TEST_REQUIRE(tb_grid(browser, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
-    TB_TEST_REQUIRE(
-        tb_grid_row_configure(tb_gui_root(fixture->gui), 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(tb_gui_root(fixture->gui), 0, &(tb_grid_track){.weight = 1.0f}));
+    TB_TEST_REQUIRE(tb_grid(browser, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
+    TB_TEST_REQUIRE(tb_grid_row_configure(tb_gui_root(fixture->gui), 0,
+                                          TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(tb_gui_root(fixture->gui), 0,
+                                             TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
     gui_update(fixture);
     wait_loaded(fixture, browser);
     return browser;
@@ -168,7 +168,7 @@ typedef struct later
 
 static void count_call(tb_gui *gui, double seconds, void *user)
 {
-    later *const call = user;
+    later *const call = (later *)user;
 
     (void)seconds;
     call->calls++;
@@ -275,11 +275,12 @@ TB_TEST(gui_files, a_directory_is_listed_filtered_and_sorted)
     char root[PATH_CAPACITY] = {0};
     char path[PATH_CAPACITY] = {0};
     char expected[PATH_CAPACITY] = {0};
-    tb_file_entry entry = {0};
+    tb_file_entry entry = TB_ZERO;
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget browser = browser_in(&fixture, &(tb_file_browser_desc){.directory = root});
+    const tb_widget browser =
+        browser_in(&fixture, TB_TEMPORARY(tb_file_browser_desc, .directory = root));
     TB_TEST_EXPECT_UINT(tb_file_browser_entry_count(browser), ==, 6);
     TB_TEST_REQUIRE_UINT(tb_file_browser_shown_count(browser), ==, 6);
     TB_TEST_EXPECT(tb_text_equal(shown_name(browser, 0), TB_TEXT("Another")));
@@ -346,7 +347,7 @@ typedef struct browsing
 
 static void on_selected(const tb_gui_event *event, void *user)
 {
-    browsing *const seen = user;
+    browsing *const seen = (browsing *)user;
 
     (void)event;
     seen->selected++;
@@ -354,7 +355,7 @@ static void on_selected(const tb_gui_event *event, void *user)
 
 static void on_activated(const tb_gui_event *event, void *user)
 {
-    browsing *const seen = user;
+    browsing *const seen = (browsing *)user;
 
     (void)event;
     seen->activated++;
@@ -362,7 +363,7 @@ static void on_activated(const tb_gui_event *event, void *user)
 
 static void on_directory(const tb_gui_event *event, void *user)
 {
-    browsing *const seen = user;
+    browsing *const seen = (browsing *)user;
 
     (void)event;
     seen->directories++;
@@ -385,11 +386,9 @@ TB_TEST(gui_files, folders_are_gone_into_and_out_of)
     join(root, "not there", missing);
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget browser =
-        browser_in(&fixture, &(tb_file_browser_desc){.directory = root,
-                                                     .command = on_selected,
-                                                     .activate_command = on_activated,
-                                                     .directory_command = on_directory,
-                                                     .user = &seen});
+        browser_in(&fixture, TB_TEMPORARY(tb_file_browser_desc, .directory = root,
+                                          .command = on_selected, .activate_command = on_activated,
+                                          .directory_command = on_directory, .user = &seen));
     const tb_widget list = tb_file_browser_list(browser);
     /* Shown, and then read. */
     TB_TEST_EXPECT_INT(seen.directories, ==, 2);
@@ -466,8 +465,9 @@ TB_TEST(gui_files, the_list_and_the_icons_show_the_same_entries)
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget browser = browser_in(
-        &fixture, &(tb_file_browser_desc){.directory = root, .selectmode = TB_LISTBOX_EXTENDED});
+    const tb_widget browser =
+        browser_in(&fixture, TB_TEMPORARY(tb_file_browser_desc, .directory = root,
+                                          .selectmode = TB_LISTBOX_EXTENDED));
     const tb_widget list = tb_file_browser_list(browser);
     const tb_widget icons = tb_file_browser_icons(browser);
     TB_TEST_EXPECT(tb_file_browser_view(browser) == TB_FILE_VIEW_LIST);
@@ -512,11 +512,12 @@ TB_TEST(gui_files, entries_are_renamed_in_place_and_folders_made)
     gui_fixture fixture = {0};
     char root[PATH_CAPACITY] = {0};
     tb_table_view_edit_result edit = {0};
-    tb_file_entry entry = {0};
+    tb_file_entry entry = TB_ZERO;
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget browser = browser_in(&fixture, &(tb_file_browser_desc){.directory = root});
+    const tb_widget browser =
+        browser_in(&fixture, TB_TEMPORARY(tb_file_browser_desc, .directory = root));
     const tb_widget list = tb_file_browser_list(browser);
     const size_t notes = index_of(browser, "notes.txt");
 
@@ -583,7 +584,7 @@ TB_TEST(gui_files, ten_thousand_entries_are_read_a_part_an_update)
     int32_t updates = 0;
     size_t partial = 0;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, PATH_CAPACITY), ==,
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, PATH_CAPACITY), ==,
                          TB_FS_OK);
     for (int32_t index = 0; index < MANY; index++)
     {
@@ -591,8 +592,8 @@ TB_TEST(gui_files, ten_thousand_entries_are_read_a_part_an_update)
         write_in(root, name, "");
     }
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget browser =
-        tb_file_browser(tb_gui_root(fixture.gui), &(tb_file_browser_desc){.directory = root});
+    const tb_widget browser = tb_file_browser(
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_file_browser_desc, .directory = root));
     TB_TEST_REQUIRE(tb_grid(browser, NULL));
     TB_TEST_EXPECT(tb_file_browser_loading(browser));
     TB_TEST_EXPECT_UINT(tb_file_browser_entry_count(browser), ==, 0);
@@ -646,7 +647,7 @@ typedef struct answer
 
 static void on_answer(const char *path, void *user)
 {
-    answer *const given = user;
+    answer *const given = (answer *)user;
 
     given->calls++;
     given->cancelled = path == NULL;
@@ -679,11 +680,9 @@ TB_TEST(gui_files, a_dialog_opens_a_file)
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    tb_widget dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.directory = root,
-                                                                              .filters = filters,
-                                                                              .filter_count = 2,
-                                                                              .callback = on_answer,
-                                                                              .user = &given});
+    tb_widget dialog = tb_gui_file_dialog(
+        fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .directory = root, .filters = filters,
+                                  .filter_count = 2, .callback = on_answer, .user = &given));
     tb_widget browser = tb_file_dialog_browser(dialog);
     TB_TEST_REQUIRE(tb_widget_alive(browser));
     TB_TEST_EXPECT(tb_widget_equal(modal_of(&fixture), dialog));
@@ -731,9 +730,8 @@ TB_TEST(gui_files, a_dialog_opens_a_file)
     TB_TEST_EXPECT(!tb_widget_alive(modal_of(&fixture)));
 
     /* Enter on a file in the list answers with it. */
-    dialog = tb_gui_file_dialog(
-        fixture.gui,
-        &(tb_file_dialog_desc){.directory = root, .callback = on_answer, .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .directory = root,
+                                                          .callback = on_answer, .user = &given));
     browser = tb_file_dialog_browser(dialog);
     wait_loaded(&fixture, browser);
     TB_TEST_REQUIRE(tb_file_browser_select_name(browser, "notes.txt"));
@@ -744,17 +742,15 @@ TB_TEST(gui_files, a_dialog_opens_a_file)
     TB_TEST_EXPECT_STRING(given.path, ==, expected);
 
     /* Escape answers with no path; so does Cancel. */
-    dialog = tb_gui_file_dialog(
-        fixture.gui,
-        &(tb_file_dialog_desc){.directory = root, .callback = on_answer, .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .directory = root,
+                                                          .callback = on_answer, .user = &given));
     gui_update(&fixture);
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
     TB_TEST_EXPECT_INT(given.calls, ==, 3);
     TB_TEST_EXPECT(given.cancelled);
     TB_TEST_EXPECT(!tb_widget_alive(dialog));
-    dialog = tb_gui_file_dialog(
-        fixture.gui,
-        &(tb_file_dialog_desc){.directory = root, .callback = on_answer, .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .directory = root,
+                                                          .callback = on_answer, .user = &given));
     TB_TEST_EXPECT(tb_file_dialog_cancel(dialog));
     TB_TEST_EXPECT_INT(given.calls, ==, 4);
     TB_TEST_EXPECT(given.cancelled);
@@ -777,13 +773,11 @@ TB_TEST(gui_files, a_dialog_saves_under_a_name)
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    tb_widget dialog =
-        tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_SAVE,
-                                                               .directory = root,
-                                                               .name = "untitled.txt",
-                                                               .default_extension = ".txt",
-                                                               .callback = on_answer,
-                                                               .user = &given});
+    tb_widget dialog = tb_gui_file_dialog(
+        fixture.gui,
+        TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_SAVE, .directory = root,
+                     .name = "untitled.txt", .default_extension = ".txt", .callback = on_answer,
+                     .user = &given));
     wait_loaded(&fixture, tb_file_dialog_browser(dialog));
     /* The name proposed has the focus: typing replaces it, Enter saves. */
     TB_TEST_EXPECT(
@@ -795,11 +789,10 @@ TB_TEST(gui_files, a_dialog_saves_under_a_name)
     TB_TEST_EXPECT_STRING(given.path, ==, expected);
 
     /* A file of the name is there: asked about. No keeps the dialog. */
-    dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_SAVE,
-                                                                    .directory = root,
-                                                                    .name = "notes.txt",
-                                                                    .callback = on_answer,
-                                                                    .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui,
+                                TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_SAVE,
+                                             .directory = root, .name = "notes.txt",
+                                             .callback = on_answer, .user = &given));
     wait_loaded(&fixture, tb_file_dialog_browser(dialog));
     TB_TEST_EXPECT(tb_file_dialog_accept(dialog));
     gui_update(&fixture);
@@ -817,21 +810,19 @@ TB_TEST(gui_files, a_dialog_saves_under_a_name)
     TB_TEST_EXPECT(!tb_widget_alive(dialog));
 
     /* An application that asks for itself is not asked for. */
-    dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_SAVE,
-                                                                    .directory = root,
-                                                                    .name = "notes.txt",
-                                                                    .no_overwrite_confirm = true,
-                                                                    .callback = on_answer,
-                                                                    .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui,
+                                TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_SAVE,
+                                             .directory = root, .name = "notes.txt",
+                                             .no_overwrite_confirm = true, .callback = on_answer,
+                                             .user = &given));
     TB_TEST_EXPECT(tb_file_dialog_accept(dialog));
     TB_TEST_EXPECT_INT(given.calls, ==, 3);
     /* A dialog destroyed with its question asked takes the question with
      * it, and nothing answers. */
-    dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_SAVE,
-                                                                    .directory = root,
-                                                                    .name = "notes.txt",
-                                                                    .callback = on_answer,
-                                                                    .user = &given});
+    dialog = tb_gui_file_dialog(fixture.gui,
+                                TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_SAVE,
+                                             .directory = root, .name = "notes.txt",
+                                             .callback = on_answer, .user = &given));
     TB_TEST_EXPECT(tb_file_dialog_accept(dialog));
     gui_update(&fixture);
     tb_widget_end_modal(dialog);
@@ -854,11 +845,9 @@ TB_TEST(gui_files, a_dialog_chooses_a_folder)
 
     make_tree(root);
     gui_fixture_open(&fixture, 1.0f);
-    tb_widget dialog =
-        tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_FOLDER,
-                                                               .directory = root,
-                                                               .callback = on_answer,
-                                                               .user = &given});
+    tb_widget dialog = tb_gui_file_dialog(
+        fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_FOLDER,
+                                  .directory = root, .callback = on_answer, .user = &given));
     tb_widget browser = tb_file_dialog_browser(dialog);
     wait_loaded(&fixture, browser);
     TB_TEST_EXPECT_UINT(tb_file_browser_shown_count(browser), ==, 2);
@@ -866,10 +855,9 @@ TB_TEST(gui_files, a_dialog_chooses_a_folder)
     TB_TEST_EXPECT_INT(given.calls, ==, 1);
     TB_TEST_EXPECT_STRING(given.path, ==, root);
 
-    dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_FOLDER,
-                                                                    .directory = root,
-                                                                    .callback = on_answer,
-                                                                    .user = &given});
+    dialog = tb_gui_file_dialog(
+        fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_FOLDER,
+                                  .directory = root, .callback = on_answer, .user = &given));
     browser = tb_file_dialog_browser(dialog);
     wait_loaded(&fixture, browser);
     TB_TEST_REQUIRE(tb_widget_focus(tb_file_browser_list(browser)));
@@ -883,10 +871,9 @@ TB_TEST(gui_files, a_dialog_chooses_a_folder)
     TB_TEST_EXPECT_STRING(given.path, ==, expected);
 
     /* A folder that is not there is said so. */
-    dialog = tb_gui_file_dialog(fixture.gui, &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_FOLDER,
-                                                                    .directory = root,
-                                                                    .callback = on_answer,
-                                                                    .user = &given});
+    dialog = tb_gui_file_dialog(
+        fixture.gui, TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_FOLDER,
+                                  .directory = root, .callback = on_answer, .user = &given));
     TB_TEST_REQUIRE(tb_widget_set_text(tb_file_dialog_name_field(dialog), "nowhere"));
     TB_TEST_EXPECT(tb_file_dialog_accept(dialog));
     TB_TEST_EXPECT_INT(given.calls, ==, 2);

@@ -34,7 +34,7 @@ typedef struct capture
 
 static void capture_write(void *context, const char *bytes, size_t length)
 {
-    capture *const into = context;
+    capture *const into = (capture *)context;
     const size_t room = TEST_CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -51,7 +51,7 @@ typedef struct script
 
 static bool script_read(void *context, char *buffer, size_t capacity, size_t *length)
 {
-    script *const answers = context;
+    script *const answers = (script *)context;
     if (answers->next >= answers->count)
     {
         return false;
@@ -97,8 +97,8 @@ static bool fake_create(void *context, const char *path, char *message, size_t c
     (void)context;
     git_behavior.created_repositories++;
     (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
-    const bool made =
-        tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+    const bool made = tb_fs_make_directory(
+                          TB_LITERAL(tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
     if (git_behavior.fails)
     {
         (void)tb_fmt_buffer(message, capacity, "git init failed: fatal: no room");
@@ -148,7 +148,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = {path, tb_str_length(path)};
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -171,9 +171,9 @@ static void remove_tree(const char *path)
 static bool exists_in(const run *result, const char *name)
 {
     char path[TEST_PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", result->workspace, name);
-    return tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
+    return tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
 }
 
 static bool said(const capture *text, const char *expected)
@@ -213,9 +213,9 @@ static void run_new_with_git(run *result, const char *const *arguments, size_t a
     {
         line[index + 2u] = arguments[index];
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, result->workspace, sizeof(result->workspace)),
-        ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, result->workspace,
+                                              sizeof(result->workspace)),
+                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_process_current_directory(previous, sizeof(previous)), >, 0);
     TB_TEST_REQUIRE(tb_process_set_current_directory(result->workspace));
     (void)tb_command_register(commands, &create);
@@ -341,9 +341,9 @@ TB_TEST(host_new, edit_changes_a_derived_value_before_anything_is_written)
     TB_TEST_EXPECT(said(&result.output, "Module path\n  Where the package is fetched from.\n\n  "
                                         "github.com/michaellong/weather-report \xe2\x80\xba "));
     (void)tb_fmt_buffer(path, sizeof(path), "%s/Weather-Report/project.json", result.workspace);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 65536, &manifest), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
+                                         65536, &manifest),
+                         ==, TB_FS_OK);
     TB_TEST_EXPECT(tb_str_find((const char *)manifest.data, 0, TB_STR_END,
                                "\"module\": \"github.com/bluesentinelsec/weather\"") !=
                    TB_STR_NOT_FOUND);

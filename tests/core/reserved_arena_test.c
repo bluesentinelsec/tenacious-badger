@@ -48,7 +48,7 @@ TB_TEST(core_reserved_arena, objects_keep_addresses_and_contents_across_many_com
         size_t alignment = {0};
         alignment = (size_t)1 << tb_test_random_below(13);
         lengths[object] = 1 + (size_t)tb_test_random_below(8192);
-        objects[object] = tb_arena_alloc(arena, lengths[object], alignment);
+        objects[object] = (unsigned char *)tb_arena_alloc(arena, lengths[object], alignment);
         TB_TEST_EXPECT_UINT((uintptr_t)objects[object] % alignment, ==, 0);
         memset(objects[object], (int)(object & 255), lengths[object]);
         TB_TEST_EXPECT(tb_arena_committed_size(arena) >= committed);
@@ -70,7 +70,7 @@ TB_TEST(core_reserved_arena, reset_trims_to_policy_and_rewind_keeps_commitment)
     size_t committed = {0};
     info = tb_vm_get_info();
     arena = tb_arena_create_reserved((size_t)2 * 1024 * 1024);
-    first = tb_arena_alloc(arena, 64, 1);
+    first = (unsigned char *)tb_arena_alloc(arena, 64, 1);
     first[0] = 42;
     mark = tb_arena_get_mark(arena);
     (void)tb_arena_alloc(arena, (size_t)512 * 1024, 1);
@@ -98,7 +98,7 @@ TB_TEST(core_reserved_arena, reset_trims_to_policy_and_rewind_keeps_commitment)
 }
 static void allocate_after_exhaustion(void *context)
 {
-    (void)tb_arena_alloc(context, 1, 1);
+    (void)tb_arena_alloc((tb_arena *)context, 1, 1);
 }
 static void create_unrepresentable(void *context)
 {
@@ -112,7 +112,7 @@ TB_TEST(core_reserved_arena, exhaustion_is_bounded_and_fail_fast_has_a_fallible_
     unsigned char *bytes = NULL;
     arena = tb_arena_create_reserved(0);
     capacity = tb_arena_capacity(arena);
-    bytes = tb_arena_alloc(arena, capacity, 1);
+    bytes = (unsigned char *)tb_arena_alloc(arena, capacity, 1);
     bytes[0] = 1;
     bytes[capacity - 1] = 2;
     TB_TEST_EXPECT_UINT(tb_arena_remaining(arena), ==, 0);
@@ -137,14 +137,15 @@ TB_TEST(core_reserved_arena, allocator_extends_latest_block_across_commit_bounda
     info = tb_vm_get_info();
     arena = tb_arena_create_reserved(info.page_size * 32);
     allocator = tb_arena_allocator(arena);
-    bytes = tb_allocator_alloc(&allocator, 100, 16);
+    bytes = (unsigned char *)tb_allocator_alloc(&allocator, 100, 16);
     memset(bytes, 42, 100);
-    grown = tb_allocator_realloc(&allocator, bytes, 100, info.page_size * 3, 16);
+    grown = (unsigned char *)tb_allocator_realloc(&allocator, bytes, 100, info.page_size * 3, 16);
     TB_TEST_EXPECT_POINTER(grown, ==, bytes);
     TB_TEST_EXPECT_UINT(grown[99], ==, 42);
     memset(grown + 100, 24, info.page_size * 3 - 100);
     (void)tb_arena_alloc(arena, 32, 16);
-    moved = tb_allocator_realloc(&allocator, grown, info.page_size * 3, info.page_size * 4, 16);
+    moved = (unsigned char *)tb_allocator_realloc(&allocator, grown, info.page_size * 3,
+                                                  info.page_size * 4, 16);
     TB_TEST_EXPECT_POINTER(moved, !=, grown);
     TB_TEST_EXPECT_UINT(moved[99], ==, 42);
     TB_TEST_EXPECT_UINT(moved[info.page_size * 3 - 1], ==, 24);
@@ -172,7 +173,7 @@ static void invalid_reserved_contract(void *context)
 }
 static void set_retention_on_fixed(void *context)
 {
-    tb_arena_set_commit_retention(context, 0);
+    tb_arena_set_commit_retention((tb_arena *)context, 0);
 }
 TB_TEST(core_reserved_arena, configuration_requires_a_reserved_arena)
 {

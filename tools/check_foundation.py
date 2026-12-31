@@ -290,7 +290,8 @@ AUTHORIZED = {
        }.items()},
     # The program those tests run, in standard C, built without the engine.
     'tests/platform/process_child.c': (
-        {'printf', 'fprintf', 'fputs', 'fwrite', 'putchar', 'fopen', 'fclose', 'strcmp'},
+        {'printf', 'fprintf', 'fputs', 'fwrite', 'putchar', 'fopen', 'fopen_s', 'fclose',
+         'strcmp'},
         'is a program in standard C that the platform tests run as a child, built without '
         'the engine'),
     'tests/platform/win32/process_run_test.c': (
@@ -333,8 +334,8 @@ AUTHORIZED = {
     # The build runs badger-fontpack to make the engine's fonts, so it cannot
     # link the engine; it is built from the compressor's sources alone.
     'tools/fontpack/': (
-        {'malloc', 'realloc', 'free', 'fopen', 'fclose', 'fread', 'fseek', 'ftell', 'fprintf',
-         'fflush', 'remove', 'abort'},
+        {'malloc', 'realloc', 'free', 'fopen', 'fopen_s', 'fclose', 'fread', 'fseek',
+         'ftell', 'fprintf', 'fflush', 'remove', 'abort'},
         'builds the engine\'s embedded fonts, before the engine library exists'),
 
     # Benchmarks that measure the C library beside the module that replaces it.
@@ -348,7 +349,7 @@ AUTHORIZED = {
         {'snprintf'},
         'measures the C library beside badger/fmt.h'),
     'benchmarks/core/fs_bench.c': (
-        {'fopen', 'fclose', 'fread', 'fwrite'},
+        {'fopen', 'fopen_s', 'fclose', 'fread', 'fwrite'},
         'measures the C library\'s streams beside badger/fs.h'),
     'benchmarks/core/sort_bench.c': (
         {'qsort'},

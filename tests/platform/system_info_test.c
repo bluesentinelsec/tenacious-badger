@@ -459,11 +459,11 @@ typedef struct readings
 
 static void read_everything(void *argument)
 {
-    readings *const self = argument;
+    readings *const self = (readings *)argument;
     tb_system_memory memory = {0};
     tb_system_process_usage usage = {0};
     tb_system_processor_times times = {0};
-    tb_system_os os = {0};
+    tb_system_os os = TB_ZERO;
     uint64_t uptime = 0;
 
     self->memory = tb_system_get_memory(&memory);
@@ -479,8 +479,8 @@ static void read_everything(void *argument)
  * at once. */
 TB_TEST(platform_system, every_reading_is_given_to_several_threads_at_once)
 {
-    readings all[READER_COUNT] = {0};
-    tb_thread threads[READER_COUNT] = {0};
+    readings all[READER_COUNT] = TB_ZERO;
+    tb_thread threads[READER_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < READER_COUNT; index++)
     {

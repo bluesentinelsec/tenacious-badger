@@ -257,7 +257,7 @@ static NTSTATUS WINAPI fake_caps(PHIDP_PREPARSED_DATA data, PHIDP_CAPS caps)
 {
     const fake_device *const device = fake_owner((HANDLE)data);
 
-    *caps = (HIDP_CAPS){0};
+    *caps = TB_LITERAL(HIDP_CAPS){0};
     caps->InputReportByteLength = (USHORT)device->input_length;
     caps->OutputReportByteLength = (USHORT)device->output_length;
     caps->FeatureReportByteLength = (USHORT)device->feature_length;
@@ -269,7 +269,7 @@ static NTSTATUS WINAPI fake_caps(PHIDP_PREPARSED_DATA data, PHIDP_CAPS caps)
 static BOOLEAN WINAPI fake_get_feature(HANDLE file, PVOID buffer, ULONG length)
 {
     fake_device *const device = fake_owner(file);
-    uint8_t *const report = buffer;
+    uint8_t *const report = (uint8_t *)buffer;
     const uint8_t id = report[0];
     size_t size = 0;
 
@@ -487,7 +487,7 @@ static BOOL WINAPI fake_read_file(HANDLE file, LPVOID buffer, DWORD length, LPDW
         SetLastError(ERROR_DEVICE_NOT_CONNECTED);
         return FALSE;
     }
-    if (fake_take(device, buffer, &received))
+    if (fake_take(device, (uint8_t *)buffer, &received))
     {
         overlapped->Internal = FAKE_DONE;
         overlapped->InternalHigh = received;
@@ -495,7 +495,7 @@ static BOOL WINAPI fake_read_file(HANDLE file, LPVOID buffer, DWORD length, LPDW
     }
     overlapped->Internal = FAKE_PENDING;
     device->pending_read = overlapped;
-    device->pending_buffer = buffer;
+    device->pending_buffer = (uint8_t *)buffer;
     SetLastError(ERROR_IO_PENDING);
     return FALSE;
 }
@@ -595,7 +595,7 @@ static const tb_hid_calls fake_calls = {
  * its WinUSB vendor interface, in one device container. */
 static void fake_switch2(size_t index, const wchar_t *hid_path, const wchar_t *usb_path)
 {
-    fake.devices[index] = (fake_device){
+    fake.devices[index] = TB_LITERAL(fake_device){
         .hid_path = hid_path,
         .usb_path = usb_path,
         .container = {0x380e34d4u + (unsigned long)index, 0x8c8d, 0x5f46, {0x9c, 0xbc}},
@@ -612,7 +612,7 @@ static void fake_switch2(size_t index, const wchar_t *hid_path, const wchar_t *u
  * `address`. */
 static void fake_dualsense(size_t index, const wchar_t *hid_path, bool bluetooth, uint8_t address)
 {
-    fake.devices[index] = (fake_device){
+    fake.devices[index] = TB_LITERAL(fake_device){
         .hid_path = hid_path,
         .container = {0x5f0a1e00u + (unsigned long)index},
         .vendor = TB_DUALSENSE_VENDOR,
@@ -638,7 +638,7 @@ static const wchar_t second_usb[] =
 
 static tb_gamepad_system *fake_open(const char *ignored, bool thread)
 {
-    fake = (fake_system){0};
+    fake = TB_LITERAL(fake_system){0};
     fake_now = 0;
     fake_switch2(0, first_hid, first_usb);
     return tb_gamepad_system_make(&tb_hid_gamepad_ops,
@@ -677,7 +677,7 @@ TB_TEST(platform_win32_gamepad_rawhid, a_switch2_pad_is_found_and_set_up)
 {
     tb_gamepad_system *const system = fake_open(NULL, false);
     tb_gamepad_info info = {0};
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     tb_gamepad_system_poll(system);
     TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
@@ -772,12 +772,12 @@ TB_TEST(platform_win32_gamepad_rawhid, each_pad_has_its_own_channel)
 
     fake_switch2(1, second_hid, second_usb);
     /* A third device whose WinUSB interface is in no pad's container. */
-    fake.devices[2] = (fake_device){.hid_path = L"\\\\?\\HID#VID_1234&PID_5678#1#{x}",
-                                    .usb_path = L"\\\\?\\usb#vid_1234&pid_5678#2#{y}",
-                                    .container = {7},
-                                    .vendor = 0x1234,
-                                    .product = 0x5678,
-                                    .present = true};
+    fake.devices[2] = TB_LITERAL(fake_device){.hid_path = L"\\\\?\\HID#VID_1234&PID_5678#1#{x}",
+                                              .usb_path = L"\\\\?\\usb#vid_1234&pid_5678#2#{y}",
+                                              .container = {7},
+                                              .vendor = 0x1234,
+                                              .product = 0x5678,
+                                              .present = true};
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT(state_at(system, 0).connected);
     TB_TEST_EXPECT(state_at(system, 1).connected);
@@ -800,7 +800,8 @@ TB_TEST(platform_win32_gamepad_rawhid, a_read_only_pad_cannot_rumble)
     tb_gamepad_get_info(system, 0, &info);
     TB_TEST_EXPECT(state_at(system, 0).connected);
     TB_TEST_EXPECT_HEX(info.capabilities, ==, 0);
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 1.0}));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 1.0)));
     TB_TEST_EXPECT_UINT(fake.devices[0].writes, ==, 0u);
     tb_gamepad_system_close(system);
 }
@@ -831,7 +832,7 @@ TB_TEST(platform_win32_gamepad_rawhid, a_pad_that_fails_to_open_is_closed)
 TB_TEST(platform_win32_gamepad_rawhid, pads_go_and_come)
 {
     tb_gamepad_system *const system = fake_open(NULL, false);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     size_t listed = 0;
 
     tb_gamepad_system_poll(system);
@@ -884,7 +885,8 @@ TB_TEST(platform_win32_gamepad_rawhid, rumble_is_sent_again_while_it_runs)
     fake_device *const device = &fake.devices[0];
 
     tb_gamepad_system_poll(system);
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.5f, 0.5f, 0.1}));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.5f, 0.5f, 0.1)));
     TB_TEST_EXPECT_UINT(device->writes, ==, 1u);
     TB_TEST_EXPECT_HEX(device->last_write[0], ==, TB_SWITCH2_REPORT_RUMBLE);
     TB_TEST_EXPECT_HEX(device->last_write[6], !=, 0);
@@ -903,7 +905,7 @@ TB_TEST(platform_win32_gamepad_rawhid, refresh_sends_what_is_due)
     tb_gamepad_pad pads[TB_GAMEPAD_SLOT_COUNT] = {0};
     const uint64_t period = 8u * FAKE_MILLISECONDS;
 
-    fake = (fake_system){0};
+    fake = TB_LITERAL(fake_system){0};
     fake_now = 0;
     fake_switch2(0, first_hid, first_usb);
     device = &fake.devices[0];
@@ -947,7 +949,7 @@ TB_TEST(platform_win32_gamepad_rawhid, a_hung_write_is_cancelled)
 
     tb_gamepad_system_poll(system);
     fake.devices[0].writes_hang = true;
-    (void)tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.5f, 0.5f, 0.1});
+    (void)tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.5f, 0.5f, 0.1));
     TB_TEST_EXPECT_UINT(fake.devices[0].writes, ==, 1u);
     TB_TEST_EXPECT_UINT(fake.cancels, ==, 1u);
     fake.devices[0].writes_hang = false;
@@ -961,8 +963,10 @@ TB_TEST(platform_win32_gamepad_rawhid, the_rumble_thread_ends_with_the_system)
     tb_gamepad_system *const system = fake_open(NULL, true);
 
     tb_gamepad_system_poll(system);
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.5f, 0.5f, 0.1}));
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.4f, 0.4f, 0.1}));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.5f, 0.5f, 0.1)));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.4f, 0.4f, 0.1)));
     tb_gamepad_system_close(system);
     TB_TEST_EXPECT_UINT(fake.devices[0].writes, >=, 3u);
     TB_TEST_EXPECT_INT(fake.handles, ==, 0);
@@ -983,7 +987,7 @@ static const wchar_t other_bluetooth[] =
 
 static tb_gamepad_system *fake_open_empty(const char *ignored)
 {
-    fake = (fake_system){0};
+    fake = TB_LITERAL(fake_system){0};
     fake_now = 0;
     return tb_gamepad_system_make(&tb_hid_gamepad_ops,
                                   tb_hid_gamepads_make(&fake_calls, ignored, fake_clock, false),
@@ -1042,7 +1046,8 @@ TB_TEST(platform_win32_gamepad_rawhid, a_dualsense_over_usb)
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT_HEX(state_at(system, 0).buttons, ==, 1u << TB_GAMEPAD_BUTTON_SOUTH);
 
-    TB_TEST_REQUIRE(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 0.0f, 0.1}));
+    TB_TEST_REQUIRE(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 0.0f, 0.1)));
     TB_TEST_EXPECT_UINT(device->writes, ==, 3u);
     TB_TEST_EXPECT_HEX(device->last_write[4], ==, 0xff);
     tb_gamepad_system_close(system);
@@ -1083,7 +1088,7 @@ TB_TEST(platform_win32_gamepad_rawhid, a_dualsense_over_bluetooth)
 TB_TEST(platform_win32_gamepad_rawhid, one_pad_two_ways_is_read_once)
 {
     tb_gamepad_system *const system = fake_open_empty(NULL);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     fake_dualsense(0, dualsense_bluetooth, true, 0x50);
     fake_dualsense(1, dualsense_usb, false, 0x50);

@@ -19,24 +19,24 @@ typedef struct checksum_state
 
 static void run_crc32(void *context)
 {
-    const checksum_state *const state = context;
+    const checksum_state *const state = (const checksum_state *)context;
     tb_bench_keep(tb_crc32(state->bytes, state->size));
 }
 
 static void run_crc32_bytewise(void *context)
 {
-    const checksum_state *const state = context;
+    const checksum_state *const state = (const checksum_state *)context;
     uint32_t value = 0xFFFFFFFFu;
     for (size_t index = 0; index < state->size; index++)
     {
         value = (value >> 8) ^ state->table[(value ^ state->bytes[index]) & 0xFFu];
     }
-    tb_bench_keep(~value);
+    tb_bench_keep((uint64_t)(uint32_t)~value);
 }
 
 static void run_adler32(void *context)
 {
-    const checksum_state *const state = context;
+    const checksum_state *const state = (const checksum_state *)context;
     tb_bench_keep(tb_adler32(state->bytes, state->size));
 }
 
@@ -55,7 +55,7 @@ void tb_bench_checksum(tb_bench *bench)
         return;
     }
     state.size = tb_bench_size(bench, CHECKSUM_SIZE);
-    state.bytes = tb_malloc(state.size);
+    state.bytes = (unsigned char *)tb_malloc(state.size);
     for (size_t index = 0; index < state.size; index++)
     {
         state.bytes[index] = (unsigned char)tb_bench_random(&random);

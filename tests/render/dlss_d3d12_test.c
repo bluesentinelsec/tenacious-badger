@@ -47,21 +47,21 @@ static void open_screen(screen *opened)
     tb_upscaler_error why = {0};
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "dlss", .width = WIDTH, .height = HEIGHT, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "dlss", .width = WIDTH,
+                                      .height = HEIGHT, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
-                                             .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                             .validation = true};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_D3D12,
+                                                       .adapter = TB_RHI_ADAPTER_HIGH_PERFORMANCE,
+                                                       .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(opened->window);
@@ -87,17 +87,19 @@ static void draw_blocks(screen *opened, int frames, float pan)
         const float aside = pan * (float)(frame + 1 - frames);
         tb_camera camera = tb_camera_perspective(tb_radians(50.0f));
 
-        TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){aside, aside * 0.5f, 8},
-                                          (tb_vec3){aside, aside * 0.5f, 0}));
-        TB_TEST_REQUIRE(
-            tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.02f, 0.02f, 0.02f, 1}));
+        TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){aside, aside * 0.5f, 8},
+                                          TB_LITERAL(tb_vec3){aside, aside * 0.5f, 0}));
+        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                                TB_LITERAL(tb_vec4){0.02f, 0.02f, 0.02f, 1}));
         for (int index = 0; index < 91; index++)
         {
             const tb_vec3 at = {(float)(index % 13 - 6), (float)(index / 13 - 3), 0.0f};
-            const tb_quat turn = tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, 0.35f * (float)index);
-            tb_renderer_draw_mesh_shaded(opened->renderer, opened->cube,
-                                         tb_mat4_from_trs(at, turn, (tb_vec3){0.8f, 0.05f, 0.05f}),
-                                         (tb_vec4){0.6f, 0.6f, 0.6f, 1}, TB_MESH_FLAT);
+            const tb_quat turn =
+                tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, 0.35f * (float)index);
+            tb_renderer_draw_mesh_shaded(
+                opened->renderer, opened->cube,
+                tb_mat4_from_trs(at, turn, TB_LITERAL(tb_vec3){0.8f, 0.05f, 0.05f}),
+                TB_LITERAL(tb_vec4){0.6f, 0.6f, 0.6f, 1}, TB_MESH_FLAT);
         }
         if (frame + 1 == frames)
         {
@@ -112,19 +114,21 @@ static void draw_wall(screen *opened, int frames)
 {
     tb_camera camera = tb_camera_perspective(tb_radians(50.0f));
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 8}, (tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 8}, TB_LITERAL(tb_vec3){0, 0, 0}));
     for (int frame = 0; frame < frames; frame++)
     {
-        TB_TEST_REQUIRE(
-            tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0.02f, 0.02f, 0.02f, 1}));
+        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera,
+                                                TB_LITERAL(tb_vec4){0.02f, 0.02f, 0.02f, 1}));
         tb_renderer_draw_mesh(opened->renderer, opened->cube,
-                              tb_mat4_from_trs((tb_vec3){0, 0, -1}, tb_quat_identity(),
-                                               (tb_vec3){20.0f, 20.0f, 1.0f}),
-                              (tb_vec4){0.6f, 0.4f, 0.3f, 1});
+                              tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, 0, -1}, tb_quat_identity(),
+                                               TB_LITERAL(tb_vec3){20.0f, 20.0f, 1.0f}),
+                              TB_LITERAL(tb_vec4){0.6f, 0.4f, 0.3f, 1});
         tb_renderer_draw_mesh(opened->renderer, opened->cube,
-                              tb_mat4_from_trs((tb_vec3){0.5f, 0.5f, 1.5f}, tb_quat_identity(),
-                                               (tb_vec3){1.5f, 1.5f, 1.5f}),
-                              (tb_vec4){0.2f, 0.5f, 0.7f, 1});
+                              tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.5f, 0.5f, 1.5f},
+                                               tb_quat_identity(),
+                                               TB_LITERAL(tb_vec3){1.5f, 1.5f, 1.5f}),
+                              TB_LITERAL(tb_vec4){0.2f, 0.5f, 0.7f, 1});
         if (frame + 1 == frames)
         {
             tb_renderer_capture_next_frame(opened->renderer);
@@ -167,10 +171,10 @@ TB_TEST(dlss_d3d12, it_gathers_the_detail_of_the_frames_before)
     const uint8_t *captured = tb_renderer_captured(opened.renderer, &width, &height);
     TB_TEST_REQUIRE(captured != NULL);
     const size_t count = (size_t)width * height;
-    uint8_t *const reference = tb_malloc(count * 4u);
+    uint8_t *const reference = (uint8_t *)tb_malloc(count * 4u);
     memcpy(reference, captured, count * 4u);
 
-    quality = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
+    quality = TB_LITERAL(tb_renderer_quality) TB_RENDERER_QUALITY_INIT;
     quality.upscaler = "dlss";
     quality.upscaler_mode = TB_UPSCALER_MODE_PERFORMANCE;
     tb_renderer_set_quality(opened.renderer, &quality);
@@ -207,7 +211,7 @@ TB_TEST(dlss_d3d12, it_denoises_what_rays_trace)
 {
     screen opened = {0};
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_upscaler_status status = {0};
     tb_light sun = TB_LIGHT_INIT;
     uint32_t width = 0;
@@ -222,7 +226,7 @@ TB_TEST(dlss_d3d12, it_denoises_what_rays_trace)
         TB_TEST_SKIP("no rays here: %s", capabilities.ray_tracing_reason);
     }
     sun.kind = TB_LIGHT_DIRECTIONAL;
-    sun.direction = (tb_vec3){-0.5f, -0.5f, -1.0f};
+    sun.direction = TB_LITERAL(tb_vec3){-0.5f, -0.5f, -1.0f};
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &sun).id != 0);
     quality.upscaler = "dlss";
     quality.ray_shadows = true;
@@ -245,7 +249,7 @@ TB_TEST(dlss_d3d12, it_denoises_what_rays_trace)
         if (engine)
         {
             TB_TEST_EXPECT(!status.denoised);
-            reference = tb_malloc(count * 4u);
+            reference = (uint8_t *)tb_malloc(count * 4u);
             memcpy(reference, pixels, count * 4u);
             continue;
         }

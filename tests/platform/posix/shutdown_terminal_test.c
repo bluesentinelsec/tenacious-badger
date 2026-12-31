@@ -1,4 +1,6 @@
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #define _DARWIN_C_SOURCE
 /* The shutdown interface and a raw terminal together, on Linux and macOS:
  * both catch SIGTERM, the terminal to put its mode back before the process
@@ -65,7 +67,7 @@ static bool is_cooked(int descriptor)
 
 static bool handler_is_default(int number)
 {
-    struct sigaction current = {0};
+    struct sigaction current = TB_ZERO;
     return sigaction(number, NULL, &current) == 0 && (current.sa_flags & SA_SIGINFO) == 0 &&
            current.sa_handler == SIG_DFL;
 }
@@ -74,7 +76,7 @@ static bool handler_is_default(int number)
  * `saved` receives what it had. */
 static void make_default(struct sigaction *saved)
 {
-    struct sigaction standard = {0};
+    struct sigaction standard = TB_ZERO;
     standard.sa_handler = SIG_DFL;
     (void)sigemptyset(&standard.sa_mask);
     (void)sigaction(SIGTERM, &standard, saved);
@@ -86,7 +88,7 @@ static void make_default(struct sigaction *saved)
 TB_TEST(platform_shutdown_terminal, a_request_reaches_a_program_that_went_raw_before_it_listened)
 {
     pty pair = {-1, -1};
-    struct sigaction saved = {0};
+    struct sigaction saved = TB_ZERO;
     tb_terminal *terminal = NULL;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 
@@ -118,7 +120,7 @@ TB_TEST(platform_shutdown_terminal, a_request_reaches_a_program_that_went_raw_be
 TB_TEST(platform_shutdown_terminal, a_request_reaches_a_program_that_listened_before_it_went_raw)
 {
     pty pair = {-1, -1};
-    struct sigaction saved = {0};
+    struct sigaction saved = TB_ZERO;
     tb_terminal *terminal = NULL;
     tb_terminal_error error = TB_TERMINAL_ERROR_INIT;
 

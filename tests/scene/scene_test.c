@@ -42,7 +42,7 @@ static const memory_file *memory_find(const memory_files *files, const char *nam
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    const memory_file *const file = memory_find(state, name, length);
+    const memory_file *const file = memory_find((const memory_files *)state, name, length);
     if (file == NULL)
     {
         return TB_VFS_NOT_FOUND;
@@ -53,12 +53,12 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = memory_find(state, name, length);
+    const memory_file *const file = memory_find((const memory_files *)state, name, length);
     if (file == NULL)
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->text)};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->text)};
     return TB_VFS_OK;
 }
 
@@ -97,15 +97,16 @@ typedef struct fixture
 
 static void fixture_open(fixture *test, const memory_file *files, size_t count)
 {
-    *test = (fixture){.files = {files, count},
-                      .vfs = tb_vfs_create(NULL),
-                      .diagnostics = tb_data_diagnostics_create()};
+    *test = TB_LITERAL(fixture){.files = {files, count},
+                                .vfs = tb_vfs_create(NULL),
+                                .diagnostics = tb_data_diagnostics_create()};
     const tb_allocator allocator = tb_counting_allocator_start(&test->memory);
     test->registry = tb_data_registry_create(&allocator);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(test->registry), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_vfs_mount(test->vfs, "", 0,
-                     (tb_vfs_source){.functions = &memory_source, .state = &test->files}, 0),
+                     TB_LITERAL(tb_vfs_source){.functions = &memory_source, .state = &test->files},
+                     0),
         ==, TB_VFS_OK);
 }
 
@@ -120,7 +121,7 @@ static void fixture_close(fixture *test)
 
 static void print_diagnostics(const tb_data_diagnostics *diagnostics)
 {
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
@@ -150,7 +151,7 @@ static const memory_file level_files[] = {
 /* Actors in order: by `order`, then ID; children under their parents. */
 TB_TEST(scene_graph, a_scene_is_a_tree_of_actors_in_order)
 {
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
     tb_actor actor = TB_ACTOR_NONE;
     char path[64] = {0};
@@ -196,7 +197,7 @@ TB_TEST(scene_graph, a_scene_is_a_tree_of_actors_in_order)
  * its overrides change them there alone. */
 TB_TEST(scene_graph, an_instance_places_a_scene_with_its_overrides)
 {
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
     tb_actor gun = TB_ACTOR_NONE;
     tb_actor child = TB_ACTOR_NONE;
@@ -243,9 +244,9 @@ TB_TEST(scene_graph, an_override_of_nothing_is_an_error)
               "\"/Game/barrel.mesh\"}}}}}"},
         {"Game/barrel.mesh", "a mesh"},
     };
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     fixture_open(&test, files, TB_TEST_COUNT_OF(files));
     TB_TEST_EXPECT_UINT(tb_scene_load(test.registry, test.vfs, "/Game/a.scene.json", NULL, &scene,
@@ -280,7 +281,7 @@ TB_TEST(scene_graph, an_error_only_the_merged_scene_has_is_reported)
               "\"/Game/barrel.mesh\"}}}}}"},
         {"Game/barrel.mesh", "a mesh"},
     };
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
     tb_actor spawned = TB_ACTOR_NONE;
 
@@ -319,7 +320,7 @@ TB_TEST(scene_graph, a_scene_extends_its_base)
               "\"actors\":{\"lamp\":{\"name\":\"Night lamp\",\"components\":{\"light\":{"
               "\"intensity\":3}},\"children\":{\"moth\":{}}},\"moon\":{}}}"},
     };
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
     tb_actor lamp = TB_ACTOR_NONE;
     double position[3] = {0.0, 0.0, 0.0};
@@ -354,7 +355,7 @@ TB_TEST(scene_graph, cycles_and_missing_scenes_are_refused)
         {"Game/c.scene.json",
          HEAD "\"id\":\"c\",\"actors\":{\"d\":{\"instance\":\"/Game/gone.scene.json\"}}}"},
     };
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
 
     fixture_open(&test, files, TB_TEST_COUNT_OF(files));
@@ -368,7 +369,7 @@ TB_TEST(scene_graph, cycles_and_missing_scenes_are_refused)
                                       test.diagnostics),
                         ==, TB_SCENE_INVALID);
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_data_diagnostics_count(test.diagnostics), ==, 1);
         tb_data_diagnostics_at(test.diagnostics, 0, &diagnostic);
         TB_TEST_EXPECT_STRING(diagnostic.reason, ==, "no such file");
@@ -387,7 +388,7 @@ TB_TEST(scene_graph, cycles_and_missing_scenes_are_refused)
 
 TB_TEST(scene_graph, a_removed_actor_takes_its_children_and_its_handles_go_stale)
 {
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene *scene = NULL;
     tb_actor ship = TB_ACTOR_NONE;
     tb_actor tip = TB_ACTOR_NONE;
@@ -430,7 +431,7 @@ TB_TEST(scene_graph, the_stack_pauses_what_is_under_an_overlay)
         {"Game/hud.scene.json", HEAD "\"id\":\"hud\",\"role\":\"menu\"}"},
         {"Game/pause.scene.json", HEAD "\"id\":\"pause\",\"role\":\"overlay\"}"},
     };
-    fixture test = {0};
+    fixture test = TB_ZERO;
     tb_scene_stack *const stack = tb_scene_stack_create();
 
     fixture_open(&test, files, TB_TEST_COUNT_OF(files));

@@ -26,9 +26,9 @@ extern const size_t tb_font_files_count;
 static tb_font_result open_exact(const test_font *made, tb_font **font, tb_font_error *error,
                                  uint8_t **bytes)
 {
-    uint8_t *buffer = tb_malloc(FONT_BUFFER);
+    uint8_t *buffer = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, buffer, FONT_BUFFER);
-    *bytes = tb_malloc(length);
+    *bytes = (uint8_t *)tb_malloc(length);
     memcpy(*bytes, buffer, length);
     tb_free(buffer);
     return tb_font_open(*bytes, length, NULL, font, error);
@@ -637,7 +637,7 @@ TB_TEST(font_damage, every_check_of_opening_fails_with_its_reason)
         test_font *made = test_font_create();
         each->damage(made);
         tb_font *font = NULL;
-        tb_font_error error = {0};
+        tb_font_error error = TB_ZERO;
         uint8_t *bytes = NULL;
         const tb_font_result result = open_exact(made, &font, &error, &bytes);
         TB_TEST_EXPECT_UINT(result, ==, each->result);
@@ -654,7 +654,7 @@ TB_TEST(font_damage, every_check_of_opening_fails_with_its_reason)
 /* Open bytes of a length; the bytes are copied to memory of exactly that length. */
 static tb_font_result open_bytes(const uint8_t *source, size_t length, tb_font_error *error)
 {
-    uint8_t *bytes = tb_malloc(length == 0 ? 1 : length);
+    uint8_t *bytes = (uint8_t *)tb_malloc(length == 0 ? 1 : length);
     if (length != 0)
     {
         memcpy(bytes, source, length);
@@ -669,9 +669,9 @@ static tb_font_result open_bytes(const uint8_t *source, size_t length, tb_font_e
 TB_TEST(font_damage, the_directory_is_checked)
 {
     test_font *made = test_font_create();
-    uint8_t *bytes = tb_malloc(FONT_BUFFER);
+    uint8_t *bytes = (uint8_t *)tb_malloc(FONT_BUFFER);
     const size_t length = test_font_write(made, bytes, FONT_BUFFER);
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(open_bytes(bytes, 0, &error), ==, TB_FONT_TRUNCATED);
     TB_TEST_EXPECT_STRING(error.reason, ==, "the table directory is cut off");
@@ -970,7 +970,7 @@ TB_TEST(font_damage, every_check_of_an_outline_fails_with_its_reason)
         /* A failure leaves the arena as it was. */
         const size_t remaining = tb_arena_remaining(arena);
         tb_font_outline outline = {0};
-        tb_font_error error = {0};
+        tb_font_error error = TB_ZERO;
         TB_TEST_EXPECT_UINT(tb_font_get_outline(font, 1, arena, &outline, &error), ==,
                             each->result);
         TB_TEST_EXPECT_UINT(error.result, ==, each->result);
@@ -1018,7 +1018,7 @@ static void read_everything(const tb_font *font, tb_arena *arena, uint16_t strid
         tb_font_glyph_metrics advance = {0};
         tb_font_get_glyph_metrics(font, (uint16_t)glyph, &advance);
         tb_font_outline outline = {0};
-        tb_font_error error = {0};
+        tb_font_error error = TB_ZERO;
         const tb_font_result result =
             tb_font_get_outline(font, (uint16_t)glyph, arena, &outline, &error);
         if (result != TB_FONT_OK)
@@ -1038,13 +1038,13 @@ static void read_everything(const tb_font *font, tb_arena *arena, uint16_t strid
 /* Open the bytes, in memory of exactly their length; read all of a font that opens. */
 static void open_damaged(const uint8_t *source, size_t length, tb_arena *arena, uint16_t stride)
 {
-    uint8_t *bytes = tb_malloc(length == 0 ? 1 : length);
+    uint8_t *bytes = (uint8_t *)tb_malloc(length == 0 ? 1 : length);
     if (length != 0)
     {
         memcpy(bytes, source, length);
     }
     tb_font *font = NULL;
-    tb_font_error error = {0};
+    tb_font_error error = TB_ZERO;
     const tb_font_result result = tb_font_open(bytes, length, NULL, &font, &error);
     if (result == TB_FONT_OK)
     {
@@ -1112,7 +1112,7 @@ TB_TEST(font_damage, fonts_corrupted_anywhere_open_or_fail_cleanly)
     for (size_t index = 0; index < tb_font_files_count; index++)
     {
         const tb_test_file *file = &tb_font_files[index];
-        uint8_t *copy = tb_malloc(file->length);
+        uint8_t *copy = (uint8_t *)tb_malloc(file->length);
         memcpy(copy, file->bytes, file->length);
         const size_t rounds = file->length > 100000 ? 400 : 1000;
         for (size_t round = 0; round < rounds; round++)

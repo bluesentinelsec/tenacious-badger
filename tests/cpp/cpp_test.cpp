@@ -11,6 +11,8 @@
 #include "badger/fmt.h"
 #include "badger/gui.h"
 #include "badger/keymap.h"
+#include "badger/language.h"
+#include "badger/log.h"
 #include "badger/math.h"
 #include "badger/test.h"
 #include "badger/text.h"
@@ -34,6 +36,39 @@ TB_TEST(cpp, a_macro_that_makes_a_value_makes_one)
     TB_TEST_EXPECT(key.key == TB_KEYSTROKE_CHARACTER);
     TB_TEST_EXPECT(value.type == TB_GUI_TYPE_INT && value.integer == 7);
     use_starting_values();
+}
+
+static double sum_of(const double *values, size_t count)
+{
+    double sum = 0.0;
+
+    for (size_t index = 0; index < count; index++)
+    {
+        sum += values[index];
+    }
+    return sum;
+}
+
+/* An array made in place lives until the function given it returns, and is counted. */
+TB_TEST(cpp, an_array_is_made_where_a_function_takes_it)
+{
+    const size_t count = sizeof(TB_TEMPORARY_ARRAY(double, 1.0, 2.5)) / sizeof(double);
+    tb_log *const log = tb_log_get("cpp");
+
+    TB_TEST_EXPECT(sum_of(TB_TEMPORARY_ARRAY(double, 1.0, 2.5), count) == 3.5);
+    TB_TEST_EXPECT(tb_log_set_fields(log, TB_LOG_FIELDS(tb_log_field_text("host", "here"),
+                                                        tb_log_field_integer("attempt", 3))) ==
+                   TB_LOG_OK);
+    TB_TEST_EXPECT(tb_log_set_fields(log, nullptr, 0) == TB_LOG_OK);
+}
+
+/* Each value is at the index it names, since the table has every index in order. */
+TB_TEST(cpp, a_table_is_written_by_its_indices)
+{
+    static const char *const names[] = {TB_ENTRY(TB_LOG_OK, "ok"), TB_ENTRY(TB_LOG_OK + 1, "not")};
+
+    TB_TEST_EXPECT_STRING(names[TB_LOG_OK], ==, "ok");
+    TB_TEST_EXPECT_STRING(names[TB_LOG_OK + 1], ==, "not");
 }
 
 /* A structure of the program's own, in the engine's memory. */

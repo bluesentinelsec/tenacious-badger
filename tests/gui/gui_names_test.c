@@ -98,7 +98,7 @@ typedef struct applied
 
 static void on_apply(const tb_gui_event *event, void *user)
 {
-    applied *const seen = user;
+    applied *const seen = (applied *)user;
     seen->count++;
     seen->widget = event->widget;
 }
@@ -144,7 +144,7 @@ TB_TEST(gui_names, a_file_connects_a_command_by_its_name)
     TB_TEST_REQUIRE(tb_widget_invoke(button));
     TB_TEST_EXPECT_INT(seen.count, ==, 2);
     tb_widget made = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(
         tb_gui_load(tb_gui_root(fixture.gui), text, sizeof(text) - 1, NULL, &made, &error), ==,
         TB_GUI_FILE_INVALID);
@@ -163,7 +163,7 @@ TB_TEST(gui_names, saving_writes_a_command_by_its_first_name)
     applied seen = {0};
     const tb_widget button =
         tb_button(tb_gui_root(fixture.gui),
-                  &(tb_button_desc){.text = "Go", .command = on_apply, .user = &seen});
+                  TB_TEMPORARY(tb_button_desc, .text = "Go", .command = on_apply, .user = &seen));
     tb_stream stream = {0};
     size_t length = 0;
 
@@ -173,7 +173,7 @@ TB_TEST(gui_names, saving_writes_a_command_by_its_first_name)
     tb_stream_open_buffer(NULL, &stream);
     TB_TEST_REQUIRE_UINT(tb_gui_save(button, &stream, NULL), ==, TB_GUI_FILE_OK);
     const char *const bytes = (const char *)tb_stream_buffer_bytes(&stream, &length);
-    char *const text = tb_malloc(length + 1);
+    char *const text = (char *)tb_malloc(length + 1);
     memcpy(text, bytes, length);
     text[length] = '\0';
     TB_TEST_EXPECT(tb_str_find(text, 0, TB_STR_END, "\"command\": \"go\"") != TB_STR_NOT_FOUND);

@@ -24,7 +24,7 @@ typedef struct atomic_state
 
 static void run_add(void *context)
 {
-    atomic_state *const state = context;
+    atomic_state *const state = (atomic_state *)context;
     uint64_t last = 0;
 
     for (size_t round = 0; round < state->operations; round++)
@@ -36,7 +36,7 @@ static void run_add(void *context)
 
 static void run_load(void *context)
 {
-    atomic_state *const state = context;
+    atomic_state *const state = (atomic_state *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < state->operations; round++)
@@ -50,7 +50,7 @@ static void run_load(void *context)
  * compute again when another thread got there first. */
 static void run_compare_exchange(void *context)
 {
-    atomic_state *const state = context;
+    atomic_state *const state = (atomic_state *)context;
     uint32_t seen = tb_platform_atomic_u32_load(&state->word);
 
     for (size_t round = 0; round < state->operations; round++)
@@ -65,7 +65,7 @@ static void run_compare_exchange(void *context)
 
 static void run_exchange(void *context)
 {
-    atomic_state *const state = context;
+    atomic_state *const state = (atomic_state *)context;
     void *held = state;
 
     for (size_t round = 0; round < state->operations; round++)
@@ -77,8 +77,8 @@ static void run_exchange(void *context)
 
 void tb_bench_atomic(tb_bench *bench)
 {
-    atomic_state alone = {0};
-    atomic_state contended = {0};
+    atomic_state alone = TB_ZERO;
+    atomic_state contended = TB_ZERO;
     tb_bench_case additions[2] = {
         {.name = "add to an atomic size", .variant = "badger", .run = run_add},
         {.name = "add to an atomic size on 8 threads at once",

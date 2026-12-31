@@ -21,19 +21,19 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "canvas", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "canvas", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = backend, .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -53,7 +53,7 @@ static void close_screen(screen *opened)
 static void begin(tb_renderer *renderer)
 {
     const tb_camera camera = tb_camera_orthographic(10.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
 }
 
 /* ---------------------------------------------------------------------------
@@ -82,46 +82,51 @@ static void draw_scene(tb_renderer *renderer, const tb_image *checker, const tb_
     const tb_canvas_view doubled = {.origin = {0, 100}, .scale = 2.0f};
 
     /* Edges on whole pixels are crisp. */
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){10, 10, 40, 30}, (tb_vec4){1, 0, 0, 1});
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){10, 10, 40, 30},
+                        TB_LITERAL(tb_vec4){1, 0, 0, 1});
     /* Layer 1 is over layer 0, though drawn first. */
     tb_canvas_set_layer(renderer, 1);
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){20, 20, 20, 20}, (tb_vec4){0, 1, 0, 1});
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){20, 20, 20, 20},
+                        TB_LITERAL(tb_vec4){0, 1, 0, 1});
     tb_canvas_set_layer(renderer, 0);
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){25, 25, 20, 20}, (tb_vec4){0, 0, 1, 1});
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){25, 25, 20, 20},
+                        TB_LITERAL(tb_vec4){0, 0, 1, 1});
     /* Half-transparent white over black is half gray. */
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){100, 10, 20, 20}, (tb_vec4){1, 1, 1, 0.5f});
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){100, 10, 20, 20},
+                        TB_LITERAL(tb_vec4){1, 1, 1, 0.5f});
     /* A rounded rectangle leaves its corners out. */
-    tb_canvas_fill_rounded_rect(renderer, (tb_canvas_rect){60, 10, 30, 30}, 10,
-                                (tb_vec4){1, 0.6f, 0, 1});
+    tb_canvas_fill_rounded_rect(renderer, TB_LITERAL(tb_canvas_rect){60, 10, 30, 30}, 10,
+                                TB_LITERAL(tb_vec4){1, 0.6f, 0, 1});
     /* An outline, its inside empty. */
-    tb_canvas_stroke_rect(renderer, (tb_canvas_rect){100, 40, 30, 30}, 2, (tb_vec4){0, 1, 1, 1});
+    tb_canvas_stroke_rect(renderer, TB_LITERAL(tb_canvas_rect){100, 40, 30, 30}, 2,
+                          TB_LITERAL(tb_vec4){0, 1, 1, 1});
     /* A circle whose edge crosses a pixel's middle covers half of it. */
-    tb_canvas_fill_circle(renderer, (tb_vec2){130.5f, 90.5f}, 15, (tb_vec4){1, 1, 0, 1});
+    tb_canvas_fill_circle(renderer, TB_LITERAL(tb_vec2){130.5f, 90.5f}, 15,
+                          TB_LITERAL(tb_vec4){1, 1, 0, 1});
     /* A checkerboard of 4 by 4 texels drawn 8 pixels a texel, nearest. */
-    tb_canvas_draw_sprite(renderer, &(tb_canvas_sprite){.image = checker,
-                                                        .position = {10, 50},
-                                                        .size = {32, 32},
-                                                        .tint = {1, 1, 1, 1}});
+    tb_canvas_draw_sprite(renderer,
+                          TB_TEMPORARY(tb_canvas_sprite, .image = checker, .position = {10, 50},
+                                       .size = {32, 32}, .tint = {1, 1, 1, 1}));
     /* The second texel of a strip of red and green: green. */
-    tb_canvas_draw_sprite(renderer, &(tb_canvas_sprite){.image = strip,
-                                                        .source = {1, 0, 1, 1},
-                                                        .position = {50, 50},
-                                                        .size = {10, 10},
-                                                        .tint = {1, 1, 1, 1}});
+    tb_canvas_draw_sprite(renderer, TB_TEMPORARY(tb_canvas_sprite, .image = strip,
+                                                 .source = {1, 0, 1, 1}, .position = {50, 50},
+                                                 .size = {10, 10}, .tint = {1, 1, 1, 1}));
     /* A quarter turn clockwise: 20 across becomes 20 down, 10 down becomes
      * 10 to the left. */
-    tb_canvas_draw_sprite(renderer, &(tb_canvas_sprite){.position = {80, 50},
-                                                        .size = {20, 10},
-                                                        .rotation = TB_PI * 0.5f,
-                                                        .tint = {1, 0, 1, 1}});
+    tb_canvas_draw_sprite(renderer,
+                          TB_TEMPORARY(tb_canvas_sprite, .position = {80, 50}, .size = {20, 10},
+                                       .rotation = TB_PI * 0.5f, .tint = {1, 0, 1, 1}));
     /* A line at a slant, its edges smoothed. */
-    tb_canvas_line(renderer, (tb_vec2){60, 75}, (tb_vec2){100, 95}, 3, (tb_vec4){1, 1, 1, 1});
+    tb_canvas_line(renderer, TB_LITERAL(tb_vec2){60, 75}, TB_LITERAL(tb_vec2){100, 95}, 3,
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1});
     /* Only the part inside the view's clip is drawn. */
     tb_canvas_set_view(renderer, &clipped);
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){130, 0, 30, 10}, (tb_vec4){1, 1, 1, 1});
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){130, 0, 30, 10},
+                        TB_LITERAL(tb_vec4){1, 1, 1, 1});
     /* Two pixels a unit: a line 1 unit thick is 2 pixels thick. */
     tb_canvas_set_view(renderer, &doubled);
-    tb_canvas_line(renderer, (tb_vec2){5, 5}, (tb_vec2){30, 5}, 1, (tb_vec4){1, 1, 1, 1});
+    tb_canvas_line(renderer, TB_LITERAL(tb_vec2){5, 5}, TB_LITERAL(tb_vec2){30, 5}, 1,
+                   TB_LITERAL(tb_vec4){1, 1, 1, 1});
 }
 
 /* On D3D12, the 2D layer is drawn over the frame: each shape, image and
@@ -142,13 +147,15 @@ static void shapes_images_and_sprites_land_where_they_should_case(void)
 
     open_screen(&opened, golden_backend());
     tb_image_fill_checkerboard(checker_pixels, sizeof(checker_pixels), 4, 4, 1,
-                               (tb_vec4){1, 1, 1, 1}, (tb_vec4){0, 0, 1, 1});
-    checker = tb_image_create(opened.renderer,
-                              &(tb_image_desc){.width = 4, .height = 4, .filter = TB_IMAGE_NEAREST},
-                              checker_pixels, sizeof(checker_pixels));
-    strip = tb_image_create(opened.renderer,
-                            &(tb_image_desc){.width = 2, .height = 1, .filter = TB_IMAGE_NEAREST},
-                            strip_pixels, sizeof(strip_pixels));
+                               TB_LITERAL(tb_vec4){1, 1, 1, 1}, TB_LITERAL(tb_vec4){0, 0, 1, 1});
+    checker = tb_image_create(
+        opened.renderer,
+        TB_TEMPORARY(tb_image_desc, .width = 4, .height = 4, .filter = TB_IMAGE_NEAREST),
+        checker_pixels, sizeof(checker_pixels));
+    strip = tb_image_create(
+        opened.renderer,
+        TB_TEMPORARY(tb_image_desc, .width = 2, .height = 1, .filter = TB_IMAGE_NEAREST),
+        strip_pixels, sizeof(strip_pixels));
     tb_renderer_capture_next_frame(opened.renderer);
     begin(opened.renderer);
     draw_scene(opened.renderer, checker, strip);

@@ -2,6 +2,7 @@
  * times come back a few frames late, as a real one's do. */
 #include "render/resolution_pacer.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #define LATE 4u
@@ -118,7 +119,7 @@ TB_TEST(render_resolution_pacer, one_slow_frame_changes_nothing)
         TB_TEST_REQUIRE_FLOAT(tb_resolution_pacer_frame(&pacer, 0.5f, 1.0f, SIXTIETH, took), ==,
                               1.0f);
     }
-    pacer = (tb_resolution_pacer){0};
+    pacer = TB_LITERAL(tb_resolution_pacer){0};
     for (uint32_t frame = 0; frame < 200; frame++)
     {
         TB_TEST_REQUIRE_FLOAT(tb_resolution_pacer_frame(&pacer, 0.5f, 0.75f, SIXTIETH, 0.0), ==,

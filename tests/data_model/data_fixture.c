@@ -31,7 +31,7 @@ char *data_save(const tb_data_document *document)
     tb_stream_open_buffer(NULL, &sink);
     TB_TEST_REQUIRE_UINT(tb_data_save(document, &sink), ==, TB_DATA_OK);
     bytes = tb_stream_buffer_bytes(&sink, &length);
-    text = tb_malloc(length + 1);
+    text = (char *)tb_malloc(length + 1);
     if (length > 0)
     {
         memcpy(text, bytes, length);
@@ -58,7 +58,7 @@ char *data_full_form(const tb_data_registry *registry, const char *text)
 bool data_find(const tb_data_diagnostics *diagnostics, tb_data_severity severity, const char *path,
                const char *reason, tb_data_diagnostic *found)
 {
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
@@ -78,7 +78,7 @@ bool data_find(const tb_data_diagnostics *diagnostics, tb_data_severity severity
 
 void data_print(const tb_data_diagnostics *diagnostics)
 {
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {

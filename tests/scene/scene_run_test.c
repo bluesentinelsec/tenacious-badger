@@ -47,7 +47,7 @@ static const run_file *run_find(const run_files *files, const char *name, size_t
 static tb_vfs_result run_open(void *state, const char *name, size_t length,
                               const tb_allocator *allocator, tb_stream *stream)
 {
-    const run_file *const file = run_find(state, name, length);
+    const run_file *const file = run_find((const run_files *)state, name, length);
     if (file == NULL)
     {
         return TB_VFS_NOT_FOUND;
@@ -58,12 +58,12 @@ static tb_vfs_result run_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result run_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const run_file *const file = run_find(state, name, length);
+    const run_file *const file = run_find((const run_files *)state, name, length);
     if (file == NULL)
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->text)};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = tb_str_length(file->text)};
     return TB_VFS_OK;
 }
 
@@ -146,7 +146,7 @@ static void run_note(run_record *record, const char *call, const char *id)
 static bool run_attach(void *context, tb_scene *scene, tb_actor actor, tb_data_node *component,
                        void **state)
 {
-    run_record *record = context;
+    run_record *record = (run_record *)context;
     TB_TEST_EXPECT(component != NULL);
     const char *id = tb_actor_id(scene, actor);
     if (record->refused != NULL && tb_str_equal(id, record->refused))
@@ -154,7 +154,7 @@ static bool run_attach(void *context, tb_scene *scene, tb_actor actor, tb_data_n
         run_note(record, "refused", id);
         return false;
     }
-    run_state *made = tb_calloc(1, sizeof(run_state));
+    run_state *made = (run_state *)tb_calloc(1, sizeof(run_state));
     made->record = record;
     made->scene = scene;
     made->actor = actor;
@@ -166,14 +166,14 @@ static bool run_attach(void *context, tb_scene *scene, tb_actor actor, tb_data_n
 
 static void run_ready(void *context, void *state)
 {
-    const run_state *self = state;
-    run_note(context, "ready", self->id);
+    const run_state *self = (const run_state *)state;
+    run_note((run_record *)context, "ready", self->id);
 }
 
 static void run_update(void *context, void *state, double seconds)
 {
-    run_record *record = context;
-    run_state *self = state;
+    run_record *record = (run_record *)context;
+    run_state *self = (run_state *)state;
     TB_TEST_EXPECT(seconds == 0.5);
     run_note(record, "update", self->id);
     if (record->actor_that_acts == NULL || !tb_str_equal(self->id, record->actor_that_acts))
@@ -201,15 +201,15 @@ static void run_update(void *context, void *state, double seconds)
 
 static void run_fixed_update(void *context, void *state, double seconds)
 {
-    const run_state *self = state;
+    const run_state *self = (const run_state *)state;
     TB_TEST_EXPECT(seconds == 0.25);
-    run_note(context, "fixed", self->id);
+    run_note((run_record *)context, "fixed", self->id);
 }
 
 static void run_input(void *context, void *state, tb_scene_input_event *event)
 {
-    run_record *record = context;
-    const run_state *self = state;
+    run_record *record = (run_record *)context;
+    const run_state *self = (const run_state *)state;
     TB_TEST_EXPECT_STRING(event->action, ==, "fire");
     TB_TEST_EXPECT_UINT(event->phase, ==, TB_INPUT_EVENT_TRIGGERED);
     TB_TEST_EXPECT_UINT(event->count, ==, 1);
@@ -223,8 +223,8 @@ static void run_input(void *context, void *state, tb_scene_input_event *event)
 
 static void run_leave(void *context, void *state)
 {
-    const run_state *self = state;
-    run_note(context, "leave", self->id);
+    const run_state *self = (const run_state *)state;
+    run_note((run_record *)context, "leave", self->id);
 }
 
 /* The calls only the cases about them record. */
@@ -238,59 +238,59 @@ static void run_extra(run_record *record, const char *call, const run_state *sel
 
 static void run_enter(void *context, void *state)
 {
-    run_extra(context, "enter", state);
+    run_extra((run_record *)context, "enter", (const run_state *)state);
 }
 
 static void run_late_update(void *context, void *state, double seconds)
 {
     TB_TEST_EXPECT(seconds == 0.5);
-    run_extra(context, "late", state);
+    run_extra((run_record *)context, "late", (const run_state *)state);
 }
 
 static void run_enabled(void *context, void *state)
 {
-    run_extra(context, "enabled", state);
+    run_extra((run_record *)context, "enabled", (const run_state *)state);
 }
 
 static void run_disabled(void *context, void *state)
 {
-    run_extra(context, "disabled", state);
+    run_extra((run_record *)context, "disabled", (const run_state *)state);
 }
 
 static void run_paused(void *context, void *state)
 {
-    run_extra(context, "paused", state);
+    run_extra((run_record *)context, "paused", (const run_state *)state);
 }
 
 static void run_resumed(void *context, void *state)
 {
-    run_extra(context, "resumed", state);
+    run_extra((run_record *)context, "resumed", (const run_state *)state);
 }
 
 static void run_detach(void *context, void *state)
 {
-    run_state *self = state;
-    run_note(context, "detach", self->id);
+    run_state *self = (run_state *)state;
+    run_note((run_record *)context, "detach", self->id);
     tb_free(self);
 }
 
 static tb_scene_behavior run_behavior(run_record *record)
 {
-    return (tb_scene_behavior){.component = "transform",
-                               .context = record,
-                               .attach = run_attach,
-                               .ready = run_ready,
-                               .update = run_update,
-                               .fixed_update = run_fixed_update,
-                               .input = run_input,
-                               .enter = run_enter,
-                               .late_update = run_late_update,
-                               .enabled = run_enabled,
-                               .disabled = run_disabled,
-                               .paused = run_paused,
-                               .resumed = run_resumed,
-                               .leave = run_leave,
-                               .detach = run_detach};
+    return TB_LITERAL(tb_scene_behavior){.component = "transform",
+                                         .context = record,
+                                         .attach = run_attach,
+                                         .enter = run_enter,
+                                         .ready = run_ready,
+                                         .fixed_update = run_fixed_update,
+                                         .update = run_update,
+                                         .late_update = run_late_update,
+                                         .input = run_input,
+                                         .enabled = run_enabled,
+                                         .disabled = run_disabled,
+                                         .paused = run_paused,
+                                         .resumed = run_resumed,
+                                         .leave = run_leave,
+                                         .detach = run_detach};
 }
 
 typedef struct run_fixture
@@ -307,14 +307,15 @@ typedef struct run_fixture
 
 static void run_open_fixture(run_fixture *test)
 {
-    *test = (run_fixture){.files = {run_scenes, sizeof(run_scenes) / sizeof(run_scenes[0])},
-                          .vfs = tb_vfs_create(NULL)};
+    *test =
+        TB_LITERAL(run_fixture){.files = {run_scenes, sizeof(run_scenes) / sizeof(run_scenes[0])},
+                                .vfs = tb_vfs_create(NULL)};
     const tb_allocator allocator = tb_counting_allocator_start(&test->memory);
     test->registry = tb_data_registry_create(&allocator);
     TB_TEST_REQUIRE_UINT(tb_data_register_engine(test->registry), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
         tb_vfs_mount(test->vfs, "", 0,
-                     (tb_vfs_source){.functions = &run_source, .state = &test->files}, 0),
+                     TB_LITERAL(tb_vfs_source){.functions = &run_source, .state = &test->files}, 0),
         ==, TB_VFS_OK);
 }
 
@@ -357,7 +358,7 @@ static void run_expect(run_record *record, const char *expected)
  * they entered; stopped, it exits and detaches in reverse. */
 TB_TEST(scene_run, the_lifecycle_runs_in_godots_order)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene *scene = run_load(&test, "/Game/level.scene.json");
     const tb_scene_behavior behavior = run_behavior(&test.record);
@@ -370,7 +371,8 @@ TB_TEST(scene_run, the_lifecycle_runs_in_godots_order)
     tb_scene_start(scene);
     TB_TEST_EXPECT(tb_scene_started(scene));
     /* What the behavior's attach gave, by the component's key. */
-    const run_state *a = tb_actor_behavior_state(scene, tb_scene_find(scene, "a"), "transform");
+    const run_state *a =
+        (const run_state *)tb_actor_behavior_state(scene, tb_scene_find(scene, "a"), "transform");
     TB_TEST_REQUIRE(a != NULL);
     TB_TEST_EXPECT_STRING(a->id, ==, "a");
     TB_TEST_EXPECT(tb_actor_behavior_state(scene, tb_scene_find(scene, "a"), "light") == NULL);
@@ -401,7 +403,7 @@ TB_TEST(scene_run, the_lifecycle_runs_in_godots_order)
  * TB_SCENE_MOST_BEHAVIORS; destroying a scene that runs stops it. */
 TB_TEST(scene_run, refused_components_get_no_calls)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene *scene = run_load(&test, "/Game/level.scene.json");
     test.record.refused = "a1";
@@ -423,7 +425,7 @@ TB_TEST(scene_run, refused_components_get_no_calls)
     for (size_t index = 0; index < TB_SCENE_MOST_BEHAVIORS; index++)
     {
         TB_TEST_EXPECT(tb_scene_add_behavior(
-            scene, &(tb_scene_behavior){.component = "camera", .attach = run_attach}));
+            scene, TB_TEMPORARY(tb_scene_behavior, .component = "camera", .attach = run_attach)));
     }
     TB_TEST_EXPECT(!tb_scene_add_behavior(scene, &behavior));
     tb_scene_destroy(scene);
@@ -435,7 +437,7 @@ TB_TEST(scene_run, refused_components_get_no_calls)
  * removed still updates in it. */
 TB_TEST(scene_run, removals_from_hooks_wait_for_the_walk)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene *scene = run_load(&test, "/Game/level.scene.json");
     const tb_scene_behavior behavior = run_behavior(&test.record);
@@ -467,7 +469,7 @@ TB_TEST(scene_run, removals_from_hooks_wait_for_the_walk)
  * free; its scene must load. */
 TB_TEST(scene_run, scenes_spawn_at_run_time)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene *scene = run_load(&test, "/Game/level.scene.json");
     const tb_scene_behavior behavior = run_behavior(&test.record);
@@ -527,7 +529,7 @@ TB_TEST(scene_run, scenes_spawn_at_run_time)
  * scene it takes off. */
 TB_TEST(scene_run, the_stack_runs_its_scenes)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene_stack *stack = tb_scene_stack_create();
     const tb_scene_behavior behavior = run_behavior(&test.record);
@@ -575,7 +577,7 @@ TB_TEST(scene_run, the_stack_runs_its_scenes)
  * started without some of them (#721); it stays the caller's. */
 TB_TEST(scene_run, a_scene_with_no_room_for_the_stacks_behaviors_is_refused)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     tb_scene_stack *stack = tb_scene_stack_create();
     const tb_scene_behavior behavior = run_behavior(&test.record);
@@ -604,7 +606,7 @@ TB_TEST(scene_run, a_scene_with_no_room_for_the_stacks_behaviors_is_refused)
  * input event stopping at the actor that consumes it, before lower scenes. */
 TB_TEST(scene_run, every_hook_comes_in_its_order)
 {
-    run_fixture test = {0};
+    run_fixture test = TB_ZERO;
     run_open_fixture(&test);
     test.record.everything = true;
     tb_scene_stack *stack = tb_scene_stack_create();

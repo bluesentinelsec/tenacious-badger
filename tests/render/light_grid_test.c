@@ -31,22 +31,24 @@ static float between(float low, float high)
 
 static tb_vec3 place(float reach)
 {
-    return (tb_vec3){between(-reach, reach), between(-reach, reach), between(-reach, reach)};
+    return TB_LITERAL(tb_vec3){between(-reach, reach), between(-reach, reach),
+                               between(-reach, reach)};
 }
 
 static tb_light_view view_of(tb_camera camera)
 {
-    return (tb_light_view){.clip = tb_mat4_mul(tb_camera_projection_of(&camera, 16.0f / 9.0f),
-                                               tb_camera_view(&camera)),
-                           .position = camera.position,
-                           .orientation = camera.orientation,
-                           .perspective = camera.projection == TB_CAMERA_PERSPECTIVE};
+    return TB_LITERAL(tb_light_view){
+        .clip =
+            tb_mat4_mul(tb_camera_projection_of(&camera, 16.0f / 9.0f), tb_camera_view(&camera)),
+        .position = camera.position,
+        .orientation = camera.orientation,
+        .perspective = camera.projection == TB_CAMERA_PERSPECTIVE};
 }
 
 static void make(grid *made)
 {
-    made->masks =
-        tb_calloc(TB_LIGHT_MASKS * tb_light_grid_words(made->count), sizeof(*made->masks));
+    made->masks = (uint32_t *)tb_calloc(TB_LIGHT_MASKS * tb_light_grid_words(made->count),
+                                        sizeof(*made->masks));
     tb_light_grid_make(&made->view, made->lights, made->count, made->masks, &made->slicing);
 }
 
@@ -55,9 +57,9 @@ static void make(grid *made)
 static bool has(const grid *made, size_t light, tb_vec3 point, bool *seen)
 {
     const size_t words = tb_light_grid_words(made->count);
-    const tb_vec3 forward = tb_quat_rotate(made->view.orientation, (tb_vec3){0, 0, -1});
+    const tb_vec3 forward = tb_quat_rotate(made->view.orientation, TB_LITERAL(tb_vec3){0, 0, -1});
     const tb_vec4 clip =
-        tb_mat4_transform(made->view.clip, (tb_vec4){point.x, point.y, point.z, 1.0f});
+        tb_mat4_transform(made->view.clip, TB_LITERAL(tb_vec4){point.x, point.y, point.z, 1.0f});
     const float depth = tb_vec3_dot(tb_vec3_sub(point, made->view.position), forward);
     const float across = clip.x / clip.w * 0.5f + 0.5f;
     const float down = 0.5f - clip.y / clip.w * 0.5f;
@@ -106,7 +108,7 @@ static tb_light any_light(size_t index)
     light.kind = index % 2u == 0u ? TB_LIGHT_POINT : TB_LIGHT_SPOT;
     light.position = place(12.0f);
     light.range = between(0.5f, 7.0f);
-    light.direction = tb_vec3_add(place(1.0f), (tb_vec3){0.0f, 0.001f, 0.0f});
+    light.direction = tb_vec3_add(place(1.0f), TB_LITERAL(tb_vec3){0.0f, 0.001f, 0.0f});
     light.outer_angle = between(0.1f, 1.5f);
     light.inner_angle = light.outer_angle * 0.5f;
     return light;
@@ -122,7 +124,7 @@ static void check_views(bool perspective, double *spare)
 
     for (int turn = 0; turn < 12; turn++)
     {
-        tb_light lights[LIGHTS] = {0};
+        tb_light lights[LIGHTS] = TB_ZERO;
         grid made = {.count = LIGHTS};
         tb_camera camera = perspective ? tb_camera_perspective(between(0.4f, 1.9f))
                                        : tb_camera_orthographic(between(4.0f, 20.0f));
@@ -204,7 +206,7 @@ TB_TEST(render_light_grid, a_light_behind_the_eye_is_nowhere)
     light.range = 2.0f;
     for (size_t index = 0; index < made.count; index++)
     {
-        light.position = (tb_vec3){0.0f, 0.0f, index == 32u ? -5.0f : 5.0f};
+        light.position = TB_LITERAL(tb_vec3){0.0f, 0.0f, index == 32u ? -5.0f : 5.0f};
         made.lights[index] = tb_light_pack(&light);
     }
     TB_TEST_REQUIRE_UINT(tb_light_grid_words(made.count), ==, 2u);

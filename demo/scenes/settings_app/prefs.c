@@ -174,7 +174,7 @@ const tb_data_member *prefs_fields(prefs_category category, size_t *count)
 
 void prefs_defaults(prefs *values)
 {
-    *values = (prefs){0};
+    *values = TB_LITERAL(prefs) TB_ZERO;
     /* The table's defaults are of its members' kinds: this cannot fail. */
     (void)tb_data_struct_defaults(prefs_table, PREFS_COUNT_OF(prefs_table), values, NULL);
 }
@@ -226,7 +226,7 @@ tb_data_result prefs_save(const prefs *values, const char *path, tb_data_struct_
 tb_data_result prefs_load(prefs *values, const char *path, tb_data_struct_error *error)
 {
     prefs loaded = *values;
-    tb_data_value name = {0};
+    tb_data_value name = TB_ZERO;
     const char *reason = "";
 
     const tb_data_result result =
@@ -241,7 +241,7 @@ tb_data_result prefs_load(prefs *values, const char *path, tb_data_struct_error 
     {
         if (error != NULL)
         {
-            *error = (tb_data_struct_error){.result = TB_DATA_INVALID, .reason = reason};
+            *error = TB_LITERAL(tb_data_struct_error){.result = TB_DATA_INVALID, .reason = reason};
             (void)tb_fmt_buffer(error->member, sizeof(error->member), "%s", prefs_table[0].name);
             (void)tb_fmt_buffer(error->message, sizeof(error->message), "%s: %s", path, reason);
         }

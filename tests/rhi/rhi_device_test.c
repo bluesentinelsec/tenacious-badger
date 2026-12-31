@@ -46,7 +46,7 @@ static tb_rhi_device *open_lagging(tb_rhi_backend_table *table)
     tb_rhi_device *device = NULL;
     const tb_rhi_device_options options = {.bindless_resources = 1};
 
-    gpu = (lagging){0};
+    gpu = TB_LITERAL(lagging){0};
     *table = tb_rhi_null_backend;
     table->buffer_destroy = lagging_buffer_destroy;
     table->submit = lagging_submit;
@@ -58,7 +58,7 @@ static tb_rhi_device *open_lagging(tb_rhi_backend_table *table)
 
 TB_TEST(rhi_device, an_object_outlives_its_handle_until_the_gpu_is_done)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     const tb_rhi_buffer_desc desc = {.size = 4, .usage = TB_RHI_BUFFER_SHADER_READ};
     tb_rhi_buffer buffer = {0};
@@ -84,7 +84,7 @@ TB_TEST(rhi_device, an_object_outlives_its_handle_until_the_gpu_is_done)
 
 TB_TEST(rhi_device, a_lost_device_says_so_when_waited_on)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     uint64_t submission = 0;
 
@@ -102,7 +102,7 @@ TB_TEST(rhi_device, a_lost_device_says_so_when_waited_on)
  * has its number, which completes, so that waiting on it does not hang. */
 TB_TEST(rhi_device, a_submission_the_backend_refuses_says_so)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
     uint64_t submission = 0;
@@ -149,12 +149,12 @@ static tb_rhi_result windowless_create(void *state, struct tb_window *window,
     (void)state;
     (void)window;
     (void)error;
-    windowless_chain *const made = tb_calloc(1, sizeof(*made));
-    *images = (tb_rhi_swap_chain_images){.objects = {&made->images[0], &made->images[1]},
-                                         .count = 2,
-                                         .width = 4,
-                                         .height = 4,
-                                         .format = desc->format};
+    windowless_chain *const made = (windowless_chain *)tb_calloc(1, sizeof(*made));
+    *images = TB_LITERAL(tb_rhi_swap_chain_images){.objects = {&made->images[0], &made->images[1]},
+                                                   .count = 2,
+                                                   .width = 4,
+                                                   .height = 4,
+                                                   .format = desc->format};
     *chain = made;
     return TB_RHI_OK;
 }
@@ -174,7 +174,7 @@ static uint32_t windowless_current(void *state, void *chain)
 
 TB_TEST(rhi_device, a_refused_resize_keeps_the_swap_chain_usable)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     tb_rhi_swap_chain *chain = NULL;
     /* The fake chain never looks at its window. */
@@ -184,8 +184,9 @@ TB_TEST(rhi_device, a_refused_resize_keeps_the_swap_chain_usable)
     table.swap_chain_destroy = windowless_destroy;
     table.swap_chain_current = windowless_current;
     table.swap_chain_resize = refusing_resize;
-    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(
-                             device, window, &(tb_rhi_swap_chain_desc){.images = 2}, &chain, NULL),
+    TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, window,
+                                                  TB_TEMPORARY(tb_rhi_swap_chain_desc, .images = 2),
+                                                  &chain, NULL),
                          ==, TB_RHI_OK);
     const tb_rhi_texture before = tb_rhi_swap_chain_current(chain);
     TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_resize(chain, 0, 0, false, NULL), ==, TB_RHI_UNAVAILABLE);
@@ -200,7 +201,7 @@ TB_TEST(rhi_device, a_refused_resize_keeps_the_swap_chain_usable)
  * pipeline must still see the original description after those slots are reused. */
 TB_TEST(rhi_device, pipelines_retain_their_inputs_after_shader_slot_reuse)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     unsigned char code[] = {19, 23};
     char entry[] = "vs";
@@ -218,12 +219,12 @@ TB_TEST(rhi_device, pipelines_retain_their_inputs_after_shader_slot_reuse)
     tb_rhi_pipeline depth = {0};
     tb_rhi_pipeline dispatch = {0};
     tb_rhi_vertex_attribute attr = {.semantic = semantic, .semantic_index = 2};
-    tb_rhi_graphics_pipeline_desc graphics = {.name = name,
-                                              .attributes = &attr,
+    tb_rhi_graphics_pipeline_desc graphics = {.attributes = &attr,
                                               .attribute_count = 1,
-                                              .buffer_count = 1,
                                               .buffers = {{.stride = 12}},
-                                              .depth_write = true};
+                                              .buffer_count = 1,
+                                              .depth_write = true,
+                                              .name = name};
 
     TB_TEST_REQUIRE(tb_rhi_shader_create(device, &desc, &vertex, NULL) == TB_RHI_OK);
     desc.stage = TB_RHI_STAGE_PIXEL;
@@ -232,7 +233,7 @@ TB_TEST(rhi_device, pipelines_retain_their_inputs_after_shader_slot_reuse)
     graphics.pixel = pixel;
     TB_TEST_REQUIRE(tb_rhi_graphics_pipeline_create(device, &graphics, &material, NULL) ==
                     TB_RHI_OK);
-    graphics.pixel = (tb_rhi_shader){0};
+    graphics.pixel = TB_LITERAL(tb_rhi_shader){0};
     TB_TEST_REQUIRE(tb_rhi_graphics_pipeline_create(device, &graphics, &depth, NULL) == TB_RHI_OK);
     tb_rhi_shader_destroy(device, pixel);
     tb_rhi_shader_destroy(device, vertex);
@@ -290,14 +291,14 @@ TB_TEST(rhi_device, an_unsuccessful_recreation_keeps_the_old_objects_and_can_be_
     tb_rhi_device *device = NULL;
     tb_rhi_buffer buffer = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create_on(&table, NULL, &(tb_rhi_device_options){0}, &device, NULL), ==,
-        TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = 32, .memory = TB_RHI_MEMORY_UPLOAD},
-                             &buffer, NULL),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_device_create_on(
+                             &table, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, NULL),
+                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 32,
+                                                           .memory = TB_RHI_MEMORY_UPLOAD),
+                                              &buffer, NULL),
+                         ==, TB_RHI_OK);
     tb_rhi_slot *const slot =
         tb_rhi_slot_of(device, TB_RHI_KIND_BUFFER, buffer.index, buffer.generation);
     const uint32_t word = 0x17304589u;
@@ -335,7 +336,7 @@ static tb_rhi_result lost_wait(void *state, uint64_t submission)
 
 TB_TEST(rhi_device, recovery_retires_unfinished_submissions_without_reading_the_lost_gpu)
 {
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_device *const device = open_lagging(&table);
     tb_rhi_buffer retired = {0}, buffer = {0};
     const tb_rhi_buffer_desc desc = {.size = 4, .memory = TB_RHI_MEMORY_READBACK};
@@ -443,7 +444,7 @@ TB_TEST(rhi_device, a_backends_own_objects_reach_the_caller)
     tb_rhi_native_device objects = {0};
     tb_rhi_texture texture = {0};
 
-    given = (giving){0};
+    given = TB_LITERAL(giving){0};
     TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device, &desc, &texture, NULL), ==, TB_RHI_OK);
     const tb_rhi_backend_table *const own = device->table;

@@ -144,7 +144,7 @@ static uint64_t random_mask(void)
 
 TB_TEST(core_set, a_new_set_is_empty)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_set *const set = tb_set_create(&allocator, 0, NULL, NULL);
     tb_set *const sized = tb_set_create(&allocator, 1000, NULL, NULL);
@@ -304,7 +304,7 @@ TB_TEST(core_set, a_set_holds_a_million_members)
 
 TB_TEST(core_set, a_set_grows_when_it_is_full_and_shrinks_when_asked)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_set *const set = tb_set_create(&allocator, 0, NULL, NULL);
     size_t requests = {0};
@@ -352,7 +352,7 @@ typedef struct visit_record
 
 static void record_member(const void *member, void *context)
 {
-    visit_record *const record = context;
+    visit_record *const record = (visit_record *)context;
     const uint64_t bit = UINT64_C(1) << ((uintptr_t)member % UNIVERSE_SIZE);
 
     record->call_count++;
@@ -429,7 +429,7 @@ TB_TEST(core_set, visit_next_and_to_array_reach_every_member_once)
 
 TB_TEST(core_set, a_copy_has_the_same_members_and_a_life_of_its_own)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const uint64_t mask = UINT64_C(0x00FF00FF0000FFFF);
 
@@ -758,7 +758,7 @@ TB_TEST(core_set, a_result_is_a_set_of_its_own_in_the_allocator_it_was_given)
 {
     for (size_t row = 0; row < TB_TEST_COUNT_OF(operations); row++)
     {
-        tb_test_allocator tracker = {0};
+        tb_test_allocator tracker = TB_ZERO;
         const tb_allocator allocator = tb_test_allocator_start(&tracker);
         tb_set *const left = set_of(&hashings[0], UINT64_C(0x0F));
         tb_set *const right = set_of(&hashings[0], UINT64_C(0x3C));
@@ -841,17 +841,17 @@ TB_TEST(core_set, a_result_compares_members_as_its_operands_do)
 
 static void put_a_new_member(void *context)
 {
-    (void)tb_set_put(context, member_of(40));
+    (void)tb_set_put((tb_set *)context, member_of(40));
 }
 
 static void reserve_a_million(void *context)
 {
-    tb_set_reserve(context, 1000000);
+    tb_set_reserve((tb_set *)context, 1000000);
 }
 
 static void create_a_set(void *context)
 {
-    (void)tb_set_create(context, 0, NULL, NULL);
+    (void)tb_set_create((const tb_allocator *)context, 0, NULL, NULL);
 }
 
 typedef struct failing_operation
@@ -864,21 +864,21 @@ typedef struct failing_operation
 
 static void run_operation(void *context)
 {
-    const failing_operation *const call = context;
+    const failing_operation *const call = (const failing_operation *)context;
 
     (void)call->operation(call->left, call->right, call->allocator);
 }
 
 static void copy_with_the_allocator(void *context)
 {
-    const failing_operation *const call = context;
+    const failing_operation *const call = (const failing_operation *)context;
 
     (void)tb_set_copy(call->left, call->allocator);
 }
 
 TB_TEST(core_set, an_exhausted_allocator_ends_growth_and_leaves_the_set_intact)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_set *const set = tb_set_create(&allocator, 0, NULL, NULL);
     tb_set *const other = set_of(&hashings[0], UINT64_C(0xFF0));
@@ -1070,49 +1070,49 @@ typedef struct set_pair
 
 static void union_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_union(pair->left, pair->right, NULL);
 }
 
 static void intersection_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_intersection(pair->left, pair->right, NULL);
 }
 
 static void difference_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_difference(pair->left, pair->right, NULL);
 }
 
 static void symmetric_difference_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_symmetric_difference(pair->left, pair->right, NULL);
 }
 
 static void equal_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_equal(pair->left, pair->right);
 }
 
 static void is_subset_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_is_subset(pair->left, pair->right);
 }
 
 static void is_proper_subset_of_pair(void *context)
 {
-    const set_pair *const pair = context;
+    const set_pair *const pair = (const set_pair *)context;
 
     (void)tb_set_is_proper_subset(pair->left, pair->right);
 }
@@ -1173,11 +1173,11 @@ TB_TEST(core_set, sets_with_different_functions_cannot_be_combined)
     /* Sets of different sizes, so that no comparison can stop at the sizes
      * before it has looked at the functions. */
     (void)tb_set_put(by_content, "member");
-    pairs[0] = (set_pair){.left = by_address, .right = by_content};
-    pairs[1] = (set_pair){.left = by_content, .right = by_address};
+    pairs[0] = TB_LITERAL(set_pair){.left = by_address, .right = by_content};
+    pairs[1] = TB_LITERAL(set_pair){.left = by_content, .right = by_address};
     /* One function that differs is enough. */
-    pairs[2] = (set_pair){.left = by_content, .right = other_hash};
-    pairs[3] = (set_pair){.left = by_content, .right = other_equality};
+    pairs[2] = TB_LITERAL(set_pair){.left = by_content, .right = other_hash};
+    pairs[3] = TB_LITERAL(set_pair){.left = by_content, .right = other_equality};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(pair_functions); index++)
     {
         for (size_t pair = 0; pair < TB_TEST_COUNT_OF(pairs); pair++)
@@ -1214,7 +1214,7 @@ typedef struct intruder
 
 static void intrude(const void *member, void *context)
 {
-    const intruder *const visitor = context;
+    const intruder *const visitor = (const intruder *)context;
 
     switch (visitor->what)
     {
@@ -1246,7 +1246,7 @@ static void intrude(const void *member, void *context)
 
 static void visit_with_an_intruder(void *context)
 {
-    intruder *const visitor = context;
+    intruder *const visitor = (intruder *)context;
 
     tb_set_visit(visitor->set, intrude, visitor);
 }
@@ -1287,26 +1287,26 @@ static void create_with_only_an_equality(void *context)
 
 static void visit_without_a_visitor(void *context)
 {
-    tb_set_visit(context, NULL, NULL);
+    tb_set_visit((tb_set *)context, NULL, NULL);
 }
 
 static void to_array_without_an_array(void *context)
 {
-    (void)tb_set_to_array(context, NULL, 4);
+    (void)tb_set_to_array((const tb_set *)context, NULL, 4);
 }
 
 static void next_without_a_cursor(void *context)
 {
     const void *member = NULL;
 
-    (void)tb_set_next(context, NULL, &member);
+    (void)tb_set_next((const tb_set *)context, NULL, &member);
 }
 
 static void next_without_a_member(void *context)
 {
     size_t cursor = {0};
 
-    (void)tb_set_next(context, &cursor, NULL);
+    (void)tb_set_next((const tb_set *)context, &cursor, NULL);
 }
 
 TB_TEST(core_set, missing_functions_and_arrays_violate_the_contract)

@@ -31,18 +31,17 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
-                                          &(tb_window_options){.title = "device check",
-                                                               .width = 64,
-                                                               .height = 48,
-                                                               .fixed_size = true},
-                                          &opened->window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "device check", .width = 64,
+                                      .height = 48, .fixed_size = true),
+                         &opened->window, NULL),
+        ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device.backend = TB_RHI_BACKEND_NULL;
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
@@ -62,14 +61,15 @@ static void close_screen(screen *opened)
 
 static bool draw_frame(void *user)
 {
-    drawing *const state = user;
+    drawing *const state = (drawing *)user;
     const tb_camera camera = tb_camera_perspective(1.0f);
 
     if (state->refuse_after != 0 && state->drawn >= state->refuse_after)
     {
         return false;
     }
-    if (!tb_renderer_begin_frame(state->renderer, &camera, (tb_vec4){0.2f, 0.3f, 0.4f, 1.0f}))
+    if (!tb_renderer_begin_frame(state->renderer, &camera,
+                                 TB_LITERAL(tb_vec4){0.2f, 0.3f, 0.4f, 1.0f}))
     {
         return false;
     }

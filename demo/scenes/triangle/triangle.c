@@ -32,7 +32,7 @@ typedef struct triangle_scene
 
 static bool triangle_create(tb_host_kit *box, void **state)
 {
-    triangle_scene *const scene = tb_calloc(1, sizeof(*scene));
+    triangle_scene *const scene = (triangle_scene *)tb_calloc(1, sizeof(*scene));
     tb_rhi_graphics_pipeline_desc desc = tb_host_kit_pipeline_desc(box);
 
     *state = scene;
@@ -43,7 +43,7 @@ static bool triangle_create(tb_host_kit *box, void **state)
 
 static void triangle_record(const tb_renderer_draw_context *draw)
 {
-    const triangle_scene *const scene = draw->context;
+    const triangle_scene *const scene = (const triangle_scene *)draw->context;
     const float constants[2] = {scene->angle, (float)draw->width / (float)draw->height};
 
     tb_rhi_cmd_pipeline(draw->list, scene->pipeline);
@@ -53,7 +53,7 @@ static void triangle_record(const tb_renderer_draw_context *draw)
 
 static void triangle_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    triangle_scene *const scene = state;
+    triangle_scene *const scene = (triangle_scene *)state;
 
     scene->angle = (float)frame->seconds;
     tb_renderer_draw_custom(box->renderer, triangle_record, scene);
@@ -61,7 +61,7 @@ static void triangle_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
 
 static void triangle_destroy(tb_host_kit *box, void *state)
 {
-    triangle_scene *const scene = state;
+    triangle_scene *const scene = (triangle_scene *)state;
 
     tb_rhi_pipeline_destroy(box->device, scene->pipeline);
     tb_free(scene);
@@ -83,4 +83,4 @@ static const tb_host_kit_scene triangle_kit = {.create = triangle_create,
                                                .forget = triangle_forget,
                                                .clear = {0.08f, 0.09f, 0.11f, 1}};
 
-const tb_host_scene demo_scene_triangle = {.kit = &triangle_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_triangle = {.kit = &triangle_kit};

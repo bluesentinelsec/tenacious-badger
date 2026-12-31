@@ -12,10 +12,11 @@
 void level_timeline_init(level_timeline *timeline)
 {
     TB_ASSERT(timeline != NULL);
-    *timeline = (level_timeline){.view = {.origin = {-LEVEL_TIMELINE_LEAD, 0.0f}, .zoom = 1.0f},
-                                 .header = 150.0f,
-                                 .ruler = 24.0f,
-                                 .row = 24.0f};
+    *timeline =
+        TB_LITERAL(level_timeline){.view = {.origin = {-LEVEL_TIMELINE_LEAD, 0.0f}, .zoom = 1.0f},
+                                   .header = 150.0f,
+                                   .ruler = 24.0f,
+                                   .row = 24.0f};
 }
 
 tb_canvas_rect level_timeline_keys_rect(const level_timeline *timeline, tb_canvas_rect rect)
@@ -23,15 +24,16 @@ tb_canvas_rect level_timeline_keys_rect(const level_timeline *timeline, tb_canva
     const float header = timeline->header < rect.width ? timeline->header : rect.width;
     const float ruler = timeline->ruler < rect.height ? timeline->ruler : rect.height;
 
-    return (tb_canvas_rect){rect.x + header, rect.y + ruler, rect.width - header,
-                            rect.height - ruler};
+    return TB_LITERAL(tb_canvas_rect){rect.x + header, rect.y + ruler, rect.width - header,
+                                      rect.height - ruler};
 }
 
 float level_timeline_x(const level_timeline *timeline, tb_canvas_rect rect, float time)
 {
     const tb_canvas_rect keys = level_timeline_keys_rect(timeline, rect);
 
-    return tb_paint_view_place(&timeline->view, keys, (tb_vec2){time * LEVEL_TIMELINE_SECOND, 0.0f})
+    return tb_paint_view_place(&timeline->view, keys,
+                               TB_LITERAL(tb_vec2){time * LEVEL_TIMELINE_SECOND, 0.0f})
         .x;
 }
 
@@ -39,7 +41,7 @@ float level_timeline_time(const level_timeline *timeline, tb_canvas_rect rect, f
 {
     const tb_canvas_rect keys = level_timeline_keys_rect(timeline, rect);
 
-    return tb_paint_view_point(&timeline->view, keys, (tb_vec2){x, keys.y}).x /
+    return tb_paint_view_point(&timeline->view, keys, TB_LITERAL(tb_vec2){x, keys.y}).x /
            LEVEL_TIMELINE_SECOND;
 }
 
@@ -69,7 +71,7 @@ void level_timeline_zoom(level_timeline *timeline, tb_canvas_rect rect, float x,
     const tb_canvas_rect keys = level_timeline_keys_rect(timeline, rect);
     const float origin_y = timeline->view.origin.y;
 
-    tb_paint_view_zoom_about(&timeline->view, keys, (tb_vec2){x, keys.y}, factor,
+    tb_paint_view_zoom_about(&timeline->view, keys, TB_LITERAL(tb_vec2){x, keys.y}, factor,
                              LEVEL_TIMELINE_LEAST_ZOOM, LEVEL_TIMELINE_MOST_ZOOM);
     /* Only time is zoomed: the tracks are as tall at any zoom. */
     timeline->view.origin.y = origin_y;
@@ -149,7 +151,8 @@ static size_t level_timeline_add(const level_timeline *timeline, uint32_t actor,
     {
         if (count + row < capacity)
         {
-            tracks[count + row] = (level_track){.actor = actor, .channel = (level_channel)row};
+            tracks[count + row] =
+                TB_LITERAL(level_track){.actor = actor, .channel = (level_channel)row};
         }
     }
     return count + rows;

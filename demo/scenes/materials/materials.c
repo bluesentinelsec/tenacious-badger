@@ -55,7 +55,8 @@ static void materials_fill_tiles(uint8_t *pixels)
             const float down =
                 materials_tile_height(fx, fy + 1.0f) - materials_tile_height(fx, fy - 1.0f);
             /* Up in the image is down the rows. */
-            const tb_vec3 normal = tb_vec3_normalize((tb_vec3){-dx * 1.5f, down * 1.5f, 1.0f});
+            const tb_vec3 normal =
+                tb_vec3_normalize(TB_LITERAL(tb_vec3){-dx * 1.5f, down * 1.5f, 1.0f});
             uint8_t *const texel = &pixels[((size_t)y * MATERIAL_TEXTURE + x) * 4u];
             texel[0] = (uint8_t)((normal.x * 0.5f + 0.5f) * 255.0f + 0.5f);
             texel[1] = (uint8_t)((normal.y * 0.5f + 0.5f) * 255.0f + 0.5f);
@@ -86,7 +87,7 @@ static void materials_fill_surface(uint8_t *pixels)
 static tb_texture *materials_texture(tb_host_kit *box, int kind)
 {
     const size_t size = (size_t)MATERIAL_TEXTURE * MATERIAL_TEXTURE * 4u;
-    uint8_t *const pixels = tb_malloc(size);
+    uint8_t *const pixels = (uint8_t *)tb_malloc(size);
     tb_texture_desc desc = {.width = MATERIAL_TEXTURE, .height = MATERIAL_TEXTURE};
     tb_texture *texture = NULL;
 
@@ -94,14 +95,15 @@ static tb_texture *materials_texture(tb_host_kit *box, int kind)
     {
     case 0:
         tb_image_fill_checkerboard(pixels, size, MATERIAL_TEXTURE, MATERIAL_TEXTURE, 32,
-                                   (tb_vec4){0.92f, 0.92f, 0.90f, 1},
-                                   (tb_vec4){0.18f, 0.22f, 0.30f, 1});
+                                   TB_LITERAL(tb_vec4){0.92f, 0.92f, 0.90f, 1},
+                                   TB_LITERAL(tb_vec4){0.18f, 0.22f, 0.30f, 1});
         desc.name = "checker";
         break;
     case 1:
         tb_image_fill_gradient(pixels, size, MATERIAL_TEXTURE, MATERIAL_TEXTURE,
-                               TB_IMAGE_GRADIENT_VERTICAL, (tb_vec4){0.95f, 0.55f, 0.15f, 1},
-                               (tb_vec4){0.20f, 0.45f, 0.95f, 1});
+                               TB_IMAGE_GRADIENT_VERTICAL,
+                               TB_LITERAL(tb_vec4){0.95f, 0.55f, 0.15f, 1},
+                               TB_LITERAL(tb_vec4){0.20f, 0.45f, 0.95f, 1});
         desc.name = "gradient";
         break;
     case 2:
@@ -129,14 +131,14 @@ static bool materials_create(tb_host_kit *box, void **state)
     static const tb_vec4 tints[MATERIAL_COUNT] = {
         {1, 1, 1, 1}, {1, 1, 1, 1}, {0.95f, 0.75f, 0.55f, 1},
         {1, 1, 1, 1}, {1, 1, 1, 1}, {0.85f, 0.9f, 1.0f, 1}};
-    materials_scene *const scene = tb_calloc(1, sizeof(*scene));
+    materials_scene *const scene = (materials_scene *)tb_calloc(1, sizeof(*scene));
     tb_texture *bases[3] = {0};
     void *shapes = NULL;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     *state = scene;
     (void)tb_host_kit_shapes_create(box, &shapes);
-    scene->shapes = shapes;
+    scene->shapes = (tb_host_kit_shapes *)shapes;
     scene->checker = materials_texture(box, 0);
     scene->gradient = materials_texture(box, 1);
     scene->noise = materials_texture(box, 2);
@@ -146,12 +148,12 @@ static bool materials_create(tb_host_kit *box, void **state)
     bases[1] = scene->gradient;
     bases[2] = scene->noise;
     desc.base_color = scene->checker;
-    desc.uv_scale = (tb_vec2){12, 12};
+    desc.uv_scale = TB_LITERAL(tb_vec2){12, 12};
     desc.roughness = 0.8f;
     scene->floor = tb_material_create(box->renderer, &desc);
     for (int index = 0; index < MATERIAL_COUNT; index++)
     {
-        desc = (tb_material_desc)TB_MATERIAL_DESC_INIT;
+        desc = TB_LITERAL(tb_material_desc) TB_MATERIAL_DESC_INIT;
         desc.base_color = bases[index % 3];
         desc.base_color_factor = tints[index];
         desc.roughness = 0.7f;
@@ -171,32 +173,35 @@ static void materials_draw(tb_host_kit *box, void *state, const tb_host_kit_fram
     static const tb_mesh_shape shapes[MATERIAL_COUNT] = {TB_MESH_CUBE,     TB_MESH_SPHERE,
                                                          TB_MESH_CYLINDER, TB_MESH_TORUS,
                                                          TB_MESH_CAPSULE,  TB_MESH_CONE};
-    const materials_scene *const scene = state;
+    const materials_scene *const scene = (const materials_scene *)state;
     const float turn = (float)frame->seconds * 0.4f;
 
-    tb_renderer_draw_mesh_material(
-        box->renderer, scene->shapes->floor,
-        tb_mat4_from_trs((tb_vec3){0, -0.01f, 0}, tb_quat_identity(), (tb_vec3){60, 1, 60}),
-        scene->floor);
+    tb_renderer_draw_mesh_material(box->renderer, scene->shapes->floor,
+                                   tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, -0.01f, 0},
+                                                    tb_quat_identity(),
+                                                    TB_LITERAL(tb_vec3){60, 1, 60}),
+                                   scene->floor);
     for (int index = 0; index < MATERIAL_COUNT; index++)
     {
         const float x = ((float)index - (float)(MATERIAL_COUNT - 1) * 0.5f) * 1.6f;
-        const tb_quat spin = tb_quat_mul(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, turn),
-                                         tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, 0.4f));
+        const tb_quat spin =
+            tb_quat_mul(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, turn),
+                        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, 0.4f));
         const tb_mesh *const mesh = scene->shapes->meshes[shapes[index]];
         tb_renderer_draw_mesh_material(
-            box->renderer, mesh, tb_mat4_from_trs((tb_vec3){x, 0.75f, 0}, spin, (tb_vec3){1, 1, 1}),
-            scene->plain[index]);
-        tb_renderer_draw_mesh_material(
             box->renderer, mesh,
-            tb_mat4_from_trs((tb_vec3){x, 0.75f, -2.0f}, spin, (tb_vec3){1, 1, 1}),
-            scene->bumpy[index]);
+            tb_mat4_from_trs(TB_LITERAL(tb_vec3){x, 0.75f, 0}, spin, TB_LITERAL(tb_vec3){1, 1, 1}),
+            scene->plain[index]);
+        tb_renderer_draw_mesh_material(box->renderer, mesh,
+                                       tb_mat4_from_trs(TB_LITERAL(tb_vec3){x, 0.75f, -2.0f}, spin,
+                                                        TB_LITERAL(tb_vec3){1, 1, 1}),
+                                       scene->bumpy[index]);
     }
 }
 
 static void materials_destroy(tb_host_kit *box, void *state)
 {
-    materials_scene *const scene = state;
+    materials_scene *const scene = (materials_scene *)state;
 
     for (int index = 0; index < MATERIAL_COUNT; index++)
     {
@@ -225,4 +230,4 @@ static const tb_host_kit_scene materials_kit = {.create = materials_create,
                                                 .destroy = materials_destroy,
                                                 .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_materials = {.kit = &materials_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_materials = {.kit = &materials_kit};

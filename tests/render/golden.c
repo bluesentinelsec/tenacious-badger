@@ -28,7 +28,7 @@ extern const size_t tb_golden_files_count;
 tb_window *golden_window(tb_window_system *system, const char *title)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_window_options options = {
         .title = title, .width = GOLDEN_WIDTH, .height = GOLDEN_HEIGHT, .fixed_size = true};
 
@@ -76,7 +76,7 @@ static void write_actual(const char *name, const uint8_t *pixels, uint32_t width
 {
     const size_t pixel_bytes = (size_t)width * height * 4u;
     const size_t size = BMP_FILE_HEADER + BMP_INFO_HEADER + pixel_bytes;
-    uint8_t *const file = tb_calloc(1, size);
+    uint8_t *const file = (uint8_t *)tb_calloc(1, size);
     char path[128] = {0};
 
     file[0] = 'B';
@@ -91,7 +91,7 @@ static void write_actual(const char *name, const uint8_t *pixels, uint32_t width
     write_u32(&file[34], (uint32_t)pixel_bytes);
     memcpy(&file[BMP_FILE_HEADER + BMP_INFO_HEADER], pixels, pixel_bytes);
     (void)tb_fmt_buffer(path, sizeof(path), "%s.actual.bmp", name);
-    (void)tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, file, size);
+    (void)tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, file, size);
     tb_free(file);
 }
 
@@ -206,7 +206,7 @@ void golden_skip_without_backend(tb_rhi_backend backend)
     }
     /* It takes minutes over what a GPU draws in a moment, and the engine's own software
      * renderer stands for a processor's pixels. */
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_device_info_of(device, &info);
     const bool too_slow = tb_str_equal(info.adapter, "Apple Software Renderer");
     tb_rhi_device_destroy(device);

@@ -39,7 +39,7 @@ static game_record record = {0};
 
 static bool game_create(tb_host_context *context, void **state)
 {
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
 
     (void)state;
     record.found_its_file = tb_vfs_query(tb_host_context_files(context), GAME_FILE,
@@ -112,8 +112,8 @@ static void open_case(game_case *made)
     {
         char *const path = tb_fmt_string(NULL, "%s/%s", TB_HOST_TEST_CONTENT, screens[index]);
         tb_fs_buffer bytes = {0};
-        TB_TEST_REQUIRE_UINT(tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL,
-                                             CONTENT_FILE_MOST, &bytes),
+        TB_TEST_REQUIRE_UINT(tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
+                                             NULL, CONTENT_FILE_MOST, &bytes),
                              ==, TB_FS_OK);
         TB_TEST_REQUIRE_UINT(tb_package_add(writer, screens[index], tb_str_length(screens[index]),
                                             bytes.data, bytes.length, 1),
@@ -124,14 +124,14 @@ static void open_case(game_case *made)
     TB_TEST_REQUIRE_UINT(tb_package_writer_finish(writer), ==, TB_PACKAGE_OK);
     tb_package_writer_destroy(writer);
     made->files.bytes = tb_stream_buffer_bytes(&made->package, &made->files.size);
-    made->game = (tb_host_game){.name = "host_play_test",
-                                .title = "Play Test",
-                                .description = "Records what the host tells it.\n\n",
-                                .version = "1.2.3",
-                                .scene = &game_scene,
-                                .files = &made->files,
-                                .developer = true};
-    record = (game_record){0};
+    made->game = TB_LITERAL(tb_host_game){.name = "host_play_test",
+                                          .title = "Play Test",
+                                          .description = "Records what the host tells it.\n\n",
+                                          .version = "1.2.3",
+                                          .scene = &game_scene,
+                                          .files = &made->files,
+                                          .developer = true};
+    record = TB_LITERAL(game_record){0};
 }
 
 static void close_case(game_case *made)
@@ -185,7 +185,7 @@ TB_TEST(host_play, a_command_line_is_read_before_anything_opens)
                  {"--renderer=crayons", TB_CLI_EXIT_USAGE},
                  {"--navigate=jump", TB_CLI_EXIT_USAGE},
                  {"--log-file=no/such/directory/file.log", EXIT_FAILURE}};
-    game_case made = {0};
+    game_case made = TB_ZERO;
 
     open_case(&made);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
@@ -206,7 +206,7 @@ TB_TEST(host_play, a_command_line_is_read_before_anything_opens)
  * program carries, its own file among it. */
 TB_TEST(host_play, a_game_plays_from_the_files_it_carries)
 {
-    game_case made = {0};
+    game_case made = TB_ZERO;
 
     require_windowing();
     open_case(&made);
@@ -222,7 +222,7 @@ TB_TEST(host_play, a_game_plays_from_the_files_it_carries)
  * home screen, which would be between them, is not there. */
 TB_TEST(host_play, the_pause_menu_has_no_home_to_return_to)
 {
-    game_case made = {0};
+    game_case made = TB_ZERO;
 
     require_windowing();
     open_case(&made);
@@ -238,7 +238,7 @@ TB_TEST(host_play, the_pause_menu_has_no_home_to_return_to)
  * plays. */
 TB_TEST(host_play, a_damaged_program_is_refused)
 {
-    game_case made = {0};
+    game_case made = TB_ZERO;
 
     open_case(&made);
     made.files.size -= 1;

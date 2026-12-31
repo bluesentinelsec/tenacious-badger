@@ -11,7 +11,8 @@ TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
     }
     tb_window *window = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 80, .height = 60),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_gl_context *gl = NULL;
@@ -19,8 +20,8 @@ TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
     tb_rhi_result opened = tb_gl_context_open(NULL, false, &gl, &error);
     if (opened == TB_RHI_OK)
     {
-        opened = tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_METAL},
-                                      &metal, &error);
+        opened = tb_rhi_device_create(
+            TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_METAL), &metal, &error);
     }
     if (opened == TB_RHI_UNAVAILABLE)
     {
@@ -49,16 +50,17 @@ TB_TEST(rhi_opengl, metal_and_opengl_present_in_the_same_cocoa_window)
             continue;
         }
         tb_rhi_swap_chain *chain = NULL;
-        TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(metal, window,
-                                                      &(tb_rhi_swap_chain_desc){.images = 2},
-                                                      &chain, &error),
-                             ==, TB_RHI_OK);
+        TB_TEST_REQUIRE_UINT(
+            tb_rhi_swap_chain_create(
+                metal, window, TB_TEMPORARY(tb_rhi_swap_chain_desc, .images = 2), &chain, &error),
+            ==, TB_RHI_OK);
         const tb_rhi_texture target = tb_rhi_swap_chain_current(chain);
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(metal);
-        tb_rhi_cmd_begin_pass(list, &(tb_rhi_pass){.color_count = 1,
-                                                   .colors = {{.texture = target,
-                                                               .load = TB_RHI_LOAD_CLEAR,
-                                                               .clear = {0, 0, 1, 1}}}});
+        tb_rhi_cmd_begin_pass(list, TB_TEMPORARY(tb_rhi_pass,
+                                                 .colors = {{.texture = target,
+                                                             .load = TB_RHI_LOAD_CLEAR,
+                                                             .clear = {0, 0, 1, 1}}},
+                                                 .color_count = 1));
         tb_rhi_cmd_end_pass(list);
         uint64_t submission = 0;
         TB_TEST_REQUIRE_UINT(tb_rhi_submit(metal, &list, 1, &submission), ==, TB_RHI_OK);

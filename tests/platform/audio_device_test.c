@@ -32,7 +32,7 @@ typedef struct listener
 
 static void render_silence(void *context, float *samples, size_t frame_count, uint32_t channels)
 {
-    listener *const heard = context;
+    listener *const heard = (listener *)context;
 
     (void)samples; /* Silent already: the device clears it. */
     if (channels != heard->channels)
@@ -81,8 +81,8 @@ static bool wait_for_calls(listener *heard, size_t count)
 TB_TEST(platform_audio_device, the_system_lists_its_outputs)
 {
     tb_audio_system *const system = open_system_or_skip();
-    tb_audio_system_info info = {0};
-    tb_audio_device_info devices[16] = {0};
+    tb_audio_system_info info = TB_ZERO;
+    tb_audio_device_info devices[16] = TB_ZERO;
 
     tb_audio_system_get_info(system, &info);
     TB_TEST_EXPECT(tb_str_length(info.backend) > 0);
@@ -140,7 +140,7 @@ TB_TEST(platform_audio_device, the_default_output_asks_for_samples)
             tb_audio_system_close(system);
             TB_TEST_SKIP("system audio power unavailable before and after the callback wait");
         }
-        tb_audio_system_info info = {0};
+        tb_audio_system_info info = TB_ZERO;
         tb_audio_system_get_info(system, &info);
         const tb_test_audio_display display = tb_test_audio_display_state();
         const char *hint = "check the default output route";
@@ -183,7 +183,7 @@ TB_TEST(platform_audio_device, the_default_output_asks_for_samples)
 TB_TEST(platform_audio_device, the_device_s_own_format_and_unknown_devices)
 {
     tb_audio_system *const system = open_system_or_skip();
-    listener heard = {0};
+    listener heard = TB_ZERO;
     tb_audio_device *device = NULL;
     tb_audio_format format = {0};
     tb_audio_device_desc desc = {.render = render_silence, .context = &heard};

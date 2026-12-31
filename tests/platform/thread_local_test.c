@@ -36,7 +36,7 @@ static void count_unless(keeper *self, bool is_right)
  * threads do the same with themselves. */
 static void keep_a_value_of_its_own(void *argument)
 {
-    keeper *const self = argument;
+    keeper *const self = (keeper *)argument;
 
     count_unless(self, tb_thread_local_get(self->local) == NULL);
     if (self->stores_nothing)
@@ -64,7 +64,7 @@ static void keep_a_value_of_its_own(void *argument)
 
 static void run_keepers(keeper *keepers)
 {
-    tb_thread threads[THREAD_COUNT] = {0};
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {
@@ -80,7 +80,7 @@ TB_TEST(platform_thread_local, every_thread_has_a_value_of_its_own)
 {
     tb_thread_local local = {0};
     tb_thread_local other = {0};
-    keeper keepers[THREAD_COUNT] = {0};
+    keeper keepers[THREAD_COUNT] = TB_ZERO;
     int mine = 0;
 
     tb_thread_local_create(&local, NULL);
@@ -109,7 +109,7 @@ TB_TEST(platform_thread_local, every_thread_has_a_value_of_its_own)
 
 static void count_the_keeper(void *value)
 {
-    keeper *const self = value;
+    keeper *const self = (keeper *)value;
 
     (void)tb_platform_atomic_size_add(&self->destroy_count, 1);
 }
@@ -120,7 +120,7 @@ static void count_the_keeper(void *value)
 TB_TEST(platform_thread_local, the_value_of_a_thread_that_ends_goes_to_the_destructor_once)
 {
     tb_thread_local local = {0};
-    keeper keepers[THREAD_COUNT] = {0};
+    keeper keepers[THREAD_COUNT] = TB_ZERO;
 
     tb_thread_local_create(&local, count_the_keeper);
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -173,22 +173,22 @@ static void create_null(void *context)
 
 static void create_again(void *context)
 {
-    tb_thread_local_create(context, NULL);
+    tb_thread_local_create((tb_thread_local *)context, NULL);
 }
 
 static void destroy_it(void *context)
 {
-    tb_thread_local_destroy(context);
+    tb_thread_local_destroy((tb_thread_local *)context);
 }
 
 static void get_from_it(void *context)
 {
-    (void)tb_thread_local_get(context);
+    (void)tb_thread_local_get((const tb_thread_local *)context);
 }
 
 static void set_in_it(void *context)
 {
-    tb_thread_local_set(context, NULL);
+    tb_thread_local_set((const tb_thread_local *)context, NULL);
 }
 
 TB_TEST(platform_thread_local, bad_arguments_violate_the_contract)

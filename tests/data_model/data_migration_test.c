@@ -13,7 +13,7 @@
 /* Version 1 names it "caption"; version 2 "title". */
 static void rename_caption(tb_data_check *check, tb_data_node *root, void *context)
 {
-    size_t *const calls = context;
+    size_t *const calls = (size_t *)context;
     (void)check;
     (*calls)++;
     (void)tb_data_rename(root, "caption", "title");
@@ -22,7 +22,7 @@ static void rename_caption(tb_data_check *check, tb_data_node *root, void *conte
 /* Version 2 has "w" and "h" at the top; version 3 under "size". */
 static void move_size(tb_data_check *check, tb_data_node *root, void *context)
 {
-    size_t *const calls = context;
+    size_t *const calls = (size_t *)context;
     tb_data_node *const size = tb_data_put(root, "size");
     static const char *const keys[] = {"w", "h"};
 
@@ -51,28 +51,28 @@ static tb_data_registry *versioned_registry(size_t *calls, bool with_second)
     tb_data_type *size = NULL;
     tb_data_type *root = NULL;
 
-    TB_TEST_REQUIRE_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "size"}, &size),
+    TB_TEST_REQUIRE_UINT(
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "size"), &size), ==,
+        TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(size, TB_TEMPORARY(tb_data_field_info, .name = "w",
+                                                              .kind = TB_DATA_KIND_INT)),
+                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(size, TB_TEMPORARY(tb_data_field_info, .name = "h",
+                                                              .kind = TB_DATA_KIND_INT)),
                          ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(size, &(tb_data_field_info){.name = "w", .kind = TB_DATA_KIND_INT}), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "root"), &root), ==,
         TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(size, &(tb_data_field_info){.name = "h", .kind = TB_DATA_KIND_INT}), ==,
-        TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_define_type(registry, &(tb_data_type_info){.name = "root"}, &root),
+    TB_TEST_REQUIRE_UINT(tb_data_add_field(root, TB_TEMPORARY(tb_data_field_info, .name = "title",
+                                                              .kind = TB_DATA_KIND_STRING)),
                          ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_add_field(root,
-                          &(tb_data_field_info){.name = "title", .kind = TB_DATA_KIND_STRING}),
+        tb_data_add_field(root, TB_TEMPORARY(tb_data_field_info, .name = "size",
+                                             .kind = TB_DATA_KIND_STRUCT, .type = "size")),
         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(root, &(tb_data_field_info){.name = "size",
-                                                                       .kind = TB_DATA_KIND_STRUCT,
-                                                                       .type = "size"}),
-                         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "test-versions", .version = 3, .root_type = "root"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "test-versions",
+                                                     .version = 3, .root_type = "root")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_migration(registry, "test-versions", 1, rename_caption, calls),
                          ==, TB_DATA_OK);
@@ -165,7 +165,7 @@ TB_TEST(data_migration, a_migration_that_fails_stops_the_load_and_says_where)
     tb_data_registry *const registry = versioned_registry(&calls, true);
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_data_document *document = NULL;
-    tb_data_diagnostic found = {0};
+    tb_data_diagnostic found = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(data_load(registry,
                                   "{\"format\":\"test-versions\",\"version\":2,\n"

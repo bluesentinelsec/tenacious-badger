@@ -19,7 +19,7 @@
 static tb_sound *read_built(const wav_builder *file)
 {
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     const tb_wav_result result = tb_wav_read(file->bytes, file->length, NULL, &sound, &error);
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(result, ==, TB_WAV_OK);
@@ -30,7 +30,7 @@ static tb_sound *read_built(const wav_builder *file)
 static void expect_spec(const tb_sound *sound, tb_sound_format format, uint32_t rate,
                         uint32_t channels, size_t frames)
 {
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     tb_sound_get_spec(sound, &spec);
     TB_TEST_EXPECT_UINT(spec.format, ==, format);
     TB_TEST_EXPECT_UINT(spec.sample_rate, ==, rate);
@@ -40,7 +40,7 @@ static void expect_spec(const tb_sound *sound, tb_sound_format format, uint32_t 
 
 TB_TEST(media_wav, pcm_16_bit_stereo)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const int16_t expected[6] = {0, -1, 32767, -32768, 1234, -4321};
     wav_begin(&file, "RIFF");
     wav_fmt(&file, 1, 2, 44100, 4, 16);
@@ -76,7 +76,7 @@ TB_TEST(media_wav, pcm_of_every_width)
     const unsigned char samples[8] = {0x10, 0x80, 0xF0, 0x7F, 0x01, 0xFF, 0x00, 0x80};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
-        wav_builder file = {0};
+        wav_builder file = TB_ZERO;
         size_t length = 0;
         TB_TEST_CONTEXT("%u bits in %u bytes", rows[index].bits, rows[index].container);
         wav_begin(&file, "RIFF");
@@ -105,7 +105,7 @@ static void put_f64(wav_builder *file, uint64_t bits)
 
 TB_TEST(media_wav, float_32_bit_keeps_every_bit)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const float expected[4] = {0.5f, -1.25f, 1e-30f, -0.0f};
     size_t length = 0;
     wav_begin(&file, "RIFF");
@@ -127,7 +127,7 @@ TB_TEST(media_wav, float_32_bit_keeps_every_bit)
  * past a float's range its largest value. */
 TB_TEST(media_wav, float_64_bit_is_rounded_to_32)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     float samples[4] = {0};
     wav_begin(&file, "RIFF");
     wav_fmt(&file, 3, 2, 48000, 16, 64);
@@ -164,7 +164,7 @@ TB_TEST(media_wav, a_law_and_mu_law_expand_to_16_bits)
     };
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
-        wav_builder file = {0};
+        wav_builder file = TB_ZERO;
         size_t length = 0;
         TB_TEST_CONTEXT("tag %u", rows[index].tag);
         wav_begin(&file, "RIFF");
@@ -192,7 +192,7 @@ static void put_ima_mono_block(wav_builder *file, unsigned char nibbles)
 
 TB_TEST(media_wav, ima_adpcm_mono_decodes_by_its_steps)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const int16_t expected[5] = {0, 11, 41, 104, 240};
     tb_sound *sound = NULL;
     size_t length = 0;
@@ -205,7 +205,7 @@ TB_TEST(media_wav, ima_adpcm_mono_decodes_by_its_steps)
     wav_finish(&file);
     sound = read_built(&file);
     expect_spec(sound, TB_SOUND_FORMAT_S16, 22050, 1, 18);
-    const int16_t *const samples = tb_sound_samples(sound, &length);
+    const int16_t *const samples = (const int16_t *)tb_sound_samples(sound, &length);
     TB_TEST_EXPECT_BYTES(samples, expected, sizeof(expected));
     /* The second block starts again from its own header. */
     TB_TEST_EXPECT_BYTES(samples + 9, expected, sizeof(expected));
@@ -216,7 +216,7 @@ TB_TEST(media_wav, ima_adpcm_mono_decodes_by_its_steps)
  * the frames it has, and `fact` bounds them all. */
 TB_TEST(media_wav, ima_adpcm_stereo_interleaves_words)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const int16_t left[8] = {107, 117, 129, 143, 161, 182, 207, 238};
     tb_sound *sound = NULL;
     float frame[2] = {0};
@@ -257,12 +257,12 @@ TB_TEST(media_wav, ima_adpcm_stereo_interleaves_words)
 
 TB_TEST(media_wav, extensible_gives_its_sub_format_and_mask)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const unsigned char samples[18] = {1,  2,  3,  4,  5,  6,  7,  8,  9,
                                        10, 11, 12, 13, 14, 15, 16, 17, 18};
-    tb_sound_spec spec = {0};
+    tb_sound_spec spec = TB_ZERO;
     size_t length = 0;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     tb_sound *sound = NULL;
     wav_begin(&file, "RIFF");
     wav_fmt_extensible(&file, 1, 6, 48000, 18, 24, 0x3F);
@@ -294,7 +294,7 @@ TB_TEST(media_wav, extensible_gives_its_sub_format_and_mask)
  * the last chunk's padding may be missing. */
 TB_TEST(media_wav, unknown_chunks_and_padding_are_skipped)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     const unsigned char odd[3] = {'a', 'b', 'c'};
     const unsigned char samples[3] = {1, 2, 3};
     wav_begin(&file, "RIFF");
@@ -316,7 +316,7 @@ TB_TEST(media_wav, unknown_chunks_and_padding_are_skipped)
  * skipped for the rest; a RIFF size of 0 means the file's own. */
 TB_TEST(media_wav, long_fmt_chunks_and_placeholder_sizes)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     unsigned char fmt[100] = {0};
     const unsigned char samples[4] = {9, 8, 7, 6};
     fmt[0] = 1;
@@ -365,7 +365,7 @@ TB_TEST(media_wav, smpl_gives_the_loops)
         {0, 2, 7, 0}, {1, 0, 0, 3}, {2, 5, 9, 1}, {0, 4, 10, 0}, {32, 0, 1, 0},
     };
     const unsigned char samples[10] = {0};
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     tb_sound_loop loop = {0};
     wav_begin(&file, "RIFF");
     wav_fmt(&file, 1, 1, 8000, 1, 8);
@@ -392,7 +392,7 @@ TB_TEST(media_wav, loops_past_what_a_sound_keeps_are_dropped)
 {
     uint32_t loops[TB_SOUND_MAX_LOOPS + 4][4] = {{0}};
     const unsigned char samples[4] = {0};
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(loops); index++)
     {
         loops[index][1] = 0;
@@ -414,7 +414,7 @@ TB_TEST(media_wav, rf64_takes_its_sizes_from_ds64)
     static const char *const forms[2] = {"RF64", "BW64"};
     for (size_t form = 0; form < 2; form++)
     {
-        wav_builder file = {0};
+        wav_builder file = TB_ZERO;
         const unsigned char samples[6] = {1, 0, 2, 0, 3, 0};
         TB_TEST_CONTEXT("%s", forms[form]);
         wav_begin(&file, forms[form]);
@@ -449,7 +449,7 @@ typedef struct forward_stream
 
 static tb_stream_result forward_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    forward_stream *const stream = state;
+    forward_stream *const stream = (forward_stream *)state;
     const size_t left = stream->length - stream->position;
     /* At most 5 bytes at a time, to make every caller loop. */
     size_t part = capacity < left ? capacity : left;
@@ -474,8 +474,8 @@ static const tb_stream_functions forward_functions = {.read_bytes = forward_read
 
 static tb_stream open_forward(forward_stream *state, const wav_builder *file)
 {
-    *state = (forward_stream){.bytes = file->bytes, .length = file->length};
-    return (tb_stream){.functions = &forward_functions, .state = state};
+    *state = TB_LITERAL(forward_stream){.bytes = file->bytes, .length = file->length};
+    return TB_LITERAL(tb_stream){.functions = &forward_functions, .state = state};
 }
 
 /* Read in order, a file is read up to its samples: loops after them are
@@ -484,10 +484,10 @@ TB_TEST(media_wav, a_stream_that_cannot_seek_is_read_in_order)
 {
     static const uint32_t loops[1][4] = {{0, 0, 1, 0}};
     const unsigned char samples[4] = {1, 2, 3, 4};
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     forward_stream state = {0};
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     wav_begin(&file, "RIFF");
     put_smpl(&file, &loops[0][0], 1);
     wav_chunk(&file, "JUNK", samples, 3);
@@ -518,10 +518,10 @@ TB_TEST(media_wav, a_stream_that_cannot_seek_is_read_in_order)
 TB_TEST(media_wav, samples_cut_short_are_malformed)
 {
     const unsigned char samples[8] = {0};
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     forward_stream state = {0};
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     wav_begin(&file, "RIFF");
     wav_fmt(&file, 1, 1, 8000, 2, 16);
     wav_chunk(&file, "data", samples, sizeof(samples));
@@ -558,10 +558,10 @@ TB_TEST(media_wav, samples_past_memory_are_too_large)
     static const uint32_t formats[2][4] = {{7, 1, 1, 8}, {0x11, 1, 8, 4}};
     for (size_t index = 0; index < 2; index++)
     {
-        wav_builder file = {0};
+        wav_builder file = TB_ZERO;
         forward_stream state = {0};
         tb_sound *sound = NULL;
-        tb_wav_error error = {0};
+        tb_wav_error error = TB_ZERO;
         TB_TEST_CONTEXT("format tag %u", formats[index][0]);
         wav_begin(&file, "RF64");
         const size_t ds64 = wav_open_chunk(&file, "ds64");
@@ -603,10 +603,10 @@ static void build_ramp(wav_builder *file, uint32_t frames)
  * a seek goes back to any frame. */
 TB_TEST(media_wav, the_reader_decodes_a_block_at_a_time_and_seeks)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     tb_stream stream = {0};
     tb_wav_reader *reader = NULL;
-    tb_wav_info info = {0};
+    tb_wav_info info = TB_ZERO;
     int16_t block[15] = {0};
     size_t frames = 0;
     size_t total = 0;
@@ -645,7 +645,7 @@ TB_TEST(media_wav, the_reader_decodes_a_block_at_a_time_and_seeks)
 /* ADPCM seeks to the block that holds a frame and decodes into it. */
 TB_TEST(media_wav, the_reader_seeks_inside_adpcm_blocks)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     tb_stream stream = {0};
     tb_wav_reader *reader = NULL;
     int16_t samples[4] = {0};
@@ -674,10 +674,10 @@ TB_TEST(media_wav, the_reader_seeks_inside_adpcm_blocks)
 
 TB_TEST(media_wav, a_reader_of_a_stream_that_cannot_seek_says_so)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     forward_stream state = {0};
     tb_wav_reader *reader = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     build_ramp(&file, 4);
     tb_stream stream = open_forward(&state, &file);
     TB_TEST_REQUIRE_UINT(tb_wav_reader_open(&stream, NULL, &reader, NULL), ==, TB_WAV_OK);
@@ -689,7 +689,7 @@ TB_TEST(media_wav, a_reader_of_a_stream_that_cannot_seek_says_so)
 /* A file inside a stream starts at the stream's position. */
 TB_TEST(media_wav, a_file_starts_where_its_stream_is)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     tb_stream stream = {0};
     tb_sound *sound = NULL;
     uint64_t position = 0;
@@ -721,7 +721,7 @@ typedef struct memory_file
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
     if (length != tb_str_length(SOUND_PATH) || memcmp(name, SOUND_PATH, length) != 0)
     {
         return TB_VFS_NOT_FOUND;
@@ -764,15 +764,16 @@ static const tb_vfs_source_functions memory_functions = {memory_open, memory_que
 
 TB_TEST(media_wav, files_load_through_a_vfs_and_errors_name_them)
 {
-    wav_builder file = {0};
+    wav_builder file = TB_ZERO;
     memory_file source = {0};
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_sound *sound = NULL;
-    tb_wav_error error = {0};
+    tb_wav_error error = TB_ZERO;
     build_ramp(&file, 3);
-    source = (memory_file){.bytes = file.bytes, .length = file.length};
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, &source}, 0),
-                         ==, TB_VFS_OK);
+    source = TB_LITERAL(memory_file){.bytes = file.bytes, .length = file.length};
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, &source}, 0), ==,
+        TB_VFS_OK);
     TB_TEST_REQUIRE_UINT(tb_wav_load_file(vfs, SOUND_PATH, NULL, &sound, &error), ==, TB_WAV_OK);
     TB_TEST_EXPECT_UINT(tb_sound_frame_count(sound), ==, 3);
     tb_sound_destroy(sound);

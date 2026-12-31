@@ -79,13 +79,13 @@ static void lighting_open_ui(lighting_scene *scene, tb_host_kit *box)
         return;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->ui = tb_ui_create(&(tb_ui_options){.theme = &theme});
+    scene->ui = tb_ui_create(TB_TEMPORARY(tb_ui_options, .theme = &theme));
 }
 
 static bool lighting_create(tb_host_kit *box, void **state)
 {
-    lighting_scene *const scene = tb_calloc(1, sizeof(*scene));
-    uint8_t *const pixels = tb_malloc((size_t)LIGHTING_TEXTURE * LIGHTING_TEXTURE * 4u);
+    lighting_scene *const scene = (lighting_scene *)tb_calloc(1, sizeof(*scene));
+    uint8_t *const pixels = (uint8_t *)tb_malloc((size_t)LIGHTING_TEXTURE * LIGHTING_TEXTURE * 4u);
     const size_t size = (size_t)LIGHTING_TEXTURE * LIGHTING_TEXTURE * 4u;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
@@ -95,28 +95,29 @@ static bool lighting_create(tb_host_kit *box, void **state)
     scene->torus = tb_mesh_create_shape(box->renderer, TB_MESH_TORUS, 48);
     scene->cube = tb_mesh_create_shape(box->renderer, TB_MESH_CUBE, 0);
     tb_image_fill_checkerboard(pixels, size, LIGHTING_TEXTURE, LIGHTING_TEXTURE, 16,
-                               (tb_vec4){0.75f, 0.75f, 0.75f, 1}, (tb_vec4){0.3f, 0.3f, 0.32f, 1});
-    scene->checker = tb_texture_create(box->renderer,
-                                       &(tb_texture_desc){.width = LIGHTING_TEXTURE,
-                                                          .height = LIGHTING_TEXTURE,
-                                                          .name = "lighting checker"},
-                                       pixels, size);
+                               TB_LITERAL(tb_vec4){0.75f, 0.75f, 0.75f, 1},
+                               TB_LITERAL(tb_vec4){0.3f, 0.3f, 0.32f, 1});
+    scene->checker =
+        tb_texture_create(box->renderer,
+                          TB_TEMPORARY(tb_texture_desc, .width = LIGHTING_TEXTURE,
+                                       .height = LIGHTING_TEXTURE, .name = "lighting checker"),
+                          pixels, size);
     tb_free(pixels);
     desc.base_color = scene->checker;
     desc.roughness = 0.85f;
-    desc.uv_scale = (tb_vec2){8, 8};
+    desc.uv_scale = TB_LITERAL(tb_vec2){8, 8};
     scene->floor = tb_material_create(box->renderer, &desc);
     desc.roughness = 0.35f;
-    desc.uv_scale = (tb_vec2){2, 2};
-    desc.base_color_factor = (tb_vec4){0.9f, 0.85f, 0.7f, 1};
+    desc.uv_scale = TB_LITERAL(tb_vec2){2, 2};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.9f, 0.85f, 0.7f, 1};
     scene->tiles = tb_material_create(box->renderer, &desc);
     for (int index = 0; index < LIGHTING_SPHERES; index++)
     {
         const float roughness = 0.05f + 0.95f * (float)index / (float)(LIGHTING_SPHERES - 1);
         scene->plastic[index] =
-            lighting_material(box, (tb_vec4){0.85f, 0.12f, 0.1f, 1}, roughness, 0.0f);
+            lighting_material(box, TB_LITERAL(tb_vec4){0.85f, 0.12f, 0.1f, 1}, roughness, 0.0f);
         scene->gold[index] =
-            lighting_material(box, (tb_vec4){1.0f, 0.78f, 0.34f, 1}, roughness, 1.0f);
+            lighting_material(box, TB_LITERAL(tb_vec4){1.0f, 0.78f, 0.34f, 1}, roughness, 1.0f);
     }
     scene->sun_on = true;
     scene->points_on = true;
@@ -131,7 +132,7 @@ static bool lighting_create(tb_host_kit *box, void **state)
 
 static void lighting_destroy(tb_host_kit *box, void *state)
 {
-    lighting_scene *const scene = state;
+    lighting_scene *const scene = (lighting_scene *)state;
 
     tb_renderer_remove_light(box->renderer, scene->sun);
     tb_renderer_remove_light(box->renderer, scene->spot);
@@ -167,7 +168,7 @@ static void lighting_destroy(tb_host_kit *box, void *state)
 
 static bool lighting_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    lighting_scene *const scene = state;
+    lighting_scene *const scene = (lighting_scene *)state;
 
     (void)box;
     if (scene->ui == NULL)
@@ -194,7 +195,7 @@ static void lighting_keep(tb_host_kit *box, tb_light_id *id, bool on, const tb_l
     if (!on)
     {
         tb_renderer_remove_light(box->renderer, *id);
-        *id = (tb_light_id){0};
+        *id = TB_LITERAL(tb_light_id){0};
         return;
     }
     if (!tb_renderer_set_light(box->renderer, *id, light))
@@ -220,9 +221,9 @@ static void lighting_place(tb_host_kit *box, lighting_scene *scene)
     for (int index = 0; index < LIGHTING_POINTS; index++)
     {
         const float angle = t * 0.7f + (float)index * TB_PI * 2.0f / (float)LIGHTING_POINTS;
-        light = (tb_light)TB_LIGHT_INIT;
+        light = TB_LITERAL(tb_light) TB_LIGHT_INIT;
         light.position =
-            (tb_vec3){cosf(angle) * 4.0f, 0.6f + 0.5f * (float)index, sinf(angle) * 2.5f};
+            TB_LITERAL(tb_vec3){cosf(angle) * 4.0f, 0.6f + 0.5f * (float)index, sinf(angle) * 2.5f};
         light.color = lighting_point_colors[index];
         light.intensity = scene->point_intensity;
         light.range = 6.0f;
@@ -230,13 +231,13 @@ static void lighting_place(tb_host_kit *box, lighting_scene *scene)
         if (scene->points_on)
         {
             tb_debug_sphere(box->renderer, light.position, 0.08f,
-                            (tb_vec4){light.color.x, light.color.y, light.color.z, 1}, 0);
+                            TB_LITERAL(tb_vec4){light.color.x, light.color.y, light.color.z, 1}, 0);
         }
     }
     spot.kind = TB_LIGHT_SPOT;
-    spot.position = (tb_vec3){0, 5.0f, 3.0f};
-    spot.direction = tb_vec3_sub((tb_vec3){sinf(t * 0.5f) * 4.0f, 0, 0}, spot.position);
-    spot.color = (tb_vec3){1.0f, 0.85f, 0.6f};
+    spot.position = TB_LITERAL(tb_vec3){0, 5.0f, 3.0f};
+    spot.direction = tb_vec3_sub(TB_LITERAL(tb_vec3){sinf(t * 0.5f) * 4.0f, 0, 0}, spot.position);
+    spot.color = TB_LITERAL(tb_vec3){1.0f, 0.85f, 0.6f};
     spot.intensity = 40.0f;
     spot.range = 12.0f;
     spot.inner_angle = 0.15f;
@@ -247,7 +248,7 @@ static void lighting_place(tb_host_kit *box, lighting_scene *scene)
         tb_debug_arrow(
             box->renderer, spot.position,
             tb_vec3_add(spot.position, tb_vec3_scale(tb_vec3_normalize(spot.direction), 1.0f)),
-            (tb_vec4){1, 0.85f, 0.6f, 1}, 0);
+            TB_LITERAL(tb_vec4){1, 0.85f, 0.6f, 1}, 0);
     }
     tb_renderer_set_sky(box->renderer, scene->sky_on ? &sky : NULL);
 }
@@ -257,8 +258,9 @@ static void lighting_window(lighting_scene *scene)
     tb_ui *const ui = scene->ui;
 
     if (!tb_ui_begin_window(ui, "Lighting",
-                            (tb_canvas_rect){LIGHTING_MARGIN, LIGHTING_MARGIN,
-                                             LIGHTING_WINDOW_WIDTH, LIGHTING_WINDOW_HEIGHT},
+                            TB_LITERAL(tb_canvas_rect){LIGHTING_MARGIN, LIGHTING_MARGIN,
+                                                       LIGHTING_WINDOW_WIDTH,
+                                                       LIGHTING_WINDOW_HEIGHT},
                             0))
     {
         return;
@@ -277,7 +279,7 @@ static void lighting_window(lighting_scene *scene)
 
 static void lighting_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    lighting_scene *const scene = state;
+    lighting_scene *const scene = (lighting_scene *)state;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -287,28 +289,30 @@ static void lighting_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
     }
     lighting_place(box, scene);
     tb_renderer_draw_mesh_material(box->renderer, scene->plane,
-                                   tb_mat4_scaling((tb_vec3){24, 1, 24}), scene->floor);
+                                   tb_mat4_scaling(TB_LITERAL(tb_vec3){24, 1, 24}), scene->floor);
     for (int index = 0; index < LIGHTING_SPHERES; index++)
     {
         const float x = ((float)index - (float)(LIGHTING_SPHERES - 1) * 0.5f) * 1.3f;
         tb_renderer_draw_mesh_material(box->renderer, scene->sphere,
-                                       tb_mat4_translation((tb_vec3){x, 0.5f, 0.8f}),
+                                       tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0.5f, 0.8f}),
                                        scene->plastic[index]);
         tb_renderer_draw_mesh_material(box->renderer, scene->sphere,
-                                       tb_mat4_translation((tb_vec3){x, 0.5f, -0.8f}),
+                                       tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0.5f, -0.8f}),
                                        scene->gold[index]);
     }
     tb_renderer_draw_mesh_material(
         box->renderer, scene->torus,
-        tb_mat4_from_trs((tb_vec3){-4.2f, 0.6f, 0},
-                         tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, (float)frame->seconds * 0.5f),
-                         (tb_vec3){1.2f, 1.2f, 1.2f}),
+        tb_mat4_from_trs(
+            TB_LITERAL(tb_vec3){-4.2f, 0.6f, 0},
+            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, (float)frame->seconds * 0.5f),
+            TB_LITERAL(tb_vec3){1.2f, 1.2f, 1.2f}),
         scene->tiles);
     tb_renderer_draw_mesh_material(
         box->renderer, scene->cube,
-        tb_mat4_from_trs((tb_vec3){4.2f, 0.5f, 0},
-                         tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, (float)frame->seconds * 0.3f),
-                         (tb_vec3){1, 1, 1}),
+        tb_mat4_from_trs(
+            TB_LITERAL(tb_vec3){4.2f, 0.5f, 0},
+            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, (float)frame->seconds * 0.3f),
+            TB_LITERAL(tb_vec3){1, 1, 1}),
         scene->tiles);
     if (scene->ui == NULL)
     {
@@ -316,7 +320,7 @@ static void lighting_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
     }
     tb_renderer_size(box->renderer, &width, &height);
     scene->input.scale = tb_canvas_view_logical(box->renderer).scale * box->ui_scale;
-    scene->input.size = (tb_vec2){(float)width, (float)height};
+    scene->input.size = TB_LITERAL(tb_vec2){(float)width, (float)height};
     scene->input.delta_seconds = frame->delta_seconds;
     tb_ui_begin_frame(scene->ui, &scene->input);
     lighting_window(scene);
@@ -336,4 +340,4 @@ static const tb_host_kit_scene lighting_kit = {.create = lighting_create,
                                                .event = lighting_event,
                                                .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_lighting = {.kit = &lighting_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_lighting = {.kit = &lighting_kit};

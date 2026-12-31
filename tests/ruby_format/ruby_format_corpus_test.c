@@ -44,7 +44,7 @@ static void corpus_collect_comment(struct mrb_parser_state *parser,
                                    const struct mrb_parser_token *token, void *data)
 {
     (void)parser;
-    corpus_comments *found = data;
+    corpus_comments *found = (corpus_comments *)data;
     if (token->kind != MRB_TOKEN_COMMENT && token->kind != MRB_TOKEN_EMBEDDED_DOCUMENT)
     {
         return;
@@ -99,7 +99,9 @@ static bool corpus_same_comments(const char *before, size_t before_length, const
 /* Formats one file twice and checks every promise; returns whether it held them. */
 static bool corpus_check(const char *directory, const tb_test_file *file)
 {
+    const char *formatted = NULL;
     const char *source = (const char *)file->bytes;
+    size_t length = 0;
     bool kept = true;
     tb_ruby_format_output *once = NULL;
     tb_ruby_format_output *twice = NULL;
@@ -117,8 +119,7 @@ static bool corpus_check(const char *directory, const tb_test_file *file)
         kept = false;
         goto cleanup;
     }
-    size_t length = 0;
-    const char *formatted = tb_ruby_format_text(once, &length);
+    formatted = tb_ruby_format_text(once, &length);
     if (!tb_rf_same_program(source, file->length, formatted, length))
     {
         tb_fmt_print("%s/%s: the formatted file is another program\n", directory, file->name);

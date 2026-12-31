@@ -29,7 +29,7 @@ typedef struct name_report
 
 static void report_own_name(void *argument)
 {
-    name_report *const report = argument;
+    name_report *const report = (name_report *)argument;
 
     report->length = tb_thread_current_name(report->name, sizeof(report->name));
     report->has_run = true;
@@ -50,7 +50,7 @@ static size_t length_of(const char *text)
 static name_report name_seen_by_a_thread_named(const char *name)
 {
     const tb_thread_options options = {.name = name};
-    name_report report = {0};
+    name_report report = TB_ZERO;
     tb_thread thread = {0};
 
     tb_thread_create_with_options(&thread, &options, report_own_name, &report);
@@ -132,9 +132,9 @@ TB_TEST(platform_thread_options, each_thread_has_its_own_name)
 {
     const tb_thread_options first_options = {.name = "first"};
     const tb_thread_options second_options = {.name = "second"};
-    name_report first = {0};
-    name_report second = {0};
-    name_report reused = {0};
+    name_report first = TB_ZERO;
+    name_report second = TB_ZERO;
+    name_report reused = TB_ZERO;
     tb_thread first_thread = {0};
     tb_thread second_thread = {0};
 
@@ -157,7 +157,7 @@ TB_TEST(platform_thread_options, the_name_is_copied_at_creation)
 {
     char text[] = "copied";
     const tb_thread_options options = {.name = text};
-    name_report report = {0};
+    name_report report = TB_ZERO;
     tb_thread thread = {0};
 
     tb_thread_create_with_options(&thread, &options, report_own_name, &report);
@@ -198,7 +198,7 @@ typedef struct run_record
 
 static void record_the_run(void *argument)
 {
-    run_record *const record = argument;
+    run_record *const record = (run_record *)argument;
 
     record->argument_seen = argument;
     record->has_run = true;
@@ -291,7 +291,7 @@ static uint64_t use_a_frame(size_t depth, stack_use *use)
 
 static void use_the_stack(void *argument)
 {
-    stack_use *const use = argument;
+    stack_use *const use = (stack_use *)argument;
 
     use->sum = use_a_frame(1, use);
 }

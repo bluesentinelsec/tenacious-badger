@@ -156,10 +156,9 @@ typedef struct rpg_skill
 {
     const char *name;
     const char *text;
-    int32_t cost; /* skill points */
-    int32_t
-        requires; /* a skill that must be learned first; -1 for none */
-    float x;      /* where it is in the tree, in its own units */
+    int32_t cost;  /* skill points */
+    int32_t needs; /* a skill that must be learned first; -1 for none */
+    float x;       /* where it is in the tree, in its own units */
     float y;
     bool learned;
 } rpg_skill;

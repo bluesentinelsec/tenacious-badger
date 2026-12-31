@@ -30,13 +30,13 @@ static stage_names names_of(tb_rhi_stage stage)
     switch (stage)
     {
     case TB_RHI_STAGE_VERTEX:
-        return (stage_names){TB_SHADER_STAGE_VERTEX, "MainVS", "vs"};
+        return TB_LITERAL(stage_names){TB_SHADER_STAGE_VERTEX, "MainVS", "vs"};
     case TB_RHI_STAGE_PIXEL:
-        return (stage_names){TB_SHADER_STAGE_PIXEL, "MainPS", "ps"};
+        return TB_LITERAL(stage_names){TB_SHADER_STAGE_PIXEL, "MainPS", "ps"};
     case TB_RHI_STAGE_COMPUTE:
         break;
     }
-    return (stage_names){TB_SHADER_STAGE_COMPUTE, "MainCS", "cs"};
+    return TB_LITERAL(stage_names){TB_SHADER_STAGE_COMPUTE, "MainCS", "cs"};
 }
 
 void rig_open(rig *opened, tb_rhi_backend backend)
@@ -45,7 +45,7 @@ void rig_open(rig *opened, tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_d3dcompiler_error compiler_error = TB_D3DCOMPILER_ERROR_INIT;
 
-    *opened = (rig){0};
+    *opened = TB_LITERAL(rig){0};
     if (!tb_rhi_backend_implemented(backend))
     {
         TB_TEST_SKIP("%s is not of this platform", tb_rhi_backend_name(backend));
@@ -101,11 +101,11 @@ static tb_rhi_shader compiled_shader(const rig *opened, const char *name, tb_rhi
     (void)tb_fmt_buffer(path, sizeof(path), "%s.%s.dxil", name, names_of(stage).file);
     const tb_test_file *const file =
         file_named(tb_rhi_shader_files, tb_rhi_shader_files_count, path);
-    const tb_rhi_result made = tb_rhi_shader_create(
-        opened->device,
-        &(tb_rhi_shader_desc){
-            .stage = stage, .code = file->bytes, .size = file->length, .name = name},
-        &shader, &error);
+    const tb_rhi_result made =
+        tb_rhi_shader_create(opened->device,
+                             TB_TEMPORARY(tb_rhi_shader_desc, .stage = stage, .code = file->bytes,
+                                          .size = file->length, .name = name),
+                             &shader, &error);
     TB_TEST_CONTEXT("%s: %s", path, error.message);
     TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
     return shader;
@@ -115,7 +115,7 @@ tb_rhi_shader rig_shader(const rig *opened, const char *name, tb_rhi_stage stage
 {
     const stage_names names = names_of(stage);
     char path[64] = {0};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_shader shader = {0};
 
@@ -157,16 +157,15 @@ tb_rhi_buffer rig_buffer(const rig *opened, uint64_t size, uint32_t usage, tb_rh
 
 rig_target rig_target_make(const rig *opened, uint32_t width, uint32_t height)
 {
-    rig_target made = {0};
+    rig_target made = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             opened->device,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                   .width = width,
-                                   .height = height,
-                                   .usage = TB_RHI_TEXTURE_RENDER_TARGET | TB_RHI_TEXTURE_SAMPLED,
-                                   .name = "target"},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                         .width = width, .height = height,
+                         .usage = TB_RHI_TEXTURE_RENDER_TARGET | TB_RHI_TEXTURE_SAMPLED,
+                         .name = "target"),
             &made.texture, NULL),
         ==, TB_RHI_OK);
     made.readback = rig_buffer(opened, (uint64_t)RIG_PITCH * height, 0, TB_RHI_MEMORY_READBACK);
@@ -183,22 +182,23 @@ void rig_target_begin(tb_rhi_command_list *list, const rig_target *target, const
 {
     tb_rhi_pass pass = {.color_count = 1};
 
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target->texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_RENDER_TARGET});
-    pass.colors[0] = (tb_rhi_color_target){.texture = target->texture, .load = TB_RHI_LOAD_CLEAR};
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target->texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_RENDER_TARGET));
+    pass.colors[0] =
+        TB_LITERAL(tb_rhi_color_target){.texture = target->texture, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, clear, sizeof(pass.colors[0].clear));
     tb_rhi_cmd_begin_pass(list, &pass);
 }
 
 void rig_target_copy_back(tb_rhi_command_list *list, const rig_target *target)
 {
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target->texture,
-                                               .before = TB_RHI_STATE_RENDER_TARGET,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(list, &(tb_rhi_texture_copy){.buffer = target->readback,
-                                                                   .row_pitch = RIG_PITCH,
-                                                                   .texture = target->texture});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target->texture,
+                                          .before = TB_RHI_STATE_RENDER_TARGET,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(
+        list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = target->readback, .row_pitch = RIG_PITCH,
+                           .texture = target->texture));
 }
 
 uint32_t rig_target_pixel(const rig *opened, const rig_target *target, uint32_t x, uint32_t y)

@@ -16,7 +16,7 @@ typedef struct answer
 
 static void record_answer(tb_message_result result, void *user)
 {
-    answer *const answered = user;
+    answer *const answered = (answer *)user;
 
     answered->count++;
     answered->result = result;
@@ -48,7 +48,7 @@ TB_TEST(gui_dialog, a_message_box_is_modal_and_answered_by_a_button)
     const tb_widget focus = stats_of(&fixture).focus;
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(focus), TB_TEXT("Yes")));
     /* The widget behind takes nothing. */
-    gui_click(&fixture, (tb_vec2){5.0f, 5.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){5.0f, 5.0f});
     TB_TEST_EXPECT_INT(answered.count, ==, 0);
 
     /* That press took the focus away, as a press on no field does; Tab
@@ -143,20 +143,20 @@ TB_TEST(gui_dialog, an_image_is_fitted_each_way_and_placed_by_its_anchor)
     /* Scale down: its own size when it fits, contained when it does not. */
     expect_rect(tb_gui_fit_rect(size, box, TB_IMAGE_FIT_SCALE_DOWN, TB_GUI_ANCHOR_NW), 10.0f, 20.0f,
                 100.0f, 50.0f);
-    expect_rect(
-        tb_gui_fit_rect((tb_vec2){400.0f, 100.0f}, box, TB_IMAGE_FIT_SCALE_DOWN, TB_GUI_ANCHOR_SW),
-        10.0f, 170.0f, 200.0f, 50.0f);
-    expect_rect(tb_gui_fit_rect((tb_vec2){0}, box, TB_IMAGE_FIT_FILL, TB_GUI_ANCHOR_SW), 10.0f,
-                20.0f, 0.0f, 0.0f);
+    expect_rect(tb_gui_fit_rect(TB_LITERAL(tb_vec2){400.0f, 100.0f}, box, TB_IMAGE_FIT_SCALE_DOWN,
+                                TB_GUI_ANCHOR_SW),
+                10.0f, 170.0f, 200.0f, 50.0f);
+    expect_rect(tb_gui_fit_rect(TB_LITERAL(tb_vec2){0}, box, TB_IMAGE_FIT_FILL, TB_GUI_ANCHOR_SW),
+                10.0f, 20.0f, 0.0f, 0.0f);
 }
 
 TB_TEST(gui_dialog, an_image_widget_wants_its_size_and_draws_without_an_image_nothing)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget image =
-        tb_image_widget(tb_gui_root(fixture.gui), &(tb_image_widget_desc){.width = 64.0f});
-    tb_gui_value value = {0};
+    const tb_widget image = tb_image_widget(tb_gui_root(fixture.gui),
+                                            TB_TEMPORARY(tb_image_widget_desc, .width = 64.0f));
+    tb_gui_value value = TB_ZERO;
     size_t count = 0;
 
     TB_TEST_REQUIRE(tb_grid(image, NULL));
@@ -201,24 +201,24 @@ TB_TEST(gui_dialog, an_image_is_drawn_on_the_canvas_fitted_and_clipped)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "gui", .width = 400, .height = 300, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "gui", .width = 400,
+                                      .height = 300, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
-    tb_image *const picture = tb_image_create(renderer, &(tb_image_desc){.width = 4, .height = 2},
-                                              pixels, sizeof(pixels));
+    tb_image *const picture = tb_image_create(
+        renderer, TB_TEMPORARY(tb_image_desc, .width = 4, .height = 2), pixels, sizeof(pixels));
     TB_TEST_REQUIRE_POINTER(picture, !=, NULL);
 
     gui_fixture_open(&fixture, 1.0f);
     gui_resize(&fixture, 400, 300, 1.0f);
-    const tb_widget image = tb_image_widget(
-        tb_gui_root(fixture.gui),
-        &(tb_image_widget_desc){
-            .image = picture, .fit = TB_IMAGE_FIT_CONTAIN, .width = 100.0f, .height = 100.0f});
+    const tb_widget image = tb_image_widget(tb_gui_root(fixture.gui),
+                                            TB_TEMPORARY(tb_image_widget_desc, .image = picture,
+                                                         .fit = TB_IMAGE_FIT_CONTAIN,
+                                                         .width = 100.0f, .height = 100.0f));
     TB_TEST_REQUIRE(tb_grid(image, NULL));
     gui_update(&fixture);
     const tb_ui_command *const commands = tb_gui_commands(fixture.gui, &count);
@@ -231,8 +231,9 @@ TB_TEST(gui_dialog, an_image_is_drawn_on_the_canvas_fitted_and_clipped)
     tb_widget_set_enabled(image, false);
     gui_update(&fixture);
 
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 5}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_gui_draw(fixture.gui, renderer);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     tb_canvas_stats_of(renderer, &stats);
@@ -259,16 +260,16 @@ typedef struct drawing
 
 static void draw_cross(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    drawing *const drawn = user;
+    drawing *const drawn = (drawing *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
 
     (void)widget;
     drawn->calls++;
     drawn->rect = rect;
     drawn->clip = tb_gui_paint_clip(paint);
-    tb_gui_paint_line(paint, (tb_vec2){rect.x, rect.y},
-                      (tb_vec2){rect.x + rect.width, rect.y + rect.height}, 1.0f,
-                      (tb_vec4){1.0f, 0.0f, 0.0f, 1.0f});
+    tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){rect.x, rect.y},
+                      TB_LITERAL(tb_vec2){rect.x + rect.width, rect.y + rect.height}, 1.0f,
+                      TB_LITERAL(tb_vec4){1.0f, 0.0f, 0.0f, 1.0f});
 }
 
 TB_TEST(gui_dialog, a_canvas_is_drawn_by_its_callback_clipped_and_takes_the_focus)
@@ -276,14 +277,13 @@ TB_TEST(gui_dialog, a_canvas_is_drawn_by_its_callback_clipped_and_takes_the_focu
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     drawing drawn = {0};
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.width = 100.0f, .height = 60.0f});
-    const tb_widget canvas = tb_canvas_widget(frame, &(tb_canvas_widget_desc){.width = 300.0f,
-                                                                              .height = 200.0f,
-                                                                              .background = true,
-                                                                              .draw = draw_cross,
-                                                                              .user = &drawn});
-    tb_gui_value value = {0};
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .width = 100.0f, .height = 60.0f));
+    const tb_widget canvas = tb_canvas_widget(
+        frame, TB_TEMPORARY(tb_canvas_widget_desc, .width = 300.0f, .height = 200.0f,
+                            .background = true, .draw = draw_cross, .user = &drawn));
+    tb_gui_value value = TB_ZERO;
     size_t count = 0;
 
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
@@ -297,7 +297,7 @@ TB_TEST(gui_dialog, a_canvas_is_drawn_by_its_callback_clipped_and_takes_the_focu
     (void)tb_gui_commands(fixture.gui, &count);
     TB_TEST_EXPECT_UINT(count, >=, 2);
 
-    gui_click(&fixture, (tb_vec2){20.0f, 20.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){20.0f, 20.0f});
     TB_TEST_EXPECT(tb_widget_equal(stats_of(&fixture).focus, canvas));
     TB_TEST_EXPECT(tb_canvas_widget_set_draw(canvas, NULL, NULL));
     TB_TEST_EXPECT(!tb_canvas_widget_set_draw(frame, NULL, NULL));

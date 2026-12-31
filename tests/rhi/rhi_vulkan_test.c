@@ -77,24 +77,25 @@ TB_TEST(rhi_vulkan, buffers_keep_their_bytes_through_a_recreation)
     {
         written[index] = index * 2654435761u;
     }
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(written),
-                                                                    .usage = TB_RHI_BUFFER_VERTEX,
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &upload, NULL),
-                         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            opened.device,
-            &(tb_rhi_buffer_desc){.size = sizeof(written),
-                                  .usage = TB_RHI_BUFFER_SHADER_READ | TB_RHI_BUFFER_STORAGE},
-            &middle, NULL),
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written),
+                                          .usage = TB_RHI_BUFFER_VERTEX,
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
+                             &upload, NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(
             opened.device,
-            &(tb_rhi_buffer_desc){.size = sizeof(written), .memory = TB_RHI_MEMORY_READBACK},
-            &readback, NULL),
+            TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written),
+                         .usage = TB_RHI_BUFFER_SHADER_READ | TB_RHI_BUFFER_STORAGE),
+            &middle, NULL),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written),
+                                          .memory = TB_RHI_MEMORY_READBACK),
+                             &readback, NULL),
         ==, TB_RHI_OK);
     tb_rhi_buffer_write(opened.device, upload, 0, written, sizeof(written) / 2);
     tb_rhi_buffer_write(opened.device, upload, sizeof(written) / 2, written + 32,
@@ -102,9 +103,9 @@ TB_TEST(rhi_vulkan, buffers_keep_their_bytes_through_a_recreation)
     tb_rhi_command_list_discard(tb_rhi_command_list_begin(opened.device));
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
     tb_rhi_cmd_copy_buffer(list, middle, 0, upload, 0, sizeof(written));
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = middle,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = middle,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
     tb_rhi_cmd_copy_buffer(list, readback, 0, middle, 0, sizeof(written));
     rig_run(&opened, list);
     const size_t half = sizeof(written) / 2;
@@ -148,8 +149,8 @@ TB_TEST(rhi_vulkan, recreation_with_a_multisampled_image_can_be_retried)
     TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(opened.device, &error), ==, TB_RHI_OK);
     tb_rhi_command_list *const clear = tb_rhi_command_list_begin(opened.device);
     const tb_rhi_pass pass = {
-        .color_count = 1,
-        .colors = {{.texture = texture, .load = TB_RHI_LOAD_CLEAR, .clear = {1, 0, 0, 1}}}};
+        .colors = {{.texture = texture, .load = TB_RHI_LOAD_CLEAR, .clear = {1, 0, 0, 1}}},
+        .color_count = 1};
     tb_rhi_cmd_begin_pass(clear, &pass);
     tb_rhi_cmd_end_pass(clear);
     rig_run(&opened, clear);
@@ -177,33 +178,29 @@ TB_TEST(rhi_vulkan, recreation_preserves_texture_levels_and_layers)
     {
         texels[index] = (uint8_t)(index * 7u);
     }
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(texels),
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
+                             &staging, NULL),
+        ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(texels),
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &staging, NULL),
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(read),
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, NULL),
                          ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
+        tb_rhi_texture_create(
             opened.device,
-            &(tb_rhi_buffer_desc){.size = sizeof(read), .memory = TB_RHI_MEMORY_READBACK},
-            &readback, NULL),
-        ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_texture_create(opened.device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = 8,
-                                                     .height = 8,
-                                                     .layers = 2,
-                                                     .mips = 2,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED},
-                              &texture, NULL),
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 8,
+                         .height = 8, .layers = 2, .mips = 2, .usage = TB_RHI_TEXTURE_SAMPLED),
+            &texture, NULL),
         ==, TB_RHI_OK);
     tb_rhi_buffer_write(opened.device, staging, 0, texels, sizeof(texels));
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_copy_buffer_to_texture(
-        list,
-        &(tb_rhi_texture_copy){
-            .buffer = staging, .row_pitch = RIG_PITCH, .texture = texture, .mip = 1, .layer = 1});
+    tb_rhi_cmd_copy_buffer_to_texture(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                                         .row_pitch = RIG_PITCH, .texture = texture,
+                                                         .mip = 1, .layer = 1));
     rig_run(&opened, list);
     const uint64_t completed = tb_rhi_completed(opened.device);
     const uint32_t index = tb_rhi_texture_index(opened.device, texture);
@@ -216,9 +213,8 @@ TB_TEST(rhi_vulkan, recreation_preserves_texture_levels_and_layers)
     TB_TEST_EXPECT_UINT(tb_rhi_texture_index(opened.device, texture), ==, index);
     tb_rhi_command_list *const download = tb_rhi_command_list_begin(opened.device);
     tb_rhi_cmd_copy_texture_to_buffer(
-        download,
-        &(tb_rhi_texture_copy){
-            .buffer = readback, .row_pitch = RIG_PITCH, .texture = texture, .mip = 1, .layer = 1});
+        download, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback, .row_pitch = RIG_PITCH,
+                               .texture = texture, .mip = 1, .layer = 1));
     rig_run(&opened, download);
     TB_TEST_EXPECT_UINT(tb_rhi_completed(opened.device), ==, completed + 1);
     tb_rhi_buffer_read(opened.device, readback, 0, read, sizeof(read));
@@ -237,7 +233,7 @@ static tb_rhi_shader engine_shader(rig *opened, const tb_shader_manifest_entry *
                                    tb_arena *arena)
 {
     const tb_shader_loader loader = tb_shader_engine_loader();
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.source.path = entry->path;
     request.source.loader = &loader;
     request.source.defines = entry->defines;
@@ -245,19 +241,18 @@ static tb_rhi_shader engine_shader(rig *opened, const tb_shader_manifest_entry *
     request.entry_point = entry->entry_point;
     request.stage = entry->stage;
     request.target = TB_SHADER_TARGET_SPIRV;
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_shader_compile(&request, arena, &compiled), ==, TB_SHADER_OK);
     const tb_rhi_stage stage = entry->stage == TB_SHADER_STAGE_VERTEX  ? TB_RHI_STAGE_VERTEX
                                : entry->stage == TB_SHADER_STAGE_PIXEL ? TB_RHI_STAGE_PIXEL
                                                                        : TB_RHI_STAGE_COMPUTE;
     tb_rhi_shader shader = {0};
-    TB_TEST_REQUIRE_UINT(tb_rhi_shader_create(opened->device,
-                                              &(tb_rhi_shader_desc){.stage = stage,
-                                                                    .code = compiled.code,
-                                                                    .size = compiled.code_size,
-                                                                    .name = entry->path},
-                                              &shader, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_shader_create(opened->device,
+                             TB_TEMPORARY(tb_rhi_shader_desc, .stage = stage, .code = compiled.code,
+                                          .size = compiled.code_size, .name = entry->path),
+                             &shader, NULL),
+        ==, TB_RHI_OK);
     return shader;
 }
 
@@ -306,15 +301,15 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
         else if (entry->stage == TB_SHADER_STAGE_VERTEX && i + 1 < manifest.entry_count &&
                  tb_str_equal(manifest.entries[i + 1].path, entry->path))
         {
-            tb_rhi_graphics_pipeline_desc desc = {0};
+            tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
             desc.vertex = engine_shader(&opened, entry, arena);
             desc.pixel = engine_shader(&opened, &manifest.entries[i + 1], arena);
             desc.attributes = attributes;
             desc.attribute_count = sizeof(attributes) / sizeof(attributes[0]);
             /* States of every kind, varied across the pipelines. */
-            desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = 48};
+            desc.buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = 48};
             desc.buffers[1] =
-                (tb_rhi_vertex_buffer_layout){.stride = 16, .step = TB_RHI_STEP_INSTANCE};
+                TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = 16, .step = TB_RHI_STEP_INSTANCE};
             desc.buffer_count = 2;
             desc.cull = made % 2 == 0 ? TB_RHI_CULL_BACK : TB_RHI_CULL_FRONT;
             desc.wireframe = made % 3 == 0;
@@ -323,12 +318,13 @@ TB_TEST(rhi_vulkan, the_engine_shaders_make_pipelines)
             desc.depth_write = true;
             desc.topology =
                 made % 4 == 1 ? TB_RHI_TOPOLOGY_TRIANGLE_STRIP : TB_RHI_TOPOLOGY_TRIANGLES;
-            desc.blend[1] = (tb_rhi_blend){.enabled = true,
-                                           .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
-                                           .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
-                                           .alpha_source = TB_RHI_BLEND_ONE,
-                                           .alpha_dest = TB_RHI_BLEND_ONE_MINUS_DEST_ALPHA,
-                                           .write_mask_off = 8};
+            desc.blend[1] =
+                TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                         .color_source = TB_RHI_BLEND_SOURCE_ALPHA,
+                                         .color_dest = TB_RHI_BLEND_ONE_MINUS_SOURCE_ALPHA,
+                                         .alpha_source = TB_RHI_BLEND_ONE,
+                                         .alpha_dest = TB_RHI_BLEND_ONE_MINUS_DEST_ALPHA,
+                                         .write_mask_off = 8};
             desc.colors[0] = TB_RHI_FORMAT_R8G8B8A8_UNORM;
             desc.colors[1] = TB_RHI_FORMAT_R16G16_FLOAT;
             desc.colors[2] = TB_RHI_FORMAT_R8G8B8A8_UNORM;
@@ -381,7 +377,7 @@ TB_TEST(rhi_vulkan, adapters_are_chosen_by_preference)
         TB_TEST_EXPECT(made == TB_RHI_OK || made == TB_RHI_UNAVAILABLE);
         if (made == TB_RHI_OK)
         {
-            tb_rhi_device_info info = {0};
+            tb_rhi_device_info info = TB_ZERO;
             tb_rhi_device_info_of(device, &info);
             TB_TEST_EXPECT(preferences[i] != TB_RHI_ADAPTER_SOFTWARE || info.software);
             tb_rhi_device_destroy(device);
@@ -404,7 +400,7 @@ TB_TEST(rhi_vulkan, memory_returns_in_any_order_and_is_taken_again)
         WORDS = 256
     };
     rig opened = {0};
-    tb_rhi_buffer small[SMALL] = {0};
+    tb_rhi_buffer small[SMALL] = TB_ZERO;
     tb_rhi_buffer large = {0};
     tb_rhi_buffer upload = {0};
     tb_rhi_buffer middle = {0};
@@ -416,17 +412,17 @@ TB_TEST(rhi_vulkan, memory_returns_in_any_order_and_is_taken_again)
     {
         TB_TEST_REQUIRE_UINT(
             tb_rhi_buffer_create(opened.device,
-                                 &(tb_rhi_buffer_desc){.size = (uint64_t)(i + 1) * (3u << 20),
-                                                       .usage = TB_RHI_BUFFER_VERTEX},
+                                 TB_TEMPORARY(tb_rhi_buffer_desc,
+                                              .size = (uint64_t)(i + 1) * (3u << 20),
+                                              .usage = TB_RHI_BUFFER_VERTEX),
                                  &small[i], NULL),
             ==, TB_RHI_OK);
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            opened.device,
-            &(tb_rhi_buffer_desc){.size = 40u << 20, .usage = TB_RHI_BUFFER_SHADER_READ}, &large,
-            NULL),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 40u << 20,
+                                                           .usage = TB_RHI_BUFFER_SHADER_READ),
+                                              &large, NULL),
+                         ==, TB_RHI_OK);
     /* Every other one, then the rest: ranges merge with neighbours on each side. */
     for (size_t i = 0; i < SMALL; i += 2)
     {
@@ -441,27 +437,29 @@ TB_TEST(rhi_vulkan, memory_returns_in_any_order_and_is_taken_again)
     {
         written[i] = i * 40503u + 7u;
     }
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(written),
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &upload, NULL),
-                         ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(written)},
-                                              &middle, NULL),
-                         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            opened.device,
-            &(tb_rhi_buffer_desc){.size = sizeof(written), .memory = TB_RHI_MEMORY_READBACK},
-            &readback, NULL),
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written),
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
+                             &upload, NULL),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written)), &middle,
+                             NULL),
+        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(written),
+                                          .memory = TB_RHI_MEMORY_READBACK),
+                             &readback, NULL),
         ==, TB_RHI_OK);
     tb_rhi_buffer_write(opened.device, upload, 0, written, sizeof(written));
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
     tb_rhi_cmd_copy_buffer(list, middle, 0, upload, 0, sizeof(written));
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = middle,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = middle,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
     tb_rhi_cmd_copy_buffer(list, readback, 0, middle, 0, sizeof(written));
     rig_run(&opened, list);
     tb_rhi_buffer_read(opened.device, readback, 0, read, sizeof(read));
@@ -502,7 +500,7 @@ TB_TEST(rhi_vulkan, textures_of_every_shape_are_made)
          .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_RENDER_TARGET}};
     rig opened = {0};
     tb_rhi_texture depth = {0};
-    tb_rhi_sampler samplers[2] = {0};
+    tb_rhi_sampler samplers[2] = TB_ZERO;
     rig_open(&opened, TB_RHI_BACKEND_VULKAN);
     for (size_t i = 0; i < sizeof(descs) / sizeof(descs[0]); i++)
     {
@@ -519,32 +517,30 @@ TB_TEST(rhi_vulkan, textures_of_every_shape_are_made)
     }
     TB_TEST_REQUIRE_UINT(
         tb_rhi_sampler_create(opened.device,
-                              &(tb_rhi_sampler_desc){.anisotropy = 8,
-                                                     .address_u = TB_RHI_ADDRESS_MIRROR,
-                                                     .address_w = TB_RHI_ADDRESS_BORDER},
+                              TB_TEMPORARY(tb_rhi_sampler_desc, .address_u = TB_RHI_ADDRESS_MIRROR,
+                                           .address_w = TB_RHI_ADDRESS_BORDER, .anisotropy = 8),
                               &samplers[0], NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_sampler_create(
-            opened.device,
-            &(tb_rhi_sampler_desc){.compare = true, .compare_op = TB_RHI_COMPARE_GREATER_EQUAL},
-            &samplers[1], NULL),
+        tb_rhi_sampler_create(opened.device,
+                              TB_TEMPORARY(tb_rhi_sampler_desc, .compare = true,
+                                           .compare_op = TB_RHI_COMPARE_GREATER_EQUAL),
+                              &samplers[1], NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             opened.device,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_D24_UNORM_S8_UINT,
-                                   .width = 8,
-                                   .height = 8,
-                                   .usage = TB_RHI_TEXTURE_DEPTH | TB_RHI_TEXTURE_SAMPLED},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_D24_UNORM_S8_UINT, .width = 8,
+                         .height = 8, .usage = TB_RHI_TEXTURE_DEPTH | TB_RHI_TEXTURE_SAMPLED),
             &depth, NULL),
         ==, TB_RHI_OK);
     const rig_target drawn = rig_target_make(&opened, 8, 8);
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
     tb_rhi_pass pass = {.color_count = 1};
-    pass.colors[0] = (tb_rhi_color_target){.texture = drawn.texture, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] =
+        TB_LITERAL(tb_rhi_color_target){.texture = drawn.texture, .load = TB_RHI_LOAD_ANY};
     memcpy(pass.colors[0].clear, black, sizeof(black));
-    pass.depth = (tb_rhi_depth_target){
+    pass.depth = TB_LITERAL(tb_rhi_depth_target){
         .texture = depth, .load = TB_RHI_LOAD_CLEAR, .clear = 0.5f, .stencil_clear = 3};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_end_pass(list);
@@ -584,24 +580,22 @@ TB_TEST(rhi_vulkan, mips_generate_through_storage_views)
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(
             opened.device,
-            &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_SRGB,
-                                   .width = 2,
-                                   .height = 2,
-                                   .mips = 2,
-                                   .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE},
+            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_SRGB, .width = 2,
+                         .height = 2, .mips = 2,
+                         .usage = TB_RHI_TEXTURE_SAMPLED | TB_RHI_TEXTURE_STORAGE),
             &texture, NULL),
         ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = RIG_PITCH * 2,
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &staging, NULL),
-                         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(
             opened.device,
-            &(tb_rhi_buffer_desc){.size = RIG_PITCH, .memory = TB_RHI_MEMORY_READBACK}, &readback,
-            NULL),
+            TB_TEMPORARY(tb_rhi_buffer_desc, .size = RIG_PITCH * 2, .memory = TB_RHI_MEMORY_UPLOAD),
+            &staging, NULL),
         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = RIG_PITCH,
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, NULL),
+                         ==, TB_RHI_OK);
     tb_rhi_buffer_write(opened.device, staging, 0, &texels[0], 8);
     tb_rhi_buffer_write(opened.device, staging, RIG_PITCH, &texels[2], 8);
     const tb_rhi_compute_pipeline_desc desc = {.compute = engine_shader(&opened, &entry, arena),
@@ -619,21 +613,21 @@ TB_TEST(rhi_vulkan, mips_generate_through_storage_views)
                                    0,
                                    0};
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_copy_buffer_to_texture(
-        list,
-        &(tb_rhi_texture_copy){.buffer = staging, .row_pitch = RIG_PITCH, .texture = texture});
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_STORAGE});
+    tb_rhi_cmd_copy_buffer_to_texture(list,
+                                      TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                                   .row_pitch = RIG_PITCH, .texture = texture));
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_STORAGE));
     tb_rhi_cmd_pipeline(list, pipeline);
     tb_rhi_cmd_push_constants(list, constants, sizeof(constants));
     tb_rhi_cmd_dispatch(list, 1, 1, 1);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_STORAGE,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){
-                  .buffer = readback, .row_pitch = RIG_PITCH, .texture = texture, .mip = 1});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_STORAGE,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .row_pitch = RIG_PITCH, .texture = texture,
+                                                         .mip = 1));
     rig_run(&opened, list);
     uint8_t bytes[4] = {0};
     tb_rhi_buffer_read(opened.device, readback, 0, bytes, sizeof(bytes));
@@ -659,7 +653,7 @@ TB_TEST(rhi_vulkan, pipelines_whose_stages_do_not_link_are_refused)
     tb_rhi_pipeline pipeline = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     rig_open(&opened, TB_RHI_BACKEND_VULKAN);
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     desc.vertex = rig_shader(&opened, "vertex_color", TB_RHI_STAGE_VERTEX);
     desc.pixel = rig_shader(&opened, "vertex_color", TB_RHI_STAGE_PIXEL);
     desc.colors[0] = TB_RHI_FORMAT_R8G8B8A8_UNORM;
@@ -672,7 +666,7 @@ TB_TEST(rhi_vulkan, pipelines_whose_stages_do_not_link_are_refused)
     tb_rhi_shader_destroy(opened.device, desc.pixel);
     desc.vertex = rig_shader(&opened, "triangle", TB_RHI_STAGE_VERTEX);
     desc.pixel = rig_shader(&opened, "textured", TB_RHI_STAGE_PIXEL);
-    error = (tb_rhi_error)TB_RHI_ERROR_INIT;
+    error = TB_LITERAL(tb_rhi_error) TB_RHI_ERROR_INIT;
     TB_TEST_EXPECT_UINT(tb_rhi_graphics_pipeline_create(opened.device, &desc, &pipeline, &error),
                         ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT(tb_str_find(error.message, 0, tb_str_length(error.message), "TEXCOORD0") !=
@@ -696,22 +690,23 @@ TB_TEST(rhi_vulkan, a_list_binds_many_constant_buffers)
     tb_rhi_buffer readback = {0};
     tb_rhi_pipeline pipeline = {0};
     rig_open(&opened, TB_RHI_BACKEND_VULKAN);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(opened.device,
-                             &(tb_rhi_buffer_desc){.size = 256, .usage = TB_RHI_BUFFER_STORAGE},
-                             &output, NULL),
-        ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = 256u * DISPATCHES,
-                                                                    .usage = TB_RHI_BUFFER_CONSTANT,
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &constants, NULL),
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 256,
+                                                           .usage = TB_RHI_BUFFER_STORAGE),
+                                              &output, NULL),
                          ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(opened.device,
-                             &(tb_rhi_buffer_desc){.size = 256, .memory = TB_RHI_MEMORY_READBACK},
-                             &readback, NULL),
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = 256u * DISPATCHES,
+                                          .usage = TB_RHI_BUFFER_CONSTANT,
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
+                             &constants, NULL),
         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 256,
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, NULL),
+                         ==, TB_RHI_OK);
     for (uint32_t i = 0; i < DISPATCHES; i++)
     {
         const uint32_t scale = i + 1;
@@ -729,13 +724,13 @@ TB_TEST(rhi_vulkan, a_list_binds_many_constant_buffers)
     {
         tb_rhi_cmd_constant_buffer(list, 0, constants, 256u * i);
         tb_rhi_cmd_dispatch(list, 1, 1, 1);
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = output,
-                                                   .before = TB_RHI_STATE_STORAGE,
-                                                   .after = TB_RHI_STATE_STORAGE});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = output,
+                                              .before = TB_RHI_STATE_STORAGE,
+                                              .after = TB_RHI_STATE_STORAGE));
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = output,
-                                               .before = TB_RHI_STATE_STORAGE,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = output,
+                                          .before = TB_RHI_STATE_STORAGE,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
     tb_rhi_cmd_copy_buffer(list, readback, 0, output, 0, 8);
     rig_run(&opened, list);
     uint32_t read[2] = {0};
@@ -765,41 +760,40 @@ TB_TEST(rhi_vulkan, barriers_scissors_and_wide_indices)
         TB_RHI_STATE_GEOMETRY,    TB_RHI_STATE_COMMON};
     rig opened = {0};
     tb_rhi_buffer index_buffer = {0};
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     tb_rhi_pipeline pipeline = {0};
     rig_open(&opened, TB_RHI_BACKEND_VULKAN);
     const rig_target drawn = rig_target_make(&opened, 16, 16);
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(opened.device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(indices),
-                                                                    .usage = TB_RHI_BUFFER_INDEX |
-                                                                             TB_RHI_BUFFER_INDIRECT,
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD},
-                                              &index_buffer, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(indices),
+                                          .usage = TB_RHI_BUFFER_INDEX | TB_RHI_BUFFER_INDIRECT,
+                                          .memory = TB_RHI_MEMORY_UPLOAD),
+                             &index_buffer, NULL),
+        ==, TB_RHI_OK);
     tb_rhi_buffer_write(opened.device, index_buffer, 0, indices, sizeof(indices));
     desc.vertex = rig_shader(&opened, "triangle", TB_RHI_STAGE_VERTEX);
     desc.pixel = rig_shader(&opened, "triangle", TB_RHI_STAGE_PIXEL);
     desc.colors[0] = TB_RHI_FORMAT_R8G8B8A8_UNORM;
     desc.color_count = 1;
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ZERO,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ZERO};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ZERO,
+                                             .alpha_source = TB_RHI_BLEND_ONE,
+                                             .alpha_dest = TB_RHI_BLEND_ZERO};
     TB_TEST_REQUIRE_UINT(tb_rhi_graphics_pipeline_create(opened.device, &desc, &pipeline, NULL), ==,
                          TB_RHI_OK);
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
     for (size_t i = 0; i + 1 < sizeof(states) / sizeof(states[0]); i++)
     {
-        tb_rhi_cmd_barrier(
-            list,
-            &(tb_rhi_barrier){.buffer = index_buffer, .before = states[i], .after = states[i + 1]});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = index_buffer,
+                                              .before = states[i], .after = states[i + 1]));
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = index_buffer,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_VERTEX_INDEX});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = index_buffer,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_VERTEX_INDEX));
     rig_target_begin(list, &drawn, black);
-    tb_rhi_cmd_scissor(list, (tb_rhi_rect){-4, -4, 12, 12});
+    tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){-4, -4, 12, 12});
     tb_rhi_cmd_pipeline(list, pipeline);
     tb_rhi_cmd_push_constants(list, green, sizeof(green));
     tb_rhi_cmd_index_buffer(list, index_buffer, 0, TB_RHI_FORMAT_R32_UINT);
@@ -834,12 +828,12 @@ TB_TEST(rhi_vulkan, the_intrinsics_shader_makes_pipelines)
     tb_rhi_pipeline pipeline = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     rig_open(&opened, TB_RHI_BACKEND_VULKAN);
-    tb_rhi_graphics_pipeline_desc desc = {0};
+    tb_rhi_graphics_pipeline_desc desc = TB_ZERO;
     desc.vertex = rig_shader(&opened, "intrinsics", TB_RHI_STAGE_VERTEX);
     desc.pixel = rig_shader(&opened, "intrinsics", TB_RHI_STAGE_PIXEL);
     desc.attributes = attributes;
     desc.attribute_count = sizeof(attributes) / sizeof(attributes[0]);
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = 24};
+    desc.buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = 24};
     desc.buffer_count = 1;
     desc.colors[0] = TB_RHI_FORMAT_R8G8B8A8_UNORM;
     desc.color_count = 1;
@@ -881,7 +875,7 @@ static void present_rounds(tb_window_system *system, tb_window *window, tb_rhi_d
     {
         for (uint32_t frame = 0; frame < 3; frame++)
         {
-            tb_window_event event = {0};
+            tb_window_event event = TB_ZERO;
             while (tb_window_system_poll(system, &event))
             {
             }
@@ -896,18 +890,20 @@ static void present_rounds(tb_window_system *system, tb_window *window, tb_rhi_d
                 TB_TEST_EXPECT_UINT(current.generation, ==, image.generation);
             }
             tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-            tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                                       .before = TB_RHI_STATE_PRESENT,
-                                                       .after = TB_RHI_STATE_RENDER_TARGET});
+            tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                                  .before = TB_RHI_STATE_PRESENT,
+                                                  .after = TB_RHI_STATE_RENDER_TARGET));
             tb_rhi_pass pass = {.color_count = 1};
-            pass.colors[0] = (tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
+            pass.colors[0] =
+                TB_LITERAL(tb_rhi_color_target){.texture = image, .load = TB_RHI_LOAD_CLEAR};
             memcpy(pass.colors[0].clear, colors[frame], sizeof(colors[frame]));
             tb_rhi_cmd_begin_pass(list, &pass);
             tb_rhi_cmd_end_pass(list);
-            tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = image,
-                                                       .before = TB_RHI_STATE_RENDER_TARGET,
-                                                       .after = TB_RHI_STATE_PRESENT});
-            TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+            tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = image,
+                                                  .before = TB_RHI_STATE_RENDER_TARGET,
+                                                  .after = TB_RHI_STATE_PRESENT));
+            TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                                TB_RHI_OK);
             TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         }
         /* Without vsync; at a size of its own; then the window's again. */
@@ -918,7 +914,9 @@ static void present_rounds(tb_window_system *system, tb_window *window, tb_rhi_d
         if (round == 2)
         {
             (void)tb_window_configure(
-                window, &(tb_window_options){.title = "vulkan", .width = 400, .height = 240}, NULL);
+                window,
+                TB_TEMPORARY(tb_window_options, .title = "vulkan", .width = 400, .height = 240),
+                NULL);
         }
     }
     TB_TEST_EXPECT_UINT(tb_rhi_wait_idle(device), ==, TB_RHI_OK);
@@ -937,8 +935,9 @@ static bool present_hdr10(tb_window_system *system, tb_window *window, tb_rhi_de
     TB_TEST_EXPECT(display.hdr || (display.peak == 0.0f && display.sdr_white == 0.0f));
     const tb_rhi_result made = tb_rhi_swap_chain_create(
         device, window,
-        &(tb_rhi_swap_chain_desc){.vsync = true, .color_space = TB_RHI_COLOR_SPACE_HDR10}, &chain,
-        &error);
+        TB_TEMPORARY(tb_rhi_swap_chain_desc, .color_space = TB_RHI_COLOR_SPACE_HDR10,
+                     .vsync = true),
+        &chain, &error);
     TB_TEST_CONTEXT("%s", error.message);
     if (made != TB_RHI_OK)
     {
@@ -963,11 +962,11 @@ static bool present_on(tb_window_system *system)
     tb_rhi_device *device = NULL;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(system,
-                         &(tb_window_options){.title = "vulkan", .width = 320, .height = 180},
-                         &window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(system,
+                                          TB_TEMPORARY(tb_window_options, .title = "vulkan",
+                                                       .width = 320, .height = 180),
+                                          &window, NULL),
+                         ==, TB_WINDOW_OK);
     tb_log *const log = tb_log_get("test.vulkan");
     const tb_rhi_device_options options = {
         .backend = TB_RHI_BACKEND_VULKAN, .validation = true, .log = log};
@@ -978,7 +977,7 @@ static bool present_on(tb_window_system *system)
         return false;
     }
     const tb_rhi_result made = tb_rhi_swap_chain_create(
-        device, window, &(tb_rhi_swap_chain_desc){.vsync = true}, &chain, &error);
+        device, window, TB_TEMPORARY(tb_rhi_swap_chain_desc, .vsync = true), &chain, &error);
     if (made == TB_RHI_UNAVAILABLE)
     {
         tb_rhi_device_destroy(device);
@@ -992,8 +991,8 @@ static bool present_on(tb_window_system *system)
     tb_rhi_swap_chain_destroy(chain);
     chain = NULL;
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, window,
-                                                  &(tb_rhi_swap_chain_desc){.images = 2}, &chain,
-                                                  &error),
+                                                  TB_TEMPORARY(tb_rhi_swap_chain_desc, .images = 2),
+                                                  &chain, &error),
                          ==, TB_RHI_OK);
     tb_rhi_swap_chain_destroy(chain);
     (void)tb_fmt_print("HDR10 presented: %s\n",

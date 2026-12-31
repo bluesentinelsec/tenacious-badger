@@ -44,9 +44,10 @@ TB_TEST(picture, a_balance_keeps_a_gray_as_bright)
     {
         const float way = (float)step / 4.0f;
         const tb_vec3 heat =
-            tb_picture_grade_of(&(tb_picture){.temperature = way}, &quality, 1080, 0).balance;
+            tb_picture_grade_of(TB_TEMPORARY(tb_picture, .temperature = way), &quality, 1080, 0)
+                .balance;
         const tb_vec3 tint =
-            tb_picture_grade_of(&(tb_picture){.tint = way}, &quality, 1080, 0).balance;
+            tb_picture_grade_of(TB_TEMPORARY(tb_picture, .tint = way), &quality, 1080, 0).balance;
         TB_TEST_CONTEXT("at %d quarters", step);
         TB_TEST_EXPECT_FLOAT_NEAR(luminance(heat), 1.0f, NEAR);
         TB_TEST_EXPECT_FLOAT_NEAR(luminance(tint), 1.0f, NEAR);
@@ -64,9 +65,9 @@ TB_TEST(picture, a_balance_keeps_a_gray_as_bright)
 /* Each part of a grade alone is enough for the transform to grade. */
 TB_TEST(picture, any_part_of_a_grade_is_graded)
 {
-    const tb_picture pictures[] = {{.temperature = 0.1f}, {.tint = -0.1f},
-                                   {.contrast = 0.1f},    {.saturation = -1.0f},
-                                   {.shadows.z = 0.1f},   {.highlights.x = -0.1f}};
+    const tb_picture pictures[] = {{.temperature = 0.1f},    {.tint = -0.1f},
+                                   {.contrast = 0.1f},       {.saturation = -1.0f},
+                                   {.shadows = {.z = 0.1f}}, {.highlights = {.x = -0.1f}}};
     const tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(pictures); index++)

@@ -61,6 +61,7 @@ tb_test_audio_power tb_test_audio_power_state(void)
         {"CFNumberGetTypeID", (tb_library_function *)&number_id, true},
         {"CFNumberGetValue", (tb_library_function *)&number_value, true},
         {"CFRelease", (tb_library_function *)&release, true}};
+    CFMutableDictionaryRef query = NULL;
     io_service_t root = IO_OBJECT_NULL;
     CFStringRef key = NULL;
     CFTypeRef value = NULL;
@@ -76,7 +77,7 @@ tb_test_audio_power tb_test_audio_power_state(void)
     {
         goto cleanup;
     }
-    CFMutableDictionaryRef const query = matching("IOPMrootDomain");
+    query = matching("IOPMrootDomain");
     root = query != NULL ? find(MACH_PORT_NULL, query) : IO_OBJECT_NULL;
     if (root == IO_OBJECT_NULL)
     {

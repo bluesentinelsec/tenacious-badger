@@ -59,17 +59,17 @@ static tb_vec4 level_hue(float hue, float saturation, float value)
     switch ((int)sixth)
     {
     case 0:
-        return (tb_vec4){value, rising, low, 1.0f};
+        return TB_LITERAL(tb_vec4){value, rising, low, 1.0f};
     case 1:
-        return (tb_vec4){falling, value, low, 1.0f};
+        return TB_LITERAL(tb_vec4){falling, value, low, 1.0f};
     case 2:
-        return (tb_vec4){low, value, rising, 1.0f};
+        return TB_LITERAL(tb_vec4){low, value, rising, 1.0f};
     case 3:
-        return (tb_vec4){low, falling, value, 1.0f};
+        return TB_LITERAL(tb_vec4){low, falling, value, 1.0f};
     case 4:
-        return (tb_vec4){rising, low, value, 1.0f};
+        return TB_LITERAL(tb_vec4){rising, low, value, 1.0f};
     default:
-        return (tb_vec4){value, low, falling, 1.0f};
+        return TB_LITERAL(tb_vec4){value, low, falling, 1.0f};
     }
 }
 
@@ -79,10 +79,10 @@ void level_assets_init(level_assets *assets, size_t generated)
     size_t at = 0;
 
     TB_ASSERT(assets != NULL);
-    *assets = (level_assets){.count = count};
-    assets->assets = tb_calloc(count, sizeof(*assets->assets));
-    assets->shown = tb_calloc(count, sizeof(*assets->shown));
-    assets->wanted = tb_calloc(count, sizeof(*assets->wanted));
+    *assets = TB_LITERAL(level_assets){.count = count};
+    assets->assets = (level_asset *)tb_calloc(count, sizeof(*assets->assets));
+    assets->shown = (size_t *)tb_calloc(count, sizeof(*assets->shown));
+    assets->wanted = (size_t *)tb_calloc(count, sizeof(*assets->wanted));
     for (size_t kind = 0; kind < LEVEL_KIND_COUNT; kind++)
     {
         level_asset *const asset = &assets->assets[at];
@@ -123,7 +123,7 @@ void level_assets_free(level_assets *assets)
     tb_free(assets->assets);
     tb_free(assets->shown);
     tb_free(assets->wanted);
-    *assets = (level_assets){0};
+    *assets = TB_LITERAL(level_assets){0};
 }
 
 static char level_asset_lower(char letter)

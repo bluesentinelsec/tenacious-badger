@@ -20,7 +20,7 @@ static tb_json_result read_all(const char *text, const tb_json_options *options,
     *events = 0;
     for (;;)
     {
-        tb_json_token token = {0};
+        tb_json_token token = TB_ZERO;
         result = tb_json_reader_next(reader, &token);
         if (result != TB_JSON_OK || token.event == TB_JSON_EVENT_END)
         {
@@ -36,7 +36,7 @@ static tb_json_result read_all(const char *text, const tb_json_options *options,
 static void expect_valid(const char *text, size_t events)
 {
     size_t counted = 0;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     TB_TEST_CONTEXT("%s", text);
     TB_TEST_EXPECT_UINT(read_all(text, NULL, &counted, &error), ==, TB_JSON_OK);
     TB_TEST_EXPECT_UINT(counted, ==, events);
@@ -47,7 +47,7 @@ static void expect_error(const char *text, const tb_json_options *options, tb_js
                          size_t line, size_t column)
 {
     size_t counted = 0;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     TB_TEST_CONTEXT("%s", text);
     TB_TEST_EXPECT_UINT(read_all(text, options, &counted, &error), ==, result);
     TB_TEST_EXPECT_UINT(error.result, ==, result);
@@ -82,7 +82,7 @@ TB_TEST(serialize_json, every_kind_of_value_alone_and_nested)
 static void expect_string(const char *text, const char *decoded, size_t decoded_length)
 {
     tb_json_reader *const reader = tb_json_reader_create(text, tb_str_length(text), NULL, NULL);
-    tb_json_token token = {0};
+    tb_json_token token = TB_ZERO;
     char output[64] = {0};
     size_t length = 0;
     TB_TEST_CONTEXT("%s", text);
@@ -226,7 +226,7 @@ TB_TEST(serialize_json, relaxed_forms_are_allowed_only_when_asked)
 {
     tb_json_options relaxed = {0};
     size_t events = 0;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     relaxed.flags = TB_JSON_ALLOW_COMMENTS | TB_JSON_ALLOW_TRAILING_COMMAS;
     TB_TEST_EXPECT_UINT(read_all("// heading\n{ /* a */ \"a\": [1, 2,], // end\n\"b\": 3, }\n",
                                  &relaxed, &events, &error),
@@ -259,7 +259,7 @@ TB_TEST(serialize_json, nesting_and_length_stop_at_their_limits)
     char text[2 * (DEEP + 1) + 1] = {0};
     tb_json_options options = {0};
     size_t events = 0;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     /* The default limit, exactly, and one past it. */
     nest(text, TB_JSON_DEFAULT_MAX_DEPTH);
     TB_TEST_EXPECT_UINT(read_all(text, NULL, &events, &error), ==, TB_JSON_OK);
@@ -315,10 +315,10 @@ TB_TEST(serialize_json, a_document_holds_every_value_after_the_text_is_gone)
                                  " \"solid\": true, \"note\": null, \"empty\": {},"
                                  " \"big\": 18446744073709551615}";
     tb_arena *const arena = tb_arena_create(0);
-    char *const text = tb_malloc(sizeof(source));
+    char *const text = (char *)tb_malloc(sizeof(source));
     const tb_json_value *root = NULL;
     const tb_json_value *found = NULL;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     const char *string = NULL;
     const char *key = NULL;
     size_t length = 0;
@@ -372,7 +372,7 @@ TB_TEST(serialize_json, lookups_in_a_large_object_find_every_key)
         KEYS = 2000
     };
     tb_arena *const arena = tb_arena_create(0);
-    char *const text = tb_malloc(KEYS * 24 + 2);
+    char *const text = (char *)tb_malloc(KEYS * 24 + 2);
     size_t length = 0;
     const tb_json_value *root = NULL;
     text[length++] = '{';
@@ -407,7 +407,7 @@ TB_TEST(serialize_json, duplicate_keys_are_refused_unless_allowed)
     tb_arena *const arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
     tb_json_options options = {0};
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     int64_t value = 0;
     TB_TEST_EXPECT_UINT(tb_json_parse(text, sizeof(text) - 1, NULL, arena, &root, &error), ==,
                         TB_JSON_DUPLICATE_KEY);
@@ -431,7 +431,7 @@ TB_TEST(serialize_json, a_full_arena_is_reported)
     unsigned char memory[512] = {0};
     tb_arena *const arena = tb_arena_create_fixed(memory, sizeof(memory));
     const tb_json_value *root = NULL;
-    tb_json_error error = {0};
+    tb_json_error error = TB_ZERO;
     char text[4096] = {0};
     size_t length = 0;
     text[length++] = '[';
@@ -596,7 +596,7 @@ TB_TEST(serialize_json, random_documents_read_the_same_both_ways)
     {
         tb_arena *const arena = tb_arena_create(0);
         const tb_json_value *root = NULL;
-        tb_json_error error = {0};
+        tb_json_error error = TB_ZERO;
         size_t events = 0;
         TB_TEST_CONTEXT("trial %zu", trial);
         generate(&text);
@@ -681,7 +681,7 @@ TB_TEST(serialize_json, every_truncation_is_an_error)
         for (size_t prefix = 0; prefix < length; prefix++)
         {
             const tb_json_value *root = NULL;
-            tb_json_error error = {0};
+            tb_json_error error = TB_ZERO;
             TB_TEST_CONTEXT("document %zu, prefix %zu", row, prefix);
             TB_TEST_REQUIRE_UINT(tb_json_parse(documents[row], prefix, NULL, arena, &root, &error),
                                  ==, TB_JSON_MALFORMED);
@@ -710,7 +710,7 @@ TB_TEST(serialize_json, mutated_documents_are_survived)
         }
         {
             const tb_json_value *root = NULL;
-            tb_json_error error = {0};
+            tb_json_error error = TB_ZERO;
             const tb_json_result result =
                 tb_json_parse(text.text, text.length, &options, arena, &root, &error);
             TB_TEST_CONTEXT("trial %zu", trial);

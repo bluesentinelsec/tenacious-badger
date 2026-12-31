@@ -37,16 +37,17 @@ static void write_file(const char *root, const char *name, const char *text)
 {
     char path[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", root, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
 }
 
 static void remove_file(const char *root, const char *name)
 {
     char path[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", root, name);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                        TB_FS_OK);
 }
 
 /* Runs `badger test` with its arguments in a project of SumsTest. */
@@ -65,7 +66,8 @@ static int test_sums(const char *const *arguments, size_t count)
         line[index + 2u] = arguments[index];
     }
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
     write_file(workspace, "project.json", test_command_manifest);
     write_file(workspace, "main.rb", "def main(args)\nend\n");
     write_file(workspace, "sums_test.rb", test_command_tests);
@@ -78,8 +80,8 @@ static int test_sums(const char *const *arguments, size_t count)
     remove_file(workspace, "sums_test.rb");
     remove_file(workspace, "main.rb");
     remove_file(workspace, "project.json");
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){workspace, tb_str_length(workspace)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){workspace, tb_str_length(workspace)}),
+                        ==, TB_FS_OK);
     return status;
 }
 

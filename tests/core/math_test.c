@@ -65,9 +65,10 @@ static const tb_vec3 unit_z = {0.0f, 0.0f, 1.0f};
  * about an axis that is no coordinate axis, and a move. */
 static tb_mat4 sample_transform(void)
 {
-    const tb_quat turn = tb_quat_from_axis_angle((tb_vec3){1.0f, 2.0f, 3.0f}, 0.7f);
+    const tb_quat turn = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f}, 0.7f);
 
-    return tb_mat4_from_trs((tb_vec3){4.0f, -5.0f, 6.0f}, turn, (tb_vec3){2.0f, 0.5f, 3.0f});
+    return tb_mat4_from_trs(TB_LITERAL(tb_vec3){4.0f, -5.0f, 6.0f}, turn,
+                            TB_LITERAL(tb_vec3){2.0f, 0.5f, 3.0f});
 }
 
 /* ---------------------------------------------------------------------------
@@ -119,20 +120,23 @@ TB_TEST(core_math, vec2_arithmetic_works_component_by_component)
     const tb_vec2 a = {1.0f, 2.0f};
     const tb_vec2 b = {3.0f, -4.0f};
 
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_add(a, b), (tb_vec2){4.0f, -2.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_sub(a, b), (tb_vec2){-2.0f, 6.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_scale(a, 2.0f), (tb_vec2){2.0f, 4.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_mul(a, b), (tb_vec2){3.0f, -8.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_negate(a), (tb_vec2){-1.0f, -2.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_min(a, b), (tb_vec2){1.0f, -4.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_max(a, b), (tb_vec2){3.0f, 2.0f}, 0.0f));
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_lerp(a, b, 0.5f), (tb_vec2){2.0f, -1.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_add(a, b), TB_LITERAL(tb_vec2){4.0f, -2.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_sub(a, b), TB_LITERAL(tb_vec2){-2.0f, 6.0f}, 0.0f));
+    TB_TEST_EXPECT(
+        tb_vec2_nearly_equal(tb_vec2_scale(a, 2.0f), TB_LITERAL(tb_vec2){2.0f, 4.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_mul(a, b), TB_LITERAL(tb_vec2){3.0f, -8.0f}, 0.0f));
+    TB_TEST_EXPECT(
+        tb_vec2_nearly_equal(tb_vec2_negate(a), TB_LITERAL(tb_vec2){-1.0f, -2.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_min(a, b), TB_LITERAL(tb_vec2){1.0f, -4.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_max(a, b), TB_LITERAL(tb_vec2){3.0f, 2.0f}, 0.0f));
+    TB_TEST_EXPECT(
+        tb_vec2_nearly_equal(tb_vec2_lerp(a, b, 0.5f), TB_LITERAL(tb_vec2){2.0f, -1.0f}, 0.0f));
     TB_TEST_EXPECT_FLOAT(tb_vec2_dot(a, b), ==, -5.0f);
-    TB_TEST_EXPECT_FLOAT(tb_vec2_length((tb_vec2){3.0f, 4.0f}), ==, 5.0f);
-    TB_TEST_EXPECT_FLOAT(tb_vec2_distance(a, (tb_vec2){4.0f, 6.0f}), ==, 5.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec2_length(TB_LITERAL(tb_vec2){3.0f, 4.0f}), ==, 5.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec2_distance(a, TB_LITERAL(tb_vec2){4.0f, 6.0f}), ==, 5.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_vec2_length(tb_vec2_normalize(b)), 1.0f, TOLERANCE);
-    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_normalize((tb_vec2){0.0f, 0.0f}),
-                                        (tb_vec2){0.0f, 0.0f}, 0.0f));
+    TB_TEST_EXPECT(tb_vec2_nearly_equal(tb_vec2_normalize(TB_LITERAL(tb_vec2){0.0f, 0.0f}),
+                                        TB_LITERAL(tb_vec2){0.0f, 0.0f}, 0.0f));
 }
 
 TB_TEST(core_math, vec3_arithmetic_works_component_by_component)
@@ -140,18 +144,19 @@ TB_TEST(core_math, vec3_arithmetic_works_component_by_component)
     const tb_vec3 a = {1.0f, 2.0f, 3.0f};
     const tb_vec3 b = {-2.0f, 4.0f, 0.5f};
 
-    EXPECT_VEC3_NEAR(tb_vec3_add(a, b), ((tb_vec3){-1.0f, 6.0f, 3.5f}));
-    EXPECT_VEC3_NEAR(tb_vec3_sub(a, b), ((tb_vec3){3.0f, -2.0f, 2.5f}));
+    EXPECT_VEC3_NEAR(tb_vec3_add(a, b), (TB_LITERAL(tb_vec3){-1.0f, 6.0f, 3.5f}));
+    EXPECT_VEC3_NEAR(tb_vec3_sub(a, b), (TB_LITERAL(tb_vec3){3.0f, -2.0f, 2.5f}));
     EXPECT_VEC3_NEAR(tb_vec3_scale(a, -1.0f), tb_vec3_negate(a));
-    EXPECT_VEC3_NEAR(tb_vec3_mul(a, b), ((tb_vec3){-2.0f, 8.0f, 1.5f}));
-    EXPECT_VEC3_NEAR(tb_vec3_min(a, b), ((tb_vec3){-2.0f, 2.0f, 0.5f}));
-    EXPECT_VEC3_NEAR(tb_vec3_max(a, b), ((tb_vec3){1.0f, 4.0f, 3.0f}));
-    EXPECT_VEC3_NEAR(tb_vec3_lerp(a, b, 0.5f), ((tb_vec3){-0.5f, 3.0f, 1.75f}));
+    EXPECT_VEC3_NEAR(tb_vec3_mul(a, b), (TB_LITERAL(tb_vec3){-2.0f, 8.0f, 1.5f}));
+    EXPECT_VEC3_NEAR(tb_vec3_min(a, b), (TB_LITERAL(tb_vec3){-2.0f, 2.0f, 0.5f}));
+    EXPECT_VEC3_NEAR(tb_vec3_max(a, b), (TB_LITERAL(tb_vec3){1.0f, 4.0f, 3.0f}));
+    EXPECT_VEC3_NEAR(tb_vec3_lerp(a, b, 0.5f), (TB_LITERAL(tb_vec3){-0.5f, 3.0f, 1.75f}));
     TB_TEST_EXPECT_FLOAT(tb_vec3_dot(a, b), ==, 7.5f);
-    TB_TEST_EXPECT_FLOAT(tb_vec3_length((tb_vec3){2.0f, 3.0f, 6.0f}), ==, 7.0f);
-    TB_TEST_EXPECT_FLOAT(tb_vec3_distance(a, (tb_vec3){3.0f, 5.0f, 9.0f}), ==, 7.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec3_length(TB_LITERAL(tb_vec3){2.0f, 3.0f, 6.0f}), ==, 7.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec3_distance(a, TB_LITERAL(tb_vec3){3.0f, 5.0f, 9.0f}), ==, 7.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_vec3_length(tb_vec3_normalize(b)), 1.0f, TOLERANCE);
-    EXPECT_VEC3_NEAR(tb_vec3_normalize((tb_vec3){0.0f, 0.0f, 0.0f}), ((tb_vec3){0.0f, 0.0f, 0.0f}));
+    EXPECT_VEC3_NEAR(tb_vec3_normalize(TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f}),
+                     (TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f}));
 }
 
 TB_TEST(core_math, the_cross_product_follows_the_right_hand_rule)
@@ -167,19 +172,20 @@ TB_TEST(core_math, vec4_arithmetic_works_component_by_component)
     const tb_vec4 a = {1.0f, 2.0f, 3.0f, 4.0f};
     const tb_vec4 b = {4.0f, 3.0f, -2.0f, 1.0f};
 
-    EXPECT_VEC4_NEAR(tb_vec4_add(a, b), ((tb_vec4){5.0f, 5.0f, 1.0f, 5.0f}));
-    EXPECT_VEC4_NEAR(tb_vec4_sub(a, b), ((tb_vec4){-3.0f, -1.0f, 5.0f, 3.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_add(a, b), (TB_LITERAL(tb_vec4){5.0f, 5.0f, 1.0f, 5.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_sub(a, b), (TB_LITERAL(tb_vec4){-3.0f, -1.0f, 5.0f, 3.0f}));
     EXPECT_VEC4_NEAR(tb_vec4_scale(a, -1.0f), tb_vec4_negate(a));
-    EXPECT_VEC4_NEAR(tb_vec4_mul(a, b), ((tb_vec4){4.0f, 6.0f, -6.0f, 4.0f}));
-    EXPECT_VEC4_NEAR(tb_vec4_min(a, b), ((tb_vec4){1.0f, 2.0f, -2.0f, 1.0f}));
-    EXPECT_VEC4_NEAR(tb_vec4_max(a, b), ((tb_vec4){4.0f, 3.0f, 3.0f, 4.0f}));
-    EXPECT_VEC4_NEAR(tb_vec4_lerp(a, b, 0.5f), ((tb_vec4){2.5f, 2.5f, 0.5f, 2.5f}));
+    EXPECT_VEC4_NEAR(tb_vec4_mul(a, b), (TB_LITERAL(tb_vec4){4.0f, 6.0f, -6.0f, 4.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_min(a, b), (TB_LITERAL(tb_vec4){1.0f, 2.0f, -2.0f, 1.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_max(a, b), (TB_LITERAL(tb_vec4){4.0f, 3.0f, 3.0f, 4.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_lerp(a, b, 0.5f), (TB_LITERAL(tb_vec4){2.5f, 2.5f, 0.5f, 2.5f}));
     TB_TEST_EXPECT_FLOAT(tb_vec4_dot(a, b), ==, 8.0f);
-    TB_TEST_EXPECT_FLOAT(tb_vec4_length((tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}), ==, 2.0f);
-    TB_TEST_EXPECT_FLOAT(tb_vec4_distance(a, (tb_vec4){2.0f, 3.0f, 4.0f, 5.0f}), ==, 2.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec4_length(TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}), ==, 2.0f);
+    TB_TEST_EXPECT_FLOAT(tb_vec4_distance(a, TB_LITERAL(tb_vec4){2.0f, 3.0f, 4.0f, 5.0f}), ==,
+                         2.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_vec4_length(tb_vec4_normalize(b)), 1.0f, TOLERANCE);
-    EXPECT_VEC4_NEAR(tb_vec4_normalize((tb_vec4){0.0f, 0.0f, 0.0f, 0.0f}),
-                     ((tb_vec4){0.0f, 0.0f, 0.0f, 0.0f}));
+    EXPECT_VEC4_NEAR(tb_vec4_normalize(TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.0f}),
+                     (TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.0f}));
     EXPECT_VEC3_NEAR(tb_vec3_from_vec4(tb_vec4_from_vec3(unit_y, 1.0f)), unit_y);
     TB_TEST_EXPECT_FLOAT(tb_vec4_from_vec3(unit_y, 1.0f).w, ==, 1.0f);
 }
@@ -192,7 +198,8 @@ TB_TEST(core_math, a_positive_turn_is_counterclockwise_seen_from_the_axis)
 {
     /* Seen from above, +y, a quarter turn takes +x to −z: the right-hand rule. */
     const tb_quat about_y = tb_quat_from_axis_angle(unit_y, TB_PI / 2.0f);
-    const tb_quat about_z = tb_quat_from_axis_angle((tb_vec3){0.0f, 0.0f, 5.0f}, TB_PI / 2.0f);
+    const tb_quat about_z =
+        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 0.0f, 5.0f}, TB_PI / 2.0f);
 
     EXPECT_VEC3_NEAR(tb_quat_rotate(about_y, unit_x), tb_vec3_negate(unit_z));
     EXPECT_VEC3_NEAR(tb_quat_rotate(about_z, unit_x), unit_y);
@@ -212,8 +219,8 @@ TB_TEST(core_math, a_product_of_rotations_turns_by_the_right_one_first)
 
 TB_TEST(core_math, normalizing_a_quaternion_gives_length_one_and_leaves_zero_alone)
 {
-    const tb_quat unit = tb_quat_normalize((tb_quat){1.0f, 2.0f, 3.0f, 4.0f});
-    const tb_quat zero = tb_quat_normalize((tb_quat){0.0f, 0.0f, 0.0f, 0.0f});
+    const tb_quat unit = tb_quat_normalize(TB_LITERAL(tb_quat){1.0f, 2.0f, 3.0f, 4.0f});
+    const tb_quat zero = tb_quat_normalize(TB_LITERAL(tb_quat){0.0f, 0.0f, 0.0f, 0.0f});
 
     TB_TEST_EXPECT_FLOAT_NEAR(tb_quat_dot(unit, unit), 1.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT(tb_quat_dot(zero, zero), ==, 0.0f);
@@ -221,7 +228,7 @@ TB_TEST(core_math, normalizing_a_quaternion_gives_length_one_and_leaves_zero_alo
 
 TB_TEST(core_math, a_quaternion_and_its_negation_are_the_same_rotation)
 {
-    const tb_quat q = tb_quat_from_axis_angle((tb_vec3){1.0f, 1.0f, 0.0f}, 2.0f);
+    const tb_quat q = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 1.0f, 0.0f}, 2.0f);
     const tb_quat negated = {-q.x, -q.y, -q.z, -q.w};
 
     TB_TEST_EXPECT(tb_quat_nearly_equal(q, negated, TOLERANCE));
@@ -238,10 +245,10 @@ TB_TEST(core_math, slerp_turns_at_a_steady_speed_between_its_ends)
     TB_TEST_EXPECT(tb_quat_nearly_equal(tb_quat_slerp(from, to, 0.0f), from, TOLERANCE));
     TB_TEST_EXPECT(tb_quat_nearly_equal(tb_quat_slerp(from, to, 1.0f), to, TOLERANCE));
     EXPECT_VEC3_NEAR(tb_quat_rotate(tb_quat_slerp(from, to, 0.5f), unit_x),
-                     ((tb_vec3){diagonal, diagonal, 0.0f}));
+                     (TB_LITERAL(tb_vec3){diagonal, diagonal, 0.0f}));
     /* A third of the way is a third of the angle: the speed is steady. */
     EXPECT_VEC3_NEAR(tb_quat_rotate(tb_quat_slerp(from, to, 1.0f / 3.0f), unit_x),
-                     ((tb_vec3){cosf(TB_PI / 6.0f), sinf(TB_PI / 6.0f), 0.0f}));
+                     (TB_LITERAL(tb_vec3){cosf(TB_PI / 6.0f), sinf(TB_PI / 6.0f), 0.0f}));
 }
 
 TB_TEST(core_math, blends_take_the_shorter_way_round)
@@ -273,8 +280,8 @@ TB_TEST(core_math, a_rotation_survives_conversion_to_a_matrix_and_back)
         tb_quat_from_axis_angle(unit_x, TB_PI),
         tb_quat_from_axis_angle(unit_y, TB_PI),
         tb_quat_from_axis_angle(unit_z, TB_PI),
-        tb_quat_from_axis_angle((tb_vec3){1.0f, -2.0f, 0.5f}, 2.5f),
-        tb_quat_from_axis_angle((tb_vec3){-3.0f, 1.0f, 1.0f}, 0.3f),
+        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, -2.0f, 0.5f}, 2.5f),
+        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){-3.0f, 1.0f, 1.0f}, 0.3f),
     };
 
     for (size_t index = 0; index < sizeof(rotations) / sizeof(rotations[0]); index++)
@@ -283,8 +290,8 @@ TB_TEST(core_math, a_rotation_survives_conversion_to_a_matrix_and_back)
         const tb_mat3 matrix = tb_mat3_from_quat(q);
 
         TB_TEST_EXPECT(tb_quat_nearly_equal(tb_quat_from_mat3(matrix), q, TOLERANCE));
-        EXPECT_VEC3_NEAR(tb_mat3_transform(matrix, (tb_vec3){1.0f, 2.0f, 3.0f}),
-                         tb_quat_rotate(q, (tb_vec3){1.0f, 2.0f, 3.0f}));
+        EXPECT_VEC3_NEAR(tb_mat3_transform(matrix, TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f}),
+                         tb_quat_rotate(q, TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f}));
     }
 }
 
@@ -317,14 +324,15 @@ TB_TEST(core_math, a_singular_matrix_has_no_inverse)
 
     TB_TEST_EXPECT(!tb_mat3_inverse(flat, &untouched));
     TB_TEST_EXPECT(mat3_nearly_equal(untouched, tb_mat3_identity()));
-    TB_TEST_EXPECT(!tb_mat3_normal(tb_mat4_scaling((tb_vec3){1.0f, 0.0f, 1.0f}), &untouched));
+    TB_TEST_EXPECT(
+        !tb_mat3_normal(tb_mat4_scaling(TB_LITERAL(tb_vec3){1.0f, 0.0f, 1.0f}), &untouched));
 }
 
 TB_TEST(core_math, the_normal_matrix_keeps_normals_perpendicular_to_scaled_surfaces)
 {
     /* A slope's normal, under a scale that stretches x: the surface's
      * direction and its transformed normal must stay perpendicular. */
-    const tb_mat4 stretch = tb_mat4_scaling((tb_vec3){4.0f, 1.0f, 1.0f});
+    const tb_mat4 stretch = tb_mat4_scaling(TB_LITERAL(tb_vec3){4.0f, 1.0f, 1.0f});
     const tb_vec3 along_surface = {1.0f, 1.0f, 0.0f};
     const tb_vec3 normal = {-1.0f, 1.0f, 0.0f};
     tb_mat3 normals = tb_mat3_identity();
@@ -342,24 +350,25 @@ TB_TEST(core_math, the_normal_matrix_keeps_normals_perpendicular_to_scaled_surfa
 
 TB_TEST(core_math, the_translation_is_the_last_column)
 {
-    const tb_mat4 move = tb_mat4_translation((tb_vec3){1.0f, 2.0f, 3.0f});
+    const tb_mat4 move = tb_mat4_translation(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f});
 
-    EXPECT_VEC4_NEAR(move.columns[3], ((tb_vec4){1.0f, 2.0f, 3.0f, 1.0f}));
-    EXPECT_VEC3_NEAR(tb_mat4_transform_point(move, unit_x), ((tb_vec3){2.0f, 2.0f, 3.0f}));
+    EXPECT_VEC4_NEAR(move.columns[3], (TB_LITERAL(tb_vec4){1.0f, 2.0f, 3.0f, 1.0f}));
+    EXPECT_VEC3_NEAR(tb_mat4_transform_point(move, unit_x),
+                     (TB_LITERAL(tb_vec3){2.0f, 2.0f, 3.0f}));
     EXPECT_VEC3_NEAR(tb_mat4_transform_direction(move, unit_x), unit_x);
-    EXPECT_VEC4_NEAR(tb_mat4_transform(move, (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}),
-                     ((tb_vec4){1.0f, 2.0f, 3.0f, 1.0f}));
+    EXPECT_VEC4_NEAR(tb_mat4_transform(move, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}),
+                     (TB_LITERAL(tb_vec4){1.0f, 2.0f, 3.0f, 1.0f}));
 }
 
 TB_TEST(core_math, a_product_applies_the_right_matrix_first)
 {
     const tb_mat4 move = tb_mat4_translation(unit_x);
-    const tb_mat4 grow = tb_mat4_scaling((tb_vec3){2.0f, 2.0f, 2.0f});
+    const tb_mat4 grow = tb_mat4_scaling(TB_LITERAL(tb_vec3){2.0f, 2.0f, 2.0f});
     const tb_vec3 origin = {0.0f, 0.0f, 0.0f};
 
     /* Moved, then grown: (2, 0, 0). Grown, then moved: (1, 0, 0). */
     EXPECT_VEC3_NEAR(tb_mat4_transform_point(tb_mat4_mul(grow, move), origin),
-                     ((tb_vec3){2.0f, 0.0f, 0.0f}));
+                     (TB_LITERAL(tb_vec3){2.0f, 0.0f, 0.0f}));
     EXPECT_VEC3_NEAR(tb_mat4_transform_point(tb_mat4_mul(move, grow), origin), unit_x);
     TB_TEST_EXPECT(mat4_nearly_equal(tb_mat4_mul(tb_mat4_identity(), move), move));
 }
@@ -367,7 +376,7 @@ TB_TEST(core_math, a_product_applies_the_right_matrix_first)
 TB_TEST(core_math, an_object_transform_scales_then_turns_then_moves)
 {
     const tb_vec3 position = {4.0f, -5.0f, 6.0f};
-    const tb_quat turn = tb_quat_from_axis_angle((tb_vec3){1.0f, 2.0f, 3.0f}, 0.7f);
+    const tb_quat turn = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f}, 0.7f);
     const tb_vec3 size = {2.0f, 0.5f, 3.0f};
     const tb_mat4 product = tb_mat4_mul(tb_mat4_translation(position),
                                         tb_mat4_mul(tb_mat4_rotation(turn), tb_mat4_scaling(size)));
@@ -399,7 +408,8 @@ TB_TEST(core_math, a_singular_mat4_has_no_inverse)
     tb_mat4 broken = tb_mat4_identity();
 
     broken.columns[0].x = INFINITY;
-    TB_TEST_EXPECT(!tb_mat4_inverse(tb_mat4_scaling((tb_vec3){1.0f, 1.0f, 0.0f}), &untouched));
+    TB_TEST_EXPECT(
+        !tb_mat4_inverse(tb_mat4_scaling(TB_LITERAL(tb_vec3){1.0f, 1.0f, 0.0f}), &untouched));
     TB_TEST_EXPECT(!tb_mat4_inverse(broken, &untouched));
     TB_TEST_EXPECT(mat4_nearly_equal(untouched, tb_mat4_identity()));
 }
@@ -417,8 +427,8 @@ TB_TEST(core_math, transforming_many_gives_what_transforming_one_at_a_time_gives
                          {-1.0f, -2.0f, -3.0f},
                          {9.0f, 0.0f, 0.5f},
                          {0.0f, 4.0f, -4.0f}};
-    tb_vec4 expected_vectors[5] = {0};
-    tb_vec3 expected_points[5] = {0};
+    tb_vec4 expected_vectors[5] = TB_ZERO;
+    tb_vec3 expected_points[5] = TB_ZERO;
 
     for (size_t index = 0; index < 5; index++)
     {
@@ -444,8 +454,9 @@ TB_TEST(core_math, a_view_puts_the_camera_at_the_origin_looking_down_minus_z)
     tb_mat4 view = tb_mat4_identity();
 
     TB_TEST_REQUIRE(tb_mat4_look_at(eye, target, unit_y, &view));
-    EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, eye), ((tb_vec3){0.0f, 0.0f, 0.0f}));
-    EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, target), ((tb_vec3){0.0f, 0.0f, -10.0f}));
+    EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, eye), (TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.0f}));
+    EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, target),
+                     (TB_LITERAL(tb_vec3){0.0f, 0.0f, -10.0f}));
     /* Above the camera stays above, and its right stays right. */
     EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, tb_vec3_add(eye, unit_y)), unit_y);
     EXPECT_VEC3_NEAR(tb_mat4_transform_point(view, tb_vec3_add(eye, unit_x)), unit_x);
@@ -462,7 +473,8 @@ TB_TEST(core_math, a_view_needs_a_line_of_sight_and_an_up_off_it)
 
     TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, unit_x, unit_y, &view));
     TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, tb_vec3_add(unit_x, unit_y), unit_y, &view));
-    TB_TEST_EXPECT(!tb_mat4_look_at(unit_x, tb_vec3_add(unit_x, unit_z), (tb_vec3){0}, &view));
+    TB_TEST_EXPECT(
+        !tb_mat4_look_at(unit_x, tb_vec3_add(unit_x, unit_z), TB_LITERAL(tb_vec3){0}, &view));
     TB_TEST_EXPECT(mat4_nearly_equal(view, tb_mat4_identity()));
 }
 
@@ -473,7 +485,7 @@ TB_TEST(core_math, a_view_takes_a_short_up_and_line_of_sight)
 {
     const tb_vec3 eye = {3.0f, 4.0f, 5.0f};
     const tb_vec3 short_up = {0.0f, 1e-4f, 0.0f};
-    const tb_vec3 near_target = tb_vec3_add(eye, (tb_vec3){0.0f, 0.0f, -1e-4f});
+    const tb_vec3 near_target = tb_vec3_add(eye, TB_LITERAL(tb_vec3){0.0f, 0.0f, -1e-4f});
     tb_mat4 expected = tb_mat4_identity();
     tb_mat4 view = tb_mat4_identity();
 
@@ -483,12 +495,15 @@ TB_TEST(core_math, a_view_takes_a_short_up_and_line_of_sight)
     TB_TEST_EXPECT(mat4_nearly_equal(view, expected));
     /* At the origin, a line of sight and an up whose squares are below
      * what a float holds. */
-    TB_TEST_REQUIRE(tb_mat4_look_at((tb_vec3){0}, tb_vec3_negate(unit_z), unit_y, &expected));
-    TB_TEST_REQUIRE(tb_mat4_look_at((tb_vec3){0}, (tb_vec3){0.0f, 0.0f, -1e-20f},
-                                    (tb_vec3){0.0f, 1e-20f, 0.0f}, &view));
+    TB_TEST_REQUIRE(
+        tb_mat4_look_at(TB_LITERAL(tb_vec3){0}, tb_vec3_negate(unit_z), unit_y, &expected));
+    TB_TEST_REQUIRE(tb_mat4_look_at(TB_LITERAL(tb_vec3){0},
+                                    TB_LITERAL(tb_vec3){0.0f, 0.0f, -1e-20f},
+                                    TB_LITERAL(tb_vec3){0.0f, 1e-20f, 0.0f}, &view));
     TB_TEST_EXPECT(mat4_nearly_equal(view, expected));
     /* An up a hair off the line of sight is still along it. */
-    TB_TEST_EXPECT(!tb_mat4_look_at(eye, near_target, (tb_vec3){0.0f, 1e-9f, -1.0f}, &view));
+    TB_TEST_EXPECT(
+        !tb_mat4_look_at(eye, near_target, TB_LITERAL(tb_vec3){0.0f, 1e-9f, -1.0f}, &view));
 }
 
 /* Clip coordinates of a point in view space, divided by w. */
@@ -504,25 +519,27 @@ TB_TEST(core_math, perspective_depth_is_reversed_from_one_at_near_to_zero_at_far
     const float fov = tb_radians(90.0f);
     const tb_mat4 projection = tb_mat4_perspective(fov, 2.0f, 0.5f, 100.0f);
 
-    EXPECT_VEC3_NEAR(project(projection, (tb_vec3){0.0f, 0.0f, -0.5f}),
-                     ((tb_vec3){0.0f, 0.0f, 1.0f}));
-    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, (tb_vec3){0.0f, 0.0f, -100.0f}).z, 0.0f,
+    EXPECT_VEC3_NEAR(project(projection, TB_LITERAL(tb_vec3){0.0f, 0.0f, -0.5f}),
+                     (TB_LITERAL(tb_vec3){0.0f, 0.0f, 1.0f}));
+    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, TB_LITERAL(tb_vec3){0.0f, 0.0f, -100.0f}).z, 0.0f,
                               TOLERANCE);
     /* A 90° view reaches as high as it is far; twice as wide as high. */
-    EXPECT_VEC3_NEAR(project(projection, (tb_vec3){2.0f, 1.0f, -1.0f}),
-                     ((tb_vec3){1.0f, 1.0f, project(projection, (tb_vec3){0, 0, -1.0f}).z}));
+    EXPECT_VEC3_NEAR(
+        project(projection, TB_LITERAL(tb_vec3){2.0f, 1.0f, -1.0f}),
+        (TB_LITERAL(tb_vec3){1.0f, 1.0f, project(projection, TB_LITERAL(tb_vec3){0, 0, -1.0f}).z}));
     /* Y is up in clip space. */
-    TB_TEST_EXPECT_FLOAT(project(projection, (tb_vec3){0.0f, 1.0f, -10.0f}).y, >, 0.0f);
+    TB_TEST_EXPECT_FLOAT(project(projection, TB_LITERAL(tb_vec3){0.0f, 1.0f, -10.0f}).y, >, 0.0f);
 }
 
 TB_TEST(core_math, an_infinite_perspective_has_depth_falling_toward_zero)
 {
     const tb_mat4 projection = tb_mat4_perspective(1.0f, 1.0f, 0.1f, INFINITY);
 
-    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, (tb_vec3){0.0f, 0.0f, -0.1f}).z, 1.0f, TOLERANCE);
-    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, (tb_vec3){0.0f, 0.0f, -10.0f}).z, 0.01f,
+    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, TB_LITERAL(tb_vec3){0.0f, 0.0f, -0.1f}).z, 1.0f,
                               TOLERANCE);
-    TB_TEST_EXPECT_FLOAT(project(projection, (tb_vec3){0.0f, 0.0f, -1e9f}).z, >, 0.0f);
+    TB_TEST_EXPECT_FLOAT_NEAR(project(projection, TB_LITERAL(tb_vec3){0.0f, 0.0f, -10.0f}).z, 0.01f,
+                              TOLERANCE);
+    TB_TEST_EXPECT_FLOAT(project(projection, TB_LITERAL(tb_vec3){0.0f, 0.0f, -1e9f}).z, >, 0.0f);
 }
 
 TB_TEST(core_math, an_orthographic_box_fills_clip_space)
@@ -530,11 +547,11 @@ TB_TEST(core_math, an_orthographic_box_fills_clip_space)
     const tb_mat4 projection = tb_mat4_orthographic(-4.0f, 4.0f, -2.0f, 2.0f, 1.0f, 11.0f);
     const tb_mat4 screen = tb_mat4_orthographic(0.0f, 1280.0f, 0.0f, 720.0f, -1.0f, 1.0f);
 
-    EXPECT_VEC3_NEAR(project(projection, (tb_vec3){-4.0f, -2.0f, -1.0f}),
-                     ((tb_vec3){-1.0f, -1.0f, 1.0f}));
-    EXPECT_VEC3_NEAR(project(projection, (tb_vec3){4.0f, 2.0f, -11.0f}),
-                     ((tb_vec3){1.0f, 1.0f, 0.0f}));
+    EXPECT_VEC3_NEAR(project(projection, TB_LITERAL(tb_vec3){-4.0f, -2.0f, -1.0f}),
+                     (TB_LITERAL(tb_vec3){-1.0f, -1.0f, 1.0f}));
+    EXPECT_VEC3_NEAR(project(projection, TB_LITERAL(tb_vec3){4.0f, 2.0f, -11.0f}),
+                     (TB_LITERAL(tb_vec3){1.0f, 1.0f, 0.0f}));
     /* A 2D view in pixels: its center is the middle of clip space. */
-    EXPECT_VEC3_NEAR(project(screen, (tb_vec3){640.0f, 360.0f, 0.0f}),
-                     ((tb_vec3){0.0f, 0.0f, 0.5f}));
+    EXPECT_VEC3_NEAR(project(screen, TB_LITERAL(tb_vec3){640.0f, 360.0f, 0.0f}),
+                     (TB_LITERAL(tb_vec3){0.0f, 0.0f, 0.5f}));
 }

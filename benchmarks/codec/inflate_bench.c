@@ -21,7 +21,7 @@ typedef struct inflate_state
 
 static void run_inflate(void *context)
 {
-    const inflate_state *const state = context;
+    const inflate_state *const state = (const inflate_state *)context;
     size_t written = 0;
     (void)tb_inflate(state->vector->format, state->vector->data, state->vector->size, state->output,
                      state->capacity, &written);
@@ -33,8 +33,8 @@ void tb_bench_inflate(tb_bench *bench)
     static const char *const names[] = {"zlib_text_level6", "zlib_zeros_level9",
                                         "zlib_random_stored", "raw_text_huffman_only",
                                         "raw_far_match_level9"};
-    inflate_state states[5] = {0};
-    tb_bench_case cases[5] = {0};
+    inflate_state states[5] = TB_ZERO;
+    tb_bench_case cases[5] = TB_ZERO;
     if (!tb_bench_wants(bench, "inflate"))
     {
         return;
@@ -49,7 +49,7 @@ void tb_bench_inflate(tb_bench *bench)
             }
         }
         states[index].capacity = states[index].vector->length;
-        states[index].output = tb_malloc(states[index].capacity);
+        states[index].output = (unsigned char *)tb_malloc(states[index].capacity);
         cases[index].name = names[index];
         cases[index].variant = "tb_inflate";
         cases[index].run = run_inflate;

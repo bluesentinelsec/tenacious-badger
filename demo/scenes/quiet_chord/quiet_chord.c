@@ -46,7 +46,7 @@ typedef struct chord_scene
 
 static bool chord_create(tb_host_context *context, void **state)
 {
-    chord_scene *const scene = tb_calloc(1, sizeof(*scene));
+    chord_scene *const scene = (chord_scene *)tb_calloc(1, sizeof(*scene));
     const tb_sound_spec spec = {
         .format = TB_SOUND_FORMAT_F32, .sample_rate = CHORD_RATE, .channels = 1};
 
@@ -62,7 +62,7 @@ static bool chord_create(tb_host_context *context, void **state)
 /* One slice of the chord a frame; then a clip of it for the mixer. */
 static tb_host_load chord_load(tb_host_context *context, void *state, float *progress)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
     const size_t slice = CHORD_FRAMES / CHORD_SLICES;
     const size_t end = scene->made + slice < CHORD_FRAMES ? scene->made + slice : CHORD_FRAMES;
 
@@ -93,18 +93,18 @@ static tb_host_load chord_load(tb_host_context *context, void *state, float *pro
 
 static void chord_enter(tb_host_context *context, void *state)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
     tb_mixer_play_desc play = TB_MIXER_PLAY_INIT;
 
     play.bus = TB_MIXER_MUSIC;
     play.loop = true;
     scene->voice = tb_mixer_play(scene->mixer, scene->clip, &play);
-    tb_host_context_set_clear(context, (tb_vec4){0.05f, 0.03f, 0.07f, 1.0f});
+    tb_host_context_set_clear(context, TB_LITERAL(tb_vec4){0.05f, 0.03f, 0.07f, 1.0f});
 }
 
 static void chord_pause(tb_host_context *context, void *state)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
 
     (void)context;
     (void)tb_mixer_fade(scene->mixer, scene->voice, 0.0f, CHORD_FADE_FRAMES);
@@ -112,7 +112,7 @@ static void chord_pause(tb_host_context *context, void *state)
 
 static void chord_resume(tb_host_context *context, void *state)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
 
     (void)context;
     (void)tb_mixer_fade(scene->mixer, scene->voice, 1.0f, CHORD_FADE_FRAMES);
@@ -124,7 +124,7 @@ static void chord_draw(tb_host_context *context, void *state, const tb_host_time
     tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
-    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
+    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
     const float across = (float)CHORD_BARS * (CHORD_BAR_WIDTH + CHORD_BAR_GAP) - CHORD_BAR_GAP;
     const double seconds = time->seconds + time->alpha * time->tick_seconds;
 
@@ -136,14 +136,15 @@ static void chord_draw(tb_host_context *context, void *state, const tb_host_time
         const float height = CHORD_BAR_HEIGHT * (0.15f + 0.85f * wave);
         const float x = middle.x - across * 0.5f + (float)bar * (CHORD_BAR_WIDTH + CHORD_BAR_GAP);
         tb_canvas_fill_rounded_rect(
-            renderer, (tb_canvas_rect){x, middle.y - height * 0.5f, CHORD_BAR_WIDTH, height},
-            CHORD_BAR_WIDTH * 0.5f, (tb_vec4){0.6f + 0.4f * wave, 0.35f, 0.9f, 0.85f});
+            renderer,
+            TB_LITERAL(tb_canvas_rect){x, middle.y - height * 0.5f, CHORD_BAR_WIDTH, height},
+            CHORD_BAR_WIDTH * 0.5f, TB_LITERAL(tb_vec4){0.6f + 0.4f * wave, 0.35f, 0.9f, 0.85f});
     }
 }
 
 static void chord_leave(tb_host_context *context, void *state)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
 
     (void)context;
     (void)tb_mixer_stop(scene->mixer, scene->voice, CHORD_FADE_FRAMES);
@@ -151,7 +152,7 @@ static void chord_leave(tb_host_context *context, void *state)
 
 static void chord_destroy(tb_host_context *context, void *state)
 {
-    chord_scene *const scene = state;
+    chord_scene *const scene = (chord_scene *)state;
 
     if (scene == NULL)
     {
@@ -162,11 +163,11 @@ static void chord_destroy(tb_host_context *context, void *state)
     tb_free(scene);
 }
 
-const tb_host_scene demo_scene_quiet_chord = {.create = chord_create,
-                                              .load = chord_load,
-                                              .enter = chord_enter,
-                                              .pause = chord_pause,
-                                              .resume = chord_resume,
-                                              .draw = chord_draw,
-                                              .leave = chord_leave,
-                                              .destroy = chord_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_quiet_chord = {.create = chord_create,
+                                                          .load = chord_load,
+                                                          .enter = chord_enter,
+                                                          .draw = chord_draw,
+                                                          .pause = chord_pause,
+                                                          .resume = chord_resume,
+                                                          .leave = chord_leave,
+                                                          .destroy = chord_destroy};

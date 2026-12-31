@@ -184,8 +184,8 @@ TB_TEST(shader_manifest, the_engine_carries_its_shader_files)
         loader.load(loader.context, "/Engine/Private/None.hlsl", 25, arena, &text, &length), ==,
         TB_SHADER_LOAD_NOT_FOUND);
 
-    tb_shader_compile_request request = {0};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compile_request request = TB_ZERO;
+    tb_shader_compiled compiled = TB_ZERO;
     request.source.path = "/Engine/Private/Sky.hlsl";
     request.source.loader = &loader;
     request.entry_point = "MainPS";
@@ -209,8 +209,8 @@ typedef struct lookup_case
 
 static void lookup_case_init(lookup_case *out)
 {
-    *out = (lookup_case){0};
-    out->file = (tb_shader_file){"/Game/Main.hlsl", main_text, sizeof(main_text) - 1};
+    *out = TB_LITERAL(lookup_case) TB_ZERO;
+    out->file = TB_LITERAL(tb_shader_file){"/Game/Main.hlsl", main_text, sizeof(main_text) - 1};
     out->request.source.path = "/Game/Main.hlsl";
     out->request.source.files = &out->file;
     out->request.source.file_count = 1;
@@ -237,12 +237,12 @@ static tb_shader_library *library_of(const lookup_case *source, tb_arena *arena)
 
 TB_TEST(shader_manifest, a_library_gives_its_shader_without_a_compiler)
 {
-    lookup_case source = {0};
+    lookup_case source = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     lookup_case_init(&source);
     tb_shader_library *const library = library_of(&source, arena);
     tb_shader_lookup lookup = {.library = library, .library_only = true};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_shader_key key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_COMPILE;
     TB_TEST_REQUIRE_INT(
@@ -277,10 +277,10 @@ TB_TEST(shader_manifest, reflection_and_wrong_sources_are_compiled)
 {
     static const char broken[] = "float4 MainPS() : SV_Target { return nothing; }\n";
     static const char unreadable[] = "#error no\n";
-    lookup_case source = {0};
+    lookup_case source = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_shader_lookup lookup = {.library_only = true};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     tb_shader_key key = {0};
     tb_shader_origin origin = TB_SHADER_ORIGIN_LIBRARY;
 

@@ -142,17 +142,17 @@ TB_TEST(data_engine_formats, script_properties_are_typed_by_their_class)
     tb_data_document_destroy(document);
 
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "Ship", .origin = "script"},
-                            &ship),
+        tb_data_define_type(
+            registry, TB_TEMPORARY(tb_data_type_info, .name = "Ship", .origin = "script"), &ship),
         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(ship, &(tb_data_field_info){.name = "speed",
-                                                                       .kind = TB_DATA_KIND_FLOAT,
-                                                                       .default_json = "4"}),
-                         ==, TB_DATA_OK);
-    TB_TEST_REQUIRE_UINT(tb_data_add_field(ship, &(tb_data_field_info){.name = "lives",
-                                                                       .kind = TB_DATA_KIND_INT,
-                                                                       .default_json = "3"}),
-                         ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(ship, TB_TEMPORARY(tb_data_field_info, .name = "speed",
+                                             .kind = TB_DATA_KIND_FLOAT, .default_json = "4")),
+        ==, TB_DATA_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_data_add_field(ship, TB_TEMPORARY(tb_data_field_info, .name = "lives",
+                                             .kind = TB_DATA_KIND_INT, .default_json = "3")),
+        ==, TB_DATA_OK);
     tb_data_diagnostics_clear(diagnostics);
     TB_TEST_EXPECT_UINT(load_scene(registry, members, &document, diagnostics), ==, TB_DATA_INVALID);
     TB_TEST_EXPECT(data_find(diagnostics, TB_DATA_ERROR,

@@ -44,13 +44,13 @@ typedef struct table_case
 
 static size_t sheet_count(void *user)
 {
-    const sheet *const files = user;
+    const sheet *const files = (const sheet *)user;
     return files->rows;
 }
 
 static tb_text sheet_cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
 {
-    sheet *const files = user;
+    sheet *const files = (sheet *)user;
 
     files->asked++;
     if (column == 0)
@@ -67,19 +67,19 @@ static tb_text sheet_cell(void *user, size_t row, size_t column, char *buffer, s
 
 static bool sheet_color(void *user, size_t row, size_t column, tb_vec4 *color)
 {
-    const sheet *const files = user;
+    const sheet *const files = (const sheet *)user;
 
     if (column != 0 || !tb_str_equal(files->kinds[row], "dir"))
     {
         return false;
     }
-    *color = (tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
+    *color = TB_LITERAL(tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
     return true;
 }
 
 static int sheet_compare(void *user, size_t left, size_t right, size_t column)
 {
-    const sheet *const files = user;
+    const sheet *const files = (const sheet *)user;
 
     if (column == 1)
     {
@@ -91,7 +91,7 @@ static int sheet_compare(void *user, size_t left, size_t right, size_t column)
 
 static bool sheet_set(void *user, size_t row, size_t column, tb_text text, const char **reason)
 {
-    sheet *const files = user;
+    sheet *const files = (sheet *)user;
 
     files->sets++;
     if (column != 0 || text.length == 0 || text.length >= NAME_CAPACITY)
@@ -111,7 +111,7 @@ static bool sheet_set(void *user, size_t row, size_t column, tb_text text, const
 
 static void count_change(const tb_gui_event *event, void *user)
 {
-    table_case *const made = user;
+    table_case *const made = (table_case *)user;
 
     TB_TEST_EXPECT_UINT(event->kind, ==, TB_GUI_EVENT_COMMAND);
     made->changes++;
@@ -119,7 +119,7 @@ static void count_change(const tb_gui_event *event, void *user)
 
 static void count_activation(const tb_gui_event *event, void *user)
 {
-    table_case *const made = user;
+    table_case *const made = (table_case *)user;
 
     (void)event;
     made->activations++;
@@ -127,7 +127,7 @@ static void count_activation(const tb_gui_event *event, void *user)
 
 static void count_sort(const tb_gui_event *event, void *user)
 {
-    table_case *const made = user;
+    table_case *const made = (table_case *)user;
 
     (void)event;
     made->sorts++;
@@ -135,7 +135,7 @@ static void count_sort(const tb_gui_event *event, void *user)
 
 static void count_edit(const tb_gui_event *event, void *user)
 {
-    table_case *const made = user;
+    table_case *const made = (table_case *)user;
 
     (void)event;
     made->edits++;
@@ -143,12 +143,12 @@ static void count_edit(const tb_gui_event *event, void *user)
 
 static tb_table_view_source sheet_source(sheet *files)
 {
-    return (tb_table_view_source){.user = files,
-                                  .row_count = sheet_count,
-                                  .cell_text = sheet_cell,
-                                  .cell_color = sheet_color,
-                                  .compare = files->compares ? sheet_compare : NULL,
-                                  .set_text = sheet_set};
+    return TB_LITERAL(tb_table_view_source){.user = files,
+                                            .row_count = sheet_count,
+                                            .cell_text = sheet_cell,
+                                            .cell_color = sheet_color,
+                                            .compare = files->compares ? sheet_compare : NULL,
+                                            .set_text = sheet_set};
 }
 
 /* A table of four rows' height over the six files, with a column of names
@@ -162,38 +162,32 @@ static void open_table(table_case *made, tb_listbox_selectmode mode, bool compar
     static const char *const kinds[SHEET_ROWS] = {"file", "file", "dir", "file", "dir", "file"};
 
     gui_fixture_open(&made->fixture, 1.0f);
-    made->files = (sheet){.rows = SHEET_ROWS, .compares = compares};
+    made->files = TB_LITERAL(sheet){.rows = SHEET_ROWS, .compares = compares};
     for (size_t row = 0; row < SHEET_ROWS; row++)
     {
         (void)tb_fmt_buffer(made->files.names[row], NAME_CAPACITY, "%s", names[row]);
         made->files.sizes[row] = sizes[row];
         made->files.kinds[row] = kinds[row];
     }
-    made->table = tb_table_view(tb_gui_root(made->fixture.gui),
-                                &(tb_table_view_desc){.source = sheet_source(&made->files),
-                                                      .selectmode = mode,
-                                                      .height = 4,
-                                                      .command = count_change,
-                                                      .activate_command = count_activation,
-                                                      .sort_command = count_sort,
-                                                      .edit_command = count_edit,
-                                                      .user = made});
+    made->table = tb_table_view(
+        tb_gui_root(made->fixture.gui),
+        TB_TEMPORARY(tb_table_view_desc, .source = sheet_source(&made->files), .selectmode = mode,
+                     .height = 4, .command = count_change, .activate_command = count_activation,
+                     .sort_command = count_sort, .edit_command = count_edit, .user = made));
     TB_TEST_REQUIRE(tb_grid(made->table, NULL));
-    TB_TEST_REQUIRE_UINT(
-        tb_table_view_add_column(
-            made->table,
-            &(tb_table_view_column_desc){.heading = "Name", .width = 120.0f, .editable = true}),
-        ==, 0);
     TB_TEST_REQUIRE_UINT(tb_table_view_add_column(
-                             made->table,
-                             &(tb_table_view_column_desc){
-                                 .heading = "Size", .width = 60.0f, .align = TB_FONT_ALIGN_RIGHT}),
-                         ==, 1);
+                             made->table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Name",
+                                                       .width = 120.0f, .editable = true)),
+                         ==, 0);
     TB_TEST_REQUIRE_UINT(
-        tb_table_view_add_column(
-            made->table,
-            &(tb_table_view_column_desc){.heading = "Kind", .width = 80.0f, .no_sort = true}),
-        ==, 2);
+        tb_table_view_add_column(made->table,
+                                 TB_TEMPORARY(tb_table_view_column_desc, .heading = "Size",
+                                              .width = 60.0f, .align = TB_FONT_ALIGN_RIGHT)),
+        ==, 1);
+    TB_TEST_REQUIRE_UINT(tb_table_view_add_column(
+                             made->table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Kind",
+                                                       .width = 80.0f, .no_sort = true)),
+                         ==, 2);
     gui_update(&made->fixture);
     /* Its headings and four rows, inside a border of a unit. */
     made->row = (tb_widget_natural_size(made->table).y - 2.0f) / 5.0f;
@@ -201,7 +195,7 @@ static void open_table(table_case *made, tb_listbox_selectmode mode, bool compar
 
 static float offset_of(const table_case *made)
 {
-    tb_gui_value offset = {0};
+    tb_gui_value offset = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(made->table, "offset", &offset));
     return offset.number;
@@ -217,14 +211,14 @@ static tb_vec2 cell_at(const table_case *made, size_t place, size_t column)
     {
         left += tb_table_view_column_width(made->table, at);
     }
-    return (tb_vec2){left + 12.0f,
-                     rect.y + 1.0f + made->row * ((float)place + 1.5f) - offset_of(made)};
+    return TB_LITERAL(tb_vec2){left + 12.0f,
+                               rect.y + 1.0f + made->row * ((float)place + 1.5f) - offset_of(made)};
 }
 
 static tb_vec2 heading_at(const table_case *made, size_t column)
 {
     const tb_vec2 cell = cell_at(made, 0, column);
-    return (tb_vec2){cell.x, tb_widget_rect(made->table).y + 1.0f + made->row * 0.5f};
+    return TB_LITERAL(tb_vec2){cell.x, tb_widget_rect(made->table).y + 1.0f + made->row * 0.5f};
 }
 
 static void click_at(table_case *made, tb_vec2 at, tb_mouse_button button, uint32_t modifiers)
@@ -297,13 +291,13 @@ typedef struct ledger
 
 static size_t ledger_count(void *user)
 {
-    const ledger *const book = user;
+    const ledger *const book = (const ledger *)user;
     return book->rows;
 }
 
 static tb_text ledger_cell(void *user, size_t row, size_t column, char *buffer, size_t capacity)
 {
-    ledger *const book = user;
+    ledger *const book = (ledger *)user;
 
     book->asked++;
     return tb_text_make(buffer,
@@ -322,13 +316,14 @@ TB_TEST(gui_table, a_hundred_thousand_rows_cost_what_the_window_does)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget table = tb_table_view(
         tb_gui_root(fixture.gui),
-        &(tb_table_view_desc){
-            .source = {.user = &book, .row_count = ledger_count, .cell_text = ledger_cell},
-            .height = 12,
-            .striped = true});
+        TB_TEMPORARY(tb_table_view_desc,
+                     .source = {.user = &book, .row_count = ledger_count, .cell_text = ledger_cell},
+                     .height = 12, .striped = true));
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Record"});
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Number"});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Record"));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Number"));
     gui_update(&fixture);
     TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 100000);
     tb_gui_stats_of(fixture.gui, &stats);
@@ -380,7 +375,7 @@ TB_TEST(gui_table, a_hundred_thousand_rows_cost_what_the_window_does)
  * way round, with rows that compare equal left in the order they had. */
 TB_TEST(gui_table, a_heading_sorts_its_column_one_way_then_the_other)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     char text[32] = {0};
     bool descending = true;
 
@@ -423,7 +418,7 @@ TB_TEST(gui_table, a_heading_sorts_its_column_one_way_then_the_other)
  * sizes as text put 100 before 40. */
 TB_TEST(gui_table, a_source_without_an_order_is_sorted_by_its_text)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     char text[32] = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, false);
@@ -436,7 +431,7 @@ TB_TEST(gui_table, a_source_without_an_order_is_sorted_by_its_text)
 
 static bool only_files(void *user, size_t row)
 {
-    const sheet *const files = user;
+    const sheet *const files = (const sheet *)user;
     return tb_str_equal(files->kinds[row], "file");
 }
 
@@ -445,7 +440,7 @@ static bool only_files(void *user, size_t row)
  * chosen through them and through a sort. */
 TB_TEST(gui_table, filters_leave_rows_out_and_the_rows_chosen_stay_chosen)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     char text[32] = {0};
     size_t chosen[8] = {0};
     const size_t names[] = {0};
@@ -506,7 +501,7 @@ TB_TEST(gui_table, filters_leave_rows_out_and_the_rows_chosen_stay_chosen)
  * from the anchor follows the order on the screen, not the source's. */
 TB_TEST(gui_table, rows_are_chosen_by_the_mouse_and_the_keys_as_they_are_shown)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     size_t chosen[8] = {0};
 
     open_table(&made, TB_LISTBOX_EXTENDED, true);
@@ -579,7 +574,7 @@ TB_TEST(gui_table, rows_are_chosen_by_the_mouse_and_the_keys_as_they_are_shown)
  * multiple one turns each row on and off. */
 TB_TEST(gui_table, a_browse_table_follows_the_mouse_and_a_multiple_one_toggles)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     size_t chosen[8] = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
@@ -616,7 +611,7 @@ TB_TEST(gui_table, a_browse_table_follows_the_mouse_and_a_multiple_one_toggles)
  * a cell's own color is its text's. */
 TB_TEST(gui_table, a_double_click_or_enter_activates_a_row)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
     double_click(&made, cell_at(&made, 2, 1));
@@ -649,7 +644,7 @@ TB_TEST(gui_table, a_double_click_or_enter_activates_a_row)
  * the editor open and says why; Escape puts the cell back. */
 TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     tb_table_view_edit_result result = {0};
     size_t row = 99;
     size_t column = 99;
@@ -771,7 +766,7 @@ TB_TEST(gui_table, a_cell_is_edited_in_place_and_its_source_may_refuse)
 /* The mouse places the caret in the cell being edited, and selects in it. */
 TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     size_t caret = 0;
     size_t anchor = 0;
 
@@ -783,7 +778,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
     const tb_vec2 cell = cell_at(&made, 2, 0);
     const float left = tb_widget_rect(made.table).x + 1.0f;
     /* A click at the cell's left puts the caret before its text. */
-    gui_click(&made.fixture, (tb_vec2){left + 2.0f, cell.y});
+    gui_click(&made.fixture, TB_LITERAL(tb_vec2){left + 2.0f, cell.y});
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret, ==, 0);
     TB_TEST_EXPECT_UINT(anchor, ==, 0);
@@ -798,7 +793,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret, ==, 7);
     TB_TEST_EXPECT_UINT(anchor, ==, 0);
-    double_click(&made, (tb_vec2){left + 20.0f, cell.y});
+    double_click(&made, TB_LITERAL(tb_vec2){left + 20.0f, cell.y});
     TB_TEST_REQUIRE(tb_widget_selection(made.table, &caret, &anchor));
     TB_TEST_EXPECT_UINT(caret > anchor ? caret - anchor : anchor - caret, ==, 7);
     TB_TEST_EXPECT(tb_table_view_editing(made.table, NULL, NULL));
@@ -816,7 +811,7 @@ TB_TEST(gui_table, the_mouse_edits_the_text_of_the_cell_it_is_in)
 
 TB_TEST(gui_table, a_heading_s_edge_is_dragged_to_resize_its_column)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
     TB_TEST_EXPECT_UINT(tb_table_view_column_count(made.table), ==, 3);
@@ -842,9 +837,9 @@ TB_TEST(gui_table, a_heading_s_edge_is_dragged_to_resize_its_column)
     TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 2), 90.0f, 1e-3);
     TB_TEST_EXPECT(!tb_table_view_set_column_width(made.table, 3, 90.0f));
     TB_TEST_EXPECT_FLOAT_NEAR(tb_table_view_column_width(made.table, 3), 0.0f, 1e-3);
-    TB_TEST_EXPECT_UINT(
-        tb_table_view_add_column(made.table, &(tb_table_view_column_desc){.width = -1.0f}), ==,
-        SIZE_MAX);
+    TB_TEST_EXPECT_UINT(tb_table_view_add_column(
+                            made.table, TB_TEMPORARY(tb_table_view_column_desc, .width = -1.0f)),
+                        ==, SIZE_MAX);
     gui_fixture_close(&made.fixture);
 }
 
@@ -852,7 +847,7 @@ TB_TEST(gui_table, a_heading_s_edge_is_dragged_to_resize_its_column)
  * wheel and by its bars. */
 TB_TEST(gui_table, a_table_scrolls_down_and_across)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
     size_t row = 99;
     size_t column = 99;
 
@@ -861,8 +856,8 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
     TB_TEST_REQUIRE(tb_widget_set(made.table, "width", &narrow));
     /* A fourth column, edited, so that a double click says when it is
      * under the mouse. */
-    (void)tb_table_view_add_column(made.table,
-                                   &(tb_table_view_column_desc){.width = 60.0f, .editable = true});
+    (void)tb_table_view_add_column(
+        made.table, TB_TEMPORARY(tb_table_view_column_desc, .width = 60.0f, .editable = true));
     gui_update(&made.fixture);
     const tb_canvas_rect rect = tb_widget_rect(made.table);
     const tb_vec2 cell = cell_at(&made, 0, 0);
@@ -884,38 +879,40 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
     sideways.delta_x = -20.0;
     tb_gui_feed_event(made.fixture.gui, &sideways);
     gui_update(&made.fixture);
-    double_click(&made, (tb_vec2){rect.x + rect.width - 30.0f, cell.y});
+    double_click(&made, TB_LITERAL(tb_vec2){rect.x + rect.width - 30.0f, cell.y});
     TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 3);
     TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
     /* Editing the first column scrolls back to it. */
     TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
     TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
-    double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
+    double_click(&made, TB_LITERAL(tb_vec2){rect.x + 20.0f, cell.y});
     TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 0);
     TB_TEST_REQUIRE(tb_table_view_end_edit(made.table, false));
 
     /* The bar down its right: a press under the thumb pages, and the thumb
      * is dragged. The bar across its bottom likewise. */
-    gui_click(&made.fixture, (tb_vec2){rect.x + rect.width - 4.0f, rect.y + rect.height - 20.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){rect.x + rect.width - 4.0f, rect.y + rect.height - 20.0f});
     TB_TEST_EXPECT(offset_of(&made) > 0.0f);
     gui_move(&made.fixture, rect.x + rect.width - 4.0f, rect.y + rect.height - 24.0f);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, rect.x + rect.width - 4.0f, rect.y);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     TB_TEST_EXPECT_FLOAT_NEAR(offset_of(&made), 0.0f, 1e-3);
-    gui_click(&made.fixture, (tb_vec2){rect.x + rect.width - 30.0f, rect.y + rect.height - 4.0f});
+    gui_click(&made.fixture,
+              TB_LITERAL(tb_vec2){rect.x + rect.width - 30.0f, rect.y + rect.height - 4.0f});
     /* A page across: the column of sizes, which is not edited, is under
      * the mouse, so a double click there activates its row. */
-    double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
+    double_click(&made, TB_LITERAL(tb_vec2){rect.x + 20.0f, cell.y});
     TB_TEST_EXPECT(!tb_table_view_editing(made.table, NULL, NULL));
     TB_TEST_EXPECT_INT(made.activations, ==, 1);
     gui_move(&made.fixture, rect.x + 80.0f, rect.y + rect.height - 4.0f);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
     gui_move(&made.fixture, rect.x - 200.0f, rect.y + rect.height - 4.0f);
     gui_release(&made.fixture, TB_MOUSE_BUTTON_LEFT);
-    double_click(&made, (tb_vec2){rect.x + 20.0f, cell.y});
+    double_click(&made, TB_LITERAL(tb_vec2){rect.x + 20.0f, cell.y});
     TB_TEST_REQUIRE(tb_table_view_editing(made.table, &row, &column));
     TB_TEST_EXPECT_UINT(column, ==, 0);
 
@@ -932,8 +929,8 @@ TB_TEST(gui_table, a_table_scrolls_down_and_across)
  * function refuses a stale handle and a widget of another kind. */
 TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
 {
-    table_case made = {0};
-    tb_gui_value value = {0};
+    table_case made = TB_ZERO;
+    tb_gui_value value = TB_ZERO;
     tb_table_view_edit_result result = {0};
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
@@ -964,7 +961,7 @@ TB_TEST(gui_table, properties_are_set_and_other_widgets_are_refused)
     gui_key(&made.fixture, TB_KEY_DOWN, 0);
     TB_TEST_EXPECT_UINT(tb_table_view_active(made.table), ==, SIZE_MAX);
     const tb_widget bare = tb_table_view(tb_gui_root(made.fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(bare, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(bare, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&made.fixture);
     TB_TEST_EXPECT(tb_widget_natural_size(bare).x > 100.0f);
 
@@ -1028,18 +1025,24 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
     const tb_widget table = tb_table_view(tb_gui_root(fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(table, NULL));
     (void)tb_table_view_add_column(
-        table, &(tb_table_view_column_desc){.heading = "Item", .editable = true});
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Count"});
+        table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Item", .editable = true));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Count"));
     TB_TEST_REQUIRE(tb_table_view_set_model(table, model));
     TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 0);
     TB_TEST_EXPECT_UINT(tb_table_model_column_count(model), ==, 2);
 
-    TB_TEST_EXPECT_UINT(tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope", "10"}, 2),
-                        ==, 0);
     TB_TEST_EXPECT_UINT(
-        tb_table_model_insert(model, SIZE_MAX, (const char *[]){"axe", "9", "extra"}, 3), ==, 1);
-    TB_TEST_EXPECT_UINT(tb_table_model_insert(model, 0, (const char *[]){"torch"}, 1), ==, 0);
-    TB_TEST_EXPECT_UINT(tb_table_model_insert(model, 99, (const char *[]){NULL, "x"}, 2), ==, 3);
+        tb_table_model_insert(model, SIZE_MAX, TB_TEMPORARY_ARRAY(const char *, "rope", "10"), 2),
+        ==, 0);
+    TB_TEST_EXPECT_UINT(tb_table_model_insert(model, SIZE_MAX,
+                                              TB_TEMPORARY_ARRAY(const char *, "axe", "9", "extra"),
+                                              3),
+                        ==, 1);
+    TB_TEST_EXPECT_UINT(
+        tb_table_model_insert(model, 0, TB_TEMPORARY_ARRAY(const char *, "torch"), 1), ==, 0);
+    TB_TEST_EXPECT_UINT(
+        tb_table_model_insert(model, 99, TB_TEMPORARY_ARRAY(const char *, NULL, "x"), 2), ==, 3);
     TB_TEST_EXPECT_UINT(tb_table_model_row_count(model), ==, 4);
     /* The table follows without being told. */
     TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 4);
@@ -1136,7 +1139,7 @@ TB_TEST(gui_table, a_model_is_a_ready_source_that_its_tables_follow)
  * again. */
 TB_TEST(gui_table, an_edit_whose_table_the_ending_one_destroyed_is_not_begun)
 {
-    table_case made = {0};
+    table_case made = TB_ZERO;
 
     open_table(&made, TB_LISTBOX_BROWSE, true);
     TB_TEST_REQUIRE(tb_table_view_edit(made.table, 0, 0));
@@ -1158,11 +1161,12 @@ TB_TEST(gui_table, a_model_destroyed_under_a_table_given_its_source_leaves_it_em
     tb_table_model *const model = tb_table_model_create(1);
 
     gui_fixture_open(&fixture, 1.0f);
-    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"rope"}, 1);
-    (void)tb_table_model_insert(model, SIZE_MAX, (const char *[]){"axe"}, 1);
+    (void)tb_table_model_insert(model, SIZE_MAX, TB_TEMPORARY_ARRAY(const char *, "rope"), 1);
+    (void)tb_table_model_insert(model, SIZE_MAX, TB_TEMPORARY_ARRAY(const char *, "axe"), 1);
     const tb_widget table = tb_table_view(tb_gui_root(fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(table, NULL));
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Item"});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Item"));
     const tb_table_view_source source = tb_table_model_source(model);
     TB_TEST_REQUIRE(tb_table_view_set_source(table, &source));
     TB_TEST_EXPECT_UINT(tb_table_view_row_count(table), ==, 2);
@@ -1183,7 +1187,7 @@ typedef struct doomed_model
 /* An edit's command that destroys its table, then the table's model. */
 static void destroy_table_then_model(const tb_gui_event *event, void *user)
 {
-    doomed_model *const doomed = user;
+    doomed_model *const doomed = (doomed_model *)user;
 
     doomed->edits++;
     tb_widget_destroy(event->widget);
@@ -1200,14 +1204,15 @@ TB_TEST(gui_table, a_table_then_its_model_destroyed_in_one_callback_are_both_let
     doomed_model doomed = {.model = tb_table_model_create(1)};
 
     gui_fixture_open(&fixture, 1.0f);
-    (void)tb_table_model_insert(doomed.model, SIZE_MAX, (const char *[]){"rope"}, 1);
+    (void)tb_table_model_insert(doomed.model, SIZE_MAX, TB_TEMPORARY_ARRAY(const char *, "rope"),
+                                1);
     const tb_widget table =
         tb_table_view(tb_gui_root(fixture.gui),
-                      &(tb_table_view_desc){
-                          .edit_command = destroy_table_then_model, .user = &doomed, .height = 4});
+                      TB_TEMPORARY(tb_table_view_desc, .height = 4,
+                                   .edit_command = destroy_table_then_model, .user = &doomed));
     TB_TEST_REQUIRE(tb_grid(table, NULL));
     (void)tb_table_view_add_column(
-        table, &(tb_table_view_column_desc){.heading = "Item", .editable = true});
+        table, TB_TEMPORARY(tb_table_view_column_desc, .heading = "Item", .editable = true));
     TB_TEST_REQUIRE(tb_table_view_set_model(table, doomed.model));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_table_view_edit(table, 0, 0));

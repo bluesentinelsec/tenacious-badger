@@ -61,12 +61,12 @@ typedef struct reload_fixture
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void on_reload(void *context, const tb_settings_reload *reload)
 {
-    seen_reload *const seen = context;
+    seen_reload *const seen = (seen_reload *)context;
 
     seen->calls++;
     if (reload->result == TB_SETTINGS_RELOAD_UNREAD)
@@ -96,7 +96,7 @@ static void on_reload(void *context, const tb_settings_reload *reload)
 
 static uint64_t fixture_clock(void *context)
 {
-    const reload_fixture *const fixture = context;
+    const reload_fixture *const fixture = (const reload_fixture *)context;
 
     return fixture->now;
 }
@@ -107,7 +107,7 @@ static void fixture_start(reload_fixture *fixture)
 
     fixture->now = 1;
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(fixture->root),
                                       view("service.cfg"), fixture->path, sizeof(fixture->path),
@@ -115,19 +115,18 @@ static void fixture_start(reload_fixture *fixture)
                          ==, TB_PATH_OK);
     fixture->settings = tb_settings_create();
     tb_settings_add_family(fixture->settings,
-                           &(tb_settings_family){.name = "service", .title = "Service"});
+                           TB_TEMPORARY(tb_settings_family, .name = "service", .title = "Service"));
     fixture->workers = tb_settings_add(
         fixture->settings,
-        &(tb_setting_definition){.name = "service.workers",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 4, .minimum = 1, .maximum = 64}});
-    fixture->label = tb_settings_add(fixture->settings,
-                                     &(tb_setting_definition){.name = "service.label",
-                                                              .type = TB_SETTING_TEXT,
-                                                              .text = {.default_value = "none"}});
-    fixture->verbose =
-        tb_settings_add(fixture->settings, &(tb_setting_definition){.name = "service.verbose",
-                                                                    .type = TB_SETTING_BOOLEAN});
+        TB_TEMPORARY(tb_setting_definition, .name = "service.workers", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 4, .minimum = 1, .maximum = 64}));
+    fixture->label =
+        tb_settings_add(fixture->settings,
+                        TB_TEMPORARY(tb_setting_definition, .name = "service.label",
+                                     .type = TB_SETTING_TEXT, .text = {.default_value = "none"}));
+    fixture->verbose = tb_settings_add(
+        fixture->settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "service.verbose", .type = TB_SETTING_BOOLEAN));
 }
 
 static void fixture_write(reload_fixture *fixture, const char *text)
@@ -154,7 +153,7 @@ static tb_settings_reload_result fixture_reload(reload_fixture *fixture, bool un
  * settings whose values changed and no others. */
 TB_TEST(settings_reload, a_good_file_is_applied_and_names_what_changed)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
 
     fixture_start(&fixture);
     fixture_write(&fixture, "service.workers = 8\nservice.label = \"first\"\n");
@@ -191,7 +190,7 @@ TB_TEST(settings_reload, a_good_file_is_applied_and_names_what_changed)
  * lines that are right, and the report says which line and why. */
 TB_TEST(settings_reload, a_file_at_fault_changes_nothing_and_says_its_line)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     char label[32] = {0};
     uint64_t version = 0;
 
@@ -223,7 +222,7 @@ TB_TEST(settings_reload, a_file_at_fault_changes_nothing_and_says_its_line)
  * it, unless the caller counts it a fault. */
 TB_TEST(settings_reload, an_unknown_name_is_a_fault_only_when_asked)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
 
     fixture_start(&fixture);
     fixture_write(&fixture, "service.workers = 8\nservice.wrokers = 9\n");
@@ -248,7 +247,7 @@ TB_TEST(settings_reload, an_unknown_name_is_a_fault_only_when_asked)
  * caller that passes no function. */
 TB_TEST(settings_reload, a_file_that_cannot_be_read_changes_nothing)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
 
     fixture_start(&fixture);
     fixture_write(&fixture, "service.workers = 8\n");
@@ -270,7 +269,7 @@ TB_TEST(settings_reload, a_file_that_cannot_be_read_changes_nothing)
  * beneath it, so it is not among the changed. */
 TB_TEST(settings_reload, a_value_hidden_by_a_higher_layer_is_not_changed)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
 
     fixture_start(&fixture);
     TB_TEST_REQUIRE_UINT(tb_setting_set_integer(fixture.workers, 2), ==, TB_SETTING_OK);
@@ -315,11 +314,11 @@ static bool poll_until_reloaded(reload_fixture *fixture, tb_settings_watch *watc
 static tb_settings_watch *fixture_follow_retrying(reload_fixture *fixture, uint64_t nanoseconds)
 {
     const tb_settings_watch_options options = {.quiet_nanoseconds = QUIET,
-                                               .retry = {.total_nanoseconds = nanoseconds},
                                                .clock = fixture_clock,
                                                .clock_context = fixture,
                                                .on_reload = on_reload,
-                                               .context = &fixture->seen};
+                                               .context = &fixture->seen,
+                                               .retry = {.total_nanoseconds = nanoseconds}};
     tb_settings_watch *watch = NULL;
 
     TB_TEST_REQUIRE_UINT(tb_settings_watch_file(fixture->settings, TB_SETTING_LAYER_DEFAULT_FILE,
@@ -338,7 +337,7 @@ static tb_settings_watch *fixture_follow(reload_fixture *fixture)
  * polls, and nothing is loaded while it does not change. */
 TB_TEST(settings_watch, a_followed_file_is_loaded_again_when_it_changes)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     tb_settings_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -368,7 +367,7 @@ TB_TEST(settings_watch, a_followed_file_is_loaded_again_when_it_changes)
  * settings it had, tells it the line, and is taken when it is right again. */
 TB_TEST(settings_watch, a_followed_file_at_fault_is_refused_until_it_is_right)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     tb_settings_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -403,7 +402,7 @@ TB_TEST(settings_watch, a_followed_file_at_fault_is_refused_until_it_is_right)
  * appears, and its removal is told as a file that cannot be read. */
 TB_TEST(settings_watch, a_followed_file_may_appear_and_go)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     tb_settings_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -432,7 +431,7 @@ TB_TEST(settings_watch, a_followed_file_may_appear_and_go)
  * with the reason, and leaves no watch. */
 TB_TEST(settings_watch, a_path_that_cannot_be_followed_is_refused)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     char missing[PATH_CAPACITY] = {0};
     size_t required = 0;
     tb_settings_watch *watch = NULL;
@@ -447,7 +446,7 @@ TB_TEST(settings_watch, a_path_that_cannot_be_followed_is_refused)
                         ==, TB_WATCH_NOT_FOUND);
     TB_TEST_EXPECT(watch == NULL);
     TB_TEST_EXPECT_UINT(tb_settings_watch_file(fixture.settings, TB_SETTING_LAYER_DEFAULT_FILE,
-                                               (tb_path_view){0}, NULL, &watch),
+                                               TB_LITERAL(tb_path_view){0}, NULL, &watch),
                         ==, TB_WATCH_INVALID);
     TB_TEST_EXPECT(watch == NULL);
     fixture_end(&fixture);
@@ -473,7 +472,7 @@ typedef struct slow_writer
 
 static void make_then_write(void *context)
 {
-    slow_writer *const writer = context;
+    slow_writer *const writer = (slow_writer *)context;
 
     tb_platform_sleep(SLOW_WRITER_NANOSECONDS);
     tb_platform_atomic_u32_store(&writer->has_begun, 1);
@@ -488,7 +487,7 @@ static void make_then_write(void *context)
  * loaded once, when it is whole. */
 TB_TEST(settings_watch, a_followed_file_is_not_loaded_before_it_is_written)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     slow_writer writer = {.text = "service.workers = 12\n"};
     tb_settings_watch *watch = NULL;
     tb_thread thread = {0};
@@ -548,7 +547,7 @@ typedef struct replacing_writer
 
 static void replace_again_and_again(void *context)
 {
-    replacing_writer *const writer = context;
+    replacing_writer *const writer = (replacing_writer *)context;
 
     for (size_t round = 0; round < writer->rounds; round++)
     {
@@ -569,7 +568,7 @@ static void replace_again_and_again(void *context)
  * hot reload does in Unreal and Godot, before it reports. */
 TB_TEST(settings_watch, a_followed_file_replaced_while_it_is_read_is_never_reported_unread)
 {
-    reload_fixture fixture = {0};
+    reload_fixture fixture = TB_ZERO;
     replacing_writer writer = {0};
     tb_settings_watch *watch = NULL;
     tb_thread thread = {0};

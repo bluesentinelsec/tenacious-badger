@@ -66,16 +66,16 @@ static bool only_moved(tb_counting_allocator *const *counting, const made_counts
 
 static void count_one(void *argument)
 {
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 TB_TEST(subsystem_allocators, subsystems_with_an_allocator_each_keep_their_memory_apart)
 {
     const tb_audio_format mono = {.sample_rate = 8000, .channels = 1};
-    tb_counting_allocator jobs_counting = {0};
-    tb_counting_allocator input_counting = {0};
-    tb_counting_allocator mixer_counting = {0};
-    tb_counting_allocator data_counting = {0};
+    tb_counting_allocator jobs_counting = TB_ZERO;
+    tb_counting_allocator input_counting = TB_ZERO;
+    tb_counting_allocator mixer_counting = TB_ZERO;
+    tb_counting_allocator data_counting = TB_ZERO;
     const tb_allocator jobs_allocator = tb_counting_allocator_start(&jobs_counting);
     const tb_allocator input_allocator = tb_counting_allocator_start(&input_counting);
     const tb_allocator mixer_allocator = tb_counting_allocator_start(&mixer_counting);
@@ -87,9 +87,10 @@ TB_TEST(subsystem_allocators, subsystems_with_an_allocator_each_keep_their_memor
     gui_fixture_open(&gui, 1.0f);
     tb_counting_allocator *const counting[SUBSYSTEMS] = {
         &gui.memory, &jobs_counting, &input_counting, &mixer_counting, &data_counting};
-    tb_jobs *const jobs =
-        tb_jobs_create(&(tb_jobs_options){.worker_count = 2, .allocator = &jobs_allocator});
-    tb_input *const input = tb_input_create(&(tb_input_options){.allocator = &input_allocator});
+    tb_jobs *const jobs = tb_jobs_create(
+        TB_TEMPORARY(tb_jobs_options, .worker_count = 2, .allocator = &jobs_allocator));
+    tb_input *const input =
+        tb_input_create(TB_TEMPORARY(tb_input_options, .allocator = &input_allocator));
     tb_mixer *const mixer = tb_mixer_create(&mono, 4, &mixer_allocator);
     tb_data_registry *const registry = tb_data_registry_create(&data_allocator);
     TB_TEST_REQUIRE_POINTER(mixer, !=, NULL);
@@ -97,8 +98,9 @@ TB_TEST(subsystem_allocators, subsystems_with_an_allocator_each_keep_their_memor
     made_counts before = read_counts(counting);
     for (int index = 0; index < 50; index++)
     {
-        (void)tb_grid(tb_label(tb_gui_root(gui.gui), &(tb_label_desc){.text = "A label"}),
-                      &(tb_grid_options){.row = index});
+        (void)tb_grid(
+            tb_label(tb_gui_root(gui.gui), TB_TEMPORARY(tb_label_desc, .text = "A label")),
+            TB_TEMPORARY(tb_grid_options, .row = index));
     }
     gui_update(&gui);
     TB_TEST_EXPECT(only_moved(counting, &before, OF_GUI));
@@ -114,10 +116,11 @@ TB_TEST(subsystem_allocators, subsystems_with_an_allocator_each_keep_their_memor
 
     before = read_counts(counting);
     const tb_input_action jump = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "jump", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
-    tb_input_context_map(input, gameplay,
-                         &(tb_input_mapping_desc){.action = jump, .key = TB_INPUT_KEY_SPACE});
+    tb_input_context_map(
+        input, gameplay,
+        TB_TEMPORARY(tb_input_mapping_desc, .action = jump, .key = TB_INPUT_KEY_SPACE));
     tb_input_add_context(tb_input_player_at(input, 0), gameplay, 0);
     tb_input_tick(input, 0.1);
     TB_TEST_EXPECT(only_moved(counting, &before, OF_INPUT));

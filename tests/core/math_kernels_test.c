@@ -19,7 +19,7 @@ enum
 
 static tb_mat4 random_matrix(tb_rng *rng)
 {
-    tb_mat4 m = {0};
+    tb_mat4 m = TB_ZERO;
     float *const elements = (float *)&m;
 
     for (size_t index = 0; index < 16; index++)
@@ -45,16 +45,16 @@ TB_TEST(core_math_kernels, transforming_vectors_matches_the_portable_kernel_bit_
     for (size_t trial = 0; trial < MATRICES; trial++)
     {
         const tb_mat4 m = random_matrix(&rng);
-        tb_vec4 vectors[VECTORS] = {0};
-        tb_vec4 simd[VECTORS] = {0};
-        tb_vec4 portable[VECTORS] = {0};
+        tb_vec4 vectors[VECTORS] = TB_ZERO;
+        tb_vec4 simd[VECTORS] = TB_ZERO;
+        tb_vec4 portable[VECTORS] = TB_ZERO;
 
         for (size_t index = 0; index < VECTORS; index++)
         {
-            vectors[index] = (tb_vec4){tb_rng_float_between(&rng, -1000.0f, 1000.0f),
-                                       tb_rng_float_between(&rng, -1000.0f, 1000.0f),
-                                       tb_rng_float_between(&rng, -1000.0f, 1000.0f),
-                                       tb_rng_float_between(&rng, -2.0f, 2.0f)};
+            vectors[index] = TB_LITERAL(tb_vec4){tb_rng_float_between(&rng, -1000.0f, 1000.0f),
+                                                 tb_rng_float_between(&rng, -1000.0f, 1000.0f),
+                                                 tb_rng_float_between(&rng, -1000.0f, 1000.0f),
+                                                 tb_rng_float_between(&rng, -2.0f, 2.0f)};
         }
         tb_math_kernel_transform_many(&m, vectors, simd, VECTORS);
         tb_math_portable_transform_many(&m, vectors, portable, VECTORS);
@@ -75,15 +75,15 @@ TB_TEST(core_math_kernels, transforming_points_matches_the_portable_kernel_bit_f
     for (size_t trial = 0; trial < MATRICES; trial++)
     {
         const tb_mat4 m = random_matrix(&rng);
-        tb_vec3 points[VECTORS] = {0};
-        tb_vec3 simd[VECTORS] = {0};
-        tb_vec3 portable[VECTORS] = {0};
+        tb_vec3 points[VECTORS] = TB_ZERO;
+        tb_vec3 simd[VECTORS] = TB_ZERO;
+        tb_vec3 portable[VECTORS] = TB_ZERO;
 
         for (size_t index = 0; index < VECTORS; index++)
         {
-            points[index] = (tb_vec3){tb_rng_float_between(&rng, -1000.0f, 1000.0f),
-                                      tb_rng_float_between(&rng, -1000.0f, 1000.0f),
-                                      tb_rng_float_between(&rng, -1000.0f, 1000.0f)};
+            points[index] = TB_LITERAL(tb_vec3){tb_rng_float_between(&rng, -1000.0f, 1000.0f),
+                                                tb_rng_float_between(&rng, -1000.0f, 1000.0f),
+                                                tb_rng_float_between(&rng, -1000.0f, 1000.0f)};
         }
         tb_math_kernel_transform_points(&m, points, simd, VECTORS);
         tb_math_portable_transform_points(&m, points, portable, VECTORS);
@@ -97,14 +97,15 @@ TB_TEST(core_math_kernels, transforming_points_matches_the_portable_kernel_bit_f
 
 TB_TEST(core_math_kernels, the_kernels_transform_in_place)
 {
-    const tb_mat4 m = tb_mat4_from_trs((tb_vec3){1.0f, 2.0f, 3.0f},
-                                       tb_quat_from_axis_angle((tb_vec3){0.0f, 1.0f, 0.0f}, 1.0f),
-                                       (tb_vec3){2.0f, 2.0f, 2.0f});
+    const tb_mat4 m =
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f},
+                         tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f}, 1.0f),
+                         TB_LITERAL(tb_vec3){2.0f, 2.0f, 2.0f});
     tb_vec4 vectors[3] = {
         {1.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {3.0f, 2.0f, 1.0f, 1.0f}};
-    tb_vec4 expected_vectors[3] = {0};
+    tb_vec4 expected_vectors[3] = TB_ZERO;
     tb_vec3 points[3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {3.0f, 2.0f, 1.0f}};
-    tb_vec3 expected_points[3] = {0};
+    tb_vec3 expected_points[3] = TB_ZERO;
 
     tb_math_portable_transform_many(&m, vectors, expected_vectors, 3);
     tb_math_portable_transform_points(&m, points, expected_points, 3);

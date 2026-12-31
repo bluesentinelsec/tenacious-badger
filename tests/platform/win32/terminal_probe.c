@@ -97,7 +97,7 @@ static void run(tb_terminal *terminal)
     DWORD cooked_input = 0;
     DWORD raw_input = 0;
     tb_terminal_size size = {0};
-    tb_terminal_event event = {0};
+    tb_terminal_event event = TB_ZERO;
 
     (void)GetConsoleMode(input, &cooked_input);
     if (tb_terminal_enter_raw(terminal, NULL) != TB_TERMINAL_OK)

@@ -27,7 +27,7 @@ typedef struct reading
 static reading read_on(tb_line_editor *editor, tb_terminal *terminal, const char *prompt,
                        const char *keys)
 {
-    reading got = {0};
+    reading got = TB_ZERO;
     const char *line = NULL;
     size_t length = 0;
     size_t output_length = 0;
@@ -418,7 +418,7 @@ static void complete_commands(tb_completion *completion, const tb_completion_req
     (void)user;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(commands); index++)
     {
-        tb_completion_candidate candidate = {0};
+        tb_completion_candidate candidate = TB_ZERO;
         candidate.text = tb_text_from_cstr(commands[index]);
         (void)tb_completion_add(completion, &candidate);
     }
@@ -485,7 +485,7 @@ static void complete_from_start(tb_completion *completion, const tb_completion_r
     (void)request;
     (void)user;
     tb_completion_set_start(completion, 0);
-    tb_completion_candidate candidate = {0};
+    tb_completion_candidate candidate = TB_ZERO;
     candidate.text = TB_TEXT("x caf\xC3\xA9");
     (void)tb_completion_add(completion, &candidate);
     candidate.text = TB_TEXT("x caf\xC3\xA8");
@@ -616,7 +616,7 @@ static size_t color_digits(tb_text text, size_t begin, size_t end, tb_edit_span 
  * and the terminal's default comes back after each colored run. */
 TB_TEST(terminal_line_editor, a_highlighted_entry)
 {
-    tb_screen_style styles[2] = {0};
+    tb_screen_style styles[2] = TB_ZERO;
     styles[1].foreground = TB_SCREEN_INDEXED(2);
     styles[1].attributes = TB_SCREEN_BOLD;
     tb_line_editor_options options = {0};
@@ -638,8 +638,8 @@ TB_TEST(terminal_line_editor, a_highlighted_entry)
  * character's case, and an event that is no key is none. */
 TB_TEST(terminal_line_editor, keystrokes_from_a_terminal)
 {
-    tb_terminal_event event = {0};
-    tb_keystroke key = {0};
+    tb_terminal_event event = TB_ZERO;
+    tb_keystroke key = TB_ZERO;
     event.type = TB_TERMINAL_EVENT_KEY;
     event.key = TB_TERMINAL_KEY_CHARACTER;
     event.scalar = 'A';
@@ -673,7 +673,7 @@ typedef struct source
 
 static bool read_source(void *context, char *bytes, size_t capacity, size_t *length)
 {
-    source *from = context;
+    source *from = (source *)context;
     if (from->fails)
     {
         *length = 0;

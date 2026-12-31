@@ -48,7 +48,7 @@ typedef struct ui_scene
 
 static bool ui_scene_create(tb_host_kit *box, void **state)
 {
-    ui_scene *const scene = tb_calloc(1, sizeof(*scene));
+    ui_scene *const scene = (ui_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -60,8 +60,8 @@ static bool ui_scene_create(tb_host_kit *box, void **state)
     scene->cascades = 3;
     scene->exposure = 1.0f;
     scene->samples = 4;
-    scene->sun = (tb_vec4){1.0f, 0.92f, 0.78f, 1.0f};
-    scene->tint = (tb_vec4){0.30f, 0.62f, 0.95f, 0.6f};
+    scene->sun = TB_LITERAL(tb_vec4){1.0f, 0.92f, 0.78f, 1.0f};
+    scene->tint = TB_LITERAL(tb_vec4){0.30f, 0.62f, 0.95f, 0.6f};
     memcpy(scene->name, "Crate_01", sizeof("Crate_01"));
     memcpy(scene->tag, "prop", sizeof("prop"));
     if (!tb_ui_fonts_open(box->catalog, NULL, &scene->fonts))
@@ -71,13 +71,13 @@ static bool ui_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->ui = tb_ui_create(&(tb_ui_options){.theme = &theme});
+    scene->ui = tb_ui_create(TB_TEMPORARY(tb_ui_options, .theme = &theme));
     return true;
 }
 
 static void ui_scene_destroy(tb_host_kit *box, void *state)
 {
-    ui_scene *const scene = state;
+    ui_scene *const scene = (ui_scene *)state;
 
     if (scene == NULL)
     {
@@ -102,7 +102,7 @@ static void ui_scene_destroy(tb_host_kit *box, void *state)
 
 static bool ui_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    ui_scene *const scene = state;
+    ui_scene *const scene = (ui_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -194,9 +194,10 @@ static void ui_hierarchy(tb_ui *ui)
 
 static void ui_inspector(tb_ui *ui, ui_scene *scene)
 {
-    if (!tb_ui_begin_window(
-            ui, "Inspector",
-            (tb_canvas_rect){UI_MARGIN, UI_MARGIN, UI_INSPECTOR_WIDTH, UI_INSPECTOR_HEIGHT}, 0))
+    if (!tb_ui_begin_window(ui, "Inspector",
+                            TB_LITERAL(tb_canvas_rect){UI_MARGIN, UI_MARGIN, UI_INSPECTOR_WIDTH,
+                                                       UI_INSPECTOR_HEIGHT},
+                            0))
     {
         return;
     }
@@ -224,8 +225,9 @@ static void ui_statistics(tb_ui *ui, const ui_scene *scene, const tb_host_kit_fr
     static const float times[] = {0.42f, 1.37f, 0.08f, 0.21f};
 
     if (!tb_ui_begin_window(ui, "Statistics",
-                            (tb_canvas_rect){right - UI_MARGIN - UI_STATISTICS_WIDTH, UI_MARGIN,
-                                             UI_STATISTICS_WIDTH, UI_STATISTICS_HEIGHT},
+                            TB_LITERAL(tb_canvas_rect){right - UI_MARGIN - UI_STATISTICS_WIDTH,
+                                                       UI_MARGIN, UI_STATISTICS_WIDTH,
+                                                       UI_STATISTICS_HEIGHT},
                             0))
     {
         return;
@@ -245,7 +247,8 @@ static void ui_statistics(tb_ui *ui, const ui_scene *scene, const tb_host_kit_fr
         tb_ui_textf(ui, "%.2f ms", (double)(times[pass] * 1.6f));
     }
     tb_ui_end_table(ui);
-    tb_ui_text_colored(ui, (tb_vec4){0.55f, 0.85f, 0.45f, 1.0f}, "Validation: no messages");
+    tb_ui_text_colored(ui, TB_LITERAL(tb_vec4){0.55f, 0.85f, 0.45f, 1.0f},
+                       "Validation: no messages");
     tb_ui_textf(ui, "Apply clicked %d times", (int)scene->clicks);
     tb_ui_begin_panel(ui, "Log", 0.0f);
     for (int line = 0; line < UI_LOG_LINES; line++)
@@ -258,7 +261,7 @@ static void ui_statistics(tb_ui *ui, const ui_scene *scene, const tb_host_kit_fr
 
 static void ui_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    ui_scene *const scene = state;
+    ui_scene *const scene = (ui_scene *)state;
     tb_ui *const ui = scene->ui;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -270,7 +273,7 @@ static void ui_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
     }
     tb_renderer_size(box->renderer, &width, &height);
     scene->input.scale = tb_canvas_view_logical(box->renderer).scale * box->ui_scale;
-    scene->input.size = (tb_vec2){(float)width, (float)height};
+    scene->input.size = TB_LITERAL(tb_vec2){(float)width, (float)height};
     scene->input.delta_seconds = frame->delta_seconds;
     scene->progress = (float)fmod(frame->seconds * 0.1, 1.0);
 
@@ -293,4 +296,4 @@ static const tb_host_kit_scene ui_kit = {.create = ui_scene_create,
                                          .event = ui_scene_event,
                                          .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_ui = {.kit = &ui_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_ui = {.kit = &ui_kit};

@@ -25,7 +25,7 @@ typedef struct editor
 
 static void open_editor(editor *made, bool multiline, tb_edit_complete_function *is_complete)
 {
-    *made = (editor){0};
+    *made = TB_LITERAL(editor){0};
     tb_edit_buffer_create(NULL, &made->buffer);
     tb_line_history_create(NULL, &made->history);
     tb_completion_create(NULL, &made->completion);
@@ -38,7 +38,7 @@ static void open_editor(editor *made, bool multiline, tb_edit_complete_function 
     options.multiline = multiline;
     options.is_complete = is_complete;
     tb_edit_context_create(&options, &made->context);
-    made->state = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    made->state = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
 }
 
 static void close_editor(editor *made)
@@ -64,7 +64,7 @@ static tb_edit_signal press(editor *on, const char *keys)
         {
             end++;
         }
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t count = 0;
         TB_TEST_REQUIRE(tb_keystroke_parse(tb_text_sub(all, start, end), &key, 1, &count, NULL));
         signal = tb_edit_context_key(on->context, on->keymap, &on->state, &key);
@@ -198,7 +198,7 @@ TB_TEST(edit_actions, overwrite_mode)
  * rebinding a key takes effect at the next key. */
 static void shout(void *target, const tb_keystroke *keys, size_t count, void *user)
 {
-    tb_edit_context *context = target;
+    tb_edit_context *context = (tb_edit_context *)target;
     (void)keys;
     (void)count;
     (void)user;
@@ -331,7 +331,7 @@ TB_TEST(edit_actions, without_a_history)
     static const char *const keys[] = {"Up", "Down", "C-r", "C-s", "Tab", "M-?"};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(keys); index++)
     {
-        tb_keystroke key = {0};
+        tb_keystroke key = TB_ZERO;
         size_t count = 0;
         TB_TEST_REQUIRE(tb_keystroke_parse(tb_text_from_cstr(keys[index]), &key, 1, &count, NULL));
         TB_TEST_EXPECT_INT(tb_edit_context_key(context, keymap, &state, &key), ==,
@@ -356,7 +356,7 @@ static void commands(tb_completion *completion, const tb_completion_request *req
     (void)user;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
     {
-        tb_completion_candidate candidate = {0};
+        tb_completion_candidate candidate = TB_ZERO;
         candidate.text = tb_text_from_cstr(names[index]);
         candidate.description = tb_text_from_cstr(about[index]);
         candidate.tag = TB_TEXT("command");
@@ -504,13 +504,13 @@ TB_TEST(edit_actions, pastes)
  * sources, and the candidates with their descriptions. */
 TB_TEST(edit_actions, a_help_listing_from_the_primitives)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_keymap *keymap = NULL;
-    tb_keymap_create(&(tb_keymap_options){.allocator = &allocator}, &keymap);
+    tb_keymap_create(TB_TEMPORARY(tb_keymap_options, .allocator = &allocator), &keymap);
     tb_edit_actions_bind_emacs(keymap);
     tb_completion *completion = NULL;
-    tb_completion_create(&(tb_completion_options){.allocator = &allocator}, &completion);
+    tb_completion_create(TB_TEMPORARY(tb_completion_options, .allocator = &allocator), &completion);
     tb_completion_source source = {0};
     source.name = "commands";
     source.description = "The commands of the program.";

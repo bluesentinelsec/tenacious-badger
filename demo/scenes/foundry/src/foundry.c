@@ -42,14 +42,14 @@ typedef struct foundry_scene
 
 static bool foundry_create(tb_host_context *context, void **state)
 {
-    foundry_scene *const scene = tb_calloc(1, sizeof(*scene));
+    foundry_scene *const scene = (foundry_scene *)tb_calloc(1, sizeof(*scene));
     float yaw = 0.0f;
 
     *state = scene;
     scene->walker = foundry_start(&yaw);
     scene->height = scene->walker.feet.y + FOUNDRY_EYES;
     scene->view = tb_first_person_spawn(
-        (tb_vec3){scene->walker.feet.x, scene->height, scene->walker.feet.z}, yaw);
+        TB_LITERAL(tb_vec3){scene->walker.feet.x, scene->height, scene->walker.feet.z}, yaw);
     scene->camera = tb_camera_perspective(tb_radians(60.0f));
     scene->touring = true;
     scene->tour_seconds = TOUR_BEGINS;
@@ -59,7 +59,7 @@ static bool foundry_create(tb_host_context *context, void **state)
 
 static tb_host_load foundry_load(tb_host_context *context, void *state, float *progress)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
 
     (void)context;
     return foundry_world_load(scene->world, progress);
@@ -73,9 +73,9 @@ static void foundry_enter(tb_host_context *context, void *state)
     tb_fog fog = TB_FOG_INIT;
 
     (void)state;
-    tb_host_context_set_clear(context, (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f});
-    tb_renderer_set_ambient(renderer, (tb_vec3){0.06f, 0.066f, 0.085f},
-                            (tb_vec3){0.05f, 0.034f, 0.026f});
+    tb_host_context_set_clear(context, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f});
+    tb_renderer_set_ambient(renderer, TB_LITERAL(tb_vec3){0.06f, 0.066f, 0.085f},
+                            TB_LITERAL(tb_vec3){0.05f, 0.034f, 0.026f});
     exposure.automatic = true;
     /* A dark place stays dark. */
     exposure.stops = -0.3f;
@@ -86,7 +86,7 @@ static void foundry_enter(tb_host_context *context, void *state)
     tb_renderer_set_picture(renderer, &picture);
     fog.density = 0.03f;
     fog.falloff = 0.1f;
-    fog.color = (tb_vec3){0.9f, 0.9f, 0.95f};
+    fog.color = TB_LITERAL(tb_vec3){0.9f, 0.9f, 0.95f};
     fog.sky_light = 1.0f;
     fog.forward = 0.4f;
     fog.reach = 30.0f;
@@ -96,7 +96,7 @@ static void foundry_enter(tb_host_context *context, void *state)
 /* Give the mouse back. */
 static void foundry_leave(tb_host_context *context, void *state)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
 
     if (scene->view.captured)
     {
@@ -107,7 +107,7 @@ static void foundry_leave(tb_host_context *context, void *state)
 
 static void foundry_destroy(tb_host_context *context, void *state)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
 
     if (scene == NULL)
@@ -123,10 +123,10 @@ static void foundry_destroy(tb_host_context *context, void *state)
 
 static void foundry_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
     const float tick = (float)time->tick_seconds;
     const float speed = WALK_SPEED * (scene->running ? RUN_FACTOR : 1.0f) * tick;
-    tb_first_person_intent intent = {0};
+    tb_first_person_intent intent = TB_ZERO;
     tb_vec3 way = {0};
 
     (void)context;
@@ -137,7 +137,7 @@ static void foundry_tick(tb_host_context *context, void *state, const tb_host_ti
     intent.move.x = (scene->right ? 1.0f : 0.0f) - (scene->left ? 1.0f : 0.0f);
     intent.move.y = (scene->forward ? 1.0f : 0.0f) - (scene->back ? 1.0f : 0.0f);
     way = tb_first_person_move_direction(scene->view.yaw, &intent);
-    foundry_walk(&scene->walker, (tb_vec2){way.x * speed, way.z * speed}, tick);
+    foundry_walk(&scene->walker, TB_LITERAL(tb_vec2){way.x * speed, way.z * speed}, tick);
     const float eyes = scene->walker.feet.y + FOUNDRY_EYES;
     scene->height += (eyes - scene->height) * fminf(EYES_FOLLOW * tick, 1.0f);
     if (scene->walker.burned)
@@ -145,7 +145,8 @@ static void foundry_tick(tb_host_context *context, void *state, const tb_host_ti
         scene->height = eyes;
     }
     scene->view.previous_position = scene->view.position;
-    scene->view.position = (tb_vec3){scene->walker.feet.x, scene->height, scene->walker.feet.z};
+    scene->view.position =
+        TB_LITERAL(tb_vec3){scene->walker.feet.x, scene->height, scene->walker.feet.z};
     if (scene->walker.burned)
     {
         scene->view.previous_position = scene->view.position;
@@ -154,7 +155,7 @@ static void foundry_tick(tb_host_context *context, void *state, const tb_host_ti
 
 static void foundry_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
     const double seconds = time->paused ? 0.0 : time->frame_seconds;
 
     scene->seconds += seconds;
@@ -177,7 +178,7 @@ static void foundry_update(tb_host_context *context, void *state, const tb_host_
 
 static void foundry_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    const foundry_scene *const scene = state;
+    const foundry_scene *const scene = (const foundry_scene *)state;
 
     (void)context;
     (void)time;
@@ -225,7 +226,7 @@ static void foundry_let_go(foundry_scene *scene)
 
 static bool foundry_event(tb_host_context *context, void *state, const tb_window_event *event)
 {
-    foundry_scene *const scene = state;
+    foundry_scene *const scene = (foundry_scene *)state;
     const tb_first_person_look_options look =
         tb_first_person_look_from_settings(tb_host_context_engine_settings(context));
     tb_first_person_mouse request = TB_FIRST_PERSON_MOUSE_KEEP;
@@ -266,12 +267,12 @@ static bool foundry_event(tb_host_context *context, void *state, const tb_window
     return false;
 }
 
-const tb_host_scene demo_scene_foundry = {.create = foundry_create,
-                                          .load = foundry_load,
-                                          .enter = foundry_enter,
-                                          .tick = foundry_tick,
-                                          .update = foundry_update,
-                                          .draw = foundry_draw,
-                                          .event = foundry_event,
-                                          .leave = foundry_leave,
-                                          .destroy = foundry_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_foundry = {.create = foundry_create,
+                                                      .load = foundry_load,
+                                                      .enter = foundry_enter,
+                                                      .tick = foundry_tick,
+                                                      .update = foundry_update,
+                                                      .draw = foundry_draw,
+                                                      .event = foundry_event,
+                                                      .leave = foundry_leave,
+                                                      .destroy = foundry_destroy};

@@ -71,7 +71,7 @@ tb_model *render_model_sample(void)
     const size_t total = 28u + padded + sizeof(binary);
     uint8_t file[4096] = {0};
     tb_model *model = NULL;
-    tb_model_error error = {0};
+    tb_model_error error = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(total, <=, sizeof(file));
     memcpy(file, "glTF", 4);

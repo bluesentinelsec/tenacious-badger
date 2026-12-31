@@ -90,7 +90,7 @@ typedef struct hatch
 
 static void on_gui_timer(tb_gui *gui, double seconds, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)gui;
     (void)seconds;
@@ -99,7 +99,7 @@ static void on_gui_timer(tb_gui *gui, double seconds, void *user)
 
 static bool on_start(tb_app *app, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
     tb_gui *const gui = tb_app_gui(app);
 
     record->starts++;
@@ -113,13 +113,14 @@ static bool on_start(tb_app *app, void *user)
     record->has_audio = record->audio != NULL;
     if (record->audio != NULL)
     {
-        tb_audio_status status = {0};
+        tb_audio_status status = TB_ZERO;
         tb_audio_get_status(record->audio, &status);
         record->audio_offline = status.output == TB_AUDIO_OUTPUT_OFFLINE;
     }
     if (gui != NULL)
     {
-        const tb_widget hello = tb_label(tb_gui_root(gui), &(tb_label_desc){.text = "Hello"});
+        const tb_widget hello =
+            tb_label(tb_gui_root(gui), TB_TEMPORARY(tb_label_desc, .text = "Hello"));
         (void)tb_grid(hello, NULL);
         /* Called in every update of the GUI: it counts them. */
         (void)tb_gui_every(gui, 0.0, on_gui_timer, record);
@@ -129,7 +130,7 @@ static bool on_start(tb_app *app, void *user)
 
 static void on_stop(tb_app *app, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)app;
     record->stops++;
@@ -137,7 +138,7 @@ static void on_stop(tb_app *app, void *user)
 
 static void on_tick(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
     tb_input *const input = tb_app_input(app);
 
     (void)time;
@@ -150,14 +151,14 @@ static void on_tick(tb_app *app, const tb_game_time *time, void *user)
 
 static void on_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)time;
     record->frames++;
     record->last = TB_RHI_BACKEND_NULL;
     if (tb_app_renderer(app) != NULL)
     {
-        tb_rhi_device_info info = {0};
+        tb_rhi_device_info info = TB_ZERO;
         tb_rhi_device_info_of(tb_renderer_device(tb_app_renderer(app)), &info);
         record->last = info.backend;
     }
@@ -167,8 +168,9 @@ static void on_frame(tb_app *app, const tb_game_time *time, void *user)
     }
     if (record->press_at != 0 && record->frames >= record->press_at)
     {
-        tb_game_loop_inject(tb_app_loop(app),
-                            &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_J});
+        tb_game_loop_inject(
+            tb_app_loop(app),
+            TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_J));
     }
     if (record->renderer_at != 0 && record->frames == record->renderer_at)
     {
@@ -179,7 +181,7 @@ static void on_frame(tb_app *app, const tb_game_time *time, void *user)
 
 static void on_draw(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)app;
     (void)time;
@@ -188,7 +190,7 @@ static void on_draw(tb_app *app, const tb_game_time *time, void *user)
 
 static bool on_closing(tb_app *app, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)app;
     record->closings++;
@@ -197,7 +199,7 @@ static bool on_closing(tb_app *app, void *user)
 
 static void on_report(tb_app *app, const tb_app_report *report, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)app;
     record->reports++;
@@ -261,20 +263,20 @@ static void require_windowing(void)
 
 static tb_app_desc window_desc(window_case *made, hatch *record)
 {
-    return (tb_app_desc){.name = "tb_app_hatch_test",
-                         .profile = tb_app_profile_desktop(),
-                         .callbacks = {.start = on_start,
-                                       .tick = on_tick,
-                                       .frame = on_frame,
-                                       .draw = on_draw,
-                                       .closing = on_closing,
-                                       .stop = on_stop,
-                                       .report = on_report,
-                                       .user = record},
-                         .frames = FRAMES,
-                         .renderer = "null",
-                         .settings = made->settings,
-                         .engine = &made->engine};
+    return TB_LITERAL(tb_app_desc){.name = "tb_app_hatch_test",
+                                   .profile = tb_app_profile_desktop(),
+                                   .callbacks = {.start = on_start,
+                                                 .tick = on_tick,
+                                                 .frame = on_frame,
+                                                 .draw = on_draw,
+                                                 .closing = on_closing,
+                                                 .stop = on_stop,
+                                                 .report = on_report,
+                                                 .user = record},
+                                   .frames = FRAMES,
+                                   .renderer = "null",
+                                   .settings = made->settings,
+                                   .engine = &made->engine};
 }
 
 /* What every hatch leaves at work: the frames ran, each was drawn, the GUI
@@ -366,14 +368,14 @@ typedef struct test_clock
 
 static uint64_t clock_now(void *context)
 {
-    const test_clock *const clock = context;
+    const test_clock *const clock = (const test_clock *)context;
 
     return clock->now;
 }
 
 static void clock_wait_until(void *context, uint64_t nanoseconds)
 {
-    test_clock *const clock = context;
+    test_clock *const clock = (test_clock *)context;
 
     clock->waits++;
     if (nanoseconds > clock->now)
@@ -415,8 +417,8 @@ TB_TEST(app_hatch, a_clock_of_the_callers_times_the_ticks_exactly)
 
     /* A program that paces itself is never made to wait, and the longest
      * frame is its own: the clock stands still, so no tick is due. */
-    record = (hatch){0};
-    time = (test_clock){0};
+    record = TB_LITERAL(hatch){0};
+    time = TB_LITERAL(test_clock){0};
     desc.no_pacing = true;
     desc.max_frame_seconds = 0.01;
     desc.frames = 5;
@@ -513,23 +515,24 @@ typedef struct sound_files
 static void make_sound_files(sound_files *files)
 {
     static const float samples[] = {0.01f, 0.02f, 0.01f, 0.0f};
-    const tb_sound_spec spec = {.sample_rate = 48000, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = 48000, .channels = 1};
     tb_sound *sound = NULL;
     tb_stream file = {0};
     size_t required = 0;
 
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, files->directory, sizeof(files->directory)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, files->directory,
+                                              sizeof(files->directory)),
+                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(
         tb_path_join(tb_fs_native_style(),
-                     (tb_path_view){files->directory, tb_str_length(files->directory)},
-                     (tb_path_view){"beep.wav", 8}, files->path, sizeof(files->path), &required),
+                     TB_LITERAL(tb_path_view){files->directory, tb_str_length(files->directory)},
+                     TB_LITERAL(tb_path_view){"beep.wav", 8}, files->path, sizeof(files->path),
+                     &required),
         ==, TB_PATH_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_create_copy(&spec, samples, sizeof(samples), NULL, &sound), ==,
                          TB_SOUND_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_stream_open_file((tb_path_view){files->path, tb_str_length(files->path)},
+        tb_stream_open_file(TB_LITERAL(tb_path_view){files->path, tb_str_length(files->path)},
                             TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE, NULL, &file),
         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_wav_write(sound, &file, NULL), ==, TB_WAV_OK);
@@ -539,11 +542,12 @@ static void make_sound_files(sound_files *files)
 
 static void remove_sound_files(sound_files *files)
 {
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){files->path, tb_str_length(files->path)}), ==,
-                        TB_FS_OK);
     TB_TEST_EXPECT_UINT(
-        tb_fs_remove((tb_path_view){files->directory, tb_str_length(files->directory)}), ==,
+        tb_fs_remove(TB_LITERAL(tb_path_view){files->path, tb_str_length(files->path)}), ==,
         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_remove(TB_LITERAL(tb_path_view){files->directory, tb_str_length(files->directory)}),
+        ==, TB_FS_OK);
 }
 
 /* Play a sound by a path, in the frame; what it came to is recorded. */
@@ -555,7 +559,7 @@ typedef struct vfs_case
 
 static void vfs_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    vfs_case *const made = user;
+    vfs_case *const made = (vfs_case *)user;
 
     if (made->record.frames == 0)
     {
@@ -574,7 +578,7 @@ TB_TEST(app_hatch, a_vfs_of_the_callers_is_where_the_runner_reads_from)
     window_case made = {0};
     vfs_case mine = {.played = TB_AUDIO_INVALID};
     vfs_case runners = {.played = TB_AUDIO_INVALID};
-    sound_files files = {0};
+    sound_files files = TB_ZERO;
     tb_vfs *vfs = NULL;
 
     require_windowing();
@@ -614,7 +618,7 @@ TB_TEST(app_hatch, an_archive_is_read_as_the_files_beside_the_program_are)
 {
     window_case made = {0};
     vfs_case carried = {.played = TB_AUDIO_INVALID};
-    sound_files files = {0};
+    sound_files files = TB_ZERO;
     tb_fs_buffer sound = {0};
     tb_stream package = {0};
     tb_package_writer *writer = NULL;
@@ -624,9 +628,10 @@ TB_TEST(app_hatch, an_archive_is_read_as_the_files_beside_the_program_are)
     require_windowing();
     open_window_case(&made);
     make_sound_files(&files);
-    TB_TEST_REQUIRE_UINT(tb_fs_read_file((tb_path_view){files.path, tb_str_length(files.path)},
-                                         NULL, ARCHIVE_SOUND_MOST, &sound),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_read_file(TB_LITERAL(tb_path_view){files.path, tb_str_length(files.path)}, NULL,
+                        ARCHIVE_SOUND_MOST, &sound),
+        ==, TB_FS_OK);
     tb_stream_open_buffer(NULL, &package);
     TB_TEST_REQUIRE_UINT(tb_package_writer_create(&package, NULL, NULL, &writer), ==,
                          TB_PACKAGE_OK);
@@ -667,7 +672,7 @@ TB_TEST(app_hatch, an_archive_is_read_as_the_files_beside_the_program_are)
 
 static void on_render(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     record->renders++;
     if (!tb_app_begin_frame(app))
@@ -737,7 +742,7 @@ typedef struct counting
 static void *counting_function(void *context, void *memory, size_t old_size, size_t new_size,
                                size_t alignment)
 {
-    counting *const count = context;
+    counting *const count = (counting *)context;
     void *const result =
         count->heap.function(count->heap.context, memory, old_size, new_size, alignment);
 
@@ -781,7 +786,7 @@ TB_TEST(app_hatch, an_allocator_of_the_callers_serves_what_the_runner_makes)
         return;
     }
     open_window_case(&made);
-    count = (counting){.heap = tb_allocator_heap()};
+    count = TB_LITERAL(counting){.heap = tb_allocator_heap()};
     tb_app_desc desc = window_desc(&made, &record);
     desc.allocator = &allocator;
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
@@ -799,8 +804,8 @@ TB_TEST(app_hatch, an_allocator_of_the_callers_serves_what_the_runner_makes)
 
 static void sound_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
-    tb_audio_status status = {0};
+    hatch *const record = (hatch *)user;
+    tb_audio_status status = TB_ZERO;
 
     on_frame(app, time, record);
     if (tb_app_audio(app) == NULL)
@@ -883,7 +888,7 @@ typedef struct clipboard_case
 
 static void clipboard_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    clipboard_case *const made = user;
+    clipboard_case *const made = (clipboard_case *)user;
     tb_gui *const gui = tb_app_gui(app);
 
     on_frame(app, time, &made->record);
@@ -891,7 +896,7 @@ static void clipboard_frame(tb_app *app, const tb_game_time *time, void *user)
     {
         return;
     }
-    tb_gui_set_clipboard(gui, (tb_text){.length = 4, .bytes = "kept"});
+    tb_gui_set_clipboard(gui, TB_LITERAL(tb_text){.length = 4, .bytes = "kept"});
     const tb_text text = tb_gui_clipboard(gui);
     if (text.length < sizeof(made->read))
     {
@@ -911,7 +916,7 @@ static void clipboard_frame(tb_app *app, const tb_game_time *time, void *user)
 TB_TEST(app_service, a_gui_keeps_its_own_clipboard_when_told_to)
 {
     window_case made = {0};
-    clipboard_case kept = {0};
+    clipboard_case kept = TB_ZERO;
 
     require_windowing();
     open_window_case(&made);
@@ -941,7 +946,7 @@ TB_TEST(app_service, a_request_to_stop_closes_a_window_through_closing)
 {
     window_case made = {0};
     hatch agreed = {.stop_at = 2};
-    hatch refused = {.stop_at = 2, .refusals = 1};
+    hatch refused = {.refusals = 1, .stop_at = 2};
 
     require_windowing();
     open_window_case(&made);
@@ -983,7 +988,7 @@ typedef struct daemon
 
 static bool daemon_start(tb_app *app, void *user)
 {
-    daemon *const made = user;
+    daemon *const made = (daemon *)user;
 
     (void)app;
     made->starts++;
@@ -993,7 +998,7 @@ static bool daemon_start(tb_app *app, void *user)
 
 static void daemon_stop(tb_app *app, void *user)
 {
-    daemon *const made = user;
+    daemon *const made = (daemon *)user;
 
     (void)app;
     made->stops++;
@@ -1001,7 +1006,7 @@ static void daemon_stop(tb_app *app, void *user)
 
 static void daemon_tick(tb_app *app, const tb_game_time *time, void *user)
 {
-    daemon *const made = user;
+    daemon *const made = (daemon *)user;
 
     made->counted = made->counted && time->tick == (uint64_t)made->ticks;
     made->ticks++;
@@ -1019,14 +1024,14 @@ static void daemon_tick(tb_app *app, const tb_game_time *time, void *user)
 
 static tb_app_desc daemon_desc(daemon *made, const tb_game_clock *clock)
 {
-    return (tb_app_desc){.name = "tb_app_hatch_test",
-                         .profile = tb_app_profile_console(),
-                         .callbacks = {.start = daemon_start,
-                                       .tick = daemon_tick,
-                                       .stop = daemon_stop,
-                                       .user = made},
-                         .clock = clock,
-                         .tick_seconds = 0.25};
+    return TB_LITERAL(tb_app_desc){.name = "tb_app_hatch_test",
+                                   .profile = tb_app_profile_console(),
+                                   .callbacks = {.start = daemon_start,
+                                                 .tick = daemon_tick,
+                                                 .stop = daemon_stop,
+                                                 .user = made},
+                                   .clock = clock,
+                                   .tick_seconds = 0.25};
 }
 
 /* A program with no front and no main is its tick, at its period, on the
@@ -1052,14 +1057,14 @@ TB_TEST(app_service, a_daemon_ticks_at_its_period_until_it_quits)
     TB_TEST_EXPECT_FLOAT_NEAR(made.frame_seconds, 0.25, 1e-9);
 
     /* A number of ticks, for a test: the run ends after them, with success. */
-    made = (daemon){0};
+    made = TB_LITERAL(daemon) TB_ZERO;
     desc.frames = 3;
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(made.ticks, ==, 3);
     TB_TEST_EXPECT_UINT(made.clock.now, ==, 750 * MILLISECOND);
 
     /* Without a period it ticks once a second. */
-    made = (daemon){0};
+    made = TB_LITERAL(daemon) TB_ZERO;
     desc.tick_seconds = 0.0;
     desc.frames = 2;
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
@@ -1132,7 +1137,7 @@ static size_t listener_room(void)
 
 static int room_in_main(tb_app *app, int count, char **values, void *user)
 {
-    size_t *const room = user;
+    size_t *const room = (size_t *)user;
 
     (void)app;
     (void)count;
@@ -1143,7 +1148,7 @@ static int room_in_main(tb_app *app, int count, char **values, void *user)
 
 static bool room_at_start(tb_app *app, void *user)
 {
-    size_t *const room = user;
+    size_t *const room = (size_t *)user;
 
     (void)app;
     *room = listener_room();
@@ -1197,7 +1202,7 @@ typedef struct board
 
 static void board_tick(tb_app *app, const tb_game_time *time, void *user)
 {
-    board *const made = user;
+    board *const made = (board *)user;
 
     (void)app;
     (void)time;
@@ -1210,7 +1215,7 @@ static void board_tick(tb_app *app, const tb_game_time *time, void *user)
 
 static void board_draw(tb_app *app, tb_screen *screen, void *user)
 {
-    board *const made = user;
+    board *const made = (board *)user;
 
     (void)app;
     (void)screen;
@@ -1219,7 +1224,7 @@ static void board_draw(tb_app *app, tb_screen *screen, void *user)
 
 static void board_event(tb_app *app, const tb_terminal_event *event, void *user)
 {
-    board *const made = user;
+    board *const made = (board *)user;
 
     (void)app;
     (void)event;
@@ -1233,7 +1238,7 @@ static void board_event(tb_app *app, const tb_terminal_event *event, void *user)
  * case sleeps. */
 TB_TEST(app_service, a_console_gui_ticks_between_its_events_and_stops_when_asked)
 {
-    board made = {0};
+    board made = TB_ZERO;
     const tb_game_clock clock = {
         .now = clock_now, .wait_until = clock_wait_until, .context = &made.clock};
     const tb_terminal_virtual_options options = {TB_TERMINAL_OPTIONS_INIT, 40, 10};
@@ -1243,8 +1248,8 @@ TB_TEST(app_service, a_console_gui_ticks_between_its_events_and_stops_when_asked
     tb_app_desc desc = {.name = "tb_app_hatch_test",
                         .profile = tb_app_profile_console_gui(),
                         .callbacks = {.tick = board_tick,
-                                      .terminal_draw = board_draw,
                                       .terminal_event = board_event,
+                                      .terminal_draw = board_draw,
                                       .user = &made},
                         .frames = 6,
                         .terminal = terminal,
@@ -1262,7 +1267,7 @@ TB_TEST(app_service, a_console_gui_ticks_between_its_events_and_stops_when_asked
     TB_TEST_EXPECT(!tb_terminal_is_raw(terminal));
 
     /* Asked to stop in its second tick, it draws no more and ends. */
-    made = (board){.stop_at = 2};
+    made = TB_LITERAL(board){.stop_at = 2};
     desc.frames = 0;
     TB_TEST_EXPECT_INT(tb_app_run(&desc, NULL), ==, 0);
     TB_TEST_EXPECT_INT(made.ticks, ==, 2);
@@ -1284,7 +1289,7 @@ typedef struct work
 
 static void on_posted(tb_app *app, void *user)
 {
-    work *const done = user;
+    work *const done = (work *)user;
     hatch *const record = done->record;
 
     if (record->posted < (int)TB_TEST_COUNT_OF(record->posted_order))
@@ -1302,14 +1307,14 @@ static void on_posted(tb_app *app, void *user)
 /* A job: it works on a worker's thread, and posts its result back. */
 static void post_from_a_job(void *argument)
 {
-    work *const done = argument;
+    work *const done = (work *)argument;
 
     tb_app_post(done->record->app, on_posted, done);
 }
 
 static void never_tick(tb_app *app, const tb_game_time *time, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     (void)app;
     (void)time;
@@ -1377,7 +1382,7 @@ TB_TEST(app_service, what_is_posted_after_the_last_step_is_run_by_the_close)
 
 static void quit_when_posted(tb_app *app, void *user)
 {
-    hatch *const record = user;
+    hatch *const record = (hatch *)user;
 
     record->posted++;
     tb_app_quit(app, 8);
@@ -1385,7 +1390,7 @@ static void quit_when_posted(tb_app *app, void *user)
 
 static void post_a_quit(void *argument)
 {
-    hatch *const record = argument;
+    hatch *const record = (hatch *)argument;
 
     tb_app_post(record->app, quit_when_posted, record);
 }
@@ -1410,7 +1415,7 @@ TB_TEST(app_service, a_daemon_on_the_platforms_clock_waits_its_period_and_is_wok
     TB_TEST_EXPECT_INT(record.ticks, ==, 3);
     TB_TEST_EXPECT_UINT(tb_platform_clock_nanoseconds() - began, >=, 15 * MILLISECOND);
 
-    record = (hatch){0};
+    record = TB_LITERAL(hatch){0};
     desc.frames = 0;
     desc.tick_seconds = 3600.0;
     TB_TEST_REQUIRE_UINT(tb_app_open(&desc, &app, NULL), ==, TB_APP_OK);
@@ -1430,11 +1435,11 @@ TB_TEST(app_service, the_scheduler_is_the_runners_the_callers_or_none)
 {
     window_case made = {0};
     hatch record = {0};
-    struct tb_jobs *const mine = tb_jobs_create(&(tb_jobs_options){.worker_count = 1});
+    struct tb_jobs *const mine = tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 1));
     tb_app_desc desc = {.name = "tb_app_hatch_test",
                         .profile = tb_app_profile_console(),
-                        .jobs = mine,
-                        .no_shutdown = true};
+                        .no_shutdown = true,
+                        .jobs = mine};
     tb_app *app = NULL;
 
     TB_TEST_REQUIRE_UINT(tb_app_open(&desc, &app, NULL), ==, TB_APP_OK);
@@ -1608,7 +1613,7 @@ TB_TEST(app_report, a_failure_to_open_is_a_result_a_message_and_a_status)
 {
     hatch record = {0};
     tb_app *app = (tb_app *)&record;
-    tb_app_report report = {0};
+    tb_app_report report = TB_ZERO;
     tb_app_profile driverless = *tb_app_profile_console();
     tb_app_profile mismatched = *tb_app_profile_console();
     tb_app_desc desc = {.name = "tb_app_hatch_test",
@@ -1626,7 +1631,7 @@ TB_TEST(app_report, a_failure_to_open_is_a_result_a_message_and_a_status)
     TB_TEST_EXPECT_INT(record.reports, ==, 1);
     TB_TEST_EXPECT_UINT(record.last_report.result, ==, TB_APP_NOT_IMPLEMENTED);
     /* The run says the same, and returns the status. */
-    report = (tb_app_report){0};
+    report = TB_LITERAL(tb_app_report) TB_ZERO;
     TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, TB_APP_EXIT_NOT_IMPLEMENTED);
     TB_TEST_EXPECT_UINT(report.result, ==, TB_APP_NOT_IMPLEMENTED);
 
@@ -1654,7 +1659,7 @@ TB_TEST(app_report, a_failure_to_open_is_a_result_a_message_and_a_status)
 
     /* A run that succeeds reports nothing. */
     desc.profile = tb_app_profile_console();
-    report = (tb_app_report){.result = TB_APP_NO_WINDOW};
+    report = TB_LITERAL(tb_app_report){.result = TB_APP_NO_WINDOW};
     TB_TEST_EXPECT_INT(tb_app_run(&desc, &report), ==, 0);
     TB_TEST_EXPECT_UINT(report.result, ==, TB_APP_OK);
     TB_TEST_EXPECT_STRING(report.message, ==, "");
@@ -1727,7 +1732,7 @@ TB_TEST(app_service, the_command_line_sets_settings_as_a_player_gives_them)
     char *values[] = {program, renderer, frames, scale, own, flag, file};
     char wrong[] = "--renderer=vector";
     char *wrong_values[] = {program, wrong};
-    tb_app_report report = {0};
+    tb_app_report report = TB_ZERO;
 
     require_windowing();
     open_window_case(&made);

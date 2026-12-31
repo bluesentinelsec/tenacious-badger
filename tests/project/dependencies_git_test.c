@@ -39,7 +39,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = tb_path_from_string(path);
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -179,15 +179,15 @@ TB_TEST(project_dependencies_git, packages_are_fetched_from_local_repositories_t
     char message[TB_DEPENDENCIES_MESSAGE_CAPACITY] = {0};
     tb_dependencies_options options = TB_DEPENDENCIES_OPTIONS_INIT;
     tb_dependencies_resolution *resolution = NULL;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     tb_fs_buffer listing = {0};
 
     if (!git->available(git->context))
     {
         TB_TEST_SKIP("git is not installed, and fetching needs it");
     }
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, root, sizeof(root)), ==, TB_FS_OK);
     make_repository(root);
 
     /* https://github.com/ is the local directory, for every git this
@@ -267,8 +267,8 @@ TB_TEST(project_dependencies_git, a_repository_that_is_not_there_is_said_so)
     {
         TB_TEST_SKIP("git is not installed, and fetching needs it");
     }
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, root, sizeof(root)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, root, sizeof(root)), ==, TB_FS_OK);
     file_url(root, url, sizeof(url));
     (void)tb_fmt_buffer(key, sizeof(key), "url.%s.insteadOf", url);
     TB_TEST_REQUIRE_UINT(tb_environment_set("GIT_CONFIG_COUNT", "1"), ==, TB_ENVIRONMENT_OK);

@@ -23,7 +23,7 @@ typedef struct swatch
 
 static void swatch_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const swatch *const filled = data;
+    const swatch *const filled = (const swatch *)data;
 
     (void)widget;
     tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f, filled->color);
@@ -64,18 +64,19 @@ static bool draw_row(tb_renderer *renderer, float scale)
     for (size_t index = 0; index < CELLS; index++)
     {
         const tb_widget cell = tb_widget_create(root, &swatch_kind);
-        const tb_gui_value color =
-            tb_gui_color(index % 2 == 0 ? (tb_vec4){1, 0, 0, 1} : (tb_vec4){0, 1, 0, 1});
+        const tb_gui_value color = tb_gui_color(index % 2 == 0 ? TB_LITERAL(tb_vec4){1, 0, 0, 1}
+                                                               : TB_LITERAL(tb_vec4){0, 1, 0, 1});
         TB_TEST_REQUIRE(tb_widget_set(cell, "color", &color));
+        TB_TEST_REQUIRE(tb_grid(cell, TB_TEMPORARY(tb_grid_options, .column = (int32_t)index,
+                                                   .sticky = TB_STICKY_NSEW)));
         TB_TEST_REQUIRE(
-            tb_grid(cell, &(tb_grid_options){.column = (int32_t)index, .sticky = TB_STICKY_NSEW}));
-        TB_TEST_REQUIRE(tb_grid_column_configure(root, index, &(tb_grid_track){.weight = 1}));
+            tb_grid_column_configure(root, index, TB_TEMPORARY(tb_grid_track, .weight = 1)));
     }
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1)));
     tb_gui_update(gui, 0.0);
 
     tb_renderer_capture_next_frame(renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_gui_draw(gui, renderer);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     tb_canvas_stats_of(renderer, &stats);
@@ -132,13 +133,13 @@ static void cells_land_on_whole_pixels_with_no_gaps_case(void)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "gui", .width = 160, .height = 120, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "gui", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
     {

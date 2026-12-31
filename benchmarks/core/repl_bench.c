@@ -68,7 +68,7 @@ static void repl_bench_open(repl_bench *bench)
     (void)tb_ruby_repl_create(&options, &bench->repl);
     bench->session = tb_ruby_repl_session(bench->repl);
     tb_text_builder_init(&bench->entry, NULL);
-    bench->tokens = tb_calloc(REPL_TOKENS, sizeof(tb_script_token));
+    bench->tokens = (tb_script_token *)tb_calloc(REPL_TOKENS, sizeof(tb_script_token));
     (void)tb_script_session_eval(bench->session, "total = 0", 9, NULL);
 }
 
@@ -85,7 +85,7 @@ static void repl_bench_close(repl_bench *bench)
 
 static void eval_session_run(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     static const char entry[] = "total = total + 1";
     for (size_t index = 0; index < REPL_ENTRIES; index++)
     {
@@ -95,7 +95,7 @@ static void eval_session_run(void *context)
 
 static void eval_repl_run(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     for (size_t index = 0; index < REPL_ENTRIES; index++)
     {
         (void)tb_ruby_repl_submit(bench->repl, TB_TEXT("total = total + 1"));
@@ -141,7 +141,7 @@ static void fill_entry(tb_text_builder *entry, size_t size)
 
 static void tokens_run(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     for (size_t index = 0; index < REPL_READINGS; index++)
     {
         (void)tb_script_session_tokens(bench->session, tb_text_builder_cstr(&bench->entry),
@@ -164,7 +164,7 @@ static void measure_tokens(tb_bench *bench, repl_bench *repl, size_t size, const
 
 static void key_setup(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     tb_edit_context_reset(tb_ruby_repl_context(bench->repl));
     (void)tb_edit_buffer_set_text(tb_ruby_repl_buffer(bench->repl),
                                   TB_TEXT("ships.each do |ship| total = total + ship.speed"));
@@ -174,9 +174,9 @@ static void key_setup(void *context)
  * entry's colors taken as a front end takes them before it draws. */
 static void key_run(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     tb_edit_buffer *buffer = tb_ruby_repl_buffer(bench->repl);
-    tb_edit_span spans[64] = {0};
+    tb_edit_span spans[64] = TB_ZERO;
     for (size_t index = 0; index < REPL_KEYS / 2u; index++)
     {
         const tb_keystroke typed = TB_KEYSTROKE_CHAR('x', 0);
@@ -209,7 +209,7 @@ static void measure_key(tb_bench *bench, repl_bench *repl)
  * entry put back for the next. */
 static void complete_run(void *context)
 {
-    repl_bench *bench = context;
+    repl_bench *bench = (repl_bench *)context;
     tb_edit_context *edit = tb_ruby_repl_context(bench->repl);
     tb_edit_buffer *buffer = tb_ruby_repl_buffer(bench->repl);
     const tb_keystroke tab = {TB_KEYSTROKE_TAB, 0, 0};

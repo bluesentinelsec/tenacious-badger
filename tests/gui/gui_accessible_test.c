@@ -102,35 +102,37 @@ TB_TEST(gui_accessible, every_kind_of_the_engines_has_a_role)
 TB_TEST(gui_accessible, a_forms_widgets_are_named_valued_and_stated)
 {
     gui_fixture fixture = {0};
-    tb_accessible said = {0};
+    tb_accessible said = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    TB_TEST_REQUIRE(tb_grid(tb_label(root, &(tb_label_desc){.text = "Name"}), NULL));
-    const tb_widget name = tb_entry(root, &(tb_entry_desc){.text = "Ada", .width = 12});
-    TB_TEST_REQUIRE(tb_grid(name, &(tb_grid_options){.column = 1}));
-    TB_TEST_REQUIRE(tb_grid(tb_label(root, &(tb_label_desc){.text = "Password"}),
-                            &(tb_grid_options){.row = 1}));
-    const tb_widget secret =
-        tb_entry(root, &(tb_entry_desc){.text = "hunter2", .show = "*", .read_only = true});
-    TB_TEST_REQUIRE(tb_grid(secret, &(tb_grid_options){.row = 1, .column = 1}));
-    TB_TEST_REQUIRE(
-        tb_grid(tb_label(root, &(tb_label_desc){.text = "Volume"}), &(tb_grid_options){.row = 2}));
+    TB_TEST_REQUIRE(tb_grid(tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Name")), NULL));
+    const tb_widget name = tb_entry(root, TB_TEMPORARY(tb_entry_desc, .text = "Ada", .width = 12));
+    TB_TEST_REQUIRE(tb_grid(name, TB_TEMPORARY(tb_grid_options, .column = 1)));
+    TB_TEST_REQUIRE(tb_grid(tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Password")),
+                            TB_TEMPORARY(tb_grid_options, .row = 1)));
+    const tb_widget secret = tb_entry(
+        root, TB_TEMPORARY(tb_entry_desc, .text = "hunter2", .show = "*", .read_only = true));
+    TB_TEST_REQUIRE(tb_grid(secret, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1)));
+    TB_TEST_REQUIRE(tb_grid(tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Volume")),
+                            TB_TEMPORARY(tb_grid_options, .row = 2)));
     const tb_widget volume =
-        tb_scale(root, &(tb_scale_desc){.from = 0.0f, .to = 10.0f, .value = 7.5f});
-    TB_TEST_REQUIRE(tb_grid(volume, &(tb_grid_options){.row = 2, .column = 1}));
-    const tb_widget remember = tb_checkbutton(root, &(tb_checkbutton_desc){.text = "Remember me"});
-    TB_TEST_REQUIRE(tb_grid(remember, &(tb_grid_options){.row = 3, .column = 1}));
-    const tb_widget save = tb_button(root, &(tb_button_desc){.text = "Save"});
-    TB_TEST_REQUIRE(tb_grid(save, &(tb_grid_options){.row = 4, .column = 1}));
-    (void)tb_tooltip(save, &(tb_tooltip_desc){.text = "Write the settings to disk"});
-    const tb_widget quality = tb_combobox(
-        root, &(tb_combobox_desc){
-                  .values = (const char *const[]){"Low", "High"}, .value_count = 2, .current = 1});
-    TB_TEST_REQUIRE(tb_grid(quality, &(tb_grid_options){.row = 5, .column = 1}));
+        tb_scale(root, TB_TEMPORARY(tb_scale_desc, .from = 0.0f, .to = 10.0f, .value = 7.5f));
+    TB_TEST_REQUIRE(tb_grid(volume, TB_TEMPORARY(tb_grid_options, .row = 2, .column = 1)));
+    const tb_widget remember =
+        tb_checkbutton(root, TB_TEMPORARY(tb_checkbutton_desc, .text = "Remember me"));
+    TB_TEST_REQUIRE(tb_grid(remember, TB_TEMPORARY(tb_grid_options, .row = 3, .column = 1)));
+    const tb_widget save = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Save"));
+    TB_TEST_REQUIRE(tb_grid(save, TB_TEMPORARY(tb_grid_options, .row = 4, .column = 1)));
+    (void)tb_tooltip(save, TB_TEMPORARY(tb_tooltip_desc, .text = "Write the settings to disk"));
+    const tb_widget quality =
+        tb_combobox(root, TB_TEMPORARY(tb_combobox_desc,
+                                       .values = TB_TEMPORARY_ARRAY(const char *, "Low", "High"),
+                                       .value_count = 2, .current = 1));
+    TB_TEST_REQUIRE(tb_grid(quality, TB_TEMPORARY(tb_grid_options, .row = 5, .column = 1)));
     const tb_widget more =
-        tb_expander(root, &(tb_expander_desc){.text = "Advanced", .closed = true});
-    TB_TEST_REQUIRE(tb_grid(more, &(tb_grid_options){.row = 6}));
+        tb_expander(root, TB_TEMPORARY(tb_expander_desc, .text = "Advanced", .closed = true));
+    TB_TEST_REQUIRE(tb_grid(more, TB_TEMPORARY(tb_grid_options, .row = 6)));
     gui_update(&fixture);
 
     TB_TEST_REQUIRE(tb_widget_accessible(name, &said));
@@ -195,13 +197,14 @@ TB_TEST(gui_accessible, a_forms_widgets_are_named_valued_and_stated)
 TB_TEST(gui_accessible, a_widget_is_given_a_name_and_a_role)
 {
     gui_fixture fixture = {0};
-    tb_accessible said = {0};
+    tb_accessible said = TB_ZERO;
     char long_name[400] = {0};
     /* An e with an acute accent, as UTF-8 writes it. */
     static const char e_acute[] = "\xC3\xA9";
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "+"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "+"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     TB_TEST_EXPECT(tb_widget_set_accessible_name(button, "Add an actor"));
     TB_TEST_REQUIRE(tb_widget_accessible(button, &said));
@@ -213,7 +216,7 @@ TB_TEST(gui_accessible, a_widget_is_given_a_name_and_a_role)
 
     const tb_gui_value named = tb_gui_text(TB_TEXT("Zoom in"));
     const tb_gui_value role = tb_gui_enum((int32_t)TB_GUI_ROLE_SWITCH);
-    tb_gui_value read = {0};
+    tb_gui_value read = TB_ZERO;
     TB_TEST_EXPECT(tb_widget_set(button, "accessible_name", &named));
     TB_TEST_EXPECT(tb_widget_set(button, "role", &role));
     TB_TEST_EXPECT_UINT(tb_widget_role(button), ==, TB_GUI_ROLE_SWITCH);
@@ -264,7 +267,7 @@ typedef struct heard
 
 static void hear(const tb_accessible *accessible, void *user)
 {
-    heard *const log = user;
+    heard *const log = (heard *)user;
 
     if (log->count < 32)
     {
@@ -281,20 +284,20 @@ static void hear(const tb_accessible *accessible, void *user)
 TB_TEST(gui_accessible, a_gui_is_walked_as_it_is_drawn)
 {
     gui_fixture fixture = {0};
-    heard log = {0};
+    heard log = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget bar = tb_toolbar(root);
     TB_TEST_REQUIRE(tb_grid(bar, NULL));
-    const tb_widget open = tb_button(bar, &(tb_button_desc){.text = "Open"});
+    const tb_widget open = tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Open"));
     TB_TEST_REQUIRE(tb_grid(open, NULL));
-    (void)tb_tooltip(open, &(tb_tooltip_desc){.text = "Open a level"});
-    const tb_widget hidden = tb_button(bar, &(tb_button_desc){.text = "Hidden"});
-    TB_TEST_REQUIRE(tb_grid(hidden, &(tb_grid_options){.column = 1}));
+    (void)tb_tooltip(open, TB_TEMPORARY(tb_tooltip_desc, .text = "Open a level"));
+    const tb_widget hidden = tb_button(bar, TB_TEMPORARY(tb_button_desc, .text = "Hidden"));
+    TB_TEST_REQUIRE(tb_grid(hidden, TB_TEMPORARY(tb_grid_options, .column = 1)));
     tb_widget_set_visible(hidden, false);
-    const tb_widget title = tb_label(root, &(tb_label_desc){.text = "Level 1"});
-    TB_TEST_REQUIRE(tb_grid(title, &(tb_grid_options){.row = 1}));
+    const tb_widget title = tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Level 1"));
+    TB_TEST_REQUIRE(tb_grid(title, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(&fixture);
 
     TB_TEST_EXPECT_UINT(tb_gui_accessible_walk(fixture.gui, hear, &log), ==, 4);
@@ -311,15 +314,15 @@ TB_TEST(gui_accessible, a_gui_is_walked_as_it_is_drawn)
     TB_TEST_EXPECT_UINT(log.depths[3], ==, 1);
 
     /* A dialog is the window while it is shown. */
-    const tb_widget dialog = tb_frame(root, &(tb_frame_desc){.padding = 8.0f});
-    TB_TEST_REQUIRE(tb_grid(dialog, &(tb_grid_options){.row = 2}));
+    const tb_widget dialog = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 8.0f));
+    TB_TEST_REQUIRE(tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row = 2)));
     TB_TEST_REQUIRE(tb_widget_set_role(dialog, TB_GUI_ROLE_DIALOG));
     TB_TEST_REQUIRE(tb_widget_set_accessible_name(dialog, "Save changes?"));
-    TB_TEST_REQUIRE(tb_grid(tb_button(dialog, &(tb_button_desc){.text = "Yes"}), NULL));
+    TB_TEST_REQUIRE(tb_grid(tb_button(dialog, TB_TEMPORARY(tb_button_desc, .text = "Yes")), NULL));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_show_modal(dialog));
     gui_update(&fixture);
-    log = (heard){0};
+    log = TB_LITERAL(heard) TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_gui_accessible_walk(fixture.gui, hear, &log), ==, 2);
     TB_TEST_EXPECT_UINT(log.roles[0], ==, TB_GUI_ROLE_DIALOG);
     TB_TEST_EXPECT_STRING(log.names[0], ==, "Save changes?");

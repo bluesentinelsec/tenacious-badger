@@ -50,9 +50,21 @@ static int child_flood(long bytes)
     return 0;
 }
 
+/* The C library's bounds-checked opening of a file, where it has one: a library that has it
+ * may warn of the other. NULL where the file cannot be opened. */
+static FILE *open_stream(const char *path, const char *mode)
+{
+#if defined(__STDC_SECURE_LIB__) || defined(__STDC_LIB_EXT1__)
+    FILE *stream = NULL;
+    return fopen_s(&stream, path, mode) == 0 ? stream : NULL;
+#else
+    return fopen(path, mode);
+#endif
+}
+
 static int child_read(const char *path)
 {
-    FILE *const file = fopen(path, "rb");
+    FILE *const file = open_stream(path, "rb");
     int character = 0;
 
     if (file == NULL)
@@ -79,11 +91,27 @@ static int child_input(void)
     return 0;
 }
 
-static _Noreturn void child_spin(void)
+static TB_NORETURN void child_spin(void)
 {
     for (;;)
     {
     }
+}
+
+/* Writes a variable of the environment as the C library has it, or that there is none. */
+static int child_env(const char *name)
+{
+#if defined(__STDC_SECURE_LIB__) || defined(__STDC_LIB_EXT1__)
+    char value[4096] = {0};
+    size_t size = 0;
+    const bool found = getenv_s(&size, value, sizeof(value), name) == 0 && size > 0;
+#else
+    const char *const value = getenv(name);
+    const bool found = value != NULL;
+#endif
+
+    (void)printf("%s", found ? value : "(unset)");
+    return 0;
 }
 
 int main(int count, char **values)
@@ -115,9 +143,7 @@ int main(int count, char **values)
     }
     if (strcmp(verb, "env") == 0)
     {
-        const char *const value = getenv(first);
-        (void)printf("%s", value != NULL ? value : "(unset)");
-        return 0;
+        return child_env(first);
     }
     if (strcmp(verb, "input") == 0)
     {

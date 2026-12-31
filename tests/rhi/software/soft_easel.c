@@ -186,7 +186,7 @@ easel *easel_open(void)
         const size_t length = tb_str_length(shader_codes[index]);
         easel_shaders[index].hash = tb_hash_bytes(shader_codes[index], length);
     }
-    tb_soft_add_shaders(e->device->state, shader_list, EASEL_SHADERS);
+    tb_soft_add_shaders((soft_device *)e->device->state, shader_list, EASEL_SHADERS);
     for (size_t index = 0; index < EASEL_SHADERS; index++)
     {
         const tb_rhi_shader_desc desc = {.stage = easel_shaders[index].pixel ? TB_RHI_STAGE_PIXEL
@@ -230,7 +230,7 @@ tb_rhi_graphics_pipeline_desc easel_describe(const easel *e, easel_shader vertex
         {.semantic = "COLOR", .format = TB_RHI_FORMAT_R32G32B32A32_FLOAT, .offset = 16}};
     tb_rhi_graphics_pipeline_desc desc = {.vertex = e->shaders[vertex],
                                           .pixel = e->shaders[pixel],
-                                          .colors[0] = TB_RHI_FORMAT_R32G32B32A32_FLOAT,
+                                          .colors = {TB_RHI_FORMAT_R32G32B32A32_FLOAT},
                                           .color_count = 1,
                                           .name = "a case's"};
 
@@ -257,13 +257,13 @@ tb_rhi_pipeline easel_pipeline(easel *e, const tb_rhi_graphics_pipeline_desc *de
 
 void easel_begin(easel *e, float depth)
 {
-    tb_rhi_pass pass = {.colors[0] = {.texture = e->color, .load = TB_RHI_LOAD_CLEAR},
+    tb_rhi_pass pass = {.colors = {{.texture = e->color, .load = TB_RHI_LOAD_CLEAR}},
                         .color_count = 1};
 
     if (depth >= 0.0f)
     {
-        pass.depth =
-            (tb_rhi_depth_target){.texture = e->depth, .load = TB_RHI_LOAD_CLEAR, .clear = depth};
+        pass.depth = TB_LITERAL(tb_rhi_depth_target){
+            .texture = e->depth, .load = TB_RHI_LOAD_CLEAR, .clear = depth};
     }
     e->list = tb_rhi_command_list_begin(e->device);
     tb_rhi_cmd_begin_pass(e->list, &pass);

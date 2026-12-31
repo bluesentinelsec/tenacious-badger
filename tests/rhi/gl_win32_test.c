@@ -22,7 +22,7 @@ TB_TEST(rhi_opengl, wgl_presents_resizes_and_releases_its_game_window)
     }
     TB_TEST_CONTEXT("%s", error.message);
     TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_window_native_of(window, &native);
     TB_TEST_EXPECT_UINT(tb_gl_context_update(context, &error), ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT_UINT(tb_gl_context_present(context, &error), ==, TB_RHI_UNAVAILABLE);
@@ -35,8 +35,8 @@ TB_TEST(rhi_opengl, wgl_presents_resizes_and_releases_its_game_window)
         TB_TEST_REQUIRE_UINT(tb_window_configure(window, &size, NULL), ==, TB_WINDOW_OK);
         TB_TEST_REQUIRE_UINT(tb_gl_context_update(context, &error), ==, TB_RHI_OK);
         RECT parent = {0}, child = {0};
-        TB_TEST_REQUIRE(GetClientRect(native.window, &parent));
-        TB_TEST_REQUIRE(GetClientRect(GetWindow(native.window, GW_CHILD), &child));
+        TB_TEST_REQUIRE(GetClientRect((HWND)native.window, &parent));
+        TB_TEST_REQUIRE(GetClientRect(GetWindow((HWND)native.window, GW_CHILD), &child));
         TB_TEST_EXPECT_BYTES(&parent, &child, sizeof(parent));
         TB_TEST_REQUIRE_UINT(tb_gl_context_vsync(context, attachment == 0, &error), ==, TB_RHI_OK);
         tb_gl_current saved = {0};
@@ -45,7 +45,7 @@ TB_TEST(rhi_opengl, wgl_presents_resizes_and_releases_its_game_window)
         TB_TEST_REQUIRE_UINT(tb_gl_context_present(context, &error), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_gl_context_leave(context, &saved, &error), ==, TB_RHI_OK);
         tb_gl_context_detach(context);
-        TB_TEST_EXPECT_POINTER(GetWindow(native.window, GW_CHILD), ==, NULL);
+        TB_TEST_EXPECT_POINTER(GetWindow((HWND)native.window, GW_CHILD), ==, NULL);
     }
     tb_gl_context_close(context);
     tb_window_destroy(window);

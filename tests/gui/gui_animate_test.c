@@ -17,9 +17,8 @@ static tb_widget box_in(tb_widget parent, float width, float height, int32_t row
 {
     const tb_widget box = gui_box(parent, width, height);
 
-    TB_TEST_REQUIRE(tb_grid(
-        box,
-        &(tb_grid_options){.row = row, .column = column, .sticky = TB_STICKY_N | TB_STICKY_W}));
+    TB_TEST_REQUIRE(tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = row, .column = column,
+                                              .sticky = TB_STICKY_N | TB_STICKY_W)));
     return box;
 }
 
@@ -55,7 +54,7 @@ static void run_for(gui_fixture *fixture, double seconds, double step)
 
 static float number_of(tb_widget widget, const char *name)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, name, &value));
     TB_TEST_REQUIRE_UINT(value.type, ==, TB_GUI_TYPE_FLOAT);
@@ -72,7 +71,7 @@ typedef struct ended
 
 static void on_done(tb_widget widget, bool finished, void *user)
 {
-    ended *const record = user;
+    ended *const record = (ended *)user;
 
     record->widget = widget;
     if (finished)
@@ -98,7 +97,7 @@ static void on_done(tb_widget widget, bool finished, void *user)
 TB_TEST(gui_animate, a_widget_has_an_opacity_a_shift_and_a_scale)
 {
     gui_fixture fixture = {0};
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
@@ -107,7 +106,7 @@ TB_TEST(gui_animate, a_widget_has_an_opacity_a_shift_and_a_scale)
     TB_TEST_EXPECT_FLOAT(tb_widget_shift(box).x, ==, 0.0f);
 
     TB_TEST_EXPECT(tb_widget_set_opacity(box, 0.25f));
-    TB_TEST_EXPECT(tb_widget_set_shift(box, (tb_vec2){3.0f, -4.0f}));
+    TB_TEST_EXPECT(tb_widget_set_shift(box, TB_LITERAL(tb_vec2){3.0f, -4.0f}));
     TB_TEST_EXPECT(tb_widget_set_scale(box, 1.5f));
     TB_TEST_EXPECT_FLOAT(number_of(box, "opacity"), ==, 0.25f);
     TB_TEST_EXPECT_FLOAT(number_of(box, "scale"), ==, 1.5f);
@@ -125,14 +124,14 @@ TB_TEST(gui_animate, a_widget_has_an_opacity_a_shift_and_a_scale)
     TB_TEST_EXPECT(!tb_widget_set(box, "scale", &value));
     TB_TEST_EXPECT(!tb_widget_set_scale(box, -2.0f));
     TB_TEST_EXPECT_FLOAT(tb_widget_scale(box), ==, 1.5f);
-    value = tb_gui_vec2((tb_vec2){9.0f, 8.0f});
+    value = tb_gui_vec2(TB_LITERAL(tb_vec2){9.0f, 8.0f});
     TB_TEST_EXPECT(tb_widget_set(box, "shift", &value));
     TB_TEST_EXPECT_FLOAT(tb_widget_shift(box).x, ==, 9.0f);
 
     /* A widget that is gone has none to set, and reads as one untouched. */
     tb_widget_destroy(box);
     TB_TEST_EXPECT(!tb_widget_set_opacity(box, 0.5f));
-    TB_TEST_EXPECT(!tb_widget_set_shift(box, (tb_vec2){1.0f, 1.0f}));
+    TB_TEST_EXPECT(!tb_widget_set_shift(box, TB_LITERAL(tb_vec2){1.0f, 1.0f}));
     TB_TEST_EXPECT(!tb_widget_set_scale(box, 2.0f));
     TB_TEST_EXPECT_FLOAT(tb_widget_opacity(box), ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(tb_widget_scale(box), ==, 1.0f);
@@ -157,7 +156,7 @@ TB_TEST(gui_animate, a_widget_and_what_is_in_it_are_drawn_moved_sized_and_faded)
     expect_rect(command_at(&fixture, 1).rect, 0.0f, 0.0f, 20.0f, 10.0f);
     expect_rect(command_at(&fixture, 2).rect, 100.0f, 0.0f, 30.0f, 30.0f);
 
-    TB_TEST_REQUIRE(tb_widget_set_shift(outer, (tb_vec2){10.0f, 5.0f}));
+    TB_TEST_REQUIRE(tb_widget_set_shift(outer, TB_LITERAL(tb_vec2){10.0f, 5.0f}));
     TB_TEST_REQUIRE(tb_widget_set_opacity(outer, 0.5f));
     gui_update(&fixture);
     expect_rect(command_at(&fixture, 0).rect, 10.0f, 5.0f, 100.0f, 60.0f);
@@ -171,7 +170,7 @@ TB_TEST(gui_animate, a_widget_and_what_is_in_it_are_drawn_moved_sized_and_faded)
 
     /* Twice the size about its middle, (50, 30): its corner goes to
      * (-50, -30). A widget in it that fades too is fainter still. */
-    TB_TEST_REQUIRE(tb_widget_set_shift(outer, (tb_vec2){0}));
+    TB_TEST_REQUIRE(tb_widget_set_shift(outer, TB_LITERAL(tb_vec2){0}));
     TB_TEST_REQUIRE(tb_widget_set_scale(outer, 2.0f));
     TB_TEST_REQUIRE(tb_widget_set_opacity(inner, 0.5f));
     gui_update(&fixture);
@@ -197,15 +196,16 @@ TB_TEST(gui_animate, a_widget_moved_is_still_clipped_by_what_it_is_in)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.width = 100.0f, .height = 80.0f});
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .width = 100.0f, .height = 80.0f));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
     const tb_widget box = box_in(frame, 40.0f, 20.0f, 0, 0);
     gui_update(&fixture);
     const tb_canvas_rect seen = command_at(&fixture, 0).clip;
     expect_rect(seen, 0.0f, 0.0f, 40.0f, 20.0f);
 
-    TB_TEST_REQUIRE(tb_widget_set_shift(box, (tb_vec2){80.0f, 70.0f}));
+    TB_TEST_REQUIRE(tb_widget_set_shift(box, TB_LITERAL(tb_vec2){80.0f, 70.0f}));
     gui_update(&fixture);
     const tb_ui_command moved = command_at(&fixture, 0);
     expect_rect(moved.rect, 80.0f, 70.0f, 40.0f, 20.0f);
@@ -219,13 +219,13 @@ TB_TEST(gui_animate, a_widget_moved_is_still_clipped_by_what_it_is_in)
 TB_TEST(gui_animate, the_mouse_finds_a_widget_where_it_is_drawn)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
     tb_gui_stats stats = {0};
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
     gui_record_all(box, &log);
-    TB_TEST_REQUIRE(tb_widget_set_shift(box, (tb_vec2){200.0f, 100.0f}));
+    TB_TEST_REQUIRE(tb_widget_set_shift(box, TB_LITERAL(tb_vec2){200.0f, 100.0f}));
     gui_update(&fixture);
 
     /* Where it was laid out, there is nothing now. */
@@ -240,19 +240,19 @@ TB_TEST(gui_animate, the_mouse_finds_a_widget_where_it_is_drawn)
     TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_PRESS, box), ==, 1);
     TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_CLICK, box), ==, 1);
     /* A point of the GUI, as the widget sees it. */
-    const tb_vec2 seen = tb_widget_point(box, (tb_vec2){210.0f, 110.0f});
+    const tb_vec2 seen = tb_widget_point(box, TB_LITERAL(tb_vec2){210.0f, 110.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(seen.x, 10.0f, 1e-3);
     TB_TEST_EXPECT_FLOAT_NEAR(seen.y, 10.0f, 1e-3);
 
     /* Twice its size about its middle, it reaches from (-20, -10) to
      * (60, 30), and a point near its new corner is one near its old. */
-    TB_TEST_REQUIRE(tb_widget_set_shift(box, (tb_vec2){0}));
+    TB_TEST_REQUIRE(tb_widget_set_shift(box, TB_LITERAL(tb_vec2){0}));
     TB_TEST_REQUIRE(tb_widget_set_scale(box, 2.0f));
     gui_update(&fixture);
     gui_move(&fixture, 58.0f, 28.0f);
     tb_gui_stats_of(fixture.gui, &stats);
     TB_TEST_EXPECT(tb_widget_equal(stats.hovered, box));
-    const tb_vec2 corner = tb_widget_point(box, (tb_vec2){58.0f, 28.0f});
+    const tb_vec2 corner = tb_widget_point(box, TB_LITERAL(tb_vec2){58.0f, 28.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(corner.x, 39.0f, 1e-3);
     TB_TEST_EXPECT_FLOAT_NEAR(corner.y, 19.0f, 1e-3);
     gui_move(&fixture, 70.0f, 28.0f);
@@ -260,8 +260,9 @@ TB_TEST(gui_animate, the_mouse_finds_a_widget_where_it_is_drawn)
     TB_TEST_EXPECT(!tb_widget_equal(stats.hovered, box));
     /* With nothing drawn otherwise, a point is itself. */
     TB_TEST_REQUIRE(tb_widget_set_scale(box, 1.0f));
-    TB_TEST_EXPECT_FLOAT(tb_widget_point(box, (tb_vec2){5.0f, 6.0f}).x, ==, 5.0f);
-    TB_TEST_EXPECT_FLOAT(tb_widget_point(TB_WIDGET_NONE, (tb_vec2){5.0f, 6.0f}).y, ==, 6.0f);
+    TB_TEST_EXPECT_FLOAT(tb_widget_point(box, TB_LITERAL(tb_vec2){5.0f, 6.0f}).x, ==, 5.0f);
+    TB_TEST_EXPECT_FLOAT(tb_widget_point(TB_WIDGET_NONE, TB_LITERAL(tb_vec2){5.0f, 6.0f}).y, ==,
+                         6.0f);
     gui_fixture_close(&fixture);
 }
 
@@ -278,13 +279,10 @@ TB_TEST(gui_animate, a_property_goes_to_its_end_over_its_time)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
-    const tb_animation fade =
-        tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                    .to = tb_gui_float(0.0f),
-                                                    .duration = 1.0,
-                                                    .ease = TB_GUI_EASE_LINEAR,
-                                                    .done = on_done,
-                                                    .user = &record});
+    const tb_animation fade = tb_widget_animate(
+        box, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                          .duration = 1.0, .ease = TB_GUI_EASE_LINEAR, .done = on_done,
+                          .user = &record));
     TB_TEST_EXPECT(tb_animation_running(fade));
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 1);
     run_for(&fixture, 0.25, 1.0 / 60.0);
@@ -322,10 +320,9 @@ TB_TEST(gui_animate, an_animation_takes_the_same_time_at_any_frame_rate)
         gui_fixture_open(&fixture, 1.0f);
         const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
         (void)tb_widget_animate(box,
-                                &(tb_animation_desc){.property = "shift",
-                                                     .to = tb_gui_vec2((tb_vec2){200.0f, 0.0f}),
-                                                     .duration = 0.6,
-                                                     .ease = TB_GUI_EASE_IN_OUT});
+                                TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                             .to = tb_gui_vec2(TB_LITERAL(tb_vec2){200.0f, 0.0f}),
+                                             .duration = 0.6, .ease = TB_GUI_EASE_IN_OUT));
         double passed = 0.0;
         while (passed + steps[index] <= 0.3 + 1e-9)
         {
@@ -356,11 +353,9 @@ TB_TEST(gui_animate, an_animation_waits_its_delay_and_starts_where_the_property_
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
     TB_TEST_REQUIRE(tb_widget_set_opacity(box, 0.8f));
-    (void)tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                      .to = tb_gui_float(0.0f),
-                                                      .duration = 1.0,
-                                                      .delay = 0.5,
-                                                      .ease = TB_GUI_EASE_LINEAR});
+    (void)tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                              .to = tb_gui_float(0.0f), .duration = 1.0,
+                                              .delay = 0.5, .ease = TB_GUI_EASE_LINEAR));
     run_for(&fixture, 0.25, 0.05);
     TB_TEST_EXPECT_FLOAT(tb_widget_opacity(box), ==, 0.8f);
     /* Changed while it waits: that is where it starts. */
@@ -371,12 +366,10 @@ TB_TEST(gui_animate, an_animation_waits_its_delay_and_starts_where_the_property_
     TB_TEST_EXPECT_FLOAT(tb_widget_opacity(box), ==, 0.0f);
 
     /* Told where to start, it starts there. */
-    (void)tb_widget_animate(box, &(tb_animation_desc){.property = "scale",
-                                                      .from = tb_gui_float(3.0f),
-                                                      .has_from = true,
-                                                      .to = tb_gui_float(1.0f),
-                                                      .duration = 1.0,
-                                                      .ease = TB_GUI_EASE_LINEAR});
+    (void)tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                              .to = tb_gui_float(1.0f), .from = tb_gui_float(3.0f),
+                                              .has_from = true, .duration = 1.0,
+                                              .ease = TB_GUI_EASE_LINEAR));
     run_for(&fixture, 0.5, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_scale(box), 2.0f, 1e-3);
     gui_fixture_close(&fixture);
@@ -388,34 +381,29 @@ TB_TEST(gui_animate, an_animation_waits_its_delay_and_starts_where_the_property_
 TB_TEST(gui_animate, numbers_and_colors_animate_and_other_properties_are_refused)
 {
     gui_fixture fixture = {0};
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget bar =
-        tb_progressbar(root, &(tb_progressbar_desc){.maximum = 100.0f, .length = 100.0f});
-    const tb_widget picture = tb_image_widget(root, &(tb_image_widget_desc){0});
+    const tb_widget bar = tb_progressbar(
+        root, TB_TEMPORARY(tb_progressbar_desc, .maximum = 100.0f, .length = 100.0f));
+    const tb_widget picture = tb_image_widget(root, TB_TEMPORARY_ZERO(tb_image_widget_desc));
     const tb_widget box = box_in(root, 10.0f, 10.0f, 1, 0);
     TB_TEST_REQUIRE(tb_grid(bar, NULL));
 
-    TB_TEST_EXPECT(tb_animation_running(
-        tb_widget_animate(bar, &(tb_animation_desc){.property = "value",
-                                                    .to = tb_gui_float(80.0f),
-                                                    .duration = 1.0,
-                                                    .ease = TB_GUI_EASE_LINEAR})));
     TB_TEST_EXPECT(tb_animation_running(tb_widget_animate(
-        picture, &(tb_animation_desc){.property = "tint",
-                                      .from = tb_gui_color((tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}),
-                                      .has_from = true,
-                                      .to = tb_gui_color((tb_vec4){0.0f, 0.5f, 1.0f, 0.0f}),
-                                      .duration = 1.0,
-                                      .ease = TB_GUI_EASE_LINEAR})));
+        bar, TB_TEMPORARY(tb_animation_desc, .property = "value", .to = tb_gui_float(80.0f),
+                          .duration = 1.0, .ease = TB_GUI_EASE_LINEAR))));
+    TB_TEST_EXPECT(tb_animation_running(tb_widget_animate(
+        picture, TB_TEMPORARY(tb_animation_desc, .property = "tint",
+                              .to = tb_gui_color(TB_LITERAL(tb_vec4){0.0f, 0.5f, 1.0f, 0.0f}),
+                              .from = tb_gui_color(TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}),
+                              .has_from = true, .duration = 1.0, .ease = TB_GUI_EASE_LINEAR))));
     /* A property that changes a size lays its widget out as it goes. */
     TB_TEST_EXPECT(tb_animation_running(
-        tb_widget_animate(box, &(tb_animation_desc){.property = "size",
-                                                    .to = tb_gui_vec2((tb_vec2){50.0f, 30.0f}),
-                                                    .duration = 1.0,
-                                                    .ease = TB_GUI_EASE_LINEAR})));
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "size",
+                                            .to = tb_gui_vec2(TB_LITERAL(tb_vec2){50.0f, 30.0f}),
+                                            .duration = 1.0, .ease = TB_GUI_EASE_LINEAR))));
     run_for(&fixture, 0.5, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(number_of(bar, "value"), 40.0f, 1e-2);
     TB_TEST_REQUIRE(tb_widget_get(picture, "tint", &value));
@@ -426,21 +414,21 @@ TB_TEST(gui_animate, numbers_and_colors_animate_and_other_properties_are_refused
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(box).width, 32.0f, 1.0);
 
     TB_TEST_EXPECT(!tb_animation_running(tb_widget_animate(
-        box, &(tb_animation_desc){.property = "no_such", .to = tb_gui_float(1.0f)})));
+        box, TB_TEMPORARY(tb_animation_desc, .property = "no_such", .to = tb_gui_float(1.0f)))));
     TB_TEST_EXPECT(!tb_animation_running(tb_widget_animate(
-        box, &(tb_animation_desc){.property = "visible", .to = tb_gui_bool(false)})));
+        box, TB_TEMPORARY(tb_animation_desc, .property = "visible", .to = tb_gui_bool(false)))));
+    TB_TEST_EXPECT(!tb_animation_running(
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                            .to = tb_gui_vec2(TB_LITERAL(tb_vec2){0})))));
     TB_TEST_EXPECT(!tb_animation_running(tb_widget_animate(
-        box, &(tb_animation_desc){.property = "opacity", .to = tb_gui_vec2((tb_vec2){0})})));
-    TB_TEST_EXPECT(
-        !tb_animation_running(tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                          .to = tb_gui_float(0.0f),
-                                                                          .from = tb_gui_bool(true),
-                                                                          .has_from = true})));
-    TB_TEST_EXPECT(!tb_animation_running(tb_widget_animate(
-        box,
-        &(tb_animation_desc){.property = "opacity", .to = tb_gui_float(0.0f), .duration = -1.0})));
-    TB_TEST_EXPECT(!tb_animation_running(tb_widget_animate(
-        TB_WIDGET_NONE, &(tb_animation_desc){.property = "opacity", .to = tb_gui_float(0.0f)})));
+        box, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                          .from = tb_gui_bool(true), .has_from = true))));
+    TB_TEST_EXPECT(!tb_animation_running(
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                            .to = tb_gui_float(0.0f), .duration = -1.0))));
+    TB_TEST_EXPECT(!tb_animation_running(
+        tb_widget_animate(TB_WIDGET_NONE, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                       .to = tb_gui_float(0.0f)))));
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 3);
     gui_fixture_close(&fixture);
 }
@@ -455,22 +443,19 @@ TB_TEST(gui_animate, an_animation_of_a_property_replaces_the_one_before)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
-    const tb_animation out = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                         .to = tb_gui_float(0.0f),
-                                                                         .duration = 1.0,
-                                                                         .ease = TB_GUI_EASE_LINEAR,
-                                                                         .done = on_done,
-                                                                         .user = &first});
+    const tb_animation out = tb_widget_animate(
+        box,
+        TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                     .duration = 1.0, .ease = TB_GUI_EASE_LINEAR, .done = on_done, .user = &first));
     /* Another property's goes on beside it. */
-    const tb_animation grow = tb_widget_animate(
-        box, &(tb_animation_desc){.property = "scale", .to = tb_gui_float(2.0f), .duration = 1.0});
+    const tb_animation grow =
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                            .to = tb_gui_float(2.0f), .duration = 1.0));
     run_for(&fixture, 0.5, 0.05);
-    const tb_animation in = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                        .to = tb_gui_float(1.0f),
-                                                                        .duration = 1.0,
-                                                                        .ease = TB_GUI_EASE_LINEAR,
-                                                                        .done = on_done,
-                                                                        .user = &second});
+    const tb_animation in = tb_widget_animate(
+        box, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(1.0f),
+                          .duration = 1.0, .ease = TB_GUI_EASE_LINEAR, .done = on_done,
+                          .user = &second));
     TB_TEST_EXPECT(!tb_animation_running(out));
     TB_TEST_EXPECT(tb_animation_running(in));
     TB_TEST_EXPECT(tb_animation_running(grow));
@@ -495,23 +480,16 @@ TB_TEST(gui_animate, animations_run_in_sequence)
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
     const tb_widget other = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 1, 0);
     const tb_animation slide =
-        tb_widget_animate(box, &(tb_animation_desc){.property = "shift",
-                                                    .to = tb_gui_vec2((tb_vec2){100.0f, 0.0f}),
-                                                    .duration = 0.5,
-                                                    .ease = TB_GUI_EASE_LINEAR});
-    const tb_animation fade =
-        tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                    .to = tb_gui_float(0.0f),
-                                                    .duration = 0.5,
-                                                    .delay = 0.25,
-                                                    .ease = TB_GUI_EASE_LINEAR,
-                                                    .after = slide});
-    const tb_animation last =
-        tb_widget_animate(other, &(tb_animation_desc){.property = "scale",
-                                                      .to = tb_gui_float(2.0f),
-                                                      .duration = 0.5,
-                                                      .ease = TB_GUI_EASE_LINEAR,
-                                                      .after = fade});
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                            .to = tb_gui_vec2(TB_LITERAL(tb_vec2){100.0f, 0.0f}),
+                                            .duration = 0.5, .ease = TB_GUI_EASE_LINEAR));
+    const tb_animation fade = tb_widget_animate(
+        box,
+        TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                     .duration = 0.5, .delay = 0.25, .ease = TB_GUI_EASE_LINEAR, .after = slide));
+    const tb_animation last = tb_widget_animate(
+        other, TB_TEMPORARY(tb_animation_desc, .property = "scale", .to = tb_gui_float(2.0f),
+                            .duration = 0.5, .ease = TB_GUI_EASE_LINEAR, .after = fade));
     run_for(&fixture, 0.5, 0.05);
     gui_update(&fixture);
     TB_TEST_EXPECT(!tb_animation_running(slide));
@@ -529,11 +507,9 @@ TB_TEST(gui_animate, animations_run_in_sequence)
     TB_TEST_EXPECT(!tb_animation_running(last));
 
     /* After one that has ended: now. */
-    (void)tb_widget_animate(other, &(tb_animation_desc){.property = "scale",
-                                                        .to = tb_gui_float(1.0f),
-                                                        .duration = 0.5,
-                                                        .ease = TB_GUI_EASE_LINEAR,
-                                                        .after = slide});
+    (void)tb_widget_animate(other, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                                .to = tb_gui_float(1.0f), .duration = 0.5,
+                                                .ease = TB_GUI_EASE_LINEAR, .after = slide));
     run_for(&fixture, 0.25, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_scale(other), 1.5f, 1e-3);
     gui_fixture_close(&fixture);
@@ -549,20 +525,13 @@ TB_TEST(gui_animate, an_animation_repeats_there_and_back)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
     const tb_widget pulse = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 1, 0);
-    (void)tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                      .to = tb_gui_float(0.0f),
-                                                      .duration = 1.0,
-                                                      .ease = TB_GUI_EASE_LINEAR,
-                                                      .repeat = 2,
-                                                      .yoyo = true,
-                                                      .done = on_done,
-                                                      .user = &record});
-    const tb_animation forever =
-        tb_widget_animate(pulse, &(tb_animation_desc){.property = "scale",
-                                                      .to = tb_gui_float(2.0f),
-                                                      .duration = 1.0,
-                                                      .ease = TB_GUI_EASE_LINEAR,
-                                                      .repeat = -1});
+    (void)tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                              .to = tb_gui_float(0.0f), .duration = 1.0,
+                                              .ease = TB_GUI_EASE_LINEAR, .repeat = 2, .yoyo = true,
+                                              .done = on_done, .user = &record));
+    const tb_animation forever = tb_widget_animate(
+        pulse, TB_TEMPORARY(tb_animation_desc, .property = "scale", .to = tb_gui_float(2.0f),
+                            .duration = 1.0, .ease = TB_GUI_EASE_LINEAR, .repeat = -1));
     run_for(&fixture, 0.75, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_opacity(box), 0.25f, 1e-3);
     /* The second run goes back. */
@@ -598,12 +567,10 @@ TB_TEST(gui_animate, animations_are_stopped_where_they_are_or_at_their_ends)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
-    tb_animation fade = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                    .to = tb_gui_float(0.0f),
-                                                                    .duration = 1.0,
-                                                                    .ease = TB_GUI_EASE_LINEAR,
-                                                                    .done = on_done,
-                                                                    .user = &record});
+    tb_animation fade = tb_widget_animate(
+        box, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                          .duration = 1.0, .ease = TB_GUI_EASE_LINEAR, .done = on_done,
+                          .user = &record));
     run_for(&fixture, 0.5, 0.05);
     TB_TEST_EXPECT(tb_animation_stop(fade, false));
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_opacity(box), 0.5f, 1e-3);
@@ -611,20 +578,17 @@ TB_TEST(gui_animate, animations_are_stopped_where_they_are_or_at_their_ends)
     run_for(&fixture, 1.0, 0.05);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_opacity(box), 0.5f, 1e-3);
 
-    fade = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                       .to = tb_gui_float(0.0f),
-                                                       .duration = 1.0,
-                                                       .delay = 5.0,
-                                                       .done = on_done,
-                                                       .user = &record});
+    fade = tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                               .to = tb_gui_float(0.0f), .duration = 1.0,
+                                               .delay = 5.0, .done = on_done, .user = &record));
     TB_TEST_EXPECT(tb_animation_stop(fade, true));
     TB_TEST_EXPECT_FLOAT(tb_widget_opacity(box), ==, 0.0f);
     TB_TEST_EXPECT_INT(record.finished, ==, 1);
 
     (void)tb_widget_fade(box, 1.0f, 1.0);
-    (void)tb_widget_slide_in(box, (tb_vec2){50.0f, 0.0f}, 1.0);
-    (void)tb_widget_animate(
-        box, &(tb_animation_desc){.property = "scale", .to = tb_gui_float(2.0f), .duration = 1.0});
+    (void)tb_widget_slide_in(box, TB_LITERAL(tb_vec2){50.0f, 0.0f}, 1.0);
+    (void)tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                              .to = tb_gui_float(2.0f), .duration = 1.0));
     TB_TEST_EXPECT_UINT(tb_widget_stop_animations(box, true), ==, 3);
     TB_TEST_EXPECT_FLOAT(tb_widget_opacity(box), ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(tb_widget_shift(box).x, ==, 0.0f);
@@ -645,20 +609,15 @@ TB_TEST(gui_animate, a_widget_destroyed_takes_its_animations_with_it)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 0, 0);
     const tb_widget other = box_in(tb_gui_root(fixture.gui), 40.0f, 20.0f, 1, 0);
-    (void)tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                      .to = tb_gui_float(0.0f),
-                                                      .duration = 1.0,
-                                                      .done = on_done,
-                                                      .user = &record});
-    (void)tb_widget_animate(other, &(tb_animation_desc){.property = "opacity",
-                                                        .to = tb_gui_float(0.0f),
-                                                        .duration = 0.2,
-                                                        .done = on_done,
-                                                        .user = &destroys});
+    (void)tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                              .to = tb_gui_float(0.0f), .duration = 1.0,
+                                              .done = on_done, .user = &record));
+    (void)tb_widget_animate(other, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                .to = tb_gui_float(0.0f), .duration = 0.2,
+                                                .done = on_done, .user = &destroys));
     /* A second of the widget's that its callback destroys. */
-    (void)tb_widget_animate(
-        other,
-        &(tb_animation_desc){.property = "scale", .to = tb_gui_float(2.0f), .duration = 5.0});
+    (void)tb_widget_animate(other, TB_TEMPORARY(tb_animation_desc, .property = "scale",
+                                                .to = tb_gui_float(2.0f), .duration = 5.0));
     run_for(&fixture, 0.1, 0.05);
     tb_widget_destroy(box);
     run_for(&fixture, 0.5, 0.05);
@@ -679,20 +638,19 @@ TB_TEST(gui_animate, a_widget_destroyed_takes_its_animations_with_it)
 TB_TEST(gui_animate, many_animations_run_at_once_and_allocate_nothing_as_they_go)
 {
     gui_fixture fixture = {0};
-    tb_widget boxes[40] = {0};
+    tb_widget boxes[40] = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     for (int32_t index = 0; index < 40; index++)
     {
         boxes[index] = box_in(tb_gui_root(fixture.gui), 10.0f, 10.0f, index / 10, index % 10);
+        (void)tb_widget_animate(boxes[index], TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                           .to = tb_gui_float(0.0f),
+                                                           .duration = 1.0 + 0.01 * (double)index));
         (void)tb_widget_animate(boxes[index],
-                                &(tb_animation_desc){.property = "opacity",
-                                                     .to = tb_gui_float(0.0f),
-                                                     .duration = 1.0 + 0.01 * (double)index});
-        (void)tb_widget_animate(boxes[index],
-                                &(tb_animation_desc){.property = "shift",
-                                                     .to = tb_gui_vec2((tb_vec2){5.0f, 5.0f}),
-                                                     .duration = 1.0});
+                                TB_TEMPORARY(tb_animation_desc, .property = "shift",
+                                             .to = tb_gui_vec2(TB_LITERAL(tb_vec2){5.0f, 5.0f}),
+                                             .duration = 1.0));
     }
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 80);
     run_for(&fixture, 0.2, 0.05);
@@ -760,10 +718,10 @@ TB_TEST(gui_animate, every_ease_starts_at_nothing_and_ends_at_all)
 
 static tb_widget screen_in(tb_widget root, bool visible)
 {
-    const tb_widget screen = tb_frame(root, &(tb_frame_desc){0});
-    const tb_widget button = tb_button(screen, &(tb_button_desc){.text = "Play"});
+    const tb_widget screen = tb_frame(root, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget button = tb_button(screen, TB_TEMPORARY(tb_button_desc, .text = "Play"));
 
-    TB_TEST_REQUIRE(tb_grid(screen, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(tb_grid(screen, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     tb_widget_set_visible(screen, visible);
     return screen;
@@ -782,8 +740,10 @@ TB_TEST(gui_animate, one_screen_gives_way_to_another)
         TB_TEST_CONTEXT("transition %d", how);
         gui_fixture_open(&fixture, 1.0f);
         const tb_widget root = tb_gui_root(fixture.gui);
-        TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-        TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
+        TB_TEST_REQUIRE(
+            tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+        TB_TEST_REQUIRE(
+            tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
         const tb_widget menu = screen_in(root, true);
         const tb_widget options = screen_in(root, false);
         gui_update(&fixture);
@@ -868,8 +828,9 @@ TB_TEST(gui_animate, what_cannot_be_animated_changes_nothing)
     gui_update(&fixture);
     TB_TEST_EXPECT(!tb_animation_running(tb_widget_fade(other, NAN, 0.2)));
     TB_TEST_EXPECT(
-        !tb_animation_running(tb_widget_slide_in(other, (tb_vec2){INFINITY, 0.0f}, 0.2)));
-    TB_TEST_EXPECT(!tb_animation_running(tb_widget_slide_in(other, (tb_vec2){0.0f, NAN}, 0.2)));
+        !tb_animation_running(tb_widget_slide_in(other, TB_LITERAL(tb_vec2){INFINITY, 0.0f}, 0.2)));
+    TB_TEST_EXPECT(
+        !tb_animation_running(tb_widget_slide_in(other, TB_LITERAL(tb_vec2){0.0f, NAN}, 0.2)));
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 0);
     for (int how = 0; how < (int)TB_GUI_TRANSITION_COUNT; how++)
     {
@@ -934,7 +895,8 @@ TB_TEST(gui_animate, a_styles_colors_ease_to_those_of_the_next_state)
 
     gui_fixture_open(&fixture, 1.0f);
     tb_gui_set_style_theme(fixture.gui, theme);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT(ground_red(&fixture), ==, 0.0f);
@@ -969,7 +931,8 @@ TB_TEST(gui_animate, a_style_without_a_transition_changes_at_once)
 
     gui_fixture_open(&fixture, 1.0f);
     tb_gui_set_style_theme(fixture.gui, theme);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(&fixture);
     gui_move(&fixture, 5.0f, 5.0f);
@@ -987,7 +950,8 @@ TB_TEST(gui_animate, the_engines_looks_ease_and_the_classic_look_does_not)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     TB_TEST_REQUIRE(tb_gui_set_look(fixture.gui, "badger", TB_GUI_APPEARANCE_DARK));
     gui_update(&fixture);

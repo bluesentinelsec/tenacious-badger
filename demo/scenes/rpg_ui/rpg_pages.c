@@ -28,7 +28,7 @@ typedef struct rpg_tree_data
 
 static tb_vec2 rpg_skill_at(const rpg_skill *skill)
 {
-    return (tb_vec2){skill->x * RPG_TREE_STEP_X, skill->y * RPG_TREE_STEP_Y};
+    return TB_LITERAL(tb_vec2){skill->x * RPG_TREE_STEP_X, skill->y * RPG_TREE_STEP_Y};
 }
 
 /* Show the chosen skill beside the tree. */
@@ -43,9 +43,9 @@ static void rpg_tree_describe(rpg_ui *ui)
     {
         status = "Learned";
     }
-    else if (skill->requires >= 0 && !state->skills[skill->requires].learned)
+    else if (skill->needs >= 0 && !state->skills[skill->needs].learned)
     {
-        (void)tb_fmt_buffer(text, sizeof(text), "Requires %s", state->skills[skill->requires].name);
+        (void)tb_fmt_buffer(text, sizeof(text), "Requires %s", state->skills[skill->needs].name);
         status = text;
     }
     else if (state->skill_points < skill->cost)
@@ -93,12 +93,13 @@ static void rpg_tree_place(rpg_ui *ui, tb_canvas_rect rect)
     for (size_t skill = 1; skill < RPG_SKILLS; skill++)
     {
         const tb_vec2 at = rpg_skill_at(&ui->state->skills[skill]);
-        least = (tb_vec2){fminf(least.x, at.x), fminf(least.y, at.y)};
-        most = (tb_vec2){fmaxf(most.x, at.x), fmaxf(most.y, at.y)};
+        least = TB_LITERAL(tb_vec2){fminf(least.x, at.x), fminf(least.y, at.y)};
+        most = TB_LITERAL(tb_vec2){fmaxf(most.x, at.x), fmaxf(most.y, at.y)};
     }
     ui->tree_view.zoom = 1.0f;
-    ui->tree_view.origin = (tb_vec2){(least.x + most.x) * 0.5f - rect.width * 0.5f,
-                                     (least.y + most.y) * 0.5f - rect.height * 0.5f + 8.0f};
+    ui->tree_view.origin =
+        TB_LITERAL(tb_vec2){(least.x + most.x) * 0.5f - rect.width * 0.5f,
+                            (least.y + most.y) * 0.5f - rect.height * 0.5f + 8.0f};
     ui->tree_placed = true;
 }
 
@@ -155,12 +156,12 @@ static tb_vec2 rpg_tree_measure(tb_widget widget, const void *data)
 {
     (void)widget;
     (void)data;
-    return (tb_vec2){RPG_TREE_WIDTH, RPG_TREE_HEIGHT};
+    return TB_LITERAL(tb_vec2){RPG_TREE_WIDTH, RPG_TREE_HEIGHT};
 }
 
 static void rpg_tree_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const rpg_tree_data *const tree = data;
+    const rpg_tree_data *const tree = (const rpg_tree_data *)data;
     rpg_ui *const ui = tree->ui;
     const rpg_state *const state = ui->state;
     const tb_ui_theme *const palette = tb_gui_theme(ui->gui);
@@ -170,7 +171,7 @@ static void rpg_tree_draw(tb_widget widget, const void *data, tb_gui_paint *pain
     const tb_vec4 quiet = {text.x, text.y, text.z, 0.28f};
     const bool focused = (tb_widget_state(widget) & TB_WIDGET_FOCUS_VISIBLE) != 0;
 
-    tb_gui_paint_fill(paint, rect, 12.0f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.22f});
+    tb_gui_paint_fill(paint, rect, 12.0f, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.22f});
     if (focused)
     {
         tb_gui_paint_outline(paint, rect, 12.0f, 2.0f, accent);
@@ -183,18 +184,19 @@ static void rpg_tree_draw(tb_widget widget, const void *data, tb_gui_paint *pain
     for (size_t skill = 0; skill < RPG_SKILLS; skill++)
     {
         const rpg_skill *const held = &state->skills[skill];
-        if (held->requires < 0)
+        if (held->needs < 0)
         {
             continue;
         }
         /* From the skill it requires, down to it. */
-        const tb_vec2 from = rpg_skill_at(&state->skills[held->requires]);
+        const tb_vec2 from = rpg_skill_at(&state->skills[held->needs]);
         const tb_vec2 to = rpg_skill_at(held);
         const float bend = (to.y - from.y) * 0.5f;
-        tb_gui_paint_curve(paint, (tb_vec2){from.x, from.y + RPG_TREE_NODE},
-                           (tb_vec2){from.x, from.y + bend}, (tb_vec2){to.x, to.y - bend},
-                           (tb_vec2){to.x, to.y - RPG_TREE_NODE}, held->learned ? 3.0f : 2.0f,
-                           held->learned ? accent : quiet);
+        tb_gui_paint_curve(paint, TB_LITERAL(tb_vec2){from.x, from.y + RPG_TREE_NODE},
+                           TB_LITERAL(tb_vec2){from.x, from.y + bend},
+                           TB_LITERAL(tb_vec2){to.x, to.y - bend},
+                           TB_LITERAL(tb_vec2){to.x, to.y - RPG_TREE_NODE},
+                           held->learned ? 3.0f : 2.0f, held->learned ? accent : quiet);
     }
     for (size_t skill = 0; skill < RPG_SKILLS; skill++)
     {
@@ -212,21 +214,22 @@ static void rpg_tree_draw(tb_widget widget, const void *data, tb_gui_paint *pain
                                      size.x + 12.0f, size.y + 4.0f};
 
         tb_gui_paint_circle(paint, at, RPG_TREE_NODE,
-                            held->learned ? accent : (tb_vec4){0.16f, 0.19f, 0.23f, 1.0f});
+                            held->learned ? accent
+                                          : TB_LITERAL(tb_vec4){0.16f, 0.19f, 0.23f, 1.0f});
         tb_gui_paint_arc(paint, at, RPG_TREE_NODE, 0.0f, 1.0f, 2.0f,
                          held->learned || open ? accent : quiet);
         if (skill == ui->skill)
         {
             tb_gui_paint_arc(paint, at, RPG_TREE_NODE + 6.0f, 0.0f, 1.0f, 2.0f, text);
         }
-        tb_gui_paint_fill(paint, name, 6.0f, (tb_vec4){0.07f, 0.09f, 0.11f, 1.0f});
+        tb_gui_paint_fill(paint, name, 6.0f, TB_LITERAL(tb_vec4){0.07f, 0.09f, 0.11f, 1.0f});
         tb_gui_paint_text(paint, &label, name, held->learned || open ? text : quiet);
     }
 }
 
 static bool rpg_tree_event(tb_widget widget, void *data, const tb_gui_event *event)
 {
-    const rpg_tree_data *const tree = data;
+    const rpg_tree_data *const tree = (const rpg_tree_data *)data;
     rpg_ui *const ui = tree->ui;
     const tb_canvas_rect rect = tb_widget_rect(widget);
 
@@ -312,10 +315,10 @@ static bool rpg_tree_event(tb_widget widget, void *data, const tb_gui_event *eve
 }
 
 static const tb_widget_class rpg_tree_kind = {.name = "rpg_tree",
-                                              .role = TB_GUI_ROLE_CANVAS,
                                               .data_size = sizeof(rpg_tree_data),
                                               .flags = TB_WIDGET_CLASS_FOCUSABLE |
                                                        TB_WIDGET_CLASS_FOCUS_ON_CLICK,
+                                              .role = TB_GUI_ROLE_CANVAS,
                                               .measure = rpg_tree_measure,
                                               .draw = rpg_tree_draw,
                                               .event = rpg_tree_event};
@@ -327,7 +330,7 @@ void rpg_register_tree(tb_gui *gui)
 
 static void rpg_on_learn(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
 
     (void)event;
     rpg_tree_learn(ui);
@@ -339,54 +342,56 @@ static void rpg_on_learn(const tb_gui_event *event, void *user)
 static void rpg_on_pages_close(const tb_gui_event *event, void *user)
 {
     (void)event;
-    rpg_ui_back(user);
+    rpg_ui_back((rpg_ui *)user);
 }
 
 void rpg_ui_build_skills(rpg_ui *ui)
 {
     const tb_widget screen = rpg_screen_frame(ui, RPG_SCREEN_SKILLS, "Scrim.Frame");
-    const tb_widget panel = tb_frame(screen, &(tb_frame_desc){.background = true, .border = true});
+    const tb_widget panel =
+        tb_frame(screen, TB_TEMPORARY(tb_frame_desc, .background = true, .border = true));
     const tb_widget title = rpg_text(panel, "Skills", "Title.Label");
     const tb_widget points = rpg_text(panel, "", "Secondary.Label");
     const tb_widget tree = tb_widget_create(panel, &rpg_tree_kind);
     const tb_widget side = tb_frame(panel, NULL);
     const tb_widget name = rpg_text(side, "", "Heading.Label");
     const tb_widget state = rpg_text(side, "", "Eyebrow.Label");
-    const tb_widget text = tb_label(side, &(tb_label_desc){.text = "", .wrap_length = 220.0f});
+    const tb_widget text =
+        tb_label(side, TB_TEMPORARY(tb_label_desc, .text = "", .wrap_length = 220.0f));
     const tb_widget cost = rpg_text(side, "", "Secondary.Label");
     const tb_widget learn = rpg_button(ui, side, "Learn", rpg_on_learn);
     const tb_widget close = rpg_button(ui, side, "Close", rpg_on_pages_close);
     const tb_widget hint =
         rpg_text(panel, "Arrows walk the tree.  Drag to move it, and turn the wheel to zoom.",
                  "Caption.Label");
-    rpg_tree_data *const data = tb_widget_data(tree);
+    rpg_tree_data *const data = (rpg_tree_data *)tb_widget_data(tree);
     const tb_gui_value first = tb_gui_bool(true);
 
     data->ui = ui;
     tb_widget_set_style(panel, "Panel.Frame");
-    (void)tb_grid_row_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_grid(panel, NULL);
-    (void)tb_grid(title, &(tb_grid_options){.sticky = TB_STICKY_W, .pady = {0.0f, RPG_GAP * 1.5f}});
-    (void)tb_grid(points, &(tb_grid_options){
-                              .column = 1, .sticky = TB_STICKY_E, .pady = {0.0f, RPG_GAP * 1.5f}});
-    (void)tb_grid(tree, &(tb_grid_options){.row = 1, .padx = {0.0f, RPG_GROUP_GAP}});
-    (void)tb_grid(side, &(tb_grid_options){.row = 1, .column = 1, .sticky = TB_STICKY_NS});
-    (void)tb_grid(hint, &(tb_grid_options){.row = 2,
-                                           .column_span = 2,
-                                           .sticky = TB_STICKY_W,
-                                           .pady = {RPG_GAP * 1.5f, 0.0f}});
-    (void)tb_grid_column_configure(side, 0, &(tb_grid_track){.minsize = 230.0f});
-    (void)tb_grid_row_configure(side, 4, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(name, &(tb_grid_options){.row = 0, .sticky = TB_STICKY_W});
-    (void)tb_grid(
-        state, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .pady = {2.0f, RPG_GAP * 1.5f}});
-    (void)tb_grid(text, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_W});
-    (void)tb_grid(
-        cost, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_W, .pady = {RPG_GAP * 1.5f, 0.0f}});
-    (void)tb_grid(learn,
-                  &(tb_grid_options){.row = 5, .sticky = TB_STICKY_EW, .pady = {0.0f, RPG_GAP}});
-    (void)tb_grid(close, &(tb_grid_options){.row = 6, .sticky = TB_STICKY_EW});
+    (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W,
+                                      .pady = {0.0f, RPG_GAP * 1.5f}));
+    (void)tb_grid(points, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_E,
+                                       .pady = {0.0f, RPG_GAP * 1.5f}));
+    (void)tb_grid(tree, TB_TEMPORARY(tb_grid_options, .row = 1, .padx = {0.0f, RPG_GROUP_GAP}));
+    (void)tb_grid(side,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1, .sticky = TB_STICKY_NS));
+    (void)tb_grid(hint, TB_TEMPORARY(tb_grid_options, .row = 2, .column_span = 2,
+                                     .sticky = TB_STICKY_W, .pady = {RPG_GAP * 1.5f, 0.0f}));
+    (void)tb_grid_column_configure(side, 0, TB_TEMPORARY(tb_grid_track, .minsize = 230.0f));
+    (void)tb_grid_row_configure(side, 4, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(name, TB_TEMPORARY(tb_grid_options, .row = 0, .sticky = TB_STICKY_W));
+    (void)tb_grid(state, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W,
+                                      .pady = {2.0f, RPG_GAP * 1.5f}));
+    (void)tb_grid(text, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_W));
+    (void)tb_grid(cost, TB_TEMPORARY(tb_grid_options, .row = 3, .sticky = TB_STICKY_W,
+                                     .pady = {RPG_GAP * 1.5f, 0.0f}));
+    (void)tb_grid(learn, TB_TEMPORARY(tb_grid_options, .row = 5, .sticky = TB_STICKY_EW,
+                                      .pady = {0.0f, RPG_GAP}));
+    (void)tb_grid(close, TB_TEMPORARY(tb_grid_options, .row = 6, .sticky = TB_STICKY_EW));
     (void)tb_widget_set(tree, "default_focus", &first);
     ui->parts[RPG_TREE] = tree;
     ui->parts[RPG_TREE_NAME] = name;
@@ -431,7 +436,7 @@ static void rpg_journal_read(rpg_ui *ui)
 
 static void rpg_on_quest(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
     const size_t chosen = tb_listbox_active(event->widget);
 
     if (chosen < RPG_QUESTS)
@@ -444,7 +449,7 @@ static void rpg_on_quest(const tb_gui_event *event, void *user)
 /* The switch was turned: the game follows the quest, or stops. */
 static void rpg_on_follow(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
 
     (void)event;
     ui->state->quests[ui->quest].tracked = tb_var_get_bool(ui->quest_follows);
@@ -454,13 +459,16 @@ void rpg_ui_build_journal(rpg_ui *ui)
 {
     const char *titles[RPG_QUESTS] = {0};
     const tb_widget screen = rpg_screen_frame(ui, RPG_SCREEN_JOURNAL, "Scrim.Frame");
-    const tb_widget panel = tb_frame(screen, &(tb_frame_desc){.background = true, .border = true});
+    const tb_widget panel =
+        tb_frame(screen, TB_TEMPORARY(tb_frame_desc, .background = true, .border = true));
     const tb_widget title = rpg_text(panel, "Journal", "Title.Label");
     const tb_widget page = tb_frame(panel, NULL);
     const tb_widget name = rpg_text(page, "", "Heading.Label");
-    const tb_widget text = tb_label(page, &(tb_label_desc){.text = "", .wrap_length = 380.0f});
+    const tb_widget text =
+        tb_label(page, TB_TEMPORARY(tb_label_desc, .text = "", .wrap_length = 380.0f));
     const tb_widget objective = rpg_text(page, "", "Secondary.Label");
-    const tb_widget progress = tb_progressbar(page, &(tb_progressbar_desc){.length = 380.0f});
+    const tb_widget progress =
+        tb_progressbar(page, TB_TEMPORARY(tb_progressbar_desc, .length = 380.0f));
     const tb_widget close = rpg_button(ui, panel, "Close", rpg_on_pages_close);
     const tb_gui_value first = tb_gui_bool(true);
 
@@ -468,43 +476,37 @@ void rpg_ui_build_journal(rpg_ui *ui)
     {
         titles[quest] = ui->state->quests[quest].title;
     }
-    const tb_widget list = tb_listbox(panel, &(tb_listbox_desc){.width = 220.0f,
-                                                                .command = rpg_on_quest,
-                                                                .user = ui,
-                                                                .items = titles,
-                                                                .item_count = RPG_QUESTS});
+    const tb_widget list =
+        tb_listbox(panel, TB_TEMPORARY(tb_listbox_desc, .width = 220.0f, .command = rpg_on_quest,
+                                       .user = ui, .items = titles, .item_count = RPG_QUESTS));
     ui->quest_follows = tb_var_bool(ui->gui, false);
-    const tb_widget follow = tb_switch(page, &(tb_switch_desc){.text = "Follow on the map",
-                                                               .variable = ui->quest_follows,
-                                                               .command = rpg_on_follow,
-                                                               .user = ui});
+    const tb_widget follow = tb_switch(
+        page, TB_TEMPORARY(tb_switch_desc, .text = "Follow on the map",
+                           .variable = ui->quest_follows, .command = rpg_on_follow, .user = ui));
 
     tb_widget_set_style(panel, "Panel.Frame");
     tb_widget_set_style(text, "Speech.Label");
-    (void)tb_grid_row_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_grid(panel, NULL);
-    (void)tb_grid(
-        title,
-        &(tb_grid_options){.column_span = 2, .sticky = TB_STICKY_W, .pady = {0.0f, RPG_GROUP_GAP}});
-    (void)tb_grid(list, &(tb_grid_options){
-                            .row = 1, .sticky = TB_STICKY_N, .padx = {0.0f, RPG_GROUP_GAP * 1.5f}});
-    (void)tb_grid(page, &(tb_grid_options){.row = 1, .column = 1, .sticky = TB_STICKY_N});
-    (void)tb_grid(close,
-                  &(tb_grid_options){
-                      .row = 2, .column = 1, .sticky = TB_STICKY_E, .pady = {RPG_GROUP_GAP, 0.0f}});
+    (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .column_span = 2, .sticky = TB_STICKY_W,
+                                      .pady = {0.0f, RPG_GROUP_GAP}));
+    (void)tb_grid(list, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_N,
+                                     .padx = {0.0f, RPG_GROUP_GAP * 1.5f}));
+    (void)tb_grid(page,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1, .sticky = TB_STICKY_N));
+    (void)tb_grid(close, TB_TEMPORARY(tb_grid_options, .row = 2, .column = 1, .sticky = TB_STICKY_E,
+                                      .pady = {RPG_GROUP_GAP, 0.0f}));
     /* The page keeps its size whichever quest it shows. */
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.minsize = 380.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.minsize = 96.0f});
-    (void)tb_grid(name, &(tb_grid_options){.row = 0, .sticky = TB_STICKY_W});
-    (void)tb_grid(text, &(tb_grid_options){.row = 1,
-                                           .sticky = TB_STICKY_N | TB_STICKY_W,
-                                           .pady = {RPG_GAP, RPG_GAP * 1.5f}});
-    (void)tb_grid(objective, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_W});
-    (void)tb_grid(
-        progress,
-        &(tb_grid_options){.row = 3, .sticky = TB_STICKY_W, .pady = {RPG_GAP, RPG_GAP * 2.0f}});
-    (void)tb_grid(follow, &(tb_grid_options){.row = 4, .sticky = TB_STICKY_W});
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .minsize = 380.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .minsize = 96.0f));
+    (void)tb_grid(name, TB_TEMPORARY(tb_grid_options, .row = 0, .sticky = TB_STICKY_W));
+    (void)tb_grid(text, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_N | TB_STICKY_W,
+                                     .pady = {RPG_GAP, RPG_GAP * 1.5f}));
+    (void)tb_grid(objective, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_W));
+    (void)tb_grid(progress, TB_TEMPORARY(tb_grid_options, .row = 3, .sticky = TB_STICKY_W,
+                                         .pady = {RPG_GAP, RPG_GAP * 2.0f}));
+    (void)tb_grid(follow, TB_TEMPORARY(tb_grid_options, .row = 4, .sticky = TB_STICKY_W));
     (void)tb_widget_set(list, "default_focus", &first);
     (void)tb_listbox_activate(list, 0);
     (void)tb_listbox_select(list, 0, true);

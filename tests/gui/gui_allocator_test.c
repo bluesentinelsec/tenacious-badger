@@ -24,7 +24,8 @@ static void open_with_allocator(gui_fixture *fixture, const tb_allocator *alloca
     gui_fixture_open(fixture, 1.0f);
     const tb_ui_theme theme = *tb_gui_theme(fixture->gui);
     tb_gui_destroy(fixture->gui);
-    fixture->gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .allocator = allocator});
+    fixture->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme, .allocator = allocator));
     gui_resize(fixture, (uint32_t)GUI_WIDTH, (uint32_t)GUI_HEIGHT, 1.0f);
     gui_update(fixture);
 }
@@ -66,16 +67,17 @@ static bool changed_value(tb_gui *gui, const tb_gui_property *property, const tb
         changed->number = now->number + 2.5f;
         return true;
     case TB_GUI_TYPE_VEC2:
-        changed->vec2 = (tb_vec2){now->vec2.x + 1.5f, now->vec2.y + 3.0f};
+        changed->vec2 = TB_LITERAL(tb_vec2){now->vec2.x + 1.5f, now->vec2.y + 3.0f};
         return true;
     case TB_GUI_TYPE_COLOR:
-        changed->color = (tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
+        changed->color = TB_LITERAL(tb_vec4){0.25f, 0.5f, 0.75f, 1.0f};
         return true;
     case TB_GUI_TYPE_TEXT:
         changed->text = TB_TEXT("One\nTwo\nThree");
         return true;
     case TB_GUI_TYPE_FONT:
-        changed->font = (tb_font_spec){.role = TB_FONT_ROLE_BODY, .weight = 600, .size = 17.0f};
+        changed->font =
+            TB_LITERAL(tb_font_spec){.role = TB_FONT_ROLE_BODY, .weight = 600, .size = 17.0f};
         return true;
     case TB_GUI_TYPE_COMMAND:
         return tb_gui_find_command(gui, "command", &changed->command);
@@ -110,21 +112,22 @@ static void make_every_kind(gui_fixture *fixture, tb_widget parent)
         const tb_widget made = tb_widget_create(parent, kind);
 
         TB_TEST_CONTEXT("kind %s", kind->name);
-        TB_TEST_REQUIRE(tb_grid(made, &(tb_grid_options){.row = (int32_t)kind_index}));
+        TB_TEST_REQUIRE(tb_grid(made, TB_TEMPORARY(tb_grid_options, .row = (int32_t)kind_index)));
         tb_widget_set_name(made, kind->name);
         tb_widget_set_style(made, "changed");
         TB_TEST_REQUIRE(tb_widget_set_accessible_name(made, "A widget of the test"));
         TB_TEST_REQUIRE(tb_widget_set(made, "focus_down", &below));
         TB_TEST_REQUIRE(tb_widget_set_focus_neighbor(made, TB_GUI_NAV_NEXT, parent));
-        TB_TEST_REQUIRE(tb_widget_override_style(
-            made, "text_color", TB_WIDGET_HOVERED,
-            &(tb_style_value){.type = TB_STYLE_COLOR, .color = {1.0f, 0.0f, 0.0f, 1.0f}}));
+        TB_TEST_REQUIRE(
+            tb_widget_override_style(made, "text_color", TB_WIDGET_HOVERED,
+                                     TB_TEMPORARY(tb_style_value, .type = TB_STYLE_COLOR,
+                                                  .color = {1.0f, 0.0f, 0.0f, 1.0f})));
         TB_TEST_REQUIRE(tb_bind(made, TB_GUI_EVENT_COMMAND, ignore, NULL));
         for (size_t index = 0; index < kind->property_count; index++)
         {
             const tb_gui_property *const property = &kind->properties[index];
-            tb_gui_value now = {0};
-            tb_gui_value changed = {0};
+            tb_gui_value now = TB_ZERO;
+            tb_gui_value changed = TB_ZERO;
 
             if ((property->flags & TB_GUI_PROPERTY_READ_ONLY) != 0 ||
                 !tb_widget_get(made, property->name, &now))
@@ -140,15 +143,15 @@ static void make_every_kind(gui_fixture *fixture, tb_widget parent)
          * items keeps the joined text. */
         for (size_t index = 0; index < kind->property_count; index++)
         {
-            tb_gui_value read = {0};
+            tb_gui_value read = TB_ZERO;
             (void)tb_widget_get(made, kind->properties[index].name, &read);
         }
     }
     tb_test_context_clear();
-    TB_TEST_REQUIRE(
-        tb_grid_column_configure(parent, 0, &(tb_grid_track){.weight = 1.0f, .uniform = "all"}));
-    TB_TEST_REQUIRE(
-        tb_grid_row_configure(parent, 0, &(tb_grid_track){.minsize = 4.0f, .uniform = "all"}));
+    TB_TEST_REQUIRE(tb_grid_column_configure(
+        parent, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "all")));
+    TB_TEST_REQUIRE(tb_grid_row_configure(
+        parent, 0, TB_TEMPORARY(tb_grid_track, .minsize = 4.0f, .uniform = "all")));
 }
 
 /* The kinds that hold content of their own, filled as an application fills
@@ -167,33 +170,36 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
     }
 
     const tb_widget combobox =
-        tb_combobox(parent, &(tb_combobox_desc){.values = values, .value_count = 3});
+        tb_combobox(parent, TB_TEMPORARY(tb_combobox_desc, .values = values, .value_count = 3));
     TB_TEST_EXPECT(tb_widget_alive(combobox));
 
     const tb_widget menubar = tb_menubar(parent);
     const tb_widget menu = tb_menu(parent);
     for (int index = 0; index < 12; index++)
     {
-        (void)tb_menu_add(menu, &(tb_menu_item_desc){.label = "&Open", .accelerator = "Ctrl+O"});
+        (void)tb_menu_add(
+            menu, TB_TEMPORARY(tb_menu_item_desc, .label = "&Open", .accelerator = "Ctrl+O"));
     }
     (void)tb_menubar_add(menubar, "&File", menu);
 
     const tb_widget tree = tb_treeview(parent, NULL);
-    (void)tb_treeview_add_column(tree, &(tb_treeview_column_desc){.heading = "Value"});
+    (void)tb_treeview_add_column(tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Value"));
     tb_tree_item branch = TB_TREE_ROOT;
     for (int index = 0; index < 24; index++)
     {
-        const tb_tree_item item = tb_treeview_insert(
-            tree, branch, SIZE_MAX,
-            &(tb_tree_item_desc){
-                .text = "A node", .values = cells, .value_count = 1, .open = true});
+        const tb_tree_item item =
+            tb_treeview_insert(tree, branch, SIZE_MAX,
+                               TB_TEMPORARY(tb_tree_item_desc, .text = "A node", .values = cells,
+                                            .value_count = 1, .open = true));
         TB_TEST_EXPECT(tb_treeview_set_value(tree, item, 1, "another value"));
         branch = index % 4 == 0 ? item : branch;
     }
 
     const tb_widget table = tb_table_view(parent, NULL);
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Name"});
-    (void)tb_table_view_add_column(table, &(tb_table_view_column_desc){.heading = "Size"});
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Name"));
+    (void)tb_table_view_add_column(table,
+                                   TB_TEMPORARY(tb_table_view_column_desc, .heading = "Size"));
 
     const tb_widget notebook = tb_notebook(parent, NULL);
     for (int index = 0; index < 6; index++)
@@ -209,15 +215,14 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
 
     const tb_widget dock = tb_dock(parent, NULL);
     TB_TEST_EXPECT(tb_dock_add(dock, tb_frame(dock, NULL),
-                               &(tb_dock_panel_desc){.id = "scene", .title = "Scene"}));
-    TB_TEST_EXPECT(tb_dock_add(
-        dock, tb_frame(dock, NULL),
-        &(tb_dock_panel_desc){
-            .id = "inspector", .title = "Inspector", .beside = "scene", .side = TB_DOCK_RIGHT}));
+                               TB_TEMPORARY(tb_dock_panel_desc, .id = "scene", .title = "Scene")));
+    TB_TEST_EXPECT(
+        tb_dock_add(dock, tb_frame(dock, NULL),
+                    TB_TEMPORARY(tb_dock_panel_desc, .id = "inspector", .title = "Inspector",
+                                 .beside = "scene", .side = TB_DOCK_RIGHT)));
     TB_TEST_EXPECT(tb_dock_add(dock, tb_frame(dock, NULL),
-                               &(tb_dock_panel_desc){.id = "console",
-                                                     .title = "Console",
-                                                     .floating = {40.0f, 40.0f, 200.0f, 120.0f}}));
+                               TB_TEMPORARY(tb_dock_panel_desc, .id = "console", .title = "Console",
+                                            .floating = {40.0f, 40.0f, 200.0f, 120.0f})));
     TB_TEST_EXPECT(tb_dock_set_title(dock, "console", "Output"));
     TB_TEST_EXPECT(tb_dock_set_default(dock));
 
@@ -225,7 +230,7 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
     TB_TEST_EXPECT(tb_widget_set_text(entry, "some text"));
     const tb_widget box = tb_text_box(parent, NULL);
     TB_TEST_EXPECT(tb_widget_set_text(box, "a line\nanother line\na third line"));
-    (void)tb_tooltip(entry, &(tb_tooltip_desc){.text = "What to type"});
+    (void)tb_tooltip(entry, TB_TEMPORARY(tb_tooltip_desc, .text = "What to type"));
 
     const tb_widget inspector = tb_inspector(parent, NULL);
     TB_TEST_EXPECT(tb_inspector_show_widget(inspector, entry));
@@ -233,9 +238,9 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
     const tb_widget toasts = tb_toasts(parent, NULL);
     TB_TEST_EXPECT(tb_widget_alive(tb_toast(toasts, "Saved")));
 
-    TB_TEST_EXPECT(tb_drag_source(
-        listbox, &(tb_gui_drag_desc){
-                     .type = "item", .data = payload, .size = sizeof(payload), .text = "An item"}));
+    TB_TEST_EXPECT(
+        tb_drag_source(listbox, TB_TEMPORARY(tb_gui_drag_desc, .type = "item", .data = payload,
+                                             .size = sizeof(payload), .text = "An item")));
     (void)tb_gui_message_box(gui, "A question", "Is it so?", TB_MESSAGE_OK, NULL, NULL);
 }
 
@@ -244,7 +249,7 @@ static void make_content(gui_fixture *fixture, tb_widget parent)
 static void make_the_rest(gui_fixture *fixture, tb_widget parent)
 {
     tb_gui *const gui = fixture->gui;
-    const tb_widget label = tb_label(parent, &(tb_label_desc){.text = "Animated"});
+    const tb_widget label = tb_label(parent, TB_TEMPORARY(tb_label_desc, .text = "Animated"));
 
     for (int index = 0; index < 40; index++)
     {
@@ -260,8 +265,8 @@ static void make_the_rest(gui_fixture *fixture, tb_widget parent)
         (void)tb_gui_after(gui, 0.5 + index, ignore_timer, NULL);
     }
     const tb_gui_value faint = tb_gui_float(0.25f);
-    (void)tb_widget_animate(
-        label, &(tb_animation_desc){.property = "opacity", .to = faint, .duration = 0.5});
+    (void)tb_widget_animate(label, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                                .to = faint, .duration = 0.5));
     TB_TEST_EXPECT(tb_gui_set_look(gui, "solarized", TB_GUI_APPEARANCE_LIGHT));
     TB_TEST_EXPECT(tb_gui_set_look(gui, "badger", TB_GUI_APPEARANCE_DARK));
     tb_gui_set_clipboard(gui, TB_TEXT("copied by the test"));
@@ -298,7 +303,7 @@ static void use_it(gui_fixture *fixture)
  * its GUI an arena or a budget of its own. */
 TB_TEST(gui_allocator, a_gui_takes_its_memory_from_its_allocator)
 {
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     gui_fixture fixture = {0};
 
@@ -306,7 +311,8 @@ TB_TEST(gui_allocator, a_gui_takes_its_memory_from_its_allocator)
     const tb_ui_theme theme = *tb_gui_theme(fixture.gui);
     tb_gui_destroy(fixture.gui);
     const size_t heap_before = tb_memory_allocations_made();
-    fixture.gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .allocator = &allocator});
+    fixture.gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme, .allocator = &allocator));
     gui_resize(&fixture, (uint32_t)GUI_WIDTH, (uint32_t)GUI_HEIGHT, 1.0f);
     gui_update(&fixture);
     tb_gui *const gui = fixture.gui;
@@ -315,10 +321,11 @@ TB_TEST(gui_allocator, a_gui_takes_its_memory_from_its_allocator)
     TB_TEST_REQUIRE(tb_gui_register_command(gui, "command", ignore, NULL));
     tb_var_set_name(tb_var_string(gui, "Text"), "var_text");
     const tb_widget kinds = tb_scrollframe(root, NULL);
-    TB_TEST_REQUIRE(tb_grid(kinds, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(tb_grid(kinds, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
     make_every_kind(&fixture, kinds);
     const tb_widget content = tb_frame(root, NULL);
-    TB_TEST_REQUIRE(tb_grid(content, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(
+        tb_grid(content, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NSEW)));
     make_content(&fixture, content);
     make_the_rest(&fixture, content);
     use_it(&fixture);
@@ -347,20 +354,22 @@ static void make_form(tb_widget parent)
 {
     static const char *const values[] = {"Low", "Medium", "High"};
 
-    (void)tb_grid(tb_label(parent, &(tb_label_desc){.text = "Quality"}), NULL);
-    (void)tb_grid(tb_combobox(parent, &(tb_combobox_desc){.values = values, .value_count = 3}),
-                  &(tb_grid_options){.column = 1});
+    (void)tb_grid(tb_label(parent, TB_TEMPORARY(tb_label_desc, .text = "Quality")), NULL);
+    (void)tb_grid(
+        tb_combobox(parent, TB_TEMPORARY(tb_combobox_desc, .values = values, .value_count = 3)),
+        TB_TEMPORARY(tb_grid_options, .column = 1));
     const tb_widget entry = tb_entry(parent, NULL);
     (void)tb_widget_set_text(entry, "a name");
-    (void)tb_grid(entry, &(tb_grid_options){.row = 1});
+    (void)tb_grid(entry, TB_TEMPORARY(tb_grid_options, .row = 1));
     const tb_widget box = tb_text_box(parent, NULL);
     (void)tb_widget_set_text(box, "a line\nanother line");
-    (void)tb_grid(box, &(tb_grid_options){.row = 2});
+    (void)tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = 2));
     const tb_widget entry_of_variable = tb_entry(parent, NULL);
     const tb_gui_value variable = tb_gui_variable(tb_gui_find_var(parent.gui, "var_text"));
     (void)tb_widget_set(entry_of_variable, "variable", &variable);
-    (void)tb_grid(entry_of_variable, &(tb_grid_options){.row = 3});
-    (void)tb_grid_column_configure(parent, 1, &(tb_grid_track){.weight = 1.0f, .uniform = "wide"});
+    (void)tb_grid(entry_of_variable, TB_TEMPORARY(tb_grid_options, .row = 3));
+    (void)tb_grid_column_configure(parent, 1,
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .uniform = "wide"));
 }
 
 /* A widget saved, as text in a buffer of the allocator's; the caller
@@ -383,12 +392,12 @@ TB_TEST(gui_allocator, layouts_and_workspaces_give_back_what_they_take)
 {
     static const char broken[] = "{\"format\": \"badger-gui\", \"version\": 1, \"root\": "
                                  "{\"kind\": \"frame\", \"children\": [{\"kind\": \"nothing\"}]}}";
-    tb_counting_allocator counting = {0};
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     gui_fixture fixture = {0};
     tb_stream stream = {0};
     tb_widget again = TB_WIDGET_NONE;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     open_with_allocator(&fixture, &allocator);
     const tb_widget root = tb_gui_root(fixture.gui);
@@ -414,11 +423,10 @@ TB_TEST(gui_allocator, layouts_and_workspaces_give_back_what_they_take)
 
     const tb_widget dock = tb_dock(root, NULL);
     TB_TEST_REQUIRE(tb_dock_add(dock, tb_frame(dock, NULL),
-                                &(tb_dock_panel_desc){.id = "one", .title = "One"}));
-    TB_TEST_REQUIRE(
-        tb_dock_add(dock, tb_frame(dock, NULL),
-                    &(tb_dock_panel_desc){
-                        .id = "two", .title = "Two", .beside = "one", .side = TB_DOCK_BOTTOM}));
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = "one", .title = "One")));
+    TB_TEST_REQUIRE(tb_dock_add(dock, tb_frame(dock, NULL),
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = "two", .title = "Two",
+                                             .beside = "one", .side = TB_DOCK_BOTTOM)));
     tb_stream_open_buffer(&allocator, &stream);
     TB_TEST_REQUIRE_UINT(tb_dock_save(dock, &stream, NULL), ==, TB_GUI_FILE_OK);
     size_t length = 0;
@@ -442,8 +450,8 @@ TB_TEST(gui_allocator, layouts_and_workspaces_give_back_what_they_take)
  * report. */
 TB_TEST(gui_allocator, two_guis_keep_their_memory_apart)
 {
-    tb_counting_allocator first_counting = {0};
-    tb_counting_allocator second_counting = {0};
+    tb_counting_allocator first_counting = TB_ZERO;
+    tb_counting_allocator second_counting = TB_ZERO;
     const tb_allocator first_allocator = tb_counting_allocator_start(&first_counting);
     const tb_allocator second_allocator = tb_counting_allocator_start(&second_counting);
     gui_fixture first = {0};

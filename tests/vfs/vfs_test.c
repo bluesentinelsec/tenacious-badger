@@ -160,7 +160,7 @@ typedef struct listing
 
 static void collect(void *context, const char *name, size_t length, const tb_vfs_info *info)
 {
-    listing *const list = context;
+    listing *const list = (listing *)context;
     list->length +=
         info->kind == TB_VFS_DIRECTORY
             ? tb_fmt_buffer(list->text + list->length, sizeof(list->text) - list->length, "%s%.*s/",
@@ -172,7 +172,7 @@ static void collect(void *context, const char *name, size_t length, const tb_vfs
 
 static void expect_listing(tb_vfs *vfs, const char *directory, const char *expected)
 {
-    listing list = {0};
+    listing list = TB_ZERO;
     TB_TEST_CONTEXT("listing %s", directory);
     TB_TEST_REQUIRE_UINT(tb_vfs_list(vfs, directory, tb_str_length(directory), collect, &list), ==,
                          TB_VFS_OK);
@@ -201,8 +201,8 @@ TB_TEST(vfs, names_that_could_leave_a_mount_or_mean_something_else_are_refused)
     };
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_stream stream = {0};
-    tb_vfs_info info = {0};
-    listing list = {0};
+    tb_vfs_info info = TB_ZERO;
+    listing list = TB_ZERO;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(refused); index++)
     {
         const size_t length = tb_str_length(refused[index]);
@@ -237,7 +237,7 @@ TB_TEST(vfs, every_kind_of_archive_mounts_from_memory)
         const unsigned char *const bytes =
             make_archive((archive_kind)kind, files, TB_TEST_COUNT_OF(files), &buffer, &length);
         tb_vfs *const vfs = tb_vfs_create(NULL);
-        tb_vfs_info info = {0};
+        tb_vfs_info info = TB_ZERO;
         tb_stream stream = {0};
         TB_TEST_CONTEXT("%s", archive_names[kind]);
         TB_TEST_REQUIRE_UINT(
@@ -257,9 +257,9 @@ TB_TEST(vfs, every_kind_of_archive_mounts_from_memory)
         TB_TEST_EXPECT_UINT(tb_vfs_open(vfs, "textures", 8, NULL, &stream), ==, TB_VFS_NOT_A_FILE);
         TB_TEST_EXPECT_UINT(tb_vfs_open(vfs, "textures/stone.txt", 18, NULL, &stream), ==,
                             TB_VFS_NOT_FOUND);
-        TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "readme.txt", 10, collect, &(listing){0}), ==,
-                            TB_VFS_NOT_A_DIRECTORY);
-        TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "music", 5, collect, &(listing){0}), ==,
+        TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "readme.txt", 10, collect, TB_TEMPORARY_ZERO(listing)),
+                            ==, TB_VFS_NOT_A_DIRECTORY);
+        TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "music", 5, collect, TB_TEMPORARY_ZERO(listing)), ==,
                             TB_VFS_NOT_FOUND);
         TB_TEST_EXPECT_POINTER(stream.functions, ==, NULL);
         tb_vfs_destroy(vfs);
@@ -300,7 +300,7 @@ TB_TEST(vfs, what_cannot_be_mounted_is_refused_and_says_why)
                         TB_VFS_MALFORMED);
     (void)tb_stream_close(&buffer);
     /* Nothing was mounted. */
-    TB_TEST_EXPECT_UINT(tb_vfs_query(vfs, "readme.txt", 10, &(tb_vfs_info){0}), ==,
+    TB_TEST_EXPECT_UINT(tb_vfs_query(vfs, "readme.txt", 10, TB_TEMPORARY_ZERO(tb_vfs_info)), ==,
                         TB_VFS_NOT_FOUND);
     tb_vfs_destroy(vfs);
 }
@@ -359,8 +359,8 @@ static char *scratch_path(const scratch *place, const char *name)
 {
     tb_path_result result = TB_PATH_OK;
     char *const path = tb_path_rooted_join_new(
-        NULL, place->style, (tb_path_view){place->root, tb_str_length(place->root)},
-        (tb_path_view){name, tb_str_length(name)}, &result);
+        NULL, place->style, TB_LITERAL(tb_path_view){place->root, tb_str_length(place->root)},
+        TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &result);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     return path;
 }
@@ -369,14 +369,15 @@ static void scratch_write(const scratch *place, const char *name, const char *te
 {
     char *const path = scratch_path(place, name);
     tb_path_result result = TB_PATH_OK;
-    char *const parent =
-        tb_path_parent_new(NULL, place->style, (tb_path_view){path, tb_str_length(path)}, &result);
+    char *const parent = tb_path_parent_new(
+        NULL, place->style, TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &result);
     TB_TEST_REQUIRE_POINTER(parent, !=, NULL);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){parent, tb_str_length(parent)}), ==,
-                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
+        tb_fs_make_directories(TB_LITERAL(tb_path_view){parent, tb_str_length(parent)}), ==,
         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
     tb_str_free(NULL, parent);
     tb_str_free(NULL, path);
 }
@@ -384,8 +385,9 @@ static void scratch_write(const scratch *place, const char *name, const char *te
 static void scratch_open(scratch *place)
 {
     place->style = tb_fs_native_style();
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, place->root, sizeof(place->root)),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, place->root, sizeof(place->root)), ==,
+        TB_FS_OK);
 }
 
 /* Remove what the tests put in the scratch directory, deepest first. */
@@ -394,10 +396,10 @@ static void scratch_remove(const scratch *place, const char *const *names, size_
     for (size_t index = count; index > 0; index--)
     {
         char *const path = scratch_path(place, names[index - 1]);
-        (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+        (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
         tb_str_free(NULL, path);
     }
-    (void)tb_fs_remove((tb_path_view){place->root, tb_str_length(place->root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){place->root, tb_str_length(place->root)});
 }
 
 TB_TEST(vfs, a_directory_mount_reads_the_disk_live)
@@ -407,7 +409,7 @@ TB_TEST(vfs, a_directory_mount_reads_the_disk_live)
         "textures/sky/day.txt", "sounds",   "sounds/wind.txt",   "late.txt"};
     static scratch place;
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_stream stream = {0};
     scratch_open(&place);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(files); index++)
@@ -421,7 +423,7 @@ TB_TEST(vfs, a_directory_mount_reads_the_disk_live)
     TB_TEST_EXPECT_UINT(tb_vfs_open(vfs, "textures", 8, NULL, &stream), ==, TB_VFS_NOT_A_FILE);
     TB_TEST_EXPECT_UINT(tb_vfs_open(vfs, "missing.txt", 11, NULL, &stream), ==, TB_VFS_NOT_FOUND);
     TB_TEST_EXPECT_UINT(tb_vfs_open(vfs, "readme.txt/x", 12, NULL, &stream), ==, TB_VFS_NOT_FOUND);
-    TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "readme.txt", 10, collect, &(listing){0}), ==,
+    TB_TEST_EXPECT_UINT(tb_vfs_list(vfs, "readme.txt", 10, collect, TB_TEMPORARY_ZERO(listing)), ==,
                         TB_VFS_NOT_A_DIRECTORY);
     /* A file added after the mount is seen. */
     TB_TEST_EXPECT_UINT(tb_vfs_query(vfs, "late.txt", 8, &info), ==, TB_VFS_NOT_FOUND);
@@ -463,8 +465,9 @@ TB_TEST(vfs, an_archive_file_mounts_and_stays_open)
     char *path = NULL;
     scratch_open(&place);
     path = scratch_path(&place, "game.pkg");
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, bytes, length),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, bytes, length), ==,
+        TB_FS_OK);
     (void)tb_stream_close(&buffer);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_archive_file(vfs, "", 0, path, game_key, 0), ==, TB_VFS_OK);
     expect_samples(vfs, "");
@@ -527,7 +530,7 @@ TB_TEST(vfs, mount_points_place_archives_in_the_namespace)
     const unsigned char *const bytes =
         make_archive(ARCHIVE_ZIP, files, TB_TEST_COUNT_OF(files), &buffer, &length);
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     tb_stream stream = {0};
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_archive_memory(vfs, "mods/one", 8, bytes, length, NULL, 0),
                          ==, TB_VFS_OK);
@@ -577,14 +580,14 @@ static tb_vfs_result greeting_query(void *state, const char *name, size_t length
     (void)state;
     if (length == 0)
     {
-        *info = (tb_vfs_info){.kind = TB_VFS_DIRECTORY};
+        *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_DIRECTORY};
         return TB_VFS_OK;
     }
     if (length != 5 || memcmp(name, "hello", 5) != 0)
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = 8};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = 8};
     return TB_VFS_OK;
 }
 
@@ -604,7 +607,7 @@ static tb_vfs_result greeting_list(void *state, const char *directory, size_t le
 
 static void greeting_release(void *state)
 {
-    greeting_source *const source = state;
+    greeting_source *const source = (greeting_source *)state;
     source->releases++;
 }
 
@@ -641,7 +644,7 @@ typedef struct reader_job
 
 static void read_everything(void *context)
 {
-    reader_job *const job = context;
+    reader_job *const job = (reader_job *)context;
     static const char *const prefixes[] = {"plain/", "hidden/", "zip/", "tar/"};
     char name[128] = {0};
     for (size_t round = 0; round < 25; round++)
@@ -679,10 +682,10 @@ TB_TEST(vfs, many_threads_read_every_kind_of_mount_at_once)
         THREADS = 8
     };
     static const char *const points[ARCHIVE_KINDS] = {"plain", "hidden", "zip", "tar"};
-    tb_stream buffers[ARCHIVE_KINDS] = {0};
+    tb_stream buffers[ARCHIVE_KINDS] = TB_ZERO;
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    tb_thread threads[THREADS] = {0};
-    reader_job jobs[THREADS] = {0};
+    tb_thread threads[THREADS] = TB_ZERO;
+    reader_job jobs[THREADS] = TB_ZERO;
     for (int kind = 0; kind < ARCHIVE_KINDS; kind++)
     {
         size_t length = 0;
@@ -695,7 +698,7 @@ TB_TEST(vfs, many_threads_read_every_kind_of_mount_at_once)
     }
     for (size_t index = 0; index < THREADS; index++)
     {
-        jobs[index] = (reader_job){.vfs = vfs};
+        jobs[index] = TB_LITERAL(reader_job){.vfs = vfs};
         tb_thread_create(&threads[index], read_everything, &jobs[index]);
     }
     for (size_t index = 0; index < THREADS; index++)
@@ -734,7 +737,7 @@ static void vfs_contract(void *context)
         (void)tb_vfs_open(vfs, "a", 1, NULL, &stream);
         break;
     case 2:
-        (void)tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&incomplete, NULL}, 0);
+        (void)tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&incomplete, NULL}, 0);
         break;
     case 3:
         (void)tb_vfs_list(vfs, "", 0, NULL, NULL);

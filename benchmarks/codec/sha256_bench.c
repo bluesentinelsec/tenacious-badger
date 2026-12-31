@@ -18,7 +18,7 @@ typedef struct sha256_bench_state
 
 static void run_sha256(void *context)
 {
-    const sha256_bench_state *const state = context;
+    const sha256_bench_state *const state = (const sha256_bench_state *)context;
     uint8_t digest[TB_SHA256_SIZE] = {0};
     tb_sha256(state->bytes, state->size, digest);
     tb_bench_keep(digest[0]);
@@ -26,7 +26,7 @@ static void run_sha256(void *context)
 
 static void run_hmac(void *context)
 {
-    const sha256_bench_state *const state = context;
+    const sha256_bench_state *const state = (const sha256_bench_state *)context;
     uint8_t mac[TB_SHA256_SIZE] = {0};
     tb_hmac_sha256(state->bytes, 32, state->bytes + 32, 64, mac);
     tb_bench_keep(mac[0]);
@@ -44,7 +44,7 @@ void tb_bench_sha256(tb_bench *bench)
         return;
     }
     state.size = tb_bench_size(bench, SHA256_SIZE);
-    state.bytes = tb_malloc(state.size < 96 ? 96 : state.size);
+    state.bytes = (unsigned char *)tb_malloc(state.size < 96 ? 96 : state.size);
     for (size_t index = 0; index < (state.size < 96 ? 96 : state.size); index++)
     {
         state.bytes[index] = (unsigned char)tb_bench_random(&random);

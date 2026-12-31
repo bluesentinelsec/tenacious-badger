@@ -45,7 +45,7 @@ static void write_archive(const zip_state *state, tb_stream *sink)
 
 static void run_write(void *context)
 {
-    const zip_state *const state = context;
+    const zip_state *const state = (const zip_state *)context;
     tb_stream sink = {0};
     size_t length = 0;
     tb_stream_open_buffer(NULL, &sink);
@@ -57,7 +57,7 @@ static void run_write(void *context)
 
 static void run_read(void *context)
 {
-    const zip_state *const state = context;
+    const zip_state *const state = (const zip_state *)context;
     static unsigned char buffer[16384];
     tb_stream source = {0};
     tb_zip_archive *archive = NULL;
@@ -98,7 +98,7 @@ void tb_bench_zip(tb_bench *bench)
         return;
     }
     state.files = tb_bench_size(bench, ZIP_FILES);
-    state.data = tb_malloc(ZIP_FILE_SIZE);
+    state.data = (unsigned char *)tb_malloc(ZIP_FILE_SIZE);
     for (size_t index = 0; index < ZIP_FILE_SIZE; index++)
     {
         state.data[index] =

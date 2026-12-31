@@ -36,14 +36,14 @@ static uint64_t fake_clock(void)
 
 static void fake_close(void *native)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
 
     backend->closed = true;
 }
 
 static void fake_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
 
     (void)now;
     backend->polls++;
@@ -53,7 +53,7 @@ static void fake_poll(void *native, uint64_t now, tb_gamepad_pad *pads)
 static void fake_rumble(void *native, size_t slot, float low_frequency, float high_frequency,
                         double seconds)
 {
-    fake_backend *const backend = native;
+    fake_backend *const backend = (fake_backend *)native;
 
     backend->rumbles++;
     backend->last_slot = slot;
@@ -82,14 +82,14 @@ static const tb_gamepad_ops fake_mapped_ops = {
 
 static void plug(fake_backend *backend, size_t slot, uint64_t serial, bool rumble)
 {
-    backend->pads[slot] = (tb_gamepad_pad){.serial = serial};
+    backend->pads[slot] = TB_LITERAL(tb_gamepad_pad){.serial = serial};
     backend->pads[slot].info.capabilities = rumble ? TB_GAMEPAD_CAPABILITY_RUMBLE : 0u;
     tb_gamepad_copy_name(backend->pads[slot].info.name, "Pad", 3);
 }
 
 static void expect_event(tb_gamepad_system *system, tb_gamepad_event_type type, size_t slot)
 {
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
     TB_TEST_EXPECT_INT(event.type, ==, type);
@@ -100,11 +100,11 @@ static void expect_event(tb_gamepad_system *system, tb_gamepad_event_type type, 
  * and all zero; one replaced between two polls, by its serial, is both. */
 TB_TEST(platform_gamepad_front, pads_that_come_and_go_are_events)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
@@ -127,7 +127,7 @@ TB_TEST(platform_gamepad_front, pads_that_come_and_go_are_events)
     expect_event(system, TB_GAMEPAD_EVENT_CONNECTED, 2);
 
     /* What a backend leaves of an empty slot is not reported. */
-    backend.pads[2] = (tb_gamepad_pad){.state.buttons = 1u};
+    backend.pads[2] = TB_LITERAL(tb_gamepad_pad){.state = {.buttons = 1u}};
     tb_gamepad_system_poll(system);
     expect_event(system, TB_GAMEPAD_EVENT_DISCONNECTED, 2);
     tb_gamepad_get_state(system, 2, &state);
@@ -144,7 +144,7 @@ TB_TEST(platform_gamepad_front, pads_that_come_and_go_are_events)
  * time is up; a new vibration rescales what runs for what time is left. */
 TB_TEST(platform_gamepad_front, rumble_is_scaled_and_timed)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *system = NULL;
 
     fake_now = 5u * FAKE_NANOSECONDS_PER_SECOND;
@@ -154,7 +154,8 @@ TB_TEST(platform_gamepad_front, rumble_is_scaled_and_timed)
     tb_gamepad_system_set_vibration(system, 0.5f);
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 0);
 
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 1, &(tb_gamepad_rumble_desc){2.0f, 0.5f, 0.25}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 1, TB_TEMPORARY(tb_gamepad_rumble_desc, 2.0f, 0.5f, 0.25)));
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 1);
     TB_TEST_EXPECT_UINT(backend.last_slot, ==, 1);
     TB_TEST_EXPECT_FLOAT_NEAR(backend.low, 0.5f, 1e-6f);
@@ -178,11 +179,13 @@ TB_TEST(platform_gamepad_front, rumble_is_scaled_and_timed)
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 3);
 
     /* No vibration stops what runs. */
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 1, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 10.0}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 1, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 10.0)));
     tb_gamepad_system_set_vibration(system, 0.0f);
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 5);
     TB_TEST_EXPECT_FLOAT(backend.low, ==, 0.0f);
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 1, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 10.0}));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 1, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 10.0)));
 
     tb_gamepad_system_close(system);
 }
@@ -190,19 +193,23 @@ TB_TEST(platform_gamepad_front, rumble_is_scaled_and_timed)
 /* A rumble of no time or no strength stops one that runs, and starts none. */
 TB_TEST(platform_gamepad_front, a_rumble_of_nothing_stops)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
 
     plug(&backend, 0, 1, true);
     tb_gamepad_system_poll(system);
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.3f, 0.0f, 1.0}));
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.3f, 0.3f, 0.0}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.3f, 0.0f, 1.0)));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.3f, 0.3f, 0.0)));
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 2);
     TB_TEST_EXPECT_FLOAT(backend.low, ==, 0.0f);
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){-1.0f, 0.0f, 1.0}));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, -1.0f, 0.0f, 1.0)));
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 3);
     /* An hour at most. */
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 0.0f, 1e9}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 0.0f, 1e9)));
     TB_TEST_EXPECT_FLOAT_NEAR((float)backend.seconds, 3600.0f, 1e-3f);
     tb_gamepad_system_close(system);
     TB_TEST_EXPECT_UINT(backend.rumbles, ==, 5);
@@ -213,7 +220,7 @@ TB_TEST(platform_gamepad_front, a_rumble_of_nothing_stops)
  * sent to them. */
 TB_TEST(platform_gamepad_front, only_pads_with_motors_rumble)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
     const tb_gamepad_rumble_desc rumble = {1.0f, 1.0f, 1.0};
 
@@ -229,13 +236,14 @@ TB_TEST(platform_gamepad_front, only_pads_with_motors_rumble)
  * and the pad that comes next does not rumble. */
 TB_TEST(platform_gamepad_front, rumble_stops_when_its_pad_goes)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
 
     plug(&backend, 0, 1, true);
     tb_gamepad_system_poll(system);
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 10.0}));
-    backend.pads[0] = (tb_gamepad_pad){0};
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 10.0)));
+    backend.pads[0] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
     tb_gamepad_system_poll(system);
     plug(&backend, 0, 2, true);
     tb_gamepad_system_poll(system);
@@ -249,7 +257,7 @@ TB_TEST(platform_gamepad_front, rumble_stops_when_its_pad_goes)
  * starts nothing by itself. */
 TB_TEST(platform_gamepad_front, rumble_stops_without_the_focus)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
     const tb_gamepad_rumble_desc rumble = {1.0f, 1.0f, 10.0};
 
@@ -357,9 +365,9 @@ TB_TEST(platform_gamepad_front, steam_names_the_pads_to_leave_alone)
  * controls, and a pad of its own IDs keeps its family. */
 TB_TEST(platform_gamepad_front, a_pads_family_comes_from_its_backend_or_its_ids)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     plug(&backend, 0, 1, false);
     backend.pads[0].info.vendor = 0x054c;
@@ -428,7 +436,7 @@ TB_TEST(platform_gamepad_front, a_backend_is_given_the_mappings_a_game_adds)
                                 "03000000790000000600000010010000,One again,a:b1,leftx:a0,\n"
                                 "03000000790000001100000010010000,Two,a:b0,\n"
                                 "not a mapping\n";
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *system = NULL;
 
     fake_mappings_given = 0;
@@ -462,10 +470,10 @@ TB_TEST(platform_gamepad_front, a_backend_is_given_the_mappings_a_game_adds)
  * the one that left it. */
 TB_TEST(platform_gamepad_front, an_event_says_which_pad_came_or_went)
 {
-    fake_backend backend = {0};
+    fake_backend backend = TB_ZERO;
     tb_gamepad_system *const system = tb_gamepad_system_make(&fake_ops, &backend, fake_clock);
-    tb_gamepad_event event = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_event event = TB_ZERO;
+    tb_gamepad_info info = TB_ZERO;
     uint64_t first = 0;
 
     plug(&backend, 1, 5, true);
@@ -511,7 +519,7 @@ TB_TEST(platform_gamepad_front, an_event_says_which_pad_came_or_went)
     TB_TEST_EXPECT_UINT(event.info.product, ==, 0);
 
     /* It goes: its slot says nothing, and its event what it was. */
-    backend.pads[1] = (tb_gamepad_pad){0};
+    backend.pads[1] = TB_LITERAL(tb_gamepad_pad) TB_ZERO;
     tb_gamepad_system_poll(system);
     TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
     TB_TEST_EXPECT_INT(event.type, ==, TB_GAMEPAD_EVENT_DISCONNECTED);

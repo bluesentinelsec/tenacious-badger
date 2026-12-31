@@ -4,7 +4,9 @@
  * /dev/input. Gamepads are told from other devices, read by the rules or
  * by a mapping, resynchronized after a drop, rumbled, and seen to come and
  * go. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "platform/linux/gamepad_evdev.h"
 #include "platform/linux/gamepad_linux.h"
 
@@ -13,6 +15,7 @@
 #include "badger/fs.h"
 #include "badger/str.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <errno.h>
@@ -61,7 +64,7 @@ typedef struct fake_system
 } fake_system;
 
 /* One test at a time uses it. */
-static fake_system fake = {0};
+static fake_system fake = TB_ZERO;
 
 static uint64_t fake_now = 0;
 
@@ -111,7 +114,7 @@ static int fake_close(int descriptor)
 static ssize_t fake_read(int descriptor, void *buffer, size_t size)
 {
     fake_device *const device = fake_by_descriptor(descriptor);
-    struct input_event *const events = buffer;
+    struct input_event *const events = (struct input_event *)buffer;
     size_t count = 0;
 
     if (device->gone)
@@ -184,11 +187,12 @@ static int fake_ioctl(int descriptor, unsigned long request, void *argument)
     }
     if (number == _IOC_NR(EVIOCGID))
     {
-        *(struct input_id *)argument =
-            (struct input_id){.bustype = description->bus != 0 ? description->bus : BUS_USB,
-                              .vendor = description->vendor,
-                              .product = description->product,
-                              .version = description->version};
+        const struct input_id answer = {
+            .bustype = (uint16_t)(description->bus != 0 ? description->bus : BUS_USB),
+            .vendor = description->vendor,
+            .product = description->product,
+            .version = description->version};
+        *(struct input_id *)argument = answer;
         return 0;
     }
     if (number == _IOC_NR(EVIOCGNAME(0)))
@@ -198,24 +202,24 @@ static int fake_ioctl(int descriptor, unsigned long request, void *argument)
             errno = ENOTTY;
             return -1;
         }
-        (void)tb_fmt_buffer(argument, size, "%s", device->name);
+        (void)tb_fmt_buffer((char *)argument, size, "%s", device->name);
         return (int)tb_str_length(device->name) + 1;
     }
     if (number >= _IOC_NR(EVIOCGABS(0)) && number < _IOC_NR(EVIOCGABS(ABS_CNT)))
     {
         const unsigned long code = number - _IOC_NR(EVIOCGABS(0));
-        *(struct input_absinfo *)argument =
-            (struct input_absinfo){.value = device->values[code],
-                                   .minimum = description->minimum[code],
-                                   .maximum = description->maximum[code],
-                                   .fuzz = description->fuzz[code],
-                                   .flat = description->flat[code],
-                                   .resolution = description->resolution[code]};
+        const struct input_absinfo answer = {.value = device->values[code],
+                                             .minimum = description->minimum[code],
+                                             .maximum = description->maximum[code],
+                                             .fuzz = description->fuzz[code],
+                                             .flat = description->flat[code],
+                                             .resolution = description->resolution[code]};
+        *(struct input_absinfo *)argument = answer;
         return 0;
     }
     if (request == EVIOCSFF)
     {
-        struct ff_effect *const effect = argument;
+        struct ff_effect *const effect = (struct ff_effect *)argument;
         if (effect->id == -1)
         {
             effect->id = 0;
@@ -248,7 +252,7 @@ static void set_bit(uint8_t *bits, uint32_t code)
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void touch(const char *node)
@@ -277,7 +281,7 @@ static fake_device *add_xpad(const char *node, bool writable)
 
     TB_TEST_REQUIRE_UINT(fake.device_count, <, FAKE_DEVICES);
     fake.device_count++;
-    *device = (fake_device){
+    *device = TB_LITERAL(fake_device){
         .name = "Microsoft X-Box One S pad", .readable = true, .writable = writable, .removed = -1};
     (void)tb_fmt_buffer(device->node, sizeof(device->node), "%s", node);
     device->description.vendor = 0x045e;
@@ -303,20 +307,21 @@ static fake_device *add_xpad(const char *node, bool writable)
 
 static void push(fake_device *device, uint16_t type, uint16_t code, int32_t value)
 {
+    const struct input_event event = {.type = type, .code = code, .value = value};
+
     TB_TEST_REQUIRE_UINT(device->queued, <, FAKE_QUEUE);
-    device->queue[device->queued] =
-        (struct input_event){.type = type, .code = code, .value = value};
+    device->queue[device->queued] = event;
     device->queued++;
 }
 
 static tb_gamepad_system *fake_open_system(const char *ignored)
 {
-    char template[] = "/tmp/tb_gamepads_XXXXXX";
+    char pattern[] = "/tmp/tb_gamepads_XXXXXX";
 
-    fake = (fake_system){0};
+    fake = TB_LITERAL(fake_system) TB_ZERO;
     fake_now = 0;
-    TB_TEST_REQUIRE(mkdtemp(template) != NULL);
-    (void)tb_fmt_buffer(fake.directory, sizeof(fake.directory), "%s", template);
+    TB_TEST_REQUIRE(mkdtemp(pattern) != NULL);
+    (void)tb_fmt_buffer(fake.directory, sizeof(fake.directory), "%s", pattern);
     fake.native = tb_linux_gamepads_make(&fake_calls, fake.directory, ignored);
     return tb_gamepad_system_make(&tb_linux_gamepad_ops, fake.native, fake_clock);
 }
@@ -336,7 +341,7 @@ static void fake_close_system(tb_gamepad_system *system)
 
 static void expect_event(tb_gamepad_system *system, tb_gamepad_event_type type, size_t slot)
 {
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_gamepad_system_next_event(system, &event));
     TB_TEST_EXPECT_INT(event.type, ==, type);
@@ -352,10 +357,10 @@ TB_TEST(platform_linux_gamepad, the_first_poll_finds_the_gamepads)
     fake_device *const pad = add_xpad("event4", true);
     fake_device *const keyboard = &fake.devices[fake.device_count];
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     fake.device_count++;
-    *keyboard = (fake_device){.name = "Keyboard", .readable = true, .writable = true};
+    *keyboard = TB_LITERAL(fake_device){.name = "Keyboard", .readable = true, .writable = true};
     (void)tb_fmt_buffer(keyboard->node, sizeof(keyboard->node), "event1");
     set_bit(keyboard->description.keys, KEY_A);
     touch("event1");
@@ -432,7 +437,8 @@ TB_TEST(platform_linux_gamepad, rumble_is_a_force_feedback_effect)
     fake_device *const pad = add_xpad("event0", true);
 
     tb_gamepad_system_poll(system);
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 0.5f, 0.25}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 0.5f, 0.25)));
     TB_TEST_EXPECT_UINT(pad->uploads, ==, 1);
     TB_TEST_EXPECT_UINT(pad->effect.type, ==, FF_RUMBLE);
     TB_TEST_EXPECT_UINT(pad->effect.u.rumble.strong_magnitude, ==, 65535);
@@ -443,7 +449,8 @@ TB_TEST(platform_linux_gamepad, rumble_is_a_force_feedback_effect)
     TB_TEST_EXPECT_INT(pad->writes[0].value, ==, 1);
 
     /* The same effect again, longer than an effect's length can say. */
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){0.5f, 0.5f, 100.0}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 0.5f, 0.5f, 100.0)));
     TB_TEST_EXPECT_INT(pad->effect.id, ==, 0);
     TB_TEST_EXPECT_UINT(pad->effect.replay.length, ==, 0xffff);
 
@@ -458,14 +465,15 @@ TB_TEST(platform_linux_gamepad, rumble_is_a_force_feedback_effect)
 TB_TEST(platform_linux_gamepad, a_pad_read_only_cannot_rumble)
 {
     tb_gamepad_system *const system = fake_open_system(NULL);
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     (void)add_xpad("event0", false);
     tb_gamepad_system_poll(system);
     tb_gamepad_get_info(system, 0, &info);
     TB_TEST_EXPECT(info.name[0] != '\0');
     TB_TEST_EXPECT_HEX(info.capabilities, ==, 0);
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 1.0}));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 1.0)));
     fake_close_system(system);
 }
 
@@ -519,7 +527,7 @@ TB_TEST(platform_linux_gamepad, ignored_unnamed_and_too_many_pads)
 {
     tb_gamepad_system *system = fake_open_system("0x045e/0x0b12");
     fake_device *pad = add_xpad("event0", true);
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
     tb_gamepad_state state = {0};
     size_t connected = 0;
 
@@ -566,7 +574,7 @@ static fake_device *add_generic(const char *node)
 
     TB_TEST_REQUIRE_UINT(fake.device_count, <, FAKE_DEVICES);
     fake.device_count++;
-    *device = (fake_device){
+    *device = TB_LITERAL(fake_device){
         .name = "DragonRise Inc. Generic USB Joystick", .readable = true, .removed = -1};
     (void)tb_fmt_buffer(device->node, sizeof(device->node), "%s", node);
     device->description.vendor = 0x0079;
@@ -619,9 +627,9 @@ TB_TEST(platform_linux_gamepad, a_mapping_reads_a_pad_the_rules_do_not_know)
     static const char on_windows[] = GENERIC_GUID ",On Windows,a:b0,platform:Windows,";
     tb_gamepad_system *const system = fake_open_system(NULL);
     fake_device *const pad = add_generic("event3");
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     tb_gamepad_system_poll(system);
     TB_TEST_EXPECT(!tb_gamepad_system_next_event(system, &event));
@@ -678,9 +686,9 @@ TB_TEST(platform_linux_gamepad, an_added_mapping_rereads_a_connected_pad)
         "030000005e040000120b000000000000,Swapped,a:b1,b:b0,leftx:a0,lefty:a1,platform:Linux,\n";
     tb_gamepad_system *const system = fake_open_system(NULL);
     fake_device *const pad = add_xpad("event0", true);
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     pad->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
     tb_gamepad_system_poll(system);
@@ -717,7 +725,7 @@ TB_TEST(platform_linux_gamepad, the_database_reads_a_pad_before_the_rules_guess)
     fake_device *const pad = add_xpad("event0", true);
     fake_device *const other = add_xpad("event1", true);
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     other->description.product = 0x02ea;
     other->description.version = 0x0408;
@@ -759,9 +767,9 @@ TB_TEST(platform_linux_gamepad, the_rules_read_the_drivers_they_know_first)
     tb_gamepad_mappings *const mappings = give_database(database);
     fake_device *const pad = add_xpad("event0", true);
     fake_device *const touchpad = &fake.devices[fake.device_count];
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
 
     pad->name = "Sony Interactive Entertainment DualSense Wireless Controller";
     pad->description.vendor = 0x054c;
@@ -769,7 +777,7 @@ TB_TEST(platform_linux_gamepad, the_rules_read_the_drivers_they_know_first)
     pad->description.version = 0x8111;
     pad->keys_down[BTN_SOUTH / 8] = (uint8_t)(1u << (BTN_SOUTH % 8));
     fake.device_count++;
-    *touchpad = (fake_device){
+    *touchpad = TB_LITERAL(fake_device){
         .name = "Sony Interactive Entertainment DualSense Wireless Controller Touchpad",
         .readable = true,
         .removed = -1};

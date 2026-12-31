@@ -29,7 +29,7 @@ typedef struct fake_clipboard
 static tb_clipboard_result fake_query(tb_window_system *system, tb_clipboard_id id,
                                       const char *format)
 {
-    fake_clipboard *const fake = system->native;
+    fake_clipboard *const fake = (fake_clipboard *)system->native;
 
     fake->queries++;
     if (id != TB_CLIPBOARD_SYSTEM)
@@ -42,7 +42,7 @@ static tb_clipboard_result fake_query(tb_window_system *system, tb_clipboard_id 
 static tb_clipboard_result fake_read(tb_window_system *system, tb_clipboard_id id,
                                      const char *format, void **bytes, size_t *length)
 {
-    fake_clipboard *const fake = system->native;
+    fake_clipboard *const fake = (fake_clipboard *)system->native;
 
     fake->reads++;
     if (id != TB_CLIPBOARD_SYSTEM)
@@ -51,7 +51,7 @@ static tb_clipboard_result fake_read(tb_window_system *system, tb_clipboard_id i
     }
     if (fake->planted != NULL)
     {
-        char *const copy = tb_malloc(fake->planted_length + 1u);
+        char *const copy = (char *)tb_malloc(fake->planted_length + 1u);
         memcpy(copy, fake->planted, fake->planted_length);
         copy[fake->planted_length] = '\0';
         *bytes = copy;
@@ -64,7 +64,7 @@ static tb_clipboard_result fake_read(tb_window_system *system, tb_clipboard_id i
 static tb_clipboard_result fake_write(tb_window_system *system, tb_clipboard_id id,
                                       const tb_clipboard_item *items, size_t count)
 {
-    fake_clipboard *const fake = system->native;
+    fake_clipboard *const fake = (fake_clipboard *)system->native;
 
     fake->writes++;
     if (id != TB_CLIPBOARD_SYSTEM)
@@ -78,7 +78,7 @@ static tb_clipboard_result fake_write(tb_window_system *system, tb_clipboard_id 
 
 static uint64_t fake_change_count(tb_window_system *system, tb_clipboard_id id)
 {
-    const fake_clipboard *const fake = system->native;
+    const fake_clipboard *const fake = (const fake_clipboard *)system->native;
 
     return id == TB_CLIPBOARD_SYSTEM ? fake->changes : 0;
 }
@@ -97,7 +97,7 @@ static tb_clipboard_result write_text(tb_window_system *system, const char *text
  * none, and never touches the backend. */
 TB_TEST(platform_clipboard_front, a_window_system_without_a_clipboard_is_unavailable)
 {
-    tb_window_system system = {0};
+    tb_window_system system = TB_ZERO;
     void *bytes = &system;
     size_t length = 7;
 
@@ -116,7 +116,7 @@ TB_TEST(platform_clipboard_front, a_window_system_without_a_clipboard_is_unavail
  * count of changes says that it was. */
 TB_TEST(platform_clipboard_front, what_is_written_is_read_in_each_format)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     const tb_clipboard_item items[] = {
         {TB_CLIPBOARD_TEXT, "caf\xC3\xA9\r\nline", 11},
@@ -140,7 +140,7 @@ TB_TEST(platform_clipboard_front, what_is_written_is_read_in_each_format)
         tb_clipboard_read(&system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
     TB_TEST_EXPECT_UINT(length, ==, 11);
-    TB_TEST_EXPECT_STRING(bytes, ==, "caf\xC3\xA9\r\nline");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "caf\xC3\xA9\r\nline");
     tb_free(bytes);
 
     /* Bytes of a format of the program's own come back whole, NULs and all. */
@@ -175,7 +175,7 @@ TB_TEST(platform_clipboard_front, what_is_written_is_read_in_each_format)
 TB_TEST(platform_clipboard_front, a_name_that_is_no_format_is_invalid)
 {
     static const char *const names[] = {"", "two words", "tab\there", "caf\xC3\xA9", "\x7F"};
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     char long_name[TB_CLIPBOARD_FORMAT_CAPACITY + 1] = {0};
     void *bytes = NULL;
@@ -210,7 +210,7 @@ TB_TEST(platform_clipboard_front, a_name_that_is_no_format_is_invalid)
  * clipboard keeps what it had. */
 TB_TEST(platform_clipboard_front, text_that_is_not_text_is_refused_and_nothing_changes)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     const tb_clipboard_item not_utf8 = {TB_CLIPBOARD_TEXT, "\xFF\xFE", 2};
     const tb_clipboard_item with_nul = {TB_CLIPBOARD_TEXT, "a\0b", 3};
@@ -231,7 +231,7 @@ TB_TEST(platform_clipboard_front, text_that_is_not_text_is_refused_and_nothing_c
     TB_TEST_REQUIRE_UINT(
         tb_clipboard_read(&system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
-    TB_TEST_EXPECT_STRING(bytes, ==, "kept");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "kept");
     tb_free(bytes);
 
     /* Text of no characters is text. */
@@ -241,7 +241,7 @@ TB_TEST(platform_clipboard_front, text_that_is_not_text_is_refused_and_nothing_c
         tb_clipboard_read(&system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
     TB_TEST_EXPECT_UINT(length, ==, 0);
-    TB_TEST_EXPECT_STRING(bytes, ==, "");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "");
     tb_free(bytes);
     tb_clipboard_store_clear(&fake.store);
 }
@@ -250,7 +250,7 @@ TB_TEST(platform_clipboard_front, text_that_is_not_text_is_refused_and_nothing_c
  * a NUL the program counted, and bytes that are not UTF-8 are not text. */
 TB_TEST(platform_clipboard_front, text_from_another_program_is_checked)
 {
-    fake_clipboard fake = {0};
+    fake_clipboard fake = TB_ZERO;
     tb_window_system system = {.clipboard = &fake_ops, .native = &fake};
     void *bytes = NULL;
     size_t length = 0;
@@ -261,7 +261,7 @@ TB_TEST(platform_clipboard_front, text_from_another_program_is_checked)
         tb_clipboard_read(&system, TB_CLIPBOARD_SYSTEM, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
         TB_CLIPBOARD_OK);
     TB_TEST_EXPECT_UINT(length, ==, 7);
-    TB_TEST_EXPECT_STRING(bytes, ==, "counted");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "counted");
     tb_free(bytes);
 
     fake.planted = "bad \xC3 text";

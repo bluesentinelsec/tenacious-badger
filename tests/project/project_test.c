@@ -27,17 +27,19 @@ typedef struct tree
 
 static void tree_open(tree *files)
 {
-    *files = (tree){0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, files->root, sizeof(files->root)),
-                         ==, TB_FS_OK);
+    *files = TB_LITERAL(tree) TB_ZERO;
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, files->root, sizeof(files->root)), ==,
+        TB_FS_OK);
 }
 
 static char *tree_path(const tree *files, const char *name)
 {
     tb_path_result result = TB_PATH_OK;
-    char *const path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                        (tb_path_view){files->root, tb_str_length(files->root)},
-                                        (tb_path_view){name, tb_str_length(name)}, &result);
+    char *const path =
+        tb_path_join_new(NULL, tb_fs_native_style(),
+                         TB_LITERAL(tb_path_view){files->root, tb_str_length(files->root)},
+                         TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &result);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     return path;
 }
@@ -45,8 +47,8 @@ static char *tree_path(const tree *files, const char *name)
 static void tree_directory(tree *files, const char *name)
 {
     char *const path = tree_path(files, name);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directory((tb_path_view){path, tb_str_length(path)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directory(TB_LITERAL(tb_path_view){path, tb_str_length(path)}),
+                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(files->count, <, TREE_MOST);
     files->made[files->count] = path;
     files->count++;
@@ -55,9 +57,9 @@ static void tree_directory(tree *files, const char *name)
 static void tree_file(tree *files, const char *name, const char *text)
 {
     char *const path = tree_path(files, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(files->count, <, TREE_MOST);
     files->made[files->count] = path;
     files->count++;
@@ -68,11 +70,13 @@ static void tree_close(tree *files)
     for (size_t index = files->count; index > 0; index--)
     {
         char *const path = files->made[index - 1];
-        TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+        TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                            TB_FS_OK);
         tb_str_free(NULL, path);
     }
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){files->root, tb_str_length(files->root)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_remove(TB_LITERAL(tb_path_view){files->root, tb_str_length(files->root)}), ==,
+        TB_FS_OK);
 }
 
 static const char game_project[] =
@@ -107,7 +111,7 @@ static tb_data_registry *engine_registry(void)
 
 TB_TEST(project_boot, a_project_is_read_from_its_directory)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_project *project = NULL;
 
@@ -131,7 +135,7 @@ TB_TEST(project_boot, a_project_is_read_from_its_directory)
  * in, and says its type. */
 TB_TEST(project_boot, a_tool_loads_to_run_without_a_scene)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_project *project = NULL;
     const tb_project_options options = {.stage = TB_DATA_STAGE_RUN, .development = true};
@@ -152,7 +156,7 @@ TB_TEST(project_boot, a_tool_loads_to_run_without_a_scene)
 /* With a flow, the project starts in its initial state's scene. */
 TB_TEST(project_boot, a_flow_starts_in_its_initial_state)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_project *project = NULL;
 
@@ -173,11 +177,11 @@ TB_TEST(project_boot, a_flow_starts_in_its_initial_state)
 
 TB_TEST(project_boot, a_project_that_cannot_be_read_says_why)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_project *project = NULL;
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
     char *path = NULL;
 
     tree_open(&files);
@@ -219,12 +223,12 @@ TB_TEST(project_boot, a_project_that_cannot_be_read_says_why)
 /* In development the content's directories are mounted, where /Game names them. */
 TB_TEST(project_boot, development_mounts_the_content_directories)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_project *project = NULL;
-    tb_vfs_info info = {0};
+    tb_vfs_info info = TB_ZERO;
     const tb_project_options development = {.development = true};
 
     game_tree(&files);
@@ -248,7 +252,7 @@ TB_TEST(project_boot, development_mounts_the_content_directories)
                         TB_PROJECT_MOUNT_FAILED);
     TB_TEST_REQUIRE_UINT(tb_data_diagnostics_errors(diagnostics), ==, 1);
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         tb_data_diagnostics_at(diagnostics, 0, &diagnostic);
         TB_TEST_EXPECT_STRING(diagnostic.path, ==, "$.content.packages[0].path");
         TB_TEST_EXPECT_STRING(diagnostic.reason, ==, "cannot be mounted");
@@ -264,10 +268,10 @@ TB_TEST(project_boot, development_mounts_the_content_directories)
  * the build's own over those of every build. */
 TB_TEST(project_boot, settings_defaults_are_layered_under_the_players)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_project *project = NULL;
     const tb_project_options development = {.development = true};
 
@@ -300,13 +304,13 @@ TB_TEST(project_boot, settings_defaults_are_layered_under_the_players)
  * they are written, and the rest are applied. */
 TB_TEST(project_boot, settings_a_project_cannot_set_are_reported)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_project *project = NULL;
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     tb_engine_settings_add(settings, NULL, &engine);
     tree_open(&files);
@@ -342,13 +346,13 @@ TB_TEST(project_boot, settings_a_project_cannot_set_are_reported)
  * scenes those name, with every file required to be there. */
 TB_TEST(project_boot, an_export_checks_every_scene_the_project_reaches)
 {
-    tree files = {0};
+    tree files = TB_ZERO;
     tb_data_registry *const registry = engine_registry();
     tb_data_diagnostics *const diagnostics = tb_data_diagnostics_create();
     tb_vfs *const vfs = tb_vfs_create(NULL);
     tb_project *project = NULL;
     const tb_project_options development = {.development = true};
-    tb_data_diagnostic diagnostic = {0};
+    tb_data_diagnostic diagnostic = TB_ZERO;
 
     game_tree(&files);
     TB_TEST_REQUIRE_UINT(tb_project_load(registry, files.root, &development, &project, NULL), ==,

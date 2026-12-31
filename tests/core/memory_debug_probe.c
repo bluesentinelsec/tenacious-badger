@@ -12,7 +12,7 @@ static void install_checking(void)
     TB_TEST_REQUIRE(tb_memory_set_functions(&functions));
 #endif
     (void)tb_memory_debug_set_label("probe");
-    (void)tb_memory_debug_set_site((tb_memory_debug_site){"allocation.c", 42});
+    (void)tb_memory_debug_set_site(TB_LITERAL(tb_memory_debug_site){"allocation.c", 42});
 }
 
 TB_TEST(memory_debug_probe, overrun)
@@ -21,7 +21,7 @@ TB_TEST(memory_debug_probe, overrun)
     size_t offset = 0;
 
     install_checking();
-    block = tb_malloc(8);
+    block = (unsigned char *)tb_malloc(8);
     offset = tb_memory_allocation_count() + 7;
     block[offset] = 0;
     tb_free(block);
@@ -33,7 +33,7 @@ TB_TEST(memory_debug_probe, underrun)
     size_t offset = 0;
 
     install_checking();
-    block = tb_malloc(8);
+    block = (unsigned char *)tb_malloc(8);
     offset = tb_memory_allocation_count();
     block -= offset;
     block[0] = 0;
@@ -54,7 +54,7 @@ TB_TEST(memory_debug_probe, returning_handler)
 
     install_checking();
     tb_memory_debug_set_handler(returning_handler, NULL);
-    block = tb_malloc(8);
+    block = (unsigned char *)tb_malloc(8);
     block[8] = 0;
     tb_free(block);
 }

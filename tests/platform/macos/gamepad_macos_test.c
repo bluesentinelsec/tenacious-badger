@@ -6,6 +6,7 @@
 
 #include "badger/library.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <stdint.h>
@@ -80,8 +81,8 @@ TB_TEST(platform_macos_gamepad, an_extended_gamepad_reads_in_the_standard_layout
     id controller = NULL;
     id gamepad = NULL;
     tb_gamepad_state state = {0};
-    tb_gamepad_info info = {0};
-    tb_gamepad_event event = {0};
+    tb_gamepad_info info = TB_ZERO;
+    tb_gamepad_event event = TB_ZERO;
 
     TB_TEST_REQUIRE_INT(tb_native_gamepad_open(&ops, &native, NULL), ==, TB_GAMEPAD_OK);
     system = tb_gamepad_system_make(ops, native, zero_clock);

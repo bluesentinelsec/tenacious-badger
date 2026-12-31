@@ -18,7 +18,7 @@
  * release. */
 TB_TEST(core_environment, a_variable_is_read_into_a_string_from_the_callers_allocator)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     char *value = NULL;
 

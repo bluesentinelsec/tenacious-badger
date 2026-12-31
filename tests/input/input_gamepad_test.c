@@ -122,7 +122,7 @@ TB_TEST(input_gamepad, sticks_and_triggers_make_buttons_with_hysteresis)
     tb_input *const input = pad_input();
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_action jump = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "jump", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
     const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
     tb_gamepad_state state = {.connected = true};
@@ -130,10 +130,9 @@ TB_TEST(input_gamepad, sticks_and_triggers_make_buttons_with_hysteresis)
     static const float hover[] = {0.21f, 0.15f, 0.19f, 0.11f, 0.2f, 0.12f};
 
     tb_input_context_map(input, gameplay,
-                         &(tb_input_mapping_desc){.action = jump,
-                                                  .key = TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER_BUTTON,
-                                                  .triggers = &pressed,
-                                                  .trigger_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = jump,
+                                      .key = TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER_BUTTON,
+                                      .triggers = &pressed, .trigger_count = 1));
     tb_input_add_context(player, gameplay, 0);
 
     /* The trigger squeezed, then hovering about its threshold: one jump. */
@@ -213,7 +212,7 @@ TB_TEST(input_gamepad, dead_zones_are_applied_once_by_the_settings_modifier)
     tb_input *const input = pad_input();
     tb_input_player *const player = tb_input_player_at(input, 0);
     const tb_input_action move = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "move", .type = TB_INPUT_VALUE_AXIS2D});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "move", .type = TB_INPUT_VALUE_AXIS2D));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
     const tb_input_modifier dead_zone = {.type = TB_INPUT_MODIFIER_SETTINGS,
                                          .source = TB_INPUT_SETTINGS_LEFT_STICK};
@@ -223,10 +222,9 @@ TB_TEST(input_gamepad, dead_zones_are_applied_once_by_the_settings_modifier)
     settings.gamepad_left_dead_zone = 0.2f;
     tb_input_set_settings(input, &settings);
     tb_input_context_map(input, gameplay,
-                         &(tb_input_mapping_desc){.action = move,
-                                                  .key = TB_INPUT_KEY_GAMEPAD_LEFT_STICK,
-                                                  .modifiers = &dead_zone,
-                                                  .modifier_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = move,
+                                      .key = TB_INPUT_KEY_GAMEPAD_LEFT_STICK,
+                                      .modifiers = &dead_zone, .modifier_count = 1));
     tb_input_add_context(player, gameplay, 0);
     state.axes[TB_GAMEPAD_AXIS_LEFT_X] = 0.15f;
     tb_input_feed_gamepad(input, first_pad, &state);

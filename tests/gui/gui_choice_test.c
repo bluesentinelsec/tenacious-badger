@@ -14,7 +14,7 @@ typedef struct calls
 
 static void count_call(const tb_gui_event *event, void *user)
 {
-    calls *const record = user;
+    calls *const record = (calls *)user;
 
     record->count++;
     record->kind = event->kind;
@@ -22,7 +22,7 @@ static void count_call(const tb_gui_event *event, void *user)
 
 static bool selected(tb_widget widget)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, "selected", &value));
     return value.boolean;
@@ -30,7 +30,8 @@ static bool selected(tb_widget widget)
 
 static void place(gui_fixture *fixture, tb_widget widget, int32_t row)
 {
-    TB_TEST_REQUIRE(tb_grid(widget, &(tb_grid_options){.row = row, .sticky = TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_W)));
     gui_update(fixture);
 }
 
@@ -41,15 +42,13 @@ TB_TEST(gui_choice, a_check_button_toggles_its_variable_by_its_values)
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_var music = tb_var_string(fixture.gui, "off");
     calls command = {0};
-    gui_log log = {0};
-    const tb_widget check = tb_checkbutton(root, &(tb_checkbutton_desc){.text = "Music",
-                                                                        .variable = music,
-                                                                        .on_value = "on",
-                                                                        .off_value = "off",
-                                                                        .command = count_call,
-                                                                        .user = &command});
-    const tb_widget twin = tb_checkbutton(
-        root, &(tb_checkbutton_desc){.variable = music, .on_value = "on", .off_value = "off"});
+    gui_log log = TB_ZERO;
+    const tb_widget check =
+        tb_checkbutton(root, TB_TEMPORARY(tb_checkbutton_desc, .text = "Music", .variable = music,
+                                          .on_value = "on", .off_value = "off",
+                                          .command = count_call, .user = &command));
+    const tb_widget twin = tb_checkbutton(root, TB_TEMPORARY(tb_checkbutton_desc, .variable = music,
+                                                             .on_value = "on", .off_value = "off"));
 
     place(&fixture, check, 0);
     place(&fixture, twin, 1);
@@ -100,7 +99,7 @@ TB_TEST(gui_choice, a_check_button_without_a_variable_keeps_its_own_state)
     const tb_widget check = tb_checkbutton(tb_gui_root(fixture.gui), NULL);
     const tb_var flag = tb_var_bool(fixture.gui, false);
     const tb_var count = tb_var_int(fixture.gui, 0);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     place(&fixture, check, 0);
     TB_TEST_EXPECT(!selected(check));
@@ -137,23 +136,21 @@ TB_TEST(gui_choice, radio_buttons_share_a_variable_each_with_its_value)
     const tb_widget group = tb_frame(root, NULL);
     const tb_var level = tb_var_int(fixture.gui, 2);
     calls command = {0};
-    tb_widget radios[3] = {0};
+    tb_widget radios[3] = TB_ZERO;
     static const char *const values[] = {"1", "2", "3"};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     place(&fixture, group, 0);
     for (int32_t index = 0; index < 3; index++)
     {
-        radios[index] = tb_radiobutton(group, &(tb_radiobutton_desc){.text = values[index],
-                                                                     .variable = level,
-                                                                     .value = values[index],
-                                                                     .command = count_call,
-                                                                     .user = &command});
+        radios[index] = tb_radiobutton(
+            group, TB_TEMPORARY(tb_radiobutton_desc, .text = values[index], .variable = level,
+                                .value = values[index], .command = count_call, .user = &command));
         place(&fixture, radios[index], index);
     }
     /* A label after them is no radio button: past the last, the arrows stop. */
-    const tb_widget label = tb_label(group, &(tb_label_desc){.text = "Between"});
-    TB_TEST_REQUIRE(tb_grid(label, &(tb_grid_options){.row = 4}));
+    const tb_widget label = tb_label(group, TB_TEMPORARY(tb_label_desc, .text = "Between"));
+    TB_TEST_REQUIRE(tb_grid(label, TB_TEMPORARY(tb_grid_options, .row = 4)));
     gui_record_all(radios[0], &log);
     TB_TEST_EXPECT(!selected(radios[0]));
     TB_TEST_EXPECT(selected(radios[1]));
@@ -212,8 +209,8 @@ TB_TEST(gui_choice, a_radio_button_alone_chooses_itself)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget radio =
-        tb_radiobutton(tb_gui_root(fixture.gui), &(tb_radiobutton_desc){.text = "Alone"});
+    const tb_widget radio = tb_radiobutton(tb_gui_root(fixture.gui),
+                                           TB_TEMPORARY(tb_radiobutton_desc, .text = "Alone"));
 
     place(&fixture, radio, 0);
     TB_TEST_REQUIRE(tb_widget_focus(radio));
@@ -246,8 +243,10 @@ TB_TEST(gui_choice, they_draw_their_state_and_measure_their_text)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget check = tb_checkbutton(root, &(tb_checkbutton_desc){.text = "Subtitles"});
-    const tb_widget radio = tb_radiobutton(root, &(tb_radiobutton_desc){.text = "Subtitles"});
+    const tb_widget check =
+        tb_checkbutton(root, TB_TEMPORARY(tb_checkbutton_desc, .text = "Subtitles"));
+    const tb_widget radio =
+        tb_radiobutton(root, TB_TEMPORARY(tb_radiobutton_desc, .text = "Subtitles"));
     const tb_widget bare = tb_checkbutton(root, NULL);
 
     place(&fixture, check, 0);

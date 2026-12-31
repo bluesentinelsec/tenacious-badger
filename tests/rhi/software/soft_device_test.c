@@ -35,7 +35,7 @@ TB_TEST(soft_device, it_says_what_it_is_and_what_it_lacks)
                                              .samples = 4,
                                              .usage = TB_RHI_TEXTURE_RENDER_TARGET};
     easel *const e = easel_open();
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_shader shader = {0};
     tb_rhi_pipeline pipeline = {0};
@@ -100,9 +100,9 @@ TB_TEST(soft_device, each_draw_has_its_own_constants)
     for (uint32_t stripe = 0; stripe < STRIPES; stripe++)
     {
         const float push = 10.0f + (float)stripe;
-        tb_rhi_cmd_scissor(
-            e->list,
-            (tb_rhi_rect){.x = (int32_t)stripe * STRIPE, .width = STRIPE, .height = EASEL_HIGH});
+        tb_rhi_cmd_scissor(e->list, TB_LITERAL(tb_rhi_rect){.x = (int32_t)stripe * STRIPE,
+                                                            .width = STRIPE,
+                                                            .height = EASEL_HIGH});
         tb_rhi_cmd_push_constants(e->list, &push, sizeof(push));
         tb_rhi_cmd_constant_buffer(e->list, 0, constants, (uint64_t)(stripe % 2u) * 256u);
         tb_rhi_cmd_draw(e->list, 3, 1, 0, 0);
@@ -138,7 +138,7 @@ TB_TEST(soft_device, depth_is_compared_as_the_pipeline_says)
                  {TB_RHI_COMPARE_GREATER, {0, 0, 1}},       {TB_RHI_COMPARE_NOT_EQUAL, {1, 0, 1}},
                  {TB_RHI_COMPARE_GREATER_EQUAL, {0, 1, 1}}, {TB_RHI_COMPARE_ALWAYS, {1, 1, 1}}};
     easel *const e = easel_open();
-    easel_vertex corners[18] = {0};
+    easel_vertex corners[18] = TB_ZERO;
 
     for (size_t part = 0; part < 3; part++)
     {
@@ -201,7 +201,7 @@ TB_TEST(soft_device, the_nearer_of_two_surfaces_is_seen)
     desc.depth_bias = 4.0e6f;
     const tb_rhi_pipeline nearer = easel_pipeline(e, &desc);
     desc.depth_bias = 0.0f;
-    desc.pixel = (tb_rhi_shader){0};
+    desc.pixel = TB_LITERAL(tb_rhi_shader){0};
     desc.color_count = 0;
     desc.colors[0] = TB_RHI_FORMAT_UNKNOWN;
     const tb_rhi_pipeline depth_alone = easel_pipeline(e, &desc);
@@ -228,7 +228,8 @@ TB_TEST(soft_device, the_nearer_of_two_surfaces_is_seen)
     easel_draw(e, depth_alone, SLOPE, 6);
     tb_rhi_cmd_end_pass(e->list);
     pass.depth.load = TB_RHI_LOAD_KEEP;
-    pass.colors[0] = (tb_rhi_color_target){.texture = e->color, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] =
+        TB_LITERAL(tb_rhi_color_target){.texture = e->color, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_rhi_cmd_begin_pass(e->list, &pass);
     easel_draw(e, keeps, MIDDLE, 6);
@@ -310,7 +311,7 @@ TB_TEST(soft_device, colors_blend_by_every_factor_and_operation)
     easel *const e = easel_open();
     const tb_rhi_graphics_pipeline_desc plain = easel_describe(e, VS_THROUGH, PS_COLOR);
     const tb_rhi_pipeline under = easel_pipeline(e, &plain);
-    easel_vertex corners[12] = {0};
+    easel_vertex corners[12] = TB_ZERO;
 
     easel_rectangle(corners, 0, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, there);
     easel_rectangle(corners + 6, 0, 0, EASEL_WIDE, EASEL_HIGH, 0.5f, dim);
@@ -351,7 +352,7 @@ TB_TEST(soft_device, a_pass_writes_more_than_one_target)
     tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_TWO);
     const tb_rhi_texture other =
         easel_target(e, TB_RHI_FORMAT_R32G32B32A32_FLOAT, TB_RHI_TEXTURE_RENDER_TARGET);
-    easel_vertex corners[6] = {0};
+    easel_vertex corners[6] = TB_ZERO;
 
     desc.colors[1] = TB_RHI_FORMAT_R32G32B32A32_FLOAT;
     desc.color_count = 2;
@@ -360,8 +361,8 @@ TB_TEST(soft_device, a_pass_writes_more_than_one_target)
     easel_set_vertices(e, corners, 6);
     for (size_t round = 0; round < 2; round++)
     {
-        const tb_rhi_pass pass = {.colors[0] = {.texture = e->color, .load = TB_RHI_LOAD_CLEAR},
-                                  .colors[1] = {.texture = other, .load = TB_RHI_LOAD_CLEAR},
+        const tb_rhi_pass pass = {.colors = {{.texture = e->color, .load = TB_RHI_LOAD_CLEAR},
+                                             {.texture = other, .load = TB_RHI_LOAD_CLEAR}},
                                   .color_count = 2};
         e->list = tb_rhi_command_list_begin(e->device);
         tb_rhi_cmd_begin_pass(e->list, &pass);
@@ -409,17 +410,17 @@ static void check_format(easel *e, const format_case *made, const float color[4]
     const uint32_t pitch = (EASEL_WIDE * bytes + 255u) / 256u * 256u;
     const tb_rhi_texture_copy copy = {.buffer = e->readback, .row_pitch = pitch, .texture = target};
     tb_rhi_graphics_pipeline_desc desc = easel_describe(e, VS_THROUGH, PS_COLOR);
-    tb_rhi_pass pass = {.colors[0] = {.texture = target, .load = TB_RHI_LOAD_CLEAR},
+    tb_rhi_pass pass = {.colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
                         .color_count = 1};
     uint64_t submission = 0;
 
     desc.colors[0] = made->format;
     const tb_rhi_pipeline plain = easel_pipeline(e, &desc);
-    desc.blend[0] = (tb_rhi_blend){.enabled = true,
-                                   .color_source = TB_RHI_BLEND_ONE,
-                                   .color_dest = TB_RHI_BLEND_ONE,
-                                   .alpha_source = TB_RHI_BLEND_ONE,
-                                   .alpha_dest = TB_RHI_BLEND_ONE};
+    desc.blend[0] = TB_LITERAL(tb_rhi_blend){.enabled = true,
+                                             .color_source = TB_RHI_BLEND_ONE,
+                                             .color_dest = TB_RHI_BLEND_ONE,
+                                             .alpha_source = TB_RHI_BLEND_ONE,
+                                             .alpha_dest = TB_RHI_BLEND_ONE};
     const tb_rhi_pipeline added = easel_pipeline(e, &desc);
     memcpy(pass.colors[0].clear, clear, sizeof(pass.colors[0].clear));
     e->list = tb_rhi_command_list_begin(e->device);
@@ -467,7 +468,7 @@ TB_TEST(soft_device, every_format_that_is_drawn_to_keeps_its_color)
     static const float color[4] = {0.5f, 0.25f, 0.75f, 0.5f};
     static const float clear[4] = {0.125f, 0.25f, 0.125f, 0.25f};
     easel *const e = easel_open();
-    easel_vertex corners[12] = {0};
+    easel_vertex corners[12] = TB_ZERO;
 
     easel_rectangle(corners, 0, 0, 50, EASEL_HIGH, 0.5f, color);
     easel_rectangle(corners + 6, 50, 0, 100, EASEL_HIGH, 0.5f, color);
@@ -496,8 +497,8 @@ TB_TEST(soft_device, copies_and_times_are_made_in_order)
     static const tb_rhi_texture_desc desc = {.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
                                              .width = 16,
                                              .height = 16,
-                                             .mips = 2,
                                              .layers = 2,
+                                             .mips = 2,
                                              .usage = TB_RHI_TEXTURE_SAMPLED};
     easel *const e = easel_open();
     const tb_rhi_buffer upload = easel_buffer(e, 4096, 0, TB_RHI_MEMORY_UPLOAD);

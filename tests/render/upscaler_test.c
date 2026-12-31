@@ -71,7 +71,7 @@ static bool fake_render_size(void *state, tb_upscaler_mode mode, uint32_t output
 
 static bool fake_record(void *state, const tb_upscaler_frame *frame, tb_upscaler_error *error)
 {
-    seen *const calls = state;
+    seen *const calls = (seen *)state;
 
     calls->recorded++;
     calls->resets += frame->reset ? 1 : 0;
@@ -107,20 +107,20 @@ static void open_screen(screen *opened, const tb_upscaler *given)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
-    upscaler = (seen){0};
+    *opened = TB_LITERAL(screen){0};
+    upscaler = TB_LITERAL(seen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "upscaler", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "upscaler", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
     TB_TEST_REQUIRE(tb_renderer_add_upscaler(opened->renderer, given));
 }
@@ -147,7 +147,8 @@ static void draw_frames(tb_renderer *renderer, int count)
 
     for (int frame = 0; frame < count; frame++)
     {
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     }
 }
@@ -428,15 +429,13 @@ TB_TEST(rhi_native, a_backend_without_objects_says_so)
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
 
     TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&options, &device, NULL), ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device,
-                                               &(tb_rhi_texture_desc){
-                                                   .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                   .width = 4,
-                                                   .height = 4,
-                                                   .usage = TB_RHI_TEXTURE_SAMPLED,
-                                               },
-                                               &texture, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_texture_create(device,
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 4,
+                                           .height = 4, .usage = TB_RHI_TEXTURE_SAMPLED),
+                              &texture, NULL),
+        ==, TB_RHI_OK);
     TB_TEST_EXPECT(!tb_rhi_native_device_of(device, &native));
     TB_TEST_EXPECT(native.device == NULL);
     TB_TEST_EXPECT(tb_rhi_native_texture(device, texture) == NULL);
@@ -464,7 +463,7 @@ TB_TEST(upscaler, dlss_says_why_it_does_not_run)
     TB_TEST_EXPECT(!dlss->available(device, &error));
     TB_TEST_EXPECT_UINT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12"), !=,
                         TB_STR_NOT_FOUND);
-    error = (tb_upscaler_error){0};
+    error = TB_LITERAL(tb_upscaler_error){0};
     TB_TEST_EXPECT(!dlss->create(device, NULL, &state, &error));
     TB_TEST_EXPECT(state == NULL);
     TB_TEST_EXPECT_UINT(tb_str_find(error.message, 0, TB_STR_END, "Direct3D 12"), !=,

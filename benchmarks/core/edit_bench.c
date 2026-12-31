@@ -57,7 +57,7 @@ static void fill_lines(tb_text_builder *text, size_t size)
 
 static void keys_setup(void *context)
 {
-    edit_keys *keys = context;
+    edit_keys *keys = (edit_keys *)context;
     tb_text_builder text = TB_TEXT_BUILDER_INIT;
     fill_lines(&text, keys->size);
     tb_edit_context_reset(keys->context);
@@ -69,7 +69,7 @@ static void keys_setup(void *context)
         middle--;
     }
     tb_edit_buffer_set_cursor(keys->buffer, middle);
-    keys->state = (tb_keymap_state)TB_KEYMAP_STATE_INIT;
+    keys->state = TB_LITERAL(tb_keymap_state) TB_KEYMAP_STATE_INIT;
 }
 
 /* A character typed and Backspace pressed, in the middle of the text, each
@@ -77,7 +77,7 @@ static void keys_setup(void *context)
  * as a front end takes it before it draws. */
 static void keys_run(void *context)
 {
-    edit_keys *keys = context;
+    edit_keys *keys = (edit_keys *)context;
     const tb_keystroke letter = TB_KEYSTROKE_CHAR('x', 0);
     const tb_keystroke backspace = TB_KEYSTROKE_KEY(TB_KEYSTROKE_BACKSPACE, 0);
     uint64_t changed = 0;
@@ -106,7 +106,8 @@ static void measure_keystrokes(tb_bench *bench)
     tb_edit_buffer_create(NULL, &keys.buffer);
     tb_keymap_create(NULL, &keys.keymap);
     tb_edit_actions_bind_emacs(keys.keymap);
-    tb_edit_context_create(&(tb_edit_context_options){.buffer = keys.buffer}, &keys.context);
+    tb_edit_context_create(TB_TEMPORARY(tb_edit_context_options, .buffer = keys.buffer),
+                           &keys.context);
     keys.keys = tb_bench_size(bench, EDIT_KEYS);
     for (size_t index = 0; index < sizeof(sizes) / sizeof(sizes[0]); index++)
     {
@@ -138,14 +139,14 @@ typedef struct edit_line
 
 static void line_setup(void *context)
 {
-    edit_line *line = context;
+    edit_line *line = (edit_line *)context;
     tb_terminal_clear_output(line->terminal);
     tb_terminal_feed(line->terminal, line->keys, line->count);
 }
 
 static void line_run(void *context)
 {
-    edit_line *line = context;
+    edit_line *line = (edit_line *)context;
     const char *entry = NULL;
     size_t length = 0;
     (void)tb_line_editor_read(line->editor, line->terminal, "> ", &entry, &length, NULL);
@@ -157,7 +158,8 @@ static void measure_line_editor(tb_bench *bench)
     edit_line line = {0};
     tb_terminal_virtual_options options = {TB_TERMINAL_OPTIONS_INIT, 80, 24};
     tb_terminal_open_virtual(&options, &line.terminal);
-    tb_line_editor_create(&(tb_line_editor_options){.manual_history = true}, &line.editor);
+    tb_line_editor_create(TB_TEMPORARY(tb_line_editor_options, .manual_history = true),
+                          &line.editor);
     const size_t typed = tb_bench_size(bench, EDIT_LINE_KEYS);
     for (size_t index = 0; index < typed; index++)
     {
@@ -196,7 +198,7 @@ static const char edit_query[] = "oldest-only";
 
 static void history_find(void *context)
 {
-    const edit_history *history = context;
+    const edit_history *history = (const edit_history *)context;
     size_t offset = 0;
     const size_t found =
         tb_line_history_find(history->history, TB_TEXT(edit_query), history->count,
@@ -206,7 +208,7 @@ static void history_find(void *context)
 
 static void history_strstr(void *context)
 {
-    const edit_history *history = context;
+    const edit_history *history = (const edit_history *)context;
     size_t found = SIZE_MAX;
     for (size_t index = history->count; index > 0; index--)
     {
@@ -222,7 +224,7 @@ static void history_strstr(void *context)
 /* Ctrl+R and the query typed a character at a time. */
 static void history_incremental(void *context)
 {
-    const edit_history *history = context;
+    const edit_history *history = (const edit_history *)context;
     tb_line_search_start(history->search, history->history, TB_LINE_HISTORY_OLDER);
     for (size_t index = 0; index < sizeof(edit_query) - 1u; index++)
     {
@@ -237,9 +239,10 @@ static void measure_history(tb_bench *bench, size_t full_count, const char *find
 {
     edit_history history = {0};
     history.count = tb_bench_size(bench, full_count);
-    tb_line_history_create(&(tb_line_history_options){.capacity = history.count}, &history.history);
+    tb_line_history_create(TB_TEMPORARY(tb_line_history_options, .capacity = history.count),
+                           &history.history);
     tb_line_search_create(NULL, &history.search);
-    history.lines = tb_calloc(history.count, sizeof(char *));
+    history.lines = (char **)tb_calloc(history.count, sizeof(char *));
     for (size_t index = 0; index < history.count; index++)
     {
         history.lines[index] =
@@ -291,11 +294,11 @@ typedef struct edit_completion
 
 static void give_names(tb_completion *completion, const tb_completion_request *request, void *user)
 {
-    const edit_completion *names = user;
+    const edit_completion *names = (const edit_completion *)user;
     (void)request;
     for (size_t index = 0; index < names->count; index++)
     {
-        tb_completion_candidate candidate = {0};
+        tb_completion_candidate candidate = TB_ZERO;
         candidate.text = tb_text_from_cstr(names->names[index]);
         (void)tb_completion_add(completion, &candidate);
     }
@@ -303,7 +306,7 @@ static void give_names(tb_completion *completion, const tb_completion_request *r
 
 static void completion_run(void *context)
 {
-    edit_completion *names = context;
+    edit_completion *names = (edit_completion *)context;
     const tb_text word = tb_text_from_cstr(names->word);
     tb_bench_keep(tb_completion_begin(names->completion, word, word.length));
 }
@@ -317,15 +320,16 @@ static void measure_completion(tb_bench *bench, size_t full_count, tb_completion
     edit_completion names = {0};
     names.count = tb_bench_size(bench, full_count);
     names.word = word;
-    names.names = tb_calloc(names.count, sizeof(char *));
+    names.names = (char **)tb_calloc(names.count, sizeof(char *));
     for (size_t index = 0; index < names.count; index++)
     {
         names.names[index] = tb_fmt_string(NULL, "%s_%zu", stems[index % 10u], index);
     }
-    tb_completion_create(&(tb_completion_options){.matching = matching}, &names.completion);
-    (void)tb_completion_add_source(
-        names.completion,
-        &(tb_completion_source){.name = "names", .function = give_names, .user = &names});
+    tb_completion_create(TB_TEMPORARY(tb_completion_options, .matching = matching),
+                         &names.completion);
+    (void)tb_completion_add_source(names.completion,
+                                   TB_TEMPORARY(tb_completion_source, .name = "names",
+                                                .function = give_names, .user = &names));
     const tb_bench_case cases[] = {
         {.name = name,
          .variant = "badger",
@@ -355,12 +359,12 @@ typedef struct edit_keymap
 
 static void keymap_run(void *context)
 {
-    const edit_keymap *map = context;
+    const edit_keymap *map = (const edit_keymap *)context;
     tb_keymap_state state = TB_KEYMAP_STATE_INIT;
     uint64_t bound = 0;
     for (size_t index = 0; index < map->count; index++)
     {
-        tb_keymap_match match = {0};
+        tb_keymap_match match = TB_ZERO;
         const tb_keymap_outcome outcome =
             tb_keymap_feed(map->keymap, &state, &map->keys[index % 8u], &match);
         bound += outcome == TB_KEYMAP_BOUND ? 1u : 0u;

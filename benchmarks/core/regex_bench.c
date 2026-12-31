@@ -39,10 +39,21 @@ static const char *const regex_size_names[] = {"16 B", "1 KiB", "64 KiB", "1 MiB
 
 /* The C library's searches, called through pointers so that the compiler
  * calls them once a round, as it must the engine's. */
+/* The C library's searches, with the types they have in C++, where each has two. */
+static const void *native_find_byte(const void *bytes, int byte, size_t length)
+{
+    return memchr(bytes, byte, length);
+}
+
+static const char *native_find(const char *string, const char *pattern)
+{
+    return strstr(string, pattern);
+}
+
 typedef struct regex_native
 {
-    void *(*find_byte)(const void *bytes, int byte, size_t length);
-    char *(*find)(const char *string, const char *pattern);
+    const void *(*find_byte)(const void *bytes, int byte, size_t length);
+    const char *(*find)(const char *string, const char *pattern);
 } regex_native;
 
 /* One text, one pattern, and how many times a run goes over the text. */
@@ -119,13 +130,13 @@ static void make_input(regex_input *input, size_t length, size_t work, const cha
                        const char *pattern, const char *posix, size_t group_count)
 {
     static const regex_native native = {
-        .find_byte = memchr,
-        .find = strstr,
+        .find_byte = native_find_byte,
+        .find = native_find,
     };
 
     input->native = &native;
     input->system = tb_bench_native_get();
-    input->bytes = tb_malloc(length + 1);
+    input->bytes = (char *)tb_malloc(length + 1);
     input->length = length;
     input->rounds = work / length > 0 ? work / length : 1;
     input->group_count = group_count;
@@ -170,7 +181,7 @@ static tb_bench_case input_case(const char *name, const char *variant, tb_bench_
 /* Every match of the engine's pattern, with as many spans as the input asks. */
 static void run_regex(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     tb_regex_span groups[REGEX_GROUPS] = {{0, 0}};
     uint64_t found = 0;
@@ -190,7 +201,7 @@ static void run_regex(void *context)
 /* Whether there is a match at all: the search that asks for no spans. */
 static void run_regex_whether(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t found = 0;
 
@@ -203,7 +214,7 @@ static void run_regex_whether(void *context)
 
 static void run_system(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -215,7 +226,7 @@ static void run_system(void *context)
 
 static void run_text_find(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     const tb_text literal = tb_text_from_cstr(input->literal);
     uint64_t found = 0;
@@ -229,7 +240,7 @@ static void run_text_find(void *context)
 
 static void run_strstr(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -241,7 +252,7 @@ static void run_strstr(void *context)
 
 static void run_memchr(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -261,7 +272,7 @@ static bool is_digit(char byte)
 /* The scalar reference of [0-9]+: every run of digits, a byte at a time. */
 static void run_digits_scalar(void *context)
 {
-    const regex_input *const input = context;
+    const regex_input *const input = (const regex_input *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -298,7 +309,7 @@ static void measure_literal(tb_bench *bench, size_t size, size_t work, const cha
     make_input(&input, size, work, regex_ascii, "Zebra", "Zebra", 0);
     input.literal = "Zebra";
     (void)tb_fmt_buffer(name, sizeof(name), "find a literal, %s", size_name);
-    tb_bench_case cases[5] = {0};
+    tb_bench_case cases[5] = TB_ZERO;
     size_t count = 0;
     cases[count++] = input_case(name, "memchr of its first byte", run_memchr, &input);
     cases[count++] = input_case(name, "strstr", run_strstr, &input);
@@ -320,7 +331,7 @@ static void measure_pattern(tb_bench *bench, const char *what, const char *patte
 {
     regex_input input = {0};
     char name[96] = {0};
-    tb_bench_case cases[3] = {0};
+    tb_bench_case cases[3] = TB_ZERO;
     size_t count = 0;
 
     make_input(&input, size, work, regex_ascii, pattern, posix, group_count);
@@ -446,7 +457,7 @@ static void measure_adversarial(tb_bench *bench, size_t size, size_t work, const
 
 static void run_compile(void *context)
 {
-    const char *const pattern = context;
+    const char *const pattern = (const char *)context;
     const tb_text text = tb_text_from_cstr(pattern);
     uint64_t total = 0;
 
@@ -468,11 +479,11 @@ static void measure_compiling(tb_bench *bench)
         "\\p{L}+",        "(?i)[a-z\\x{100}-\\x{17F}]+",
         "(?u)\\b\\w+\\b", "a{1000}",
     };
-    tb_bench_case cases[sizeof(patterns) / sizeof(patterns[0])] = {0};
+    tb_bench_case cases[sizeof(patterns) / sizeof(patterns[0])] = TB_ZERO;
 
     for (size_t index = 0; index < sizeof(patterns) / sizeof(patterns[0]); index++)
     {
-        cases[index] = (tb_bench_case){
+        cases[index] = TB_LITERAL(tb_bench_case){
             .name = "compile a pattern",
             .variant = patterns[index],
             .operations = (double)REGEX_COMPILES,

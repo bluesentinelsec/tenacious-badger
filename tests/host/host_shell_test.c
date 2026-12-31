@@ -78,8 +78,8 @@ static void open_case(shell_case *made)
         TB_TEST_SKIP("this build of the engine carries no fonts");
     }
     made->settings = tb_settings_create();
-    tb_engine_settings_add(made->settings, &(tb_engine_settings_options){.developer = true},
-                           &made->engine);
+    tb_engine_settings_add(
+        made->settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), &made->engine);
     made->content = tb_vfs_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(made->content, "", 0, TB_HOST_TEST_CONTENT, 1), ==,
                          TB_VFS_OK);
@@ -116,8 +116,9 @@ static void close_case(shell_case *made)
 static void update(shell_case *made)
 {
     const tb_viewport_policy policy = TB_VIEWPORT_POLICY_INIT;
-    const tb_viewport viewport = tb_viewport_compute(
-        &policy, &(tb_viewport_frame){.width = 1920, .height = 1080, .display_scale = 1.0f});
+    const tb_viewport viewport =
+        tb_viewport_compute(&policy, TB_TEMPORARY(tb_viewport_frame, .width = 1920, .height = 1080,
+                                                  .display_scale = 1.0f));
 
     tb_host_shell_update(made->shell, &viewport, 1.0 / 60.0);
 }
@@ -340,7 +341,7 @@ TB_TEST(host_shell, the_options_choose_the_look_and_the_appearance)
  * second each time it is read, so that every step of the loop runs a tick. */
 static uint64_t input_test_now(void *context)
 {
-    uint64_t *const now = context;
+    uint64_t *const now = (uint64_t *)context;
 
     *now += 20000000u;
     return *now;
@@ -348,7 +349,7 @@ static uint64_t input_test_now(void *context)
 
 static void input_test_wait(void *context, uint64_t nanoseconds)
 {
-    uint64_t *const now = context;
+    uint64_t *const now = (uint64_t *)context;
 
     if (nanoseconds > *now)
     {
@@ -362,7 +363,7 @@ static void input_test_wait(void *context, uint64_t nanoseconds)
  * detached, the keyboard's keys. */
 TB_TEST(host_input, words_menus_and_hints)
 {
-    tb_host_input_action action = {0};
+    tb_host_input_action action = TB_ZERO;
     tb_host_input input = {0};
     char hints[TB_HOST_INPUT_HINTS_CAPACITY] = {0};
 
@@ -387,13 +388,14 @@ TB_TEST(host_input, words_menus_and_hints)
     tb_host_input_detach(&input);
 
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     uint64_t now = 0;
-    tb_engine_settings_add(settings, &(tb_engine_settings_options){.developer = true}, &engine);
+    tb_engine_settings_add(settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true),
+                           &engine);
     const tb_game_clock clock = {
         .now = input_test_now, .wait_until = input_test_wait, .context = &now};
-    tb_game_loop *const loop =
-        tb_game_loop_create(&(tb_game_loop_options){.settings = &engine, .clock = &clock});
+    tb_game_loop *const loop = tb_game_loop_create(
+        TB_TEMPORARY(tb_game_loop_options, .settings = &engine, .clock = &clock));
     tb_gui *const gui = tb_gui_create(NULL);
     tb_host_input_attach(&input, loop, gui);
     const tb_gamepad_info info = {.family = TB_GAMEPAD_FAMILY_PLAYSTATION};

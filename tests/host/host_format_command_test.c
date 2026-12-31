@@ -32,7 +32,7 @@ typedef struct format_capture
 
 static void format_capture_write(void *context, const char *bytes, size_t length)
 {
-    format_capture *const into = context;
+    format_capture *const into = (format_capture *)context;
     const size_t room = FORMAT_CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -57,9 +57,9 @@ static void format_write(const char *root, const char *name, const char *text)
 {
     char path[FORMAT_PATH_CAPACITY] = {0};
     format_path(path, root, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
 }
 
 static bool format_file_is(const char *root, const char *name, const char *text)
@@ -67,9 +67,9 @@ static bool format_file_is(const char *root, const char *name, const char *text)
     char path[FORMAT_PATH_CAPACITY] = {0};
     format_path(path, root, name);
     tb_fs_buffer buffer = {0};
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_read_file((tb_path_view){path, tb_str_length(path)}, NULL, 1 << 16, &buffer), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_read_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, NULL,
+                                         1 << 16, &buffer),
+                         ==, TB_FS_OK);
     bool same = tb_str_equal((const char *)buffer.data, text);
     tb_fs_buffer_free(&buffer);
     return same;
@@ -79,7 +79,7 @@ static void format_remove(const char *root, const char *name)
 {
     char path[FORMAT_PATH_CAPACITY] = {0};
     format_path(path, root, name);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
 }
 
 /* Runs `badger format` with its arguments in a directory, colored as
@@ -124,8 +124,8 @@ static void format_in(const char *directory, const char *const *arguments, size_
 static void format_project(char *workspace)
 {
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, FORMAT_PATH_CAPACITY), ==,
-        TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, FORMAT_PATH_CAPACITY),
+        ==, TB_FS_OK);
     format_write(workspace, "project.json", "{}");
     format_write(workspace, "area.rb", format_unformatted);
 }
@@ -135,8 +135,8 @@ static void format_project_remove(const char *workspace)
     format_remove(workspace, "area.rb");
     format_remove(workspace, "risky.rb");
     format_remove(workspace, "project.json");
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){workspace, tb_str_length(workspace)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){workspace, tb_str_length(workspace)}),
+                        ==, TB_FS_OK);
 }
 
 TB_TEST(host_command_format, a_check_lists_what_is_not_formatted_and_changes_nothing)
@@ -228,7 +228,8 @@ TB_TEST(host_command_format, a_directory_with_no_project_and_an_unknown_option_f
     static const char *const wrong[] = {"--frobnicate"};
     format_run run = {0};
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
 
     format_in(workspace, NULL, 0, &run);
     TB_TEST_EXPECT_INT(run.status, ==, 1);
@@ -237,8 +238,8 @@ TB_TEST(host_command_format, a_directory_with_no_project_and_an_unknown_option_f
 
     format_in(workspace, wrong, TB_TEST_COUNT_OF(wrong), &run);
     TB_TEST_EXPECT_INT(run.status, ==, TB_CLI_EXIT_USAGE);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){workspace, tb_str_length(workspace)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){workspace, tb_str_length(workspace)}),
+                        ==, TB_FS_OK);
 }
 
 /* With --color always, the diff's header bold, its hunk dim, and its lines

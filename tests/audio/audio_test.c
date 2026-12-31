@@ -48,7 +48,7 @@ static void files_add_bytes(test_files *files, const char *name, const void *byt
 static void files_add_wav(test_files *files, const char *name, const float *values, size_t frames,
                           const tb_sound_loop *loop)
 {
-    const tb_sound_spec spec = {.sample_rate = RATE, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = RATE, .channels = 1};
     tb_sound *sound = NULL;
 
     TB_TEST_REQUIRE(files->count < FILE_MOST);
@@ -84,13 +84,13 @@ typedef struct forward_stream
 
 static tb_stream_result forward_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    forward_stream *const forward = state;
+    forward_stream *const forward = (forward_stream *)state;
     return tb_stream_read(&forward->inner, bytes, capacity, transferred);
 }
 
 static tb_stream_result forward_release(void *state)
 {
-    forward_stream *const forward = state;
+    forward_stream *const forward = (forward_stream *)state;
     (void)tb_stream_close(&forward->inner);
     tb_free(forward);
     return TB_STREAM_OK;
@@ -101,7 +101,7 @@ static const tb_stream_functions forward_functions = {.read_bytes = forward_read
 
 static tb_audio_result files_open(void *context, const char *path, tb_stream *stream)
 {
-    test_files *const files = context;
+    test_files *const files = (test_files *)context;
 
     for (size_t index = 0; index < files->count; index++)
     {
@@ -118,9 +118,9 @@ static tb_audio_result files_open(void *context, const char *path, tb_stream *st
             tb_stream_open_memory(bytes, length, NULL, stream);
             return TB_AUDIO_OK;
         }
-        forward_stream *const forward = tb_calloc(1, sizeof(*forward));
+        forward_stream *const forward = (forward_stream *)tb_calloc(1, sizeof(*forward));
         tb_stream_open_memory(bytes, length, NULL, &forward->inner);
-        *stream = (tb_stream){&forward_functions, forward};
+        *stream = TB_LITERAL(tb_stream){&forward_functions, forward};
         return TB_AUDIO_OK;
     }
     return TB_AUDIO_NOT_FOUND;
@@ -129,11 +129,11 @@ static tb_audio_result files_open(void *context, const char *path, tb_stream *st
 /* An offline facade in mono at the files' rate, reading from `files`. */
 static tb_audio *open_offline(test_files *files, const tb_audio_options *more)
 {
-    tb_audio_options options = more != NULL ? *more : (tb_audio_options){0};
+    tb_audio_options options = more != NULL ? *more : TB_LITERAL(tb_audio_options) TB_ZERO;
     tb_audio *audio = NULL;
 
     options.offline = true;
-    options.format = (tb_audio_format){.sample_rate = RATE, .channels = 1};
+    options.format = TB_LITERAL(tb_audio_format){.sample_rate = RATE, .channels = 1};
     options.open_file = files_open;
     options.open_context = files;
     TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
@@ -161,11 +161,11 @@ static const float ramp[] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9
  * device and no system, and the mixer is the caller's to reach. */
 TB_TEST(audio, opens_offline_in_one_call_and_reports_what_it_opened)
 {
-    const tb_audio_options options = {.offline = true,
-                                      .format = {.sample_rate = 22050, .channels = 2}};
-    tb_audio_report report = {0};
-    tb_audio_status status = {0};
-    tb_audio_error error = {0};
+    const tb_audio_options options = {.format = {.sample_rate = 22050, .channels = 2},
+                                      .offline = true};
+    tb_audio_report report = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
+    tb_audio_error error = TB_ZERO;
     tb_audio_format format = {0};
     tb_audio *audio = NULL;
 
@@ -199,8 +199,8 @@ TB_TEST(audio, opens_offline_in_one_call_and_reports_what_it_opened)
 /* With no format asked, a facade without a device mixes at 48000 in stereo. */
 TB_TEST(audio, defaults_to_48000_in_stereo_without_a_device)
 {
-    const tb_audio_options options = {.offline = true, .voice_limit = 3};
-    tb_audio_report report = {0};
+    const tb_audio_options options = {.voice_limit = 3, .offline = true};
+    tb_audio_report report = TB_ZERO;
     tb_audio *audio = NULL;
 
     TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, &report), ==, TB_AUDIO_OK);
@@ -213,8 +213,8 @@ TB_TEST(audio, defaults_to_48000_in_stereo_without_a_device)
 /* Options out of range are refused with a reason, and nothing is opened. */
 TB_TEST(audio, refuses_options_out_of_range_and_says_why)
 {
-    tb_audio_options options = {.offline = true, .format = {.sample_rate = 100, .channels = 2}};
-    tb_audio_report report = {0};
+    tb_audio_options options = {.format = {.sample_rate = 100, .channels = 2}, .offline = true};
+    tb_audio_report report = TB_ZERO;
     tb_audio *audio = NULL;
 
     TB_TEST_EXPECT_UINT(tb_audio_open(&options, &audio, &report), ==, TB_AUDIO_INVALID);
@@ -242,8 +242,8 @@ TB_TEST(audio, refuses_options_out_of_range_and_says_why)
  * of a path reads nothing, because the first decoded it into the cache. */
 TB_TEST(audio, plays_a_file_in_one_call_and_decodes_it_once)
 {
-    test_files files = {0};
-    tb_audio_status status = {0};
+    test_files files = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
     tb_mixer_voice voice = {0};
 
     files_add_wav(&files, "sounds/beep.wav", ramp, 4, NULL);
@@ -251,13 +251,13 @@ TB_TEST(audio, plays_a_file_in_one_call_and_decodes_it_once)
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "sounds/beep.wav", NULL, &voice), ==, TB_AUDIO_OK);
     TB_TEST_EXPECT(voice.serial != 0);
     TB_TEST_EXPECT(tb_mixer_voice_active(tb_audio_get_mixer(audio), voice));
-    expect_frames(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.4f, 0.0f}, 5);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.4f, 0.0f), 5);
     TB_TEST_EXPECT(!tb_mixer_voice_active(tb_audio_get_mixer(audio), voice));
     TB_TEST_EXPECT_UINT(files.opens, ==, 1);
     /* Again, and twice at once: no file is opened. */
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "sounds/beep.wav", NULL, NULL), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "sounds/beep.wav", NULL, NULL), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.2f, 0.4f, 0.6f, 0.8f, 0.0f}, 5);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.2f, 0.4f, 0.6f, 0.8f, 0.0f), 5);
     TB_TEST_EXPECT_UINT(files.opens, ==, 1);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_UINT(status.cached_sounds, ==, 1);
@@ -270,8 +270,8 @@ TB_TEST(audio, plays_a_file_in_one_call_and_decodes_it_once)
  * damaged one, and one no decoder reads are told apart. */
 TB_TEST(audio, a_file_that_cannot_be_played_says_why)
 {
-    test_files files = {0};
-    tb_audio_error error = {0};
+    test_files files = TB_ZERO;
+    tb_audio_error error = TB_ZERO;
     tb_mixer_voice voice = {.slot = 9, .serial = 9};
     size_t length = 0;
 
@@ -302,7 +302,7 @@ TB_TEST(audio, a_file_that_cannot_be_played_says_why)
     TB_TEST_EXPECT_UINT(tb_audio_play(audio, "whole.wav", &options, NULL), ==, TB_AUDIO_INVALID);
     TB_TEST_EXPECT_UINT(tb_audio_preload(audio, "absent.wav"), ==, TB_AUDIO_NOT_FOUND);
     /* Nothing was played by any of it. */
-    expect_frames(audio, (const float[]){0.0f, 0.0f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.0f, 0.0f), 2);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -311,10 +311,10 @@ TB_TEST(audio, a_file_that_cannot_be_played_says_why)
  * no voice plays is let go, and is decoded again when it is next played. */
 TB_TEST(audio, the_cache_lets_go_of_what_was_played_longest_ago)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     /* Each sound is 10 frames of mono floats: room for two of them. */
     const tb_audio_options options = {.cache_bytes = 2 * 11 * sizeof(float)};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
     float silence[16] = {0};
 
     files_add_wav(&files, "a.wav", ramp, 10, NULL);
@@ -350,9 +350,9 @@ TB_TEST(audio, the_cache_lets_go_of_what_was_played_longest_ago)
  * released when its voice ends; and a sound is preloaded or let go by hand. */
 TB_TEST(audio, the_cache_is_turned_off_preloaded_and_emptied_by_hand)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const tb_audio_options uncached = {.no_cache = true};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
     float silence[16] = {0};
 
     files_add_wav(&files, "a.wav", ramp, 10, NULL);
@@ -362,7 +362,7 @@ TB_TEST(audio, the_cache_is_turned_off_preloaded_and_emptied_by_hand)
     TB_TEST_EXPECT_UINT(files.opens, ==, 2);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_UINT(status.cached_sounds, ==, 0);
-    expect_frames(audio, (const float[]){0.2f, 0.4f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.2f, 0.4f), 2);
     tb_audio_render(audio, silence, 16);
     tb_audio_update(audio, 0.0);
     tb_audio_close(audio);
@@ -378,7 +378,7 @@ TB_TEST(audio, the_cache_is_turned_off_preloaded_and_emptied_by_hand)
     TB_TEST_EXPECT_UINT(tb_audio_unload(audio, "a.wav"), ==, 0);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_UINT(status.cached_sounds, ==, 0);
-    expect_frames(audio, (const float[]){0.1f, 0.2f, 0.3f}, 3);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f), 3);
     TB_TEST_REQUIRE_UINT(tb_audio_preload(audio, "a.wav"), ==, TB_AUDIO_OK);
     TB_TEST_EXPECT_UINT(files.opens, ==, 2);
     TB_TEST_EXPECT_UINT(tb_audio_unload(audio, NULL), ==, 1);
@@ -390,7 +390,7 @@ TB_TEST(audio, the_cache_is_turned_off_preloaded_and_emptied_by_hand)
  * own volume; and the handle is the mixer's own, for the mixer's functions. */
 TB_TEST(audio, a_category_is_a_bus_of_the_mixer_and_the_handle_is_the_mixers)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
     tb_mixer_voice voice = {0};
 
@@ -408,10 +408,10 @@ TB_TEST(audio, a_category_is_a_bus_of_the_mixer_and_the_handle_is_the_mixers)
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "line.wav", &options, &voice), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "line.wav", NULL, NULL), ==, TB_AUDIO_OK);
     /* The speech at half its level, and the effect at its own. */
-    expect_frames(audio, (const float[]){0.15f, 0.3f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.15f, 0.3f), 2);
     /* Dropping down for one thing: the mixer holds the speech. */
     TB_TEST_EXPECT(tb_mixer_pause(mixer, voice, true));
-    expect_frames(audio, (const float[]){0.3f, 0.4f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.3f, 0.4f), 2);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -420,7 +420,7 @@ TB_TEST(audio, a_category_is_a_bus_of_the_mixer_and_the_handle_is_the_mixers)
  * with times in seconds. */
 TB_TEST(audio, sounds_fade_in_change_and_stop_over_seconds)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
     tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
     tb_mixer_voice voice = {0};
@@ -430,13 +430,13 @@ TB_TEST(audio, sounds_fade_in_change_and_stop_over_seconds)
     options.fade_in_seconds = 4.0 / RATE;
     options.loop = true;
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "tone.wav", &options, &voice), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.25f, 0.5f, 0.75f, 1.0f, 1.0f}, 5);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.25f, 0.5f, 0.75f, 1.0f, 1.0f), 5);
     TB_TEST_EXPECT_UINT(tb_audio_fade(audio, voice, 0.5f, 2.0 / RATE), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.75f, 0.5f, 0.5f}, 3);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.75f, 0.5f, 0.5f), 3);
     TB_TEST_EXPECT_UINT(tb_audio_fade(audio, voice, 2.0f, 0.0), ==, TB_AUDIO_INVALID);
     TB_TEST_EXPECT_UINT(tb_audio_stop(audio, voice, -1.0), ==, TB_AUDIO_INVALID);
     TB_TEST_EXPECT_UINT(tb_audio_stop(audio, voice, 2.0 / RATE), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.25f, 0.0f, 0.0f}, 3);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.25f, 0.0f, 0.0f), 3);
     /* It has ended: there is nothing left to stop. */
     TB_TEST_EXPECT_UINT(tb_audio_stop(audio, voice, 0.0), ==, TB_AUDIO_INVALID);
     tb_audio_close(audio);
@@ -451,9 +451,9 @@ TB_TEST(audio, sounds_fade_in_change_and_stop_over_seconds)
  * applying them, until the caller says to follow none. */
 TB_TEST(audio, follows_the_settings_volumes_each_update_until_told_not_to)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
     tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
 
@@ -467,25 +467,25 @@ TB_TEST(audio, follows_the_settings_volumes_each_update_until_told_not_to)
     TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.audio.effects_volume, 0.5), ==,
                          TB_SETTING_OK);
     tb_audio_update(audio, 0.0);
-    expect_frames(audio, (const float[]){0.5f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.5f), 1);
     TB_TEST_REQUIRE_UINT(tb_setting_set_number(engine.audio.effects_volume, 0.25), ==,
                          TB_SETTING_OK);
     tb_audio_update(audio, 0.0);
-    expect_frames(audio, (const float[]){0.25f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.25f), 1);
     /* Out of focus, with the setting that mutes it. */
     TB_TEST_REQUIRE_UINT(tb_setting_set_boolean(engine.audio.mute_when_unfocused, true), ==,
                          TB_SETTING_OK);
     tb_audio_set_focused(audio, false);
     tb_audio_update(audio, 0.0);
-    expect_frames(audio, (const float[]){0.0f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.0f), 1);
     tb_audio_set_focused(audio, true);
     tb_audio_update(audio, 0.0);
-    expect_frames(audio, (const float[]){0.25f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.25f), 1);
     /* Following none, the volumes are the caller's again. */
     tb_audio_follow_settings(audio, NULL);
     tb_mixer_set_volume(tb_audio_get_mixer(audio), TB_MIXER_EFFECTS, 1.0f);
     tb_audio_update(audio, 0.0);
-    expect_frames(audio, (const float[]){1.0f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 1.0f), 1);
     tb_audio_close(audio);
     tb_settings_destroy(settings);
     files_free(&files);
@@ -495,24 +495,24 @@ TB_TEST(audio, follows_the_settings_volumes_each_update_until_told_not_to)
  * interface's sounds playing; which categories it holds is an option. */
 TB_TEST(audio, a_pause_holds_everything_but_the_interface)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     tb_audio_play_options options = TB_AUDIO_PLAY_INIT;
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "step.wav", ramp, 10, NULL);
     tb_audio *audio = open_offline(&files, NULL);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "step.wav", NULL, NULL), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.1f}, 1);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f), 1);
     tb_audio_set_paused(audio, true);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(status.paused);
     options.category = TB_AUDIO_INTERFACE;
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "step.wav", &options, NULL), ==, TB_AUDIO_OK);
     /* Only the menu's sound is heard. */
-    expect_frames(audio, (const float[]){0.1f, 0.2f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f), 2);
     tb_audio_set_paused(audio, false);
     /* The effect goes on from its second frame, beside the menu's third. */
-    expect_frames(audio, (const float[]){0.2f + 0.3f, 0.3f + 0.4f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.2f + 0.3f, 0.3f + 0.4f), 2);
     tb_audio_close(audio);
 
     /* Holding the interface alone, as an option. */
@@ -522,7 +522,7 @@ TB_TEST(audio, a_pause_holds_everything_but_the_interface)
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "step.wav", NULL, NULL), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "step.wav", &options, NULL), ==, TB_AUDIO_OK);
     tb_audio_set_paused(audio, true);
-    expect_frames(audio, (const float[]){0.1f, 0.2f}, 2);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f), 2);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -549,8 +549,8 @@ static void expect_music(tb_audio *audio, const float *expected, size_t count)
  * repeated whole: the file is opened once, and never decoded whole. */
 TB_TEST(audio, music_is_streamed_from_its_file_and_repeats)
 {
-    test_files files = {0};
-    tb_audio_status status = {0};
+    test_files files = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "music/theme.wav", ramp, 4, NULL);
     tb_audio *const audio = open_offline(&files, NULL);
@@ -561,8 +561,8 @@ TB_TEST(audio, music_is_streamed_from_its_file_and_repeats)
     TB_TEST_EXPECT_STRING(status.music_path, ==, "music/theme.wav");
     TB_TEST_EXPECT(tb_audio_music_voice(audio).serial != 0);
     expect_music(audio,
-                 (const float[]){0.1f, 0.2f, 0.3f, 0.4f, 0.1f, 0.2f, 0.3f, 0.4f, 0.1f, 0.2f, 0.3f,
-                                 0.4f, 0.1f},
+                 TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.4f, 0.1f, 0.2f, 0.3f, 0.4f, 0.1f,
+                                    0.2f, 0.3f, 0.4f, 0.1f),
                  13);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_UINT(status.cached_sounds, ==, 0);
@@ -578,16 +578,16 @@ TB_TEST(audio, music_is_streamed_from_its_file_and_repeats)
  * the loop's start to its end, and never plays what follows it. */
 TB_TEST(audio, music_with_a_loop_plays_its_introduction_once)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const tb_sound_loop loop = {.start = 2, .end = 5, .kind = TB_SOUND_LOOP_FORWARD};
 
     files_add_wav(&files, "theme.wav", ramp, 8, &loop);
     tb_audio *const audio = open_offline(&files, NULL);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "theme.wav", NULL), ==, TB_AUDIO_OK);
-    expect_music(
-        audio,
-        (const float[]){0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.3f, 0.4f, 0.5f, 0.3f, 0.4f, 0.5f, 0.3f},
-        12);
+    expect_music(audio,
+                 TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.3f, 0.4f, 0.5f, 0.3f,
+                                    0.4f, 0.5f, 0.3f),
+                 12);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -595,14 +595,14 @@ TB_TEST(audio, music_with_a_loop_plays_its_introduction_once)
 /* A track played once ends with its file, and is then no longer current. */
 TB_TEST(audio, music_played_once_ends_with_its_file)
 {
-    test_files files = {0};
-    const tb_audio_music_options once = {.once = true, .gain = 0.5f};
-    tb_audio_status status = {0};
+    test_files files = TB_ZERO;
+    const tb_audio_music_options once = {.gain = 0.5f, .once = true};
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "sting.wav", ramp, 3, NULL);
     tb_audio *const audio = open_offline(&files, NULL);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "sting.wav", &once), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.05f, 0.1f, 0.15f, 0.0f, 0.0f}, 5);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.05f, 0.1f, 0.15f, 0.0f, 0.0f), 5);
     tb_audio_update(audio, 0.0);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(!status.music_playing);
@@ -617,33 +617,34 @@ TB_TEST(audio, music_played_once_ends_with_its_file)
  * out as the new one fades in, and only the new one is current. */
 TB_TEST(audio, music_crossfades_to_the_next_track_over_seconds)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1};
     const float halves[] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
     const tb_audio_music_options next = {.crossfade_seconds = 4.0 / RATE};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "first.wav", ones, 8, NULL);
     files_add_wav(&files, "second.wav", halves, 8, NULL);
     tb_audio *const audio = open_offline(&files, NULL);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "first.wav", NULL), ==, TB_AUDIO_OK);
     const tb_mixer_voice first = tb_audio_music_voice(audio);
-    expect_music(audio, (const float[]){1.0f, 1.0f}, 2);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 1.0f, 1.0f), 2);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "second.wav", &next), ==, TB_AUDIO_OK);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_STRING(status.music_path, ==, "second.wav");
     /* The first goes 1 to 0 as the second goes 0 to 0.5, over four frames. */
-    expect_music(audio, (const float[]){0.75f + 0.125f, 0.5f + 0.25f, 0.25f + 0.375f, 0.5f, 0.5f},
-                 5);
+    expect_music(
+        audio, TB_TEMPORARY_ARRAY(float, 0.75f + 0.125f, 0.5f + 0.25f, 0.25f + 0.375f, 0.5f, 0.5f),
+        5);
     TB_TEST_EXPECT(!tb_mixer_voice_active(tb_audio_get_mixer(audio), first));
     /* A track that cannot be played leaves the current one playing. */
     TB_TEST_EXPECT_UINT(tb_audio_play_music(audio, "absent.wav", NULL), ==, TB_AUDIO_NOT_FOUND);
-    expect_music(audio, (const float[]){0.5f, 0.5f}, 2);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.5f, 0.5f), 2);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_STRING(status.music_path, ==, "second.wav");
     /* Stopped over two frames. */
     TB_TEST_EXPECT_UINT(tb_audio_stop_music(audio, 2.0 / RATE), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.25f, 0.0f, 0.0f}, 3);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.25f, 0.0f, 0.0f), 3);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(!status.music_playing);
     TB_TEST_EXPECT_UINT(tb_audio_stop_music(audio, 0.0), ==, TB_AUDIO_OK);
@@ -654,24 +655,24 @@ TB_TEST(audio, music_crossfades_to_the_next_track_over_seconds)
 /* Music is held and let go on, by itself or with a game's pause. */
 TB_TEST(audio, music_pauses_and_resumes_where_it_was)
 {
-    test_files files = {0};
-    tb_audio_status status = {0};
+    test_files files = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "theme.wav", ramp, 6, NULL);
     tb_audio *const audio = open_offline(&files, NULL);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "theme.wav", NULL), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.1f, 0.2f}, 2);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f), 2);
     TB_TEST_EXPECT_UINT(tb_audio_pause_music(audio, true), ==, TB_AUDIO_OK);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(status.music_paused);
-    expect_music(audio, (const float[]){0.0f, 0.0f, 0.0f}, 3);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.0f, 0.0f, 0.0f), 3);
     TB_TEST_EXPECT_UINT(tb_audio_pause_music(audio, false), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.3f, 0.4f}, 2);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.3f, 0.4f), 2);
     /* A game's pause holds music too, by default. */
     tb_audio_set_paused(audio, true);
-    expect_music(audio, (const float[]){0.0f, 0.0f}, 2);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.0f, 0.0f), 2);
     tb_audio_set_paused(audio, false);
-    expect_music(audio, (const float[]){0.5f, 0.6f, 0.1f}, 3);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.5f, 0.6f, 0.1f), 3);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT(!status.music_paused);
     TB_TEST_EXPECT_UINT(status.music_underruns, ==, 0);
@@ -693,11 +694,11 @@ TB_TEST(audio, music_from_a_source_that_cannot_seek_is_opened_again_to_repeat)
     /* Opened once to see what it is, once to decode it, and again each
      * time it repeated while its first second was decoded. */
     TB_TEST_EXPECT(files.opens > 2);
-    expect_music(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.1f, 0.2f, 0.3f, 0.1f}, 7);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.1f, 0.2f, 0.3f, 0.1f), 7);
     /* A source that cannot seek does not find a loop that follows its
      * samples, so such a track repeats whole. */
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "looped.wav", NULL), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.4f, 0.1f, 0.2f}, 6);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.4f, 0.1f, 0.2f), 6);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -706,10 +707,10 @@ TB_TEST(audio, music_from_a_source_that_cannot_seek_is_opened_again_to_repeat)
  * frames are pulled without an update between, past what was decoded. */
 TB_TEST(audio, music_that_is_not_fed_counts_its_underruns)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const float ones[] = {1, 1, 1, 1, 1, 1, 1, 1};
     float output[2048] = {0};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
 
     /* A tenth of a second ahead is fewer frames than a stream holds at the
      * least, which is 1024: 2048 run it dry. */
@@ -741,10 +742,10 @@ TB_TEST(audio, music_that_is_not_fed_counts_its_underruns)
  * and nothing is decoded on the thread that updates. */
 TB_TEST(audio, music_is_fed_on_a_worker_when_given_a_scheduler)
 {
-    test_files files = {0};
-    tb_jobs *const jobs = tb_jobs_create(&(tb_jobs_options){.worker_count = 2});
+    test_files files = TB_ZERO;
+    tb_jobs *const jobs = tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 2));
     const tb_audio_options options = {.jobs = jobs};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
     float output[512] = {0};
     size_t wrong = 0;
 
@@ -781,9 +782,9 @@ TB_TEST(audio, music_is_fed_on_a_worker_when_given_a_scheduler)
  * clip does: an option of the track. */
 TB_TEST(audio, music_is_decoded_whole_when_asked)
 {
-    test_files files = {0};
+    test_files files = TB_ZERO;
     const tb_audio_music_options decoded = {.decoded = true};
-    tb_audio_status status = {0};
+    tb_audio_status status = TB_ZERO;
 
     files_add_wav(&files, "jingle.wav", ramp, 3, NULL);
     tb_audio *const audio = open_offline(&files, NULL);
@@ -792,7 +793,7 @@ TB_TEST(audio, music_is_decoded_whole_when_asked)
     TB_TEST_EXPECT(status.music_playing);
     TB_TEST_EXPECT(!status.music_streamed);
     TB_TEST_EXPECT_UINT(status.cached_sounds, ==, 1);
-    expect_music(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.1f, 0.2f}, 5);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.1f, 0.2f), 5);
     tb_audio_update(audio, 0.5);
     tb_audio_get_status(audio, &status);
     TB_TEST_EXPECT_FLOAT_NEAR(status.music_seconds, 0.5, 1e-9);
@@ -819,7 +820,8 @@ static tb_audio_result broken_open(tb_stream *source, const tb_allocator *alloca
     (void)allocator;
     (void)message;
     (void)capacity;
-    *info = (tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3000};
+    *info =
+        TB_LITERAL(tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3000};
     *state = tb_calloc(1, sizeof(broken_state));
     return TB_AUDIO_OK;
 }
@@ -827,7 +829,7 @@ static tb_audio_result broken_open(tb_stream *source, const tb_allocator *alloca
 static tb_audio_result broken_read(void *state, float *frames, size_t capacity_frames,
                                    size_t *decoded, char *message, size_t capacity)
 {
-    broken_state *const broken = state;
+    broken_state *const broken = (broken_state *)state;
 
     *decoded = 0;
     if (broken->given >= 1500)
@@ -860,9 +862,9 @@ TB_TEST(audio, music_that_breaks_while_it_plays_reports_why)
                                             .release = broken_close};
     /* A short buffer, so that the failure comes after the track started. */
     const tb_audio_options short_buffer = {.music_buffer_seconds = 0.1};
-    test_files files = {0};
-    tb_audio_status status = {0};
-    tb_audio_error error = {0};
+    test_files files = TB_ZERO;
+    tb_audio_status status = TB_ZERO;
+    tb_audio_error error = TB_ZERO;
     float output[1024] = {0};
 
     files_add_bytes(&files, "cut.brkn", "BRKN", 4);
@@ -920,10 +922,10 @@ static tb_audio_result tone_open(tb_stream *source, const tb_allocator *allocato
     {
         return TB_AUDIO_INPUT_FAILED;
     }
-    tone_state *const tone = tb_calloc(1, sizeof(*tone));
+    tone_state *const tone = (tone_state *)tb_calloc(1, sizeof(*tone));
     tone->value = (float)(header[4] - '0') / 10.0f;
     tone->left = 3;
-    *info = (tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3};
+    *info = TB_LITERAL(tb_audio_decoder_info){.sample_rate = RATE, .channels = 1, .frame_count = 3};
     *state = tone;
     return TB_AUDIO_OK;
 }
@@ -931,7 +933,7 @@ static tb_audio_result tone_open(tb_stream *source, const tb_allocator *allocato
 static tb_audio_result tone_read(void *state, float *frames, size_t capacity_frames,
                                  size_t *decoded, char *message, size_t capacity)
 {
-    tone_state *const tone = state;
+    tone_state *const tone = (tone_state *)state;
 
     (void)message;
     (void)capacity;
@@ -963,7 +965,7 @@ TB_TEST(audio, a_decoder_of_the_callers_own_is_registered_and_used)
     static const tb_audio_decoder broken = {.name = "broken"};
     const tb_audio_options bare = {.no_default_decoders = true};
     const tb_audio_music_options once = {.once = true};
-    test_files files = {0};
+    test_files files = TB_ZERO;
 
     files_add_bytes(&files, "five.tone", "TONE5", 5);
     files_add_wav(&files, "beep.wav", ramp, 2, NULL);
@@ -977,10 +979,10 @@ TB_TEST(audio, a_decoder_of_the_callers_own_is_registered_and_used)
     TB_TEST_EXPECT_POINTER(tb_audio_decoder_at(audio, 0), ==, &tone);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "five.tone", NULL, NULL), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, "beep.wav", NULL, NULL), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.5f + 0.1f, 0.5f + 0.2f, 0.5f, 0.0f}, 4);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.5f + 0.1f, 0.5f + 0.2f, 0.5f, 0.0f), 4);
     /* And streamed: a decoder that never seeks plays once to its end. */
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "five.tone", &once), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.5f, 0.5f, 0.5f, 0.0f}, 4);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.5f, 0.5f, 0.5f, 0.0f), 4);
     tb_audio_close(audio);
     files_free(&files);
 }
@@ -992,24 +994,26 @@ TB_TEST(audio, a_decoder_of_the_callers_own_is_registered_and_used)
 /* By default a path is a file on the disk; with a VFS it is a name in it. */
 TB_TEST(audio, reads_from_the_disk_and_from_a_vfs)
 {
-    const tb_sound_spec spec = {.sample_rate = RATE, .channels = 1, .format = TB_SOUND_FORMAT_F32};
+    const tb_sound_spec spec = {.format = TB_SOUND_FORMAT_F32, .sample_rate = RATE, .channels = 1};
     char directory[512] = {0};
     char path[600] = {0};
     tb_sound *sound = NULL;
     tb_stream file = {0};
     tb_audio *audio = NULL;
-    tb_audio_options options = {.offline = true, .format = {.sample_rate = RATE, .channels = 1}};
+    tb_audio_options options = {.format = {.sample_rate = RATE, .channels = 1}, .offline = true};
     size_t required = 0;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
-                                      (tb_path_view){directory, tb_str_length(directory)},
-                                      (tb_path_view){"beep.wav", 8}, path, sizeof(path), &required),
+                                      TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                      TB_LITERAL(tb_path_view){"beep.wav", 8}, path, sizeof(path),
+                                      &required),
                          ==, TB_PATH_OK);
     TB_TEST_REQUIRE_UINT(tb_sound_create_copy(&spec, ramp, 3 * sizeof(float), NULL, &sound), ==,
                          TB_SOUND_OK);
-    TB_TEST_REQUIRE_UINT(tb_stream_open_file((tb_path_view){path, tb_str_length(path)},
+    TB_TEST_REQUIRE_UINT(tb_stream_open_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)},
                                              TB_FILE_WRITE | TB_FILE_CREATE | TB_FILE_TRUNCATE,
                                              NULL, &file),
                          ==, TB_FS_OK);
@@ -1019,7 +1023,7 @@ TB_TEST(audio, reads_from_the_disk_and_from_a_vfs)
 
     TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play(audio, path, NULL, NULL), ==, TB_AUDIO_OK);
-    expect_frames(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.0f}, 4);
+    expect_frames(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.0f), 4);
     TB_TEST_EXPECT_UINT(tb_audio_play(audio, "no/such/file.wav", NULL, NULL), ==,
                         TB_AUDIO_NOT_FOUND);
     tb_audio_close(audio);
@@ -1029,12 +1033,13 @@ TB_TEST(audio, reads_from_the_disk_and_from_a_vfs)
     options.vfs = vfs;
     TB_TEST_REQUIRE_UINT(tb_audio_open(&options, &audio, NULL), ==, TB_AUDIO_OK);
     TB_TEST_REQUIRE_UINT(tb_audio_play_music(audio, "music/beep.wav", NULL), ==, TB_AUDIO_OK);
-    expect_music(audio, (const float[]){0.1f, 0.2f, 0.3f, 0.1f}, 4);
+    expect_music(audio, TB_TEMPORARY_ARRAY(float, 0.1f, 0.2f, 0.3f, 0.1f), 4);
     TB_TEST_EXPECT_UINT(tb_audio_play(audio, "music/absent.wav", NULL, NULL), ==,
                         TB_AUDIO_NOT_FOUND);
     tb_audio_close(audio);
     tb_vfs_destroy(vfs);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
 }

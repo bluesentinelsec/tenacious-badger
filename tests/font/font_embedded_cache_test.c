@@ -28,7 +28,7 @@ typedef struct racer
 
 static void race(void *argument)
 {
-    racer *self = argument;
+    racer *self = (racer *)argument;
     tb_semaphore_wait(self->start);
     self->bytes = tb_font_embedded_cache_get(self->cache, SLOT, self->blob);
 }
@@ -36,7 +36,7 @@ static void race(void *argument)
 /* A file that compresses, but not to nothing. */
 static uint8_t *make_file(void)
 {
-    uint8_t *file = tb_malloc(FILE_LENGTH);
+    uint8_t *file = (uint8_t *)tb_malloc(FILE_LENGTH);
     uint32_t state = 12345;
     for (size_t index = 0; index < FILE_LENGTH; index++)
     {
@@ -51,7 +51,7 @@ static tb_font_blob compress(const uint8_t *file, uint8_t **data)
     size_t capacity = tb_deflate_bound(FILE_LENGTH);
     tb_font_blob blob = {0};
     size_t written = 0;
-    *data = tb_malloc(capacity);
+    *data = (uint8_t *)tb_malloc(capacity);
     TB_TEST_REQUIRE_UINT(tb_deflate(TB_DEFLATE_ZLIB, TB_DEFLATE_BEST_LEVEL, file, FILE_LENGTH,
                                     *data, capacity, &written),
                          ==, TB_DEFLATE_OK);
@@ -66,16 +66,16 @@ TB_TEST(font_embedded, threads_that_ask_at_once_share_one_decompression)
     uint8_t *file = make_file();
     uint8_t *data = NULL;
     const tb_font_blob blob = compress(file, &data);
-    tb_font_embedded_cache *cache = tb_calloc(1, sizeof *cache);
+    tb_font_embedded_cache *cache = (tb_font_embedded_cache *)tb_calloc(1, sizeof *cache);
     for (size_t round = 0; round < ROUNDS; round++)
     {
-        tb_semaphore start = {0};
-        tb_thread threads[THREAD_COUNT] = {0};
-        racer racers[THREAD_COUNT] = {0};
+        tb_semaphore start = TB_ZERO;
+        tb_thread threads[THREAD_COUNT] = TB_ZERO;
+        racer racers[THREAD_COUNT] = TB_ZERO;
         TB_TEST_CONTEXT("round %zu", round);
         for (size_t index = 0; index < THREAD_COUNT; index++)
         {
-            racers[index] = (racer){cache, &blob, &start, NULL};
+            racers[index] = TB_LITERAL(racer){cache, &blob, &start, NULL};
             tb_thread_create(&threads[index], race, &racers[index]);
         }
         tb_semaphore_signal(&start, THREAD_COUNT);
@@ -104,7 +104,7 @@ TB_TEST(font_embedded, a_font_asked_for_again_is_not_decompressed_again)
     uint8_t *file = make_file();
     uint8_t *data = NULL;
     tb_font_blob blob = compress(file, &data);
-    tb_font_embedded_cache *cache = tb_calloc(1, sizeof *cache);
+    tb_font_embedded_cache *cache = (tb_font_embedded_cache *)tb_calloc(1, sizeof *cache);
     const void *first = tb_font_embedded_cache_get(cache, SLOT, &blob);
     /* Were it decompressed again, the damaged stream would end the process. */
     data[blob.data_length / 2] ^= 0xFF;

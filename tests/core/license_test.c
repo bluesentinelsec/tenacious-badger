@@ -124,7 +124,7 @@ TB_TEST(core_license, results_have_reasons)
 
 static void check_no_license(void *context)
 {
-    (void)tb_license_check(context);
+    (void)tb_license_check((const char *)context);
 }
 
 /* NULL is no license: the function's own assertion says so, before the

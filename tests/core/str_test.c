@@ -435,7 +435,7 @@ static void expect_built(tb_test_allocator *tracker, const tb_allocator *allocat
 TB_TEST(core_str, dup_and_sub_copy_a_string_or_any_part_of_it)
 {
     static const char source[] = "hello, world";
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const size_t length = sizeof(source) - 1;
 
@@ -460,7 +460,7 @@ TB_TEST(core_str, dup_and_sub_copy_a_string_or_any_part_of_it)
 TB_TEST(core_str, cat_and_join_put_strings_end_to_end)
 {
     static const char *const parts[] = {"assets", "textures", "", "stone.png"};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     expect_built(&tracker, &allocator, tb_str_cat(&allocator, "", ""), "");
@@ -485,7 +485,7 @@ TB_TEST(core_str, cat_and_join_put_strings_end_to_end)
 
 TB_TEST(core_str, repeat_reverse_and_map_build_new_strings)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     char every_byte[256] = {0};
     char every_byte_but_a[256] = {0};
@@ -552,29 +552,29 @@ TB_TEST(core_str, strings_can_be_built_on_the_heap_and_in_an_arena)
 
 static void repeat_beyond_memory(void *context)
 {
-    (void)tb_str_repeat(context, "ab", SIZE_MAX);
+    (void)tb_str_repeat((const tb_allocator *)context, "ab", SIZE_MAX);
 }
 
 static void dup_a_string(void *context)
 {
-    (void)tb_str_dup(context, "badger");
+    (void)tb_str_dup((const tb_allocator *)context, "badger");
 }
 
 static void join_two_strings(void *context)
 {
     static const char *const parts[] = {"bad", "ger"};
 
-    (void)tb_str_join(context, parts, 2, "-");
+    (void)tb_str_join((const tb_allocator *)context, parts, 2, "-");
 }
 
 static void map_a_string(void *context)
 {
-    (void)tb_str_map(context, "badger", "a", "e");
+    (void)tb_str_map((const tb_allocator *)context, "badger", "a", "e");
 }
 
 TB_TEST(core_str, a_string_that_cannot_be_allocated_ends_the_process)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     /* A length that overflows is refused before the allocator is asked. */
@@ -599,63 +599,63 @@ typedef struct range_request
 
 static void find_char_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_find_char(request->string, request->begin, request->end, 'a');
 }
 
 static void rfind_char_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_rfind_char(request->string, request->begin, request->end, 'a');
 }
 
 static void find_any_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_find_any(request->string, request->begin, request->end, "a");
 }
 
 static void rfind_any_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_rfind_any(request->string, request->begin, request->end, "a");
 }
 
 static void find_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_find(request->string, request->begin, request->end, "a");
 }
 
 static void rfind_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_rfind(request->string, request->begin, request->end, "a");
 }
 
 static void span_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_span(request->string, request->begin, request->end, "a");
 }
 
 static void rspan_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_rspan(request->string, request->begin, request->end, "a");
 }
 
 static void sub_of_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_str_sub(NULL, request->string, request->begin, request->end);
 }

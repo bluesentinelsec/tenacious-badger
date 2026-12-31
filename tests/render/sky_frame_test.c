@@ -47,23 +47,23 @@ static void open_screen(screen *opened)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "sky", .width = 160, .height = 120, .fixed_size = true},
-            &opened->window, NULL),
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "sky", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &opened->window, NULL),
         ==, TB_WINDOW_OK);
     opened->log = tb_engine_test_log("test.sky", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
@@ -76,10 +76,10 @@ static void open_screen(screen *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
     tb_rhi_device_info_of(tb_renderer_device(opened->renderer), &info);
     if ((info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
@@ -117,12 +117,13 @@ static uint32_t middle_of(screen *opened, const tb_camera *camera, const tb_mesh
     const uint8_t *bgra = NULL;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){1, 0, 1, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){1, 0, 1, 1}));
     if (mesh != NULL)
     {
         tb_renderer_draw_mesh_shaded(opened->renderer, mesh,
-                                     tb_mat4_translation((tb_vec3){0, 0, -3}),
-                                     (tb_vec4){0, 1, 0, 1}, TB_MESH_FLAT);
+                                     tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -3}),
+                                     TB_LITERAL(tb_vec4){0, 1, 0, 1}, TB_MESH_FLAT);
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, &width, &height);
@@ -160,25 +161,25 @@ static void a_procedural_sky_shows_zenith_ground_and_sun_case(void)
     uint32_t color = 0;
 
     open_screen(&opened);
-    sky.zenith = (tb_vec3){0.2f, 0.4f, 0.8f};
-    sky.horizon = (tb_vec3){0.8f, 0.8f, 0.8f};
-    sky.ground = (tb_vec3){0.4f, 0.2f, 0.0f};
+    sky.zenith = TB_LITERAL(tb_vec3){0.2f, 0.4f, 0.8f};
+    sky.horizon = TB_LITERAL(tb_vec3){0.8f, 0.8f, 0.8f};
+    sky.ground = TB_LITERAL(tb_vec3){0.4f, 0.2f, 0.0f};
     sky.sun_direction = sun;
-    sky.sun_color = (tb_vec3){1.0f, 1.0f, 0.0f};
+    sky.sun_color = TB_LITERAL(tb_vec3){1.0f, 1.0f, 0.0f};
     sky.sun_radius = 0.1f;
     tb_renderer_set_sky(opened.renderer, &sky);
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
 
-    camera = camera_turned((tb_vec3){1, 0, 0}, TB_PI * 0.5f);
+    camera = camera_turned(TB_LITERAL(tb_vec3){1, 0, 0}, TB_PI * 0.5f);
     color = middle_of(&opened, &camera, NULL);
     TB_TEST_CONTEXT("up: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(0.2f, 0.4f, 0.8f), 2));
-    camera = camera_turned((tb_vec3){1, 0, 0}, -TB_PI * 0.5f);
+    camera = camera_turned(TB_LITERAL(tb_vec3){1, 0, 0}, -TB_PI * 0.5f);
     color = middle_of(&opened, &camera, NULL);
     TB_TEST_CONTEXT("down: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(0.4f, 0.2f, 0.0f), 2));
     camera = tb_camera_perspective(tb_radians(60.0f));
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 0}, sun));
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 0}, sun));
     color = middle_of(&opened, &camera, NULL);
     TB_TEST_CONTEXT("sun: %06X", (unsigned)color);
     /* The disc's color with its glow, a quarter more, at its middle. */
@@ -252,7 +253,7 @@ static void a_cube_map_sky_shows_each_face_where_it_should_case(void)
     tb_texture *cube = NULL;
 
     open_screen(&opened);
-    pixels = tb_malloc(size);
+    pixels = (uint8_t *)tb_malloc(size);
     for (size_t texel = 0; texel < (size_t)FACE * FACE * 6u; texel++)
     {
         const uint32_t color = faces[texel / (FACE * FACE)];
@@ -262,8 +263,9 @@ static void a_cube_map_sky_shows_each_face_where_it_should_case(void)
         pixels[texel * 4u + 3] = UINT8_MAX;
     }
     cube = tb_texture_create_cube(opened.renderer,
-                                  &(tb_texture_desc){.width = FACE, .height = FACE}, pixels, size);
-    tb_renderer_set_sky(opened.renderer, &(tb_sky){.kind = TB_SKY_CUBE, .cube = cube});
+                                  TB_TEMPORARY(tb_texture_desc, .width = FACE, .height = FACE),
+                                  pixels, size);
+    tb_renderer_set_sky(opened.renderer, TB_TEMPORARY(tb_sky, .kind = TB_SKY_CUBE, .cube = cube));
     for (size_t look = 0; look < TB_TEST_COUNT_OF(looks); look++)
     {
         const tb_camera camera = camera_turned(looks[look].axis, looks[look].angle * TB_PI);
@@ -327,9 +329,11 @@ static uint32_t middle_lit(screen *opened, const tb_mesh *cube)
     uint32_t height = 0;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh(opened->renderer, cube, tb_mat4_translation((tb_vec3){0, 0, -3}),
-                          (tb_vec4){1, 1, 1, 1});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, cube,
+                          tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -3}),
+                          TB_LITERAL(tb_vec4){1, 1, 1, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     shown = tb_renderer_captured(opened->renderer, &width, &height);
     TB_TEST_REQUIRE(shown != NULL);
@@ -346,18 +350,18 @@ static uint32_t middle_lit_by_face(screen *opened, const tb_mesh *cube, size_t w
         FACE = 32
     };
     const size_t face_bytes = (size_t)FACE * FACE * 4u;
-    uint8_t *const pixels = tb_calloc(6, face_bytes);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(6, face_bytes);
     tb_texture *map = NULL;
 
     for (size_t face = 0; face < 6; face++)
     {
         memset(&pixels[face * face_bytes], face == white || white == 6 ? UINT8_MAX : 0, face_bytes);
     }
-    map =
-        tb_texture_create_cube(opened->renderer, &(tb_texture_desc){.width = FACE, .height = FACE},
-                               pixels, 6u * face_bytes);
+    map = tb_texture_create_cube(opened->renderer,
+                                 TB_TEMPORARY(tb_texture_desc, .width = FACE, .height = FACE),
+                                 pixels, 6u * face_bytes);
     tb_free(pixels);
-    tb_renderer_set_sky(opened->renderer, &(tb_sky){.kind = TB_SKY_CUBE, .cube = map});
+    tb_renderer_set_sky(opened->renderer, TB_TEMPORARY(tb_sky, .kind = TB_SKY_CUBE, .cube = map));
     const uint32_t green = middle_lit(opened, cube);
     tb_texture_destroy(opened->renderer, map);
     return green;
@@ -374,8 +378,8 @@ static void a_cube_map_lights_a_surface_by_what_it_faces_case(void)
     tb_mesh *cube = NULL;
 
     open_screen(&opened);
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
@@ -441,29 +445,27 @@ static void fill_cube(screen *opened, tb_rhi_texture cube, tb_rhi_state before, 
     {
         texels[channel] = tb_half_from_float(channel % 4u == 3u ? 1.0f : gray);
     }
-    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
-                                              &(tb_rhi_buffer_desc){.size = sizeof(texels),
-                                                                    .memory = TB_RHI_MEMORY_UPLOAD,
-                                                                    .name = "drawn sky's texels"},
-                                              &staging, NULL),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_buffer_create(device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(texels),
+                                          .memory = TB_RHI_MEMORY_UPLOAD,
+                                          .name = "drawn sky's texels"),
+                             &staging, NULL),
+        ==, TB_RHI_OK);
     tb_rhi_buffer_write(device, staging, 0, texels, sizeof(texels));
     list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barrier(
-        list,
-        &(tb_rhi_barrier){.texture = cube, .before = before, .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = cube, .before = before,
+                                          .after = TB_RHI_STATE_COPY_DEST));
     for (uint32_t face = 0; face < 6; face++)
     {
-        tb_rhi_cmd_copy_buffer_to_texture(
-            list, &(tb_rhi_texture_copy){.buffer = staging,
-                                         .offset = (uint64_t)DRAWN_FACE * face,
-                                         .row_pitch = DRAWN_ROW,
-                                         .texture = cube,
-                                         .layer = face});
+        tb_rhi_cmd_copy_buffer_to_texture(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                                             .offset = (uint64_t)DRAWN_FACE * face,
+                                                             .row_pitch = DRAWN_ROW,
+                                                             .texture = cube, .layer = face));
     }
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = cube,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = cube,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     tb_rhi_buffer_destroy(device, staging);
 }
@@ -481,20 +483,17 @@ static void a_sky_drawn_again_lights_anew_once_set_case(void)
     tb_rhi_state state = TB_RHI_STATE_COMMON;
 
     open_screen(&opened);
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(tb_renderer_device(opened.renderer),
-                              &(tb_rhi_texture_desc){.kind = TB_RHI_TEXTURE_CUBE,
-                                                     .format = TB_RHI_FORMAT_R16G16B16A16_FLOAT,
-                                                     .width = DRAWN_SIDE,
-                                                     .height = DRAWN_SIDE,
-                                                     .layers = 6,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED,
-                                                     .name = "drawn sky"},
+                              TB_TEMPORARY(tb_rhi_texture_desc, .kind = TB_RHI_TEXTURE_CUBE,
+                                           .format = TB_RHI_FORMAT_R16G16B16A16_FLOAT,
+                                           .width = DRAWN_SIDE, .height = DRAWN_SIDE, .layers = 6,
+                                           .usage = TB_RHI_TEXTURE_SAMPLED, .name = "drawn sky"),
                               &faces, NULL),
         ==, TB_RHI_OK);
     sky = tb_texture_from_rhi(opened.renderer, faces);
@@ -504,7 +503,8 @@ static void a_sky_drawn_again_lights_anew_once_set_case(void)
         const uint32_t expected = display_rgb(given, given, given) & 0xFFu;
         fill_cube(&opened, faces, state, grays[index]);
         state = TB_RHI_STATE_SHADER_READ;
-        tb_renderer_set_sky(opened.renderer, &(tb_sky){.kind = TB_SKY_CUBE, .cube = sky});
+        tb_renderer_set_sky(opened.renderer,
+                            TB_TEMPORARY(tb_sky, .kind = TB_SKY_CUBE, .cube = sky));
         const uint32_t shown = middle_lit(&opened, cube);
         TB_TEST_CONTEXT("sky %u: %u, not %u", (unsigned)index, shown, expected);
         TB_TEST_EXPECT(abs((int)shown - (int)expected) <= 3);
@@ -568,17 +568,18 @@ TB_TEST(sky_frame, a_cube_map_lights_the_same_after_a_switch_of_device)
     open_screen(&opened);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(vfs, "", 0, TB_TEST_SHADER_DIRECTORY, 0), ==,
                          TB_VFS_OK);
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
     light.intensity = 0.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     cube = tb_mesh_create_shape(opened.renderer, TB_MESH_CUBE, 0);
-    pixels = tb_malloc(size);
+    pixels = (uint8_t *)tb_malloc(size);
     memset(pixels, UINT8_MAX, size);
-    map = tb_texture_create_cube(opened.renderer, &(tb_texture_desc){.width = FACE, .height = FACE},
+    map = tb_texture_create_cube(opened.renderer,
+                                 TB_TEMPORARY(tb_texture_desc, .width = FACE, .height = FACE),
                                  pixels, size);
     tb_free(pixels);
-    tb_renderer_set_sky(opened.renderer, &(tb_sky){.kind = TB_SKY_CUBE, .cube = map});
+    tb_renderer_set_sky(opened.renderer, TB_TEMPORARY(tb_sky, .kind = TB_SKY_CUBE, .cube = map));
     before = middle_lit(&opened, cube);
     TB_TEST_EXPECT(before > 200u);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(route); index++)
@@ -624,33 +625,34 @@ static void a_panorama_lights_past_white_case(void)
     static char path[33000];
     uint8_t file[1024] = {0};
     screen opened = {0};
-    tb_sky_image image = {0};
-    tb_bitmap_error error = {0};
+    tb_sky_image image = TB_ZERO;
+    tb_bitmap_error error = TB_ZERO;
 
     open_screen(&opened);
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     (void)tb_fmt_buffer(path, sizeof(path), "%s/sky.hdr", root);
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, file,
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, file,
                                           write_panorama(file, sizeof(file))),
                          ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_sky_load(opened.renderer, NULL, path,
-                                     &(tb_sky_load_options){.side = 16}, &image, &error),
+                                     TB_TEMPORARY(tb_sky_load_options, .side = 16), &image, &error),
                          ==, TB_BITMAP_OK);
     TB_TEST_EXPECT(!image.has_sun);
     tb_renderer_set_sky(opened.renderer, &image.sky);
-    tb_camera camera = camera_turned((tb_vec3){1, 0, 0}, TB_PI * 0.5f);
+    tb_camera camera = camera_turned(TB_LITERAL(tb_vec3){1, 0, 0}, TB_PI * 0.5f);
     uint32_t color = middle_of(&opened, &camera, NULL);
     TB_TEST_CONTEXT("up: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(0.0f, 2.0f, 0.0f), 2));
-    camera = camera_turned((tb_vec3){1, 0, 0}, -TB_PI * 0.5f);
+    camera = camera_turned(TB_LITERAL(tb_vec3){1, 0, 0}, -TB_PI * 0.5f);
     color = middle_of(&opened, &camera, NULL);
     TB_TEST_CONTEXT("down: %06X", (unsigned)color);
     TB_TEST_EXPECT(near_color(color, display_rgb(0.5f, 0.25f, 0.0f), 2));
     tb_renderer_set_sky(opened.renderer, NULL);
     tb_sky_unload(opened.renderer, &image);
     TB_TEST_EXPECT(image.cube == NULL);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
-    (void)tb_fs_remove((tb_path_view){root, tb_str_length(root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)});
     close_screen(&opened);
 }
 

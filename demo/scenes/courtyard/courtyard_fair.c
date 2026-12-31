@@ -47,8 +47,8 @@ tb_vec3 fair_lantern(size_t index, double seconds)
     const float hang = 1.0f - across * across;
 
     TB_ASSERT(index < FAIR_LANTERNS);
-    return (tb_vec3){across * STRING_HALF, STRING_HEIGHT - STRING_SAG * hang,
-                     STRING_FIRST + STRING_APART * (float)string + sway * hang};
+    return TB_LITERAL(tb_vec3){across * STRING_HALF, STRING_HEIGHT - STRING_SAG * hang,
+                               STRING_FIRST + STRING_APART * (float)string + sway * hang};
 }
 
 fair_place fair_visitor(size_t index, double seconds)
@@ -62,7 +62,7 @@ fair_place fair_visitor(size_t index, double seconds)
     const float angle = way * ((float)walked + around * 2.0f * TB_PI / (float)on_ring);
 
     TB_ASSERT(index < FAIR_VISITORS);
-    return (fair_place){
+    return TB_LITERAL(fair_place){
         .position = {radius * cosf(angle), 0.0f, RING_MIDDLE - radius * RING_DEPTH * sinf(angle)},
         .turn = angle + (way > 0.0f ? TB_PI : 0.0f)};
 }
@@ -74,7 +74,7 @@ fair_place fair_hill(size_t index)
     const float middle = 0.5f * (float)(FAIR_HILL_COLUMNS - 1);
 
     TB_ASSERT(index < FAIR_HILLS);
-    return (fair_place){
+    return TB_LITERAL(fair_place){
         .position = {((float)column - middle) * HILL_SIZE,
                      HILL_LOWEST + HILL_STEP * (float)row + 0.4f * fair_scatter(index),
                      HILL_FRONT - HILL_SIZE * (float)row},
@@ -84,6 +84,7 @@ fair_place fair_hill(size_t index)
 fair_place fair_glass(size_t index)
 {
     TB_ASSERT(index < FAIR_GLASS);
-    return (fair_place){.position = {GLASS_LEFT + GLASS_APART * (float)index, 0.0f, GLASS_FRONT},
-                        .turn = 0.5f * (fair_scatter(index) - 0.5f)};
+    return TB_LITERAL(fair_place){
+        .position = {GLASS_LEFT + GLASS_APART * (float)index, 0.0f, GLASS_FRONT},
+        .turn = 0.5f * (fair_scatter(index) - 0.5f)};
 }

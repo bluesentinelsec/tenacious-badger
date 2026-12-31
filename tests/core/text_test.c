@@ -644,7 +644,7 @@ TB_TEST(core_text, a_pattern_is_found_among_near_misses)
 TB_TEST(core_text, copy_and_to_cstr_give_a_text_a_life_of_its_own)
 {
     static const char with_zero[] = {'a', '\0', 'b'};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     char source[] = "stone.png";
     const tb_text borrowed = tb_text_sub(tb_text_from_cstr(source), 0, 5);
@@ -682,7 +682,7 @@ TB_TEST(core_text, cat_and_join_put_texts_end_to_end)
 {
     static const tb_text parts[] = {TB_TEXT_INIT("assets"), TB_TEXT_INIT("textures"),
                                     TB_TEXT_INIT(""), TB_TEXT_INIT("stone.png")};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const tb_text none = {0};
 
@@ -708,7 +708,7 @@ TB_TEST(core_text, cat_and_join_put_texts_end_to_end)
 
 TB_TEST(core_text, repeat_reverse_and_map_build_new_texts)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const tb_text none = {0};
     char every_byte[256] = {0};
@@ -810,29 +810,29 @@ TB_TEST(core_text, a_text_is_formatted_like_a_string_once_registered)
 
 static void copy_a_text(void *context)
 {
-    (void)tb_text_copy(context, TB_TEXT("badger"));
+    (void)tb_text_copy((const tb_allocator *)context, TB_TEXT("badger"));
 }
 
 static void join_two_texts(void *context)
 {
     static const tb_text parts[] = {TB_TEXT_INIT("bad"), TB_TEXT_INIT("ger")};
 
-    (void)tb_text_join(context, parts, 2, TB_TEXT("-"));
+    (void)tb_text_join((const tb_allocator *)context, parts, 2, TB_TEXT("-"));
 }
 
 static void make_a_c_string(void *context)
 {
-    (void)tb_text_to_cstr(context, TB_TEXT("badger"));
+    (void)tb_text_to_cstr((const tb_allocator *)context, TB_TEXT("badger"));
 }
 
 static void repeat_beyond_memory(void *context)
 {
-    (void)tb_text_repeat(context, TB_TEXT("ab"), SIZE_MAX);
+    (void)tb_text_repeat((const tb_allocator *)context, TB_TEXT("ab"), SIZE_MAX);
 }
 
 TB_TEST(core_text, a_text_that_cannot_be_allocated_ends_the_process)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     /* A length that overflows is refused before the allocator is asked. */
@@ -857,63 +857,63 @@ typedef struct range_request
 
 static void sub_of_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_sub(request->text, request->begin, request->end);
 }
 
 static void find_char_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_find_char(request->text, request->begin, request->end, 'a');
 }
 
 static void rfind_char_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_rfind_char(request->text, request->begin, request->end, 'a');
 }
 
 static void find_any_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_find_any(request->text, request->begin, request->end, TB_TEXT("a"));
 }
 
 static void rfind_any_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_rfind_any(request->text, request->begin, request->end, TB_TEXT("a"));
 }
 
 static void find_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_find(request->text, request->begin, request->end, TB_TEXT("a"));
 }
 
 static void rfind_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_rfind(request->text, request->begin, request->end, TB_TEXT("a"));
 }
 
 static void span_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_span(request->text, request->begin, request->end, TB_TEXT("a"));
 }
 
 static void rspan_in_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_text_rspan(request->text, request->begin, request->end, TB_TEXT("a"));
 }
@@ -997,7 +997,7 @@ TB_TEST(core_text, malformed_texts_and_bad_arguments_violate_the_contract)
 
 TB_TEST(core_text, ascii_case_is_ignored_by_comparison_and_changed_by_lower_and_upper)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     /* "Größe.PNG": the UTF-8 of ö and ß must pass through untouched. */
     const tb_text name = TB_TEXT("Gr\xC3\xB6\xC3\x9F"
@@ -1238,10 +1238,10 @@ TB_TEST(core_text, split_then_join_gives_the_text_back)
     for (size_t round = 0; round < ROUND_COUNT; round++)
     {
         char bytes[TEXT_LIMIT] = {0};
-        tb_text parts[PART_LIMIT] = {0};
+        tb_text parts[PART_LIMIT] = TB_ZERO;
         const size_t length = (size_t)tb_test_random_below(TEXT_LIMIT + 1);
         const tb_text separator = round % 2 == 0 ? TB_TEXT(",") : TB_TEXT(",;");
-        tb_text_splitter splitter = {0};
+        tb_text_splitter splitter = TB_ZERO;
         tb_text part = {0};
         tb_text joined = {0};
         size_t count = 0;
@@ -1296,7 +1296,7 @@ static size_t plain_replace(tb_text text, tb_text pattern, tb_text replacement, 
 
 TB_TEST(core_text, replace_makes_a_new_text_with_occurrences_replaced)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     const tb_text path = TB_TEXT("assets\\levels\\one.map");
 
@@ -1398,12 +1398,13 @@ static void replace_beyond_memory(void *context)
      * replacement is never read: the length overflows first. */
     const tb_text replacement = tb_text_make(many, SIZE_MAX / 4);
 
-    (void)tb_text_replace(context, tb_text_make(many, 8), TB_TEXT("x"), replacement, TB_TEXT_ALL);
+    (void)tb_text_replace((const tb_allocator *)context, tb_text_make(many, 8), TB_TEXT("x"),
+                          replacement, TB_TEXT_ALL);
 }
 
 TB_TEST(core_text, splitting_and_replacing_the_empty_text_violate_the_contract)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     TB_TEST_EXPECT_TRAP(replace_beyond_memory, &allocator, "out of memory");

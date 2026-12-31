@@ -35,7 +35,8 @@ static void rpg_quiet(tb_widget widget)
 
 static tb_widget rpg_hud_frame(tb_widget parent)
 {
-    const tb_widget frame = tb_frame(parent, &(tb_frame_desc){.background = true, .border = true});
+    const tb_widget frame =
+        tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .background = true, .border = true));
 
     tb_widget_set_style(frame, "Hud.Frame");
     return frame;
@@ -45,7 +46,7 @@ static tb_widget rpg_hud_frame(tb_widget parent)
  * turned the way they walk. */
 static void rpg_draw_map(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const rpg_ui *const ui = user;
+    const rpg_ui *const ui = (const rpg_ui *)user;
     const rpg_state *const state = ui->state;
     const tb_canvas_rect rect = tb_widget_rect(widget);
     const tb_vec4 water = {0.30f, 0.56f, 0.78f, 0.75f};
@@ -68,10 +69,11 @@ static void rpg_draw_map(tb_widget widget, tb_gui_paint *paint, void *user)
         {at.x - ahead.x * 6.0f - side.x * 6.0f, at.y - ahead.y * 6.0f - side.y * 6.0f},
         {at.x + ahead.x * 9.0f, at.y + ahead.y * 9.0f}};
 
-    tb_gui_paint_curve(paint, (tb_vec2){rect.x, rect.y + rect.height * 0.30f},
-                       (tb_vec2){rect.x + rect.width * 0.45f, rect.y + rect.height * 0.10f},
-                       (tb_vec2){rect.x + rect.width * 0.40f, rect.y + rect.height * 0.95f},
-                       (tb_vec2){rect.x + rect.width, rect.y + rect.height * 0.70f}, 7.0f, water);
+    tb_gui_paint_curve(
+        paint, TB_LITERAL(tb_vec2){rect.x, rect.y + rect.height * 0.30f},
+        TB_LITERAL(tb_vec2){rect.x + rect.width * 0.45f, rect.y + rect.height * 0.10f},
+        TB_LITERAL(tb_vec2){rect.x + rect.width * 0.40f, rect.y + rect.height * 0.95f},
+        TB_LITERAL(tb_vec2){rect.x + rect.width, rect.y + rect.height * 0.70f}, 7.0f, water);
     tb_gui_paint_polyline(paint, causeway, RPG_COUNT_OF(causeway), 2.0f, path);
     for (size_t quest = 0; quest < RPG_QUESTS; quest++)
     {
@@ -87,17 +89,17 @@ static void rpg_draw_map(tb_widget widget, tb_gui_paint *paint, void *user)
     tb_gui_paint_circle(paint, at, 2.5f, hero);
     tb_gui_paint_text(
         paint,
-        &(tb_gui_text_block){
-            .text = TB_TEXT("N"),
+        TB_TEMPORARY(
+            tb_gui_text_block, .text = TB_TEXT("N"),
             .font = {.role = TB_FONT_ROLE_UI, .weight = TB_FONT_WEIGHT_MEDIUM, .size = 11.0f},
-            .anchor = TB_GUI_ANCHOR_N},
-        rect, (tb_vec4){1.0f, 1.0f, 1.0f, 0.7f});
+            .anchor = TB_GUI_ANCHOR_N),
+        rect, TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.7f});
 }
 
 /* An effect's mark: up for one that helps, down for one that harms. */
 static void rpg_draw_effect(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const rpg_ui *const ui = user;
+    const rpg_ui *const ui = (const rpg_ui *)user;
     const tb_canvas_rect rect = tb_widget_rect(widget);
     const tb_vec2 middle = {rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
     const float reach = rect.width * 0.28f;
@@ -110,12 +112,14 @@ static void rpg_draw_effect(tb_widget widget, tb_gui_paint *paint, void *user)
         }
         const bool harmful = ui->state->effects[effect].harmful;
         const float way = harmful ? 1.0f : -1.0f;
-        const tb_vec4 color =
-            harmful ? (tb_vec4){0.96f, 0.52f, 0.42f, 1.0f} : (tb_vec4){0.52f, 0.86f, 0.60f, 1.0f};
-        tb_gui_paint_line(paint, (tb_vec2){middle.x - reach, middle.y - way * reach * 0.5f},
-                          (tb_vec2){middle.x, middle.y + way * reach * 0.6f}, 2.0f, color);
-        tb_gui_paint_line(paint, (tb_vec2){middle.x, middle.y + way * reach * 0.6f},
-                          (tb_vec2){middle.x + reach, middle.y - way * reach * 0.5f}, 2.0f, color);
+        const tb_vec4 color = harmful ? TB_LITERAL(tb_vec4){0.96f, 0.52f, 0.42f, 1.0f}
+                                      : TB_LITERAL(tb_vec4){0.52f, 0.86f, 0.60f, 1.0f};
+        tb_gui_paint_line(
+            paint, TB_LITERAL(tb_vec2){middle.x - reach, middle.y - way * reach * 0.5f},
+            TB_LITERAL(tb_vec2){middle.x, middle.y + way * reach * 0.6f}, 2.0f, color);
+        tb_gui_paint_line(paint, TB_LITERAL(tb_vec2){middle.x, middle.y + way * reach * 0.6f},
+                          TB_LITERAL(tb_vec2){middle.x + reach, middle.y - way * reach * 0.5f},
+                          2.0f, color);
     }
 }
 
@@ -125,7 +129,7 @@ static void rpg_draw_effect(tb_widget widget, tb_gui_paint *paint, void *user)
 
 static void rpg_on_open(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
     static const struct
     {
         rpg_part part;
@@ -149,11 +153,10 @@ static void rpg_on_open(const tb_gui_event *event, void *user)
 static tb_widget rpg_bar_gap(tb_widget bar, int32_t column)
 {
     const tb_widget line =
-        tb_separator(bar, &(tb_separator_desc){.orient = TB_GUI_ORIENT_VERTICAL});
+        tb_separator(bar, TB_TEMPORARY(tb_separator_desc, .orient = TB_GUI_ORIENT_VERTICAL));
 
-    (void)tb_grid(line, &(tb_grid_options){.column = column,
-                                           .sticky = TB_STICKY_NS,
-                                           .padx = {RPG_GAP * 1.5f, RPG_GAP * 1.5f}});
+    (void)tb_grid(line, TB_TEMPORARY(tb_grid_options, .column = column, .sticky = TB_STICKY_NS,
+                                     .padx = {RPG_GAP * 1.5f, RPG_GAP * 1.5f}));
     return line;
 }
 
@@ -173,26 +176,24 @@ static void rpg_build_bar(rpg_ui *ui, tb_widget hud)
     const tb_gui_value first = tb_gui_bool(true);
     int32_t column = 0;
 
-    (void)tb_grid(
-        bar, &(tb_grid_options){
-                 .row = 2, .column_span = 3, .sticky = TB_STICKY_S, .pady = {0.0f, RPG_MARGIN}});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = 2, .column_span = 3,
+                                    .sticky = TB_STICKY_S, .pady = {0.0f, RPG_MARGIN}));
     for (int32_t ability = 0; ability < RPG_ABILITIES; ability++)
     {
         const tb_widget tile = rpg_tile(ui, bar, RPG_TILE_ABILITY, ability);
         ui->cooldowns[ability] = tb_var_float(ui->gui, 0.0);
         const tb_widget ring =
-            tb_radial(tile, &(tb_radial_desc){.variable = ui->cooldowns[ability],
-                                              .maximum = ui->state->abilities[ability].cooldown,
-                                              .size = RPG_TILE,
-                                              .thickness = 4.0f,
-                                              .drains = true});
+            tb_radial(tile, TB_TEMPORARY(tb_radial_desc, .variable = ui->cooldowns[ability],
+                                         .maximum = ui->state->abilities[ability].cooldown,
+                                         .size = RPG_TILE, .thickness = 4.0f, .drains = true));
         const tb_widget left = rpg_text(ring, "", "Heading.Label");
         tb_widget_set_style(ring, "Cooldown.Radial");
-        (void)tb_grid(tile, &(tb_grid_options){.column = column, .padx = {0.0f, 6.0f}});
+        (void)tb_grid(tile, TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, 6.0f}));
         (void)tb_grid(ring, NULL);
         (void)tb_grid(left, NULL);
         rpg_quiet(ring);
-        (void)tb_tooltip(tile, &(tb_tooltip_desc){.text = ui->state->abilities[ability].name});
+        (void)tb_tooltip(tile,
+                         TB_TEMPORARY(tb_tooltip_desc, .text = ui->state->abilities[ability].name));
         ui->parts[RPG_HUD_ABILITY + ability] = tile;
         ui->parts[RPG_HUD_COOLDOWN + ability] = ring;
         ui->cooldown_texts[ability] = left;
@@ -203,9 +204,10 @@ static void rpg_build_bar(rpg_ui *ui, tb_widget hud)
     for (int32_t quick = 0; quick < 2; quick++)
     {
         const tb_widget tile = rpg_tile(ui, bar, RPG_TILE_QUICK, quick);
-        (void)tb_grid(tile, &(tb_grid_options){.column = column, .padx = {0.0f, 6.0f}});
-        (void)tb_tooltip(
-            tile, &(tb_tooltip_desc){.text = quick == 0 ? "Drink a Sedge Tonic" : "Eat Flatbread"});
+        (void)tb_grid(tile, TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, 6.0f}));
+        (void)tb_tooltip(tile,
+                         TB_TEMPORARY(tb_tooltip_desc, .text = quick == 0 ? "Drink a Sedge Tonic"
+                                                                          : "Eat Flatbread"));
         ui->parts[RPG_HUD_QUICK + quick] = tile;
         column++;
     }
@@ -214,8 +216,9 @@ static void rpg_build_bar(rpg_ui *ui, tb_widget hud)
     for (size_t open = 0; open < RPG_COUNT_OF(opens); open++)
     {
         const tb_widget button = rpg_button(ui, bar, opens[open].text, rpg_on_open);
-        (void)tb_grid(button, &(tb_grid_options){.column = column, .padx = {0.0f, 4.0f}});
-        (void)tb_tooltip(button, &(tb_tooltip_desc){.text = opens[open].tip});
+        (void)tb_grid(button,
+                      TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, 4.0f}));
+        (void)tb_tooltip(button, TB_TEMPORARY(tb_tooltip_desc, .text = opens[open].tip));
         ui->parts[opens[open].part] = button;
         column++;
     }
@@ -231,37 +234,33 @@ static void rpg_build_vitals(rpg_ui *ui, tb_widget hud)
     const tb_widget vitals = rpg_hud_frame(hud);
     const tb_widget level = rpg_text(vitals, "LEVEL 4   MARSH WARDEN", "Eyebrow.Label");
     const tb_widget health_name = rpg_text(vitals, "Health", "Caption.Label");
-    const tb_widget health = tb_progressbar(
-        vitals, &(tb_progressbar_desc){.maximum = ui->state->health_most, .length = 220.0f});
+    const tb_widget health =
+        tb_progressbar(vitals, TB_TEMPORARY(tb_progressbar_desc, .maximum = ui->state->health_most,
+                                            .length = 220.0f));
     const tb_widget health_text = rpg_text(vitals, "", "Caption.Label");
     const tb_widget stamina_name = rpg_text(vitals, "Stamina", "Caption.Label");
-    const tb_widget stamina = tb_progressbar(
-        vitals, &(tb_progressbar_desc){.maximum = ui->state->stamina_most, .length = 220.0f});
+    const tb_widget stamina =
+        tb_progressbar(vitals, TB_TEMPORARY(tb_progressbar_desc, .maximum = ui->state->stamina_most,
+                                            .length = 220.0f));
     const tb_widget effects = tb_frame(vitals, NULL);
 
-    (void)tb_grid(vitals, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W,
-                                             .padx = {RPG_MARGIN, 0.0f},
-                                             .pady = {RPG_MARGIN, 0.0f}});
-    (void)tb_grid(level, &(tb_grid_options){
-                             .column_span = 3, .sticky = TB_STICKY_W, .pady = {0.0f, RPG_GAP}});
-    (void)tb_grid(
-        health_name,
-        &(tb_grid_options){.row = 1, .sticky = TB_STICKY_W, .padx = {0.0f, RPG_GAP * 1.5f}});
-    (void)tb_grid(health, &(tb_grid_options){.row = 1, .column = 1});
-    (void)tb_grid(health_text, &(tb_grid_options){.row = 1,
-                                                  .column = 2,
-                                                  .sticky = TB_STICKY_E,
-                                                  .padx = {RPG_GAP * 1.5f, 0.0f}});
-    (void)tb_grid_column_configure(vitals, 2, &(tb_grid_track){.minsize = 64.0f});
-    (void)tb_grid(stamina_name, &(tb_grid_options){.row = 2,
-                                                   .sticky = TB_STICKY_W,
-                                                   .padx = {0.0f, RPG_GAP * 1.5f},
-                                                   .pady = {RPG_GAP, 0.0f}});
-    (void)tb_grid(stamina, &(tb_grid_options){.row = 2, .column = 1, .pady = {RPG_GAP, 0.0f}});
-    (void)tb_grid(effects, &(tb_grid_options){.row = 3,
-                                              .column_span = 3,
-                                              .sticky = TB_STICKY_W,
-                                              .pady = {RPG_GAP * 1.5f, 0.0f}});
+    (void)tb_grid(vitals, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W,
+                                       .padx = {RPG_MARGIN, 0.0f}, .pady = {RPG_MARGIN, 0.0f}));
+    (void)tb_grid(level, TB_TEMPORARY(tb_grid_options, .column_span = 3, .sticky = TB_STICKY_W,
+                                      .pady = {0.0f, RPG_GAP}));
+    (void)tb_grid(health_name, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_W,
+                                            .padx = {0.0f, RPG_GAP * 1.5f}));
+    (void)tb_grid(health, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1));
+    (void)tb_grid(health_text, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 2,
+                                            .sticky = TB_STICKY_E, .padx = {RPG_GAP * 1.5f, 0.0f}));
+    (void)tb_grid_column_configure(vitals, 2, TB_TEMPORARY(tb_grid_track, .minsize = 64.0f));
+    (void)tb_grid(stamina_name,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_W,
+                               .padx = {0.0f, RPG_GAP * 1.5f}, .pady = {RPG_GAP, 0.0f}));
+    (void)tb_grid(stamina,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .column = 1, .pady = {RPG_GAP, 0.0f}));
+    (void)tb_grid(effects, TB_TEMPORARY(tb_grid_options, .row = 3, .column_span = 3,
+                                        .sticky = TB_STICKY_W, .pady = {RPG_GAP * 1.5f, 0.0f}));
     rpg_quiet(vitals);
 
     /* Each effect: a ring of the time it has left, around its mark. The
@@ -271,23 +270,22 @@ static void rpg_build_vitals(rpg_ui *ui, tb_widget hud)
         const rpg_effect *const held = &ui->state->effects[effect];
         const tb_widget cell = tb_frame(effects, NULL);
         ui->effects[effect] = tb_var_float(ui->gui, 0.0);
-        const tb_widget ring = tb_radial(
-            cell, &(tb_radial_desc){.variable = ui->effects[effect],
-                                    .maximum = held->duration > 0.0f ? held->duration : 1.0f,
-                                    .size = 34.0f,
-                                    .thickness = 3.0f,
-                                    .drains = true});
+        const tb_widget ring =
+            tb_radial(cell, TB_TEMPORARY(tb_radial_desc, .variable = ui->effects[effect],
+                                         .maximum = held->duration > 0.0f ? held->duration : 1.0f,
+                                         .size = 34.0f, .thickness = 3.0f, .drains = true));
         const tb_widget glyph = tb_canvas_widget(
-            ring, &(tb_canvas_widget_desc){
-                      .width = 20.0f, .height = 20.0f, .draw = rpg_draw_effect, .user = ui});
-        (void)tb_grid(cell, &(tb_grid_options){.column = effect, .padx = {0.0f, RPG_GAP}});
+            ring, TB_TEMPORARY(tb_canvas_widget_desc, .width = 20.0f, .height = 20.0f,
+                               .draw = rpg_draw_effect, .user = ui));
+        (void)tb_grid(cell,
+                      TB_TEMPORARY(tb_grid_options, .column = effect, .padx = {0.0f, RPG_GAP}));
         (void)tb_grid(ring, NULL);
         (void)tb_grid(glyph, NULL);
         rpg_quiet(cell);
         tb_widget_set_mouse_filter(cell, TB_GUI_MOUSE_PASS);
         if (held->name != NULL)
         {
-            (void)tb_tooltip(cell, &(tb_tooltip_desc){.text = held->name});
+            (void)tb_tooltip(cell, TB_TEMPORARY(tb_tooltip_desc, .text = held->name));
         }
         tb_widget_set_visible(cell, false);
         ui->parts[RPG_HUD_EFFECT + effect] = cell;
@@ -304,31 +302,28 @@ static void rpg_build_corner(rpg_ui *ui, tb_widget hud)
     const tb_widget corner = tb_frame(hud, NULL);
     const tb_widget map_frame = rpg_hud_frame(corner);
     const tb_widget map = tb_canvas_widget(
-        map_frame,
-        &(tb_canvas_widget_desc){
-            .width = RPG_MAP_SIZE, .height = RPG_MAP_SIZE, .draw = rpg_draw_map, .user = ui});
+        map_frame, TB_TEMPORARY(tb_canvas_widget_desc, .width = RPG_MAP_SIZE,
+                                .height = RPG_MAP_SIZE, .draw = rpg_draw_map, .user = ui));
     const tb_widget quests = rpg_hud_frame(corner);
     const tb_widget heading = rpg_text(quests, "QUESTS", "Eyebrow.Label");
 
-    (void)tb_grid(corner, &(tb_grid_options){.column = 2,
-                                             .row_span = 2,
-                                             .sticky = TB_STICKY_N | TB_STICKY_E,
-                                             .padx = {0.0f, RPG_MARGIN},
-                                             .pady = {RPG_MARGIN, 0.0f}});
-    (void)tb_grid(map_frame, &(tb_grid_options){.sticky = TB_STICKY_E});
+    (void)tb_grid(corner, TB_TEMPORARY(tb_grid_options, .column = 2, .row_span = 2,
+                                       .sticky = TB_STICKY_N | TB_STICKY_E,
+                                       .padx = {0.0f, RPG_MARGIN}, .pady = {RPG_MARGIN, 0.0f}));
+    (void)tb_grid(map_frame, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_E));
     (void)tb_grid(map, NULL);
-    (void)tb_grid(quests, &(tb_grid_options){
-                              .row = 1, .sticky = TB_STICKY_E, .pady = {RPG_GAP * 1.5f, 0.0f}});
-    (void)tb_grid_column_configure(quests, 0, &(tb_grid_track){.minsize = 210.0f});
-    (void)tb_grid(heading, &(tb_grid_options){.sticky = TB_STICKY_W});
+    (void)tb_grid(quests, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_E,
+                                       .pady = {RPG_GAP * 1.5f, 0.0f}));
+    (void)tb_grid_column_configure(quests, 0, TB_TEMPORARY(tb_grid_track, .minsize = 210.0f));
+    (void)tb_grid(heading, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
     for (int32_t quest = 0; quest < RPG_QUESTS; quest++)
     {
-        const tb_widget title = tb_label(quests, &(tb_label_desc){.text = ""});
+        const tb_widget title = tb_label(quests, TB_TEMPORARY(tb_label_desc, .text = ""));
         const tb_widget line = rpg_text(quests, "", "Secondary.Label");
-        (void)tb_grid(title, &(tb_grid_options){.row = 1 + quest * 2,
-                                                .sticky = TB_STICKY_W,
-                                                .pady = {RPG_GAP, 0.0f}});
-        (void)tb_grid(line, &(tb_grid_options){.row = 2 + quest * 2, .sticky = TB_STICKY_W});
+        (void)tb_grid(title, TB_TEMPORARY(tb_grid_options, .row = 1 + quest * 2,
+                                          .sticky = TB_STICKY_W, .pady = {RPG_GAP, 0.0f}));
+        (void)tb_grid(line,
+                      TB_TEMPORARY(tb_grid_options, .row = 2 + quest * 2, .sticky = TB_STICKY_W));
         ui->quest_titles[quest] = title;
         ui->quest_lines[quest] = line;
         ui->quest_done[quest] = -1;
@@ -343,8 +338,8 @@ void rpg_ui_build_hud(rpg_ui *ui)
     /* No ground of its own: the game is seen, and clicked, through it. */
     const tb_widget hud = rpg_screen_frame(ui, RPG_SCREEN_HUD, NULL);
 
-    (void)tb_grid_column_configure(hud, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(hud, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(hud, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(hud, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     rpg_build_vitals(ui, hud);
     rpg_build_corner(ui, hud);
     rpg_build_bar(ui, hud);
@@ -362,9 +357,8 @@ static void rpg_follow_bar(tb_widget bar, tb_animation *move, float *shown, floa
     }
     if (*shown >= 0.0f && fabsf(value - *shown) > RPG_BAR_JUMP)
     {
-        *move = tb_widget_animate(
-            bar,
-            &(tb_animation_desc){.property = "value", .to = target, .duration = RPG_BAR_SECONDS});
+        *move = tb_widget_animate(bar, TB_TEMPORARY(tb_animation_desc, .property = "value",
+                                                    .to = target, .duration = RPG_BAR_SECONDS));
     }
     else if (!tb_animation_running(*move))
     {
@@ -511,16 +505,20 @@ static void rpg_draw_portrait(tb_widget widget, tb_gui_paint *paint, void *user)
     const float reach = rect.width * 0.5f;
 
     (void)user;
-    tb_gui_paint_fill(paint, rect, 12.0f, (tb_vec4){1.0f, 1.0f, 1.0f, 0.05f});
-    tb_gui_paint_circle(paint, middle, reach * 0.36f, (tb_vec4){0.84f, 0.70f, 0.58f, 1.0f});
+    tb_gui_paint_fill(paint, rect, 12.0f, TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.05f});
+    tb_gui_paint_circle(paint, middle, reach * 0.36f,
+                        TB_LITERAL(tb_vec4){0.84f, 0.70f, 0.58f, 1.0f});
     tb_gui_paint_arc(paint, middle, reach * 0.50f, -0.30f, 0.30f, reach * 0.20f,
-                     (tb_vec4){0.30f, 0.44f, 0.42f, 1.0f});
-    tb_gui_paint_circle(paint, (tb_vec2){middle.x - reach * 0.13f, middle.y - reach * 0.02f}, 2.0f,
-                        (tb_vec4){0.12f, 0.12f, 0.14f, 1.0f});
-    tb_gui_paint_circle(paint, (tb_vec2){middle.x + reach * 0.13f, middle.y - reach * 0.02f}, 2.0f,
-                        (tb_vec4){0.12f, 0.12f, 0.14f, 1.0f});
-    tb_gui_paint_circle(paint, (tb_vec2){rect.x + rect.width * 0.82f, rect.y + rect.height * 0.80f},
-                        reach * 0.12f, (tb_vec4){1.0f, 0.82f, 0.40f, 1.0f});
+                     TB_LITERAL(tb_vec4){0.30f, 0.44f, 0.42f, 1.0f});
+    tb_gui_paint_circle(paint,
+                        TB_LITERAL(tb_vec2){middle.x - reach * 0.13f, middle.y - reach * 0.02f},
+                        2.0f, TB_LITERAL(tb_vec4){0.12f, 0.12f, 0.14f, 1.0f});
+    tb_gui_paint_circle(paint,
+                        TB_LITERAL(tb_vec2){middle.x + reach * 0.13f, middle.y - reach * 0.02f},
+                        2.0f, TB_LITERAL(tb_vec4){0.12f, 0.12f, 0.14f, 1.0f});
+    tb_gui_paint_circle(
+        paint, TB_LITERAL(tb_vec2){rect.x + rect.width * 0.82f, rect.y + rect.height * 0.80f},
+        reach * 0.12f, TB_LITERAL(tb_vec4){1.0f, 0.82f, 0.40f, 1.0f});
 }
 
 /* Every choice of the line is shown, the first with the focus. */
@@ -593,7 +591,7 @@ void rpg_ui_update_dialogue(rpg_ui *ui, double seconds)
 /* The rest of the line at once: a reader who has read it need not wait. */
 static void rpg_on_skip(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
 
     (void)event;
     ui->typed = (double)tb_str_length(rpg_talk_lines[ui->line].text);
@@ -602,7 +600,7 @@ static void rpg_on_skip(const tb_gui_event *event, void *user)
 
 static void rpg_on_choice(const tb_gui_event *event, void *user)
 {
-    rpg_ui *const ui = user;
+    rpg_ui *const ui = (rpg_ui *)user;
     const rpg_talk_line *const line = &rpg_talk_lines[ui->line];
 
     for (size_t choice = 0; choice < RPG_TALK_CHOICES; choice++)
@@ -637,44 +635,46 @@ static void rpg_on_choice(const tb_gui_event *event, void *user)
 void rpg_ui_build_dialogue(rpg_ui *ui)
 {
     const tb_widget screen = rpg_screen_frame(ui, RPG_SCREEN_DIALOGUE, "Scrim.Frame");
-    const tb_widget box = tb_frame(screen, &(tb_frame_desc){.background = true, .border = true});
-    const tb_widget portrait = tb_canvas_widget(
-        box, &(tb_canvas_widget_desc){.width = 88.0f, .height = 88.0f, .draw = rpg_draw_portrait});
+    const tb_widget box =
+        tb_frame(screen, TB_TEMPORARY(tb_frame_desc, .background = true, .border = true));
+    const tb_widget portrait =
+        tb_canvas_widget(box, TB_TEMPORARY(tb_canvas_widget_desc, .width = 88.0f, .height = 88.0f,
+                                           .draw = rpg_draw_portrait));
     const tb_widget speaker = rpg_text(box, "", "Eyebrow.Label");
-    const tb_widget text = tb_label(box, &(tb_label_desc){.text = "", .wrap_length = 600.0f});
+    const tb_widget text =
+        tb_label(box, TB_TEMPORARY(tb_label_desc, .text = "", .wrap_length = 600.0f));
     const tb_widget choices = tb_frame(box, NULL);
     const tb_widget skip = rpg_button(ui, choices, "Skip", rpg_on_skip);
     const tb_gui_value first = tb_gui_bool(true);
 
     tb_widget_set_style(box, "Panel.Frame");
     tb_widget_set_style(text, "Speech.Label");
-    (void)tb_grid_row_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(screen, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_row_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(screen, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     /* Above the game's bar, which stays where it is behind the scrim. */
-    (void)tb_grid(box, &(tb_grid_options){.sticky = TB_STICKY_S, .pady = {0.0f, RPG_TALK_RISE}});
     (void)tb_grid(
-        portrait,
-        &(tb_grid_options){.row_span = 3, .sticky = TB_STICKY_N, .padx = {0.0f, RPG_GROUP_GAP}});
-    (void)tb_grid(speaker, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_W});
-    (void)tb_grid(text, &(tb_grid_options){.row = 1,
-                                           .column = 1,
-                                           .sticky = TB_STICKY_N | TB_STICKY_W,
-                                           .pady = {RPG_GAP, RPG_GAP}});
+        box, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_S, .pady = {0.0f, RPG_TALK_RISE}));
+    (void)tb_grid(portrait, TB_TEMPORARY(tb_grid_options, .row_span = 3, .sticky = TB_STICKY_N,
+                                         .padx = {0.0f, RPG_GROUP_GAP}));
+    (void)tb_grid(speaker, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_W));
+    (void)tb_grid(text,
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .column = 1,
+                               .sticky = TB_STICKY_N | TB_STICKY_W, .pady = {RPG_GAP, RPG_GAP}));
     /* Room for the longest line, so that the box does not grow as it is
      * written. */
-    (void)tb_grid_row_configure(box, 1, &(tb_grid_track){.minsize = 84.0f});
-    (void)tb_grid_column_configure(box, 1, &(tb_grid_track){.minsize = 600.0f});
-    (void)tb_grid(choices, &(tb_grid_options){.row = 2, .column = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid_column_configure(choices, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(skip, &(tb_grid_options){.sticky = TB_STICKY_E});
+    (void)tb_grid_row_configure(box, 1, TB_TEMPORARY(tb_grid_track, .minsize = 84.0f));
+    (void)tb_grid_column_configure(box, 1, TB_TEMPORARY(tb_grid_track, .minsize = 600.0f));
+    (void)tb_grid(choices,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .column = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid_column_configure(choices, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(skip, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_E));
     for (int32_t choice = 0; choice < RPG_TALK_CHOICES; choice++)
     {
         const tb_widget button = rpg_button(ui, choices, "", rpg_on_choice);
-        (void)tb_grid(button,
-                      &(tb_grid_options){
-                          .row = 1 + choice,
-                          .sticky = TB_STICKY_EW,
-                          .pady = {0.0f, choice + 1 < RPG_TALK_CHOICES ? RPG_GAP * 0.5f : 0.0f}});
+        (void)tb_grid(
+            button,
+            TB_TEMPORARY(tb_grid_options, .row = 1 + choice, .sticky = TB_STICKY_EW,
+                         .pady = {0.0f, choice + 1 < RPG_TALK_CHOICES ? RPG_GAP * 0.5f : 0.0f}));
         tb_widget_set_visible(button, false);
         ui->parts[RPG_TALK_CHOICE + choice] = button;
     }

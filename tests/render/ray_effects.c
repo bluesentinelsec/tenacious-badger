@@ -45,7 +45,7 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
 {
     (void)text;
     (void)text_length;
-    screen *const heard = context;
+    screen *const heard = (screen *)context;
 
     if (record->level < TB_LOG_WARNING)
     {
@@ -66,12 +66,12 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
 /* WARP, where Windows' own APIs have it, and else the GPU. */
 static tb_rhi_device_options device_options(tb_rhi_backend backend)
 {
-    return (tb_rhi_device_options){.backend = backend,
-                                   .adapter = backend == TB_RHI_BACKEND_D3D12 ||
-                                                      backend == TB_RHI_BACKEND_D3D11
-                                                  ? TB_RHI_ADAPTER_SOFTWARE
-                                                  : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                   .validation = true};
+    return TB_LITERAL(tb_rhi_device_options){.backend = backend,
+                                             .adapter = backend == TB_RHI_BACKEND_D3D12 ||
+                                                                backend == TB_RHI_BACKEND_D3D11
+                                                            ? TB_RHI_ADAPTER_SOFTWARE
+                                                            : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
+                                             .validation = true};
 }
 
 static void open_screen(screen *opened, tb_rhi_backend backend)
@@ -85,7 +85,7 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     tb_renderer_options options = {0};
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -113,7 +113,8 @@ static void open_screen(screen *opened, tb_rhi_backend backend)
     desc.roughness = 0.0f;
     desc.metallic = 1.0f;
     opened->mirror = tb_material_create(opened->renderer, &desc);
-    tb_renderer_set_ambient(opened->renderer, (tb_vec3){0, 0, 0}, (tb_vec3){0, 0, 0});
+    tb_renderer_set_ambient(opened->renderer, TB_LITERAL(tb_vec3){0, 0, 0},
+                            TB_LITERAL(tb_vec3){0, 0, 0});
 }
 
 static void close_screen(screen *opened)
@@ -130,7 +131,7 @@ static void close_screen(screen *opened)
 /* Open one whose device traces rays, or skip the case. */
 static void open_traced(screen *opened, tb_rhi_backend backend)
 {
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
 
     open_screen(opened, backend);
     tb_renderer_capabilities_of(opened->renderer, &capabilities);
@@ -144,13 +145,11 @@ static void open_traced(screen *opened, tb_rhi_backend backend)
 /* The quality of these cases: no shadow map, and the effects asked for. */
 static void ask(screen *opened, bool shadows, bool reflections, bool bounce)
 {
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .max_lights = 16,
-                                                                     .reflections = true,
-                                                                     .shadow_distance = 100.0f,
-                                                                     .ray_shadows = shadows,
-                                                                     .ray_reflections = reflections,
-                                                                     .ray_bounce = bounce});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .max_lights = 16, .reflections = true,
+                                         .shadow_distance = 100.0f, .ray_shadows = shadows,
+                                         .ray_reflections = reflections, .ray_bounce = bounce));
 }
 
 /* Have two pixels a side share a ray of soft light, or not. */
@@ -166,12 +165,13 @@ static void share(screen *opened, uint32_t spacing)
 static bool draw(screen *opened, const things *scene)
 {
     tb_camera camera = tb_camera_perspective(0.8f);
-    const tb_mat4 joint = tb_mat4_translation((tb_vec3){scene->aside, 0.0f, 0.0f});
-    const tb_mat4 between = tb_mat4_from_trs((tb_vec3){1.0f, 0.0f, 1.0f}, tb_quat_identity(),
-                                             (tb_vec3){0.5f, 0.5f, 0.5f});
+    const tb_mat4 joint = tb_mat4_translation(TB_LITERAL(tb_vec3){scene->aside, 0.0f, 0.0f});
+    const tb_mat4 between =
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){1.0f, 0.0f, 1.0f}, tb_quat_identity(),
+                         TB_LITERAL(tb_vec3){0.5f, 0.5f, 0.5f});
 
-    camera.position = (tb_vec3){0.0f, 0.0f, 5.0f};
-    if (!tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}))
+    camera.position = TB_LITERAL(tb_vec3){0.0f, 0.0f, 5.0f};
+    if (!tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}))
     {
         return false;
     }
@@ -183,33 +183,35 @@ static bool draw(screen *opened, const things *scene)
     }
     if (scene->skinned != NULL)
     {
-        tb_renderer_draw_skinned(opened->renderer, &(tb_skinned_draw){.mesh = scene->skinned,
-                                                                      .transform = between,
-                                                                      .joints = &joint,
-                                                                      .joint_count = 1,
-                                                                      .color = {1, 1, 1, 1}});
+        tb_renderer_draw_skinned(opened->renderer,
+                                 TB_TEMPORARY(tb_skinned_draw, .mesh = scene->skinned,
+                                              .transform = between, .joints = &joint,
+                                              .joint_count = 1, .color = {1, 1, 1, 1}));
     }
     if (scene->red)
     {
         tb_renderer_draw_mesh_shaded(opened->renderer, opened->quad,
-                                     tb_mat4_from_trs((tb_vec3){0.0f, 0.0f, 20.0f},
+                                     tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.0f, 0.0f, 20.0f},
                                                       tb_quat_identity(),
-                                                      (tb_vec3){100.0f, 100.0f, 1.0f}),
-                                     (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+                                                      TB_LITERAL(tb_vec3){100.0f, 100.0f, 1.0f}),
+                                     TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
     }
     if (scene->corner)
     {
-        const tb_quat half_right = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI / 4.0f);
-        const tb_quat right = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI / 2.0f);
-        tb_renderer_draw_mesh_material(
-            opened->renderer, opened->quad,
-            tb_mat4_from_trs((tb_vec3){0, 0, 10}, half_right, (tb_vec3){4, 4, 1}), opened->mirror);
+        const tb_quat half_right =
+            tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI / 4.0f);
+        const tb_quat right = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI / 2.0f);
+        tb_renderer_draw_mesh_material(opened->renderer, opened->quad,
+                                       tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, 0, 10}, half_right,
+                                                        TB_LITERAL(tb_vec3){4, 4, 1}),
+                                       opened->mirror);
         for (int side = -1; side <= 1; side += 2)
         {
             tb_renderer_draw_mesh_shaded(
                 opened->renderer, opened->quad,
-                tb_mat4_from_trs((tb_vec3){20.0f * (float)side, 0, 10}, right, (tb_vec3){8, 8, 1}),
-                (tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
+                tb_mat4_from_trs(TB_LITERAL(tb_vec3){20.0f * (float)side, 0, 10}, right,
+                                 TB_LITERAL(tb_vec3){8, 8, 1}),
+                TB_LITERAL(tb_vec4){1, 0, 0, 1}, TB_MESH_FLAT);
         }
     }
     return tb_renderer_end_frame(opened->renderer) == TB_RHI_OK;
@@ -254,7 +256,7 @@ static void add_sun(screen *opened)
     tb_light light = TB_LIGHT_INIT;
 
     light.kind = TB_LIGHT_DIRECTIONAL;
-    light.direction = (tb_vec3){-1, 0, -1};
+    light.direction = TB_LITERAL(tb_vec3){-1, 0, -1};
     TB_TEST_REQUIRE(tb_renderer_add_light(opened->renderer, &light).id != 0);
 }
 
@@ -286,7 +288,7 @@ void ray_effects_trace_the_shadows_of_lamps(tb_rhi_backend backend)
     tb_light_id id = {0};
 
     open_traced(&opened, backend);
-    light.position = (tb_vec3){2, 0, 2};
+    light.position = TB_LITERAL(tb_vec3){2, 0, 2};
     light.intensity = 10.0f;
     id = tb_renderer_add_light(opened.renderer, &light);
     TB_TEST_REQUIRE(id.id != 0);
@@ -312,22 +314,22 @@ void ray_effects_trace_the_shadows_of_more_lamps_than_have_a_ray_each(tb_rhi_bac
     uint32_t both = 0;
 
     open_traced(&opened, backend);
-    light.position = (tb_vec3){0, 50, 50};
+    light.position = TB_LITERAL(tb_vec3){0, 50, 50};
     light.intensity = 0.0f;
     for (int first = 0; first < 4; first++)
     {
         TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     }
-    light.position = (tb_vec3){-2, 0, 2};
-    light.color = (tb_vec3){0, 1, 0};
+    light.position = TB_LITERAL(tb_vec3){-2, 0, 2};
+    light.color = TB_LITERAL(tb_vec3){0, 1, 0};
     light.intensity = 5.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     scene.material = opened.matte;
     ask(&opened, true, false, false);
     alone = green_of(middle(&opened, &scene));
     TB_TEST_EXPECT_UINT(alone, >, 100);
-    light.position = (tb_vec3){2, 0, 2};
-    light.color = (tb_vec3){1, 0, 0};
+    light.position = TB_LITERAL(tb_vec3){2, 0, 2};
+    light.color = TB_LITERAL(tb_vec3){1, 0, 0};
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     TB_TEST_EXPECT_UINT(red_of(middle(&opened, &scene)), >, 100);
     scene.blocker = opened.matte;
@@ -389,7 +391,7 @@ void ray_effects_reflect_and_bounce_what_the_camera_does_not_see(tb_rhi_backend 
     /* Nothing lights the scene but the red thing itself. */
     {
         tb_light light = TB_LIGHT_INIT;
-        light.position = (tb_vec3){0, 0, -500};
+        light.position = TB_LITERAL(tb_vec3){0, 0, -500};
         light.range = 1.0f;
         TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     }
@@ -423,7 +425,7 @@ void ray_effects_share_rays_of_soft_light(tb_rhi_backend backend)
 
     open_traced(&opened, backend);
     /* Four lamps that light nothing, so that a fifth shares its ray. */
-    light.position = (tb_vec3){0, 50, 50};
+    light.position = TB_LITERAL(tb_vec3){0, 50, 50};
     light.intensity = 0.0f;
     for (int first = 0; first < 4; first++)
     {
@@ -439,7 +441,7 @@ void ray_effects_share_rays_of_soft_light(tb_rhi_backend backend)
     TB_TEST_EXPECT_UINT(shared, <=, alone + 8u);
 
     scene.red = false;
-    light.position = (tb_vec3){2, 0, 2};
+    light.position = TB_LITERAL(tb_vec3){2, 0, 2};
     light.intensity = 10.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     ask(&opened, true, false, false);
@@ -479,7 +481,7 @@ void ray_effects_reflect_and_shadow_what_is_seen_through(tb_rhi_backend backend)
     TB_TEST_EXPECT_UINT(red_of(color), >, 150);
     TB_TEST_EXPECT_UINT(green_of(color), <, 40);
 
-    scene = (things){.material = cloth, .blocker = opened.matte};
+    scene = TB_LITERAL(things){.material = cloth, .blocker = opened.matte};
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
     ask(&opened, true, false, false);
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 8);
@@ -502,7 +504,7 @@ void ray_effects_follow_paths_from_mirror_to_mirror(tb_rhi_backend backend)
     uint32_t color = 0;
 
     open_traced(&opened, backend);
-    light.position = (tb_vec3){0, 0, -500};
+    light.position = TB_LITERAL(tb_vec3){0, 0, -500};
     light.range = 1.0f;
     TB_TEST_REQUIRE(tb_renderer_add_light(opened.renderer, &light).id != 0);
     scene.material = opened.mirror;
@@ -561,7 +563,8 @@ void ray_effects_outlive_a_resize_and_a_switch(tb_rhi_backend backend)
     quality.render_scale = 0.5f;
     tb_renderer_set_quality(opened.renderer, &quality);
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), <, 40);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     ask(&opened, false, false, false);
     TB_TEST_EXPECT_UINT(green_of(middle(&opened, &scene)), >, 150);
@@ -580,7 +583,7 @@ void ray_effects_are_refused_where_the_backend_has_none(void)
 {
     screen opened = {0};
     things scene = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_quality quality = {0};
 
     open_screen(&opened, without_rays());

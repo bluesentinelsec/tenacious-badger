@@ -57,23 +57,23 @@ static void open_screen(screen *opened)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "materials", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "materials", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     opened->log = tb_engine_test_log("test.material", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
@@ -86,10 +86,10 @@ static void open_screen(screen *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
     tb_rhi_device_info_of(tb_renderer_device(opened->renderer), &info);
     if ((info.features & TB_RHI_FEATURE_HEAP_INDICES) == 0)
     {
@@ -121,7 +121,8 @@ static const uint8_t *draw_quads(screen *opened, const tb_material *const *mater
     const uint8_t *pixels = NULL;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     for (size_t index = 0; index < count; index++)
     {
         tb_renderer_set_object(opened->renderer, index + 1u);
@@ -176,8 +177,8 @@ static void texels_land_where_they_should_case(void)
     const int near = display_channel(0.05f);
 
     open_screen(&opened);
-    tb_image_fill_checkerboard(texels, sizeof(texels), 4, 4, 1, (tb_vec4){1, 1, 1, 1},
-                               (tb_vec4){0, 0, 0, 1});
+    tb_image_fill_checkerboard(texels, sizeof(texels), 4, 4, 1, TB_LITERAL(tb_vec4){1, 1, 1, 1},
+                               TB_LITERAL(tb_vec4){0, 0, 0, 1});
     texels[0] = 255; /* the top left, red */
     texels[1] = 0;
     texels[2] = 0;
@@ -187,13 +188,14 @@ static void texels_land_where_they_should_case(void)
     texels[12 * 4 + 0] = 0; /* the bottom left, blue */
     texels[12 * 4 + 1] = 0;
     texels[12 * 4 + 2] = 255;
-    texture = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = 4, .height = 4},
-                                texels, sizeof(texels));
+    texture =
+        tb_texture_create(opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 4, .height = 4),
+                          texels, sizeof(texels));
     desc.base_color = texture;
     desc.unlit = true;
     material = tb_material_create(opened.renderer, &desc);
-    pixels =
-        draw_quads(&opened, (const tb_material *const[]){material}, &transform, 1, &width, &height);
+    pixels = draw_quads(&opened, TB_TEMPORARY_ARRAY(const tb_material *, material), &transform, 1,
+                        &width, &height);
     /* The quad is as wide as it is high, in the middle of the view. */
     left = (width - height) / 2u;
     texel = height / 4u;
@@ -283,19 +285,20 @@ static void mip_levels_average_in_linear_light_case(void)
     uint32_t mips = 0;
 
     open_screen(&opened);
-    texels = tb_malloc((size_t)SIZE * SIZE * 4u);
+    texels = (uint8_t *)tb_malloc((size_t)SIZE * SIZE * 4u);
     tb_image_fill_checkerboard(texels, (size_t)SIZE * SIZE * 4u, SIZE, SIZE, 1,
-                               (tb_vec4){1, 1, 1, 1}, (tb_vec4){0, 0, 0, 1});
-    texture = tb_texture_create(opened.renderer, &(tb_texture_desc){.width = SIZE, .height = SIZE},
+                               TB_LITERAL(tb_vec4){1, 1, 1, 1}, TB_LITERAL(tb_vec4){0, 0, 0, 1});
+    texture = tb_texture_create(opened.renderer,
+                                TB_TEMPORARY(tb_texture_desc, .width = SIZE, .height = SIZE),
                                 texels, (size_t)SIZE * SIZE * 4u);
     tb_texture_size(texture, &width, &height, &mips);
     TB_TEST_EXPECT_UINT(mips, ==, 7);
     desc.base_color = texture;
     desc.unlit = true;
-    desc.uv_scale = (tb_vec2){16, 16};
+    desc.uv_scale = TB_LITERAL(tb_vec2){16, 16};
     material = tb_material_create(opened.renderer, &desc);
-    pixels =
-        draw_quads(&opened, (const tb_material *const[]){material}, &transform, 1, &width, &height);
+    pixels = draw_quads(&opened, TB_TEMPORARY_ARRAY(const tb_material *, material), &transform, 1,
+                        &width, &height);
     for (uint32_t y = height / 4u; y < height * 3u / 4u; y += height / 8u)
     {
         const uint32_t x = width / 2u - height / 4u + y / 2u;
@@ -352,9 +355,12 @@ static void a_normal_maps_up_is_up_case(void)
     tb_material *materials[3] = {0};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
     const tb_mat4 transforms[3] = {
-        tb_mat4_from_trs((tb_vec3){-0.9f, 0, 0}, tb_quat_identity(), (tb_vec3){0.3f, 0.3f, 1}),
-        tb_mat4_from_trs((tb_vec3){0, 0, 0}, tb_quat_identity(), (tb_vec3){0.3f, 0.3f, 1}),
-        tb_mat4_from_trs((tb_vec3){0.9f, 0, 0}, tb_quat_identity(), (tb_vec3){0.3f, 0.3f, 1})};
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){-0.9f, 0, 0}, tb_quat_identity(),
+                         TB_LITERAL(tb_vec3){0.3f, 0.3f, 1}),
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, 0, 0}, tb_quat_identity(),
+                         TB_LITERAL(tb_vec3){0.3f, 0.3f, 1}),
+        tb_mat4_from_trs(TB_LITERAL(tb_vec3){0.9f, 0, 0}, tb_quat_identity(),
+                         TB_LITERAL(tb_vec3){0.3f, 0.3f, 1})};
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -362,11 +368,13 @@ static void a_normal_maps_up_is_up_case(void)
 
     open_screen(&opened);
     leaning_up = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_NORMAL},
-        up, sizeof(up));
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1, .content = TB_TEXTURE_NORMAL), up,
+        sizeof(up));
     leaning_down = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_NORMAL},
-        down, sizeof(down));
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1, .content = TB_TEXTURE_NORMAL), down,
+        sizeof(down));
     desc.normal = leaning_up;
     materials[0] = tb_material_create(opened.renderer, &desc);
     desc.normal = NULL;
@@ -446,24 +454,25 @@ static void sides_cutouts_and_light_case(void)
     static const uint8_t halves[2 * 4] = {255, 255, 255, 0, 255, 255, 255, 255};
     static const uint8_t dark[4] = {0, 0, 0, 255};
     const float spacing = 0.26f;
-    const tb_quat around = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI);
+    const tb_quat around = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI);
     screen opened = {0};
     tb_texture *cut = NULL;
     tb_texture *occlusion = NULL;
     tb_material *materials[ROW_COUNT] = {0};
-    tb_mat4 transforms[ROW_COUNT] = {0};
+    tb_mat4 transforms[ROW_COUNT] = TB_ZERO;
     uint32_t across[ROW_COUNT] = {0};
     const uint8_t *pixels = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
 
     open_screen(&opened);
-    cut = tb_texture_create(opened.renderer,
-                            &(tb_texture_desc){.width = 2, .height = 1, .no_mipmaps = true}, halves,
-                            sizeof(halves));
+    cut = tb_texture_create(
+        opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 2, .height = 1, .no_mipmaps = true),
+        halves, sizeof(halves));
     occlusion = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_DATA},
-        dark, sizeof(dark));
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1, .content = TB_TEXTURE_DATA), dark,
+        sizeof(dark));
     for (int index = 0; index < ROW_COUNT; index++)
     {
         const bool turned =
@@ -478,17 +487,18 @@ static void sides_cutouts_and_light_case(void)
         }
         if (index == ROW_EMISSIVE)
         {
-            desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
-            desc.emissive_factor = (tb_vec3){0, 1, 0};
+            desc.base_color_factor = TB_LITERAL(tb_vec4){0, 0, 0, 1};
+            desc.emissive_factor = TB_LITERAL(tb_vec3){0, 1, 0};
         }
         desc.occlusion = index == ROW_OCCLUDED ? occlusion : NULL;
         materials[index] = tb_material_create(opened.renderer, &desc);
         float lean = index == ROW_TILTED_UP ? -0.6f : 0.0f;
         lean = index == ROW_TILTED_DOWN ? 0.6f : lean;
-        const tb_quat facing = turned ? around : tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, lean);
+        const tb_quat facing =
+            turned ? around : tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, lean);
         transforms[index] =
-            tb_mat4_from_trs((tb_vec3){((float)index - 4.5f) * spacing, 0, 0}, facing,
-                             (tb_vec3){mirrored ? -0.1f : 0.1f, 0.1f, 0.1f});
+            tb_mat4_from_trs(TB_LITERAL(tb_vec3){((float)index - 4.5f) * spacing, 0, 0}, facing,
+                             TB_LITERAL(tb_vec3){mirrored ? -0.1f : 0.1f, 0.1f, 0.1f});
     }
     pixels = draw_quads(&opened, (const tb_material *const *)materials, transforms, ROW_COUNT,
                         &width, &height);
@@ -578,25 +588,26 @@ static void what_is_seen_through_is_blended_back_to_front_case(void)
     uint32_t height = 0;
 
     open_screen(&opened);
-    tb_material *const red = make_color(opened.renderer, (tb_vec4){1, 0, 0, 0.5f}, true);
-    tb_material *const green = make_color(opened.renderer, (tb_vec4){0, 1, 0, 0.5f}, true);
-    tb_material *const blue = make_color(opened.renderer, (tb_vec4){0, 0, 1, 1}, false);
+    tb_material *const red = make_color(opened.renderer, TB_LITERAL(tb_vec4){1, 0, 0, 0.5f}, true);
+    tb_material *const green =
+        make_color(opened.renderer, TB_LITERAL(tb_vec4){0, 1, 0, 0.5f}, true);
+    tb_material *const blue = make_color(opened.renderer, TB_LITERAL(tb_vec4){0, 0, 1, 1}, false);
     /* Nearest first: green over red, over blue on the left alone. */
-    const tb_mat4 places[] = {tb_mat4_translation((tb_vec3){0, 0, 0.2f}),
-                              tb_mat4_translation((tb_vec3){0, 0, 0.1f}),
-                              tb_mat4_translation((tb_vec3){-1, 0, 0})};
-    const tb_mat4 behind[] = {tb_mat4_translation((tb_vec3){0, 0, 0}),
-                              tb_mat4_translation((tb_vec3){0, 0, 0.1f})};
+    const tb_mat4 places[] = {tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 0.2f}),
+                              tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 0.1f}),
+                              tb_mat4_translation(TB_LITERAL(tb_vec3){-1, 0, 0})};
+    const tb_mat4 behind[] = {tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 0}),
+                              tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, 0.1f})};
 
-    pixels = draw_quads(&opened, (const tb_material *const[]){green, red, blue}, places, 3, &width,
-                        &height);
+    pixels = draw_quads(&opened, TB_TEMPORARY_ARRAY(const tb_material *, green, red, blue), places,
+                        3, &width, &height);
     TB_TEST_EXPECT(pixel_near(pixels, width, width / 2u + height / 4u, height / 2u,
                               display_channel(0.25f), display_channel(0.5f), 0, 3));
     TB_TEST_EXPECT(pixel_near(pixels, width, width / 2u - height / 4u, height / 2u,
                               display_channel(0.25f), display_channel(0.5f), display_channel(0.25f),
                               3));
-    pixels =
-        draw_quads(&opened, (const tb_material *const[]){red, blue}, behind, 2, &width, &height);
+    pixels = draw_quads(&opened, TB_TEMPORARY_ARRAY(const tb_material *, red, blue), behind, 2,
+                        &width, &height);
     TB_TEST_EXPECT(
         pixel_near(pixels, width, width / 2u, height / 2u, 0, 0, display_channel(1.0f), 1));
     tb_material_destroy(opened.renderer, red);
@@ -670,29 +681,32 @@ static uint8_t *draw_checkers(screen *opened, bool blended, int frames, float st
     tb_light sun = TB_LIGHT_INIT;
     const uint8_t *pixels = NULL;
 
-    tb_image_fill_checkerboard(texels, sizeof(texels), SIZE, SIZE, 4, (tb_vec4){1, 1, 1, 1},
-                               (tb_vec4){0.2f, 0.1f, 0.4f, 1});
-    tb_texture *const checkers =
-        tb_texture_create(opened->renderer, &(tb_texture_desc){.width = SIZE, .height = SIZE},
-                          texels, sizeof(texels));
+    tb_image_fill_checkerboard(texels, sizeof(texels), SIZE, SIZE, 4,
+                               TB_LITERAL(tb_vec4){1, 1, 1, 1},
+                               TB_LITERAL(tb_vec4){0.2f, 0.1f, 0.4f, 1});
+    tb_texture *const checkers = tb_texture_create(
+        opened->renderer, TB_TEMPORARY(tb_texture_desc, .width = SIZE, .height = SIZE), texels,
+        sizeof(texels));
     desc.base_color = checkers;
     desc.roughness = 0.4f;
     desc.blended = blended;
     tb_material *const checkered = tb_material_create(opened->renderer, &desc);
-    tb_material *const blocker = make_color(opened->renderer, (tb_vec4){1, 1, 1, 1}, false);
+    tb_material *const blocker =
+        make_color(opened->renderer, TB_LITERAL(tb_vec4){1, 1, 1, 1}, false);
     sun.kind = TB_LIGHT_DIRECTIONAL;
-    sun.direction = (tb_vec3){1, 0, -1};
+    sun.direction = TB_LITERAL(tb_vec3){1, 0, -1};
     sun.casts_shadow = true;
     const tb_light_id light = tb_renderer_add_light(opened->renderer, &sun);
     for (int frame = 0; frame < frames; frame++)
     {
-        const tb_mat4 places[] = {tb_mat4_translation((tb_vec3){step * (float)frame, 0, 0}),
-                                  tb_mat4_translation((tb_vec3){-2.0f, 0, 0.5f})};
-        pixels = draw_quads(opened, (const tb_material *const[]){checkered, blocker}, places, 2,
-                            width, height);
+        const tb_mat4 places[] = {
+            tb_mat4_translation(TB_LITERAL(tb_vec3){step * (float)frame, 0, 0}),
+            tb_mat4_translation(TB_LITERAL(tb_vec3){-2.0f, 0, 0.5f})};
+        pixels = draw_quads(opened, TB_TEMPORARY_ARRAY(const tb_material *, checkered, blocker),
+                            places, 2, width, height);
     }
     const size_t bytes = (size_t)*width * *height * 4u;
-    uint8_t *const kept = tb_malloc(bytes);
+    uint8_t *const kept = (uint8_t *)tb_malloc(bytes);
     memcpy(kept, pixels, bytes);
     tb_renderer_remove_light(opened->renderer, light);
     tb_material_destroy(opened->renderer, checkered);
@@ -710,11 +724,10 @@ static void what_is_seen_through_is_lit_as_what_is_solid_case(void)
     uint32_t height = 0;
 
     open_screen(&opened);
-    tb_renderer_set_quality(opened.renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                    .max_lights = 256,
-                                                                    .reflections = true,
-                                                                    .shadow_size = 1024,
-                                                                    .shadow_distance = 40.0f});
+    tb_renderer_set_quality(opened.renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .max_lights = 256, .reflections = true,
+                                         .shadow_size = 1024, .shadow_distance = 40.0f));
     uint8_t *const solid = draw_checkers(&opened, false, 1, 0.0f, &width, &height);
     uint8_t *const blended = draw_checkers(&opened, true, 1, 0.0f, &width, &height);
     const tb_rhi_rect all = {0, 0, width, height};
@@ -791,7 +804,7 @@ TB_TEST(material_frame, what_is_seen_through_is_followed_as_it_moves)
 TB_TEST(material_frame, what_is_seen_through_is_shadowed_where_rays_trace_the_rest)
 {
     screen opened = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -803,12 +816,10 @@ TB_TEST(material_frame, what_is_seen_through_is_shadowed_where_rays_trace_the_re
         close_screen(&opened);
         TB_TEST_SKIP("no rays here");
     }
-    tb_renderer_set_quality(opened.renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                    .max_lights = 256,
-                                                                    .reflections = true,
-                                                                    .shadow_size = 1024,
-                                                                    .shadow_distance = 40.0f,
-                                                                    .ray_shadows = true});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 256,
+                                      .reflections = true, .shadow_size = 1024,
+                                      .shadow_distance = 40.0f, .ray_shadows = true));
     uint8_t *const blended = draw_checkers(&opened, true, 1, 0.0f, &width, &height);
     const uint32_t left = (width - height) / 2u;
     TB_TEST_EXPECT_INT(channel_at(blended, width, left + height / 16u, height / 16u, 1) + 20, <,
@@ -823,8 +834,9 @@ TB_TEST(material_frame, what_is_seen_through_is_shadowed_where_rays_trace_the_re
 TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
 {
     const tb_mat4 front = tb_mat4_identity();
-    const tb_mat4 behind = tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI));
-    const tb_mat4 mirrored = tb_mat4_scaling((tb_vec3){-1, 1, 1});
+    const tb_mat4 behind =
+        tb_mat4_rotation(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI));
+    const tb_mat4 mirrored = tb_mat4_scaling(TB_LITERAL(tb_vec3){-1, 1, 1});
     screen opened = {0};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
     uint32_t width = 0;
@@ -832,7 +844,7 @@ TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
 
     golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
-    desc.base_color_factor = (tb_vec4){1, 1, 1, 0.5f};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){1, 1, 1, 0.5f};
     desc.unlit = true;
     desc.blended = true;
     tb_material *const one = tb_material_create(opened.renderer, &desc);
@@ -867,16 +879,18 @@ TB_TEST(material_frame, what_is_seen_through_has_the_sides_its_material_says)
 static void draw_through(screen *opened, const tb_material_desc *desc, float away,
                          uint8_t row[160 * 4])
 {
-    tb_material *const red = make_color(opened->renderer, (tb_vec4){1, 0, 0, 1}, false);
-    tb_material *const green = make_color(opened->renderer, (tb_vec4){0, 1, 0, 1}, false);
+    tb_material *const red = make_color(opened->renderer, TB_LITERAL(tb_vec4){1, 0, 0, 1}, false);
+    tb_material *const green = make_color(opened->renderer, TB_LITERAL(tb_vec4){0, 1, 0, 1}, false);
     tb_material *const glass = tb_material_create(opened->renderer, desc);
-    const tb_mat4 wide = tb_mat4_scaling((tb_vec3){2, 2, 1});
-    const tb_mat4 places[] = {tb_mat4_mul(tb_mat4_translation((tb_vec3){-2, 0, -away}), wide),
-                              tb_mat4_mul(tb_mat4_translation((tb_vec3){2, 0, -away}), wide), wide};
+    const tb_mat4 wide = tb_mat4_scaling(TB_LITERAL(tb_vec3){2, 2, 1});
+    const tb_mat4 places[] = {
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){-2, 0, -away}), wide),
+        tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){2, 0, -away}), wide), wide};
     uint32_t width = 0;
     uint32_t height = 0;
-    const uint8_t *const pixels = draw_quads(
-        opened, (const tb_material *const[]){red, green, glass}, places, 3, &width, &height);
+    const uint8_t *const pixels =
+        draw_quads(opened, TB_TEMPORARY_ARRAY(const tb_material *, red, green, glass), places, 3,
+                   &width, &height);
 
     for (uint32_t x = 0; x < 160u; x++)
     {
@@ -912,8 +926,9 @@ static void glass_bends_blurs_and_tints_case(void)
     uint8_t leaning[4] = {0};
 
     open_screen(&opened);
-    tb_renderer_set_ambient(opened.renderer, (tb_vec3){0, 0, 0}, (tb_vec3){0, 0, 0});
-    const tb_light dark = {.kind = TB_LIGHT_POINT, .range = 0.01f, .position = {50, 50, 50}};
+    tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0, 0, 0},
+                            TB_LITERAL(tb_vec3){0, 0, 0});
+    const tb_light dark = {.kind = TB_LIGHT_POINT, .position = {50, 50, 50}, .range = 0.01f};
     (void)tb_renderer_add_light(opened.renderer, &dark);
     desc.roughness = 0.0f;
     desc.transmission = 1.0f;
@@ -931,7 +946,8 @@ static void glass_bends_blurs_and_tints_case(void)
     leaning[2] = 218;
     leaning[3] = 255;
     tb_texture *const slope = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 1, .height = 1, .content = TB_TEXTURE_NORMAL},
+        opened.renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 1, .height = 1, .content = TB_TEXTURE_NORMAL),
         leaning, 4);
     desc.normal = slope;
     desc.thickness = 10.0f;
@@ -954,7 +970,7 @@ static void glass_bends_blurs_and_tints_case(void)
     /* Half of the light is left after a meter, and the wall is one away. */
     desc.roughness = 0.0f;
     desc.thickness = 10.0f;
-    desc.attenuation_color = (tb_vec3){0.5f, 0.5f, 0.5f};
+    desc.attenuation_color = TB_LITERAL(tb_vec3){0.5f, 0.5f, 0.5f};
     desc.attenuation_distance = 1.0f;
     draw_through(&opened, &desc, 1.0f, other);
     TB_TEST_EXPECT_INT(abs((int)other[40 * 4 + 2] - display_channel(0.48f)), <=, 3);
@@ -1014,8 +1030,9 @@ TB_TEST(material_frame, a_texture_moves_over_its_surface)
 
     golden_use(TB_RHI_BACKEND_D3D12);
     open_screen(&opened);
-    tb_texture *const texture = tb_texture_create(
-        opened.renderer, &(tb_texture_desc){.width = 4, .height = 1}, halves, sizeof(halves));
+    tb_texture *const texture =
+        tb_texture_create(opened.renderer, TB_TEMPORARY(tb_texture_desc, .width = 4, .height = 1),
+                          halves, sizeof(halves));
     desc.base_color = texture;
     desc.unlit = true;
     tb_material *const material = tb_material_create(opened.renderer, &desc);
@@ -1023,7 +1040,8 @@ TB_TEST(material_frame, a_texture_moves_over_its_surface)
     const uint8_t *pixels = draw_quads(&opened, &drawn, &place, 1, &width, &height);
     TB_TEST_EXPECT(
         pixel_near(pixels, width, width / 2u - height / 4u, height / 2u, white, 0, 0, 2));
-    tb_material_set_offsets(material, (tb_vec2){0.5f, 0.0f}, (tb_vec2){0.0f, 0.0f});
+    tb_material_set_offsets(material, TB_LITERAL(tb_vec2){0.5f, 0.0f},
+                            TB_LITERAL(tb_vec2){0.0f, 0.0f});
     pixels = draw_quads(&opened, &drawn, &place, 1, &width, &height);
     TB_TEST_EXPECT(
         pixel_near(pixels, width, width / 2u - height / 4u, height / 2u, 0, white, 0, 2));

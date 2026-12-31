@@ -9,8 +9,8 @@ static tb_library_function entry(tb_gl_context *context, const char *name)
 {
     tb_library_function symbol = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const tb_rhi_result result =
-        tb_gl_context_bind(context, &(tb_library_binding){name, &symbol, true}, 1, &error);
+    const tb_rhi_result result = tb_gl_context_bind(
+        context, TB_TEMPORARY(tb_library_binding, name, &symbol, true), 1, &error);
     TB_TEST_CONTEXT("%s: %s", name, error.message);
     TB_TEST_REQUIRE_UINT(result, ==, TB_RHI_OK);
     return symbol;
@@ -100,7 +100,7 @@ void tb_test_gl_triangle(tb_gl_context *context, bool offscreen)
     ClearColor(0, 0, 0, 1);
     Clear(GL_COLOR_BUFFER_BIT);
     DrawArrays(GL_TRIANGLES, 0, 3);
-    GLubyte pixels[8][8][4] = {0};
+    GLubyte pixels[8][8][4] = TB_ZERO;
     ReadPixels(0, 0, 8, 8, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     TB_TEST_REQUIRE_UINT(GetError(), ==, GL_NO_ERROR);
     const GLubyte green[] = {0, 255, 0, 255}, black[] = {0, 0, 0, 255};
@@ -141,8 +141,9 @@ TB_TEST(rhi_opengl, offscreen_core_context_draws_and_restores_the_previous_conte
     TB_TEST_EXPECT_BYTES(viewport, expected, sizeof(expected));
     tb_library_function missing = NULL;
     TB_TEST_EXPECT_UINT(
-        tb_gl_context_bind(outer, &(tb_library_binding){"tb_no_such_GL_entry", &missing, true}, 1,
-                           &error),
+        tb_gl_context_bind(outer,
+                           TB_TEMPORARY(tb_library_binding, "tb_no_such_GL_entry", &missing, true),
+                           1, &error),
         ==, TB_RHI_UNAVAILABLE);
     TB_TEST_REQUIRE_UINT(tb_gl_context_leave(outer, &original, &error), ==, TB_RHI_OK);
     tb_gl_context_close(outer);

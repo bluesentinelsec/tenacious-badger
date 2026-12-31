@@ -180,7 +180,7 @@ static size_t editor_slot_of(const text_editor *editor, const editor_document *d
 /* A widget's text as a terminated string, for the caller to free. */
 static char *editor_text_copy(tb_text text)
 {
-    char *const copy = tb_malloc(text.length + 1);
+    char *const copy = (char *)tb_malloc(text.length + 1);
 
     if (text.length > 0)
     {
@@ -192,7 +192,7 @@ static char *editor_text_copy(tb_text text)
 
 static void editor_on_message_over(tb_gui *gui, double seconds, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)gui;
     (void)seconds;
@@ -227,23 +227,20 @@ static void editor_set_label(tb_widget label, const char *text)
  * ------------------------------------------------------------------------- */
 
 static const char *const editor_color_names[EDITOR_COLOR_COUNT] = {
-    [EDITOR_COLOR_KEYWORD] = "colors.keyword",
-    [EDITOR_COLOR_STRING] = "colors.string",
-    [EDITOR_COLOR_COMMENT] = "colors.comment",
-    [EDITOR_COLOR_NUMBER] = "colors.number"};
+    TB_ENTRY(EDITOR_COLOR_KEYWORD, "colors.keyword"),
+    TB_ENTRY(EDITOR_COLOR_STRING, "colors.string"),
+    TB_ENTRY(EDITOR_COLOR_COMMENT, "colors.comment"),
+    TB_ENTRY(EDITOR_COLOR_NUMBER, ) "colors.number"};
 
 /* Colors that read on a light ground and on a dark one. */
 static const char *const editor_color_defaults[EDITOR_COLOR_COUNT] = {
-    [EDITOR_COLOR_KEYWORD] = "#4d8fe0",
-    [EDITOR_COLOR_STRING] = "#c97f45",
-    [EDITOR_COLOR_COMMENT] = "#5f9e62",
-    [EDITOR_COLOR_NUMBER] = "#a678d1"};
+    TB_ENTRY(EDITOR_COLOR_KEYWORD, "#4d8fe0"), TB_ENTRY(EDITOR_COLOR_STRING, "#c97f45"),
+    TB_ENTRY(EDITOR_COLOR_COMMENT, "#5f9e62"), TB_ENTRY(EDITOR_COLOR_NUMBER, ) "#a678d1"};
 
 static const char *const editor_color_titles[EDITOR_COLOR_COUNT] = {
-    [EDITOR_COLOR_KEYWORD] = "Keywords and types",
-    [EDITOR_COLOR_STRING] = "Strings",
-    [EDITOR_COLOR_COMMENT] = "Comments",
-    [EDITOR_COLOR_NUMBER] = "Numbers and directives"};
+    TB_ENTRY(EDITOR_COLOR_KEYWORD, "Keywords and types"), TB_ENTRY(EDITOR_COLOR_STRING, "Strings"),
+    TB_ENTRY(EDITOR_COLOR_COMMENT, "Comments"),
+    TB_ENTRY(EDITOR_COLOR_NUMBER, ) "Numbers and directives"};
 
 /* A preference: a setting defined, and a variable that defers to it. */
 static editor_preference editor_define(text_editor *editor, const tb_setting_definition *definition,
@@ -260,7 +257,7 @@ static editor_preference editor_define(text_editor *editor, const tb_setting_def
 static editor_preference editor_borrow(tb_setting *setting, tb_var variable)
 {
     (void)tb_var_bind_setting_deferred(variable, setting);
-    return (editor_preference){.setting = setting, .variable = variable};
+    return TB_LITERAL(editor_preference){.setting = setting, .variable = variable};
 }
 
 static void editor_define_preferences(text_editor *editor, const text_editor_options *options)
@@ -269,100 +266,87 @@ static void editor_define_preferences(text_editor *editor, const text_editor_opt
     tb_gui *const gui = editor->gui;
     editor_preferences *const all = &editor->preferences;
 
-    tb_settings_add_family(
-        editor->settings,
-        &(tb_settings_family){.name = "editor", .title = "Editor", .for_players = true});
-    tb_settings_add_family(
-        editor->settings,
-        &(tb_settings_family){.name = "colors", .title = "Colors", .for_players = true});
-    tb_settings_add_family(
-        editor->settings,
-        &(tb_settings_family){.name = "view", .title = "View", .for_players = true});
+    tb_settings_add_family(editor->settings, TB_TEMPORARY(tb_settings_family, .name = "editor",
+                                                          .title = "Editor", .for_players = true));
+    tb_settings_add_family(editor->settings, TB_TEMPORARY(tb_settings_family, .name = "colors",
+                                                          .title = "Colors", .for_players = true));
+    tb_settings_add_family(editor->settings, TB_TEMPORARY(tb_settings_family, .name = "view",
+                                                          .title = "View", .for_players = true));
     all->font_size = editor_define(
         editor,
-        &(tb_setting_definition){.name = "editor.font_size",
-                                 .description = "The size of a document's text.",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 15, .minimum = 8, .maximum = 40}},
+        TB_TEMPORARY(tb_setting_definition, .name = "editor.font_size",
+                     .description = "The size of a document's text.", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 15, .minimum = 8, .maximum = 40}),
         tb_var_int(gui, 0));
-    all->tab_width = editor_define(
-        editor,
-        &(tb_setting_definition){.name = "editor.tab_width",
-                                 .description = "The spaces Tab types to the next stop.",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 4, .minimum = 1, .maximum = 8}},
-        tb_var_int(gui, 0));
-    all->word_wrap = editor_define(
-        editor,
-        &(tb_setting_definition){.name = "editor.word_wrap",
-                                 .description = "Lines wider than the window are wrapped.",
-                                 .type = TB_SETTING_BOOLEAN},
-        tb_var_bool(gui, false));
+    all->tab_width =
+        editor_define(editor,
+                      TB_TEMPORARY(tb_setting_definition, .name = "editor.tab_width",
+                                   .description = "The spaces Tab types to the next stop.",
+                                   .type = TB_SETTING_INTEGER,
+                                   .integer = {.default_value = 4, .minimum = 1, .maximum = 8}),
+                      tb_var_int(gui, 0));
+    all->word_wrap =
+        editor_define(editor,
+                      TB_TEMPORARY(tb_setting_definition, .name = "editor.word_wrap",
+                                   .description = "Lines wider than the window are wrapped.",
+                                   .type = TB_SETTING_BOOLEAN),
+                      tb_var_bool(gui, false));
     all->line_numbers =
         editor_define(editor,
-                      &(tb_setting_definition){.name = "editor.line_numbers",
-                                               .description = "Lines are numbered in the margin.",
-                                               .type = TB_SETTING_BOOLEAN,
-                                               .boolean = {.default_value = true}},
+                      TB_TEMPORARY(tb_setting_definition, .name = "editor.line_numbers",
+                                   .description = "Lines are numbered in the margin.",
+                                   .type = TB_SETTING_BOOLEAN, .boolean = {.default_value = true}),
                       tb_var_bool(gui, false));
     all->auto_indent = editor_define(
         editor,
-        &(tb_setting_definition){.name = "editor.auto_indent",
-                                 .description = "Enter begins a line as far in as the one before.",
-                                 .type = TB_SETTING_BOOLEAN,
-                                 .boolean = {.default_value = true}},
+        TB_TEMPORARY(tb_setting_definition, .name = "editor.auto_indent",
+                     .description = "Enter begins a line as far in as the one before.",
+                     .type = TB_SETTING_BOOLEAN, .boolean = {.default_value = true}),
         tb_var_bool(gui, false));
     all->syntax_colors =
         editor_define(editor,
-                      &(tb_setting_definition){.name = "editor.syntax_colors",
-                                               .description = "C and JSON are drawn in colors.",
-                                               .type = TB_SETTING_BOOLEAN,
-                                               .boolean = {.default_value = true}},
+                      TB_TEMPORARY(tb_setting_definition, .name = "editor.syntax_colors",
+                                   .description = "C and JSON are drawn in colors.",
+                                   .type = TB_SETTING_BOOLEAN, .boolean = {.default_value = true}),
                       tb_var_bool(gui, false));
-    all->extension =
-        editor_define(editor,
-                      &(tb_setting_definition){.name = "editor.default_extension",
-                                               .description = "Given to a file saved without one.",
-                                               .type = TB_SETTING_TEXT,
-                                               .text = {.default_value = ".txt", .limit = 9}},
-                      tb_var_string(gui, ""));
+    all->extension = editor_define(
+        editor,
+        TB_TEMPORARY(tb_setting_definition, .name = "editor.default_extension",
+                     .description = "Given to a file saved without one.", .type = TB_SETTING_TEXT,
+                     .text = {.default_value = ".txt", .limit = 9}),
+        tb_var_string(gui, ""));
     for (size_t color = 0; color < EDITOR_COLOR_COUNT; color++)
     {
-        all->colors[color] =
-            editor_define(editor,
-                          &(tb_setting_definition){
-                              .name = editor_color_names[color],
-                              .description = editor_color_titles[color],
-                              .type = TB_SETTING_TEXT,
-                              .text = {.default_value = editor_color_defaults[color], .limit = 9}},
-                          tb_var_string(gui, ""));
+        all->colors[color] = editor_define(
+            editor,
+            TB_TEMPORARY(tb_setting_definition, .name = editor_color_names[color],
+                         .description = editor_color_titles[color], .type = TB_SETTING_TEXT,
+                         .text = {.default_value = editor_color_defaults[color], .limit = 9}),
+            tb_var_string(gui, ""));
     }
     all->text_scale = editor_define(
         editor,
-        &(tb_setting_definition){.name = "view.text_scale",
-                                 .description = "How large the interface's text is.",
-                                 .type = TB_SETTING_NUMBER,
-                                 .number = {.default_value = 1.0, .minimum = 0.8, .maximum = 1.6}},
+        TB_TEMPORARY(tb_setting_definition, .name = "view.text_scale",
+                     .description = "How large the interface's text is.", .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = 1.0, .minimum = 0.8, .maximum = 1.6}),
         tb_var_float(gui, 0.0));
     all->look = options->look != NULL
                     ? editor_borrow(options->look, tb_var_string(gui, ""))
-                    : editor_define(
-                          editor,
-                          &(tb_setting_definition){.name = "view.look",
-                                                   .description = "The look it is drawn by.",
-                                                   .type = TB_SETTING_TEXT,
-                                                   .text = {.default_value = TB_GUI_DEFAULT_LOOK}},
-                          tb_var_string(gui, ""));
+                    : editor_define(editor,
+                                    TB_TEMPORARY(tb_setting_definition, .name = "view.look",
+                                                 .description = "The look it is drawn by.",
+                                                 .type = TB_SETTING_TEXT,
+                                                 .text = {.default_value = TB_GUI_DEFAULT_LOOK}),
+                                    tb_var_string(gui, ""));
     all->appearance =
         options->appearance != NULL
             ? editor_borrow(options->appearance, tb_var_int(gui, 0))
-            : editor_define(editor,
-                            &(tb_setting_definition){
-                                .name = "view.appearance",
-                                .description = "Light, or dark.",
-                                .type = TB_SETTING_CHOICE,
-                                .choice = {.names = appearances, .count = 2, .default_value = 1}},
-                            tb_var_int(gui, 0));
+            : editor_define(
+                  editor,
+                  TB_TEMPORARY(tb_setting_definition, .name = "view.appearance",
+                               .description = "Light, or dark.", .type = TB_SETTING_CHOICE,
+                               .choice = {.names = appearances, .count = 2, .default_value = 1}),
+                  tb_var_int(gui, 0));
 }
 
 /* Every preference, for what is done to each. */
@@ -404,8 +388,9 @@ static void editor_save_preferences(text_editor *editor)
 {
     if (editor->settings_path != NULL &&
         tb_settings_save_file(editor->settings,
-                              (tb_path_view){editor->settings_path,
-                                             tb_str_length(editor->settings_path)}) != TB_FS_OK)
+                              TB_LITERAL(tb_path_view){editor->settings_path,
+                                                       tb_str_length(editor->settings_path)}) !=
+            TB_FS_OK)
     {
         editor_say(editor, "The preferences could not be saved.");
     }
@@ -414,7 +399,7 @@ static void editor_save_preferences(text_editor *editor)
 /* The color of each kind of token, from the four a user chooses. */
 static void editor_read_colors(text_editor *editor, tb_vec4 plain)
 {
-    tb_vec4 chosen[EDITOR_COLOR_COUNT] = {0};
+    tb_vec4 chosen[EDITOR_COLOR_COUNT] = TB_ZERO;
     char text[16] = {0};
 
     for (size_t color = 0; color < EDITOR_COLOR_COUNT; color++)
@@ -439,16 +424,17 @@ static void editor_read_colors(text_editor *editor, tb_vec4 plain)
 
 static tb_font_spec editor_font(const text_editor *editor)
 {
-    return (tb_font_spec){.role = TB_FONT_ROLE_MONOSPACE,
-                          .weight = TB_FONT_WEIGHT_REGULAR,
-                          .size = (float)tb_setting_integer(editor->preferences.font_size.setting)};
+    return TB_LITERAL(tb_font_spec){
+        .role = TB_FONT_ROLE_MONOSPACE,
+        .weight = TB_FONT_WEIGHT_REGULAR,
+        .size = (float)tb_setting_integer(editor->preferences.font_size.setting)};
 }
 
 /* The colors of what is in view: the text box asks each frame. */
 static size_t editor_highlight(tb_widget widget, tb_text text, size_t begin, size_t end,
                                tb_text_box_span *spans, size_t capacity, void *user)
 {
-    editor_document *const document = user;
+    editor_document *const document = (editor_document *)user;
     text_editor *const editor = document->editor;
     text_token *const tokens = editor->tokens;
 
@@ -462,9 +448,10 @@ static size_t editor_highlight(tb_widget widget, tb_text text, size_t begin, siz
         capacity < EDITOR_MOST_TOKENS ? capacity : EDITOR_MOST_TOKENS);
     for (size_t index = 0; index < count; index++)
     {
-        spans[index] = (tb_text_box_span){.begin = tokens[index].begin,
-                                          .end = tokens[index].end,
-                                          .color = editor->token_colors[tokens[index].kind]};
+        spans[index] =
+            TB_LITERAL(tb_text_box_span){.begin = tokens[index].begin,
+                                         .end = tokens[index].end,
+                                         .color = editor->token_colors[tokens[index].kind]};
     }
     return count;
 }
@@ -472,7 +459,7 @@ static size_t editor_highlight(tb_widget widget, tb_text text, size_t begin, siz
 /* The numbers of the lines in view, each beside the row that begins it. */
 static void editor_draw_gutter(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const editor_document *const document = user;
+    const editor_document *const document = (const editor_document *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     tb_text_box_line *const rows = document->editor->rows;
     const size_t count = tb_text_box_lines(document->box, rows, EDITOR_MOST_ROWS);
@@ -492,15 +479,16 @@ static void editor_draw_gutter(tb_widget widget, tb_gui_paint *paint, void *user
                                          .font = editor_font(document->editor),
                                          .anchor = TB_GUI_ANCHOR_NE};
         tb_gui_paint_text(paint, &block,
-                          (tb_canvas_rect){rect.x, rows[row].top, rect.width - EDITOR_GUTTER_PAD,
-                                           rows[row].height},
+                          TB_LITERAL(tb_canvas_rect){rect.x, rows[row].top,
+                                                     rect.width - EDITOR_GUTTER_PAD,
+                                                     rows[row].height},
                           color);
     }
 }
 
 static void editor_on_scroll_bar(const tb_gui_event *event, void *user)
 {
-    const editor_document *const document = user;
+    const editor_document *const document = (const editor_document *)user;
     tb_vec2 offset = {0};
     tb_vec2 content = {0};
     float first = 0.0f;
@@ -509,24 +497,25 @@ static void editor_on_scroll_bar(const tb_gui_event *event, void *user)
     if (tb_scrollbar_get(event->widget, &first, &last) &&
         tb_text_box_scroll(document->box, &offset, &content, NULL))
     {
-        (void)tb_text_box_scroll_to(document->box, (tb_vec2){offset.x, first * content.y});
+        (void)tb_text_box_scroll_to(document->box,
+                                    TB_LITERAL(tb_vec2){offset.x, first * content.y});
     }
 }
 
 static void editor_on_text_changed(const tb_gui_event *event, void *user)
 {
-    editor_document *const document = user;
+    editor_document *const document = (editor_document *)user;
 
     (void)event;
     document->modified = true;
     document->lines_changed = true;
     /* The state kept for the highlighter is of the text as it was. */
-    document->highlight = (text_highlight_cache){0};
+    document->highlight = TB_LITERAL(text_highlight_cache){0};
 }
 
 static void editor_on_box_focus(const tb_gui_event *event, void *user)
 {
-    editor_document *const document = user;
+    editor_document *const document = (editor_document *)user;
 
     (void)event;
     document->editor->current = editor_slot_of(document->editor, document);
@@ -578,8 +567,9 @@ static void editor_build_document(text_editor *editor, editor_document *document
 
     document->panel = tb_frame(editor->dock, NULL);
     document->gutter = tb_canvas_widget(
-        document->panel, &(tb_canvas_widget_desc){.draw = editor_draw_gutter, .user = document});
-    (void)tb_grid(document->gutter, &(tb_grid_options){.sticky = TB_STICKY_NS});
+        document->panel,
+        TB_TEMPORARY(tb_canvas_widget_desc, .draw = editor_draw_gutter, .user = document));
+    (void)tb_grid(document->gutter, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NS));
     tb_widget_set_mouse_filter(document->gutter, TB_GUI_MOUSE_IGNORE);
     document->box = tb_text_box(document->panel, NULL);
     tb_widget_set_name(document->box, "text");
@@ -588,19 +578,19 @@ static void editor_build_document(text_editor *editor, editor_document *document
     (void)tb_text_box_set_highlighter(document->box, editor_highlight, document);
     (void)tb_bind(document->box, TB_GUI_EVENT_CHANGED, editor_on_text_changed, document);
     (void)tb_bind(document->box, TB_GUI_EVENT_FOCUS_IN, editor_on_box_focus, document);
-    (void)tb_grid(document->box, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW});
-    document->bar =
-        tb_scrollbar(document->panel, &(tb_scrollbar_desc){.orient = TB_GUI_ORIENT_VERTICAL,
-                                                           .command = editor_on_scroll_bar,
-                                                           .user = document});
-    (void)tb_grid(document->bar, &(tb_grid_options){.column = 2, .sticky = TB_STICKY_NS});
-    (void)tb_grid_column_configure(document->panel, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(document->panel, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(document->box,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NSEW));
+    document->bar = tb_scrollbar(document->panel,
+                                 TB_TEMPORARY(tb_scrollbar_desc, .orient = TB_GUI_ORIENT_VERTICAL,
+                                              .command = editor_on_scroll_bar, .user = document));
+    (void)tb_grid(document->bar,
+                  TB_TEMPORARY(tb_grid_options, .column = 2, .sticky = TB_STICKY_NS));
+    (void)tb_grid_column_configure(document->panel, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(document->panel, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     editor_style_document(editor, document);
     (void)tb_dock_add(editor->dock, document->panel,
-                      &(tb_dock_panel_desc){.id = document->id,
-                                            .closable = true,
-                                            .beside = beside != NULL ? beside->id : NULL});
+                      TB_TEMPORARY(tb_dock_panel_desc, .id = document->id, .closable = true,
+                                   .beside = beside != NULL ? beside->id : NULL));
     editor_title_document(editor, document);
 }
 
@@ -628,11 +618,11 @@ static size_t editor_new_document(text_editor *editor, const char *path, const c
     }
     editor_document *const document = &editor->documents[slot];
     editor->next_number++;
-    *document = (editor_document){.used = true,
-                                  .editor = editor,
-                                  .number = editor->next_number,
-                                  .path = path != NULL ? tb_str_dup(NULL, path) : NULL,
-                                  .crlf = crlf};
+    *document = TB_LITERAL(editor_document){.used = true,
+                                            .editor = editor,
+                                            .number = editor->next_number,
+                                            .path = path != NULL ? tb_str_dup(NULL, path) : NULL,
+                                            .crlf = crlf};
     /* A document with no file yet is in the language of the extension new
      * files are given. */
     char extension[16] = {0};
@@ -656,7 +646,7 @@ static void editor_remove_document(text_editor *editor, size_t slot)
     (void)tb_dock_remove(editor->dock, document->id);
     tb_widget_destroy(document->panel);
     tb_str_free(NULL, document->path);
-    *document = (editor_document){0};
+    *document = TB_LITERAL(editor_document){0};
     if (editor->current == slot)
     {
         editor->current = SIZE_MAX;
@@ -694,8 +684,8 @@ static const tb_file_filter editor_filters[] = {
 static void editor_remember_directory(text_editor *editor, const char *path)
 {
     tb_path_result result = TB_PATH_OK;
-    char *const parent = tb_path_parent_new(NULL, tb_fs_native_style(),
-                                            (tb_path_view){path, tb_str_length(path)}, &result);
+    char *const parent = tb_path_parent_new(
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &result);
 
     if (parent != NULL)
     {
@@ -752,7 +742,7 @@ static void editor_on_open_answer(const char *path, void *user)
 {
     if (path != NULL)
     {
-        (void)text_editor_open_file(user, path);
+        (void)text_editor_open_file((text_editor *)user, path);
     }
 }
 
@@ -774,7 +764,7 @@ static bool editor_write(text_editor *editor, size_t slot, const char *path)
         tb_str_free(NULL, document->path);
         document->path = kept;
         document->language = text_language_of(kept);
-        document->highlight = (text_highlight_cache){0};
+        document->highlight = TB_LITERAL(text_highlight_cache){0};
     }
     document->modified = false;
     editor_title_document(editor, document);
@@ -785,7 +775,7 @@ static bool editor_write(text_editor *editor, size_t slot, const char *path)
 
 static void editor_on_save_answer(const char *path, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     const editor_pending pending = editor->pending;
     const size_t slot = editor->pending_slot;
 
@@ -812,14 +802,12 @@ static void editor_save_as(text_editor *editor, size_t slot, editor_pending then
     editor->pending = then;
     editor->pending_slot = slot;
     (void)tb_gui_file_dialog(editor->gui,
-                             &(tb_file_dialog_desc){.mode = TB_FILE_DIALOG_SAVE,
-                                                    .directory = editor->directory,
-                                                    .name = title,
-                                                    .filters = editor_filters,
-                                                    .filter_count = EDITOR_COUNT_OF(editor_filters),
-                                                    .default_extension = extension,
-                                                    .callback = editor_on_save_answer,
-                                                    .user = editor});
+                             TB_TEMPORARY(tb_file_dialog_desc, .mode = TB_FILE_DIALOG_SAVE,
+                                          .directory = editor->directory, .name = title,
+                                          .filters = editor_filters,
+                                          .filter_count = EDITOR_COUNT_OF(editor_filters),
+                                          .default_extension = extension,
+                                          .callback = editor_on_save_answer, .user = editor));
 }
 
 /* Save a document: to its file, or to one asked for when it has none. */
@@ -840,7 +828,7 @@ static void editor_save(text_editor *editor, size_t slot, editor_pending then)
 /* The answer to "save the changes?" before a document is closed. */
 static void editor_on_close_answer(tb_message_result result, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     const size_t slot = editor->pending_slot;
 
     if (slot >= EDITOR_MOST_DOCUMENTS || !editor->documents[slot].used)
@@ -882,7 +870,7 @@ static void editor_close(text_editor *editor, size_t slot)
  * tab chosen is the document the commands act on. */
 static void editor_on_dock(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     for (size_t slot = 0; slot < EDITOR_MOST_DOCUMENTS; slot++)
@@ -928,25 +916,24 @@ static void editor_on_dock(const tb_gui_event *event, void *user)
 static void editor_on_new(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)editor_new_document(user, NULL, "", false);
+    (void)editor_new_document((text_editor *)user, NULL, "", false);
 }
 
 static void editor_on_open(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     (void)tb_gui_file_dialog(editor->gui,
-                             &(tb_file_dialog_desc){.directory = editor->directory,
-                                                    .filters = editor_filters,
-                                                    .filter_count = EDITOR_COUNT_OF(editor_filters),
-                                                    .callback = editor_on_open_answer,
-                                                    .user = editor});
+                             TB_TEMPORARY(tb_file_dialog_desc, .directory = editor->directory,
+                                          .filters = editor_filters,
+                                          .filter_count = EDITOR_COUNT_OF(editor_filters),
+                                          .callback = editor_on_open_answer, .user = editor));
 }
 
 static void editor_on_save(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     if (editor_current(editor) != NULL)
@@ -957,7 +944,7 @@ static void editor_on_save(const tb_gui_event *event, void *user)
 
 static void editor_on_save_as(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     if (editor_current(editor) != NULL)
@@ -968,7 +955,7 @@ static void editor_on_save_as(const tb_gui_event *event, void *user)
 
 static void editor_on_close(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     if (editor_current(editor) != NULL)
@@ -1000,7 +987,7 @@ static bool editor_selection(text_editor *editor, tb_widget *box, size_t *begin,
 
 static void editor_on_undo(const tb_gui_event *event, void *user)
 {
-    const editor_document *const document = editor_current(user);
+    const editor_document *const document = editor_current((text_editor *)user);
 
     (void)event;
     if (document != NULL && tb_widget_undo(document->box))
@@ -1011,7 +998,7 @@ static void editor_on_undo(const tb_gui_event *event, void *user)
 
 static void editor_on_redo(const tb_gui_event *event, void *user)
 {
-    const editor_document *const document = editor_current(user);
+    const editor_document *const document = editor_current((text_editor *)user);
 
     (void)event;
     if (document != NULL && tb_widget_redo(document->box))
@@ -1041,18 +1028,18 @@ static void editor_copy(text_editor *editor, bool cut)
 static void editor_on_cut(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_copy(user, true);
+    editor_copy((text_editor *)user, true);
 }
 
 static void editor_on_copy(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_copy(user, false);
+    editor_copy((text_editor *)user, false);
 }
 
 static void editor_on_paste(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     tb_widget box = TB_WIDGET_NONE;
     size_t begin = 0;
     size_t end = 0;
@@ -1070,7 +1057,7 @@ static void editor_on_paste(const tb_gui_event *event, void *user)
 
 static void editor_on_select_all(const tb_gui_event *event, void *user)
 {
-    const editor_document *const document = editor_current(user);
+    const editor_document *const document = editor_current((text_editor *)user);
 
     (void)event;
     if (document != NULL)
@@ -1085,8 +1072,8 @@ static void editor_on_select_all(const tb_gui_event *event, void *user)
 
 static text_search editor_search(const text_editor *editor)
 {
-    return (text_search){.match_case = tb_var_get_bool(editor->match_case),
-                         .whole_word = tb_var_get_bool(editor->whole_word)};
+    return TB_LITERAL(text_search){.match_case = tb_var_get_bool(editor->match_case),
+                                   .whole_word = tb_var_get_bool(editor->whole_word)};
 }
 
 static uint32_t editor_find_flags(const text_editor *editor)
@@ -1160,20 +1147,20 @@ static bool editor_find(text_editor *editor, bool backward, bool from_start_of_s
 static void editor_on_find_next(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)editor_find(user, false, false);
+    (void)editor_find((text_editor *)user, false, false);
 }
 
 static void editor_on_find_previous(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)editor_find(user, true, false);
+    (void)editor_find((text_editor *)user, true, false);
 }
 
 /* The needle changed, or how it is looked for: the nearest match from
  * where the selection begins is chosen as it is typed. */
 static void editor_on_find_changed(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     editor_count_matches(editor);
@@ -1202,7 +1189,7 @@ static bool editor_selection_matches(text_editor *editor, tb_widget *box, size_t
  * the next and replace nothing. */
 static void editor_on_replace(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     tb_widget box = TB_WIDGET_NONE;
     size_t begin = 0;
     size_t end = 0;
@@ -1221,7 +1208,7 @@ static void editor_on_replace(const tb_gui_event *event, void *user)
 /* Replace every match, as one edit to take back. */
 static void editor_on_replace_all(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     const editor_document *const document = editor_current(editor);
     char said[EDITOR_TEXT_CAPACITY] = {0};
     size_t length = 0;
@@ -1290,26 +1277,26 @@ static void editor_show_find(text_editor *editor, bool replace)
 static void editor_on_find(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_show_find(user, false);
+    editor_show_find((text_editor *)user, false);
 }
 
 static void editor_on_replace_show(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_show_find(user, true);
+    editor_show_find((text_editor *)user, true);
 }
 
 static void editor_on_find_close(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_hide_find(user);
+    editor_hide_find((text_editor *)user);
 }
 
 /* In the Find bar's fields: Enter finds the next, with Shift the one
  * before; Escape puts the bar away. */
 static void editor_on_find_key(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     if (event->key == TB_KEY_ENTER)
     {
@@ -1326,11 +1313,12 @@ static void editor_on_find_key(const tb_gui_event *event, void *user)
 static tb_widget editor_bar_button(tb_widget bar, int32_t column, const char *text,
                                    tb_gui_callback *command, text_editor *editor)
 {
-    const tb_widget button =
-        tb_button(bar, &(tb_button_desc){.text = text, .command = command, .user = editor});
+    const tb_widget button = tb_button(
+        bar, TB_TEMPORARY(tb_button_desc, .text = text, .command = command, .user = editor));
 
     tb_widget_set_style(button, "Tool.Button");
-    (void)tb_grid(button, &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(button,
+                  TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     return button;
 }
 
@@ -1342,12 +1330,13 @@ static void editor_build_find_bar(text_editor *editor, tb_widget root, int32_t r
     editor->find_bar = bar;
     editor->match_case = tb_var_bool(editor->gui, false);
     editor->whole_word = tb_var_bool(editor->gui, false);
-    (void)tb_grid(bar, &(tb_grid_options){.row = row, .sticky = TB_STICKY_EW});
-    (void)tb_grid(tb_label(bar, &(tb_label_desc){.text = "Find"}),
-                  &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_EW));
+    (void)tb_grid(tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = "Find")),
+                  TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     column++;
-    editor->find = tb_entry(bar, &(tb_entry_desc){.width = 22});
-    (void)tb_grid(editor->find, &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+    editor->find = tb_entry(bar, TB_TEMPORARY(tb_entry_desc, .width = 22));
+    (void)tb_grid(editor->find,
+                  TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     (void)tb_bind(editor->find, TB_GUI_EVENT_CHANGED, editor_on_find_changed, editor);
     (void)tb_bind(editor->find, TB_GUI_EVENT_KEY, editor_on_find_key, editor);
     column++;
@@ -1355,34 +1344,37 @@ static void editor_build_find_bar(text_editor *editor, tb_widget root, int32_t r
     column++;
     (void)editor_bar_button(bar, column, "Next", editor_on_find_next, editor);
     column++;
-    (void)tb_grid(tb_label(bar, &(tb_label_desc){.text = "Replace"}),
-                  &(tb_grid_options){.column = column, .padx = {EDITOR_GAP, EDITOR_GAP}});
+    (void)tb_grid(
+        tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = "Replace")),
+        TB_TEMPORARY(tb_grid_options, .column = column, .padx = {EDITOR_GAP, EDITOR_GAP}));
     column++;
-    editor->replace = tb_entry(bar, &(tb_entry_desc){.width = 18});
+    editor->replace = tb_entry(bar, TB_TEMPORARY(tb_entry_desc, .width = 18));
     (void)tb_grid(editor->replace,
-                  &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+                  TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     (void)tb_bind(editor->replace, TB_GUI_EVENT_KEY, editor_on_find_key, editor);
     column++;
     (void)editor_bar_button(bar, column, "Replace", editor_on_replace, editor);
     column++;
     (void)editor_bar_button(bar, column, "Replace All", editor_on_replace_all, editor);
     column++;
-    (void)tb_grid(tb_checkbutton(bar, &(tb_checkbutton_desc){.text = "Match case",
-                                                             .variable = editor->match_case,
-                                                             .command = editor_on_find_changed,
-                                                             .user = editor}),
-                  &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(
+        tb_checkbutton(bar, TB_TEMPORARY(tb_checkbutton_desc, .text = "Match case",
+                                         .variable = editor->match_case,
+                                         .command = editor_on_find_changed, .user = editor)),
+        TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     column++;
-    (void)tb_grid(tb_checkbutton(bar, &(tb_checkbutton_desc){.text = "Whole word",
-                                                             .variable = editor->whole_word,
-                                                             .command = editor_on_find_changed,
-                                                             .user = editor}),
-                  &(tb_grid_options){.column = column, .padx = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(
+        tb_checkbutton(bar, TB_TEMPORARY(tb_checkbutton_desc, .text = "Whole word",
+                                         .variable = editor->whole_word,
+                                         .command = editor_on_find_changed, .user = editor)),
+        TB_TEMPORARY(tb_grid_options, .column = column, .padx = {0.0f, EDITOR_GAP}));
     column++;
-    editor->matches = tb_label(bar, &(tb_label_desc){.text = ""});
+    editor->matches = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
     tb_widget_set_style(editor->matches, "Secondary.Label");
-    (void)tb_grid(editor->matches, &(tb_grid_options){.column = column, .sticky = TB_STICKY_W});
-    (void)tb_grid_column_configure(bar, (size_t)column, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(editor->matches,
+                  TB_TEMPORARY(tb_grid_options, .column = column, .sticky = TB_STICKY_W));
+    (void)tb_grid_column_configure(bar, (size_t)column,
+                                   TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     column++;
     (void)editor_bar_button(bar, column, "Close", editor_on_find_close, editor);
     tb_widget_set_visible(bar, false);
@@ -1473,21 +1465,21 @@ static bool editor_apply_dialog(text_editor *editor)
 static void editor_on_dialog_apply(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)editor_apply_dialog(user);
+    (void)editor_apply_dialog((text_editor *)user);
 }
 
 static void editor_on_dialog_ok(const tb_gui_event *event, void *user)
 {
     (void)event;
-    if (editor_apply_dialog(user))
+    if (editor_apply_dialog((text_editor *)user))
     {
-        editor_close_preferences(user);
+        editor_close_preferences((text_editor *)user);
     }
 }
 
 static void editor_on_dialog_cancel(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     tb_gui_revert_settings(editor->gui);
@@ -1496,7 +1488,7 @@ static void editor_on_dialog_cancel(const tb_gui_event *event, void *user)
 
 static void editor_on_dialog_defaults(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     tb_gui_restore_default_settings(editor->gui);
@@ -1517,20 +1509,17 @@ static void editor_dialog_row(tb_widget page, int32_t row, const char *label, tb
 {
     if (label != NULL)
     {
-        (void)tb_grid(tb_label(page, &(tb_label_desc){.text = label}),
-                      &(tb_grid_options){.row = row,
-                                         .sticky = TB_STICKY_W,
-                                         .padx = {0.0f, EDITOR_PAD},
-                                         .pady = {0.0f, EDITOR_GAP}});
+        (void)tb_grid(tb_label(page, TB_TEMPORARY(tb_label_desc, .text = label)),
+                      TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_W,
+                                   .padx = {0.0f, EDITOR_PAD}, .pady = {0.0f, EDITOR_GAP}));
     }
-    (void)tb_grid(control,
-                  &(tb_grid_options){
-                      .row = row, .column = 1, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(control, TB_TEMPORARY(tb_grid_options, .row = row, .column = 1,
+                                        .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}));
 }
 
 static tb_widget editor_dialog_page(tb_widget notebook, const char *title)
 {
-    const tb_widget page = tb_frame(notebook, &(tb_frame_desc){.padding = EDITOR_PAD});
+    const tb_widget page = tb_frame(notebook, TB_TEMPORARY(tb_frame_desc, .padding = EDITOR_PAD));
 
     (void)tb_notebook_add(notebook, page, title);
     return page;
@@ -1541,33 +1530,31 @@ static void editor_build_editor_page(text_editor *editor, tb_widget notebook)
     const editor_preferences *const all = &editor->preferences;
     const tb_widget page = editor_dialog_page(notebook, "Editor");
 
-    editor_dialog_row(page, 0, "Font size",
-                      tb_spinbox(page, &(tb_spinbox_desc){.variable = all->font_size.variable,
-                                                          .from = 8.0f,
-                                                          .to = 40.0f,
-                                                          .width = 4}));
-    editor_dialog_row(page, 1, "Tab width",
-                      tb_spinbox(page, &(tb_spinbox_desc){.variable = all->tab_width.variable,
-                                                          .from = 1.0f,
-                                                          .to = 8.0f,
-                                                          .width = 4}));
     editor_dialog_row(
-        page, 2, NULL,
-        tb_checkbutton(page, &(tb_checkbutton_desc){.text = "Wrap lines at the window's edge",
-                                                    .variable = all->word_wrap.variable}));
+        page, 0, "Font size",
+        tb_spinbox(page, TB_TEMPORARY(tb_spinbox_desc, .variable = all->font_size.variable,
+                                      .from = 8.0f, .to = 40.0f, .width = 4)));
+    editor_dialog_row(
+        page, 1, "Tab width",
+        tb_spinbox(page, TB_TEMPORARY(tb_spinbox_desc, .variable = all->tab_width.variable,
+                                      .from = 1.0f, .to = 8.0f, .width = 4)));
+    editor_dialog_row(page, 2, NULL,
+                      tb_checkbutton(page, TB_TEMPORARY(tb_checkbutton_desc,
+                                                        .text = "Wrap lines at the window's edge",
+                                                        .variable = all->word_wrap.variable)));
     editor_dialog_row(
         page, 3, NULL,
-        tb_checkbutton(page, &(tb_checkbutton_desc){.text = "Number the lines",
-                                                    .variable = all->line_numbers.variable}));
+        tb_checkbutton(page, TB_TEMPORARY(tb_checkbutton_desc, .text = "Number the lines",
+                                          .variable = all->line_numbers.variable)));
     editor_dialog_row(
         page, 4, NULL,
-        tb_checkbutton(page, &(tb_checkbutton_desc){.text = "Keep a line's indent",
-                                                    .variable = all->auto_indent.variable}));
-    editor_dialog_row(page, 5, "New files end in",
-                      tb_entry(page, &(tb_entry_desc){.variable = all->extension.variable,
-                                                      .placeholder = ".txt",
-                                                      .width = 8,
-                                                      .validate = editor_on_extension_typed}));
+        tb_checkbutton(page, TB_TEMPORARY(tb_checkbutton_desc, .text = "Keep a line's indent",
+                                          .variable = all->auto_indent.variable)));
+    editor_dialog_row(
+        page, 5, "New files end in",
+        tb_entry(page, TB_TEMPORARY(tb_entry_desc, .variable = all->extension.variable,
+                                    .placeholder = ".txt", .width = 8,
+                                    .validate = editor_on_extension_typed)));
 }
 
 static void editor_build_look_page(text_editor *editor, tb_widget notebook)
@@ -1582,22 +1569,18 @@ static void editor_build_look_page(text_editor *editor, tb_widget notebook)
         looks[look_count] = tb_gui_look_at(editor->gui, look_count)->name;
         look_count++;
     }
-    editor_dialog_row(page, 0, "Look",
-                      tb_combobox(page, &(tb_combobox_desc){.values = looks,
-                                                            .value_count = look_count,
-                                                            .variable = all->look.variable,
-                                                            .width = 14}));
     editor_dialog_row(
-        page, 1, "Appearance",
-        tb_segmented(page, &(tb_segmented_desc){.values = "Light\nDark",
-                                                .variable = all->appearance.variable}));
-    editor_dialog_row(page, 2, "Text scale",
-                      tb_scale(page, &(tb_scale_desc){.variable = all->text_scale.variable,
-                                                      .from = 0.8f,
-                                                      .to = 1.6f,
-                                                      .resolution = 0.05f,
-                                                      .show_value = true,
-                                                      .format = "%.2f"}));
+        page, 0, "Look",
+        tb_combobox(page, TB_TEMPORARY(tb_combobox_desc, .values = looks, .value_count = look_count,
+                                       .variable = all->look.variable, .width = 14)));
+    editor_dialog_row(page, 1, "Appearance",
+                      tb_segmented(page, TB_TEMPORARY(tb_segmented_desc, .values = "Light\nDark",
+                                                      .variable = all->appearance.variable)));
+    editor_dialog_row(
+        page, 2, "Text scale",
+        tb_scale(page, TB_TEMPORARY(tb_scale_desc, .variable = all->text_scale.variable,
+                                    .from = 0.8f, .to = 1.6f, .resolution = 0.05f,
+                                    .show_value = true, .format = "%.2f")));
 }
 
 static void editor_build_colors_page(text_editor *editor, tb_widget notebook)
@@ -1607,19 +1590,20 @@ static void editor_build_colors_page(text_editor *editor, tb_widget notebook)
 
     editor_dialog_row(
         page, 0, NULL,
-        tb_checkbutton(page, &(tb_checkbutton_desc){.text = "Color C and JSON",
-                                                    .variable = all->syntax_colors.variable}));
+        tb_checkbutton(page, TB_TEMPORARY(tb_checkbutton_desc, .text = "Color C and JSON",
+                                          .variable = all->syntax_colors.variable)));
     for (size_t color = 0; color < EDITOR_COLOR_COUNT; color++)
     {
         editor_dialog_row(
             page, (int32_t)color + 1, editor_color_titles[color],
-            tb_colorbutton(page, &(tb_color_desc){.variable = all->colors[color].variable}));
+            tb_colorbutton(page,
+                           TB_TEMPORARY(tb_color_desc, .variable = all->colors[color].variable)));
     }
 }
 
 static void editor_on_preferences(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
     const tb_widget root = tb_gui_root(editor->gui);
     size_t columns = 0;
     size_t rows = 0;
@@ -1634,54 +1618,56 @@ static void editor_on_preferences(const tb_gui_event *event, void *user)
     tb_grid_size(root, &columns, &rows);
     const tb_widget dialog = tb_frame(root, NULL);
     editor->dialog = dialog;
-    (void)tb_grid(dialog, &(tb_grid_options){.row_span = rows > 0 ? (int32_t)rows : 1,
-                                             .column_span = columns > 0 ? (int32_t)columns : 1,
-                                             .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row_span = rows > 0 ? (int32_t)rows : 1,
+                                       .column_span = columns > 0 ? (int32_t)columns : 1,
+                                       .sticky = TB_STICKY_NSEW));
     tb_grid_anchor(dialog, TB_GUI_ANCHOR_CENTER);
-    const tb_widget box = tb_frame(
-        dialog, &(tb_frame_desc){.padding = EDITOR_PAD, .background = true, .border = true});
+    const tb_widget box = tb_frame(dialog, TB_TEMPORARY(tb_frame_desc, .padding = EDITOR_PAD,
+                                                        .background = true, .border = true));
     tb_widget_set_style(box, "Dialog.Frame");
     (void)tb_grid(box, NULL);
-    const tb_widget title = tb_label(box, &(tb_label_desc){.text = "Preferences"});
+    const tb_widget title = tb_label(box, TB_TEMPORARY(tb_label_desc, .text = "Preferences"));
     tb_widget_set_style(title, "Title.Label");
-    (void)tb_grid(title, &(tb_grid_options){.sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}});
+    (void)tb_grid(title,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W, .pady = {0.0f, EDITOR_GAP}));
 
     const tb_widget notebook = tb_notebook(box, NULL);
-    (void)tb_grid(notebook, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
+    (void)tb_grid(notebook, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
     editor_build_editor_page(editor, notebook);
     editor_build_look_page(editor, notebook);
     editor_build_colors_page(editor, notebook);
 
-    editor->dialog_error = tb_label(box, &(tb_label_desc){.text = ""});
+    editor->dialog_error = tb_label(box, TB_TEMPORARY(tb_label_desc, .text = ""));
     tb_widget_set_style(editor->dialog_error, "Secondary.Label");
-    (void)tb_grid(
-        editor->dialog_error,
-        &(tb_grid_options){.row = 2, .sticky = TB_STICKY_W, .pady = {EDITOR_GAP, EDITOR_GAP}});
+    (void)tb_grid(editor->dialog_error,
+                  TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_W,
+                               .pady = {EDITOR_GAP, EDITOR_GAP}));
     const tb_widget buttons = tb_frame(box, NULL);
-    (void)tb_grid(buttons, &(tb_grid_options){.row = 3, .sticky = TB_STICKY_EW});
-    (void)tb_grid(tb_button(buttons, &(tb_button_desc){.text = "Restore Defaults",
-                                                       .command = editor_on_dialog_defaults,
-                                                       .user = editor}),
-                  &(tb_grid_options){.sticky = TB_STICKY_W});
-    (void)tb_grid_column_configure(buttons, 1,
-                                   &(tb_grid_track){.weight = 1.0f, .minsize = EDITOR_PAD});
-    (void)tb_grid(tb_button(buttons, &(tb_button_desc){.text = "OK",
-                                                       .command = editor_on_dialog_ok,
-                                                       .user = editor,
-                                                       .is_default = true}),
-                  &(tb_grid_options){.column = 2, .sticky = TB_STICKY_EW});
+    (void)tb_grid(buttons, TB_TEMPORARY(tb_grid_options, .row = 3, .sticky = TB_STICKY_EW));
     (void)tb_grid(
-        tb_button(buttons, &(tb_button_desc){.text = "Cancel",
-                                             .command = editor_on_dialog_cancel,
-                                             .user = editor}),
-        &(tb_grid_options){.column = 3, .sticky = TB_STICKY_EW, .padx = {EDITOR_GAP, EDITOR_GAP}});
-    editor->dialog_apply = tb_button(
-        buttons,
-        &(tb_button_desc){.text = "Apply", .command = editor_on_dialog_apply, .user = editor});
-    (void)tb_grid(editor->dialog_apply, &(tb_grid_options){.column = 4, .sticky = TB_STICKY_EW});
+        tb_button(buttons, TB_TEMPORARY(tb_button_desc, .text = "Restore Defaults",
+                                        .command = editor_on_dialog_defaults, .user = editor)),
+        TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W));
+    (void)tb_grid_column_configure(
+        buttons, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f, .minsize = EDITOR_PAD));
+    (void)tb_grid(tb_button(buttons, TB_TEMPORARY(tb_button_desc, .text = "OK",
+                                                  .command = editor_on_dialog_ok, .user = editor,
+                                                  .is_default = true)),
+                  TB_TEMPORARY(tb_grid_options, .column = 2, .sticky = TB_STICKY_EW));
+    (void)tb_grid(
+        tb_button(buttons, TB_TEMPORARY(tb_button_desc, .text = "Cancel",
+                                        .command = editor_on_dialog_cancel, .user = editor)),
+        TB_TEMPORARY(tb_grid_options, .column = 3, .sticky = TB_STICKY_EW,
+                     .padx = {EDITOR_GAP, EDITOR_GAP}));
+    editor->dialog_apply =
+        tb_button(buttons, TB_TEMPORARY(tb_button_desc, .text = "Apply",
+                                        .command = editor_on_dialog_apply, .user = editor));
+    (void)tb_grid(editor->dialog_apply,
+                  TB_TEMPORARY(tb_grid_options, .column = 4, .sticky = TB_STICKY_EW));
     for (size_t column = 2; column <= 4; column++)
     {
-        (void)tb_grid_column_configure(buttons, column, &(tb_grid_track){.uniform = "answers"});
+        (void)tb_grid_column_configure(buttons, column,
+                                       TB_TEMPORARY(tb_grid_track, .uniform = "answers"));
     }
     (void)tb_bind(dialog, TB_GUI_EVENT_KEY, editor_on_dialog_key, editor);
     (void)tb_widget_show_modal(dialog);
@@ -1745,7 +1731,7 @@ static void editor_toggle(text_editor *editor, tb_setting *setting)
 
 static void editor_on_toggle_wrap(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     editor_toggle(editor, editor->preferences.word_wrap.setting);
@@ -1753,7 +1739,7 @@ static void editor_on_toggle_wrap(const tb_gui_event *event, void *user)
 
 static void editor_on_toggle_numbers(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     editor_toggle(editor, editor->preferences.line_numbers.setting);
@@ -1761,7 +1747,7 @@ static void editor_on_toggle_numbers(const tb_gui_event *event, void *user)
 
 static void editor_on_toggle_dark(const tb_gui_event *event, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)event;
     editor_toggle(editor, editor->preferences.appearance.setting);
@@ -1773,7 +1759,7 @@ static void editor_on_toggle_dark(const tb_gui_event *event, void *user)
 
 static void editor_on_about(const tb_gui_event *event, void *user)
 {
-    const text_editor *const editor = user;
+    const text_editor *const editor = (const text_editor *)user;
 
     (void)event;
     (void)tb_gui_message_box(editor->gui, "Text Editor",
@@ -1786,22 +1772,21 @@ static void editor_on_about(const tb_gui_event *event, void *user)
 static size_t editor_item(tb_widget menu, const char *label, const char *accelerator,
                           tb_gui_callback *command, text_editor *editor)
 {
-    return tb_menu_add(
-        menu, &(tb_menu_item_desc){
-                  .label = label, .accelerator = accelerator, .command = command, .user = editor});
+    return tb_menu_add(menu,
+                       TB_TEMPORARY(tb_menu_item_desc, .label = label, .accelerator = accelerator,
+                                    .command = command, .user = editor));
 }
 
 static size_t editor_check_item(tb_widget menu, const char *label, tb_gui_callback *command,
                                 text_editor *editor)
 {
-    return tb_menu_add(
-        menu, &(tb_menu_item_desc){
-                  .kind = TB_MENU_ITEM_CHECK, .label = label, .command = command, .user = editor});
+    return tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_CHECK,
+                                          .label = label, .command = command, .user = editor));
 }
 
 static void editor_separator(tb_widget menu)
 {
-    (void)tb_menu_add(menu, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_SEPARATOR});
+    (void)tb_menu_add(menu, TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_SEPARATOR));
 }
 
 static void editor_build_menus(text_editor *editor, tb_widget root)
@@ -1813,7 +1798,7 @@ static void editor_build_menus(text_editor *editor, tb_widget root)
     const tb_widget view = tb_menu(bar);
     const tb_widget help = tb_menu(bar);
 
-    (void)tb_grid(bar, &(tb_grid_options){.sticky = TB_STICKY_EW});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW));
     (void)editor_item(file, "&New", "Ctrl+N", editor_on_new, editor);
     (void)editor_item(file, "&Open...", "Ctrl+O", editor_on_open, editor);
     (void)editor_item(file, "&Save", "Ctrl+S", editor_on_save, editor);
@@ -1856,7 +1841,7 @@ static void editor_build_tool_bar(text_editor *editor, tb_widget root, int32_t r
     int32_t column = 0;
 
     editor->parts[1] = bar;
-    (void)tb_grid(bar, &(tb_grid_options){.row = row, .sticky = TB_STICKY_EW});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_EW));
     (void)editor_bar_button(bar, column, "New", editor_on_new, editor);
     column++;
     (void)editor_bar_button(bar, column, "Open", editor_on_open, editor);
@@ -1864,8 +1849,9 @@ static void editor_build_tool_bar(text_editor *editor, tb_widget root, int32_t r
     (void)editor_bar_button(bar, column, "Save", editor_on_save, editor);
     column++;
     (void)tb_grid(
-        tb_separator(bar, &(tb_separator_desc){.orient = TB_GUI_ORIENT_VERTICAL}),
-        &(tb_grid_options){.column = column, .sticky = TB_STICKY_NS, .padx = {0.0f, EDITOR_GAP}});
+        tb_separator(bar, TB_TEMPORARY(tb_separator_desc, .orient = TB_GUI_ORIENT_VERTICAL)),
+        TB_TEMPORARY(tb_grid_options, .column = column, .sticky = TB_STICKY_NS,
+                     .padx = {0.0f, EDITOR_GAP}));
     column++;
     (void)editor_bar_button(bar, column, "Undo", editor_on_undo, editor);
     column++;
@@ -1878,15 +1864,16 @@ static void editor_build_tool_bar(text_editor *editor, tb_widget root, int32_t r
 
 static tb_widget editor_status_label(tb_widget bar, int32_t column, const char *style)
 {
-    const tb_widget label = tb_label(bar, &(tb_label_desc){.text = ""});
+    const tb_widget label = tb_label(bar, TB_TEMPORARY(tb_label_desc, .text = ""));
 
     if (style != NULL)
     {
         tb_widget_set_style(label, style);
     }
-    (void)tb_grid(label, &(tb_grid_options){.column = column,
-                                            .sticky = column == 0 ? TB_STICKY_W : TB_STICKY_E,
-                                            .padx = {column == 0 ? 0.0f : EDITOR_PAD, 0.0f}});
+    (void)tb_grid(
+        label, TB_TEMPORARY(tb_grid_options, .column = column,
+                            .sticky = column == 0 ? (uint32_t)TB_STICKY_W : (uint32_t)TB_STICKY_E,
+                            .padx = {column == 0 ? 0.0f : EDITOR_PAD, 0.0f}));
     return label;
 }
 
@@ -1895,13 +1882,13 @@ static void editor_build_status_bar(text_editor *editor, tb_widget root, int32_t
     const tb_widget bar = tb_statusbar(root);
 
     editor->parts[2] = bar;
-    (void)tb_grid(bar, &(tb_grid_options){.row = row, .sticky = TB_STICKY_EW});
+    (void)tb_grid(bar, TB_TEMPORARY(tb_grid_options, .row = row, .sticky = TB_STICKY_EW));
     editor->status = editor_status_label(bar, 0, NULL);
     editor->position = editor_status_label(bar, 1, NULL);
     editor->language = editor_status_label(bar, 2, "Secondary.Label");
     editor->ending = editor_status_label(bar, 3, "Secondary.Label");
     editor->state = editor_status_label(bar, 4, "Secondary.Label");
-    (void)tb_grid_column_configure(bar, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(bar, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 }
 
 /* ---------------------------------------------------------------------------
@@ -2011,7 +1998,7 @@ static void editor_follow_status(text_editor *editor)
 /* Every update (tb_gui_every()). */
 static void editor_tick(tb_gui *gui, double seconds, void *user)
 {
-    text_editor *const editor = user;
+    text_editor *const editor = (text_editor *)user;
 
     (void)seconds;
     /* A host, or the View menu, changed a setting: the screen follows. */
@@ -2082,8 +2069,9 @@ static const char editor_sample_json[] =
 
 text_editor *text_editor_create(tb_gui *gui, const text_editor_options *options)
 {
-    const text_editor_options chosen = options != NULL ? *options : (text_editor_options){0};
-    text_editor *const editor = tb_calloc(1, sizeof(*editor));
+    const text_editor_options chosen =
+        options != NULL ? *options : TB_LITERAL(text_editor_options){0};
+    text_editor *const editor = (text_editor *)tb_calloc(1, sizeof(*editor));
     const tb_widget root = tb_gui_root(gui);
 
     TB_ASSERT(gui != NULL);
@@ -2100,17 +2088,18 @@ text_editor *text_editor_create(tb_gui *gui, const text_editor_options *options)
         /* None yet is the usual answer before the first save. */
         (void)tb_settings_load_file(
             editor->settings, TB_SETTING_LAYER_PLAYER_FILE,
-            (tb_path_view){editor->settings_path, tb_str_length(editor->settings_path)}, NULL,
-            NULL);
+            TB_LITERAL(tb_path_view){editor->settings_path, tb_str_length(editor->settings_path)},
+            NULL, NULL);
     }
     tb_gui_revert_settings(gui);
 
     editor_build_menus(editor, root);
     editor_build_tool_bar(editor, root, 1);
-    editor->dock = tb_dock(root, &(tb_dock_desc){.command = editor_on_dock, .user = editor});
-    (void)tb_grid(editor->dock, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 2, &(tb_grid_track){.weight = 1.0f});
+    editor->dock =
+        tb_dock(root, TB_TEMPORARY(tb_dock_desc, .command = editor_on_dock, .user = editor));
+    (void)tb_grid(editor->dock, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 2, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     editor_build_find_bar(editor, root, 3);
     editor_build_status_bar(editor, root, 4);
     editor->parts[3] = editor->dock;

@@ -31,7 +31,7 @@ typedef struct editor_case
 
 static tb_path_view view_of(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 static void join(const char *directory, const char *name, char *path)
@@ -77,15 +77,15 @@ static void remove_in(const char *directory, const char *name)
 /* An editor in a GUI of 800 by 600, over a directory with two files. */
 static void open_case(editor_case *made)
 {
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, made->root, PATH_CAPACITY), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, made->root, PATH_CAPACITY), ==, TB_FS_OK);
     join(made->root, "preferences.cfg", made->settings);
     write_in(made->root, "hello.c", "int main(void)\r\n{\r\n    return 0; /* done */\r\n}\r\n");
     write_in(made->root, "notes.txt", "alpha beta\nbeta gamma\nBeta delta\n");
     gui_fixture_open(&made->fixture, 1.0f);
     made->editor = text_editor_create(
-        made->fixture.gui,
-        &(text_editor_options){.settings_path = made->settings, .directory = made->root});
+        made->fixture.gui, TB_TEMPORARY(text_editor_options, .settings_path = made->settings,
+                                        .directory = made->root));
     gui_update(&made->fixture);
     gui_update(&made->fixture);
 }
@@ -201,7 +201,7 @@ static void open_through_dialog(editor_case *made, const char *name)
  * status bar says where the caret is, and the tab that it holds changes. */
 TB_TEST(text_editor_app, typing_goes_into_the_document_and_the_bars_follow)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_dock_panel_info panel = {0};
 
     open_case(&made);
@@ -274,7 +274,7 @@ TB_TEST(text_editor_app, typing_goes_into_the_document_and_the_bars_follow)
  * its language's colors, and saving writes it back as it came. */
 TB_TEST(text_editor_app, a_file_is_opened_edited_and_saved)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     char path[PATH_CAPACITY] = {0};
     char written[256] = {0};
     tb_vec4 keyword = {0};
@@ -358,7 +358,7 @@ TB_TEST(text_editor_app, a_file_is_opened_edited_and_saved)
  * single edit to take back. */
 TB_TEST(text_editor_app, text_is_found_and_replaced)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     size_t caret = 0;
     size_t anchor = 0;
 
@@ -448,7 +448,7 @@ TB_TEST(text_editor_app, text_is_found_and_replaced)
  * its tab asks the same. */
 TB_TEST(text_editor_app, closing_unsaved_text_asks_first)
 {
-    editor_case made = {0};
+    editor_case made = TB_ZERO;
     tb_dock_panel_info panel = {0};
     char written[256] = {0};
 
@@ -511,8 +511,8 @@ TB_TEST(text_editor_app, closing_unsaved_text_asks_first)
  * values back. */
 TB_TEST(text_editor_app, preferences_are_applied_and_kept)
 {
-    editor_case made = {0};
-    tb_gui_value wrap = {0};
+    editor_case made = TB_ZERO;
+    tb_gui_value wrap = TB_ZERO;
 
     open_case(&made);
     tb_setting *const size =
@@ -589,9 +589,9 @@ TB_TEST(text_editor_app, preferences_are_applied_and_kept)
     text_editor_destroy(made.editor);
     gui_fixture_close(&made.fixture);
     gui_fixture_open(&made.fixture, 1.0f);
-    made.editor =
-        text_editor_create(made.fixture.gui, &(text_editor_options){.settings_path = made.settings,
-                                                                    .directory = made.root});
+    made.editor = text_editor_create(
+        made.fixture.gui,
+        TB_TEMPORARY(text_editor_options, .settings_path = made.settings, .directory = made.root));
     gui_update(&made.fixture);
     tb_setting *const again =
         tb_settings_find(text_editor_settings(made.editor), "editor.font_size");

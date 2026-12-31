@@ -23,6 +23,7 @@
 #include "badger/data.h"
 #include "badger/fmt.h"
 #include "badger/gui.h"
+#include "badger/language.h"
 #include "badger/memory.h"
 #include "badger/module.h"
 #include "badger/scene.h"
@@ -53,13 +54,11 @@ static tb_app_profile kit_profile = {.name = KIT_PROFILE,
 static tb_data_result kit_define_component(tb_data_registry *data)
 {
     tb_data_type *type = NULL;
-    const tb_data_result defined =
-        tb_data_define_type(data,
-                            &(tb_data_type_info){.name = KIT_COMPONENT,
-                                                 .role = TB_DATA_ROLE_COMPONENT,
-                                                 .doc = "Turns its actor while its scene runs.",
-                                                 .origin = "kit"},
-                            &type);
+    const tb_data_result defined = tb_data_define_type(
+        data,
+        TB_TEMPORARY(tb_data_type_info, .name = KIT_COMPONENT, .role = TB_DATA_ROLE_COMPONENT,
+                     .doc = "Turns its actor while its scene runs.", .origin = "kit"),
+        &type);
 
     tb_data_result result = defined;
 
@@ -67,10 +66,9 @@ static tb_data_result kit_define_component(tb_data_registry *data)
     {
         return result;
     }
-    result = tb_data_add_field(type, &(tb_data_field_info){.name = "speed",
-                                                           .kind = TB_DATA_KIND_FLOAT,
-                                                           .doc = "Turns a second.",
-                                                           .default_json = "1.0"});
+    result = tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "speed",
+                                                  .kind = TB_DATA_KIND_FLOAT,
+                                                  .doc = "Turns a second.", .default_json = "1.0"));
     if (result != TB_DATA_OK)
     {
         (void)tb_data_remove_type(data, KIT_COMPONENT);
@@ -82,7 +80,7 @@ static bool kit_spinner_attach(void *context, tb_scene *scene, tb_actor actor,
                                tb_data_node *component, void **state)
 {
     /* From the runtime's allocator, which the module shares with its host. */
-    kit_spinner_state *const spinner = tb_calloc(1, sizeof(*spinner));
+    kit_spinner_state *const spinner = (kit_spinner_state *)tb_calloc(1, sizeof(*spinner));
 
     (void)context;
     (void)scene;
@@ -94,7 +92,7 @@ static bool kit_spinner_attach(void *context, tb_scene *scene, tb_actor actor,
 
 static void kit_spinner_update(void *context, void *state, double seconds)
 {
-    kit_spinner_state *const spinner = state;
+    kit_spinner_state *const spinner = (kit_spinner_state *)state;
 
     (void)context;
     spinner->turns += spinner->speed * seconds;
@@ -127,33 +125,31 @@ static void kit_notes_from_1(tb_data_check *check, tb_data_node *root, void *con
 static tb_data_result kit_define_format(tb_data_registry *data)
 {
     tb_data_type *type = NULL;
-    tb_data_result result =
-        tb_data_define_type(data,
-                            &(tb_data_type_info){.name = KIT_NOTES_TYPE,
-                                                 .role = TB_DATA_ROLE_STRUCT,
-                                                 .doc = "A list of notes, by its title.",
-                                                 .origin = "kit"},
-                            &type);
+    tb_data_result result = tb_data_define_type(
+        data,
+        TB_TEMPORARY(tb_data_type_info, .name = KIT_NOTES_TYPE, .role = TB_DATA_ROLE_STRUCT,
+                     .doc = "A list of notes, by its title.", .origin = "kit"),
+        &type);
 
     if (result != TB_DATA_OK)
     {
         return result;
     }
-    result = tb_data_add_field(type, &(tb_data_field_info){.name = "title",
-                                                           .kind = TB_DATA_KIND_STRING,
-                                                           .doc = "What the notes are called."});
+    result = tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "title",
+                                                  .kind = TB_DATA_KIND_STRING,
+                                                  .doc = "What the notes are called."));
     if (result == TB_DATA_OK)
     {
-        result = tb_data_add_field(type, &(tb_data_field_info){.name = "count",
-                                                               .kind = TB_DATA_KIND_INT,
-                                                               .doc = "How many there are."});
+        result = tb_data_add_field(type, TB_TEMPORARY(tb_data_field_info, .name = "count",
+                                                      .kind = TB_DATA_KIND_INT,
+                                                      .doc = "How many there are."));
     }
     if (result == TB_DATA_OK)
     {
-        result = tb_data_define_format(data, &(tb_data_format_info){.name = KIT_FORMAT,
-                                                                    .version = KIT_FORMAT_VERSION,
-                                                                    .root_type = KIT_NOTES_TYPE,
-                                                                    .doc = "Notes of the kit."});
+        result = tb_data_define_format(data, TB_TEMPORARY(tb_data_format_info, .name = KIT_FORMAT,
+                                                          .version = KIT_FORMAT_VERSION,
+                                                          .root_type = KIT_NOTES_TYPE,
+                                                          .doc = "Notes of the kit."));
     }
     if (result == TB_DATA_OK)
     {
@@ -183,7 +179,7 @@ static void kit_remove_format(tb_data_registry *data)
 static int kit_greet(const tb_command_call *call)
 {
     const char *who = "world";
-    const tb_cli_option options[] = {{.name = "WHO", .text = &who, .help = "Whom to greet."}};
+    const tb_cli_option options[] = {{.name = "WHO", .help = "Whom to greet.", .text = &who}};
     const tb_cli_command command = {
         .name = call->name, .options = options, .option_count = TB_CLI_COUNT_OF(options)};
     tb_cli_outcome outcome = TB_CLI_OUTCOME_INIT;
@@ -216,12 +212,12 @@ static tb_vec2 kit_meter_measure(tb_widget widget, const void *data)
 {
     (void)widget;
     (void)data;
-    return (tb_vec2){KIT_METER_WIDTH, KIT_METER_HEIGHT};
+    return TB_LITERAL(tb_vec2){KIT_METER_WIDTH, KIT_METER_HEIGHT};
 }
 
 static void kit_meter_draw(tb_widget widget, const void *data, tb_gui_paint *paint)
 {
-    const kit_meter_data *const meter = data;
+    const kit_meter_data *const meter = (const kit_meter_data *)data;
     const tb_canvas_rect whole = tb_gui_paint_rect(paint);
     tb_canvas_rect filled = whole;
     float value = meter->value;
@@ -236,8 +232,8 @@ static void kit_meter_draw(tb_widget widget, const void *data, tb_gui_paint *pai
         value = 1.0f;
     }
     filled.width = whole.width * value;
-    tb_gui_paint_fill(paint, whole, 0.0f, (tb_vec4){0.2f, 0.2f, 0.2f, 1.0f});
-    tb_gui_paint_fill(paint, filled, 0.0f, (tb_vec4){0.3f, 0.7f, 0.4f, 1.0f});
+    tb_gui_paint_fill(paint, whole, 0.0f, TB_LITERAL(tb_vec4){0.2f, 0.2f, 0.2f, 1.0f});
+    tb_gui_paint_fill(paint, filled, 0.0f, TB_LITERAL(tb_vec4){0.3f, 0.7f, 0.4f, 1.0f});
 }
 
 static const tb_gui_property kit_meter_properties[] = {
@@ -262,8 +258,8 @@ static void kit_slate_palette(tb_gui_appearance appearance, tb_ui_theme *palette
     const float ground = appearance == TB_GUI_APPEARANCE_DARK ? 0.12f : 0.88f;
     const float ink = 1.0f - ground;
 
-    palette->colors[TB_UI_COLOR_WINDOW] = (tb_vec4){ground, ground, ground + 0.06f, 1.0f};
-    palette->colors[TB_UI_COLOR_TEXT] = (tb_vec4){ink, ink, ink, 1.0f};
+    palette->colors[TB_UI_COLOR_WINDOW] = TB_LITERAL(tb_vec4){ground, ground, ground + 0.06f, 1.0f};
+    palette->colors[TB_UI_COLOR_TEXT] = TB_LITERAL(tb_vec4){ink, ink, ink, 1.0f};
 }
 
 static void kit_slate_styles(tb_theme *theme, const tb_ui_theme *palette,
@@ -304,7 +300,7 @@ static void kit_dial_initialize(tb_script_call *call, void *context)
         tb_script_call_raise(call, KIT_RUBY_ERROR, "a dial turns forward: its speed is below zero");
         return;
     }
-    kit_dial *const dial = tb_calloc(1, sizeof(*dial));
+    kit_dial *const dial = (kit_dial *)tb_calloc(1, sizeof(*dial));
     dial->speed = speed;
     if (!tb_script_call_set_object(call, dial))
     {
@@ -316,7 +312,7 @@ static void kit_dial_initialize(tb_script_call *call, void *context)
 /* dial.turn(seconds): turns the dial for a time, and returns its turns. */
 static void kit_dial_turn(tb_script_call *call, void *context)
 {
-    kit_dial *const dial = tb_script_call_object(call);
+    kit_dial *const dial = (kit_dial *)tb_script_call_object(call);
     double seconds = 0.0;
 
     (void)context;
@@ -337,7 +333,7 @@ static void kit_dial_turn(tb_script_call *call, void *context)
 /* dial.turns: the turns made. */
 static void kit_dial_turns(tb_script_call *call, void *context)
 {
-    const kit_dial *const dial = tb_script_call_object(call);
+    const kit_dial *const dial = (const kit_dial *)tb_script_call_object(call);
 
     (void)context;
     if (dial == NULL)

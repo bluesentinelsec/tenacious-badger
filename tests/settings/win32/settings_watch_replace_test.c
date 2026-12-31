@@ -62,19 +62,19 @@ static const char changed[] = "service.workers = 12\n";
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static uint64_t fixture_clock(void *context)
 {
-    const replace_fixture *const fixture = context;
+    const replace_fixture *const fixture = (const replace_fixture *)context;
 
     return fixture->now;
 }
 
 static void on_reload(void *context, const tb_settings_reload *reload)
 {
-    replace_fixture *const fixture = context;
+    replace_fixture *const fixture = (replace_fixture *)context;
 
     fixture->calls++;
     fixture->result = reload->result;
@@ -87,7 +87,7 @@ static void on_reload(void *context, const tb_settings_reload *reload)
 
 static void release_later(void *context)
 {
-    replace_fixture *const fixture = context;
+    replace_fixture *const fixture = (replace_fixture *)context;
 
     tb_platform_sleep(HOLD_NANOSECONDS);
     tb_platform_atomic_u32_store(&fixture->is_released, 1);
@@ -129,18 +129,18 @@ TB_TEST(settings_watch, a_followed_file_out_of_reach_for_a_moment_after_it_chang
 
     fixture.now = 1;
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, fixture.root, sizeof(fixture.root)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, fixture.root, sizeof(fixture.root)), ==,
+        TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(), view(fixture.root), view("service.cfg"),
                                       fixture.path, sizeof(fixture.path), &required),
                          ==, TB_PATH_OK);
     fixture.settings = tb_settings_create();
     tb_settings_add_family(fixture.settings,
-                           &(tb_settings_family){.name = "service", .title = "Service"});
+                           TB_TEMPORARY(tb_settings_family, .name = "service", .title = "Service"));
     fixture.workers = tb_settings_add(
         fixture.settings,
-        &(tb_setting_definition){.name = "service.workers",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 4, .minimum = 1, .maximum = 64}});
+        TB_TEMPORARY(tb_setting_definition, .name = "service.workers", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 4, .minimum = 1, .maximum = 64}));
     TB_TEST_REQUIRE_UINT(tb_fs_write_file(view(fixture.path), "service.workers = 8\n", 20), ==,
                          TB_FS_OK);
     options.quiet_nanoseconds = QUIET;

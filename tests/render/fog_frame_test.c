@@ -57,12 +57,11 @@ static void close_screen(screen *opened)
 /* A frame of the raster mode with nothing in it but its lights, their shadows and fog. */
 static void ask(screen *opened, uint32_t fog_slices, uint32_t light_shadows, bool temporal)
 {
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = temporal,
-                                                                     .max_lights = 16,
-                                                                     .fog_slices = fog_slices,
-                                                                     .light_shadows = light_shadows,
-                                                                     .light_shadow_size = 2048});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = temporal, .max_lights = 16,
+                                         .fog_slices = fog_slices, .light_shadows = light_shadows,
+                                         .light_shadow_size = 2048));
 }
 
 static void open_screen(screen *opened)
@@ -76,7 +75,7 @@ static void open_screen(screen *opened)
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
@@ -85,7 +84,7 @@ static void open_screen(screen *opened)
     opened->log = tb_engine_test_log("test.fog", hear, NULL);
     options.window = opened->window;
     options.log = opened->log;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     if (tb_renderer_create(&options, &opened->renderer, &error) != TB_RHI_OK)
     {
@@ -96,10 +95,10 @@ static void open_screen(screen *opened)
     }
     opened->quad = tb_mesh_create(opened->renderer, vertices, 4, indices, 6);
     desc.double_sided = true;
-    desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0, 0, 0, 1};
     desc.roughness = 1.0f;
     opened->black = tb_material_create(opened->renderer, &desc);
-    tb_renderer_set_ambient(opened->renderer, (tb_vec3){0}, (tb_vec3){0});
+    tb_renderer_set_ambient(opened->renderer, TB_LITERAL(tb_vec3){0}, TB_LITERAL(tb_vec3){0});
     ask(opened, 0, 4, false);
 }
 
@@ -139,18 +138,20 @@ static int see(screen *opened, const tb_camera *from, wall seen)
     const float sky = seen.sky ? seen.glow : 0.0f;
     const tb_vec3 at = {from->position.x, from->position.y, from->position.z - seen.away};
 
-    desc.base_color_factor = (tb_vec4){0, 0, 0, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0, 0, 0, 1};
     desc.roughness = 1.0f;
     desc.blended = seen.blended;
-    desc.emissive_factor = (tb_vec3){seen.glow, seen.glow, seen.glow};
+    desc.emissive_factor = TB_LITERAL(tb_vec3){seen.glow, seen.glow, seen.glow};
     material = tb_material_create(opened->renderer, &desc);
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, from, (tb_vec4){sky, sky, sky, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, from, TB_LITERAL(tb_vec4){sky, sky, sky, 1}));
     if (!seen.sky)
     {
         tb_renderer_draw_mesh_material(
             opened->renderer, opened->quad,
-            tb_mat4_mul(tb_mat4_translation(at), tb_mat4_scaling((tb_vec3){40.0f, 40.0f, 1.0f})),
+            tb_mat4_mul(tb_mat4_translation(at),
+                        tb_mat4_scaling(TB_LITERAL(tb_vec3){40.0f, 40.0f, 1.0f})),
             material);
     }
     pixels = finish(opened);
@@ -180,7 +181,7 @@ static void it_takes_and_gives_by_its_thickness_case(void)
     const float thick[] = {0.1f * 7.0f, 0.15f * 5.0f, 0.5f * expf(-1.5f) * 7.0f};
     screen opened = {0};
     tb_camera cameras[2] = {tb_camera_orthographic(VIEW), tb_camera_perspective(1.0f)};
-    int plain[3][2] = {0}; /* of each fog by each camera, whatever the slices */
+    int plain[3][2] = TB_ZERO; /* of each fog by each camera, whatever the slices */
 
     open_screen(&opened);
     for (size_t index = 0; index < TB_TEST_COUNT_OF(fogs) * cuts * 2u; index++)
@@ -192,19 +193,21 @@ static void it_takes_and_gives_by_its_thickness_case(void)
         const float shown = 0.3f * left + fogs[fog].glow.y * (1.0f - left);
         int *const without = &plain[fog][index % 2u];
 
-        camera->position = (tb_vec3){1.0f, 2.0f, 3.0f};
+        camera->position = TB_LITERAL(tb_vec3){1.0f, 2.0f, 3.0f};
         TB_TEST_CONTEXT("fog %d, %u slices, camera %d", (int)fog, slices[cut], (int)(index % 2u));
         ask(&opened, slices[cut], 0, false);
         if (cut == 0)
         {
             tb_renderer_set_fog(opened.renderer, NULL);
-            *without = see(&opened, camera, (wall){.glow = shown, .away = 7.0f});
+            *without = see(&opened, camera, TB_LITERAL(wall){.glow = shown, .away = 7.0f});
             TB_TEST_EXPECT_INT(*without, >, 40);
         }
         tb_renderer_set_fog(opened.renderer, &fogs[fog]);
-        expect_level(see(&opened, camera, (wall){.glow = 0.3f, .away = 7.0f}), *without, NEAR);
-        expect_level(see(&opened, camera, (wall){.glow = 0.3f, .away = 7.0f, .blended = true}),
-                     *without, NEAR);
+        expect_level(see(&opened, camera, TB_LITERAL(wall){.glow = 0.3f, .away = 7.0f}), *without,
+                     NEAR);
+        expect_level(
+            see(&opened, camera, TB_LITERAL(wall){.glow = 0.3f, .away = 7.0f, .blended = true}),
+            *without, NEAR);
     }
     close_screen(&opened);
 }
@@ -219,19 +222,21 @@ static void the_sky_has_its_share_case(void)
     int whole = 0;
 
     open_screen(&opened);
-    camera.position = (tb_vec3){0, 1, 0};
-    clear = see(&opened, &camera, (wall){.glow = 0.05f, .sky = true});
-    whole = see(&opened, &camera, (wall){.glow = 0.5f, .sky = true});
+    camera.position = TB_LITERAL(tb_vec3){0, 1, 0};
+    clear = see(&opened, &camera, TB_LITERAL(wall){.glow = 0.05f, .sky = true});
+    whole = see(&opened, &camera, TB_LITERAL(wall){.glow = 0.5f, .sky = true});
     for (uint32_t slices = 0; slices <= 24; slices += 24)
     {
         TB_TEST_CONTEXT("%u slices", slices);
         ask(&opened, slices, 0, false);
         fog.over_sky = 1.0f;
         tb_renderer_set_fog(opened.renderer, &fog);
-        expect_level(see(&opened, &camera, (wall){.glow = 0.05f, .sky = true}), whole, NEAR);
+        expect_level(see(&opened, &camera, TB_LITERAL(wall){.glow = 0.05f, .sky = true}), whole,
+                     NEAR);
         fog.over_sky = 0.0f;
         tb_renderer_set_fog(opened.renderer, &fog);
-        expect_level(see(&opened, &camera, (wall){.glow = 0.05f, .sky = true}), clear, NEAR);
+        expect_level(see(&opened, &camera, TB_LITERAL(wall){.glow = 0.05f, .sky = true}), clear,
+                     NEAR);
     }
     close_screen(&opened);
 }
@@ -241,12 +246,14 @@ static void the_sky_has_its_share_case(void)
 static const uint8_t *draw_beam(screen *opened, const tb_camera *camera)
 {
     const tb_mat4 plank = tb_mat4_mul(
-        tb_mat4_translation((tb_vec3){-0.8f, 0, 0}),
-        tb_mat4_mul(tb_mat4_rotation(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, TB_PI * 0.5f)),
-                    tb_mat4_scaling((tb_vec3){6.0f, 0.2f, 1.0f})));
+        tb_mat4_translation(TB_LITERAL(tb_vec3){-0.8f, 0, 0}),
+        tb_mat4_mul(
+            tb_mat4_rotation(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, TB_PI * 0.5f)),
+            tb_mat4_scaling(TB_LITERAL(tb_vec3){6.0f, 0.2f, 1.0f})));
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_renderer_draw_mesh_material(opened->renderer, opened->quad, plank, opened->black);
     return finish(opened);
 }
@@ -274,7 +281,7 @@ static void a_beam_has_a_shadow_in_it_case(void)
     light.kind = TB_LIGHT_POINT;
     light.intensity = 30.0f;
     light.range = 20.0f;
-    light.position = (tb_vec3){-1.6f, 0, 0};
+    light.position = TB_LITERAL(tb_vec3){-1.6f, 0, 0};
     (void)tb_renderer_add_light(opened.renderer, &light);
     tb_renderer_set_fog(opened.renderer, &fog);
     for (int index = 0; index < 2; index++)
@@ -282,7 +289,7 @@ static void a_beam_has_a_shadow_in_it_case(void)
         const uint8_t *pixels = NULL;
         int lit = 0;
 
-        cameras[index].position = (tb_vec3){0, 0, 5};
+        cameras[index].position = TB_LITERAL(tb_vec3){0, 0, 5};
         TB_TEST_CONTEXT("camera %d", index);
         ask(&opened, 24, 0, false);
         lit = air_at(draw_beam(&opened, &cameras[index]), 0.8f, 0.0f);

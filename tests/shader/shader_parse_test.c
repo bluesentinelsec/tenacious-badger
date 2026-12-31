@@ -455,7 +455,7 @@ TB_TEST(shader_parse, errors_in_included_files_name_those_files)
 {
     parsed out = {0};
     out.arena = tb_arena_create(0);
-    tb_shader_file files[2] = {0};
+    tb_shader_file files[2] = TB_ZERO;
     files[0].path = MAIN_PATH;
     files[0].text = "#include \"/Engine/Public/Common.hlsli\"\nfloat ok;";
     files[0].length = tb_str_length(files[0].text);
@@ -541,7 +541,8 @@ static char *nested_source(tb_arena *arena, const char *open, const char *close,
 {
     const size_t open_length = tb_str_length(open);
     const size_t close_length = tb_str_length(close);
-    char *const source = tb_arena_alloc(arena, 16 + count * (open_length + close_length), 1);
+    char *const source =
+        (char *)tb_arena_alloc(arena, 16 + count * (open_length + close_length), 1);
     size_t length = 0;
     memcpy(source + length, "int x = ", 8);
     length += 8;
@@ -595,7 +596,7 @@ TB_TEST(shader_parse, statement_and_type_nesting_is_bounded)
         const size_t count = 10000;
         const size_t prefix = tb_str_length(prefixes[kind]);
         const size_t step = tb_str_length(repeated[kind]);
-        char *const source = tb_arena_alloc(arena, prefix + count * step + 1, 1);
+        char *const source = (char *)tb_arena_alloc(arena, prefix + count * step + 1, 1);
         memcpy(source, prefixes[kind], prefix);
         for (size_t index = 0; index < count; index++)
         {
@@ -613,7 +614,7 @@ TB_TEST(shader_parse, expressions_are_bounded_in_height)
     tb_arena *const arena = tb_arena_create(0);
     /* `1 + 1 + ...` nests in the tree, not in the parser. */
     const size_t terms = TB_SHADER_MAX_EXPRESSION_HEIGHT + 10;
-    char *const source = tb_arena_alloc(arena, 16 + terms * 4, 1);
+    char *const source = (char *)tb_arena_alloc(arena, 16 + terms * 4, 1);
     size_t length = 0;
     memcpy(source, "int x = 1", 9);
     length = 9;

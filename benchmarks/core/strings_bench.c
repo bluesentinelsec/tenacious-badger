@@ -39,11 +39,22 @@ static const char *const strings_size_names[] = {"16 B", "64 B", "1 KiB", "64 Ki
  * what memchr and its peers do, and that they change nothing, so it would
  * otherwise call each once and not once a round: a pointer from the case's
  * context is a function it cannot see into, as the engine's are. */
+/* The C library's searches, with the types they have in C++, where each has two. */
+static const void *native_find_byte(const void *bytes, int byte, size_t length)
+{
+    return memchr(bytes, byte, length);
+}
+
+static const char *native_find(const char *string, const char *pattern)
+{
+    return strstr(string, pattern);
+}
+
 typedef struct strings_native
 {
-    void *(*find_byte)(const void *bytes, int byte, size_t length);
+    const void *(*find_byte)(const void *bytes, int byte, size_t length);
     size_t (*length)(const char *string);
-    char *(*find)(const char *string, const char *pattern);
+    const char *(*find)(const char *string, const char *pattern);
     int (*compare)(const void *left, const void *right, size_t length);
 } strings_native;
 
@@ -90,14 +101,14 @@ static void fill_sample(char *bytes, size_t length, const char *sample)
 static void make_input(strings_input *input, size_t length, size_t work, const char *sample)
 {
     static const strings_native native = {
-        .find_byte = memchr,
+        .find_byte = native_find_byte,
         .length = strlen,
-        .find = strstr,
+        .find = native_find,
         .compare = memcmp,
     };
 
     input->native = &native;
-    input->bytes = tb_malloc(length + 1);
+    input->bytes = (char *)tb_malloc(length + 1);
     input->length = length;
     input->rounds = work / length;
     if (input->rounds == 0)
@@ -182,7 +193,7 @@ static size_t scalar_find(const char *bytes, size_t length, tb_text pattern)
 
 static void run_validate(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t valid = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -196,7 +207,7 @@ static void run_validate(void *context)
 
 static void run_validate_scalar(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t valid = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -212,7 +223,7 @@ static void run_validate_scalar(void *context)
  * search for a byte the text does not hold, and the length of the text. */
 static void run_memchr(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t found = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -224,7 +235,7 @@ static void run_memchr(void *context)
 
 static void run_strlen(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -309,7 +320,7 @@ static void measure_validation(tb_bench *bench, size_t size, size_t work, const 
 
 static void run_count(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -324,7 +335,7 @@ static void run_count(void *context)
 
 static void run_count_scalar(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -340,7 +351,7 @@ static void run_count_scalar(void *context)
 /* Every scalar from the start, as a caller walks a text. */
 static void run_iterate_forward(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -359,7 +370,7 @@ static void run_iterate_forward(void *context)
 /* Every scalar from the end. */
 static void run_iterate_backward(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -406,7 +417,7 @@ static void measure_counting(tb_bench *bench, size_t size, size_t work, const ch
 
 static void run_find(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -419,7 +430,7 @@ static void run_find(void *context)
 
 static void run_find_strstr(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -431,7 +442,7 @@ static void run_find_strstr(void *context)
 
 static void run_find_scalar(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -443,7 +454,7 @@ static void run_find_scalar(void *context)
 
 static void run_find_byte(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -456,7 +467,7 @@ static void run_find_byte(void *context)
 
 static void run_find_byte_memchr(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -527,7 +538,7 @@ static void measure_searching(tb_bench *bench, size_t size, size_t work, const c
 
 static void run_memcmp(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     uint64_t total = 0;
 
     for (size_t round = 0; round < input->rounds; round++)
@@ -541,7 +552,7 @@ static void run_memcmp(void *context)
 
 static void run_compare(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -554,7 +565,7 @@ static void run_compare(void *context)
 
 static void run_equal(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -567,7 +578,7 @@ static void run_equal(void *context)
 
 static void run_compare_ascii_case(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -580,7 +591,7 @@ static void run_compare_ascii_case(void *context)
 
 static void run_lower(void *context)
 {
-    const strings_input *const input = context;
+    const strings_input *const input = (const strings_input *)context;
     const tb_text text = tb_text_make(input->bytes, input->length);
     uint64_t total = 0;
 
@@ -601,8 +612,8 @@ static void measure_comparing(tb_bench *bench, size_t size, size_t work, const c
 {
     strings_input equal = {0};
     strings_input halfway = {0};
-    char *const other = tb_malloc(size + 1);
-    char *const other_halfway = tb_malloc(size + 1);
+    char *const other = (char *)tb_malloc(size + 1);
+    char *const other_halfway = (char *)tb_malloc(size + 1);
     char name[64] = {0};
 
     make_input(&equal, size, work, strings_ascii);
@@ -648,7 +659,7 @@ typedef struct strings_append
  * which is what an append costs at best. */
 static void run_append_memcpy(void *context)
 {
-    const strings_append *const append = context;
+    const strings_append *const append = (const strings_append *)context;
     size_t length = 0;
 
     for (size_t index = 0; index < append->appends; index++)
@@ -661,7 +672,7 @@ static void run_append_memcpy(void *context)
 
 static void run_append_builder(void *context)
 {
-    const strings_append *const append = context;
+    const strings_append *const append = (const strings_append *)context;
     tb_text_builder builder = {0};
 
     for (size_t index = 0; index < append->appends; index++)
@@ -674,7 +685,7 @@ static void run_append_builder(void *context)
 
 static void run_append_reserved(void *context)
 {
-    const strings_append *const append = context;
+    const strings_append *const append = (const strings_append *)context;
     tb_text_builder builder = {0};
 
     tb_text_builder_reserve(&builder, append->appends * append->piece.length);
@@ -689,13 +700,13 @@ static void run_append_reserved(void *context)
 /* What a builder saves: growing by exactly what each append needs. */
 static void run_append_exact(void *context)
 {
-    const strings_append *const append = context;
+    const strings_append *const append = (const strings_append *)context;
     char *bytes = NULL;
     size_t length = 0;
 
     for (size_t index = 0; index < append->appends; index++)
     {
-        bytes = tb_realloc(bytes, length + append->piece.length);
+        bytes = (char *)tb_realloc(bytes, length + append->piece.length);
         memcpy(bytes + length, append->piece.bytes, append->piece.length);
         length += append->piece.length;
     }
@@ -708,8 +719,8 @@ static void measure_appending(tb_bench *bench)
     static const char small_piece[] = "geometry";
     const size_t total = tb_bench_bytes(bench, STRINGS_WORK_BYTES);
     const size_t large_length = total / 16;
-    char *const buffer = tb_malloc(total);
-    char *const large_piece = tb_malloc(large_length);
+    char *const buffer = (char *)tb_malloc(total);
+    char *const large_piece = (char *)tb_malloc(large_length);
     strings_append small = {
         .piece = TB_TEXT_INIT(small_piece), .appends = total / 8, .buffer = buffer};
     strings_append large = {
@@ -775,7 +786,7 @@ typedef struct strings_hash
 
 static void run_hash(void *context)
 {
-    const strings_hash *const hash = context;
+    const strings_hash *const hash = (const strings_hash *)context;
     uint64_t total = 0;
 
     for (size_t call = 0; call < hash->calls; call++)

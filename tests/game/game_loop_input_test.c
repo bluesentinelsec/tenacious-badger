@@ -45,13 +45,13 @@ typedef struct game
 
 static uint64_t fake_now(void *context)
 {
-    const game *const state = context;
+    const game *const state = (const game *)context;
     return state->now;
 }
 
 static void fake_wait_until(void *context, uint64_t nanoseconds)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     if (nanoseconds > state->now)
     {
         state->now = nanoseconds;
@@ -60,7 +60,7 @@ static void fake_wait_until(void *context, uint64_t nanoseconds)
 
 static void on_tick(void *context, const tb_game_time *time)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     tb_input *const input = tb_game_loop_input(state->loop);
     const uint64_t ticked = tb_input_tick_count(input);
 
@@ -82,14 +82,14 @@ static void on_tick(void *context, const tb_game_time *time)
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    game *const state = context;
+    game *const state = (game *)context;
     (void)time;
     state->now += state->frame_cost;
 }
 
 static void on_gamepad(void *context, const tb_game_gamepad_event *event)
 {
-    game *const state = context;
+    game *const state = (game *)context;
 
     TB_TEST_REQUIRE_UINT(state->pad_event_count, <, MOST_PAD_EVENTS);
     state->pad_events[state->pad_event_count] = *event;
@@ -109,22 +109,23 @@ typedef struct fixture
 static fixture make_loop_with(game *state, const char *values, const tb_game_loop_options *extra)
 {
     fixture made = {0};
-    tb_game_loop_options options = extra != NULL ? *extra : (tb_game_loop_options){0};
+    tb_game_loop_options options = extra != NULL ? *extra : TB_LITERAL(tb_game_loop_options){0};
 
     made.settings = tb_settings_create();
-    made.engine = tb_calloc(1, sizeof(tb_engine_settings));
-    tb_engine_settings_add(made.settings, &(tb_engine_settings_options){.developer = true},
-                           made.engine);
+    made.engine = (tb_engine_settings *)tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings_add(
+        made.settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), made.engine);
     if (values != NULL)
     {
         TB_TEST_REQUIRE_UINT(tb_settings_load_text(made.settings, TB_SETTING_LAYER_COMMAND_LINE,
                                                    values, tb_str_length(values), NULL, NULL),
                              ==, 0);
     }
-    made.clock = (tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = state};
+    made.clock =
+        TB_LITERAL(tb_game_clock){.now = fake_now, .wait_until = fake_wait_until, .context = state};
     options.settings = made.engine;
     options.clock = &made.clock;
-    options.callbacks = (tb_game_loop_callbacks){
+    options.callbacks = TB_LITERAL(tb_game_loop_callbacks){
         .tick = on_tick, .frame = on_frame, .gamepad = on_gamepad, .context = state};
     state->input_ticked_before_game = true;
     made.loop = tb_game_loop_create(&options);
@@ -164,19 +165,18 @@ static void add_gameplay(game *state, tb_input *input)
 {
     static const tb_input_trigger pressed = {.type = TB_INPUT_TRIGGER_PRESSED};
     state->jump = tb_input_create_action(
-        input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
+        input, TB_TEMPORARY(tb_input_action_desc, .name = "jump", .type = TB_INPUT_VALUE_BOOL));
     const tb_input_context gameplay = tb_input_create_context(input, "gameplay");
     tb_input_context_map(input, gameplay,
-                         &(tb_input_mapping_desc){.action = state->jump,
-                                                  .key = TB_INPUT_KEY_SPACE,
-                                                  .triggers = &pressed,
-                                                  .trigger_count = 1});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = state->jump,
+                                      .key = TB_INPUT_KEY_SPACE, .triggers = &pressed,
+                                      .trigger_count = 1));
     tb_input_add_context(tb_input_player_at(input, 0), gameplay, 10);
 }
 
 static tb_gamepad_state pad_state(uint32_t buttons)
 {
-    return (tb_gamepad_state){.connected = true, .buttons = buttons};
+    return TB_LITERAL(tb_gamepad_state){.connected = true, .buttons = buttons};
 }
 
 /* ---------------------------------------------------------------------------
@@ -221,17 +221,18 @@ TB_TEST(game_loop_input, the_ui_definitions_are_a_file_of_their_own)
 TB_TEST(game_loop_input, a_tool_may_have_no_input_or_give_its_own)
 {
     game state = {.frame_cost = 10 * MILLISECOND};
-    fixture none = make_loop_with(&state, NULL, &(tb_game_loop_options){.disable_input = true});
+    fixture none =
+        make_loop_with(&state, NULL, TB_TEMPORARY(tb_game_loop_options, .disable_input = true));
     TB_TEST_EXPECT(tb_game_loop_input(none.loop) == NULL);
     /* Prompts without an input are of no key. */
-    tb_input_window_prompt prompt = {0};
+    tb_input_window_prompt prompt = TB_ZERO;
     TB_TEST_EXPECT(!tb_game_loop_action_prompt(none.loop, 0, TB_INPUT_CONTEXT_NONE,
                                                TB_INPUT_ACTION_NONE, &prompt));
     release_loop(&none);
 
-    tb_input *const own = tb_input_create(&(tb_input_options){.player_count = 2});
+    tb_input *const own = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 2));
     game other = {.frame_cost = 10 * MILLISECOND};
-    fixture given = make_loop_with(&other, NULL, &(tb_game_loop_options){.input = own});
+    fixture given = make_loop_with(&other, NULL, TB_TEMPORARY(tb_game_loop_options, .input = own));
     TB_TEST_EXPECT(tb_game_loop_input(given.loop) == own);
     /* The game's own input is its own: the loop adds nothing to it. */
     TB_TEST_EXPECT_UINT(tb_input_context_count(own), ==, 0);
@@ -305,7 +306,8 @@ TB_TEST(game_loop_input, losing_the_focus_releases_the_keys_held)
     key(&made, TB_KEY_DOWN, true);
     step(&made, 2);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_input_key_value(player, TB_INPUT_KEY_DOWN).x, 1.0, 0.0);
-    tb_game_loop_inject(made.loop, &(tb_window_event){.type = TB_WINDOW_EVENT_FOCUS_LOST});
+    tb_game_loop_inject(made.loop,
+                        TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_FOCUS_LOST));
     step(&made, 2);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_input_key_value(player, TB_INPUT_KEY_DOWN).x, 0.0, 0.0);
     release_loop(&made);
@@ -386,7 +388,7 @@ TB_TEST(game_loop_input, with_one_player_every_pad_is_player_zeros)
     tb_game_loop_inject_gamepad(made.loop, 3, &south, NULL);
     for (size_t frame = 0; frame < 4; frame++)
     {
-        tb_input_action_status status = {0};
+        tb_input_action_status status = TB_ZERO;
         step(&made, 1);
         tb_input_get_action_status(tb_input_player_at(input, 0), accept, &status);
         if (status.state == TB_INPUT_STATE_TRIGGERED)
@@ -402,9 +404,9 @@ TB_TEST(game_loop_input, with_one_player_every_pad_is_player_zeros)
 
 TB_TEST(game_loop_input, pads_go_to_the_first_player_without_one_as_they_come)
 {
-    tb_input *const own = tb_input_create(&(tb_input_options){.player_count = 3});
+    tb_input *const own = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 3));
     game state = {.frame_cost = 10 * MILLISECOND};
-    fixture made = make_loop_with(&state, NULL, &(tb_game_loop_options){.input = own});
+    fixture made = make_loop_with(&state, NULL, TB_TEMPORARY(tb_game_loop_options, .input = own));
     const tb_gamepad_state plugged = pad_state(0);
     const tb_gamepad_state unplugged = {0};
 
@@ -449,7 +451,7 @@ TB_TEST(game_loop_input, a_pad_unplugged_releases_what_it_held)
     tb_game_loop_inject_gamepad(made.loop, 1, &gone, NULL);
     step(&made, 3);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_input_key_value(player, TB_INPUT_KEY_GAMEPAD_DPAD_UP).x, 0.0, 0.0);
-    tb_gamepad_info info = {0};
+    tb_gamepad_info info = TB_ZERO;
     tb_game_loop_gamepad_info(made.loop, 1, &info);
     TB_TEST_EXPECT(info.name[0] == '\0');
     release_loop(&made);
@@ -532,9 +534,9 @@ TB_TEST(game_loop_input, the_game_is_told_of_pads_that_come_and_go)
  * has waited longest. */
 TB_TEST(game_loop_input, a_pad_that_comes_back_goes_back_to_its_player)
 {
-    tb_input *const own = tb_input_create(&(tb_input_options){.player_count = 4});
+    tb_input *const own = tb_input_create(TB_TEMPORARY(tb_input_options, .player_count = 4));
     game state = {.frame_cost = 10 * MILLISECOND};
-    fixture made = make_loop_with(&state, NULL, &(tb_game_loop_options){.input = own});
+    fixture made = make_loop_with(&state, NULL, TB_TEMPORARY(tb_game_loop_options, .input = own));
     const tb_gamepad_info first = pad_info("First", 0x0001, 1);
     const tb_gamepad_info second = pad_info("Second", 0x0002, 2);
     const tb_gamepad_info third = pad_info("Third", 0x0003, 3);
@@ -748,7 +750,7 @@ TB_TEST(game_loop_input, prompts_follow_the_device_a_player_used_last)
     tb_input *const input = tb_game_loop_input(made.loop);
     const tb_input_context ui = tb_input_find_context(input, TB_INPUT_UI_CONTEXT);
     const tb_input_action accept = tb_input_find_action(input, "ui_accept");
-    tb_input_window_prompt prompt = {0};
+    tb_input_window_prompt prompt = TB_ZERO;
 
     /* Before anything is pressed, the keyboard's. */
     TB_TEST_EXPECT(tb_game_loop_action_prompt(made.loop, 0, ui, accept, &prompt));

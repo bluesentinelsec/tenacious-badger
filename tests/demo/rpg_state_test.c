@@ -4,6 +4,7 @@
  * quests; settings; and saves that bring a game back. */
 #include "rpg_state.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 /* The items the cases name, as the game names them. */
@@ -104,11 +105,11 @@ TB_TEST(rpg_state, a_stack_moves_stacks_or_swaps)
     TB_TEST_EXPECT_INT(state.bag[1].type, ==, ITEM_TONIC);
     TB_TEST_EXPECT_INT(state.bag[5].type, ==, ITEM_REEDCUTTER);
 
-    state.bag[2] = (rpg_stack){ITEM_TONIC, 6};
+    state.bag[2] = TB_LITERAL(rpg_stack){ITEM_TONIC, 6};
     TB_TEST_EXPECT(rpg_bag_move(&state, 2, 1) == RPG_MOVE_STACKED);
     TB_TEST_EXPECT_INT(state.bag[1].count, ==, 18);
     TB_TEST_EXPECT_INT(state.bag[2].type, ==, RPG_NO_ITEM);
-    state.bag[2] = (rpg_stack){ITEM_TONIC, 6};
+    state.bag[2] = TB_LITERAL(rpg_stack){ITEM_TONIC, 6};
     TB_TEST_EXPECT(rpg_bag_move(&state, 2, 1) == RPG_MOVE_PARTLY);
     TB_TEST_EXPECT_INT(state.bag[1].count, ==, RPG_STACK_MOST);
     TB_TEST_EXPECT_INT(state.bag[2].count, ==, 4);
@@ -191,11 +192,11 @@ TB_TEST(rpg_state, the_bag_sorts_and_filters)
     static rpg_state state;
 
     open_empty(&state);
-    state.bag[7] = (rpg_stack){ITEM_FIBER, 15};
-    state.bag[3] = (rpg_stack){ITEM_SPEAR, 1};
-    state.bag[20] = (rpg_stack){ITEM_FIBER, 15};
-    state.bag[12] = (rpg_stack){ITEM_BREAD, 4};
-    state.bag[1] = (rpg_stack){ITEM_CAP, 1};
+    state.bag[7] = TB_LITERAL(rpg_stack){ITEM_FIBER, 15};
+    state.bag[3] = TB_LITERAL(rpg_stack){ITEM_SPEAR, 1};
+    state.bag[20] = TB_LITERAL(rpg_stack){ITEM_FIBER, 15};
+    state.bag[12] = TB_LITERAL(rpg_stack){ITEM_BREAD, 4};
+    state.bag[1] = TB_LITERAL(rpg_stack){ITEM_CAP, 1};
 
     rpg_bag_sort(&state, RPG_SORT_KIND);
     TB_TEST_EXPECT_INT(state.bag[0].type, ==, ITEM_SPEAR);

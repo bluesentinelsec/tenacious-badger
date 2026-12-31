@@ -65,7 +65,8 @@ static void *tb_bench_memory_malloc(size_t size)
     {
         return NULL;
     }
-    whole = tb_bench_memory_original.malloc_function(size + TB_BENCH_MEMORY_HEADER);
+    whole =
+        (unsigned char *)tb_bench_memory_original.malloc_function(size + TB_BENCH_MEMORY_HEADER);
     if (whole == NULL)
     {
         return NULL;
@@ -83,7 +84,8 @@ static void *tb_bench_memory_calloc(size_t count, size_t size)
     {
         return NULL;
     }
-    whole = tb_bench_memory_original.calloc_function(1, total + TB_BENCH_MEMORY_HEADER);
+    whole = (unsigned char *)tb_bench_memory_original.calloc_function(
+        1, total + TB_BENCH_MEMORY_HEADER);
     if (whole == NULL)
     {
         return NULL;
@@ -100,7 +102,7 @@ static void *tb_bench_memory_realloc(void *memory, size_t size)
     {
         return NULL;
     }
-    whole = tb_bench_memory_original.realloc_function(
+    whole = (unsigned char *)tb_bench_memory_original.realloc_function(
         (unsigned char *)memory - TB_BENCH_MEMORY_HEADER, size + TB_BENCH_MEMORY_HEADER);
     if (whole == NULL)
     {

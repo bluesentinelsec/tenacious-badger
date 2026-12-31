@@ -29,16 +29,16 @@ static void open_screen(screen *opened)
 {
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "range", .width = 160, .height = 120, .fixed_size = true},
-            &opened->window, NULL),
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "range", .width = 160,
+                                      .height = 120, .fixed_size = true),
+                         &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device.backend = TB_RHI_BACKEND_NULL;
@@ -56,15 +56,16 @@ static void draw(tb_renderer *renderer)
 {
     const tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){0, 0, 8, 8}, (tb_vec4){1, 1, 1, 1});
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){0, 0, 8, 8},
+                        TB_LITERAL(tb_vec4){1, 1, 1, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
 }
 
 static void ask(tb_renderer *renderer, bool enabled, float white, float peak)
 {
-    tb_renderer_set_hdr_output(
-        renderer, &(tb_renderer_hdr_output){.enabled = enabled, .white = white, .peak = peak});
+    tb_renderer_set_hdr_output(renderer, TB_TEMPORARY(tb_renderer_hdr_output, .enabled = enabled,
+                                                      .white = white, .peak = peak));
 }
 
 static tb_renderer_hdr_output_status status_of(const tb_renderer *renderer)
@@ -140,7 +141,7 @@ static void plain_display(void *state, struct tb_window *window, tb_rhi_display 
 {
     (void)state;
     (void)window;
-    *display = (tb_rhi_display){0};
+    *display = TB_LITERAL(tb_rhi_display){0};
 }
 
 /* A display out of its mode, and a backend that shows none, are drawn for in
@@ -148,7 +149,7 @@ static void plain_display(void *state, struct tb_window *window, tb_rhi_display 
 TB_TEST(hdr_output, what_cannot_show_it_says_why)
 {
     screen opened = {0};
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
 
     open_screen(&opened);
     tb_rhi_device *const device = opened.renderer->device;
@@ -183,7 +184,7 @@ TB_TEST(hdr_output, what_cannot_show_it_says_why)
 TB_TEST(hdr_output, a_swap_chain_of_it_needs_a_backend_that_shows_it)
 {
     screen opened = {0};
-    tb_rhi_backend_table table = {0};
+    tb_rhi_backend_table table = TB_ZERO;
     tb_rhi_swap_chain *chain = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_device *device = NULL;
@@ -191,8 +192,8 @@ TB_TEST(hdr_output, a_swap_chain_of_it_needs_a_backend_that_shows_it)
 
     open_screen(&opened);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL}, &device,
-                             NULL),
+        tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_NULL),
+                             &device, NULL),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, opened.window, &desc, &chain, &error), ==,
                          TB_RHI_OK);
@@ -214,7 +215,7 @@ TB_TEST(hdr_output, a_swap_chain_of_it_needs_a_backend_that_shows_it)
 TB_TEST(hdr_output, settings_say_what_to_show)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_hdr_output output = {.enabled = true, .white = 1.0f, .peak = 1.0f};
 
     tb_engine_settings_add(settings, NULL, &engine);

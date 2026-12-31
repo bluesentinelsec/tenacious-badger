@@ -21,7 +21,7 @@ typedef struct seen
 
 static void observe(tb_var var, void *user)
 {
-    seen *const record = user;
+    seen *const record = (seen *)user;
 
     record->count++;
     record->last = var;
@@ -47,7 +47,7 @@ TB_TEST(gui_var, each_type_holds_its_value_and_reads_as_the_others)
     const tb_var count = tb_var_int(fixture.gui, -42);
     const tb_var number = tb_var_float(fixture.gui, 2.5);
     const tb_var text = tb_var_string(fixture.gui, "7");
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_var_type(flag), ==, TB_GUI_TYPE_BOOL);
     TB_TEST_EXPECT_UINT(tb_var_type(count), ==, TB_GUI_TYPE_INT);
@@ -79,7 +79,7 @@ TB_TEST(gui_var, each_type_holds_its_value_and_reads_as_the_others)
     TB_TEST_EXPECT_INT(value.integer, ==, -42);
 
     /* Only the four types make a variable. */
-    const tb_gui_value pair = tb_gui_vec2((tb_vec2){1.0f, 2.0f});
+    const tb_gui_value pair = tb_gui_vec2(TB_LITERAL(tb_vec2){1.0f, 2.0f});
     const tb_gui_value infinite = tb_gui_float(INFINITY);
     TB_TEST_EXPECT(!tb_var_alive(tb_var_create(fixture.gui, &pair)));
     TB_TEST_EXPECT(!tb_var_alive(tb_var_create(fixture.gui, &infinite)));
@@ -130,7 +130,7 @@ TB_TEST(gui_var, setting_converts_to_the_variables_type_or_refuses)
 
     /* The generic setter takes any of the four types. */
     const tb_gui_value words = tb_gui_text(TB_TEXT("hello"));
-    const tb_gui_value pair = tb_gui_vec2((tb_vec2){0});
+    const tb_gui_value pair = tb_gui_vec2(TB_LITERAL(tb_vec2){0});
     TB_TEST_EXPECT(tb_var_set(text, &words));
     TB_TEST_EXPECT(tb_text_equal(tb_var_get_text(text), TB_TEXT("hello")));
     const tb_gui_value half = tb_gui_float(0.5f);
@@ -211,7 +211,7 @@ TB_TEST(gui_var, a_destroyed_variable_goes_stale_and_names_find_the_living)
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
     const tb_var first = tb_var_int(fixture.gui, 1);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     seen record = {0};
 
     tb_var_set_name(first, "volume");
@@ -260,7 +260,7 @@ TB_TEST(gui_var, a_variable_property_takes_none_or_a_living_variable)
     const tb_var flag = tb_var_bool(fixture.gui, true);
     const tb_gui_value bound = tb_gui_variable(flag);
     const tb_gui_value none = tb_gui_variable(TB_VAR_NONE);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     const tb_gui_property *const property = tb_widget_find_property(check, "variable");
     TB_TEST_REQUIRE_POINTER(property, !=, NULL);
@@ -306,31 +306,28 @@ static settings_fixture settings_open(void)
 {
     settings_fixture made = {.settings = tb_settings_create()};
 
-    tb_settings_add_family(
-        made.settings, &(tb_settings_family){.name = "test", .title = "Test", .for_players = true});
-    made.vsync = tb_settings_add(made.settings,
-                                 &(tb_setting_definition){.name = "test.vsync",
-                                                          .type = TB_SETTING_BOOLEAN,
-                                                          .boolean = {.default_value = true}});
+    tb_settings_add_family(made.settings, TB_TEMPORARY(tb_settings_family, .name = "test",
+                                                       .title = "Test", .for_players = true));
+    made.vsync =
+        tb_settings_add(made.settings, TB_TEMPORARY(tb_setting_definition, .name = "test.vsync",
+                                                    .type = TB_SETTING_BOOLEAN,
+                                                    .boolean = {.default_value = true}));
     made.frame_limit = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "test.frame_limit",
-                                 .type = TB_SETTING_INTEGER,
-                                 .integer = {.default_value = 60, .minimum = 0, .maximum = 240}});
+        TB_TEMPORARY(tb_setting_definition, .name = "test.frame_limit", .type = TB_SETTING_INTEGER,
+                     .integer = {.default_value = 60, .minimum = 0, .maximum = 240}));
     made.volume = tb_settings_add(
         made.settings,
-        &(tb_setting_definition){.name = "test.volume",
-                                 .type = TB_SETTING_NUMBER,
-                                 .number = {.default_value = 0.5, .minimum = 0.0, .maximum = 1.0}});
+        TB_TEMPORARY(tb_setting_definition, .name = "test.volume", .type = TB_SETTING_NUMBER,
+                     .number = {.default_value = 0.5, .minimum = 0.0, .maximum = 1.0}));
     made.mode = tb_settings_add(
-        made.settings, &(tb_setting_definition){
-                           .name = "test.mode",
-                           .type = TB_SETTING_CHOICE,
-                           .choice = {.names = window_modes, .count = 3, .default_value = 1}});
-    made.name = tb_settings_add(
-        made.settings, &(tb_setting_definition){.name = "test.name",
-                                                .type = TB_SETTING_TEXT,
-                                                .text = {.default_value = "Badger", .limit = 8}});
+        made.settings,
+        TB_TEMPORARY(tb_setting_definition, .name = "test.mode", .type = TB_SETTING_CHOICE,
+                     .choice = {.names = window_modes, .count = 3, .default_value = 1}));
+    made.name = tb_settings_add(made.settings,
+                                TB_TEMPORARY(tb_setting_definition, .name = "test.name",
+                                             .type = TB_SETTING_TEXT,
+                                             .text = {.default_value = "Badger", .limit = 8}));
     return made;
 }
 

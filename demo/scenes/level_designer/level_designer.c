@@ -83,8 +83,9 @@ static void designer_follow_sky(designer *scene)
 {
     const bool dark = tb_gui_appearance_of(scene->gui) == TB_GUI_APPEARANCE_DARK;
 
-    tb_host_context_set_clear(scene->box->context, dark ? (tb_vec4){0.045f, 0.05f, 0.07f, 1.0f}
-                                                        : (tb_vec4){0.50f, 0.66f, 0.86f, 1.0f});
+    tb_host_context_set_clear(scene->box->context,
+                              dark ? TB_LITERAL(tb_vec4){0.045f, 0.05f, 0.07f, 1.0f}
+                                   : TB_LITERAL(tb_vec4){0.50f, 0.66f, 0.86f, 1.0f});
 }
 
 /* ---------------------------------------------------------------------------
@@ -110,7 +111,7 @@ static void designer_build_terrain_mesh(designer *scene, const level_world *worl
 
 static tb_vec3 designer_ground(const level_world *world, float x, float z, float above)
 {
-    return (tb_vec3){x, level_height_at(world, x, z) + above, z};
+    return TB_LITERAL(tb_vec3){x, level_height_at(world, x, z) + above, z};
 }
 
 /* Lines along the terrain, every few meters. */
@@ -159,7 +160,7 @@ static void designer_draw_actor(const designer *scene, const level_world *world,
                                 const level_actor *actor, float time)
 {
     tb_renderer *const renderer = scene->box->renderer;
-    const tb_quat turn = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, actor->yaw);
+    const tb_quat turn = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, actor->yaw);
     const float radius = level_actor_radius(actor);
     const float ground = level_height_at(world, actor->x, actor->z) + actor->lift;
     tb_vec3 center = level_actor_center(world, actor);
@@ -176,21 +177,22 @@ static void designer_draw_actor(const designer *scene, const level_world *world,
     {
         /* A pickup hovers and turns, to be seen. */
         center.y += 0.35f + sinf(time * 3.0f + (float)actor->id) * 0.12f;
-        spin = tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, time * 2.0f);
+        spin = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, time * 2.0f);
     }
     else if (actor->kind == LEVEL_FINISH)
     {
         /* A pad on the ground, under a ring that turns. */
         const tb_quat rolling =
-            tb_quat_mul(tb_quat_from_axis_angle((tb_vec3){0, 1, 0}, time * 0.8f),
-                        tb_quat_from_axis_angle((tb_vec3){1, 0, 0}, TB_PI * 0.5f));
+            tb_quat_mul(tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 1, 0}, time * 0.8f),
+                        tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){1, 0, 0}, TB_PI * 0.5f));
         tb_renderer_draw_mesh(
             renderer, scene->ring,
-            tb_mat4_from_trs((tb_vec3){actor->x, ground + 1.6f * actor->size, actor->z}, rolling,
-                             (tb_vec3){1.8f * actor->size, 1.8f * actor->size, 1.8f * actor->size}),
+            tb_mat4_from_trs(
+                TB_LITERAL(tb_vec3){actor->x, ground + 1.6f * actor->size, actor->z}, rolling,
+                TB_LITERAL(tb_vec3){1.8f * actor->size, 1.8f * actor->size, 1.8f * actor->size}),
             actor->color);
         center.y = ground + 0.08f;
-        scale = (tb_vec3){2.0f * radius, 0.16f, 2.0f * radius};
+        scale = TB_LITERAL(tb_vec3){2.0f * radius, 0.16f, 2.0f * radius};
     }
     else if (actor->kind == LEVEL_CRATE)
     {
@@ -212,7 +214,7 @@ static void designer_draw_scene(designer *scene, const level_world *world,
     const tb_ui_theme *const palette = tb_gui_theme(scene->gui);
 
     tb_renderer_draw_mesh(renderer, scene->terrain, tb_mat4_identity(),
-                          (tb_vec4){0.16f, 0.30f, 0.14f, 1.0f});
+                          TB_LITERAL(tb_vec4){0.16f, 0.30f, 0.14f, 1.0f});
     for (size_t index = 0; index < world->actor_count; index++)
     {
         designer_draw_actor(scene, world, &world->actors[index], (float)view->seconds);
@@ -225,7 +227,7 @@ static void designer_draw_scene(designer *scene, const level_world *world,
     {
         designer_draw_ring(scene, world, view->cursor, view->ring_radius,
                            view->ring_accent ? palette->colors[TB_UI_COLOR_ACCENT]
-                                             : (tb_vec4){1.0f, 1.0f, 1.0f, 0.9f});
+                                             : TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.9f});
     }
 }
 
@@ -241,7 +243,7 @@ static void designer_make_meshes(designer *scene)
                                                            TB_MESH_CUBE,    TB_MESH_CUBE};
     tb_renderer *const renderer = scene->box->renderer;
     const size_t bytes = (size_t)DESIGNER_IMAGE_SIDE * DESIGNER_IMAGE_SIDE * 4u;
-    uint8_t *const pixels = tb_malloc(bytes);
+    uint8_t *const pixels = (uint8_t *)tb_malloc(bytes);
 
     for (size_t kind = 0; kind < LEVEL_KIND_COUNT; kind++)
     {
@@ -249,15 +251,15 @@ static void designer_make_meshes(designer *scene)
             kind != LEVEL_GROUP ? tb_mesh_create_shape(renderer, shapes[kind], 0) : NULL;
     }
     scene->ring = tb_mesh_create_shape(renderer, TB_MESH_TORUS, 0);
-    scene->vertices = tb_calloc(LEVEL_VERTEX_COUNT, sizeof(*scene->vertices));
-    scene->indices = tb_calloc(LEVEL_INDEX_COUNT, sizeof(*scene->indices));
+    scene->vertices = (tb_mesh_vertex *)tb_calloc(LEVEL_VERTEX_COUNT, sizeof(*scene->vertices));
+    scene->indices = (uint32_t *)tb_calloc(LEVEL_INDEX_COUNT, sizeof(*scene->indices));
     tb_image_fill_checkerboard(pixels, bytes, DESIGNER_IMAGE_SIDE, DESIGNER_IMAGE_SIDE, 12,
-                               (tb_vec4){0.95f, 0.62f, 0.05f, 1.0f},
-                               (tb_vec4){0.10f, 0.32f, 0.90f, 1.0f});
+                               TB_LITERAL(tb_vec4){0.95f, 0.62f, 0.05f, 1.0f},
+                               TB_LITERAL(tb_vec4){0.10f, 0.32f, 0.90f, 1.0f});
     scene->image = tb_image_create(renderer,
-                                   &(tb_image_desc){.width = DESIGNER_IMAGE_SIDE,
-                                                    .height = DESIGNER_IMAGE_SIDE,
-                                                    .name = "level designer gallery"},
+                                   TB_TEMPORARY(tb_image_desc, .width = DESIGNER_IMAGE_SIDE,
+                                                .height = DESIGNER_IMAGE_SIDE,
+                                                .name = "level designer gallery"),
                                    pixels, bytes);
     tb_free(pixels);
 }
@@ -276,7 +278,7 @@ static bool designer_counted(const designer *scene)
 static void designer_keep_workspace(designer *scene)
 {
     const tb_widget dock = level_editor_widgets_of(scene->editor)->dock;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     char *path = NULL;
 
     (void)tb_dock_set_default(dock);
@@ -296,14 +298,14 @@ static void designer_keep_workspace(designer *scene)
 
 static void designer_close(void *user)
 {
-    const designer *const scene = user;
+    const designer *const scene = (const designer *)user;
 
     tb_host_context_return_home(scene->box->context);
 }
 
 static bool level_designer_create(tb_host_kit *box, void **state)
 {
-    designer *const scene = tb_calloc(1, sizeof(*scene));
+    designer *const scene = (designer *)tb_calloc(1, sizeof(*scene));
     const tb_engine_settings *const engine = box->engine;
     tb_ui_theme palette = tb_ui_theme_dark();
 
@@ -317,20 +319,16 @@ static bool level_designer_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&palette, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &palette, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     designer_follow_look(scene);
     /* A level is kept in the user's data, but by a run that keeps things. */
     const bool kept =
         !designer_counted(scene) && level_file_path(DESIGNER_PROGRAM, DESIGNER_LEVEL,
                                                     scene->level_path, sizeof(scene->level_path));
-    scene->editor =
-        level_editor_create(&(level_editor_desc){.gui = scene->gui,
-                                                 .renderer = box->renderer,
-                                                 .picture = scene->image,
-                                                 .level_path = kept ? scene->level_path : NULL,
-                                                 .on_close = designer_close,
-                                                 .user = scene});
+    scene->editor = level_editor_create(TB_TEMPORARY(
+        level_editor_desc, .gui = scene->gui, .renderer = box->renderer, .picture = scene->image,
+        .level_path = kept ? scene->level_path : NULL, .on_close = designer_close, .user = scene));
     /* The look and the appearance are the engine's settings: the widgets
      * that show them set them, with no code between. */
     (void)tb_var_bind_setting(level_editor_look(scene->editor), engine->user_interface.look);
@@ -347,7 +345,7 @@ static bool level_designer_create(tb_host_kit *box, void **state)
 
 static void level_designer_destroy(tb_host_kit *box, void *state)
 {
-    designer *const scene = state;
+    designer *const scene = (designer *)state;
 
     if (scene == NULL)
     {
@@ -384,7 +382,7 @@ static void level_designer_destroy(tb_host_kit *box, void *state)
 
 static bool level_designer_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    designer *const scene = state;
+    designer *const scene = (designer *)state;
     const tb_window_event_type type = event->type;
     const bool key = type == TB_WINDOW_EVENT_KEY_DOWN || type == TB_WINDOW_EVENT_KEY_UP;
 
@@ -410,7 +408,7 @@ static bool level_designer_event(tb_host_kit *box, void *state, const tb_window_
 
 static void level_designer_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    designer *const scene = state;
+    designer *const scene = (designer *)state;
 
     if (scene->gui == NULL)
     {
@@ -444,4 +442,4 @@ static const tb_host_kit_scene level_designer_kit = {.create = level_designer_cr
                                                      .own_camera = true,
                                                      .no_status = true};
 
-const tb_host_scene demo_scene_level_designer = {.kit = &level_designer_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_level_designer = {.kit = &level_designer_kit};

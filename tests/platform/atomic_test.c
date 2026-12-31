@@ -21,7 +21,7 @@
 /* Gives every argument a thread, all running at once, and joins them. */
 static void run_on_threads(tb_thread_function *entry, void *arguments, size_t argument_size)
 {
-    tb_thread threads[THREAD_COUNT] = {0};
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
     {
@@ -278,7 +278,7 @@ typedef struct u32_trader
 
 static void trade_u32_tokens(void *argument)
 {
-    u32_trader *const trader = argument;
+    u32_trader *const trader = (u32_trader *)argument;
 
     for (size_t round = 0; round < ROUND_COUNT; round++)
     {
@@ -291,7 +291,7 @@ static void trade_u32_tokens(void *argument)
 TB_TEST(platform_atomic_u32, exchange_neither_loses_nor_duplicates_between_threads)
 {
     tb_platform_atomic_u32 shared = {.value = THREAD_COUNT};
-    u32_trader traders[THREAD_COUNT] = {0};
+    u32_trader traders[THREAD_COUNT] = TB_ZERO;
     size_t seen_counts[TOKEN_COUNT] = {0};
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -400,18 +400,18 @@ typedef struct pusher
 
 static void push_nodes(void *argument)
 {
-    pusher *const self = argument;
+    pusher *const self = (pusher *)argument;
 
     for (size_t index = 0; index < NODES_PER_THREAD; index++)
     {
         node *const pushed = &self->nodes[index];
         void *seen = tb_platform_atomic_pointer_load(self->top);
 
-        pushed->next = seen;
+        pushed->next = (node *)seen;
         while (!tb_platform_atomic_pointer_compare_exchange(self->top, &seen, pushed))
         {
             /* Another thread pushed first; go on top of its node instead. */
-            pushed->next = seen;
+            pushed->next = (node *)seen;
         }
     }
 }
@@ -421,7 +421,7 @@ static void push_nodes(void *argument)
  * would cut the nodes pushed in between out of the list. */
 TB_TEST(platform_atomic_pointer, compare_exchange_keeps_every_node_pushed_between_threads)
 {
-    static pusher pushers[THREAD_COUNT] = {0};
+    static pusher pushers[THREAD_COUNT] = TB_ZERO;
     tb_platform_atomic_pointer top = {0};
     size_t node_count = 0;
     size_t wrong_count = 0;
@@ -431,13 +431,13 @@ TB_TEST(platform_atomic_pointer, compare_exchange_keeps_every_node_pushed_betwee
         pushers[index].top = &top;
         for (size_t nth = 0; nth < NODES_PER_THREAD; nth++)
         {
-            pushers[index].nodes[nth] = (node){0};
+            pushers[index].nodes[nth] = TB_LITERAL(node){0};
         }
     }
     run_on_threads(push_nodes, pushers, sizeof(pushers[0]));
 
     /* The limit keeps a list that was tied into a loop from being walked forever. */
-    for (node *current = tb_platform_atomic_pointer_load(&top);
+    for (node *current = (node *)tb_platform_atomic_pointer_load(&top);
          current != NULL && node_count <= THREAD_COUNT * NODES_PER_THREAD; current = current->next)
     {
         current->visit_count++;
@@ -465,11 +465,12 @@ typedef struct pointer_trader
 
 static void trade_pointer_tokens(void *argument)
 {
-    pointer_trader *const trader = argument;
+    pointer_trader *const trader = (pointer_trader *)argument;
 
     for (size_t round = 0; round < ROUND_COUNT; round++)
     {
-        trader->token = tb_platform_atomic_pointer_exchange(trader->shared, trader->token);
+        trader->token =
+            (size_t *)tb_platform_atomic_pointer_exchange(trader->shared, trader->token);
     }
 }
 
@@ -477,7 +478,7 @@ TB_TEST(platform_atomic_pointer, exchange_neither_loses_nor_duplicates_between_t
 {
     size_t seen_counts[TOKEN_COUNT] = {0};
     tb_platform_atomic_pointer shared = {.value = &seen_counts[THREAD_COUNT]};
-    pointer_trader traders[THREAD_COUNT] = {0};
+    pointer_trader traders[THREAD_COUNT] = TB_ZERO;
     size_t *last_token = NULL;
 
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -488,7 +489,7 @@ TB_TEST(platform_atomic_pointer, exchange_neither_loses_nor_duplicates_between_t
     run_on_threads(trade_pointer_tokens, traders, sizeof(traders[0]));
 
     /* Each token is a counter, so holding one twice shows as a count of two. */
-    last_token = tb_platform_atomic_pointer_load(&shared);
+    last_token = (size_t *)tb_platform_atomic_pointer_load(&shared);
     TB_TEST_REQUIRE(last_token >= &seen_counts[0] && last_token <= &seen_counts[THREAD_COUNT]);
     (*last_token)++;
     for (size_t index = 0; index < THREAD_COUNT; index++)

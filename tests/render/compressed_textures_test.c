@@ -21,7 +21,7 @@ TB_TEST(compressed_textures, only_what_blocks_suit_is_made_of_them)
         {{.width = 6, .height = 4, .compressed = true}, false},
         {{.width = 8, .height = 5, .compressed = true}, false},
         {{.width = 8, .height = 8, .content = TB_TEXTURE_LIGHT, .compressed = true}, false}};
-    tb_renderer *const renderer = tb_calloc(1, sizeof(*renderer));
+    tb_renderer *const renderer = (tb_renderer *)tb_calloc(1, sizeof(*renderer));
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
@@ -80,18 +80,18 @@ static void read_level(tb_rhi_device *device, tb_rhi_texture texture, uint32_t m
     uint64_t submission = 0;
 
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            device,
-            &(tb_rhi_buffer_desc){.size = (size_t)pitch * side, .memory = TB_RHI_MEMORY_READBACK},
-            &buffer, NULL),
+        tb_rhi_buffer_create(device,
+                             TB_TEMPORARY(tb_rhi_buffer_desc, .size = (size_t)pitch * side,
+                                          .memory = TB_RHI_MEMORY_READBACK),
+                             &buffer, NULL),
         ==, TB_RHI_OK);
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_SHADER_READ,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){
-                  .buffer = buffer, .row_pitch = pitch, .texture = texture, .mip = mip});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_SHADER_READ,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = buffer,
+                                                         .row_pitch = pitch, .texture = texture,
+                                                         .mip = mip));
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     for (uint32_t y = 0; y < side; y++)
@@ -136,18 +136,16 @@ TB_TEST(compressed_textures, a_device_without_blocks_is_given_their_texels)
         tb_rhi_device *software = NULL;
         tb_rhi_device *last = NULL;
         tb_rhi_texture texture = {0};
-        tb_rhi_texture_desc seen = {0};
+        tb_rhi_texture_desc seen = TB_ZERO;
         tb_rhi_error error = TB_RHI_ERROR_INIT;
 
         TB_TEST_CONTEXT("content %d", (int)desc.content);
         TB_TEST_REQUIRE_UINT(tb_rhi_device_create(&with, &first, NULL), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(
             tb_rhi_texture_create(first,
-                                  &(tb_rhi_texture_desc){.format = format,
-                                                         .width = SIDE,
-                                                         .height = SIDE,
-                                                         .mips = mips,
-                                                         .usage = TB_RHI_TEXTURE_SAMPLED},
+                                  TB_TEMPORARY(tb_rhi_texture_desc, .format = format, .width = SIDE,
+                                               .height = SIDE, .mips = mips,
+                                               .usage = TB_RHI_TEXTURE_SAMPLED),
                                   &texture, NULL),
             ==, TB_RHI_OK);
         const tb_rhi_resource_set resources = {.textures = &texture, .texture_count = 1};
@@ -194,17 +192,15 @@ TB_TEST(compressed_textures, a_device_without_blocks_refuses_to_make_one)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_SOFTWARE}, &device,
-                             NULL),
+        tb_rhi_device_create(
+            TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_SOFTWARE), &device, NULL),
         ==, TB_RHI_OK);
-    TB_TEST_EXPECT_UINT(
-        tb_rhi_texture_create(device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_BC7_UNORM,
-                                                     .width = 8,
-                                                     .height = 8,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED},
-                              &texture, &error),
-        ==, TB_RHI_UNAVAILABLE);
+    TB_TEST_EXPECT_UINT(tb_rhi_texture_create(
+                            device,
+                            TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_BC7_UNORM,
+                                         .width = 8, .height = 8, .usage = TB_RHI_TEXTURE_SAMPLED),
+                            &texture, &error),
+                        ==, TB_RHI_UNAVAILABLE);
     TB_TEST_EXPECT(error.message[0] != '\0');
     tb_rhi_device_destroy(device);
 }

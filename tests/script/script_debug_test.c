@@ -63,7 +63,7 @@ static const char *debug_reason(tb_script_stop_reason reason)
 static tb_script_resume debug_stopped(void *context, tb_script_debugger *debugger,
                                       const tb_script_stop *stop)
 {
-    debug_session *session = context;
+    debug_session *session = (debug_session *)context;
     const char *space = stop->detail[0] == '\0' ? "" : " ";
     char *longer =
         tb_fmt_string(NULL, "%s%s %s:%d %s%s%s\n", session->log, debug_reason(stop->reason),

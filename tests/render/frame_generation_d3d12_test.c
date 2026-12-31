@@ -52,14 +52,14 @@ static bool keeper_create(tb_rhi_device *device, struct tb_log *log, void **stat
 {
     (void)log;
     (void)error;
-    kept = (copies){.device = device};
+    kept = TB_LITERAL(copies){.device = device};
     *state = &kept;
     return true;
 }
 
 static void keeper_destroy(void *state)
 {
-    const copies *const made = state;
+    const copies *const made = (const copies *)state;
 
     tb_rhi_buffer_destroy(made->device, made->scene);
     tb_rhi_buffer_destroy(made->device, made->opacity);
@@ -86,29 +86,28 @@ static void copy(const tb_frame_generator_frame *frame, tb_rhi_texture texture,
     if (buffer->generation == 0)
     {
         TB_TEST_REQUIRE_UINT(
-            tb_rhi_buffer_create(
-                kept.device,
-                &(tb_rhi_buffer_desc){.size = (uint64_t)pitch * frame->output_height,
-                                      .memory = TB_RHI_MEMORY_READBACK,
-                                      .name = "kept"},
-                buffer, NULL),
+            tb_rhi_buffer_create(kept.device,
+                                 TB_TEMPORARY(tb_rhi_buffer_desc,
+                                              .size = (uint64_t)pitch * frame->output_height,
+                                              .memory = TB_RHI_MEMORY_READBACK, .name = "kept"),
+                                 buffer, NULL),
             ==, TB_RHI_OK);
     }
-    tb_rhi_cmd_barrier(frame->list, &(tb_rhi_barrier){.texture = texture,
-                                                      .before = TB_RHI_STATE_SHADER_READ,
-                                                      .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        frame->list,
-        &(tb_rhi_texture_copy){.buffer = *buffer, .row_pitch = pitch, .texture = texture});
-    tb_rhi_cmd_barrier(frame->list, &(tb_rhi_barrier){.texture = texture,
-                                                      .before = TB_RHI_STATE_COPY_SOURCE,
-                                                      .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(frame->list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                                 .before = TB_RHI_STATE_SHADER_READ,
+                                                 .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(frame->list,
+                                      TB_TEMPORARY(tb_rhi_texture_copy, .buffer = *buffer,
+                                                   .row_pitch = pitch, .texture = texture));
+    tb_rhi_cmd_barrier(frame->list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                                 .before = TB_RHI_STATE_COPY_SOURCE,
+                                                 .after = TB_RHI_STATE_SHADER_READ));
 }
 
 static bool keeper_record(void *state, const tb_frame_generator_frame *frame,
                           tb_frame_generator_error *error)
 {
-    copies *const made = state;
+    copies *const made = (copies *)state;
 
     (void)error;
     made->width = frame->output_width;
@@ -164,8 +163,9 @@ static void draw_interface(tb_renderer *renderer, float width, float height)
 {
     const tb_vec4 veil = {HALF_COVERED, HALF_COVERED, HALF_COVERED, HALF_COVERED};
 
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){0, 0, width / 2.0f, height}, veil);
-    tb_canvas_fill_rect(renderer, (tb_canvas_rect){0, 0, width / 2.0f, height / 2.0f}, veil);
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){0, 0, width / 2.0f, height}, veil);
+    tb_canvas_fill_rect(renderer, TB_LITERAL(tb_canvas_rect){0, 0, width / 2.0f, height / 2.0f},
+                        veil);
 }
 
 /* Draws frames until one is generated, and reads it back: in the design's own
@@ -190,12 +190,12 @@ static void take_apart(bool scaled)
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(system,
-                         &(tb_window_options){
-                             .title = "generated", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "generated", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = TB_RHI_BACKEND_D3D12, .adapter = TB_RHI_ADAPTER_SOFTWARE, .validation = true};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, NULL), ==, TB_RHI_OK);
     quality.temporal_aa = true;
@@ -212,7 +212,8 @@ static void take_apart(bool scaled)
     tb_renderer_set_frame_generation(renderer, TB_FRAME_GENERATION_2X);
     for (int frame = 0; frame < SETTLED; frame++)
     {
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0.2f, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0.2f, 0, 1}));
         tb_renderer_size(renderer, &width, &height);
         viewport = tb_renderer_viewport(renderer);
         const tb_canvas_view view = tb_canvas_view_viewport(&viewport);

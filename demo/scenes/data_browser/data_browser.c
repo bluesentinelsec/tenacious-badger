@@ -60,9 +60,9 @@ static void browser_find_path(data_browser *browser)
     {
         return;
     }
-    if (tb_path_join(style, (tb_path_view){base, tb_str_length(base)},
-                     (tb_path_view){name, sizeof(name) - 1}, browser->path, sizeof(browser->path),
-                     &required) != TB_PATH_OK)
+    if (tb_path_join(style, TB_LITERAL(tb_path_view){base, tb_str_length(base)},
+                     TB_LITERAL(tb_path_view){name, sizeof(name) - 1}, browser->path,
+                     sizeof(browser->path), &required) != TB_PATH_OK)
     {
         browser->path[0] = '\0';
     }
@@ -70,7 +70,7 @@ static void browser_find_path(data_browser *browser)
 
 static bool data_browser_create(tb_host_kit *box, void **state)
 {
-    browser_scene *const scene = tb_calloc(1, sizeof(*scene));
+    browser_scene *const scene = (browser_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -81,8 +81,8 @@ static bool data_browser_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     browser_follow_look(scene);
     data_browser_open(&scene->browser, scene->gui, BROWSER_RECORDS);
     browser_find_path(&scene->browser);
@@ -91,7 +91,7 @@ static bool data_browser_create(tb_host_kit *box, void **state)
 
 static void data_browser_destroy(tb_host_kit *box, void *state)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
 
     if (scene == NULL)
     {
@@ -117,7 +117,7 @@ static void data_browser_destroy(tb_host_kit *box, void *state)
 
 static bool data_browser_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -134,14 +134,15 @@ static bool data_browser_event(tb_host_kit *box, void *state, const tb_window_ev
     {
         /* Escape is the host's, and pauses, unless a cell is being edited. */
         return event->key != TB_KEY_ESCAPE ||
-               tb_table_view_editing(scene->browser.table, &(size_t){0}, &(size_t){0});
+               tb_table_view_editing(scene->browser.table, TB_TEMPORARY_ZERO(size_t),
+                                     TB_TEMPORARY_ZERO(size_t));
     }
     return false;
 }
 
 static void data_browser_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    browser_scene *const scene = state;
+    browser_scene *const scene = (browser_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -162,4 +163,4 @@ static const tb_host_kit_scene data_browser_kit = {.create = data_browser_create
                                                    .clear = {0.10f, 0.11f, 0.13f, 1},
                                                    .whole_window = true};
 
-const tb_host_scene demo_scene_data_browser = {.kit = &data_browser_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_data_browser = {.kit = &data_browser_kit};

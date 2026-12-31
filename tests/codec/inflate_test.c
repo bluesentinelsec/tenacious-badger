@@ -88,7 +88,7 @@ static void sample_bytes(int kind, unsigned char *output, size_t length)
 /* What a vector decodes to, in a block from tb_malloc. */
 static unsigned char *expected_output(const deflate_vector *vector, size_t *length)
 {
-    unsigned char *const bytes = tb_malloc(vector->length * vector->members + 1);
+    unsigned char *const bytes = (unsigned char *)tb_malloc(vector->length * vector->members + 1);
     for (size_t member = 0; member < vector->members; member++)
     {
         sample_bytes(vector->kind, bytes + member * vector->length, vector->length);
@@ -116,7 +116,7 @@ TB_TEST(codec_inflate, every_reference_stream_decodes_in_one_call)
         }
         TB_TEST_CONTEXT("%s", vector->name);
         expected = expected_output(vector, &length);
-        output = tb_malloc(length + 1);
+        output = (unsigned char *)tb_malloc(length + 1);
         /* Exactly the room it needs. */
         TB_TEST_EXPECT_UINT(
             tb_inflate(vector->format, vector->data, vector->size, output, length, &written), ==,
@@ -141,7 +141,7 @@ static void decode_in_pieces(const deflate_vector *vector, const unsigned char *
                              size_t length, size_t input_piece, size_t output_piece, bool random)
 {
     tb_inflater *const inflater = tb_inflater_create(vector->format, NULL);
-    unsigned char *const output = tb_malloc(length + 1);
+    unsigned char *const output = (unsigned char *)tb_malloc(length + 1);
     size_t consumed = 0;
     size_t produced = 0;
     size_t stalls = 0;
@@ -227,10 +227,10 @@ TB_TEST(codec_inflate, repeated_calls_can_overwrite_the_previous_output)
     const size_t span = 32749;
     const size_t length = span * 5u;
     const size_t room = 65537;
-    unsigned char *const original = tb_malloc(length);
-    unsigned char *const chunk = tb_malloc(room);
+    unsigned char *const original = (unsigned char *)tb_malloc(length);
+    unsigned char *const chunk = (unsigned char *)tb_malloc(room);
     const size_t bound = tb_deflate_bound(length);
-    unsigned char *const encoded = tb_malloc(bound + 8u);
+    unsigned char *const encoded = (unsigned char *)tb_malloc(bound + 8u);
     size_t bytes = 0, consumed = 0, produced = 0;
     /* Only sixteen literal values, then matches nearly a whole window back. */
     lcg_bytes(original, span, 777);
@@ -273,7 +273,7 @@ TB_TEST(codec_inflate, repeated_calls_can_overwrite_the_previous_output)
 TB_TEST(codec_inflate, bytes_after_the_end_are_left_alone)
 {
     const deflate_vector *const vector = &deflate_vectors[0];
-    unsigned char *input = tb_malloc(vector->size + 5);
+    unsigned char *input = (unsigned char *)tb_malloc(vector->size + 5);
     unsigned char *output = NULL;
     size_t length = 0;
     size_t used = 0;
@@ -282,7 +282,7 @@ TB_TEST(codec_inflate, bytes_after_the_end_are_left_alone)
     tb_inflater *const inflater = tb_inflater_create(vector->format, NULL);
     memcpy(input, vector->data, vector->size);
     memcpy(input + vector->size, "tail!", 5);
-    output = tb_malloc(length);
+    output = (unsigned char *)tb_malloc(length);
     TB_TEST_REQUIRE_UINT(
         tb_inflater_run(inflater, input, vector->size + 5, &used, output, length, &written), ==,
         TB_DEFLATE_OK);
@@ -321,7 +321,7 @@ TB_TEST(codec_inflate, every_truncation_is_reported)
             continue;
         }
         expected = expected_output(vector, &length);
-        output = tb_malloc(length + 1);
+        output = (unsigned char *)tb_malloc(length + 1);
         TB_TEST_CONTEXT("%s", vector->name);
         for (size_t prefix = 0; prefix < vector->size; prefix++)
         {
@@ -347,7 +347,7 @@ TB_TEST(codec_inflate, every_flipped_bit_of_small_streams_is_survived)
         LARGEST = 1000,
         ROOM = 40000
     };
-    unsigned char *const output = tb_malloc(ROOM);
+    unsigned char *const output = (unsigned char *)tb_malloc(ROOM);
     for (size_t row = 0; row < TB_TEST_COUNT_OF(deflate_vectors); row++)
     {
         const deflate_vector *const vector = &deflate_vectors[row];
@@ -439,7 +439,7 @@ TB_TEST(codec_inflate, fixed_blocks_check_every_symbol_and_distance)
 {
     unsigned char output[16] = {0};
     size_t written = 0;
-    bit_writer writer = {0};
+    bit_writer writer = TB_ZERO;
 
     /* 'a', then a match of 3 at distance 1: "aaaa". */
     put_bits(&writer, 1, 1);
@@ -453,7 +453,7 @@ TB_TEST(codec_inflate, fixed_blocks_check_every_symbol_and_distance)
     TB_TEST_EXPECT_BYTES(output, "aaaa", 4);
 
     /* Distance 2 after one byte reaches before the start. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_bits(&writer, 1, 1);
     put_bits(&writer, 1, 2);
     put_fixed_literal(&writer, 'a');
@@ -467,7 +467,7 @@ TB_TEST(codec_inflate, fixed_blocks_check_every_symbol_and_distance)
      * in the fixed code but no meaning. */
     for (unsigned symbol = 286; symbol <= 287; symbol++)
     {
-        writer = (bit_writer){0};
+        writer = TB_LITERAL(bit_writer) TB_ZERO;
         put_bits(&writer, 1, 1);
         put_bits(&writer, 1, 2);
         put_fixed_literal(&writer, symbol);
@@ -476,7 +476,7 @@ TB_TEST(codec_inflate, fixed_blocks_check_every_symbol_and_distance)
     }
     for (unsigned symbol = 30; symbol <= 31; symbol++)
     {
-        writer = (bit_writer){0};
+        writer = TB_LITERAL(bit_writer) TB_ZERO;
         put_bits(&writer, 1, 1);
         put_bits(&writer, 1, 2);
         put_fixed_literal(&writer, 'a');
@@ -487,7 +487,7 @@ TB_TEST(codec_inflate, fixed_blocks_check_every_symbol_and_distance)
     }
 
     /* Block type 3 is reserved. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_bits(&writer, 1, 1);
     put_bits(&writer, 3, 2);
     TB_TEST_EXPECT_UINT(inflate_raw(&writer, output, sizeof(output), &written), ==,
@@ -501,8 +501,8 @@ TB_TEST(codec_inflate, stored_blocks_check_their_length_and_reach_the_limit)
         FIRST = 65535,
         SECOND = 10
     };
-    unsigned char *const input = tb_malloc(FIRST + SECOND + 10);
-    unsigned char *const output = tb_malloc(FIRST + SECOND);
+    unsigned char *const input = (unsigned char *)tb_malloc(FIRST + SECOND + 10);
+    unsigned char *const output = (unsigned char *)tb_malloc(FIRST + SECOND);
     size_t written = 0;
     size_t at = 0;
     /* A block of the largest stored length, then a final one. */
@@ -601,7 +601,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
     unsigned char lengths[258 + 2] = {0};
     unsigned char output[16] = {0};
     size_t written = 0;
-    bit_writer writer = {0};
+    bit_writer writer = TB_ZERO;
 
     /* One distance code of one bit is allowed: 'a', a match of 3 at distance 1. */
     dynamic_literal_lengths(lengths);
@@ -616,7 +616,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
     TB_TEST_EXPECT_BYTES(output, "aaaa", 4);
 
     /* No distance codes is allowed, for a block of literals, until a match. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 1, 8);
     put_lengths(&writer, lengths, 258);
     put_length_symbol(&writer, 0);
@@ -624,7 +624,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
     put_code(&writer, 254, 8);
     TB_TEST_EXPECT_UINT(inflate_raw(&writer, output, sizeof(output), &written), ==, TB_DEFLATE_OK);
     TB_TEST_EXPECT_UINT(written, ==, 1);
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 1, 8);
     put_lengths(&writer, lengths, 258);
     put_length_symbol(&writer, 0);
@@ -635,23 +635,23 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* Too many literal and length codes, and too many distance codes. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 287, 1, 8);
     TB_TEST_EXPECT_UINT(inflate_raw(&writer, output, sizeof(output), &written), ==,
                         TB_DEFLATE_MALFORMED);
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 31, 8);
     TB_TEST_EXPECT_UINT(inflate_raw(&writer, output, sizeof(output), &written), ==,
                         TB_DEFLATE_MALFORMED);
 
     /* A code-length code that is incomplete: seven codes of three bits. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 1, 7);
     TB_TEST_EXPECT_UINT(inflate_raw(&writer, output, sizeof(output), &written), ==,
                         TB_DEFLATE_MALFORMED);
 
     /* A repeat of the previous length with no previous length. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 1, 8);
     put_length_symbol(&writer, 16);
     put_bits(&writer, 0, 2);
@@ -659,7 +659,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* Repeats that run past the number of lengths. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     put_dynamic_start(&writer, 258, 1, 8);
     put_length_symbol(&writer, 18);
     put_bits(&writer, 127, 7);
@@ -669,7 +669,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* No code for the end of the block. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     lengths[256] = 0;
     lengths[255] = 8;
     put_dynamic_start(&writer, 258, 1, 8);
@@ -679,7 +679,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* Over-subscribed: 257 codes of eight bits. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     dynamic_literal_lengths(lengths);
     lengths[255] = 8;
     put_dynamic_start(&writer, 258, 1, 8);
@@ -689,7 +689,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* Incomplete with more than one code: 255 codes of eight bits. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     dynamic_literal_lengths(lengths);
     lengths[253] = 0;
     put_dynamic_start(&writer, 258, 1, 8);
@@ -699,7 +699,7 @@ TB_TEST(codec_inflate, dynamic_blocks_check_their_codes)
                         TB_DEFLATE_MALFORMED);
 
     /* An incomplete distance code with two codes. */
-    writer = (bit_writer){0};
+    writer = TB_LITERAL(bit_writer) TB_ZERO;
     dynamic_literal_lengths(lengths);
     put_dynamic_start(&writer, 258, 2, 8);
     put_lengths(&writer, lengths, 258);
@@ -729,8 +729,8 @@ static const deflate_vector *find_vector(const char *name)
 static tb_deflate_result inflate_changed(const deflate_vector *vector, size_t offset,
                                          unsigned char value)
 {
-    unsigned char *const copy = tb_malloc(vector->size);
-    unsigned char *const output = tb_malloc(vector->length + 1);
+    unsigned char *const copy = (unsigned char *)tb_malloc(vector->size);
+    unsigned char *const output = (unsigned char *)tb_malloc(vector->length + 1);
     size_t written = 0;
     tb_deflate_result result = TB_DEFLATE_OK;
     memcpy(copy, vector->data, vector->size);
@@ -804,7 +804,7 @@ TB_TEST(codec_inflate, a_failure_is_kept_until_a_reset)
     static const unsigned char reserved[1] = {0x07};
     const deflate_vector *const vector = find_vector("raw_text_level6");
     tb_inflater *const inflater = tb_inflater_create(TB_DEFLATE_RAW, NULL);
-    unsigned char *const output = tb_malloc(vector->length);
+    unsigned char *const output = (unsigned char *)tb_malloc(vector->length);
     size_t used = 0;
     size_t written = 0;
     TB_TEST_EXPECT_UINT(tb_inflater_run(inflater, reserved, 1, &used, output, 16, &written), ==,
@@ -889,7 +889,7 @@ TB_TEST(codec_inflate, a_stream_reports_damage_truncation_and_its_limit)
 {
     const deflate_vector *const gzip = find_vector("gzip_text_plain");
     const deflate_vector *const zeros = find_vector("zlib_zeros_level9");
-    unsigned char *const padded = tb_malloc(gzip->size + 3);
+    unsigned char *const padded = (unsigned char *)tb_malloc(gzip->size + 3);
     tb_stream sink = {0};
     uint64_t copied = 0;
     tb_stream_open_buffer(NULL, &sink);

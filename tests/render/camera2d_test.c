@@ -30,23 +30,23 @@ static tb_camera2d make_camera(void)
 TB_TEST(camera2d, a_point_goes_to_the_screen_and_back)
 {
     tb_camera2d camera = make_camera();
-    tb_vec2 screen = tb_camera2d_to_screen(&camera, (tb_vec2){100.0f, 50.0f});
+    tb_vec2 screen = tb_camera2d_to_screen(&camera, TB_LITERAL(tb_vec2){100.0f, 50.0f});
 
     TB_TEST_EXPECT_FLOAT(screen.x, ==, 160.0f);
     TB_TEST_EXPECT_FLOAT(screen.y, ==, 90.0f);
-    screen = tb_camera2d_to_screen(&camera, (tb_vec2){110.0f, 45.0f});
+    screen = tb_camera2d_to_screen(&camera, TB_LITERAL(tb_vec2){110.0f, 45.0f});
     TB_TEST_EXPECT_FLOAT(screen.x, ==, 180.0f);
     TB_TEST_EXPECT_FLOAT(screen.y, ==, 80.0f);
-    tb_vec2 world = tb_camera2d_to_world(&camera, (tb_vec2){0.0f, 0.0f});
+    tb_vec2 world = tb_camera2d_to_world(&camera, TB_LITERAL(tb_vec2){0.0f, 0.0f});
     TB_TEST_EXPECT_FLOAT(world.x, ==, 20.0f);
     TB_TEST_EXPECT_FLOAT(world.y, ==, 5.0f);
 
     /* A zoom of zero, as a zeroed camera has, is one; an offset moves what
      * is shown; a viewport elsewhere moves its middle. */
     camera.zoom = 0.0f;
-    camera.offset = (tb_vec2){3.0f, -2.0f};
-    camera.viewport = (tb_canvas_rect){160.0f, 0.0f, 160.0f, 180.0f};
-    screen = tb_camera2d_to_screen(&camera, (tb_vec2){101.0f, 50.0f});
+    camera.offset = TB_LITERAL(tb_vec2){3.0f, -2.0f};
+    camera.viewport = TB_LITERAL(tb_canvas_rect){160.0f, 0.0f, 160.0f, 180.0f};
+    screen = tb_camera2d_to_screen(&camera, TB_LITERAL(tb_vec2){101.0f, 50.0f});
     TB_TEST_EXPECT_FLOAT(screen.x, ==, 244.0f);
     TB_TEST_EXPECT_FLOAT(screen.y, ==, 88.0f);
 
@@ -54,7 +54,7 @@ TB_TEST(camera2d, a_point_goes_to_the_screen_and_back)
      * above it; and any camera maps a point there and back. */
     camera = make_camera();
     camera.rotation = TB_PI * 0.5f;
-    screen = tb_camera2d_to_screen(&camera, (tb_vec2){110.0f, 50.0f});
+    screen = tb_camera2d_to_screen(&camera, TB_LITERAL(tb_vec2){110.0f, 50.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(screen.x, 160.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(screen.y, 70.0f, TOLERANCE);
     for (size_t round = 0; round < 500; round++)
@@ -108,7 +108,7 @@ TB_TEST(camera2d, its_view_draws_the_world_where_the_camera_says)
     TB_TEST_EXPECT_UINT(view.clip.height, ==, 540);
 
     /* The right half of the screen, for a second player. */
-    camera.viewport = (tb_canvas_rect){160.0f, 0.0f, 160.0f, 180.0f};
+    camera.viewport = TB_LITERAL(tb_canvas_rect){160.0f, 0.0f, 160.0f, 180.0f};
     view = tb_camera2d_view(&camera, &base);
     TB_TEST_EXPECT_INT(view.clip.x, ==, 490);
     TB_TEST_EXPECT_UINT(view.clip.width, ==, 480);
@@ -117,25 +117,26 @@ TB_TEST(camera2d, its_view_draws_the_world_where_the_camera_says)
     /* A viewport past the base's clip is cut to it; one wholly outside
      * draws nothing, and never the whole target, as a clip of no size
      * would. */
-    camera.viewport = (tb_canvas_rect){300.0f, 170.0f, 100.0f, 100.0f};
+    camera.viewport = TB_LITERAL(tb_canvas_rect){300.0f, 170.0f, 100.0f, 100.0f};
     view = tb_camera2d_view(&camera, &base);
     TB_TEST_EXPECT_INT(view.clip.x, ==, 910);
     TB_TEST_EXPECT_UINT(view.clip.width, ==, 60);
     TB_TEST_EXPECT_UINT(view.clip.height, ==, 30);
-    camera.viewport = (tb_canvas_rect){900.0f, 0.0f, 100.0f, 100.0f};
+    camera.viewport = TB_LITERAL(tb_canvas_rect){900.0f, 0.0f, 100.0f, 100.0f};
     view = tb_camera2d_view(&camera, &base);
     TB_TEST_EXPECT(view.clip.width > 0 && view.clip.x < 0);
 
     /* A viewport of no size clips as the base does; a stretched base
      * stretches the world with it. */
-    camera.viewport = (tb_canvas_rect){0};
+    camera.viewport = TB_LITERAL(tb_canvas_rect){0};
     view = tb_camera2d_view(&camera, &base);
     TB_TEST_EXPECT_UINT(view.clip.width, ==, 960);
     const tb_canvas_view stretched = {.scale = 1.0f, .stretch = {2.0f, 1.0f}};
     view = tb_camera2d_view(&camera, &stretched);
     TB_TEST_EXPECT_FLOAT(view.stretch.x, ==, 4.0f);
     TB_TEST_EXPECT_FLOAT(view.stretch.y, ==, 2.0f);
-    TB_TEST_EXPECT_FLOAT(tb_canvas_view_to_pixels(&view, (tb_vec2){101.0f, 50.0f}).x, ==, 4.0f);
+    TB_TEST_EXPECT_FLOAT(tb_canvas_view_to_pixels(&view, TB_LITERAL(tb_vec2){101.0f, 50.0f}).x, ==,
+                         4.0f);
 }
 
 /* A camera that is turned draws its sprites one by one: placed, scaled and
@@ -162,11 +163,11 @@ TB_TEST(camera2d, a_sprite_of_the_world_is_placed_as_the_camera_sees_it)
 
     /* A size of its own, mirrored; and a solid color of one unit. */
     tb_canvas_sprite other = crate;
-    other.size = (tb_vec2){-10.0f, 4.0f};
+    other.size = TB_LITERAL(tb_vec2){-10.0f, 4.0f};
     shown = tb_camera2d_sprite(&camera, &other);
     TB_TEST_EXPECT_FLOAT(shown.size.x, ==, -20.0f);
     TB_TEST_EXPECT_FLOAT(shown.size.y, ==, 8.0f);
-    other = (tb_canvas_sprite){.position = {100.0f, 50.0f}, .tint = {1, 0, 0, 1}};
+    other = TB_LITERAL(tb_canvas_sprite){.position = {100.0f, 50.0f}, .tint = {1, 0, 0, 1}};
     shown = tb_camera2d_sprite(&camera, &other);
     TB_TEST_EXPECT_FLOAT(shown.size.x, ==, 2.0f);
 }
@@ -182,11 +183,11 @@ TB_TEST(camera2d, it_says_which_rectangle_of_the_world_it_shows)
     TB_TEST_EXPECT_FLOAT(bounds.width, ==, 160.0f);
     TB_TEST_EXPECT_FLOAT(bounds.height, ==, 90.0f);
     /* An offset shows what is to the other side. */
-    camera.offset = (tb_vec2){20.0f, 0.0f};
+    camera.offset = TB_LITERAL(tb_vec2){20.0f, 0.0f};
     bounds = tb_camera2d_bounds(&camera);
     TB_TEST_EXPECT_FLOAT(bounds.x, ==, 10.0f);
     /* Turned a quarter, it shows a rectangle as tall as it was wide. */
-    camera.offset = (tb_vec2){0};
+    camera.offset = TB_LITERAL(tb_vec2){0};
     camera.rotation = TB_PI * 0.5f;
     bounds = tb_camera2d_bounds(&camera);
     TB_TEST_EXPECT_FLOAT_NEAR(bounds.width, 90.0f, 0.001f);
@@ -204,18 +205,18 @@ TB_TEST(camera2d_follow, it_goes_to_the_target_and_leaves_it_room_in_a_dead_zone
 {
     tb_camera2d camera = make_camera();
 
-    tb_camera2d_follow(&camera, (tb_vec2){300.0f, -40.0f}, NULL, 0.0);
+    tb_camera2d_follow(&camera, TB_LITERAL(tb_vec2){300.0f, -40.0f}, NULL, 0.0);
     TB_TEST_EXPECT_FLOAT(camera.position.x, ==, 300.0f);
     TB_TEST_EXPECT_FLOAT(camera.position.y, ==, -40.0f);
 
     const tb_camera2d_follow_desc zone = {.dead_zone = {40.0f, 20.0f}};
-    tb_camera2d_follow(&camera, (tb_vec2){315.0f, -48.0f}, &zone, 0.016);
+    tb_camera2d_follow(&camera, TB_LITERAL(tb_vec2){315.0f, -48.0f}, &zone, 0.016);
     TB_TEST_EXPECT_FLOAT(camera.position.x, ==, 300.0f);
     TB_TEST_EXPECT_FLOAT(camera.position.y, ==, -40.0f);
-    tb_camera2d_follow(&camera, (tb_vec2){330.0f, -55.0f}, &zone, 0.016);
+    tb_camera2d_follow(&camera, TB_LITERAL(tb_vec2){330.0f, -55.0f}, &zone, 0.016);
     TB_TEST_EXPECT_FLOAT(camera.position.x, ==, 310.0f);
     TB_TEST_EXPECT_FLOAT(camera.position.y, ==, -45.0f);
-    tb_camera2d_follow(&camera, (tb_vec2){250.0f, -45.0f}, &zone, 0.016);
+    tb_camera2d_follow(&camera, TB_LITERAL(tb_vec2){250.0f, -45.0f}, &zone, 0.016);
     TB_TEST_EXPECT_FLOAT(camera.position.x, ==, 270.0f);
 }
 
@@ -262,7 +263,7 @@ TB_TEST(camera2d_follow, it_stays_inside_a_level)
 
     /* It shows 160 by 90 of the world: its position is from 80 to 920
      * across, and the level, 60 high, is centered down. */
-    camera.position = (tb_vec2){10.0f, 500.0f};
+    camera.position = TB_LITERAL(tb_vec2){10.0f, 500.0f};
     tb_camera2d_clamp(&camera, level);
     TB_TEST_EXPECT_FLOAT(camera.position.x, ==, 80.0f);
     TB_TEST_EXPECT_FLOAT(camera.position.y, ==, 30.0f);
@@ -287,14 +288,15 @@ TB_TEST(camera2d_follow, it_is_snapped_to_whole_pixels_for_drawing)
     for (size_t round = 0; round < 200; round++)
     {
         tb_camera2d camera = make_camera();
-        camera.position = (tb_vec2){(float)tb_test_random_between(-90000, 90000) / 317.0f,
-                                    (float)tb_test_random_between(-90000, 90000) / 291.0f};
-        camera.offset = (tb_vec2){(float)tb_test_random_between(-500, 500) / 37.0f, 0.0f};
+        camera.position =
+            TB_LITERAL(tb_vec2){(float)tb_test_random_between(-90000, 90000) / 317.0f,
+                                (float)tb_test_random_between(-90000, 90000) / 291.0f};
+        camera.offset = TB_LITERAL(tb_vec2){(float)tb_test_random_between(-500, 500) / 37.0f, 0.0f};
         camera.viewport.width = 321.0f;
         const tb_camera2d before = camera;
         const tb_camera2d snapped = tb_camera2d_snapped(&camera, base.scale);
         const tb_canvas_view view = tb_camera2d_view(&snapped, &base);
-        const tb_vec2 pixel = tb_canvas_view_to_pixels(&view, (tb_vec2){12.0f, -7.0f});
+        const tb_vec2 pixel = tb_canvas_view_to_pixels(&view, TB_LITERAL(tb_vec2){12.0f, -7.0f});
 
         TB_TEST_CONTEXT("round %zu", round);
         TB_TEST_EXPECT_FLOAT_NEAR(pixel.x, roundf(pixel.x), 0.01f);

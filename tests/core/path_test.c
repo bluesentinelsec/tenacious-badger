@@ -67,7 +67,7 @@ TB_TEST(core_path, normalization_covers_roots_and_dot_components)
         char output[256] = {0};
         char again[256] = {0};
         size_t required = {0};
-        tb_path_result result = {0};
+        tb_path_result result = TB_ZERO;
         char *owned = NULL;
         TB_TEST_CONTEXT("path %s", rows[row].input);
         TB_TEST_REQUIRE_UINT(tb_path_normalize(rows[row].style, view(rows[row].input), output,
@@ -115,7 +115,7 @@ TB_TEST(core_path, parsing_returns_borrowed_parts_without_changing_spelling)
                 {"", "", "", ""}};
     for (size_t row = {0}; row < TB_TEST_COUNT_OF(rows); row++)
     {
-        tb_path_parts parts = {0};
+        tb_path_parts parts = TB_ZERO;
         tb_path_view input = {0};
         input = view(rows[row].path);
         TB_TEST_REQUIRE_UINT(tb_path_parse(TB_PATH_POSIX, input, &parts), ==, TB_PATH_OK);
@@ -130,7 +130,7 @@ TB_TEST(core_path, parsing_returns_borrowed_parts_without_changing_spelling)
         TB_TEST_EXPECT_POINTER(parts.name.data, ==, input.data + parts.directory.length);
     }
     {
-        tb_path_parts parts = {0};
+        tb_path_parts parts = TB_ZERO;
         TB_TEST_REQUIRE_UINT(tb_path_parse(TB_PATH_WINDOWS, view("C:foo"), &parts), ==, TB_PATH_OK);
         TB_TEST_EXPECT(!parts.absolute);
         TB_TEST_EXPECT_UINT(parts.root.length, ==, 2);
@@ -148,7 +148,7 @@ TB_TEST(core_path, joins_relatives_extensions_and_parents_compose)
 {
     char output[256] = {0};
     size_t required = {0};
-    tb_path_result result = {0};
+    tb_path_result result = TB_ZERO;
     char *owned = NULL;
     TB_TEST_EXPECT_UINT(
         tb_path_join(TB_PATH_POSIX, view("/a/b"), view("../c"), output, sizeof(output), &required),
@@ -271,8 +271,8 @@ TB_TEST(core_path, malformed_roots_and_text_leave_outputs_untouched)
     {
         char output[32] = {0};
         size_t required = {0};
-        tb_path_parts parts = {0};
-        tb_path_result result = {0};
+        tb_path_parts parts = TB_ZERO;
+        tb_path_result result = TB_ZERO;
         output[0] = 42;
         parts.root.length = 77;
         TB_TEST_EXPECT_UINT(tb_path_parse(TB_PATH_WINDOWS, view(bad[index]), &parts), ==,
@@ -290,12 +290,12 @@ TB_TEST(core_path, malformed_roots_and_text_leave_outputs_untouched)
     {
         char output[32] = {0};
         size_t required = {0};
-        TB_TEST_EXPECT_UINT(tb_path_normalize(TB_PATH_POSIX, (tb_path_view){"a\0b", 3}, output,
-                                              sizeof(output), &required),
+        TB_TEST_EXPECT_UINT(tb_path_normalize(TB_PATH_POSIX, TB_LITERAL(tb_path_view){"a\0b", 3},
+                                              output, sizeof(output), &required),
                             ==, TB_PATH_INVALID);
-        TB_TEST_EXPECT_UINT(
-            tb_path_normalize(TB_PATH_POSIX, (tb_path_view){0}, output, sizeof(output), &required),
-            ==, TB_PATH_OK);
+        TB_TEST_EXPECT_UINT(tb_path_normalize(TB_PATH_POSIX, TB_LITERAL(tb_path_view){0}, output,
+                                              sizeof(output), &required),
+                            ==, TB_PATH_OK);
         TB_TEST_EXPECT_STRING(output, ==, ".");
     }
 }
@@ -344,9 +344,9 @@ TB_TEST(core_path, long_paths_aliasing_and_custom_ownership)
 {
     char source[5000] = {0};
     size_t required = {0};
-    tb_path_result result = {0};
+    tb_path_result result = TB_ZERO;
     char *owned = NULL;
-    tb_test_allocator checked = {0};
+    tb_test_allocator checked = TB_ZERO;
     tb_allocator allocator = {0};
     memset(source, 'a', sizeof(source) - 1);
     TB_TEST_EXPECT_UINT(tb_path_normalize(TB_PATH_POSIX, view(source), NULL, 0, &required), ==,
@@ -368,7 +368,7 @@ static void invalid_contract(void *context)
 {
     size_t choice = {0};
     size_t required = {0};
-    tb_path_parts parts = {0};
+    tb_path_parts parts = TB_ZERO;
     choice = *(const size_t *)context;
     switch (choice)
     {
@@ -376,7 +376,7 @@ static void invalid_contract(void *context)
         (void)tb_path_parse((tb_path_style)99, view("a"), &parts);
         break;
     case 1:
-        (void)tb_path_parse(TB_PATH_POSIX, (tb_path_view){NULL, 1}, &parts);
+        (void)tb_path_parse(TB_PATH_POSIX, TB_LITERAL(tb_path_view){NULL, 1}, &parts);
         break;
     case 2:
         (void)tb_path_parse(TB_PATH_POSIX, view("a"), NULL);
@@ -416,7 +416,7 @@ TB_TEST(core_path, all_builders_measure_and_preserve_short_buffers)
         {
             char output[40] = {0};
             size_t required = {0};
-            tb_path_result status = {0};
+            tb_path_result status = TB_ZERO;
             char *destination = NULL;
             memset(output, 0x55, sizeof(output));
             if (capacity != 0)
@@ -491,7 +491,7 @@ TB_TEST(core_path, encoded_names_are_literal_and_split_join_preserves_normalized
     {
         char path[128] = {0};
         size_t length = {0};
-        tb_path_parts parts = {0};
+        tb_path_parts parts = TB_ZERO;
         length = 1 + (size_t)tb_test_random_below(100);
         for (size_t index = {0}; index < length; index++)
         {

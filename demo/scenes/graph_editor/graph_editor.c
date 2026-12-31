@@ -48,7 +48,7 @@ static void editor_follow_look(editor_scene *scene)
 
 static bool graph_editor_create(tb_host_kit *box, void **state)
 {
-    editor_scene *const scene = tb_calloc(1, sizeof(*scene));
+    editor_scene *const scene = (editor_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -59,8 +59,8 @@ static bool graph_editor_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     editor_follow_look(scene);
     graph_editor_open(&scene->editor, scene->gui, EDITOR_NODES);
     return true;
@@ -68,7 +68,7 @@ static bool graph_editor_create(tb_host_kit *box, void **state)
 
 static void graph_editor_destroy(tb_host_kit *box, void *state)
 {
-    editor_scene *const scene = state;
+    editor_scene *const scene = (editor_scene *)state;
 
     if (scene == NULL)
     {
@@ -94,7 +94,7 @@ static void graph_editor_destroy(tb_host_kit *box, void *state)
 
 static bool graph_editor_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    editor_scene *const scene = state;
+    editor_scene *const scene = (editor_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -117,7 +117,7 @@ static bool graph_editor_event(tb_host_kit *box, void *state, const tb_window_ev
 
 static void graph_editor_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    editor_scene *const scene = state;
+    editor_scene *const scene = (editor_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -138,4 +138,4 @@ static const tb_host_kit_scene graph_editor_kit = {.create = graph_editor_create
                                                    .clear = {0.10f, 0.11f, 0.13f, 1},
                                                    .whole_window = true};
 
-const tb_host_scene demo_scene_graph_editor = {.kit = &graph_editor_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_graph_editor = {.kit = &graph_editor_kit};

@@ -180,7 +180,7 @@ int32_t rpg_bag_add(rpg_state *state, int32_t type, int32_t count)
         {
             const int32_t most = item->stacks ? RPG_STACK_MOST : 1;
             const int32_t taken = count < most ? count : most;
-            *stack = (rpg_stack){type, taken};
+            *stack = TB_LITERAL(rpg_stack){type, taken};
             count -= taken;
         }
     }
@@ -322,8 +322,8 @@ int32_t rpg_bag_drop(rpg_state *state, size_t slot)
  * and the catalog's order between equals, so that a sort is always the same. */
 static int rpg_compare(const void *left, const void *right, void *context)
 {
-    const rpg_stack *const a = left;
-    const rpg_stack *const b = right;
+    const rpg_stack *const a = (const rpg_stack *)left;
+    const rpg_stack *const b = (const rpg_stack *)right;
     const rpg_sort by = *(const rpg_sort *)context;
     const rpg_item_type *const first = rpg_item(a->type);
     const rpg_item_type *const second = rpg_item(b->type);
@@ -389,7 +389,7 @@ void rpg_bag_sort(rpg_state *state, rpg_sort by)
         while (totals[type] > 0 && next < RPG_BAG_SLOTS)
         {
             const int32_t taken = totals[type] < RPG_STACK_MOST ? totals[type] : RPG_STACK_MOST;
-            state->bag[next] = (rpg_stack){(int32_t)type, taken};
+            state->bag[next] = TB_LITERAL(rpg_stack){(int32_t)type, taken};
             totals[type] -= taken;
             next++;
         }
@@ -470,7 +470,7 @@ bool rpg_skill_available(const rpg_state *state, size_t skill)
         return false;
     }
     const rpg_skill *const wanted = &state->skills[skill];
-    const bool reached = wanted->requires < 0 || state->skills[(size_t)wanted->requires].learned;
+    const bool reached = wanted->needs < 0 || state->skills[(size_t)wanted->needs].learned;
 
     return !wanted->learned && reached && state->skill_points >= wanted->cost;
 }
@@ -512,12 +512,12 @@ void rpg_save_write(rpg_state *state, size_t slot)
         return;
     }
     rpg_save *const save = &state->saves[slot];
-    *save = (rpg_save){.used = true,
-                       .level = state->level,
-                       .coins = state->coins,
-                       .minutes = state->minutes,
-                       .health = state->health,
-                       .skill_points = state->skill_points};
+    *save = TB_LITERAL(rpg_save){.used = true,
+                                 .level = state->level,
+                                 .coins = state->coins,
+                                 .minutes = state->minutes,
+                                 .health = state->health,
+                                 .skill_points = state->skill_points};
     memcpy(save->bag, state->bag, sizeof(save->bag));
     memcpy(save->worn, state->worn, sizeof(save->worn));
     for (size_t skill = 0; skill < RPG_SKILLS; skill++)
@@ -560,7 +560,7 @@ void rpg_save_erase(rpg_state *state, size_t slot)
 {
     if (slot < RPG_SAVES)
     {
-        state->saves[slot] = (rpg_save){0};
+        state->saves[slot] = TB_LITERAL(rpg_save){0};
     }
 }
 
@@ -570,16 +570,16 @@ void rpg_save_erase(rpg_state *state, size_t slot)
 
 rpg_settings rpg_settings_default(void)
 {
-    return (rpg_settings){.master_volume = 0.8f,
-                          .music_volume = 0.6f,
-                          .effects_volume = 0.9f,
-                          .subtitles = true,
-                          .fullscreen = true,
-                          .vsync = true,
-                          .quality = 2,
-                          .brightness = 0.5f,
-                          .sensitivity = 1.0f,
-                          .vibration = true};
+    return TB_LITERAL(rpg_settings){.master_volume = 0.8f,
+                                    .music_volume = 0.6f,
+                                    .effects_volume = 0.9f,
+                                    .subtitles = true,
+                                    .fullscreen = true,
+                                    .vsync = true,
+                                    .quality = 2,
+                                    .brightness = 0.5f,
+                                    .sensitivity = 1.0f,
+                                    .vibration = true};
 }
 
 void rpg_state_init(rpg_state *state)
@@ -588,15 +588,15 @@ void rpg_state_init(rpg_state *state)
                                          {10, 5}, {12, 8}, {14, 12}, {15, 3}, {1, 1},
                                          {9, 1},  {13, 2}, {16, 4},  {5, 1}};
 
-    *state = (rpg_state){.health = 64.0f,
-                         .health_most = 100.0f,
-                         .stamina = 80.0f,
-                         .stamina_most = 100.0f,
-                         .level = 4,
-                         .coins = 137,
-                         .skill_points = 3,
-                         .minutes = 95.0f,
-                         .settings = rpg_settings_default()};
+    *state = TB_LITERAL(rpg_state){.health = 64.0f,
+                                   .health_most = 100.0f,
+                                   .stamina = 80.0f,
+                                   .stamina_most = 100.0f,
+                                   .level = 4,
+                                   .coins = 137,
+                                   .skill_points = 3,
+                                   .minutes = 95.0f,
+                                   .settings = rpg_settings_default()};
     for (size_t slot = 0; slot < RPG_BAG_SLOTS; slot++)
     {
         state->bag[slot] = rpg_nothing;
@@ -609,68 +609,74 @@ void rpg_state_init(rpg_state *state)
     {
         state->bag[index] = starting[index];
     }
-    state->abilities[0] = (rpg_ability){"Lunge", 3.0f, 0.0f, 15.0f};
-    state->abilities[1] = (rpg_ability){"Ward", 8.0f, 0.0f, 25.0f};
-    state->abilities[2] = (rpg_ability){"Heron Step", 5.0f, 0.0f, 20.0f};
-    state->abilities[3] = (rpg_ability){"Lantern Flare", 20.0f, 0.0f, 40.0f};
-    state->effects[0] = (rpg_effect){"Well Fed", 90.0f, 120.0f, false};
-    state->effects[1] = (rpg_effect){"Damp", 25.0f, 60.0f, true};
-    state->quests[0] = (rpg_quest){"The Ferry Bell",
-                                   "The bell at Lowmarsh Crossing has gone quiet, and no boat "
-                                   "will cross without it. The ferryman thinks herons took the "
-                                   "clapper.",
-                                   "Search heron nests",
-                                   1,
-                                   3,
-                                   true};
-    state->quests[1] = (rpg_quest){"Red Lumps",
-                                   "The smith at Sedgewick pays well for marsh iron, and better "
-                                   "for word of where it lies.",
-                                   "Bring marsh iron to the smith",
-                                   3,
-                                   6,
-                                   true};
-    state->quests[2] = (rpg_quest){"A Light for the Warden",
-                                   "The lantern on the long causeway is out. Whoever kept it has "
-                                   "not been seen since the flood.",
-                                   "Find the lanternwarden",
-                                   0,
-                                   1,
-                                   true};
-    state->quests[3] = (rpg_quest){"Eels for Winter",
-                                   "Old Maren wants her smokehouse full before the frost.",
-                                   "Catch eels",
-                                   12,
-                                   12,
-                                   false};
-    state->quests[4] = (rpg_quest){"The Reed Road",
-                                   "A path through the high reeds that only the cutters know.",
-                                   "Walk the reed road",
-                                   0,
-                                   4,
-                                   false};
-    state->skills[0] =
-        (rpg_skill){"Marsh Legs", "Move through shallow water unslowed.", 1, -1, 0.0f, 0.0f, true};
-    state->skills[1] =
-        (rpg_skill){"Reed Cutter", "Light blades strike a third faster.", 1, 0, -1.0f, 1.0f, true};
-    state->skills[2] = (rpg_skill){"Heron's Patience",
-                                   "Stand still to recover stamina twice as "
-                                   "fast.",
-                                   1,
-                                   0,
-                                   1.0f,
-                                   1.0f,
-                                   false};
-    state->skills[3] = (rpg_skill){"Twin Cut", "Lunge strikes twice.", 2, 1, -1.5f, 2.0f, false};
-    state->skills[4] = (rpg_skill){
+    state->abilities[0] = TB_LITERAL(rpg_ability){"Lunge", 3.0f, 0.0f, 15.0f};
+    state->abilities[1] = TB_LITERAL(rpg_ability){"Ward", 8.0f, 0.0f, 25.0f};
+    state->abilities[2] = TB_LITERAL(rpg_ability){"Heron Step", 5.0f, 0.0f, 20.0f};
+    state->abilities[3] = TB_LITERAL(rpg_ability){"Lantern Flare", 20.0f, 0.0f, 40.0f};
+    state->effects[0] = TB_LITERAL(rpg_effect){"Well Fed", 90.0f, 120.0f, false};
+    state->effects[1] = TB_LITERAL(rpg_effect){"Damp", 25.0f, 60.0f, true};
+    state->quests[0] =
+        TB_LITERAL(rpg_quest){"The Ferry Bell",
+                              "The bell at Lowmarsh Crossing has gone quiet, and no boat "
+                              "will cross without it. The ferryman thinks herons took the "
+                              "clapper.",
+                              "Search heron nests",
+                              1,
+                              3,
+                              true};
+    state->quests[1] =
+        TB_LITERAL(rpg_quest){"Red Lumps",
+                              "The smith at Sedgewick pays well for marsh iron, and better "
+                              "for word of where it lies.",
+                              "Bring marsh iron to the smith",
+                              3,
+                              6,
+                              true};
+    state->quests[2] =
+        TB_LITERAL(rpg_quest){"A Light for the Warden",
+                              "The lantern on the long causeway is out. Whoever kept it has "
+                              "not been seen since the flood.",
+                              "Find the lanternwarden",
+                              0,
+                              1,
+                              true};
+    state->quests[3] =
+        TB_LITERAL(rpg_quest){"Eels for Winter",
+                              "Old Maren wants her smokehouse full before the frost.",
+                              "Catch eels",
+                              12,
+                              12,
+                              false};
+    state->quests[4] =
+        TB_LITERAL(rpg_quest){"The Reed Road",
+                              "A path through the high reeds that only the cutters know.",
+                              "Walk the reed road",
+                              0,
+                              4,
+                              false};
+    state->skills[0] = TB_LITERAL(rpg_skill){
+        "Marsh Legs", "Move through shallow water unslowed.", 1, -1, 0.0f, 0.0f, true};
+    state->skills[1] = TB_LITERAL(rpg_skill){
+        "Reed Cutter", "Light blades strike a third faster.", 1, 0, -1.0f, 1.0f, true};
+    state->skills[2] = TB_LITERAL(rpg_skill){"Heron's Patience",
+                                             "Stand still to recover stamina twice as "
+                                             "fast.",
+                                             1,
+                                             0,
+                                             1.0f,
+                                             1.0f,
+                                             false};
+    state->skills[3] =
+        TB_LITERAL(rpg_skill){"Twin Cut", "Lunge strikes twice.", 2, 1, -1.5f, 2.0f, false};
+    state->skills[4] = TB_LITERAL(rpg_skill){
         "Peat Smoke", "Leave a cloud that hides you for a moment.", 2, 1, -0.5f, 2.0f, false};
-    state->skills[5] =
-        (rpg_skill){"Long Reach", "Spears strike from a pace further.", 2, 2, 0.5f, 2.0f, false};
-    state->skills[6] = (rpg_skill){
+    state->skills[5] = TB_LITERAL(rpg_skill){
+        "Long Reach", "Spears strike from a pace further.", 2, 2, 0.5f, 2.0f, false};
+    state->skills[6] = TB_LITERAL(rpg_skill){
         "Still Water", "Ward reflects the first blow it stops.", 2, 2, 1.5f, 2.0f, false};
-    state->skills[7] =
-        (rpg_skill){"Stormwader", "Rain no longer dampens you.", 3, 4, -1.0f, 3.0f, false};
-    state->skills[8] = (rpg_skill){
+    state->skills[7] = TB_LITERAL(rpg_skill){
+        "Stormwader", "Rain no longer dampens you.", 3, 4, -1.0f, 3.0f, false};
+    state->skills[8] = TB_LITERAL(rpg_skill){
         "Lanternwarden", "Lantern Flare also mends those it lights.", 3, 6, 1.0f, 3.0f, false};
     rpg_save_write(state, 0);
     state->saves[0].minutes = 61.0f;

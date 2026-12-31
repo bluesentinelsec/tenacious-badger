@@ -110,10 +110,10 @@ TB_TEST(render_temporal, a_viewport_of_another_size_starts_the_history_again)
     renderer.deferred = true;
     renderer.info.max_texture_size = 16384;
     renderer.capabilities = tb_renderer_capabilities_for(&info, TB_RENDERER_PROFILE_FULL);
-    renderer.quality_asked = (tb_renderer_quality)TB_RENDERER_QUALITY_INIT;
+    renderer.quality_asked = TB_LITERAL(tb_renderer_quality) TB_RENDERER_QUALITY_INIT;
     renderer.quality_asked.render_scale = 0.5f;
     renderer.quality.temporal_aa = true;
-    renderer.scene_rect = (tb_rhi_rect){.width = 101, .height = 100};
+    renderer.scene_rect = TB_LITERAL(tb_rhi_rect){.width = 101, .height = 100};
     renderer.history_width = 101;
     renderer.history_height = 100;
     renderer.history_valid = true;
@@ -141,9 +141,9 @@ TB_TEST(render_temporal, a_viewport_of_another_size_starts_the_history_again)
  * resources has no raster lighting mode, and is low whatever is asked. */
 TB_TEST(render_temporal, the_profile_follows_the_device)
 {
-    tb_rhi_device_info info = {.features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES,
-                               .software = true};
-    tb_renderer_capabilities capabilities = {0};
+    tb_rhi_device_info info = {.software = true,
+                               .features = TB_RHI_FEATURE_BINDLESS | TB_RHI_FEATURE_HEAP_INDICES};
+    tb_renderer_capabilities capabilities = TB_ZERO;
 
     (void)tb_fmt_buffer(info.adapter, sizeof(info.adapter), "Microsoft Basic Render Driver");
     capabilities = tb_renderer_capabilities_for(&info, TB_RENDERER_PROFILE_AUTOMATIC);
@@ -199,10 +199,10 @@ TB_TEST(render_temporal, a_quality_is_capped_by_the_capabilities)
 TB_TEST(render_motion, a_draw_follows_its_object_from_the_last_frame)
 {
     tb_renderer renderer = {.in_frame = true};
-    const tb_mesh hull = {0};
-    const tb_mesh turret = {0};
-    const tb_mat4 near = tb_mat4_translation((tb_vec3){1, 0, 0});
-    const tb_mat4 far = tb_mat4_translation((tb_vec3){9, 0, 0});
+    const tb_mesh hull = TB_ZERO;
+    const tb_mesh turret = TB_ZERO;
+    const tb_mat4 near = tb_mat4_translation(TB_LITERAL(tb_vec3){1, 0, 0});
+    const tb_mat4 far = tb_mat4_translation(TB_LITERAL(tb_vec3){9, 0, 0});
     tb_renderer_draw draw = {0};
 
     tb_renderer_motion_begin_frame(&renderer);
@@ -211,12 +211,12 @@ TB_TEST(render_motion, a_draw_follows_its_object_from_the_last_frame)
     {
         const float place = (float)object;
         tb_renderer_set_object(&renderer, object);
-        draw = (tb_renderer_draw){.mesh = &hull,
-                                  .transform = tb_mat4_translation((tb_vec3){place, 0, 0})};
+        draw = TB_LITERAL(tb_renderer_draw){
+            .mesh = &hull, .transform = tb_mat4_translation(TB_LITERAL(tb_vec3){place, 0, 0})};
         tb_renderer_motion_follow(&renderer, &draw);
         TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, place);
-        draw = (tb_renderer_draw){.mesh = &turret,
-                                  .transform = tb_mat4_translation((tb_vec3){-place, 0, 0})};
+        draw = TB_LITERAL(tb_renderer_draw){
+            .mesh = &turret, .transform = tb_mat4_translation(TB_LITERAL(tb_vec3){-place, 0, 0})};
         tb_renderer_motion_follow(&renderer, &draw);
     }
 
@@ -225,27 +225,27 @@ TB_TEST(render_motion, a_draw_follows_its_object_from_the_last_frame)
     {
         TB_TEST_CONTEXT("object %u", (unsigned)object);
         tb_renderer_set_object(&renderer, object);
-        draw = (tb_renderer_draw){.mesh = &hull, .transform = far};
+        draw = TB_LITERAL(tb_renderer_draw){.mesh = &hull, .transform = far};
         tb_renderer_motion_follow(&renderer, &draw);
         TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, (float)object);
-        draw = (tb_renderer_draw){.mesh = &turret, .transform = far};
+        draw = TB_LITERAL(tb_renderer_draw){.mesh = &turret, .transform = far};
         tb_renderer_motion_follow(&renderer, &draw);
         TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, -(float)object);
     }
     tb_renderer_set_object(&renderer, 0);
-    draw = (tb_renderer_draw){.mesh = &hull, .transform = near};
+    draw = TB_LITERAL(tb_renderer_draw){.mesh = &hull, .transform = near};
     tb_renderer_motion_follow(&renderer, &draw);
     TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 1.0f);
 
     tb_renderer_motion_begin_frame(&renderer);
     tb_renderer_set_object(&renderer, 7);
-    draw = (tb_renderer_draw){.mesh = &turret, .transform = near};
+    draw = TB_LITERAL(tb_renderer_draw){.mesh = &turret, .transform = near};
     tb_renderer_motion_follow(&renderer, &draw);
     TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 1.0f);
     tb_renderer_motion_forget(&renderer);
     tb_renderer_motion_begin_frame(&renderer);
     tb_renderer_set_object(&renderer, 7);
-    draw = (tb_renderer_draw){.mesh = &turret, .transform = far};
+    draw = TB_LITERAL(tb_renderer_draw){.mesh = &turret, .transform = far};
     tb_renderer_motion_follow(&renderer, &draw);
     TB_TEST_EXPECT_FLOAT(draw.previous_transform.columns[3].x, ==, 9.0f);
     tb_renderer_motion_destroy(&renderer);

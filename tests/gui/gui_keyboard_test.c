@@ -16,7 +16,7 @@ static tb_text text_of(tb_widget widget)
 static tb_widget entry_in(gui_fixture *fixture, const char *text)
 {
     const tb_widget entry =
-        tb_entry(tb_gui_root(fixture->gui), &(tb_entry_desc){.text = text, .width = 30});
+        tb_entry(tb_gui_root(fixture->gui), TB_TEMPORARY(tb_entry_desc, .text = text, .width = 30));
 
     TB_TEST_REQUIRE(tb_grid(entry, NULL));
     gui_update(fixture);
@@ -138,7 +138,7 @@ typedef struct refusing
 
 static void on_validate(const tb_gui_event *event, void *user)
 {
-    const refusing *const how = user;
+    const refusing *const how = (const refusing *)user;
 
     if (how->refuse)
     {
@@ -148,7 +148,7 @@ static void on_validate(const tb_gui_event *event, void *user)
 
 static void on_changed(const tb_gui_event *event, void *user)
 {
-    refusing *const how = user;
+    refusing *const how = (refusing *)user;
 
     (void)event;
     how->changes++;
@@ -165,9 +165,9 @@ TB_TEST(gui_keyboard, text_put_back_is_validated_set_in_its_variable_and_sent)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_var name = tb_var_string(fixture.gui, "");
-    const tb_widget entry = tb_entry(
-        tb_gui_root(fixture.gui),
-        &(tb_entry_desc){.variable = name, .width = 20, .validate = on_validate, .user = &how});
+    const tb_widget entry = tb_entry(tb_gui_root(fixture.gui),
+                                     TB_TEMPORARY(tb_entry_desc, .variable = name, .width = 20,
+                                                  .validate = on_validate, .user = &how));
     TB_TEST_REQUIRE(tb_grid(entry, NULL));
     (void)tb_bind(entry, TB_GUI_EVENT_CHANGED, on_changed, &how);
     gui_update(&fixture);
@@ -222,8 +222,8 @@ TB_TEST(gui_keyboard, a_field_keeps_its_newest_steps)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget box =
-        tb_text_box(tb_gui_root(fixture.gui), &(tb_text_box_desc){.width = 30, .height = 4});
+    const tb_widget box = tb_text_box(tb_gui_root(fixture.gui),
+                                      TB_TEMPORARY(tb_text_box_desc, .width = 30, .height = 4));
     TB_TEST_REQUIRE(tb_grid(box, NULL));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(box));
@@ -343,7 +343,7 @@ typedef struct menus
 
 static void on_item(const tb_gui_event *event, void *user)
 {
-    int32_t *const count = user;
+    int32_t *const count = (int32_t *)user;
 
     (void)event;
     (*count)++;
@@ -359,42 +359,33 @@ static void menus_open(gui_fixture *fixture, menus *made)
     made->file = tb_menu(made->bar);
     made->edit = tb_menu(made->bar);
     made->recent = tb_menu(made->file);
-    (void)tb_menu_add(made->file, &(tb_menu_item_desc){.label = "&Save",
-                                                       .accelerator = "Ctrl+S",
-                                                       .command = on_item,
-                                                       .user = &made->saved});
-    (void)tb_menu_add(made->file, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_CHECK,
-                                                       .label = "Show &grid",
-                                                       .accelerator = "Ctrl+G"});
-    (void)tb_menu_add(made->recent, &(tb_menu_item_desc){.label = "level.json",
-                                                         .accelerator = "Ctrl+Shift+T",
-                                                         .command = on_item,
-                                                         .user = &made->reopened});
-    (void)tb_menu_add(made->file, &(tb_menu_item_desc){.kind = TB_MENU_ITEM_CASCADE,
-                                                       .label = "Open &recent",
-                                                       .submenu = made->recent});
-    (void)tb_menu_add(made->file, &(tb_menu_item_desc){.label = "&Close",
-                                                       .accelerator = "Ctrl+W",
-                                                       .command = on_item,
-                                                       .user = &made->closed,
-                                                       .disabled = true});
-    (void)tb_menu_add(made->edit, &(tb_menu_item_desc){.label = "&Delete",
-                                                       .accelerator = "Del",
-                                                       .command = on_item,
-                                                       .user = &made->deleted});
-    (void)tb_menu_add(made->edit, &(tb_menu_item_desc){.label = "&Refresh",
-                                                       .accelerator = "F5",
-                                                       .command = on_item,
-                                                       .user = &made->refreshed});
-    (void)tb_menu_add(made->edit, &(tb_menu_item_desc){.label = "&Copy",
-                                                       .accelerator = "Ctrl+C",
-                                                       .command = on_item,
-                                                       .user = &made->copied});
+    (void)tb_menu_add(made->file,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = "&Save", .accelerator = "Ctrl+S",
+                                   .command = on_item, .user = &made->saved));
+    (void)tb_menu_add(made->file, TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_CHECK,
+                                               .label = "Show &grid", .accelerator = "Ctrl+G"));
+    (void)tb_menu_add(made->recent, TB_TEMPORARY(tb_menu_item_desc, .label = "level.json",
+                                                 .accelerator = "Ctrl+Shift+T", .command = on_item,
+                                                 .user = &made->reopened));
+    (void)tb_menu_add(made->file, TB_TEMPORARY(tb_menu_item_desc, .kind = TB_MENU_ITEM_CASCADE,
+                                               .label = "Open &recent", .submenu = made->recent));
+    (void)tb_menu_add(made->file,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = "&Close", .accelerator = "Ctrl+W",
+                                   .command = on_item, .user = &made->closed, .disabled = true));
+    (void)tb_menu_add(made->edit,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = "&Delete", .accelerator = "Del",
+                                   .command = on_item, .user = &made->deleted));
+    (void)tb_menu_add(made->edit,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = "&Refresh", .accelerator = "F5",
+                                   .command = on_item, .user = &made->refreshed));
+    (void)tb_menu_add(made->edit,
+                      TB_TEMPORARY(tb_menu_item_desc, .label = "&Copy", .accelerator = "Ctrl+C",
+                                   .command = on_item, .user = &made->copied));
     (void)tb_menubar_add(made->bar, "&File", made->file);
     (void)tb_menubar_add(made->bar, "&Edit", made->edit);
-    TB_TEST_REQUIRE(tb_grid(made->bar, &(tb_grid_options){.sticky = TB_STICKY_EW}));
-    made->entry = tb_entry(root, &(tb_entry_desc){.text = "level", .width = 20});
-    TB_TEST_REQUIRE(tb_grid(made->entry, &(tb_grid_options){.row = 1}));
+    TB_TEST_REQUIRE(tb_grid(made->bar, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW)));
+    made->entry = tb_entry(root, TB_TEMPORARY(tb_entry_desc, .text = "level", .width = 20));
+    TB_TEST_REQUIRE(tb_grid(made->entry, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(fixture);
 }
 
@@ -404,7 +395,7 @@ static void menus_open(gui_fixture *fixture, menus *made)
 TB_TEST(gui_keyboard, a_menu_bars_accelerators_choose_their_items)
 {
     gui_fixture fixture = {0};
-    menus made = {0};
+    menus made = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     menus_open(&fixture, &made);
@@ -457,7 +448,7 @@ TB_TEST(gui_keyboard, a_menu_bars_accelerators_choose_their_items)
 TB_TEST(gui_keyboard, a_field_being_typed_in_keeps_the_keys_of_typing)
 {
     gui_fixture fixture = {0};
-    menus made = {0};
+    menus made = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     menus_open(&fixture, &made);
@@ -486,13 +477,14 @@ TB_TEST(gui_keyboard, a_field_being_typed_in_keeps_the_keys_of_typing)
 TB_TEST(gui_keyboard, a_modal_widget_keeps_keys_from_the_menu_bar_behind_it)
 {
     gui_fixture fixture = {0};
-    menus made = {0};
+    menus made = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     menus_open(&fixture, &made);
-    const tb_widget dialog = tb_frame(tb_gui_root(fixture.gui), &(tb_frame_desc){.padding = 8.0f});
-    TB_TEST_REQUIRE(tb_grid(dialog, &(tb_grid_options){.row = 2}));
-    TB_TEST_REQUIRE(tb_grid(tb_button(dialog, &(tb_button_desc){.text = "OK"}), NULL));
+    const tb_widget dialog =
+        tb_frame(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_frame_desc, .padding = 8.0f));
+    TB_TEST_REQUIRE(tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row = 2)));
+    TB_TEST_REQUIRE(tb_grid(tb_button(dialog, TB_TEMPORARY(tb_button_desc, .text = "OK")), NULL));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_show_modal(dialog));
     gui_update(&fixture);
@@ -517,7 +509,7 @@ TB_TEST(gui_keyboard, a_modal_widget_keeps_keys_from_the_menu_bar_behind_it)
 TB_TEST(gui_keyboard, alt_opens_the_menu_bar)
 {
     gui_fixture fixture = {0};
-    menus made = {0};
+    menus made = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     menus_open(&fixture, &made);
@@ -560,7 +552,7 @@ TB_TEST(gui_keyboard, alt_opens_the_menu_bar)
     /* So is Alt held for a click. */
     tb_gui_feed_event(fixture.gui, &alt_down);
     gui_update(&fixture);
-    gui_click(&fixture, (tb_vec2){300.0f, 300.0f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){300.0f, 300.0f});
     tb_gui_feed_event(fixture.gui, &alt_up);
     gui_update(&fixture);
     TB_TEST_EXPECT(!tb_widget_is_popup(made.file));
@@ -587,14 +579,14 @@ TB_TEST(gui_keyboard, the_focus_shows_a_widgets_tooltip_without_a_mouse)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget save = tb_button(root, &(tb_button_desc){.text = "Save"});
-    const tb_widget load = tb_button(root, &(tb_button_desc){.text = "Load"});
+    const tb_widget save = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Save"));
+    const tb_widget load = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Load"));
     TB_TEST_REQUIRE(tb_grid(save, NULL));
-    TB_TEST_REQUIRE(tb_grid(load, &(tb_grid_options){.column = 1}));
+    TB_TEST_REQUIRE(tb_grid(load, TB_TEMPORARY(tb_grid_options, .column = 1)));
     const tb_widget save_tip =
-        tb_tooltip(save, &(tb_tooltip_desc){.text = "Save the level", .delay = 0.5f});
+        tb_tooltip(save, TB_TEMPORARY(tb_tooltip_desc, .text = "Save the level", .delay = 0.5f));
     const tb_widget load_tip =
-        tb_tooltip(load, &(tb_tooltip_desc){.text = "Load a level", .delay = 0.5f});
+        tb_tooltip(load, TB_TEMPORARY(tb_tooltip_desc, .text = "Load a level", .delay = 0.5f));
     gui_update(&fixture);
 
     gui_key(&fixture, TB_KEY_TAB, 0);

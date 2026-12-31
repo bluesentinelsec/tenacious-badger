@@ -55,7 +55,7 @@ static size_t settle(tb_window_system *system, tb_window_event_type counted)
 
     while (tb_platform_clock_nanoseconds() < deadline)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         while (tb_window_system_poll(system, &event))
         {
             count += event.type == counted ? 1u : 0u;
@@ -72,7 +72,7 @@ static void displays_are_described_with_the_primary_first_on(tb_window_system *s
     TB_TEST_EXPECT_UINT(count, >=, 1);
     for (size_t index = 0; index < count; index++)
     {
-        tb_display display = {0};
+        tb_display display = TB_ZERO;
         tb_window_system_display(system, index, &display);
         TB_TEST_CONTEXT("display %zu, '%s'", index, display.name);
         TB_TEST_EXPECT(display.primary == (index == 0));
@@ -120,10 +120,10 @@ TB_TEST(platform_window, another_platforms_windowing_is_unavailable)
             continue;
         }
         TB_TEST_CONTEXT("%s", tb_window_backend_name(backends[index]));
-        error = (tb_window_error)TB_WINDOW_ERROR_INIT;
+        error = TB_LITERAL(tb_window_error) TB_WINDOW_ERROR_INIT;
         TB_TEST_EXPECT_UINT(
-            tb_window_system_open(&(tb_window_system_options){.backend = backends[index]}, &other,
-                                  &error),
+            tb_window_system_open(
+                TB_TEMPORARY(tb_window_system_options, .backend = backends[index]), &other, &error),
             ==, TB_WINDOW_UNAVAILABLE);
         TB_TEST_EXPECT_POINTER(other, ==, NULL);
         TB_TEST_EXPECT_UINT(error.result, ==, TB_WINDOW_UNAVAILABLE);
@@ -136,12 +136,13 @@ TB_TEST(platform_window, another_platforms_windowing_is_unavailable)
 static void a_new_window_has_the_default_size_and_a_title_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
-    tb_window_native native = {0};
+    tb_window_state state = TB_ZERO;
+    tb_window_native native = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
 
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.title = "Tenacious Badger \xE2\x9C\x93"},
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "Tenacious Badger \xE2\x9C\x93"),
                          &window, &error),
         ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
@@ -180,8 +181,8 @@ TB_TEST(platform_window, a_new_window_has_the_default_size_and_a_title)
 static void a_window_changes_mode_while_it_is_open_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
-    tb_display display = {0};
+    tb_window_state state = TB_ZERO;
+    tb_display display = TB_ZERO;
     tb_window_options options = {.title = "modes", .width = 640, .height = 360};
 
     tb_window_system_display(system, 0, &display);
@@ -211,7 +212,8 @@ static void a_window_changes_mode_while_it_is_open_on(tb_window_system *system)
     /* And back to a window, with a new title. Its size is not checked: while
      * the suite runs in parallel, another case can change the display's mode
      * and so clamp the window to a smaller display. */
-    options = (tb_window_options){.title = "back", .width = 800, .height = 450, .fixed_size = true};
+    options = TB_LITERAL(tb_window_options){
+        .title = "back", .width = 800, .height = 450, .fixed_size = true};
     TB_TEST_REQUIRE_UINT(tb_window_configure(window, &options, NULL), ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     tb_window_state_of(window, &state);
@@ -227,11 +229,11 @@ TB_TEST(platform_window, a_window_changes_mode_while_it_is_open)
 static void a_display_that_does_not_exist_is_the_primary_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.display = 1000}, &window, NULL), ==,
-        TB_WINDOW_OK);
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .display = 1000), &window, NULL),
+        ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     tb_window_state_of(window, &state);
     TB_TEST_EXPECT_UINT(state.display, ==, 0);
@@ -248,14 +250,14 @@ TB_TEST(platform_window, a_display_that_does_not_exist_is_the_primary)
 static void a_window_larger_than_its_display_is_clamped_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
-    tb_display display = {0};
+    tb_window_state state = TB_ZERO;
+    tb_display display = TB_ZERO;
 
     tb_window_system_display(system, 0, &display);
-    TB_TEST_REQUIRE_UINT(tb_window_create(system,
-                                          &(tb_window_options){.width = 100000, .height = 100000},
-                                          &window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 100000, .height = 100000),
+                         &window, NULL),
+        ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     tb_window_state_of(window, &state);
     TB_TEST_EXPECT_UINT(state.pixel_width, <=, display.pixel_width);
@@ -274,7 +276,7 @@ TB_TEST(platform_window, a_window_larger_than_its_display_is_clamped)
 static void a_window_keeps_its_limits_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_window_options options = {
         .title = "limits", .width = 200, .height = 100, .min_width = 400, .min_height = 300};
 
@@ -285,7 +287,7 @@ static void a_window_keeps_its_limits_on(tb_window_system *system)
     TB_TEST_EXPECT_UINT(state.height, ==, 300);
     TB_TEST_EXPECT(!state.aspect_locked);
 
-    options = (tb_window_options){
+    options = TB_LITERAL(tb_window_options){
         .title = "aspect", .width = 480, .height = 400, .aspect_width = 16, .aspect_height = 9};
     TB_TEST_REQUIRE_UINT(tb_window_configure(window, &options, NULL), ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
@@ -310,7 +312,7 @@ TB_TEST(platform_window, a_window_keeps_its_limits)
 static void wake_soon(void *argument)
 {
     tb_platform_sleep(UINT64_C(20) * 1000000u);
-    tb_window_system_wake(argument);
+    tb_window_system_wake((tb_window_system *)argument);
 }
 
 static void another_thread_wakes_a_waiting_system_on(tb_window_system *system)
@@ -322,7 +324,7 @@ static void another_thread_wakes_a_waiting_system_on(tb_window_system *system)
     tb_thread_create(&thread, wake_soon, system);
     while (!woken && tb_platform_clock_nanoseconds() - start < WAKE_NANOSECONDS)
     {
-        tb_window_event event = {0};
+        tb_window_event event = TB_ZERO;
         tb_window_system_wait(system, WAKE_NANOSECONDS);
         while (tb_window_system_poll(system, &event))
         {
@@ -361,18 +363,19 @@ static void fill_pattern(uint8_t *pixels, uint32_t width, uint32_t height, uint3
 static void an_image_is_shown_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
 
-    TB_TEST_REQUIRE_UINT(tb_window_create(system, &(tb_window_options){.width = 320, .height = 180},
-                                          &window, &error),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 320, .height = 180),
+                         &window, &error),
+        ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     tb_window_state_of(window, &state);
     const uint32_t width = state.pixel_width + 40u;
     const uint32_t height = state.pixel_height + 30u;
     const uint32_t pitch = width * 4u + 16u;
-    uint8_t *const pixels = tb_calloc(height, pitch);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(height, pitch);
     const tb_window_pixels images[] = {{pixels, state.pixel_width, state.pixel_height, pitch},
                                        {pixels, width, height, pitch},
                                        {pixels, 16, 9, pitch}};
@@ -387,8 +390,9 @@ static void an_image_is_shown_on(tb_window_system *system)
     /* The system takes them, and the window lives. */
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     TB_TEST_EXPECT_UINT(
-        tb_window_configure(window, &(tb_window_options){.width = 400, .height = 240}, &error), ==,
-        TB_WINDOW_OK);
+        tb_window_configure(window, TB_TEMPORARY(tb_window_options, .width = 400, .height = 240),
+                            &error),
+        ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
     TB_TEST_EXPECT_UINT(tb_window_present_pixels(window, &images[1], NULL), ==, TB_WINDOW_OK);
     (void)settle(system, TB_WINDOW_EVENT_RESIZED);
@@ -407,7 +411,7 @@ TB_TEST(platform_window, an_image_is_shown)
 static void the_mouse_is_set_up_on(tb_window_system *system)
 {
     tb_window *window = NULL;
-    tb_window_state state = {0};
+    tb_window_state state = TB_ZERO;
     tb_window_error error = TB_WINDOW_ERROR_INIT;
     tb_window_result result = TB_WINDOW_OK;
 

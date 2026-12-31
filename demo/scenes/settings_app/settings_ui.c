@@ -27,7 +27,7 @@ bool settings_app_dirty(const settings_app *app)
 static void settings_sync(settings_app *app)
 {
     const bool dirty = settings_app_dirty(app);
-    prefs defaults = {0};
+    prefs defaults = TB_ZERO;
 
     prefs_defaults(&defaults);
     tb_widget_set_enabled(app->apply, dirty);
@@ -55,7 +55,7 @@ static void settings_use(settings_app *app)
 
 static bool settings_field_get(void *object, const tb_data_member *field, tb_data_value *value)
 {
-    settings_app *const app = object;
+    settings_app *const app = (settings_app *)object;
 
     return tb_data_member_get(field, &app->edited, 0, value);
 }
@@ -63,7 +63,7 @@ static bool settings_field_get(void *object, const tb_data_member *field, tb_dat
 static bool settings_field_set(void *object, const tb_data_member *field,
                                const tb_data_value *value)
 {
-    settings_app *const app = object;
+    settings_app *const app = (settings_app *)object;
     tb_data_value kept = *value;
     const char *reason = "";
 
@@ -88,11 +88,11 @@ void settings_app_show_page(settings_app *app, prefs_category page)
     const tb_data_member *const fields = prefs_fields(page, &count);
 
     app->page = page;
-    app->page_source = (tb_inspector_source){.fields = fields,
-                                             .count = count,
-                                             .get = settings_field_get,
-                                             .set = settings_field_set,
-                                             .object = app};
+    app->page_source = TB_LITERAL(tb_inspector_source){.fields = fields,
+                                                       .count = count,
+                                                       .get = settings_field_get,
+                                                       .set = settings_field_set,
+                                                       .object = app};
     (void)tb_inspector_show(app->inspector, &app->page_source);
     if (!tb_listbox_selected(app->pages, (size_t)page))
     {
@@ -115,7 +115,7 @@ static bool settings_save(const settings_app *app)
  * is said, with the member and the line, and the defaults stand. */
 static void settings_load(settings_app *app)
 {
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
     char text[TB_DATA_STRUCT_MESSAGE_CAPACITY + 64] = {0};
 
     if (app->path[0] == '\0')
@@ -177,7 +177,7 @@ void settings_app_defaults(settings_app *app)
 
 static void settings_on_page(const tb_gui_event *event, void *user)
 {
-    settings_app *const app = user;
+    settings_app *const app = (settings_app *)user;
     const size_t page = tb_listbox_active(app->pages);
 
     (void)event;
@@ -191,25 +191,25 @@ static void settings_on_page(const tb_gui_event *event, void *user)
 static void settings_on_edit(const tb_gui_event *event, void *user)
 {
     (void)event;
-    settings_sync(user);
+    settings_sync((settings_app *)user);
 }
 
 static void settings_on_apply(const tb_gui_event *event, void *user)
 {
     (void)event;
-    (void)settings_app_apply(user);
+    (void)settings_app_apply((settings_app *)user);
 }
 
 static void settings_on_cancel(const tb_gui_event *event, void *user)
 {
     (void)event;
-    settings_app_cancel(user);
+    settings_app_cancel((settings_app *)user);
 }
 
 static void settings_on_defaults(const tb_gui_event *event, void *user)
 {
     (void)event;
-    settings_app_defaults(user);
+    settings_app_defaults((settings_app *)user);
 }
 
 /* ---------------------------------------------------------------------------
@@ -220,9 +220,9 @@ static tb_widget settings_button(tb_widget row, const char *text, int32_t column
                                  tb_gui_callback *command, settings_app *app)
 {
     const tb_widget button =
-        tb_button(row, &(tb_button_desc){.text = text, .command = command, .user = app});
+        tb_button(row, TB_TEMPORARY(tb_button_desc, .text = text, .command = command, .user = app));
 
-    (void)tb_grid(button, &(tb_grid_options){.column = column, .padx = {8.0f, 0.0f}});
+    (void)tb_grid(button, TB_TEMPORARY(tb_grid_options, .column = column, .padx = {8.0f, 0.0f}));
     return button;
 }
 
@@ -231,42 +231,44 @@ void settings_app_open(settings_app *app, tb_gui *gui, const char *path)
     const tb_widget root = tb_gui_root(gui);
     /* Both are filled with the look's background, so that the window is
      * light when its look is. */
-    const tb_widget body = tb_frame(root, &(tb_frame_desc){.padding = 16.0f, .background = true});
+    const tb_widget body =
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 16.0f, .background = true));
     const tb_widget buttons =
-        tb_frame(root, &(tb_frame_desc){.padding = 12.0f, .background = true});
+        tb_frame(root, TB_TEMPORARY(tb_frame_desc, .padding = 12.0f, .background = true));
 
     app->gui = gui;
     (void)tb_fmt_buffer(app->path, sizeof(app->path), "%s", path != NULL ? path : "");
     prefs_defaults(&app->applied);
 
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(body, &(tb_grid_options){.row = 0, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid(tb_separator(root, NULL), &(tb_grid_options){.row = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid(buttons, &(tb_grid_options){.row = 2, .sticky = TB_STICKY_EW});
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(body, TB_TEMPORARY(tb_grid_options, .row = 0, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid(tb_separator(root, NULL),
+                  TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid(buttons, TB_TEMPORARY(tb_grid_options, .row = 2, .sticky = TB_STICKY_EW));
 
     /* The pages at the left, the page chosen beside them. */
-    app->pages = tb_listbox(
-        body, &(tb_listbox_desc){.width = 180.0f, .command = settings_on_page, .user = app});
+    app->pages = tb_listbox(body, TB_TEMPORARY(tb_listbox_desc, .width = 180.0f,
+                                               .command = settings_on_page, .user = app));
     for (int32_t page = 0; page < PREFS_CATEGORY_COUNT; page++)
     {
         (void)tb_listbox_insert(app->pages, (size_t)page,
                                 prefs_category_name((prefs_category)page));
     }
-    (void)tb_grid(app->pages,
-                  &(tb_grid_options){.column = 0, .sticky = TB_STICKY_NS, .padx = {0.0f, 20.0f}});
+    (void)tb_grid(app->pages, TB_TEMPORARY(tb_grid_options, .column = 0, .sticky = TB_STICKY_NS,
+                                           .padx = {0.0f, 20.0f}));
     (void)tb_widget_set_accessible_name(app->pages, "Pages");
-    app->inspector = tb_inspector(
-        body,
-        &(tb_inspector_desc){.label_width = 190.0f, .command = settings_on_edit, .user = app});
-    (void)tb_grid(app->inspector, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(body, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(body, 0, &(tb_grid_track){.weight = 1.0f});
+    app->inspector = tb_inspector(body, TB_TEMPORARY(tb_inspector_desc, .label_width = 190.0f,
+                                                     .command = settings_on_edit, .user = app));
+    (void)tb_grid(app->inspector,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(body, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(body, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
 
     /* What was said at the left, the buttons at the right. */
-    app->message = tb_label(buttons, &(tb_label_desc){.text = ""});
-    (void)tb_grid(app->message, &(tb_grid_options){.column = 0, .sticky = TB_STICKY_W});
-    (void)tb_grid_column_configure(buttons, 0, &(tb_grid_track){.weight = 1.0f});
+    app->message = tb_label(buttons, TB_TEMPORARY(tb_label_desc, .text = ""));
+    (void)tb_grid(app->message, TB_TEMPORARY(tb_grid_options, .column = 0, .sticky = TB_STICKY_W));
+    (void)tb_grid_column_configure(buttons, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     app->defaults = settings_button(buttons, "Defaults", 1, settings_on_defaults, app);
     app->cancel = settings_button(buttons, "Cancel", 2, settings_on_cancel, app);
     app->apply = settings_button(buttons, "Apply", 3, settings_on_apply, app);

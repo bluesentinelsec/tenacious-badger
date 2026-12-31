@@ -53,8 +53,8 @@ static const tb_data_member item_members[] = {
 static const tb_data_member hero_members[] = {
     {.name = "name",
      .kind = TB_DATA_KIND_STRING,
-     .default_json = "\"Nameless\"",
      .doc = "What the hero is called.",
+     .default_json = "\"Nameless\"",
      TB_DATA_MEMBER(hero, name)},
     {.name = "alive",
      .kind = TB_DATA_KIND_BOOL,
@@ -93,35 +93,35 @@ static const tb_data_member hero_members[] = {
      TB_DATA_MEMBER_ARRAY(hero, keys)},
     {.name = "held",
      .kind = TB_DATA_KIND_STRUCT,
+     TB_DATA_MEMBER(hero, held),
      .members = item_members,
      .member_count = 2,
-     .type = "item",
-     TB_DATA_MEMBER(hero, held)},
+     .type = "item"},
     {.name = "pack",
      .kind = TB_DATA_KIND_STRUCT,
+     TB_DATA_MEMBER_ARRAY(hero, pack),
      .members = item_members,
      .member_count = 2,
-     .type = "item",
-     TB_DATA_MEMBER_ARRAY(hero, pack)},
+     .type = "item"},
 };
 
 #define HERO_MEMBERS TB_TEST_COUNT_OF(hero_members)
 
 static hero a_hero(void)
 {
-    return (hero){.name = "Brock",
-                  .alive = true,
-                  .lives = 2,
-                  .level = 12,
-                  .score = INT64_C(5000000000),
-                  .health = 0.3f,
-                  .distance = 1234.5,
-                  .job = 2,
-                  .at = {1.0f, 2.5f, -3.0f},
-                  .tint = {1.0f, 0.5f, 0.25f, 1.0f},
-                  .keys = {7, 8, 9},
-                  .held = {.name = "sword", .count = 1},
-                  .pack = {{.name = "apple", .count = 5}, {.name = "rope", .count = 2}}};
+    return TB_LITERAL(hero){.name = "Brock",
+                            .alive = true,
+                            .lives = 2,
+                            .level = 12,
+                            .score = INT64_C(5000000000),
+                            .health = 0.3f,
+                            .distance = 1234.5,
+                            .job = 2,
+                            .at = {1.0f, 2.5f, -3.0f},
+                            .tint = {1.0f, 0.5f, 0.25f, 1.0f},
+                            .keys = {7, 8, 9},
+                            .held = {.name = "sword", .count = 1},
+                            .pack = {{.name = "apple", .count = 5}, {.name = "rope", .count = 2}}};
 }
 
 /* The text of a structure as tb_data_struct_save() writes it, for tb_free(). */
@@ -134,7 +134,7 @@ static char *saved_text(const hero *value)
     TB_TEST_REQUIRE_UINT(tb_data_struct_save(hero_members, HERO_MEMBERS, value, &sink, NULL), ==,
                          TB_DATA_OK);
     const unsigned char *const bytes = tb_stream_buffer_bytes(&sink, &length);
-    char *const text = tb_calloc(length + 1, 1);
+    char *const text = (char *)tb_calloc(length + 1, 1);
     memcpy(text, bytes, length);
     (void)tb_stream_close(&sink);
     return text;
@@ -155,7 +155,7 @@ static tb_data_result load_text(hero *value, const char *text, tb_data_struct_er
 TB_TEST(data_struct, a_member_is_read_and_written_by_its_offset_and_size)
 {
     hero value = a_hero();
-    tb_data_value held = {0};
+    tb_data_value held = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_data_member_get(&hero_members[0], &value, 0, &held));
     TB_TEST_EXPECT_UINT(held.kind, ==, TB_DATA_KIND_STRING);
@@ -179,7 +179,7 @@ TB_TEST(data_struct, a_member_is_read_and_written_by_its_offset_and_size)
     /* A structure is no one value. */
     TB_TEST_EXPECT(!tb_data_member_get(&hero_members[11], &value, 0, &held));
 
-    held = (tb_data_value){.kind = TB_DATA_KIND_INT, .integer = -128};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_INT, .integer = -128};
     TB_TEST_EXPECT(tb_data_member_set(&hero_members[2], &value, 0, &held));
     TB_TEST_EXPECT_INT(value.lives, ==, -128);
     /* More than its byte holds, a value of another kind, a text that does
@@ -187,9 +187,9 @@ TB_TEST(data_struct, a_member_is_read_and_written_by_its_offset_and_size)
     held.integer = 200;
     TB_TEST_EXPECT(!tb_data_member_set(&hero_members[2], &value, 0, &held));
     TB_TEST_EXPECT(!tb_data_member_set(&hero_members[0], &value, 0, &held));
-    held = (tb_data_value){.kind = TB_DATA_KIND_STRING, .text = "A name of sixteen"};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_STRING, .text = "A name of sixteen"};
     TB_TEST_EXPECT(!tb_data_member_set(&hero_members[0], &value, 0, &held));
-    held = (tb_data_value){.kind = TB_DATA_KIND_ENUM, .choice = 3};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_ENUM, .choice = 3};
     TB_TEST_EXPECT(!tb_data_member_set(&hero_members[7], &value, 0, &held));
     TB_TEST_EXPECT_INT(value.lives, ==, -128);
     TB_TEST_EXPECT_STRING(value.name, ==, "Brock");
@@ -217,7 +217,7 @@ TB_TEST(data_struct, a_value_is_checked_against_its_range_and_kept_within_it)
     tb_data_member_keep(level, &held);
     TB_TEST_EXPECT_INT(held.integer, ==, 99);
     /* One bound alone: the other is infinite. */
-    held = (tb_data_value){.kind = TB_DATA_KIND_FLOAT, .number = 1e300};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_FLOAT, .number = 1e300};
     TB_TEST_EXPECT_POINTER(tb_data_member_check(distance, &held), ==, NULL);
     held.number = -1.0;
     TB_TEST_EXPECT_STRING(tb_data_member_check(distance, &held), ==, "below its minimum");
@@ -225,12 +225,12 @@ TB_TEST(data_struct, a_value_is_checked_against_its_range_and_kept_within_it)
     TB_TEST_EXPECT_FLOAT(held.number, ==, 0.0);
     held.number = (double)NAN;
     TB_TEST_EXPECT_STRING(tb_data_member_check(distance, &held), ==, "not a number");
-    held = (tb_data_value){.kind = TB_DATA_KIND_ENUM, .choice = 7};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_ENUM, .choice = 7};
     TB_TEST_EXPECT_STRING(tb_data_member_check(&hero_members[7], &held), ==,
                           "not one of its choices");
     TB_TEST_EXPECT_STRING(tb_data_member_check(level, &held), ==, "of another kind");
     /* With both bounds 0, any number. */
-    held = (tb_data_value){.kind = TB_DATA_KIND_INT, .integer = -4000000};
+    held = TB_LITERAL(tb_data_value){.kind = TB_DATA_KIND_INT, .integer = -4000000};
     TB_TEST_EXPECT_POINTER(tb_data_member_check(&hero_members[4], &held), ==, NULL);
 }
 
@@ -271,7 +271,7 @@ TB_TEST(data_struct, defaults_are_set_from_the_table)
          .default_json = "\"one\"",
          TB_DATA_MEMBER(hero, level)},
     };
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_data_struct_defaults(wrong, 1, &value, &error), ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_STRING(error.member, ==, "level");
     TB_TEST_EXPECT_STRING(error.reason, ==, "not a whole number");
@@ -283,7 +283,7 @@ TB_TEST(data_struct, defaults_are_set_from_the_table)
 TB_TEST(data_struct, two_structures_are_compared_by_their_members)
 {
     hero left = a_hero();
-    hero right = {0};
+    hero right = TB_ZERO;
 
     memset(&right, 0x5A, sizeof(right));
     right = a_hero();
@@ -306,7 +306,7 @@ TB_TEST(data_struct, two_structures_are_compared_by_their_members)
 TB_TEST(data_struct, a_structure_is_checked_and_the_member_at_fault_is_named)
 {
     hero value = a_hero();
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_data_struct_check(hero_members, HERO_MEMBERS, &value, &error), ==,
                         TB_DATA_OK);
@@ -404,8 +404,8 @@ TB_TEST(data_struct, a_structure_is_written_as_json_a_person_can_read)
 TB_TEST(data_struct, a_structure_is_read_back_and_a_fault_names_its_member_and_line)
 {
     const hero value = a_hero();
-    hero back = {0};
-    tb_data_struct_error error = {0};
+    hero back = TB_ZERO;
+    tb_data_struct_error error = TB_ZERO;
     char *const text = saved_text(&value);
 
     TB_TEST_REQUIRE_UINT(load_text(&back, text, &error), ==, TB_DATA_OK);
@@ -481,7 +481,7 @@ TB_TEST(data_struct, a_structure_is_read_back_and_a_fault_names_its_member_and_l
 TB_TEST(data_struct, a_structure_that_cannot_be_written_names_the_member)
 {
     hero value = a_hero();
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
     tb_stream sink = {0};
 
     tb_stream_open_buffer(NULL, &sink);
@@ -518,15 +518,17 @@ TB_TEST(data_struct, a_structure_is_saved_to_a_file_and_loaded_in_one_call_each)
     char path[600] = {0};
     size_t required = 0;
     hero value = a_hero();
-    hero back = {0};
-    tb_data_struct_error error = {0};
+    hero back = TB_ZERO;
+    tb_data_struct_error error = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_path_join(tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-                     (tb_path_view){"hero.json", 9}, path, sizeof(path), &required),
-        ==, TB_PATH_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
+                                      TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                      TB_LITERAL(tb_path_view){"hero.json", 9}, path, sizeof(path),
+                                      &required),
+                         ==, TB_PATH_OK);
 
     /* 1: the defaults. 2: the file, which is not there the first time. */
     TB_TEST_REQUIRE_UINT(tb_data_struct_defaults(hero_members, HERO_MEMBERS, &back, NULL), ==,
@@ -547,7 +549,7 @@ TB_TEST(data_struct, a_structure_is_saved_to_a_file_and_loaded_in_one_call_each)
     TB_TEST_EXPECT_UINT(tb_data_struct_save_file(path, hero_members, HERO_MEMBERS, &value, &error),
                         ==, TB_DATA_INVALID);
     TB_TEST_EXPECT_STRING(error.member, ==, "health");
-    back = (hero){0};
+    back = TB_LITERAL(hero) TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_data_struct_load_file(path, hero_members, HERO_MEMBERS, &back, &error),
                          ==, TB_DATA_OK);
     TB_TEST_EXPECT_FLOAT(back.health, ==, 0.3f);
@@ -556,9 +558,10 @@ TB_TEST(data_struct, a_structure_is_saved_to_a_file_and_loaded_in_one_call_each)
                                                  HERO_MEMBERS, &back, &error),
                         ==, TB_DATA_OUTPUT_FAILED);
     TB_TEST_EXPECT(tb_str_starts_with(error.message, "no/such/place/hero.json: "));
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
                         TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
 }
 
 /* A structure is one value of a larger JSON document: written where a
@@ -566,11 +569,11 @@ TB_TEST(data_struct, a_structure_is_saved_to_a_file_and_loaded_in_one_call_each)
 TB_TEST(data_struct, a_structure_is_a_value_of_a_larger_json_document)
 {
     const hero value = a_hero();
-    hero back = {0};
+    hero back = TB_ZERO;
     tb_stream sink = {0};
     size_t length = 0;
     const tb_json_value *root = NULL;
-    tb_data_struct_error error = {0};
+    tb_data_struct_error error = TB_ZERO;
 
     tb_stream_open_buffer(NULL, &sink);
     tb_json_writer *const writer = tb_json_writer_create(&sink, TB_JSON_COMPACT, NULL);
@@ -625,22 +628,21 @@ TB_TEST(data_struct, the_table_is_a_registered_type_and_a_document_is_the_struct
     tb_data_document *document = NULL;
     tb_data_field_info field = {0};
     const hero value = a_hero();
-    hero back = {0};
-    tb_data_struct_error error = {0};
+    hero back = TB_ZERO;
+    tb_data_struct_error error = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "item"}, &item_type), ==,
-        TB_DATA_OK);
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "item"), &item_type),
+        ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_members(item_type, item_members, 2), ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "hero"}, &hero_type), ==,
-        TB_DATA_OK);
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "hero"), &hero_type),
+        ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_members(hero_type, hero_members, HERO_MEMBERS), ==,
                          TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_format(
-            registry,
-            &(tb_data_format_info){.name = "test-hero", .version = 2, .root_type = "hero"}),
+        tb_data_define_format(registry, TB_TEMPORARY(tb_data_format_info, .name = "test-hero",
+                                                     .version = 2, .root_type = "hero")),
         ==, TB_DATA_OK);
     TB_TEST_REQUIRE_UINT(tb_data_add_migration(registry, "test-hero", 1, rename_rank, NULL), ==,
                          TB_DATA_OK);
@@ -686,7 +688,7 @@ TB_TEST(data_struct, the_table_is_a_registered_type_and_a_document_is_the_struct
 
     /* An old file is migrated by the format, and what it leaves out is the
      * table's default, by the data model's own filling in. */
-    back = (hero){0};
+    back = TB_LITERAL(hero) TB_ZERO;
     TB_TEST_REQUIRE_UINT(data_load(registry,
                                    "{\"format\": \"test-hero\", \"version\": 1, \"rank\": 7}",
                                    TB_DATA_STAGE_RUN, &document, NULL),
@@ -717,13 +719,13 @@ TB_TEST(data_struct, the_table_is_a_registered_type_and_a_document_is_the_struct
     static const tb_data_member untyped[] = {
         {.name = "held",
          .kind = TB_DATA_KIND_STRUCT,
+         TB_DATA_MEMBER(hero, held),
          .members = item_members,
-         .member_count = 2,
-         TB_DATA_MEMBER(hero, held)},
+         .member_count = 2},
     };
     tb_data_type *other = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_data_define_type(registry, &(tb_data_type_info){.name = "other"}, &other), ==,
+        tb_data_define_type(registry, TB_TEMPORARY(tb_data_type_info, .name = "other"), &other), ==,
         TB_DATA_OK);
     TB_TEST_EXPECT_UINT(tb_data_add_members(other, untyped, 1), ==, TB_DATA_INVALID);
     tb_data_registry_destroy(registry);

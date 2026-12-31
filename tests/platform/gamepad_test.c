@@ -164,7 +164,7 @@ TB_TEST(platform_gamepad, a_system_opens_polls_and_closes)
 {
     tb_gamepad_system *system = NULL;
     tb_gamepad_error error = TB_GAMEPAD_ERROR_INIT;
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     const tb_gamepad_result result = tb_gamepad_system_open(&system, &error);
 
     if (result == TB_GAMEPAD_UNAVAILABLE)
@@ -182,7 +182,7 @@ TB_TEST(platform_gamepad, a_system_opens_polls_and_closes)
     for (size_t slot = 0; slot < TB_GAMEPAD_SLOT_COUNT; slot++)
     {
         tb_gamepad_state state = {0};
-        tb_gamepad_info info = {0};
+        tb_gamepad_info info = TB_ZERO;
         tb_gamepad_get_state(system, slot, &state);
         tb_gamepad_get_info(system, slot, &info);
         TB_TEST_CONTEXT("slot %zu", slot);

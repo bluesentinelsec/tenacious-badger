@@ -8,7 +8,9 @@
 /* Far beyond any useful soak run, and representable in every size_t. */
 #define TB_TEST_MAXIMUM_REPEAT_COUNT UINT64_C(1000000)
 
-_Static_assert(ULLONG_MAX == UINT64_MAX, "strtoull must cover exactly the uint64_t range");
+#if ULLONG_MAX != UINT64_MAX
+#error "strtoull must cover exactly the range of uint64_t"
+#endif
 
 /* Accept "--name" (value in the next argument) and "--name=value". */
 static bool tb_test_option_is(const char *argument, const char *name, const char **inline_value)
@@ -167,8 +169,10 @@ bool tb_test_options_parse(int argc, char **argv, tb_test_options *options, char
         argument_count = (size_t)argc - 1;
     }
     /* Every argument is at most one pattern, so argv bounds both lists. */
-    options->include_patterns = tb_test_allocate_zeroed(argument_count, sizeof(const char *));
-    options->exclude_patterns = tb_test_allocate_zeroed(argument_count, sizeof(const char *));
+    options->include_patterns =
+        (const char **)tb_test_allocate_zeroed(argument_count, sizeof(const char *));
+    options->exclude_patterns =
+        (const char **)tb_test_allocate_zeroed(argument_count, sizeof(const char *));
 
     for (size_t index = 1; index <= argument_count; index++)
     {
@@ -217,9 +221,11 @@ bool tb_test_options_parse(int argc, char **argv, tb_test_options *options, char
 
 void tb_test_options_release(tb_test_options *options)
 {
+    const tb_test_options none = TB_TEST_OPTIONS_INIT;
+
     tb_test_release(options->include_patterns);
     tb_test_release(options->exclude_patterns);
-    *options = (tb_test_options)TB_TEST_OPTIONS_INIT;
+    *options = none;
 }
 
 void tb_test_options_print_usage(FILE *stream, const char *program)

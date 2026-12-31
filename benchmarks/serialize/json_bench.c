@@ -24,12 +24,12 @@ typedef struct json_state
 
 static void run_reader(void *context)
 {
-    const json_state *const state = context;
+    const json_state *const state = (const json_state *)context;
     tb_json_reader *const reader = tb_json_reader_create(state->text, state->length, NULL, NULL);
     uint64_t events = 0;
     for (;;)
     {
-        tb_json_token token = {0};
+        tb_json_token token = TB_ZERO;
         if (tb_json_reader_next(reader, &token) != TB_JSON_OK || token.event == TB_JSON_EVENT_END)
         {
             break;
@@ -42,7 +42,7 @@ static void run_reader(void *context)
 
 static void run_parse(void *context)
 {
-    const json_state *const state = context;
+    const json_state *const state = (const json_state *)context;
     const tb_json_value *root = NULL;
     tb_arena_reset(state->arena);
     (void)tb_json_parse(state->text, state->length, NULL, state->arena, &root, NULL);
@@ -51,7 +51,7 @@ static void run_parse(void *context)
 
 static void run_write(void *context)
 {
-    const json_state *const state = context;
+    const json_state *const state = (const json_state *)context;
     tb_stream sink = {0};
     tb_json_writer *writer = NULL;
     size_t length = 0;
@@ -81,7 +81,7 @@ void tb_bench_json(tb_bench *bench)
     }
     entries = tb_bench_size(bench, JSON_BENCH_ENTRIES);
     capacity = entries * 160 + 2;
-    state.text = tb_malloc(capacity);
+    state.text = (char *)tb_malloc(capacity);
     state.text[state.length++] = '[';
     for (size_t index = 0; index < entries; index++)
     {

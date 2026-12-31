@@ -72,8 +72,8 @@ static void move(const tb_evdev_device *device, const tb_evdev_layout *layout, u
 TB_TEST(platform_gamepad_evdev, gamepads_are_told_from_other_devices)
 {
     tb_evdev_device device = xpad();
-    tb_evdev_device keyboard = {0};
-    tb_evdev_device joystick = {0};
+    tb_evdev_device keyboard = TB_ZERO;
+    tb_evdev_device joystick = TB_ZERO;
     const uint32_t trigger = 0x120u; /* BTN_TRIGGER, a joystick's. */
 
     TB_TEST_EXPECT(tb_evdev_is_gamepad(&device));
@@ -86,7 +86,7 @@ TB_TEST(platform_gamepad_evdev, gamepads_are_told_from_other_devices)
     TB_TEST_EXPECT(!tb_evdev_is_gamepad(&joystick));
     TB_TEST_EXPECT(!tb_evdev_can_rumble(&joystick));
     /* A gamepad without a stick, as a touchpad's buttons. */
-    device = (tb_evdev_device){0};
+    device = TB_LITERAL(tb_evdev_device) TB_ZERO;
     add_keys(&device, common_keys, TB_TEST_COUNT_OF(common_keys));
     TB_TEST_EXPECT(!tb_evdev_is_gamepad(&device));
     TB_TEST_EXPECT(!tb_evdev_has(device.keys, TB_EVDEV_KEY_COUNT, TB_EVDEV_KEY_COUNT));
@@ -97,7 +97,7 @@ TB_TEST(platform_gamepad_evdev, gamepads_are_told_from_other_devices)
 TB_TEST(platform_gamepad_evdev, xpad_buttons_are_by_label)
 {
     const tb_evdev_device device = xpad();
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     static const struct
     {
@@ -145,7 +145,7 @@ TB_TEST(platform_gamepad_evdev, xpad_buttons_are_by_label)
 TB_TEST(platform_gamepad_evdev, xpad_axes_scale_to_the_standard_ranges)
 {
     const tb_evdev_device device = xpad();
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
 
     tb_evdev_layout_make(&device, &layout);
@@ -184,7 +184,7 @@ TB_TEST(platform_gamepad_evdev, xpad_axes_scale_to_the_standard_ranges)
 TB_TEST(platform_gamepad_evdev, playstation_buttons_are_by_place)
 {
     tb_evdev_device device = {.vendor = TB_EVDEV_VENDOR_SONY, .product = 0x0ce6};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     const uint32_t digital[] = {TB_EVDEV_BTN_TL2, TB_EVDEV_BTN_TR2};
 
@@ -275,7 +275,7 @@ TB_TEST(platform_gamepad_evdev, dualsense_and_edge_by_place)
     for (size_t pad = 0; pad < TB_TEST_COUNT_OF(products); pad++)
     {
         const tb_evdev_device device = dualsense(products[pad]);
-        tb_evdev_layout layout = {0};
+        tb_evdev_layout layout = TB_ZERO;
         tb_gamepad_state state = {.connected = true};
         const bool edge = products[pad] == TB_EVDEV_DUALSENSE_EDGE;
         tb_evdev_layout_make(&device, &layout);
@@ -338,7 +338,7 @@ TB_TEST(platform_gamepad_evdev, dualsense_touchpad_and_motion_are_not_gamepads)
 TB_TEST(platform_gamepad_evdev, nintendo_triggers_are_digital)
 {
     tb_evdev_device device = {.vendor = TB_EVDEV_VENDOR_NINTENDO, .product = 0x2009};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     const uint32_t extra[] = {TB_EVDEV_BTN_TL2,       TB_EVDEV_BTN_TR2,
                               TB_EVDEV_BTN_DPAD_UP,   TB_EVDEV_BTN_DPAD_DOWN,
@@ -378,7 +378,7 @@ TB_TEST(platform_gamepad_evdev, nintendo_triggers_are_digital)
 TB_TEST(platform_gamepad_evdev, switch2_pro_faces_by_place)
 {
     tb_evdev_device device = {.vendor = TB_EVDEV_VENDOR_NINTENDO, .product = TB_EVDEV_SWITCH2_PRO};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     const uint32_t key_record = 0xa7u;
     const uint32_t btn_c = 0x132u;
@@ -413,11 +413,11 @@ TB_TEST(platform_gamepad_evdev, switch2_pro_faces_by_place)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(rows); index++)
     {
         TB_TEST_CONTEXT("code 0x%x", (unsigned)rows[index].code);
-        state = (tb_gamepad_state){.connected = true};
+        state = TB_LITERAL(tb_gamepad_state){.connected = true};
         press(&device, &layout, rows[index].code, &state);
         TB_TEST_EXPECT_HEX(state.buttons, ==, (uint32_t)(1u << (unsigned)rows[index].button));
     }
-    state = (tb_gamepad_state){.connected = true};
+    state = TB_LITERAL(tb_gamepad_state){.connected = true};
     press(&device, &layout, TB_EVDEV_BTN_MODE, &state);
     press(&device, &layout, key_record, &state);
     press(&device, &layout, btn_c, &state);
@@ -448,7 +448,7 @@ TB_TEST(platform_gamepad_evdev, switch2_pro_faces_by_place)
 TB_TEST(platform_gamepad_evdev, steam_deck_triggers_and_back_buttons)
 {
     tb_evdev_device device = {.vendor = 0x28de, .product = 0x1205};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     const uint32_t grips[] = {TB_EVDEV_BTN_GRIPL, TB_EVDEV_BTN_GRIPR, TB_EVDEV_BTN_GRIPL2,
                               TB_EVDEV_BTN_GRIPR2};
@@ -481,7 +481,7 @@ TB_TEST(platform_gamepad_evdev, steam_deck_triggers_and_back_buttons)
 TB_TEST(platform_gamepad_evdev, generic_pads_put_the_right_stick_on_z)
 {
     tb_evdev_device device = {.vendor = 0x0079, .product = 0x0006};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
 
     add_keys(&device, common_keys, TB_TEST_COUNT_OF(common_keys));
@@ -500,7 +500,7 @@ TB_TEST(platform_gamepad_evdev, generic_pads_put_the_right_stick_on_z)
     TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_RIGHT_Y], ==, 1.0f);
 
     /* With neither, no right stick and no triggers. */
-    device = (tb_evdev_device){0};
+    device = TB_LITERAL(tb_evdev_device) TB_ZERO;
     add_keys(&device, common_keys, TB_TEST_COUNT_OF(common_keys));
     add_axis(&device, TB_EVDEV_ABS_X, 0, 255);
     add_axis(&device, TB_EVDEV_ABS_Y, 0, 255);
@@ -515,7 +515,7 @@ TB_TEST(platform_gamepad_evdev, generic_pads_put_the_right_stick_on_z)
 TB_TEST(platform_gamepad_evdev, xpad_dpad_as_buttons)
 {
     tb_evdev_device device = {.vendor = 0x045e, .product = 0x028e};
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.connected = true};
     const uint32_t happy[] = {TB_EVDEV_BTN_TRIGGER_HAPPY1, TB_EVDEV_BTN_TRIGGER_HAPPY2,
                               TB_EVDEV_BTN_TRIGGER_HAPPY3, TB_EVDEV_BTN_TRIGGER_HAPPY4};
@@ -542,7 +542,7 @@ TB_TEST(platform_gamepad_evdev, xpad_dpad_as_buttons)
 TB_TEST(platform_gamepad_evdev, a_resync_reads_the_whole_state)
 {
     const tb_evdev_device device = xpad();
-    tb_evdev_layout layout = {0};
+    tb_evdev_layout layout = TB_ZERO;
     tb_gamepad_state state = {.buttons = 0xffffu};
     uint8_t keys_down[TB_EVDEV_KEY_COUNT / 8u] = {0};
     int32_t values[TB_EVDEV_ABS_COUNT] = {0};
@@ -589,9 +589,9 @@ typedef struct mapped_pad
 
 static void map_pad(mapped_pad *pad, const tb_evdev_device *device, const char *line)
 {
-    tb_gamepad_mapping_line parsed = {0};
+    tb_gamepad_mapping_line parsed = TB_ZERO;
 
-    *pad = (mapped_pad){.device = *device};
+    *pad = TB_LITERAL(mapped_pad){.device = *device};
     tb_evdev_joystick_make(&pad->device, &pad->joystick);
     TB_TEST_REQUIRE(tb_gamepad_mapping_parse(line, tb_str_length(line), &parsed));
     pad->mapping = parsed.mapping;
@@ -639,7 +639,7 @@ TB_TEST(platform_gamepad_evdev, an_xbox_pad_is_numbered_as_its_line_names_it)
         {TB_EVDEV_BTN_THUMBR, TB_GAMEPAD_BUTTON_RIGHT_STICK},
     };
     const tb_evdev_device device = xpad();
-    mapped_pad pad = {0};
+    mapped_pad pad = TB_ZERO;
     tb_gamepad_state state = {0};
 
     map_pad(&pad, &device, XBOX_360_LINE);
@@ -740,7 +740,7 @@ static tb_evdev_device steam_deck(void)
 TB_TEST(platform_gamepad_evdev, the_steam_deck_is_numbered_as_its_line_names_it)
 {
     const tb_evdev_device device = steam_deck();
-    mapped_pad pad = {0};
+    mapped_pad pad = TB_ZERO;
     tb_gamepad_state state = {0};
 
     map_pad(&pad, &device, STEAM_DECK_LINE);
@@ -791,7 +791,7 @@ TB_TEST(platform_gamepad_evdev, a_generic_pad_is_read_by_its_line_alone)
         "start:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a2,"
         "righty:a3,lefttrigger:b6,righttrigger:b7,platform:Linux,";
     tb_evdev_device device = {.bus = 3, .vendor = 0x0079, .product = 0x0006, .version = 0x0110};
-    mapped_pad pad = {0};
+    mapped_pad pad = TB_ZERO;
     tb_gamepad_state state = {0};
 
     for (uint32_t code = TB_EVDEV_BTN_TRIGGER; code < TB_EVDEV_BTN_TRIGGER + 12u; code++)
@@ -836,7 +836,7 @@ TB_TEST(platform_gamepad_evdev, a_generic_pad_is_read_by_its_line_alone)
 TB_TEST(platform_gamepad_evdev, a_joysticks_resync_reads_the_whole_state)
 {
     const tb_evdev_device device = xpad();
-    mapped_pad pad = {0};
+    mapped_pad pad = TB_ZERO;
     uint8_t keys_down[TB_EVDEV_KEY_COUNT / 8u] = {0};
     int32_t values[TB_EVDEV_ABS_COUNT] = {0};
     tb_gamepad_state state = {0};
@@ -872,9 +872,9 @@ TB_TEST(platform_gamepad_evdev, a_pads_other_devices_are_no_joysticks)
     static const uint32_t stick_keys[] = {TB_EVDEV_BTN_TRIGGER, 0x121u};
     tb_evdev_device touchpad = {.bus = 3, .vendor = 0x054c, .product = 0x0ce6, .version = 0x8111};
     tb_evdev_device motion = touchpad;
-    tb_evdev_device keyboard = {0};
-    tb_evdev_device flight_stick = {0};
-    tb_evdev_device wheel = {0};
+    tb_evdev_device keyboard = TB_ZERO;
+    tb_evdev_device flight_stick = TB_ZERO;
+    tb_evdev_device wheel = TB_ZERO;
     const tb_evdev_device pad = xpad();
 
     add_keys(&touchpad, touchpad_keys, TB_TEST_COUNT_OF(touchpad_keys));
@@ -930,7 +930,8 @@ TB_TEST(platform_gamepad_evdev, a_devices_guid_is_sdls)
 
     /* The Xbox One S pad over Bluetooth, whose newer firmware has a share
      * button and another version, is read by the older version's line. */
-    device = (tb_evdev_device){.bus = 5, .vendor = 0x045e, .product = 0x0b05, .version = 0x0903};
+    device = TB_LITERAL(tb_evdev_device){
+        .bus = 5, .vendor = 0x045e, .product = 0x0b05, .version = 0x0903};
     guid = tb_evdev_guid(&device, NULL);
     tb_gamepad_guid_text(&guid, text);
     TB_TEST_EXPECT_STRING(text, ==, "050000005e040000050b000003090000");
@@ -940,7 +941,8 @@ TB_TEST(platform_gamepad_evdev, a_devices_guid_is_sdls)
     TB_TEST_EXPECT_STRING(text, ==, "050000005e040000050b000002090000");
 
     /* The Atari VCS pads' version changes with their firmware. */
-    device = (tb_evdev_device){.bus = 3, .vendor = 0x3250, .product = 0x1002, .version = 0x0321};
+    device = TB_LITERAL(tb_evdev_device){
+        .bus = 3, .vendor = 0x3250, .product = 0x1002, .version = 0x0321};
     guid = tb_evdev_guid(&device, NULL);
     tb_gamepad_guid_text(&guid, text);
     TB_TEST_EXPECT_STRING(text, ==, "03000000503200000210000000000000");
@@ -959,9 +961,9 @@ TB_TEST(platform_gamepad_evdev, the_rules_come_first_for_the_drivers_they_know)
     device.version = 0x0111; /* The generic driver's. */
     TB_TEST_EXPECT(!tb_evdev_rules_first(&device));
     TB_TEST_EXPECT(!tb_evdev_any_version(&device));
-    device = (tb_evdev_device){.vendor = 0x057e, .product = 0x2009, .version = 0x8111};
+    device = TB_LITERAL(tb_evdev_device){.vendor = 0x057e, .product = 0x2009, .version = 0x8111};
     TB_TEST_EXPECT(tb_evdev_rules_first(&device));
-    device = (tb_evdev_device){.vendor = 0x045e, .product = 0x028e, .version = 0x8114};
+    device = TB_LITERAL(tb_evdev_device){.vendor = 0x045e, .product = 0x028e, .version = 0x8114};
     TB_TEST_EXPECT(!tb_evdev_rules_first(&device));
     TB_TEST_EXPECT(tb_evdev_any_version(&device));
 }

@@ -21,7 +21,7 @@ typedef struct base64_state
 
 static void run_encode(void *context)
 {
-    base64_state *const state = context;
+    base64_state *const state = (base64_state *)context;
     size_t written = 0;
     (void)tb_base64_encode(state->bytes, state->size, 0, state->text, state->text_length, &written);
     tb_bench_keep(written);
@@ -29,7 +29,7 @@ static void run_encode(void *context)
 
 static void run_decode(void *context)
 {
-    base64_state *const state = context;
+    base64_state *const state = (base64_state *)context;
     size_t written = 0;
     (void)tb_base64_decode(state->text, state->text_length, 0, state->decoded, state->size,
                            &written, NULL);
@@ -50,14 +50,14 @@ void tb_bench_base64(tb_bench *bench)
         return;
     }
     state.size = tb_bench_size(bench, BASE64_BENCH_SIZE);
-    state.bytes = tb_malloc(state.size);
-    state.decoded = tb_malloc(state.size);
+    state.bytes = (unsigned char *)tb_malloc(state.size);
+    state.decoded = (unsigned char *)tb_malloc(state.size);
     for (size_t index = 0; index < state.size; index++)
     {
         state.bytes[index] = (unsigned char)tb_bench_random(&random);
     }
     (void)tb_base64_encoded_size(state.size, 0, &state.text_length);
-    state.text = tb_malloc(state.text_length);
+    state.text = (char *)tb_malloc(state.text_length);
     (void)tb_base64_encode(state.bytes, state.size, 0, state.text, state.text_length, &written);
     for (size_t index = 0; index < 2; index++)
     {

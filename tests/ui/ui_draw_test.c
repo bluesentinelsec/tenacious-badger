@@ -11,7 +11,7 @@ static void draw_scene(ui_fixture *fixture)
 {
     static const char *const items[] = {"One", "Two"};
 
-    if (tb_ui_begin_window(fixture->ui, "Drawn", (tb_canvas_rect){10, 10, 300, 220}, 0))
+    if (tb_ui_begin_window(fixture->ui, "Drawn", TB_LITERAL(tb_canvas_rect){10, 10, 300, 220}, 0))
     {
         tb_ui_text(fixture->ui, "Text");
         (void)tb_ui_button(fixture->ui, "Button");
@@ -47,13 +47,13 @@ static void check_canvas_clipping(float scale)
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            system,
-            &(tb_window_options){.title = "ui", .width = 400, .height = 300, .fixed_size = true},
-            &window, NULL),
+        tb_window_create(system,
+                         TB_TEMPORARY(tb_window_options, .title = "ui", .width = 400, .height = 300,
+                                      .fixed_size = true),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     options.window = window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &renderer, &error), ==, TB_RHI_OK);
 
     tb_renderer_size(renderer, &width, &height);
@@ -70,8 +70,9 @@ static void check_canvas_clipping(float scale)
     {
         texts += commands[index].type == TB_UI_COMMAND_TEXT ? 1 : 0;
     }
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 5}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_ui_draw(fixture.ui, renderer);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     tb_canvas_stats_of(renderer, &stats);
@@ -90,7 +91,7 @@ static void check_canvas_clipping(float scale)
     ui_frame(&fixture);
     const tb_ui_command *const label = ui_text_command(&fixture, "Text");
     TB_TEST_REQUIRE(label != NULL && label->clip.x >= frame_width);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     tb_ui_draw(fixture.ui, renderer);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     tb_canvas_stats_of(renderer, &stats);

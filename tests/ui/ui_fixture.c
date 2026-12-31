@@ -33,19 +33,19 @@ void ui_fixture_open(ui_fixture *fixture, float scale, uint32_t forget_frames)
 {
     tb_ui_theme theme = tb_ui_theme_dark();
 
-    *fixture = (ui_fixture){0};
+    *fixture = TB_LITERAL(ui_fixture){0};
     fixture->font = open_roboto();
     theme.fonts[TB_UI_FONT_REGULAR] = fixture->font;
     /* A size of the cases' own, so they do not follow the UI role's size,
      * which the author tunes. */
     theme.font_size = UI_FONT_SIZE;
     const tb_allocator allocator = tb_counting_allocator_start(&fixture->memory);
-    fixture->ui = tb_ui_create(
-        &(tb_ui_options){.theme = &theme, .forget_frames = forget_frames, .allocator = &allocator});
+    fixture->ui = tb_ui_create(TB_TEMPORARY(
+        tb_ui_options, .theme = &theme, .forget_frames = forget_frames, .allocator = &allocator));
     fixture->input.scale = scale;
-    fixture->input.size = (tb_vec2){800.0f * scale, 600.0f * scale};
+    fixture->input.size = TB_LITERAL(tb_vec2){800.0f * scale, 600.0f * scale};
     fixture->input.delta_seconds = 1.0 / 60.0;
-    fixture->input.mouse = (tb_vec2){-100.0f, -100.0f};
+    fixture->input.mouse = TB_LITERAL(tb_vec2){-100.0f, -100.0f};
 }
 
 void ui_fixture_close(ui_fixture *fixture)
@@ -54,7 +54,7 @@ void ui_fixture_close(ui_fixture *fixture)
     tb_font_close(fixture->font);
     TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&fixture->memory), ==, "none");
     TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&fixture->memory), ==, 0);
-    *fixture = (ui_fixture){0};
+    *fixture = TB_LITERAL(ui_fixture){0};
 }
 
 void ui_frame(ui_fixture *fixture)
@@ -72,7 +72,7 @@ void ui_move(ui_fixture *fixture, float x, float y)
 {
     const float scale = fixture->input.scale > 0.0f ? fixture->input.scale : 1.0f;
 
-    fixture->input.mouse = (tb_vec2){x * scale, y * scale};
+    fixture->input.mouse = TB_LITERAL(tb_vec2){x * scale, y * scale};
     fixture->input.mouse_outside = false;
 }
 
@@ -146,7 +146,7 @@ const tb_ui_command *ui_text_command(const ui_fixture *fixture, const char *text
 
 tb_vec2 ui_middle(tb_canvas_rect rect)
 {
-    return (tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
+    return TB_LITERAL(tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
 }
 
 tb_ui_stats ui_stats(const ui_fixture *fixture)

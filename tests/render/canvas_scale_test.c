@@ -55,20 +55,20 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
-                                          &(tb_window_options){.title = "scale",
-                                                               .width = SCALE_WINDOW_WIDTH,
-                                                               .height = SCALE_WINDOW_HEIGHT,
-                                                               .fixed_size = true},
-                                          &opened->window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "scale",
+                                      .width = SCALE_WINDOW_WIDTH, .height = SCALE_WINDOW_HEIGHT,
+                                      .fixed_size = true),
+                         &opened->window, NULL),
+        ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
     opened->font = open_roboto();
 }
@@ -92,8 +92,10 @@ static void move_to_scale(screen *opened, double scale)
 static void begin(screen *opened)
 {
     tb_camera camera = tb_camera_perspective(1.2f);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 0, 5}, (tb_vec3){0, 0, 0}));
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 0, 5}, TB_LITERAL(tb_vec3){0, 0, 0}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
 }
 
 /* What a frame sees of the scale: the logical view's, and the text's
@@ -101,7 +103,7 @@ static void begin(screen *opened)
 static void expect_frame_at_scale(screen *opened, float scale)
 {
     const tb_text text = TB_TEXT("Moving monitors");
-    tb_canvas_view view = {0};
+    tb_canvas_view view = TB_ZERO;
     tb_vec2 measured = {0};
     tb_font_text_size pixels = {0};
     uint32_t width = 0;
@@ -119,8 +121,8 @@ static void expect_frame_at_scale(screen *opened, float scale)
     tb_font_measure_text(opened->font, text, 16.0f * scale, NULL, &pixels);
     TB_TEST_EXPECT_FLOAT_NEAR(measured.x * scale, pixels.width, 0.001f);
     TB_TEST_EXPECT_FLOAT_NEAR(measured.y * scale, pixels.height, 0.001f);
-    tb_canvas_draw_text(opened->renderer, opened->font, text, 16.0f, (tb_vec2){4, 4},
-                        (tb_vec4){1, 1, 1, 1}, NULL);
+    tb_canvas_draw_text(opened->renderer, opened->font, text, 16.0f, TB_LITERAL(tb_vec2){4, 4},
+                        TB_LITERAL(tb_vec4){1, 1, 1, 1}, NULL);
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
 }
 

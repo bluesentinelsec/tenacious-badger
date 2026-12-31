@@ -3,13 +3,14 @@
  * what arrived on each stream; it is not registered with CTest directly. */
 #include "badger/fmt.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <stdarg.h>
 
 static size_t print_with_list(const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
 
     va_start(arguments, format);

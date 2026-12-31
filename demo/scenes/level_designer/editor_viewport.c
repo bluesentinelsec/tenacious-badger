@@ -55,16 +55,16 @@ static tb_vec3 view_axis(editor_handle handle)
     switch (handle)
     {
     case EDITOR_HANDLE_X:
-        return (tb_vec3){1.0f, 0.0f, 0.0f};
+        return TB_LITERAL(tb_vec3){1.0f, 0.0f, 0.0f};
     case EDITOR_HANDLE_Y:
-        return (tb_vec3){0.0f, 1.0f, 0.0f};
+        return TB_LITERAL(tb_vec3){0.0f, 1.0f, 0.0f};
     case EDITOR_HANDLE_Z:
-        return (tb_vec3){0.0f, 0.0f, 1.0f};
+        return TB_LITERAL(tb_vec3){0.0f, 0.0f, 1.0f};
     case EDITOR_HANDLE_NONE:
     case EDITOR_HANDLE_COUNT:
         break;
     }
-    return (tb_vec3){0};
+    return TB_LITERAL(tb_vec3){0};
 }
 
 /* Place the camera by its turn, its slope and its distance from what it
@@ -169,7 +169,7 @@ static editor_handle view_handle_at(level_editor *editor, tb_vec2 position)
 
 static void view_on_press(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_world *const world = &editor->world;
 
     editor->mouse = event->position;
@@ -228,7 +228,7 @@ static void view_on_press(const tb_gui_event *event, void *user)
 
 static void view_on_release(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     if (event->button == TB_MOUSE_BUTTON_RIGHT)
     {
@@ -293,7 +293,7 @@ static void view_drag_handle(level_editor *editor, tb_vec2 position)
 
 static void view_on_motion(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_world *const world = &editor->world;
     const tb_vec2 moved = {event->position.x - editor->mouse.x,
                            event->position.y - editor->mouse.y};
@@ -338,7 +338,7 @@ static void view_on_motion(const tb_gui_event *event, void *user)
 
 static void view_on_wheel(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     editor->distance = view_clamp(editor->distance * (1.0f - event->wheel.y * VIEW_ZOOM),
                                   VIEW_NEAREST, VIEW_FARTHEST);
@@ -347,7 +347,7 @@ static void view_on_wheel(const tb_gui_event *event, void *user)
 
 static void view_on_leave(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)event;
     editor->cursor_on = false;
@@ -358,7 +358,7 @@ static void view_on_leave(const tb_gui_event *event, void *user)
 /* Something dragged is over the scene: the ground under it is marked. */
 static void view_on_drag(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     view_point(editor, event->position);
     editor->dropping = true;
@@ -369,7 +369,7 @@ static void view_on_drag(const tb_gui_event *event, void *user)
  * where it lands, and the material colors the actor it lands on. */
 static void view_on_drop(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_world *const world = &editor->world;
     const tb_gui_drag *const drag = event->drag;
     level_kind kind = LEVEL_CRATE;
@@ -434,7 +434,7 @@ static void view_paint_outline(const level_editor *editor, tb_gui_paint *paint,
      * on the display as its outline is. */
     const tb_vec3 right = {cosf(editor->yaw), 0.0f, -sinf(editor->yaw)};
     const tb_vec3 edge = tb_vec3_add(center, tb_vec3_scale(right, level_actor_radius(actor)));
-    tb_vec2 points[VIEW_OUTLINE_SEGMENTS + 1] = {0};
+    tb_vec2 points[VIEW_OUTLINE_SEGMENTS + 1] = TB_ZERO;
     tb_vec2 middle = {0};
     tb_vec2 rim = {0};
 
@@ -448,7 +448,7 @@ static void view_paint_outline(const level_editor *editor, tb_gui_paint *paint,
     {
         const float angle = 2.0f * TB_PI * (float)segment / (float)VIEW_OUTLINE_SEGMENTS;
         points[segment] =
-            (tb_vec2){middle.x + cosf(angle) * radius, middle.y + sinf(angle) * radius};
+            TB_LITERAL(tb_vec2){middle.x + cosf(angle) * radius, middle.y + sinf(angle) * radius};
     }
     tb_gui_paint_polyline(paint, points, VIEW_OUTLINE_SEGMENTS + 1, thickness, color);
 }
@@ -472,9 +472,10 @@ static void view_paint_handles(const level_editor *editor, tb_gui_paint *paint,
         tb_gui_paint_circle(paint, to, hot ? VIEW_HANDLE_TIP + 2.0f : VIEW_HANDLE_TIP, color);
         tb_gui_paint_text(
             paint,
-            &(tb_gui_text_block){.text = tb_text_from_cstr(view_axis_names[handle]),
-                                 .anchor = TB_GUI_ANCHOR_W},
-            (tb_canvas_rect){to.x + VIEW_HANDLE_TIP + 4.0f, to.y - 10.0f, 24.0f, 20.0f}, color);
+            TB_TEMPORARY(tb_gui_text_block, .text = tb_text_from_cstr(view_axis_names[handle]),
+                         .anchor = TB_GUI_ANCHOR_W),
+            TB_LITERAL(tb_canvas_rect){to.x + VIEW_HANDLE_TIP + 4.0f, to.y - 10.0f, 24.0f, 20.0f},
+            color);
     }
 }
 
@@ -507,15 +508,16 @@ static void view_paint_figures(level_editor *editor, tb_widget surface, tb_gui_p
     {
         return;
     }
-    tb_gui_paint_fill(paint, plate, 6.0f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.45f});
-    tb_gui_paint_text(paint, &block,
-                      (tb_canvas_rect){plate.x + 10.0f, plate.y, plate.width - 20.0f, plate.height},
-                      (tb_vec4){1.0f, 1.0f, 1.0f, 0.92f});
+    tb_gui_paint_fill(paint, plate, 6.0f, TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.45f});
+    tb_gui_paint_text(
+        paint, &block,
+        TB_LITERAL(tb_canvas_rect){plate.x + 10.0f, plate.y, plate.width - 20.0f, plate.height},
+        TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 0.92f});
 }
 
 static void view_paint(tb_widget surface, tb_gui_paint *paint, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const level_world *const world = &editor->world;
     const tb_vec4 accent = editor_color(editor, TB_UI_COLOR_ACCENT);
     const uint32_t primary = level_editor_primary(editor);
@@ -557,21 +559,22 @@ static tb_vec2 view_gizmo_end(const level_editor *editor, tb_canvas_rect rect, e
     const float reach = rect.width * 0.5f - VIEW_GIZMO_BALL - 2.0f;
 
     *depth = seen.z;
-    return (tb_vec2){rect.x + rect.width * 0.5f + seen.x * reach,
-                     rect.y + rect.height * 0.5f - seen.y * reach};
+    return TB_LITERAL(tb_vec2){rect.x + rect.width * 0.5f + seen.x * reach,
+                               rect.y + rect.height * 0.5f - seen.y * reach};
 }
 
 static void view_gizmo_paint(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const level_editor *const editor = user;
+    const level_editor *const editor = (const level_editor *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_vec2 middle = {rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
     editor_handle order[] = {EDITOR_HANDLE_X, EDITOR_HANDLE_Y, EDITOR_HANDLE_Z};
     float depths[EDITOR_COUNT_OF(order)] = {0};
-    tb_vec2 ends[EDITOR_COUNT_OF(order)] = {0};
+    tb_vec2 ends[EDITOR_COUNT_OF(order)] = TB_ZERO;
 
     (void)widget;
-    tb_gui_paint_circle(paint, middle, rect.width * 0.5f, (tb_vec4){0.0f, 0.0f, 0.0f, 0.32f});
+    tb_gui_paint_circle(paint, middle, rect.width * 0.5f,
+                        TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 0.32f});
     for (size_t index = 0; index < EDITOR_COUNT_OF(order); index++)
     {
         ends[index] = view_gizmo_end(editor, rect, order[index], &depths[index]);
@@ -600,13 +603,14 @@ static void view_gizmo_paint(tb_widget widget, tb_gui_paint *paint, void *user)
         const tb_vec4 color = view_axis_colors[order[index]];
         tb_gui_paint_line(paint, middle, ends[index], 2.5f, color);
         tb_gui_paint_circle(paint, ends[index], VIEW_GIZMO_BALL, color);
-        tb_gui_paint_text(
-            paint,
-            &(tb_gui_text_block){.text = tb_text_from_cstr(view_axis_names[order[index]]),
-                                 .anchor = TB_GUI_ANCHOR_CENTER},
-            (tb_canvas_rect){ends[index].x - VIEW_GIZMO_BALL, ends[index].y - VIEW_GIZMO_BALL,
-                             2.0f * VIEW_GIZMO_BALL, 2.0f * VIEW_GIZMO_BALL},
-            (tb_vec4){0.05f, 0.05f, 0.07f, 1.0f});
+        tb_gui_paint_text(paint,
+                          TB_TEMPORARY(tb_gui_text_block,
+                                       .text = tb_text_from_cstr(view_axis_names[order[index]]),
+                                       .anchor = TB_GUI_ANCHOR_CENTER),
+                          TB_LITERAL(tb_canvas_rect){
+                              ends[index].x - VIEW_GIZMO_BALL, ends[index].y - VIEW_GIZMO_BALL,
+                              2.0f * VIEW_GIZMO_BALL, 2.0f * VIEW_GIZMO_BALL},
+                          TB_LITERAL(tb_vec4){0.05f, 0.05f, 0.07f, 1.0f});
     }
 }
 
@@ -614,7 +618,7 @@ static void view_gizmo_paint(tb_widget widget, tb_gui_paint *paint, void *user)
  * gizmo, at the whole level. */
 static void view_gizmo_click(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_canvas_rect rect = tb_widget_rect(event->widget);
 
     for (int handle = EDITOR_HANDLE_X; handle < EDITOR_HANDLE_COUNT; handle++)
@@ -643,25 +647,25 @@ static void view_gizmo_click(const tb_gui_event *event, void *user)
 tb_widget editor_build_viewport(level_editor *editor, tb_widget parent)
 {
     const tb_widget surface =
-        tb_surface(parent, &(tb_surface_desc){.draw = view_paint, .user = editor});
+        tb_surface(parent, TB_TEMPORARY(tb_surface_desc, .draw = view_paint, .user = editor));
     /* Over the scene: the gizmo in its top right corner, and nothing in
      * the rest of the overlay, where the mouse is the scene's. */
     const tb_widget overlay = tb_surface_overlay(surface);
-    const tb_widget gizmo =
-        tb_canvas_widget(overlay, &(tb_canvas_widget_desc){.width = VIEW_GIZMO_SIZE,
-                                                           .height = VIEW_GIZMO_SIZE,
-                                                           .draw = view_gizmo_paint,
-                                                           .user = editor});
+    const tb_widget gizmo = tb_canvas_widget(
+        overlay, TB_TEMPORARY(tb_canvas_widget_desc, .width = VIEW_GIZMO_SIZE,
+                              .height = VIEW_GIZMO_SIZE, .draw = view_gizmo_paint, .user = editor));
 
     editor->widgets.surface = surface;
     editor->widgets.gizmo = gizmo;
     /* What draws itself says what it is. */
     (void)tb_widget_set_accessible_name(surface, "Scene");
     (void)tb_widget_set_accessible_name(gizmo, "View gizmo");
-    (void)tb_tooltip(gizmo, &(tb_tooltip_desc){.text = "Click an axis to look along it"});
-    (void)tb_grid(gizmo, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_N | TB_STICKY_E});
-    (void)tb_grid_column_configure(overlay, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(overlay, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_tooltip(gizmo,
+                     TB_TEMPORARY(tb_tooltip_desc, .text = "Click an axis to look along it"));
+    (void)tb_grid(gizmo,
+                  TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_N | TB_STICKY_E));
+    (void)tb_grid_column_configure(overlay, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(overlay, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_bind(gizmo, TB_GUI_EVENT_CLICK, view_gizmo_click, editor);
     (void)tb_bind(surface, TB_GUI_EVENT_PRESS, view_on_press, editor);
     (void)tb_bind(surface, TB_GUI_EVENT_RELEASE, view_on_release, editor);

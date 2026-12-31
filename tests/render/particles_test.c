@@ -113,11 +113,11 @@ TB_TEST(particles, they_set_out_within_the_spread_of_where_it_faces)
 
     effect.most = 200;
     effect.spread = 0.5f;
-    effect.box = (tb_vec3){0.0f, 2.0f, 0.0f};
+    effect.box = TB_LITERAL(tb_vec3){0.0f, 2.0f, 0.0f};
     particles = tb_particles_create(&effect, NULL);
     /* Its up is the world's +X. */
-    tb_particles_place(particles, (tb_vec3){10, 0, 0},
-                       tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, -TB_PI * 0.5f));
+    tb_particles_place(particles, TB_LITERAL(tb_vec3){10, 0, 0},
+                       tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, -TB_PI * 0.5f));
     TB_TEST_EXPECT_UINT(tb_particles_burst(particles, 200), ==, 200u);
     alive = tb_particles_alive(particles, &count);
     for (size_t index = 0; index < count; index++)
@@ -139,8 +139,8 @@ TB_TEST(particles, what_moves_leaves_a_trail)
     effect.speed_least = 0.0f;
     effect.speed_most = 0.0f;
     particles = tb_particles_create(&effect, NULL);
-    tb_particles_place(particles, (tb_vec3){5, 0, 0}, tb_quat_identity());
-    tb_particles_place(particles, (tb_vec3){10, 0, 0}, tb_quat_identity());
+    tb_particles_place(particles, TB_LITERAL(tb_vec3){5, 0, 0}, tb_quat_identity());
+    tb_particles_place(particles, TB_LITERAL(tb_vec3){10, 0, 0}, tb_quat_identity());
     tb_particles_update(particles, 0.5f);
     alive = tb_particles_alive(particles, &count);
     TB_TEST_REQUIRE_UINT(count, ==, 5u);
@@ -159,7 +159,7 @@ TB_TEST(particles, they_fall_as_far_as_a_steady_pull_takes_them)
     size_t count = 0;
 
     effect.rate = 0.0f;
-    effect.pull = (tb_vec3){0, -10.0f, 0};
+    effect.pull = TB_LITERAL(tb_vec3){0, -10.0f, 0};
     particles = tb_particles_create(&effect, NULL);
     (void)tb_particles_burst(particles, 1);
     for (int step = 0; step < 8; step++)
@@ -180,7 +180,7 @@ TB_TEST(particles, drag_gives_them_the_airs_velocity)
     size_t count = 0;
 
     effect.rate = 0.0f;
-    effect.wind = (tb_vec3){3, 0, 0};
+    effect.wind = TB_LITERAL(tb_vec3){3, 0, 0};
     effect.drag = 20.0f;
     particles = tb_particles_create(&effect, NULL);
     (void)tb_particles_burst(particles, 1);

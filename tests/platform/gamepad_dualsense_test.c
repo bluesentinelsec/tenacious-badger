@@ -174,7 +174,7 @@ TB_TEST(platform_gamepad_dualsense, start_over_usb)
 {
     tb_dualsense pad = {0};
 
-    fake = (fake_pad){0};
+    fake = TB_LITERAL(fake_pad){0};
     pad = start(&tb_dualsense_driver, false);
     TB_TEST_REQUIRE_UINT(fake.features, ==, 2u);
     TB_TEST_EXPECT_HEX(fake.asked[0], ==, TB_DUALSENSE_FEATURE_PAIRING);
@@ -200,7 +200,7 @@ TB_TEST(platform_gamepad_dualsense, start_over_bluetooth)
 {
     tb_dualsense pad = {0};
 
-    fake = (fake_pad){0};
+    fake = TB_LITERAL(fake_pad){0};
     pad = start(&tb_dualsense_driver, true);
     TB_TEST_REQUIRE_UINT(fake.features, ==, 3u);
     TB_TEST_EXPECT_HEX(fake.asked[0], ==, TB_DUALSENSE_FEATURE_CALIBRATION);
@@ -229,22 +229,22 @@ TB_TEST(platform_gamepad_dualsense, unread_features_are_not_known)
 {
     tb_dualsense pad = {0};
 
-    fake = (fake_pad){.bad_crc = true};
+    fake = TB_LITERAL(fake_pad){.bad_crc = true};
     pad = start(&tb_dualsense_driver, true);
     TB_TEST_EXPECT_HEX(tb_dualsense_driver.identity(&pad), ==, 0u);
     TB_TEST_EXPECT(!pad.vibration_v2);
 
-    fake = (fake_pad){.refuse = true};
+    fake = TB_LITERAL(fake_pad){.refuse = true};
     pad = start(&tb_dualsense_driver, false);
     TB_TEST_EXPECT_HEX(tb_dualsense_driver.identity(&pad), ==, 0u);
     TB_TEST_EXPECT(!pad.vibration_v2);
     TB_TEST_EXPECT_UINT(fake.outputs, ==, 1u);
 
     /* Update 2.20 takes the older flag; every Edge the newer, unasked. */
-    fake = (fake_pad){.old_firmware = true};
+    fake = TB_LITERAL(fake_pad){.old_firmware = true};
     pad = start(&tb_dualsense_driver, false);
     TB_TEST_EXPECT(!pad.vibration_v2);
-    fake = (fake_pad){.old_firmware = true};
+    fake = TB_LITERAL(fake_pad){.old_firmware = true};
     pad = start(&tb_dualsense_edge_driver, false);
     TB_TEST_EXPECT(pad.edge);
     TB_TEST_EXPECT(pad.vibration_v2);

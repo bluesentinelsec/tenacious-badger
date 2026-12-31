@@ -13,7 +13,8 @@ static tb_rhi_result reject_upload(tb_renderer_upload_target target, tb_renderer
 {
     (void)target;
     (void)source;
-    *error = (tb_rhi_error){.result = TB_RHI_OUT_OF_MEMORY, .message = "injected upload failure"};
+    *error = TB_LITERAL(tb_rhi_error){.result = TB_RHI_OUT_OF_MEMORY,
+                                      .message = "injected upload failure"};
     return error->result;
 }
 
@@ -25,7 +26,8 @@ static tb_rhi_result refuse_window(tb_rhi_device *device, struct tb_window *wind
     (void)window;
     (void)desc;
     *chain = NULL;
-    *error = (tb_rhi_error){.result = TB_RHI_UNAVAILABLE, .message = "injected drawable failure"};
+    *error = TB_LITERAL(tb_rhi_error){.result = TB_RHI_UNAVAILABLE,
+                                      .message = "injected drawable failure"};
     return error->result;
 }
 
@@ -33,9 +35,9 @@ static void capture_sprite(tb_renderer *renderer, tb_image *image, uint64_t *has
 {
     const tb_camera camera = tb_camera_orthographic(1);
     tb_renderer_capture_next_frame(renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_canvas_draw_sprite(
-        renderer, &(tb_canvas_sprite){.image = image, .size = {32, 32}, .tint = {1, 1, 1, 1}});
+    TB_TEST_REQUIRE(tb_renderer_begin_frame(renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_canvas_draw_sprite(renderer, TB_TEMPORARY(tb_canvas_sprite, .image = image, .size = {32, 32},
+                                                 .tint = {1, 1, 1, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(renderer), ==, TB_RHI_OK);
     uint32_t width = 0, height = 0;
     const uint8_t *const pixels = tb_renderer_captured(renderer, &width, &height);
@@ -51,7 +53,7 @@ static void check_uploads(tb_rhi_device *device, tb_rhi_texture image, tb_rhi_te
                           uint32_t mip, tb_rhi_buffer vertices, tb_rhi_buffer indices)
 {
     tb_rhi_buffer readback = {0};
-    const tb_rhi_buffer_desc desc = {.memory = TB_RHI_MEMORY_READBACK, .size = 2048};
+    const tb_rhi_buffer_desc desc = {.size = 2048, .memory = TB_RHI_MEMORY_READBACK};
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device, &desc, &readback, NULL), ==, TB_RHI_OK);
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
     const tb_rhi_barrier barriers[] = {
@@ -64,14 +66,11 @@ static void check_uploads(tb_rhi_device *device, tb_rhi_texture image, tb_rhi_te
          .before = TB_RHI_STATE_VERTEX_INDEX,
          .after = TB_RHI_STATE_COPY_SOURCE}};
     tb_rhi_cmd_barriers(list, barriers, TB_TEST_COUNT_OF(barriers));
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){.texture = image, .buffer = readback, .row_pitch = 256});
-    tb_rhi_cmd_copy_texture_to_buffer(list, &(tb_rhi_texture_copy){.texture = cube,
-                                                                   .layer = 5,
-                                                                   .mip = mip,
-                                                                   .buffer = readback,
-                                                                   .offset = 512,
-                                                                   .row_pitch = 256});
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .row_pitch = 256, .texture = image));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .offset = 512, .row_pitch = 256,
+                                                         .texture = cube, .mip = mip, .layer = 5));
     tb_rhi_cmd_copy_buffer(list, readback, 1024, vertices, 0, sizeof(tb_mesh_vertex));
     tb_rhi_cmd_copy_buffer(list, readback, 1280, indices, 0, 3 * sizeof(uint32_t));
     uint64_t submission = 0;
@@ -84,7 +83,7 @@ static void check_uploads(tb_rhi_device *device, tb_rhi_texture image, tb_rhi_te
     tb_rhi_buffer_read(device, readback, 512, rgba, sizeof(rgba));
     const uint8_t last_face[] = {51, 119, 187, 255};
     TB_TEST_EXPECT_BYTES(rgba, last_face, sizeof(last_face));
-    tb_mesh_vertex observed = {0};
+    tb_mesh_vertex observed = TB_ZERO;
     tb_rhi_buffer_read(device, readback, 1024, &observed, sizeof(observed));
     TB_TEST_EXPECT(observed.position.x == 7.0f);
     uint32_t triangle[3] = {0};
@@ -105,14 +104,15 @@ static void check_staging(tb_rhi_backend destination_backend)
                          TB_VFS_OK);
     tb_window *window = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.width = 80, .height = 60}, &window, NULL),
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 80, .height = 60),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     const tb_renderer_options options = {.window = window,
-                                         .shader_vfs = vfs,
-                                         .shader_library_only = true,
                                          .device = {.backend = TB_TEST_SOURCE_BACKEND,
                                                     .adapter = TB_TEST_ADAPTER,
-                                                    .validation = true}};
+                                                    .validation = true},
+                                         .shader_vfs = vfs,
+                                         .shader_library_only = true};
     tb_renderer *renderer = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_renderer_create(&options, &renderer, &error);
@@ -128,13 +128,14 @@ static void check_staging(tb_rhi_backend destination_backend)
     quality.temporal_aa = false;
     tb_renderer_set_quality(renderer, &quality);
     tb_image *const image = tb_image_create(
-        renderer, &(tb_image_desc){.width = 2, .height = 2, .filter = TB_IMAGE_NEAREST}, NULL, 0);
+        renderer, TB_TEMPORARY(tb_image_desc, .width = 2, .height = 2, .filter = TB_IMAGE_NEAREST),
+        NULL, 0);
     const tb_rhi_texture image_handle =
         TB_LIST_ENTRY(tb_list_last(&renderer->sources), tb_renderer_source, link)->texture;
     uint8_t pixel[] = {0, 255, 0, 255};
-    tb_image_update(renderer, image, (tb_rhi_rect){1, 1, 1, 1}, pixel, sizeof(pixel));
+    tb_image_update(renderer, image, TB_LITERAL(tb_rhi_rect){1, 1, 1, 1}, pixel, sizeof(pixel));
     pixel[1] = 0;
-    uint8_t faces[6][4][4] = {0};
+    uint8_t faces[6][4][4] = TB_ZERO;
     for (unsigned i = 0; i < 4; i++)
     {
         faces[5][i][0] = 51;
@@ -143,17 +144,18 @@ static void check_staging(tb_rhi_backend destination_backend)
         faces[5][i][3] = 255;
     }
     tb_texture *const cube = tb_texture_create_cube(
-        renderer, &(tb_texture_desc){.width = 2, .height = 2, .content = TB_TEXTURE_DATA},
+        renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = 2, .height = 2, .content = TB_TEXTURE_DATA),
         &faces[0][0][0], sizeof(faces));
     const tb_rhi_texture cube_handle =
         TB_LIST_ENTRY(tb_list_last(&renderer->sources), tb_renderer_source, link)->texture;
-    tb_rhi_texture_desc cube_desc = {0};
+    tb_rhi_texture_desc cube_desc = TB_ZERO;
     tb_rhi_texture_desc_of(renderer->device, cube_handle, &cube_desc);
-    uint8_t slab[8][8][4] = {0};
-    tb_texture *const compressed =
-        tb_texture_create(renderer, &(tb_texture_desc){.width = 8, .height = 8, .compressed = true},
-                          &slab[0][0][0], sizeof(slab));
-    tb_mesh_vertex mesh_data[3] = {0};
+    uint8_t slab[8][8][4] = TB_ZERO;
+    tb_texture *const compressed = tb_texture_create(
+        renderer, TB_TEMPORARY(tb_texture_desc, .width = 8, .height = 8, .compressed = true),
+        &slab[0][0][0], sizeof(slab));
+    tb_mesh_vertex mesh_data[3] = TB_ZERO;
     mesh_data[0].position.x = 7;
     uint32_t indices[] = {2, 0, 1};
     tb_mesh *const mesh = tb_mesh_create(renderer, mesh_data, 3, indices, 3);

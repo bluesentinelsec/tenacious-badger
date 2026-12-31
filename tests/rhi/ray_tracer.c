@@ -44,11 +44,11 @@ static tb_rhi_buffer make_buffer(tb_rhi_device *device, uint64_t size, uint32_t 
 {
     tb_rhi_buffer buffer = {0};
 
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = size, .usage = usage, .memory = memory},
-                             &buffer, NULL),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = size,
+                                                           .usage = usage, .memory = memory),
+                                              &buffer, NULL),
+                         ==, TB_RHI_OK);
     return buffer;
 }
 
@@ -73,13 +73,14 @@ static void make_pipeline(tracer *made, const void *code, size_t size)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_shader_create(
-            made->device,
-            &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_COMPUTE, .code = code, .size = size},
-            &made->shader, NULL),
+        tb_rhi_shader_create(made->device,
+                             TB_TEMPORARY(tb_rhi_shader_desc, .stage = TB_RHI_STAGE_COMPUTE,
+                                          .code = code, .size = size),
+                             &made->shader, NULL),
         ==, TB_RHI_OK);
     const tb_rhi_result result = tb_rhi_compute_pipeline_create(
-        made->device, &(tb_rhi_compute_pipeline_desc){.compute = made->shader, .name = "trace"},
+        made->device,
+        TB_TEMPORARY(tb_rhi_compute_pipeline_desc, .compute = made->shader, .name = "trace"),
         &made->pipeline, &error);
     TB_TEST_CONTEXT("pipeline: %s", error.message);
     TB_TEST_REQUIRE_UINT(result, ==, TB_RHI_OK);
@@ -104,21 +105,21 @@ static tracer open_tracer(tb_rhi_device *device, const void *code, size_t size)
     made.readback = make_buffer(made.device, RAYS * sizeof(answer), 0, TB_RHI_MEMORY_READBACK);
     tb_rhi_buffer_write(made.device, made.vertices, 0, corners, sizeof(corners));
     tb_rhi_buffer_write(made.device, made.indices, 0, indices, sizeof(indices));
-    made.geometry = (tb_rhi_ray_geometry){.vertices = made.vertices,
-                                          .vertex_stride = 12,
-                                          .vertex_count = 3,
-                                          .indices = made.indices,
-                                          .index_count = 3,
-                                          .index_format = TB_RHI_FORMAT_R16_UINT,
-                                          .opaque = true};
+    made.geometry = TB_LITERAL(tb_rhi_ray_geometry){.vertices = made.vertices,
+                                                    .vertex_stride = 12,
+                                                    .vertex_count = 3,
+                                                    .indices = made.indices,
+                                                    .index_count = 3,
+                                                    .index_format = TB_RHI_FORMAT_R16_UINT,
+                                                    .opaque = true};
     made.bottom = make_acceleration(
-        made.device, &(tb_rhi_acceleration_desc){
-                         .geometries = &made.geometry, .geometry_count = 1, .name = "triangle"});
-    made.top = make_acceleration(made.device,
-                                 &(tb_rhi_acceleration_desc){.max_instances = 2,
-                                                             .flags = TB_RHI_ACCELERATION_DYNAMIC |
-                                                                      TB_RHI_ACCELERATION_UPDATABLE,
-                                                             .name = "scene"});
+        made.device, TB_TEMPORARY(tb_rhi_acceleration_desc, .geometries = &made.geometry,
+                                  .geometry_count = 1, .name = "triangle"));
+    made.top =
+        make_acceleration(made.device, TB_TEMPORARY(tb_rhi_acceleration_desc, .max_instances = 2,
+                                                    .flags = TB_RHI_ACCELERATION_DYNAMIC |
+                                                             TB_RHI_ACCELERATION_UPDATABLE,
+                                                    .name = "scene"));
     make_pipeline(&made, code, size);
     return made;
 }
@@ -150,43 +151,43 @@ static void trace_instances(tracer *made, const tb_rhi_ray_instance *instances, 
     list = tb_rhi_command_list_begin(made->device);
     tb_rhi_cmd_barriers(
         list,
-        (const tb_rhi_barrier[]){
+        TB_TEMPORARY_ARRAY(
+            tb_rhi_barrier,
             {.buffer = made->scratch, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_STORAGE},
-            {.buffer = made->output, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_STORAGE}},
+            {.buffer = made->output, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_STORAGE}),
         2);
     if (!update)
     {
         tb_rhi_cmd_build_accelerations(list,
-                                       &(tb_rhi_acceleration_build){.target = made->bottom,
-                                                                    .geometries = &made->geometry,
-                                                                    .geometry_count = 1,
-                                                                    .scratch = made->scratch},
+                                       TB_TEMPORARY(tb_rhi_acceleration_build,
+                                                    .target = made->bottom,
+                                                    .geometries = &made->geometry,
+                                                    .geometry_count = 1, .scratch = made->scratch),
                                        1);
         tb_rhi_cmd_acceleration_barrier(list);
     }
-    tb_rhi_cmd_build_accelerations(list,
-                                   &(tb_rhi_acceleration_build){.target = made->top,
-                                                                .instances = made->instances,
-                                                                .instance_count = count,
-                                                                .scratch = made->scratch,
-                                                                .update = update},
-                                   1);
+    tb_rhi_cmd_build_accelerations(
+        list,
+        TB_TEMPORARY(tb_rhi_acceleration_build, .target = made->top, .instances = made->instances,
+                     .instance_count = count, .scratch = made->scratch, .update = update),
+        1);
     tb_rhi_cmd_acceleration_barrier(list);
     tb_rhi_cmd_pipeline(list, made->pipeline);
     tb_rhi_cmd_push_constants(list, constants, sizeof(constants));
     tb_rhi_cmd_dispatch(list, 1, 1, 1);
     tb_rhi_cmd_barriers(list,
-                        (const tb_rhi_barrier[]){{.buffer = made->output,
-                                                  .before = TB_RHI_STATE_STORAGE,
-                                                  .after = TB_RHI_STATE_COPY_SOURCE},
-                                                 {.buffer = made->scratch,
-                                                  .before = TB_RHI_STATE_STORAGE,
-                                                  .after = TB_RHI_STATE_COMMON}},
+                        TB_TEMPORARY_ARRAY(tb_rhi_barrier,
+                                           {.buffer = made->output,
+                                            .before = TB_RHI_STATE_STORAGE,
+                                            .after = TB_RHI_STATE_COPY_SOURCE},
+                                           {.buffer = made->scratch,
+                                            .before = TB_RHI_STATE_STORAGE,
+                                            .after = TB_RHI_STATE_COMMON}),
                         2);
     tb_rhi_cmd_copy_buffer(list, made->readback, 0, made->output, 0, RAYS * sizeof(answer));
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = made->output,
-                                               .before = TB_RHI_STATE_COPY_SOURCE,
-                                               .after = TB_RHI_STATE_COMMON});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .buffer = made->output,
+                                          .before = TB_RHI_STATE_COPY_SOURCE,
+                                          .after = TB_RHI_STATE_COMMON));
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(made->device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(made->device, submission), ==, TB_RHI_OK);
     tb_rhi_buffer_read(made->device, made->readback, 0, answers, RAYS * sizeof(answer));
@@ -215,7 +216,7 @@ static void trace(tracer *made, float second, uint8_t second_mask, bool update,
 void ray_tracer_check(tb_rhi_device *device, const void *code, size_t size)
 {
     tracer made = open_tracer(device, code, size);
-    answer answers[RAYS] = {0};
+    answer answers[RAYS] = TB_ZERO;
 
     trace(&made, 4.0f, 0xFF, false, answers);
     TB_TEST_EXPECT_UINT(answers[0].instance, ==, 0);
@@ -255,7 +256,7 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
     {
         return true;
     }
-    said *const heard = context;
+    said *const heard = (said *)context;
     if (heard->messages == 0)
     {
         (void)tb_fmt_buffer(heard->first, sizeof(heard->first), "%s", text);
@@ -266,8 +267,8 @@ static bool hear(void *context, const tb_log_record *record, const char *text, s
 
 static tb_shader_compiled compile_tracer(tb_arena *arena, tb_shader_target target, const char *name)
 {
-    tb_shader_compile_request request = {0};
-    tb_shader_compiled compiled = {0};
+    tb_shader_compile_request request = TB_ZERO;
+    tb_shader_compiled compiled = TB_ZERO;
     const tb_test_file *file = NULL;
 
     for (size_t index = 0; index < tb_rhi_hlsl_files_count; index++)
@@ -310,7 +311,7 @@ static void check_questions(tb_rhi_device *device, const void *code, size_t size
         union {
             float numbers[16];
             uint32_t words[16];
-        } answers = {0};
+        } answers = TB_ZERO;
 
         instance.counter_clockwise = front == 1;
         trace_instances(&made, &instance, 1, false, &answers);
@@ -334,7 +335,7 @@ void ray_tracer_check_backend(tb_rhi_backend backend, tb_shader_target target)
     const uint32_t needed = TB_RHI_FEATURE_RAY_QUERY | TB_RHI_FEATURE_BINDLESS;
     tb_rhi_device_options options = {.backend = backend, .validation = true};
     tb_rhi_device *device = NULL;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     said heard = {0};
 
@@ -350,7 +351,7 @@ void ray_tracer_check_backend(tb_rhi_backend backend, tb_shader_target target)
     }
     /* While devices are looked for, the driver of a GPU the machine lacks may
      * warn that it finds none. */
-    heard = (said){0};
+    heard = TB_LITERAL(said){0};
     tb_rhi_device_info_of(device, &info);
     if ((info.features & needed) != needed)
     {

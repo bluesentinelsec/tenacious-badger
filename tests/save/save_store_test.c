@@ -15,7 +15,7 @@ static tb_save_store *open_memory(memory_storage *storage, uint32_t version, boo
 {
     const tb_save_storage table = memory_storage_table(storage);
     const tb_save_store_options options = {
-        .storage = &table, .version = version, .no_backup = no_backup};
+        .version = version, .no_backup = no_backup, .storage = &table};
     tb_save_store *store = NULL;
 
     TB_TEST_REQUIRE_UINT(tb_save_store_open(&options, &store), ==, TB_SAVE_OK);
@@ -32,7 +32,7 @@ static void write_text(tb_save_store *store, const char *slot, const char *body)
 /* Read a slot and expect its body to be a text. */
 static void expect_text(tb_save_store *store, const char *slot, const char *body, bool from_backup)
 {
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_save_read(store, slot, &data), ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(data.info.body_bytes, ==, tb_str_length(body));
@@ -45,7 +45,7 @@ static void expect_text(tb_save_store *store, const char *slot, const char *body
  * menu, a thumbnail's bytes, the save's version and when it was written. */
 TB_TEST(save_store, a_slot_reads_back_what_was_written_with_its_header)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, false);
     const unsigned char picture[] = {0x89, 'P', 'N', 'G', 0, 1, 2, 3};
     const tb_save_record record = {.description = "Chapter 3: the mill",
@@ -55,9 +55,9 @@ TB_TEST(save_store, a_slot_reads_back_what_was_written_with_its_header)
                                    .body = "the body\0with a zero",
                                    .body_bytes = 20,
                                    .written_seconds = 1800000000};
-    tb_save_info written = {0};
-    tb_save_info queried = {0};
-    tb_save_data data = {0};
+    tb_save_info written = TB_ZERO;
+    tb_save_info queried = TB_ZERO;
+    tb_save_data data = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(tb_save_write(store, "slot-1", &record, &written), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_STRING(written.slot, ==, "slot-1");
@@ -83,8 +83,8 @@ TB_TEST(save_store, a_slot_reads_back_what_was_written_with_its_header)
     TB_TEST_EXPECT_UINT(queried.state, ==, TB_SAVE_OK);
 
     /* An empty save is a save; and one written without a time is written now. */
-    TB_TEST_REQUIRE_UINT(tb_save_write(store, "empty", &(tb_save_record){0}, &written), ==,
-                         TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(tb_save_write(store, "empty", TB_TEMPORARY_ZERO(tb_save_record), &written),
+                         ==, TB_SAVE_OK);
     TB_TEST_EXPECT(written.written_seconds > 1700000000);
     TB_TEST_REQUIRE_UINT(tb_save_read(store, "empty", &data), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(data.info.body_bytes, ==, 0);
@@ -101,9 +101,9 @@ TB_TEST(save_store, a_slot_reads_back_what_was_written_with_its_header)
  * or gone costs the player one save and no more. */
 TB_TEST(save_store, the_save_before_is_the_backup_a_damaged_file_falls_back_to)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, false);
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     write_text(store, "slot-1", "first");
     TB_TEST_EXPECT_POINTER(memory_storage_find(&storage, "slot-1.save.bak"), ==, NULL);
@@ -121,7 +121,7 @@ TB_TEST(save_store, the_save_before_is_the_backup_a_damaged_file_falls_back_to)
     TB_TEST_REQUIRE(newest != NULL);
     newest->bytes[newest->length - 1] ^= 0x01;
     expect_text(store, "slot-1", "first", true);
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
     TB_TEST_REQUIRE_UINT(tb_save_query(store, "slot-1", &info), ==, TB_SAVE_OK);
     TB_TEST_EXPECT(info.from_backup);
 
@@ -150,9 +150,9 @@ TB_TEST(save_store, the_save_before_is_the_backup_a_damaged_file_falls_back_to)
 /* Keeping a backup is an option: without it a slot is one file. */
 TB_TEST(save_store, without_backups_a_slot_is_one_file)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, true);
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
 
     write_text(store, "slot-1", "first");
     write_text(store, "slot-1", "second");
@@ -167,10 +167,10 @@ TB_TEST(save_store, without_backups_a_slot_is_one_file)
 /* A slot that has no save, and a name that is no slot's, are told apart. */
 TB_TEST(save_store, a_missing_slot_and_a_name_that_is_not_one_are_told_apart)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, false);
-    tb_save_data data = {0};
-    tb_save_info info = {0};
+    tb_save_data data = TB_ZERO;
+    tb_save_info info = TB_ZERO;
     char long_name[80] = {0};
 
     memset(long_name, 'a', 65);
@@ -180,10 +180,10 @@ TB_TEST(save_store, a_missing_slot_and_a_name_that_is_not_one_are_told_apart)
     TB_TEST_EXPECT_UINT(tb_save_read(store, "", &data), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_UINT(tb_save_read(store, NULL, &data), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_UINT(tb_save_read(store, "../escape", &data), ==, TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_write(store, "a b", &(tb_save_record){0}, NULL), ==,
+    TB_TEST_EXPECT_UINT(tb_save_write(store, "a b", TB_TEMPORARY_ZERO(tb_save_record), NULL), ==,
                         TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_write(store, long_name, &(tb_save_record){0}, NULL), ==,
-                        TB_SAVE_INVALID);
+    TB_TEST_EXPECT_UINT(tb_save_write(store, long_name, TB_TEMPORARY_ZERO(tb_save_record), NULL),
+                        ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_UINT(tb_save_delete(store, "a.b"), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_UINT(tb_save_copy(store, "slot-1", "a/b"), ==, TB_SAVE_INVALID);
     TB_TEST_EXPECT_UINT(tb_save_copy(store, "slot-1", "slot-2"), ==, TB_SAVE_NOT_FOUND);
@@ -205,19 +205,19 @@ TB_TEST(save_store, a_missing_slot_and_a_name_that_is_not_one_are_told_apart)
  * says what it is, with its header, so a menu can say "update the game". */
 TB_TEST(save_store, a_save_of_a_newer_version_than_this_program_is_named_as_such)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const newer = open_memory(&storage, 3, false);
-    tb_save_data data = {0};
-    tb_save_info info = {0};
-    tb_save_info written = {0};
-    tb_save_info listed[2] = {0};
+    tb_save_data data = TB_ZERO;
+    tb_save_info info = TB_ZERO;
+    tb_save_info written = TB_ZERO;
+    tb_save_info listed[2] = TB_ZERO;
 
     /* Without a version of its own, a record is written in the store's. */
     TB_TEST_REQUIRE_UINT(
-        tb_save_write(
-            newer, "slot-1",
-            &(tb_save_record){.description = "from the future", .body = "v3", .body_bytes = 2},
-            &written),
+        tb_save_write(newer, "slot-1",
+                      TB_TEMPORARY(tb_save_record, .description = "from the future", .body = "v3",
+                                   .body_bytes = 2),
+                      &written),
         ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(written.version, ==, 3);
     tb_save_store_close(newer);
@@ -245,10 +245,10 @@ TB_TEST(save_store, a_save_of_a_newer_version_than_this_program_is_named_as_such
  * whichever of the write's two steps the disk refuses. */
 TB_TEST(save_store, a_full_disk_is_reported_and_leaves_the_save_before_intact)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, false);
     const tb_save_record record = {.body = "second", .body_bytes = 6};
-    tb_save_info info = {0};
+    tb_save_info info = TB_ZERO;
 
     write_text(store, "slot-1", "first");
     /* Refused while the save before is made the backup. */
@@ -278,20 +278,20 @@ TB_TEST(save_store, a_full_disk_is_reported_and_leaves_the_save_before_intact)
  * cannot be read listed with why; files that are no slot's are passed by. */
 TB_TEST(save_store, lists_the_slots_newest_first_each_with_its_state)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *store = open_memory(&storage, 0, false);
-    tb_save_info infos[8] = {0};
+    tb_save_info infos[8] = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(tb_save_list(store, NULL, 0), ==, 0);
     /* Written in this order, with clocks that run backward. */
     TB_TEST_REQUIRE_UINT(
-        tb_save_write(store, "b", &(tb_save_record){.written_seconds = 3000}, NULL), ==,
+        tb_save_write(store, "b", TB_TEMPORARY(tb_save_record, .written_seconds = 3000), NULL), ==,
         TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_save_write(store, "c", &(tb_save_record){.written_seconds = 2000}, NULL), ==,
+        tb_save_write(store, "c", TB_TEMPORARY(tb_save_record, .written_seconds = 2000), NULL), ==,
         TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_save_write(store, "a", &(tb_save_record){.written_seconds = 1000}, NULL), ==,
+        tb_save_write(store, "a", TB_TEMPORARY(tb_save_record, .written_seconds = 1000), NULL), ==,
         TB_SAVE_OK);
     TB_TEST_REQUIRE(memory_storage_put(&storage, "notes.txt", "not a save", 10));
     TB_TEST_REQUIRE(memory_storage_put(&storage, "broken.save", "not a save either", 17));
@@ -309,8 +309,9 @@ TB_TEST(save_store, lists_the_slots_newest_first_each_with_its_state)
 
     /* Another store on the same files goes on from their newest save. */
     store = open_memory(&storage, 0, false);
-    tb_save_info written = {0};
-    TB_TEST_REQUIRE_UINT(tb_save_write(store, "d", &(tb_save_record){0}, &written), ==, TB_SAVE_OK);
+    tb_save_info written = TB_ZERO;
+    TB_TEST_REQUIRE_UINT(tb_save_write(store, "d", TB_TEMPORARY_ZERO(tb_save_record), &written), ==,
+                         TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(written.sequence, ==, 4);
     TB_TEST_REQUIRE_UINT(tb_save_list(store, infos, 8), ==, 5);
     TB_TEST_EXPECT_STRING(infos[0].slot, ==, "d");
@@ -322,22 +323,19 @@ TB_TEST(save_store, lists_the_slots_newest_first_each_with_its_state)
  * and deleted with its backup. */
 TB_TEST(save_store, copies_a_slot_and_deletes_one_with_its_backup)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, false);
     const unsigned char picture[] = {1, 2, 3};
-    tb_save_data data = {0};
-    tb_save_info info = {0};
+    tb_save_data data = TB_ZERO;
+    tb_save_info info = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_save_write(store, "slot-1",
-                                       &(tb_save_record){.description = "Before the door",
-                                                         .version = 4,
-                                                         .thumbnail = picture,
-                                                         .thumbnail_bytes = 3,
-                                                         .body = "body",
-                                                         .body_bytes = 4,
-                                                         .written_seconds = 5000},
-                                       NULL),
-                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_write(store, "slot-1",
+                      TB_TEMPORARY(tb_save_record, .description = "Before the door", .version = 4,
+                                   .thumbnail = picture, .thumbnail_bytes = 3, .body = "body",
+                                   .body_bytes = 4, .written_seconds = 5000),
+                      NULL),
+        ==, TB_SAVE_OK);
     write_text(store, "slot-2", "old");
     TB_TEST_REQUIRE_UINT(tb_save_copy(store, "slot-1", "slot-2"), ==, TB_SAVE_OK);
     TB_TEST_REQUIRE_UINT(tb_save_read(store, "slot-2", &data), ==, TB_SAVE_OK);
@@ -366,32 +364,35 @@ TB_TEST(save_store, copies_a_slot_and_deletes_one_with_its_backup)
 /* What is over a limit is refused before anything is written. */
 TB_TEST(save_store, refuses_what_is_over_its_limits)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     const tb_save_storage table = memory_storage_table(&storage);
-    const tb_save_store_options options = {.storage = &table, .maximum_bytes = 8};
+    const tb_save_store_options options = {.maximum_bytes = 8, .storage = &table};
     tb_save_store *store = NULL;
     char description[300] = {0};
 
     TB_TEST_REQUIRE_UINT(tb_save_store_open(&options, &store), ==, TB_SAVE_OK);
     memset(description, 'd', 256);
-    TB_TEST_EXPECT_UINT(
-        tb_save_write(store, "slot-1", &(tb_save_record){.description = description}, NULL), ==,
-        TB_SAVE_TOO_LARGE);
-    description[255] = '\0';
-    TB_TEST_EXPECT_UINT(
-        tb_save_write(store, "slot-1", &(tb_save_record){.description = description}, NULL), ==,
-        TB_SAVE_OK);
-    TB_TEST_EXPECT_UINT(tb_save_write(store, "slot-2",
-                                      &(tb_save_record){.body = "123456789", .body_bytes = 9},
+    TB_TEST_EXPECT_UINT(tb_save_write(store, "slot-1",
+                                      TB_TEMPORARY(tb_save_record, .description = description),
                                       NULL),
                         ==, TB_SAVE_TOO_LARGE);
-    TB_TEST_EXPECT_UINT(tb_save_write(store, "slot-2",
-                                      &(tb_save_record){.body = "12345678", .body_bytes = 8}, NULL),
+    description[255] = '\0';
+    TB_TEST_EXPECT_UINT(tb_save_write(store, "slot-1",
+                                      TB_TEMPORARY(tb_save_record, .description = description),
+                                      NULL),
                         ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(
+        tb_save_write(store, "slot-2",
+                      TB_TEMPORARY(tb_save_record, .body = "123456789", .body_bytes = 9), NULL),
+        ==, TB_SAVE_TOO_LARGE);
+    TB_TEST_EXPECT_UINT(
+        tb_save_write(store, "slot-2",
+                      TB_TEMPORARY(tb_save_record, .body = "12345678", .body_bytes = 8), NULL),
+        ==, TB_SAVE_OK);
+    TB_TEST_EXPECT_UINT(
         tb_save_write(store, "slot-3",
-                      &(tb_save_record){.thumbnail = description,
-                                        .thumbnail_bytes = TB_SAVE_MOST_THUMBNAIL_BYTES + 1},
+                      TB_TEMPORARY(tb_save_record, .thumbnail = description,
+                                   .thumbnail_bytes = TB_SAVE_MOST_THUMBNAIL_BYTES + 1),
                       NULL),
         ==, TB_SAVE_TOO_LARGE);
     TB_TEST_EXPECT_POINTER(memory_storage_find(&storage, "slot-3.save"), ==, NULL);
@@ -403,19 +404,17 @@ TB_TEST(save_store, refuses_what_is_over_its_limits)
  * it is damaged, never a read past its end. */
 TB_TEST(save_store, a_file_cut_short_or_with_lengths_that_lie_is_damaged)
 {
-    memory_storage storage = {0};
+    memory_storage storage = TB_ZERO;
     tb_save_store *const store = open_memory(&storage, 0, true);
-    tb_save_data data = {0};
+    tb_save_data data = TB_ZERO;
     unsigned char copy[256] = {0};
 
-    TB_TEST_REQUIRE_UINT(tb_save_write(store, "whole",
-                                       &(tb_save_record){.description = "desc",
-                                                         .thumbnail = "th",
-                                                         .thumbnail_bytes = 2,
-                                                         .body = "body",
-                                                         .body_bytes = 4},
-                                       NULL),
-                         ==, TB_SAVE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_save_write(store, "whole",
+                      TB_TEMPORARY(tb_save_record, .description = "desc", .thumbnail = "th",
+                                   .thumbnail_bytes = 2, .body = "body", .body_bytes = 4),
+                      NULL),
+        ==, TB_SAVE_OK);
     const memory_file *const whole = memory_storage_find(&storage, "whole.save");
     TB_TEST_REQUIRE(whole != NULL && whole->length == 66 && whole->length <= sizeof(copy));
     const size_t length = whole->length;
@@ -461,20 +460,24 @@ TB_TEST(save_store, opening_needs_a_place_and_refuses_a_name_that_escapes)
     const tb_save_storage broken = {0};
     tb_save_store *store = NULL;
 
-    TB_TEST_EXPECT_UINT(tb_save_store_open(&(tb_save_store_options){0}, &store), ==,
+    TB_TEST_EXPECT_UINT(tb_save_store_open(TB_TEMPORARY_ZERO(tb_save_store_options), &store), ==,
                         TB_SAVE_INVALID);
     TB_TEST_EXPECT_POINTER(store, ==, NULL);
     TB_TEST_EXPECT_UINT(
-        tb_save_store_open(&(tb_save_store_options){.application = "../other"}, &store), ==,
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .application = "../other"), &store),
+        ==, TB_SAVE_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .application = ".."), &store), ==,
         TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_store_open(&(tb_save_store_options){.application = ".."}, &store),
-                        ==, TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_store_open(&(tb_save_store_options){.application = ""}, &store), ==,
-                        TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_store_open(&(tb_save_store_options){.directory = ""}, &store), ==,
-                        TB_SAVE_INVALID);
-    TB_TEST_EXPECT_UINT(tb_save_store_open(&(tb_save_store_options){.storage = &broken}, &store),
-                        ==, TB_SAVE_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .application = ""), &store), ==,
+        TB_SAVE_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .directory = ""), &store), ==,
+        TB_SAVE_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .storage = &broken), &store), ==,
+        TB_SAVE_INVALID);
     TB_TEST_EXPECT_POINTER(store, ==, NULL);
 }
 
@@ -487,16 +490,17 @@ TB_TEST(save_store, keeps_its_slots_as_files_of_a_directory_it_makes)
     char file[700] = {0};
     size_t required = 0;
     tb_save_store *store = NULL;
-    tb_save_info infos[4] = {0};
-    tb_fs_info found = {0};
+    tb_save_info infos[4] = TB_ZERO;
+    tb_fs_info found = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, root, sizeof(root)), ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, root, sizeof(root)), ==,
+                         TB_FS_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_path_join(tb_fs_native_style(), (tb_path_view){root, tb_str_length(root)},
-                     (tb_path_view){"saves", 5}, directory, sizeof(directory), &required),
+        tb_path_join(tb_fs_native_style(), TB_LITERAL(tb_path_view){root, tb_str_length(root)},
+                     TB_LITERAL(tb_path_view){"saves", 5}, directory, sizeof(directory), &required),
         ==, TB_PATH_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_save_store_open(&(tb_save_store_options){.directory = directory}, &store), ==,
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .directory = directory), &store), ==,
         TB_SAVE_OK);
     TB_TEST_EXPECT_STRING(tb_save_store_directory(store), ==, directory);
     write_text(store, "slot-1", "first");
@@ -505,27 +509,30 @@ TB_TEST(save_store, keeps_its_slots_as_files_of_a_directory_it_makes)
     tb_save_store_close(store);
 
     TB_TEST_REQUIRE_UINT(
-        tb_save_store_open(&(tb_save_store_options){.directory = directory}, &store), ==,
+        tb_save_store_open(TB_TEMPORARY(tb_save_store_options, .directory = directory), &store), ==,
         TB_SAVE_OK);
     expect_text(store, "slot-1", "second", false);
     TB_TEST_REQUIRE_UINT(tb_save_list(store, infos, 4), ==, 2);
     TB_TEST_EXPECT_STRING(infos[0].slot, ==, "slot-2");
     TB_TEST_EXPECT_STRING(infos[1].slot, ==, "slot-1");
     /* The newest file is cut to nothing, as a loss of power can leave it. */
+    TB_TEST_REQUIRE_UINT(tb_path_join(tb_fs_native_style(),
+                                      TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+                                      TB_LITERAL(tb_path_view){"slot-1.save", 11}, file,
+                                      sizeof(file), &required),
+                         ==, TB_PATH_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_query(TB_LITERAL(tb_path_view){file, tb_str_length(file)}, &found),
+                         ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_path_join(tb_fs_native_style(), (tb_path_view){directory, tb_str_length(directory)},
-                     (tb_path_view){"slot-1.save", 11}, file, sizeof(file), &required),
-        ==, TB_PATH_OK);
-    TB_TEST_REQUIRE_UINT(tb_fs_query((tb_path_view){file, tb_str_length(file)}, &found), ==,
-                         TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){file, tb_str_length(file)}, NULL, 0), ==,
-                         TB_FS_OK);
+        tb_fs_write_file(TB_LITERAL(tb_path_view){file, tb_str_length(file)}, NULL, 0), ==,
+        TB_FS_OK);
     expect_text(store, "slot-1", "first", true);
     TB_TEST_EXPECT_UINT(tb_save_delete(store, "slot-1"), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(tb_save_delete(store, "slot-2"), ==, TB_SAVE_OK);
     TB_TEST_EXPECT_UINT(tb_save_list(store, NULL, 0), ==, 0);
     tb_save_store_close(store);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){root, tb_str_length(root)}), ==,
                         TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){root, tb_str_length(root)}), ==, TB_FS_OK);
 }

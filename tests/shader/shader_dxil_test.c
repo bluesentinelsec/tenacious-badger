@@ -68,7 +68,7 @@ static bool has_part(const unsigned char *code, size_t size, const char *name)
  * signatures and its hash, and signed, which a hash that is not zero shows. */
 static void expect_signed_dxil(const tb_shader_compiled *compiled)
 {
-    const unsigned char *const code = compiled->code;
+    const unsigned char *const code = (const unsigned char *)compiled->code;
     const size_t size = compiled->code_size;
     TB_TEST_REQUIRE_POINTER(code, !=, NULL);
     TB_TEST_REQUIRE_UINT(size, >, CONTAINER_HEADER_SIZE);
@@ -355,7 +355,7 @@ TB_TEST(shader_dxil, every_corpus_shader_compiles_into_signed_dxil)
         }
         shaders++;
         TB_TEST_CONTEXT("shader %s", shader->name);
-        tb_shader_compile_request request = {0};
+        tb_shader_compile_request request = TB_ZERO;
         char entry[64] = {0};
         TB_TEST_REQUIRE_UINT(
             read_arguments((const char *)shader->bytes, &request.stage, entry, sizeof(entry)), ==,
@@ -389,7 +389,7 @@ static const char *const bindless_source =
 TB_TEST(shader_dxil, a_shader_of_the_descriptor_heaps_compiles_into_signed_dxil)
 {
     tb_dxc *const dxc = open_or_skip();
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "MainPS";
     request.stage = TB_SHADER_STAGE_PIXEL;
     request.target = TB_SHADER_TARGET_DXIL;
@@ -461,7 +461,7 @@ TB_TEST(shader_dxil, ray_constants_have_dxcs_values)
                             "[numthreads(1, 1, 1)] void main() { Check[0] = %s; "
                             "Output.Store(0, Check[0]); }\n",
                             constants[index].name, constants[index].value, constants[index].name);
-        tb_shader_compile_request request = {0};
+        tb_shader_compile_request request = TB_ZERO;
         request.stage = TB_SHADER_STAGE_COMPUTE;
         request.entry_point = "main";
         request.target = TB_SHADER_TARGET_DXIL;
@@ -478,7 +478,7 @@ TB_TEST(shader_dxil, ray_constants_have_dxcs_values)
 TB_TEST(shader_dxil, a_debug_compile_embeds_its_debug_information)
 {
     tb_dxc *const dxc = open_or_skip();
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
     request.target = TB_SHADER_TARGET_DXIL;
@@ -489,8 +489,9 @@ TB_TEST(shader_dxil, a_debug_compile_embeds_its_debug_information)
     compile_text(&optimized, source, &request);
     TB_TEST_REQUIRE_UINT(optimized.result, ==, TB_SHADER_OK);
     expect_signed_dxil(&optimized.output);
-    TB_TEST_EXPECT_UINT(has_part(optimized.output.code, optimized.output.code_size, "ILDB"), ==,
-                        false);
+    TB_TEST_EXPECT_UINT(
+        has_part((const unsigned char *)optimized.output.code, optimized.output.code_size, "ILDB"),
+        ==, false);
 
     request.flags = TB_SHADER_COMPILE_DEBUG;
     compiled debug = {0};
@@ -498,7 +499,9 @@ TB_TEST(shader_dxil, a_debug_compile_embeds_its_debug_information)
     TB_TEST_REQUIRE_UINT(debug.result, ==, TB_SHADER_OK);
     expect_signed_dxil(&debug.output);
     /* ILDB is the program with its debug information, which PIX reads. */
-    TB_TEST_EXPECT_UINT(has_part(debug.output.code, debug.output.code_size, "ILDB"), ==, true);
+    TB_TEST_EXPECT_UINT(
+        has_part((const unsigned char *)debug.output.code, debug.output.code_size, "ILDB"), ==,
+        true);
     tb_arena_destroy(debug.arena);
     tb_arena_destroy(optimized.arena);
     tb_dxc_close(dxc);
@@ -506,7 +509,7 @@ TB_TEST(shader_dxil, a_debug_compile_embeds_its_debug_information)
 
 TB_TEST(shader_dxil, reflection_alone_writes_no_code)
 {
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
     compiled out = {0};
@@ -533,7 +536,7 @@ TB_TEST(shader_dxil, a_target_the_request_cannot_have_is_invalid)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(cases); index++)
     {
         TB_TEST_CONTEXT("case %zu", index);
-        tb_shader_compile_request request = {0};
+        tb_shader_compile_request request = TB_ZERO;
         request.entry_point = "main";
         request.stage = TB_SHADER_STAGE_PIXEL;
         request.target = cases[index].target;
@@ -576,7 +579,7 @@ TB_TEST(shader_dxil, dxc_errors_are_placed_in_the_shaders_own_files)
     files[1].path = INCLUDE_PATH;
     files[1].text = include_text;
     files[1].length = sizeof(include_text) - 1;
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_COMPUTE;
     request.target = TB_SHADER_TARGET_DXIL;
@@ -612,7 +615,7 @@ TB_TEST(shader_dxil, dxc_errors_are_placed_in_the_shaders_own_files)
 TB_TEST(shader_dxil, a_shader_model_dxc_does_not_know_is_its_error)
 {
     tb_dxc *const dxc = open_or_skip();
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
     request.target = TB_SHADER_TARGET_DXIL;
@@ -631,7 +634,7 @@ TB_TEST(shader_dxil, a_shader_model_dxc_does_not_know_is_its_error)
 TB_TEST(shader_dxil, dxc_warnings_are_kept_with_the_code)
 {
     tb_dxc *const dxc = open_or_skip();
-    tb_shader_compile_request request = {0};
+    tb_shader_compile_request request = TB_ZERO;
     request.entry_point = "main";
     request.stage = TB_SHADER_STAGE_PIXEL;
     request.target = TB_SHADER_TARGET_DXIL;

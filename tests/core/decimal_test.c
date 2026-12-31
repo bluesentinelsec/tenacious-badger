@@ -417,7 +417,7 @@ TB_TEST(core_decimal, every_digit_of_a_long_text_counts)
      * to 1. A single nonzero digit far beyond it tips the value up. */
     static const char halfway[] = "1.00000000000000011102230246251565404236316680908203125";
     const size_t tail = 5000;
-    char *const text = tb_malloc(sizeof(halfway) + tail + 1);
+    char *const text = (char *)tb_malloc(sizeof(halfway) + tail + 1);
     const size_t length = sizeof(halfway) - 1 + tail + 1;
 
     memcpy(text, halfway, sizeof(halfway) - 1);

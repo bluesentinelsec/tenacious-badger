@@ -27,17 +27,17 @@ static tb_vec3 sky_face_direction(uint32_t face, float u, float v)
     switch (face)
     {
     case 0:
-        return (tb_vec3){1, -v, -u};
+        return TB_LITERAL(tb_vec3){1, -v, -u};
     case 1:
-        return (tb_vec3){-1, -v, u};
+        return TB_LITERAL(tb_vec3){-1, -v, u};
     case 2:
-        return (tb_vec3){u, 1, v};
+        return TB_LITERAL(tb_vec3){u, 1, v};
     case 3:
-        return (tb_vec3){u, -1, -v};
+        return TB_LITERAL(tb_vec3){u, -1, -v};
     case 4:
-        return (tb_vec3){u, -v, 1};
+        return TB_LITERAL(tb_vec3){u, -v, 1};
     default:
-        return (tb_vec3){-u, -v, -1};
+        return TB_LITERAL(tb_vec3){-u, -v, -1};
     }
 }
 
@@ -67,7 +67,7 @@ static void sky_fill_face(uint8_t *pixels, uint32_t face)
                 &pixels[((size_t)face * SKY_FACE * SKY_FACE + (size_t)y * SKY_FACE + x) * 4u];
             /* A line a little over half a degree wide, its edges smoothed. */
             const float line = 1.0f - fminf(fmaxf((near_line - 0.15f) / 0.3f, 0.0f), 1.0f);
-            color = tb_vec3_lerp(color, (tb_vec3){1, 1, 1}, 0.5f * line);
+            color = tb_vec3_lerp(color, TB_LITERAL(tb_vec3){1, 1, 1}, 0.5f * line);
             texel[0] = (uint8_t)(fminf(color.x, 1.0f) * 255.0f + 0.5f);
             texel[1] = (uint8_t)(fminf(color.y, 1.0f) * 255.0f + 0.5f);
             texel[2] = (uint8_t)(fminf(color.z, 1.0f) * 255.0f + 0.5f);
@@ -78,25 +78,25 @@ static void sky_fill_face(uint8_t *pixels, uint32_t face)
 
 bool sky_create_any(tb_host_kit *box, void **state, bool cube)
 {
-    sky_scene *const scene = tb_calloc(1, sizeof(*scene));
+    sky_scene *const scene = (sky_scene *)tb_calloc(1, sizeof(*scene));
     void *shapes = NULL;
 
     *state = scene;
     (void)tb_host_kit_shapes_create(box, &shapes);
-    scene->shapes = shapes;
+    scene->shapes = (tb_host_kit_shapes *)shapes;
     if (cube)
     {
         const size_t size = (size_t)SKY_FACE * SKY_FACE * 4u * 6u;
-        uint8_t *const pixels = tb_malloc(size);
+        uint8_t *const pixels = (uint8_t *)tb_malloc(size);
         tb_sky sky = {.kind = TB_SKY_CUBE};
         for (uint32_t face = 0; face < 6; face++)
         {
             sky_fill_face(pixels, face);
         }
-        scene->cube = tb_texture_create_cube(
-            box->renderer,
-            &(tb_texture_desc){.width = SKY_FACE, .height = SKY_FACE, .name = "sky cube"}, pixels,
-            size);
+        scene->cube = tb_texture_create_cube(box->renderer,
+                                             TB_TEMPORARY(tb_texture_desc, .width = SKY_FACE,
+                                                          .height = SKY_FACE, .name = "sky cube"),
+                                             pixels, size);
         tb_free(pixels);
         sky.cube = scene->cube;
         tb_renderer_set_sky(box->renderer, &sky);
@@ -111,7 +111,7 @@ static bool sky_create(tb_host_kit *box, void **state)
 
 void sky_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    const sky_scene *const scene = state;
+    const sky_scene *const scene = (const sky_scene *)state;
 
     if (scene->cube == NULL)
     {
@@ -119,7 +119,8 @@ void sky_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
          * at first, higher behind it. */
         const float turn = (float)frame->seconds * TB_TAU / 60.0f;
         tb_sky sky = TB_SKY_PROCEDURAL_INIT;
-        sky.sun_direction = (tb_vec3){sinf(turn) + 0.3f, 0.3f - 0.2f * cosf(turn), -cosf(turn)};
+        sky.sun_direction =
+            TB_LITERAL(tb_vec3){sinf(turn) + 0.3f, 0.3f - 0.2f * cosf(turn), -cosf(turn)};
         tb_renderer_set_sky(box->renderer, &sky);
     }
     tb_host_kit_shapes_draw(box, scene->shapes, frame);
@@ -127,7 +128,7 @@ void sky_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 
 void sky_destroy(tb_host_kit *box, void *state)
 {
-    sky_scene *const scene = state;
+    sky_scene *const scene = (sky_scene *)state;
 
     /* The sky lasts until it is changed: the next scene starts without. */
     tb_renderer_set_sky(box->renderer, NULL);
@@ -148,4 +149,4 @@ static const tb_host_kit_scene sky_kit = {.create = sky_create,
                                           .destroy = sky_destroy,
                                           .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_sky = {.kit = &sky_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_sky = {.kit = &sky_kit};

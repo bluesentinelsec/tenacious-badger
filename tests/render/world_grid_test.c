@@ -19,7 +19,7 @@ static uint8_t shade_at(const uint8_t *pixels, uint32_t x, uint32_t y)
 
 static uint8_t *make_grid(void)
 {
-    uint8_t *const pixels = tb_malloc(TB_WORLD_GRID_BYTES);
+    uint8_t *const pixels = (uint8_t *)tb_malloc(TB_WORLD_GRID_BYTES);
 
     tb_image_fill_world_grid(pixels, TB_WORLD_GRID_BYTES);
     return pixels;

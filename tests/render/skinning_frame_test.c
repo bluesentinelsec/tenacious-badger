@@ -34,19 +34,19 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "skinning", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "skinning", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){
+    options.device = TB_LITERAL(tb_rhi_device_options){
         .backend = golden_backend(), .adapter = golden_adapter(), .validation = true};
     /* The full path at the output's resolution, without temporal
      * anti-aliasing, so that each pixel is the scene where the camera puts
@@ -58,10 +58,10 @@ static void open_screen(screen *opened)
         tb_window_system_close(opened->system);
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
-    tb_renderer_set_quality(opened->renderer, &(tb_renderer_quality){.render_scale = 1.0f,
-                                                                     .temporal_aa = false,
-                                                                     .max_lights = 256,
-                                                                     .reflections = true});
+    tb_renderer_set_quality(opened->renderer,
+                            TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                         .temporal_aa = false, .max_lights = 256,
+                                         .reflections = true));
 }
 
 static void close_screen(screen *opened)
@@ -75,14 +75,14 @@ static void close_screen(screen *opened)
  * +Z toward +X. */
 static tb_vec3 side_point(float y, float angle)
 {
-    return (tb_vec3){RADIUS * sinf(angle), y, RADIUS * cosf(angle)};
+    return TB_LITERAL(tb_vec3){RADIUS * sinf(angle), y, RADIUS * cosf(angle)};
 }
 
 /* A capless cylinder up +Y from 0 to HEIGHT, bound below its middle to
  * joint 0 and above to joint 1, its middle ring to both by half. */
 static tb_skinned_mesh *make_cylinder(tb_renderer *renderer)
 {
-    tb_skinned_vertex vertices[RINGS * (SEGMENTS + 1u)] = {0};
+    tb_skinned_vertex vertices[RINGS * (SEGMENTS + 1u)] = TB_ZERO;
     uint32_t indices[(RINGS - 1u) * SEGMENTS * 6u] = {0};
     size_t index_count = 0;
 
@@ -94,7 +94,7 @@ static tb_skinned_mesh *make_cylinder(tb_renderer *renderer)
             const float angle = TB_TAU * (float)segment / (float)SEGMENTS;
             tb_skinned_vertex *const vertex = &vertices[ring * (SEGMENTS + 1u) + segment];
             vertex->position = side_point(y, angle);
-            vertex->normal = (tb_vec3){sinf(angle), 0, cosf(angle)};
+            vertex->normal = TB_LITERAL(tb_vec3){sinf(angle), 0, cosf(angle)};
             vertex->joints[0] = 0;
             vertex->joints[1] = 1;
             vertex->weights[0] = 0.5f;
@@ -137,7 +137,7 @@ static void project(const tb_camera *camera, uint32_t width, uint32_t height, tb
     const tb_mat4 clip_from_world = tb_mat4_mul(
         tb_camera_projection_of(camera, (float)width / (float)height), tb_camera_view(camera));
     const tb_vec4 clip =
-        tb_mat4_transform(clip_from_world, (tb_vec4){point.x, point.y, point.z, 1});
+        tb_mat4_transform(clip_from_world, TB_LITERAL(tb_vec4){point.x, point.y, point.z, 1});
 
     *x = (uint32_t)((clip.x / clip.w * 0.5f + 0.5f) * (float)width);
     *y = (uint32_t)((0.5f - clip.y / clip.w * 0.5f) * (float)height);
@@ -151,13 +151,13 @@ static void bend(tb_mat4 skinning[2])
                                   {.parent = 0, .rest = TB_ANIM_TRANSFORM_INIT}};
     tb_skeleton *skeleton = NULL;
     tb_anim_transform pose[2] = {TB_ANIM_TRANSFORM_INIT, TB_ANIM_TRANSFORM_INIT};
-    tb_mat4 model[2] = {0};
+    tb_mat4 model[2] = TB_ZERO;
 
-    bones[1].rest.translation = (tb_vec3){0, 1, 0};
-    skeleton = tb_skeleton_create(&(tb_skeleton_desc){bones, 2, NULL});
+    bones[1].rest.translation = TB_LITERAL(tb_vec3){0, 1, 0};
+    skeleton = tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, bones, 2, NULL));
     TB_TEST_REQUIRE(skeleton != NULL);
-    pose[1].translation = (tb_vec3){0, 1, 0};
-    pose[1].rotation = tb_quat_from_axis_angle((tb_vec3){0, 0, 1}, -TB_PI * 0.5f);
+    pose[1].translation = TB_LITERAL(tb_vec3){0, 1, 0};
+    pose[1].rotation = tb_quat_from_axis_angle(TB_LITERAL(tb_vec3){0, 0, 1}, -TB_PI * 0.5f);
     tb_anim_model_pose(skeleton, pose, model, 2);
     tb_anim_skinning_matrices(skeleton, model, skinning, 2);
     tb_skeleton_destroy(skeleton);
@@ -174,7 +174,7 @@ static void a_bent_cylinder_lands_where_the_cpu_skins_it_case(void)
     tb_skinned_mesh *cylinder = NULL;
     tb_material *green = NULL;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
-    tb_mat4 skinning[2] = {0};
+    tb_mat4 skinning[2] = TB_ZERO;
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
     const tb_vec3 near_tip = side_point(1.9f, 0.0f);
     tb_vec3 skinned = {0};
@@ -186,7 +186,7 @@ static void a_bent_cylinder_lands_where_the_cpu_skins_it_case(void)
 
     open_screen(&opened);
     cylinder = make_cylinder(opened.renderer);
-    desc.base_color_factor = (tb_vec4){0, 1, 0, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0, 1, 0, 1};
     desc.unlit = true;
     green = tb_material_create(opened.renderer, &desc);
     bend(skinning);
@@ -194,20 +194,19 @@ static void a_bent_cylinder_lands_where_the_cpu_skins_it_case(void)
         tb_mat4_transform_point(tb_anim_skin_matrix(skinning, 2, upper, upper_weights), near_tip);
     TB_TEST_EXPECT_FLOAT_NEAR(skinned.x, 0.9f, 1e-5f);
     TB_TEST_EXPECT_FLOAT_NEAR(skinned.y, 1.0f, 1e-5f);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0.5f, 1, 4}, (tb_vec3){0.5f, 1, 0}));
+    TB_TEST_REQUIRE(tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0.5f, 1, 4},
+                                      TB_LITERAL(tb_vec3){0.5f, 1, 0}));
     for (int pass = 0; pass < 2; pass++)
     {
         const bool material = pass == 1;
         tb_renderer_capture_next_frame(opened.renderer);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         tb_renderer_draw_skinned(opened.renderer,
-                                 &(tb_skinned_draw){.mesh = cylinder,
-                                                    .transform = tb_mat4_identity(),
-                                                    .joints = skinning,
-                                                    .joint_count = 2,
-                                                    .material = material ? green : NULL,
-                                                    .color = {1, 0, 0, 1},
-                                                    .shading = TB_MESH_FLAT});
+                                 TB_TEMPORARY(tb_skinned_draw, .mesh = cylinder,
+                                              .transform = tb_mat4_identity(), .joints = skinning,
+                                              .joint_count = 2, .material = material ? green : NULL,
+                                              .color = {1, 0, 0, 1}, .shading = TB_MESH_FLAT));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
         pixels = tb_renderer_captured(opened.renderer, &width, &height);
         TB_TEST_REQUIRE(pixels != NULL);
@@ -270,22 +269,21 @@ static uint8_t *draw_bent(screen *opened, const tb_skinned_mesh *cylinder,
     uint8_t *kept = NULL;
 
     tb_renderer_capture_next_frame(opened->renderer);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_skinned(opened->renderer, &(tb_skinned_draw){.mesh = cylinder,
-                                                                  .transform = tb_mat4_identity(),
-                                                                  .joints = skinning,
-                                                                  .joint_count = 2,
-                                                                  .color = {1, 0.5f, 0.25f, 1}});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_skinned(opened->renderer,
+                             TB_TEMPORARY(tb_skinned_draw, .mesh = cylinder,
+                                          .transform = tb_mat4_identity(), .joints = skinning,
+                                          .joint_count = 2, .color = {1, 0.5f, 0.25f, 1}));
     tb_renderer_draw_skinned(
-        opened->renderer, &(tb_skinned_draw){.mesh = cylinder,
-                                             .transform = tb_mat4_translation((tb_vec3){-1, 0, 0}),
-                                             .joints = skinning,
-                                             .joint_count = 2,
-                                             .material = material});
+        opened->renderer,
+        TB_TEMPORARY(tb_skinned_draw, .mesh = cylinder,
+                     .transform = tb_mat4_translation(TB_LITERAL(tb_vec3){-1, 0, 0}),
+                     .joints = skinning, .joint_count = 2, .material = material));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     pixels = tb_renderer_captured(opened->renderer, width, height);
     TB_TEST_REQUIRE(pixels != NULL);
-    kept = tb_calloc((size_t)*width * *height, 4u);
+    kept = (uint8_t *)tb_calloc((size_t)*width * *height, 4u);
     memcpy(kept, pixels, (size_t)*width * *height * 4u);
     return kept;
 }
@@ -300,9 +298,9 @@ static void the_cpu_path_draws_what_the_gpu_path_draws_case(void)
     tb_skinned_mesh *cylinder = NULL;
     tb_material *material = NULL;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
-    tb_mat4 skinning[2] = {0};
+    tb_mat4 skinning[2] = TB_ZERO;
     tb_camera camera = tb_camera_perspective(tb_radians(60.0f));
-    tb_skinning_info info = {0};
+    tb_skinning_info info = TB_ZERO;
     uint8_t *on_gpu = NULL;
     uint8_t *on_cpu = NULL;
     uint32_t width = 0;
@@ -316,10 +314,11 @@ static void the_cpu_path_draws_what_the_gpu_path_draws_case(void)
     tb_renderer_skinning_info(opened.renderer, &info);
     TB_TEST_REQUIRE_UINT(info.path, ==, TB_SKINNING_GPU);
     cylinder = make_cylinder(opened.renderer);
-    desc.base_color_factor = (tb_vec4){0.25f, 0.5f, 1, 1};
+    desc.base_color_factor = TB_LITERAL(tb_vec4){0.25f, 0.5f, 1, 1};
     material = tb_material_create(opened.renderer, &desc);
     bend(skinning);
-    TB_TEST_REQUIRE(tb_camera_look_at(&camera, (tb_vec3){0, 1, 4}, (tb_vec3){0, 1, 0}));
+    TB_TEST_REQUIRE(
+        tb_camera_look_at(&camera, TB_LITERAL(tb_vec3){0, 1, 4}, TB_LITERAL(tb_vec3){0, 1, 0}));
     on_gpu = draw_bent(&opened, cylinder, material, skinning, &camera, &width, &height);
     tb_renderer_force_cpu_skinning(opened.renderer, true);
     on_cpu = draw_bent(&opened, cylinder, material, skinning, &camera, &cpu_width, &cpu_height);

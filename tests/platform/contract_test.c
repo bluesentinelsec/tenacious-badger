@@ -317,7 +317,7 @@ static bool holder_wait_until(holder *self, const bool *is_true)
 
 static void hold_until_told(void *argument)
 {
-    holder *const self = argument;
+    holder *const self = (holder *)argument;
 
     tb_mutex_lock(self->held);
     tb_mutex_lock(&self->lock);
@@ -357,12 +357,12 @@ static void stop_holding(holder *self)
 
 static void unlock_it(void *context)
 {
-    tb_mutex_unlock(context);
+    tb_mutex_unlock((tb_mutex *)context);
 }
 
 static void lock_it(void *context)
 {
-    tb_mutex_lock(context);
+    tb_mutex_lock((tb_mutex *)context);
 }
 
 TB_TEST(platform_contract, unlocking_a_mutex_that_nobody_holds_violates_the_contract)
@@ -455,14 +455,14 @@ typedef struct wait_arguments
 
 static void wait_on_it(void *context)
 {
-    const wait_arguments *const arguments = context;
+    const wait_arguments *const arguments = (const wait_arguments *)context;
 
     tb_condition_wait(arguments->condition, arguments->mutex);
 }
 
 static void wait_on_it_with_a_limit(void *context)
 {
-    const wait_arguments *const arguments = context;
+    const wait_arguments *const arguments = (const wait_arguments *)context;
 
     (void)tb_condition_wait_for(arguments->condition, arguments->mutex, arguments->nanoseconds);
 }
@@ -531,12 +531,12 @@ TB_TEST(platform_contract, a_thread_holds_the_mutex_again_after_a_wait)
 
 static void join_it(void *context)
 {
-    tb_thread_join(context);
+    tb_thread_join((tb_thread *)context);
 }
 
 static void create_it_again(void *context)
 {
-    tb_thread_create(context, do_nothing, NULL);
+    tb_thread_create((tb_thread *)context, do_nothing, NULL);
 }
 
 TB_TEST(platform_contract, joining_a_thread_that_is_not_there_violates_the_contract)
@@ -559,7 +559,7 @@ typedef struct counted_run
 
 static void count_the_run(void *argument)
 {
-    counted_run *const counted = argument;
+    counted_run *const counted = (counted_run *)argument;
 
     (void)tb_platform_atomic_size_add(&counted->run_count, 1);
 }

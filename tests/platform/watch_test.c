@@ -35,13 +35,13 @@ typedef struct watch_fixture
 
 static tb_path_view view(const char *text)
 {
-    return (tb_path_view){text, tb_str_length(text)};
+    return TB_LITERAL(tb_path_view){text, tb_str_length(text)};
 }
 
 static void fixture_start(watch_fixture *fixture)
 {
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, fixture->root, sizeof(fixture->root)), ==,
         TB_FS_OK);
 }
 
@@ -97,7 +97,7 @@ static bool wait_for_event(tb_watch *watch, tb_watch_event_kind kind, const char
 
     while (tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
         const tb_watch_result result = tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event);
 
         if (result == TB_WATCH_OK && event_is(&event, kind, path))
@@ -116,7 +116,7 @@ static bool wait_for_event(tb_watch *watch, tb_watch_event_kind kind, const char
  * about its name, relative to the watched directory. */
 TB_TEST(platform_watch, a_file_made_changed_and_removed_is_reported)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -141,7 +141,7 @@ TB_TEST(platform_watch, a_file_made_changed_and_removed_is_reported)
  * Either way both names are told, and a renamed event carries the old one. */
 TB_TEST(platform_watch, a_rename_tells_both_names)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
     uint64_t start = 0;
     bool old_is_told = false;
@@ -158,7 +158,7 @@ TB_TEST(platform_watch, a_rename_tells_both_names)
     while ((!old_is_told || !new_is_told) &&
            tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
 
         if (tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event) != TB_WATCH_OK)
         {
@@ -197,7 +197,7 @@ TB_TEST(platform_watch, a_rename_tells_both_names)
  * all been read. */
 TB_TEST(platform_watch, a_subdirectory_is_not_watched_unless_asked)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
     uint64_t start = 0;
     bool directory_is_told = false;
@@ -213,7 +213,7 @@ TB_TEST(platform_watch, a_subdirectory_is_not_watched_unless_asked)
     start = tb_platform_clock_nanoseconds();
     while (!marker_is_told && tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
 
         if (tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event) != TB_WATCH_OK)
         {
@@ -243,7 +243,7 @@ TB_TEST(platform_watch, a_subdirectory_is_not_watched_unless_asked)
 TB_TEST(platform_watch, a_recursive_watch_reports_what_is_beneath)
 {
     const tb_watch_options options = {.recursive = true};
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -283,8 +283,8 @@ TB_TEST(platform_watch, a_recursive_watch_follows_a_tree_that_changes_shape)
         SIBLING_COUNT = 20
     };
     const tb_watch_options options = {.recursive = true};
-    watch_fixture fixture = {0};
-    watch_fixture outside = {0};
+    watch_fixture fixture = TB_ZERO;
+    watch_fixture outside = TB_ZERO;
     tb_watch *watch = NULL;
     uint64_t start = 0;
     bool marker_is_told = false;
@@ -323,7 +323,7 @@ TB_TEST(platform_watch, a_recursive_watch_follows_a_tree_that_changes_shape)
     start = tb_platform_clock_nanoseconds();
     while (!marker_is_told && tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
 
         if (tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event) != TB_WATCH_OK)
         {
@@ -366,9 +366,9 @@ TB_TEST(platform_watch, a_recursive_watch_follows_a_tree_that_changes_shape)
 /* A wait with no limit returns when the event comes. */
 TB_TEST(platform_watch, a_wait_with_no_limit_ends_with_the_event)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
-    tb_watch_event event = {0};
+    tb_watch_event event = TB_ZERO;
 
     fixture_start(&fixture);
     TB_TEST_REQUIRE_UINT(tb_watch_open(view(fixture.root), NULL, &watch), ==, TB_WATCH_OK);
@@ -386,7 +386,7 @@ TB_TEST(platform_watch, a_name_is_reported_in_utf8)
 {
     /* "café 日本.txt" */
     static const char name[] = "caf\xC3\xA9 \xE6\x97\xA5\xE6\x9C\xAC.txt";
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -405,7 +405,7 @@ TB_TEST(platform_watch, a_name_is_reported_in_utf8)
  * is zeroed. */
 TB_TEST(platform_watch, a_quiet_directory_times_out)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
     tb_watch_event event = {.kind = TB_WATCH_OVERFLOW, .path = {"junk", 4}};
 
@@ -426,7 +426,7 @@ TB_TEST(platform_watch, a_quiet_directory_times_out)
 TB_TEST(platform_watch, what_is_not_a_directory_is_refused_with_a_reason)
 {
     static const char with_nul[] = "a\0b";
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
 
     fixture_start(&fixture);
@@ -438,8 +438,9 @@ TB_TEST(platform_watch, what_is_not_a_directory_is_refused_with_a_reason)
     TB_TEST_EXPECT_UINT(tb_watch_open(fixture_path(&fixture, "file.txt"), NULL, &watch), ==,
                         TB_WATCH_NOT_DIRECTORY);
     TB_TEST_EXPECT(watch == NULL);
-    TB_TEST_EXPECT_UINT(tb_watch_open((tb_path_view){0}, NULL, &watch), ==, TB_WATCH_INVALID);
-    TB_TEST_EXPECT_UINT(tb_watch_open((tb_path_view){with_nul, 3}, NULL, &watch), ==,
+    TB_TEST_EXPECT_UINT(tb_watch_open(TB_LITERAL(tb_path_view){0}, NULL, &watch), ==,
+                        TB_WATCH_INVALID);
+    TB_TEST_EXPECT_UINT(tb_watch_open(TB_LITERAL(tb_path_view){with_nul, 3}, NULL, &watch), ==,
                         TB_WATCH_INVALID);
     TB_TEST_EXPECT(watch == NULL);
 
@@ -451,11 +452,11 @@ TB_TEST(platform_watch, what_is_not_a_directory_is_refused_with_a_reason)
  * goes on saying so. */
 TB_TEST(platform_watch, a_removed_directory_ends_the_watch)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
     uint64_t start = 0;
     tb_watch_result result = TB_WATCH_TIMEOUT;
-    tb_watch_event event = {0};
+    tb_watch_event event = TB_ZERO;
 
     fixture_start(&fixture);
     TB_TEST_REQUIRE_UINT(tb_watch_open(view(fixture.root), NULL, &watch), ==, TB_WATCH_OK);
@@ -483,7 +484,7 @@ TB_TEST(platform_watch, many_changes_are_all_reported_or_an_overflow_says_so)
         FILE_COUNT = 300
     };
     const tb_watch_options options = {.buffer_size = 1};
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
     uint64_t start = 0;
     bool is_seen[FILE_COUNT] = {false};
@@ -503,7 +504,7 @@ TB_TEST(platform_watch, many_changes_are_all_reported_or_an_overflow_says_so)
     while (seen_count < FILE_COUNT && !has_overflowed &&
            tb_platform_clock_nanoseconds() - start < EVENT_DEADLINE_NANOSECONDS)
     {
-        tb_watch_event event = {0};
+        tb_watch_event event = TB_ZERO;
 
         if (tb_watch_next(watch, EVENT_WAIT_NANOSECONDS, &event) != TB_WATCH_OK)
         {
@@ -543,7 +544,7 @@ TB_TEST(platform_watch, many_changes_are_all_reported_or_an_overflow_says_so)
  * them: the case's check for leaks is the assertion. */
 TB_TEST(platform_watch, closing_drops_the_events_that_were_not_read)
 {
-    watch_fixture fixture = {0};
+    watch_fixture fixture = TB_ZERO;
     tb_watch *watch = NULL;
 
     fixture_start(&fixture);

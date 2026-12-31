@@ -112,7 +112,7 @@ static bool measure_write_report(const courtyard_measure *measure)
 
 static void measure_begin_report(tb_host_context *context, courtyard_measure *measure)
 {
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -169,7 +169,7 @@ static void measure_add_row(const tb_renderer *renderer, courtyard_measure *meas
 courtyard_measure *courtyard_measure_start(tb_host_context *context,
                                            const courtyard_options *options)
 {
-    courtyard_measure *const measure = tb_calloc(1, sizeof(*measure));
+    courtyard_measure *const measure = (courtyard_measure *)tb_calloc(1, sizeof(*measure));
 
     measure->before = *options;
     (void)tb_fs_make_directory(tb_path_from_string(MEASURE_DIRECTORY));

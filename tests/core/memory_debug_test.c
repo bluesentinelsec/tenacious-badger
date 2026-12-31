@@ -39,7 +39,7 @@ typedef struct found
     size_t count;                    /* How many there have been. */
 } found;
 
-static found last = {0};
+static found last = TB_ZERO;
 
 static const char *name_of(tb_memory_debug_fault fault)
 {
@@ -61,7 +61,7 @@ static const char *name_of(tb_memory_debug_fault fault)
 
 static void record_and_trap(const tb_memory_debug_finding *finding, void *context)
 {
-    found *const record = context;
+    found *const record = (found *)context;
 
     record->finding = *finding;
     record->count++;
@@ -177,7 +177,7 @@ static void start_checking(void)
     memset(&last, 0, sizeof(last));
     tb_memory_debug_set_handler(record_and_trap, &last);
     (void)tb_memory_debug_set_label(NULL);
-    (void)tb_memory_debug_set_site((tb_memory_debug_site){0});
+    (void)tb_memory_debug_set_site(TB_LITERAL(tb_memory_debug_site){0});
     TB_TEST_REQUIRE(tb_memory_debug_set_underlying(NULL));
     TB_TEST_REQUIRE(tb_memory_debug_reset());
     tb_memory_debug_get_functions(&checking);
@@ -189,7 +189,7 @@ static void start_checking_on_plain(void)
     start_checking();
     tb_memory_get_original_functions(&original);
     memset(&plain, 0, sizeof(plain));
-    plain.memory = original.malloc_function(PLAIN_CAPACITY);
+    plain.memory = (unsigned char *)original.malloc_function(PLAIN_CAPACITY);
     TB_TEST_REQUIRE_POINTER(plain.memory, !=, NULL);
     TB_TEST_REQUIRE(tb_memory_debug_set_underlying(&plain_functions));
 }
@@ -206,7 +206,7 @@ static void stop_checking(void)
     TB_TEST_EXPECT(tb_memory_debug_reset());
     tb_memory_debug_set_handler(NULL, NULL);
     (void)tb_memory_debug_set_label(NULL);
-    (void)tb_memory_debug_set_site((tb_memory_debug_site){0});
+    (void)tb_memory_debug_set_site(TB_LITERAL(tb_memory_debug_site){0});
     if (plain.memory != NULL)
     {
         original.free_function(plain.memory);
@@ -250,7 +250,7 @@ typedef struct seen
 
 static void see_block(const tb_memory_debug_block *block, void *context)
 {
-    seen *const all = context;
+    seen *const all = (seen *)context;
 
     if (all->count < SEEN_CAPACITY)
     {
@@ -267,7 +267,7 @@ TB_TEST(core_memory_debug, a_block_can_be_used_like_any_other)
     unsigned char *zeroed = NULL;
 
     start_checking();
-    block = checking.malloc_function(100);
+    block = (unsigned char *)checking.malloc_function(100);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     /* Aligned for any object type, as the underlying block is. */
     TB_TEST_EXPECT_UINT((uintptr_t)block % 16, ==, 0);
@@ -278,12 +278,12 @@ TB_TEST(core_memory_debug, a_block_can_be_used_like_any_other)
         block[index] = (unsigned char)index;
     }
 
-    zeroed = checking.calloc_function(7, 9);
+    zeroed = (unsigned char *)checking.calloc_function(7, 9);
     TB_TEST_REQUIRE_POINTER(zeroed, !=, NULL);
     TB_TEST_EXPECT(every_byte_is(zeroed, 63, 0));
 
     /* Growing keeps what was there and fills what is new. */
-    block = checking.realloc_function(block, 5000);
+    block = (unsigned char *)checking.realloc_function(block, 5000);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     for (size_t index = 0; index < 100; index++)
     {
@@ -291,7 +291,7 @@ TB_TEST(core_memory_debug, a_block_can_be_used_like_any_other)
     }
     TB_TEST_EXPECT(every_byte_is(block + 100, 4900, FRESH_BYTE));
     /* Shrinking keeps what still fits. */
-    block = checking.realloc_function(block, 10);
+    block = (unsigned char *)checking.realloc_function(block, 10);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     for (size_t index = 0; index < 10; index++)
     {
@@ -318,7 +318,7 @@ TB_TEST(core_memory_debug, a_block_of_no_bytes_is_a_block)
     TB_TEST_EXPECT_POINTER(nothing, !=, other);
     expect_counts(2, 0, 2, 0, 2);
     nothing = checking.realloc_function(nothing, 40);
-    TB_TEST_EXPECT(every_byte_is(nothing, 40, FRESH_BYTE));
+    TB_TEST_EXPECT(every_byte_is((const unsigned char *)nothing, 40, FRESH_BYTE));
     checking.free_function(nothing);
     checking.free_function(other);
     stop_checking();
@@ -332,7 +332,7 @@ TB_TEST(core_memory_debug, blocks_and_bytes_are_counted_now_and_at_the_most)
     void *second = NULL;
     void *third = NULL;
     void *fourth = NULL;
-    seen all = {0};
+    seen all = TB_ZERO;
 
     start_checking();
     expect_counts(0, 0, 0, 0, 0);
@@ -428,11 +428,11 @@ static void model_step(model *all)
     {
         if (tb_test_random_below(2) == 0)
         {
-            block->memory = checking.malloc_function(size);
+            block->memory = (unsigned char *)checking.malloc_function(size);
         }
         else
         {
-            block->memory = checking.calloc_function(size, 1);
+            block->memory = (unsigned char *)checking.calloc_function(size, 1);
         }
         TB_TEST_REQUIRE_POINTER(block->memory, !=, NULL);
         block->size = size;
@@ -455,7 +455,7 @@ static void model_step(model *all)
         block->memory = NULL;
         return;
     }
-    block->memory = checking.realloc_function(block->memory, size);
+    block->memory = (unsigned char *)checking.realloc_function(block->memory, size);
     TB_TEST_REQUIRE_POINTER(block->memory, !=, NULL);
     if (size < kept)
     {
@@ -482,7 +482,7 @@ static bool are_the_same_counts(const tb_memory_debug_statistics *left,
 
 static void count_block(const tb_memory_debug_block *block, void *context)
 {
-    size_t *const count = context;
+    size_t *const count = (size_t *)context;
 
     (void)block;
     (*count)++;
@@ -492,7 +492,7 @@ static void count_block(const tb_memory_debug_block *block, void *context)
  * with a model keeping its own count beside the functions'. */
 TB_TEST(core_memory_debug, the_counts_match_a_model_through_random_operations)
 {
-    static model all = {0};
+    static model all = TB_ZERO;
     size_t visited = 0;
 
     start_checking();
@@ -542,7 +542,7 @@ TB_TEST(core_memory_debug, every_block_is_found_again_among_thousands)
     start_checking();
     for (size_t index = 0; index < MANY_BLOCKS; index++)
     {
-        blocks[index] = checking.malloc_function(index % 40);
+        blocks[index] = (unsigned char *)checking.malloc_function(index % 40);
     }
     expect_counts(MANY_BLOCKS, 97500, MANY_BLOCKS, 97500, MANY_BLOCKS);
     tb_memory_debug_check();
@@ -573,7 +573,7 @@ typedef struct labelled
 
 static void allocate_under_a_label_of_its_own(void *argument)
 {
-    labelled *const result = argument;
+    labelled *const result = (labelled *)argument;
 
     result->label_at_start = tb_memory_debug_set_label("worker");
     result->block = checking.malloc_function(8);
@@ -586,7 +586,7 @@ TB_TEST(core_memory_debug, a_block_keeps_the_label_of_the_thread_that_allocated_
     void *render = NULL;
     void *audio = NULL;
     void *unlabelled = NULL;
-    seen all = {0};
+    seen all = TB_ZERO;
 
     start_checking();
     TB_TEST_EXPECT_POINTER(tb_memory_debug_set_label("render"), ==, NULL);
@@ -631,14 +631,14 @@ typedef struct scene
 
 static void free_it(void *context)
 {
-    const scene *const at = context;
+    const scene *const at = (const scene *)context;
 
     checking.free_function(at->block);
 }
 
 static void resize_it(void *context)
 {
-    const scene *const at = context;
+    const scene *const at = (const scene *)context;
 
     (void)checking.realloc_function(at->block, at->size);
 }
@@ -657,7 +657,7 @@ TB_TEST(core_memory_debug, freeing_a_block_twice_is_found)
     start_checking();
     (void)tb_memory_debug_set_label("textures");
     other = checking.malloc_function(1);
-    at.block = checking.malloc_function(at.size);
+    at.block = (unsigned char *)checking.malloc_function(at.size);
     checking.free_function(at.block);
     /* The address is looked up and never read through, so a sanitizer has
      * nothing to say about this. */
@@ -686,7 +686,7 @@ TB_TEST(core_memory_debug, a_pointer_that_is_no_block_is_found)
 
     start_checking();
     tb_memory_get_original_functions(&original);
-    block = checking.malloc_function(64);
+    block = (unsigned char *)checking.malloc_function(64);
 
     /* Memory that no allocator gave out. */
     at.block = on_the_stack;
@@ -704,7 +704,7 @@ TB_TEST(core_memory_debug, a_pointer_that_is_no_block_is_found)
 
     /* A block of another allocator. */
     from_elsewhere = original.malloc_function(64);
-    at.block = from_elsewhere;
+    at.block = (unsigned char *)from_elsewhere;
     TB_TEST_EXPECT_TRAP(free_it, &at, "not a block");
     original.free_function(from_elsewhere);
 
@@ -730,7 +730,7 @@ TB_TEST(core_memory_debug, a_block_freed_long_ago_is_no_longer_known)
     scene at = {.size = 8};
 
     start_checking_on_plain();
-    at.block = checking.malloc_function(at.size);
+    at.block = (unsigned char *)checking.malloc_function(at.size);
     checking.free_function(at.block);
     for (size_t index = 0; index < REMEMBERED - 1; index++)
     {
@@ -768,7 +768,7 @@ TB_TEST(core_memory_debug, a_byte_written_outside_a_block_is_found)
 
     start_checking();
     other = checking.malloc_function(3);
-    at.block = checking.malloc_function(at.size);
+    at.block = (unsigned char *)checking.malloc_function(at.size);
     for (size_t row = 0; row < TB_TEST_COUNT_OF(rows); row++)
     {
         unsigned char *byte = at.block + at.size + rows[row].distance - 1;
@@ -813,8 +813,8 @@ TB_TEST(core_memory_debug, the_nearest_byte_and_the_oldest_block_are_reported)
     unsigned char held = 0;
 
     start_checking();
-    older = checking.malloc_function(10);
-    newer = checking.malloc_function(20);
+    older = (unsigned char *)checking.malloc_function(10);
+    newer = (unsigned char *)checking.malloc_function(20);
     memcpy(held_before, older - GUARD_SIZE, GUARD_SIZE);
     memcpy(held_after, older + 10, GUARD_SIZE);
     held = newer[20];
@@ -887,19 +887,19 @@ TB_TEST(core_memory_debug, the_functions_allocate_with_the_allocator_they_are_gi
 {
     unsigned char *block = NULL;
     void *other = NULL;
-    seen all = {0};
+    seen all = TB_ZERO;
 
     start_checking_on_plain();
-    block = checking.malloc_function(100);
+    block = (unsigned char *)checking.malloc_function(100);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     TB_TEST_EXPECT(block > plain.memory && block < plain.memory + PLAIN_CAPACITY);
     memset(block, 7, 100);
     /* This allocator moves every block that is resized, and poisons where
      * it was: the functions must follow the block and not look back. */
-    block = checking.realloc_function(block, 200);
+    block = (unsigned char *)checking.realloc_function(block, 200);
     TB_TEST_EXPECT(every_byte_is(block, 100, 7));
     other = checking.malloc_function(1);
-    block = checking.realloc_function(block, 50);
+    block = (unsigned char *)checking.realloc_function(block, 50);
     TB_TEST_EXPECT(every_byte_is(block, 50, 7));
     tb_memory_debug_check();
     /* A block that moved keeps its place among the others. */
@@ -966,7 +966,7 @@ TB_TEST(core_memory_debug, an_allocation_that_cannot_be_made_changes_nothing)
     expect_counts(0, 0, 0, 0, 0);
 
     plain.refuse_at = 0;
-    block = checking.malloc_function(100);
+    block = (unsigned char *)checking.malloc_function(100);
     memset(block, 9, 100);
     expect_counts(1, 100, 1, 100, 1);
 
@@ -986,7 +986,7 @@ TB_TEST(core_memory_debug, an_allocation_that_cannot_be_made_changes_nothing)
     tb_memory_debug_check();
 
     /* And it is still a block: it can be resized and freed. */
-    block = checking.realloc_function(block, 300);
+    block = (unsigned char *)checking.realloc_function(block, 300);
     TB_TEST_REQUIRE_POINTER(block, !=, NULL);
     TB_TEST_EXPECT(every_byte_is(block, 100, 9));
     checking.free_function(block);
@@ -1034,7 +1034,7 @@ TB_TEST(core_memory_debug, blocks_are_found_when_the_table_of_addresses_cannot_g
 static void allocate_resize_and_free(void *argument)
 {
     unsigned char *held[HELD_PER_THREAD] = {0};
-    tb_platform_atomic_size *const wrong_count = argument;
+    tb_platform_atomic_size *const wrong_count = (tb_platform_atomic_size *)argument;
 
     (void)tb_memory_debug_set_label("thread");
     for (size_t index = 0; index < BLOCKS_PER_THREAD; index++)
@@ -1045,14 +1045,14 @@ static void allocate_resize_and_free(void *argument)
         if (held[slot] != NULL)
         {
             /* What this thread wrote is what it reads, whatever the others do. */
-            held[slot] = checking.realloc_function(held[slot], 96);
+            held[slot] = (unsigned char *)checking.realloc_function(held[slot], 96);
             if (!every_byte_is(held[slot], 48, (unsigned char)(index - HELD_PER_THREAD)))
             {
                 (void)tb_platform_atomic_size_add(wrong_count, 1);
             }
             checking.free_function(held[slot]);
         }
-        held[slot] = checking.malloc_function(48);
+        held[slot] = (unsigned char *)checking.malloc_function(48);
         memset(held[slot], fill, 48);
         if (index % 256 == 0)
         {
@@ -1068,7 +1068,7 @@ static void allocate_resize_and_free(void *argument)
 TB_TEST(core_memory_debug, threads_allocate_and_free_at_the_same_time)
 {
     tb_platform_atomic_size wrong_count = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
 
     start_checking();
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -1107,19 +1107,19 @@ TB_TEST(core_memory_debug, the_engine_allocates_through_the_functions_when_they_
     TB_TEST_REQUIRE(tb_memory_set_functions(&checking));
     (void)tb_memory_debug_set_label("engine");
 
-    plain_block = tb_malloc(100);
-    zeroed = tb_calloc(10, 10);
-    aligned = tb_aligned_alloc(256, 1000);
+    plain_block = (unsigned char *)tb_malloc(100);
+    zeroed = (unsigned char *)tb_calloc(10, 10);
+    aligned = (unsigned char *)tb_aligned_alloc(256, 1000);
     TB_TEST_EXPECT_UINT(tb_memory_allocation_count(), ==, 3);
     TB_TEST_EXPECT(every_byte_is(plain_block, 100, FRESH_BYTE));
     TB_TEST_EXPECT(every_byte_is(zeroed, 100, 0));
     TB_TEST_EXPECT_UINT((uintptr_t)aligned % 256, ==, 0);
     memset(aligned, 1, 1000);
-    plain_block = tb_realloc(plain_block, 4000);
+    plain_block = (unsigned char *)tb_realloc(plain_block, 4000);
     TB_TEST_EXPECT(every_byte_is(plain_block, 100, FRESH_BYTE));
     {
         tb_memory_debug_statistics statistics = {0};
-        seen all = {0};
+        seen all = TB_ZERO;
 
         tb_memory_debug_get_statistics(&statistics);
         TB_TEST_EXPECT_UINT(statistics.live_blocks, ==, 3);
@@ -1175,13 +1175,13 @@ TB_TEST(core_memory_debug, missing_arguments_violate_the_contract)
 TB_TEST(core_memory_debug, source_locations_survive_resize_and_are_thread_local)
 {
     tb_memory_debug_site previous = {0};
-    seen all = {0};
+    seen all = TB_ZERO;
     tb_thread thread = {0};
     labelled worker = {0};
     void *block = NULL;
 
     start_checking();
-    previous = tb_memory_debug_set_site((tb_memory_debug_site){"allocation.c", 42});
+    previous = tb_memory_debug_set_site(TB_LITERAL(tb_memory_debug_site){"allocation.c", 42});
     TB_TEST_EXPECT_POINTER(previous.file, ==, NULL);
     block = checking.malloc_function(16);
     tb_thread_create(&thread, allocate_under_a_label_of_its_own, &worker);
@@ -1234,7 +1234,7 @@ TB_TEST(core_memory_debug, checking_functions_cannot_be_their_own_allocator)
 static void set_invalid_site(void *context)
 {
     (void)context;
-    (void)tb_memory_debug_set_site((tb_memory_debug_site){NULL, 1});
+    (void)tb_memory_debug_set_site(TB_LITERAL(tb_memory_debug_site){NULL, 1});
 }
 
 TB_TEST(core_memory_debug, a_source_line_requires_a_file)

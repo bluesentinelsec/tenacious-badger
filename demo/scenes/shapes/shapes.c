@@ -29,4 +29,4 @@ static const tb_host_kit_scene shapes_kit = {.create = shapes_create,
                                              .destroy = shapes_destroy,
                                              .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_shapes = {.kit = &shapes_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_shapes = {.kit = &shapes_kit};

@@ -18,14 +18,14 @@ typedef struct native_report
 
 static void report_what_the_system_says(void *argument)
 {
-    native_report *const report = argument;
+    native_report *const report = (native_report *)argument;
 
     report->quality = qos_class_self();
 }
 
 static native_report report_of_a_thread_with(const tb_thread_options *options)
 {
-    native_report report = {0};
+    native_report report = TB_ZERO;
     tb_thread thread = {0};
 
     tb_thread_create_with_options(&thread, options, report_what_the_system_says, &report);

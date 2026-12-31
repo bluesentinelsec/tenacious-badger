@@ -20,7 +20,7 @@ typedef struct written
 
 static void start(written *output, tb_json_style style)
 {
-    *output = (written){0};
+    *output = TB_LITERAL(written) TB_ZERO;
     tb_stream_open_buffer(NULL, &output->sink);
     output->writer = tb_json_writer_create(&output->sink, style, NULL);
 }
@@ -72,7 +72,7 @@ static void write_sample(tb_json_writer *writer)
 
 TB_TEST(serialize_json_writer, every_kind_of_value_in_both_styles)
 {
-    written output = {0};
+    written output = TB_ZERO;
     start(&output, TB_JSON_COMPACT);
     write_sample(output.writer);
     finish(&output);
@@ -109,7 +109,7 @@ TB_TEST(serialize_json_writer, every_kind_of_value_in_both_styles)
 TB_TEST(serialize_json_writer, every_ascii_byte_is_escaped_and_reads_back)
 {
     char text[128] = {0};
-    written output = {0};
+    written output = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
     const char *back = NULL;
@@ -144,7 +144,7 @@ TB_TEST(serialize_json_writer, every_ascii_byte_is_escaped_and_reads_back)
 /* Integers at their limits, and random doubles, read back exactly. */
 TB_TEST(serialize_json_writer, numbers_read_back_exactly)
 {
-    written output = {0};
+    written output = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
     int64_t signed_value = 0;
@@ -192,7 +192,7 @@ TB_TEST(serialize_json_writer, numbers_read_back_exactly)
 /* A value JSON cannot hold is refused, and the document goes on. */
 TB_TEST(serialize_json_writer, values_json_cannot_hold_are_refused)
 {
-    written output = {0};
+    written output = TB_ZERO;
     /* Infinity and a quiet NaN, from their bits. */
     const uint64_t infinity_bits = UINT64_C(0x7FF0000000000000);
     const uint64_t nan_bits = UINT64_C(0x7FF8000000000000);
@@ -269,7 +269,7 @@ TB_TEST(serialize_json_writer, a_deep_document_writes_back_the_same)
         DEPTH = 256
     };
     char text[2 * DEPTH + 8] = {0};
-    written output = {0};
+    written output = TB_ZERO;
     tb_arena *const arena = tb_arena_create(0);
     const tb_json_value *root = NULL;
     for (size_t index = 0; index < DEPTH; index++)

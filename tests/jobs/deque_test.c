@@ -96,8 +96,8 @@ static void *model_steal(model *queue)
  * `first_count`, and on the model, and compares every answer. */
 static void compare_with_the_model(size_t capacity, size_t first_count)
 {
-    tb_platform_atomic_pointer slots[MODEL_CAPACITY_MAX] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[MODEL_CAPACITY_MAX] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
     model expected = {.capacity = capacity};
     size_t next_item = 1;
 
@@ -144,8 +144,8 @@ static void compare_with_the_model(size_t capacity, size_t first_count)
 
 TB_TEST(jobs_deque, an_empty_queue_gives_nothing)
 {
-    tb_platform_atomic_pointer slots[4] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[4] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     tb_job_deque_init(&deque, slots, TB_TEST_COUNT_OF(slots));
     TB_TEST_EXPECT_UINT(tb_job_deque_count(&deque), ==, 0);
@@ -170,8 +170,8 @@ TB_TEST(jobs_deque, a_queue_whose_owner_is_stepping_out_looks_empty)
 
     for (size_t index = 0; index < TB_TEST_COUNT_OF(first_counts); index++)
     {
-        tb_platform_atomic_pointer slots[4] = {0};
-        tb_job_deque deque = {0};
+        tb_platform_atomic_pointer slots[4] = TB_ZERO;
+        tb_job_deque deque = TB_ZERO;
 
         TB_TEST_CONTEXT("counts that start at %zu", first_counts[index]);
         tb_job_deque_init_at(&deque, slots, TB_TEST_COUNT_OF(slots), first_counts[index]);
@@ -188,8 +188,8 @@ TB_TEST(jobs_deque, a_queue_whose_owner_is_stepping_out_looks_empty)
 
 TB_TEST(jobs_deque, the_owner_takes_the_newest_and_a_thief_the_oldest)
 {
-    tb_platform_atomic_pointer slots[8] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[8] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     tb_job_deque_init(&deque, slots, TB_TEST_COUNT_OF(slots));
     for (size_t number = 1; number <= 5; number++)
@@ -207,8 +207,8 @@ TB_TEST(jobs_deque, the_owner_takes_the_newest_and_a_thief_the_oldest)
 
 TB_TEST(jobs_deque, a_full_queue_refuses_an_item_and_keeps_what_it_has)
 {
-    tb_platform_atomic_pointer slots[4] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[4] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     tb_job_deque_init(&deque, slots, TB_TEST_COUNT_OF(slots));
     for (size_t number = 1; number <= 4; number++)
@@ -301,7 +301,7 @@ static void receive(receiver *self, void *item)
 
 static void steal_until_done(void *argument)
 {
-    receiver *const self = argument;
+    receiver *const self = (receiver *)argument;
     shared_queue *const shared = self->shared;
 
     (void)tb_platform_atomic_size_add(&shared->thieves_started, 1);
@@ -400,19 +400,19 @@ typedef struct tally
 static tally run_owner_and_thieves(size_t capacity, size_t item_count,
                                    size_t pops_per_push_in_eighths)
 {
-    tb_platform_atomic_pointer slots[MODEL_CAPACITY_MAX] = {0};
+    tb_platform_atomic_pointer slots[MODEL_CAPACITY_MAX] = TB_ZERO;
     shared_queue shared = {.item_count = item_count};
-    receiver receivers[THIEF_COUNT + 1] = {0};
-    tb_thread threads[THIEF_COUNT] = {0};
+    receiver receivers[THIEF_COUNT + 1] = TB_ZERO;
+    tb_thread threads[THIEF_COUNT] = TB_ZERO;
     tally result = {0};
 
     tb_job_deque_init(&shared.deque, slots, capacity);
-    shared.received = tb_calloc(item_count + 1, sizeof(uint8_t));
+    shared.received = (uint8_t *)tb_calloc(item_count + 1, sizeof(uint8_t));
     for (size_t index = 0; index <= THIEF_COUNT; index++)
     {
         receivers[index].shared = &shared;
         receivers[index].capacity = item_count;
-        receivers[index].items = tb_calloc(item_count, sizeof(size_t));
+        receivers[index].items = (size_t *)tb_calloc(item_count, sizeof(size_t));
     }
     for (size_t index = 0; index < THIEF_COUNT; index++)
     {
@@ -517,8 +517,8 @@ TB_TEST(jobs_deque, the_last_item_goes_to_the_owner_or_to_one_thief)
 
 static void init_with_three_slots(void *context)
 {
-    tb_platform_atomic_pointer slots[4] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[4] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     (void)context;
     tb_job_deque_init(&deque, slots, 3);
@@ -526,8 +526,8 @@ static void init_with_three_slots(void *context)
 
 static void init_with_no_slots(void *context)
 {
-    tb_platform_atomic_pointer slots[1] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[1] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     (void)context;
     tb_job_deque_init(&deque, slots, 0);
@@ -535,7 +535,7 @@ static void init_with_no_slots(void *context)
 
 static void init_with_null_storage(void *context)
 {
-    tb_job_deque deque = {0};
+    tb_job_deque deque = TB_ZERO;
 
     (void)context;
     tb_job_deque_init(&deque, NULL, 4);
@@ -543,13 +543,13 @@ static void init_with_null_storage(void *context)
 
 static void push_nothing(void *context)
 {
-    (void)tb_job_deque_push(context, NULL);
+    (void)tb_job_deque_push((tb_job_deque *)context, NULL);
 }
 
 TB_TEST(jobs_deque, bad_arguments_violate_the_contract)
 {
-    tb_platform_atomic_pointer slots[4] = {0};
-    tb_job_deque deque = {0};
+    tb_platform_atomic_pointer slots[4] = TB_ZERO;
+    tb_job_deque deque = TB_ZERO;
 
     if (!tb_assert_library_enabled())
     {

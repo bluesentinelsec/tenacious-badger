@@ -16,7 +16,7 @@ static tb_decal mark_at(float x)
     tb_decal decal = TB_DECAL_INIT;
 
     decal.material = (const tb_material *)(const void *)&some_material;
-    decal.transform = tb_mat4_translation((tb_vec3){x, 0, 0});
+    decal.transform = tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0, 0});
     return decal;
 }
 
@@ -49,7 +49,8 @@ TB_TEST(decals, one_lies_on_its_surface_with_its_top_up)
         const tb_vec3 right = cases[index].right;
         const tb_vec3 up = cases[index].up;
         const tb_vec3 normal = cases[index].normal;
-        const tb_mat4 on = tb_decal_on((tb_vec3){4, 5, 6}, normal, cases[index].turn, size);
+        const tb_mat4 on =
+            tb_decal_on(TB_LITERAL(tb_vec3){4, 5, 6}, normal, cases[index].turn, size);
 
         TB_TEST_CONTEXT("case %d", (int)index);
         expect_way(on.columns[0], right.x * 2.0f, right.y * 2.0f, right.z * 2.0f);

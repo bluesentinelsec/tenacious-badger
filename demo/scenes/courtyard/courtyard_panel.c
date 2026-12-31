@@ -165,7 +165,7 @@ void courtyard_panel_next_preset(courtyard_panel *panel)
 /* A widget changed a variable: take them all. */
 static void panel_on_change(const tb_gui_event *event, void *user)
 {
-    courtyard_panel *const panel = user;
+    courtyard_panel *const panel = (courtyard_panel *)user;
     courtyard_options *const options = panel->options;
 
     (void)event;
@@ -197,12 +197,12 @@ static void panel_on_change(const tb_gui_event *event, void *user)
 static void panel_on_preset(const tb_gui_event *event, void *user)
 {
     (void)event;
-    courtyard_panel_next_preset(user);
+    courtyard_panel_next_preset((courtyard_panel *)user);
 }
 
 static void panel_on_measure(const tb_gui_event *event, void *user)
 {
-    courtyard_panel *const panel = user;
+    courtyard_panel *const panel = (courtyard_panel *)user;
 
     (void)event;
     panel->options->measuring = !panel->options->measuring;
@@ -214,45 +214,40 @@ static void panel_on_measure(const tb_gui_event *event, void *user)
 
 static void panel_place(tb_widget widget, int32_t row, int32_t column, int32_t span)
 {
-    (void)tb_grid(widget, &(tb_grid_options){.row = row,
-                                             .column = column,
-                                             .column_span = span,
-                                             .sticky = TB_STICKY_W | TB_STICKY_E,
-                                             .padx = {0.0f, column == 0 ? PANEL_GAP : 0.0f},
-                                             .pady = {0.0f, PANEL_GAP}});
+    (void)tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = row, .column = column,
+                                       .column_span = span, .sticky = TB_STICKY_W | TB_STICKY_E,
+                                       .padx = {0.0f, column == 0 ? PANEL_GAP : 0.0f},
+                                       .pady = {0.0f, PANEL_GAP}));
 }
 
 static void panel_add_choice(courtyard_panel *panel, tb_widget form, int32_t row, const char *title,
                              const char *values, tb_var variable)
 {
-    panel_place(tb_label(form, &(tb_label_desc){.text = title}), row, 0, 1);
-    panel_place(tb_segmented(form, &(tb_segmented_desc){.values = values,
-                                                        .variable = variable,
-                                                        .command = panel_on_change,
-                                                        .user = panel}),
-                row, 1, 1);
+    panel_place(tb_label(form, TB_TEMPORARY(tb_label_desc, .text = title)), row, 0, 1);
+    panel_place(
+        tb_segmented(form, TB_TEMPORARY(tb_segmented_desc, .values = values, .variable = variable,
+                                        .command = panel_on_change, .user = panel)),
+        row, 1, 1);
 }
 
 static void panel_add_switch(courtyard_panel *panel, tb_widget form, int32_t row, const char *title,
                              tb_var variable)
 {
-    panel_place(tb_switch(form, &(tb_switch_desc){.text = title,
-                                                  .variable = variable,
-                                                  .command = panel_on_change,
-                                                  .user = panel}),
+    panel_place(tb_switch(form, TB_TEMPORARY(tb_switch_desc, .text = title, .variable = variable,
+                                             .command = panel_on_change, .user = panel)),
                 row, 0, 2);
 }
 
 static void panel_build(courtyard_panel *panel)
 {
     static const char levels[] = "Off\nLow\nMedium\nHigh\nUltra";
-    const tb_widget form = tb_frame(tb_gui_root(panel->gui),
-                                    &(tb_frame_desc){.padding = PANEL_PADDING, .background = true});
+    const tb_widget form =
+        tb_frame(tb_gui_root(panel->gui),
+                 TB_TEMPORARY(tb_frame_desc, .padding = PANEL_PADDING, .background = true));
     int32_t row = 0;
 
-    (void)tb_grid(form, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W,
-                                           .padx = {PANEL_PADDING, 0.0f},
-                                           .pady = {PANEL_PADDING, 0.0f}});
+    (void)tb_grid(form, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W,
+                                     .padx = {PANEL_PADDING, 0.0f}, .pady = {PANEL_PADDING, 0.0f}));
     panel->shadows = tb_var_int(panel->gui, 0);
     panel->ray_tracing = tb_var_int(panel->gui, 0);
     panel->upscaling = tb_var_int(panel->gui, 0);
@@ -275,10 +270,12 @@ static void panel_build(courtyard_panel *panel)
     panel->output_4k = tb_var_bool(panel->gui, false);
     panel->moving = tb_var_bool(panel->gui, false);
     panel->tour = tb_var_bool(panel->gui, false);
-    panel_place(tb_label(form, &(tb_label_desc){.text = "H hides this panel, and shows it again",
-                                                .anchor = TB_GUI_ANCHOR_W}),
-                row++, 0, 2);
-    panel->preset = tb_button(form, &(tb_button_desc){.command = panel_on_preset, .user = panel});
+    panel_place(
+        tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "H hides this panel, and shows it again",
+                                    .anchor = TB_GUI_ANCHOR_W)),
+        row++, 0, 2);
+    panel->preset =
+        tb_button(form, TB_TEMPORARY(tb_button_desc, .command = panel_on_preset, .user = panel));
     panel_place(panel->preset, row++, 0, 2);
     panel_add_choice(panel, form, row++, "Ray tracing (R, Shift+R)", levels, panel->ray_tracing);
     panel_add_choice(panel, form, row++, "Shadow maps (S)", levels, panel->shadows);
@@ -312,18 +309,22 @@ static void panel_build(courtyard_panel *panel)
     panel_add_switch(panel, form, row++, "Move (Space)", panel->moving);
     panel_add_switch(panel, form, row++, "Tour (T); drag to look, wheel to come nearer",
                      panel->tour);
-    panel->measure = tb_button(form, &(tb_button_desc){.text = "Measure every setting (M)",
-                                                       .command = panel_on_measure,
-                                                       .user = panel});
+    panel->measure =
+        tb_button(form, TB_TEMPORARY(tb_button_desc, .text = "Measure every setting (M)",
+                                     .command = panel_on_measure, .user = panel));
     panel_place(panel->measure, row++, 0, 2);
-    panel_place(tb_separator(form, &(tb_separator_desc){0}), row++, 0, 2);
-    panel->summary = tb_label(
-        form,
-        &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W, .wrap_length = PANEL_TEXT_WIDTH});
+    panel_place(
+        tb_separator(form, TB_TEMPORARY(tb_separator_desc, .orient = TB_GUI_ORIENT_HORIZONTAL)),
+        row++, 0, 2);
+    panel->summary =
+        tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "", .wrap_length = PANEL_TEXT_WIDTH,
+                                    .anchor = TB_GUI_ANCHOR_W));
     panel_place(panel->summary, row++, 0, 2);
-    panel->names = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
+    panel->names =
+        tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "", .anchor = TB_GUI_ANCHOR_W));
     panel_place(panel->names, row, 0, 1);
-    panel->values = tb_label(form, &(tb_label_desc){.text = "", .anchor = TB_GUI_ANCHOR_W});
+    panel->values =
+        tb_label(form, TB_TEMPORARY(tb_label_desc, .text = "", .anchor = TB_GUI_ANCHOR_W));
     panel_place(panel->values, row, 1, 1);
 }
 
@@ -336,7 +337,7 @@ courtyard_panel *courtyard_panel_create(tb_host_context *context, courtyard_opti
     {
         return NULL;
     }
-    panel = tb_calloc(1, sizeof(*panel));
+    panel = (courtyard_panel *)tb_calloc(1, sizeof(*panel));
     panel->options = options;
     panel->gui = gui;
     panel_build(panel);
@@ -467,9 +468,9 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
     const uint32_t output_height =
         viewport.target_height != 0 ? viewport.target_height : viewport.height;
     const double each = panel->since_reading / (double)panel->frames;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_renderer_quality quality = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_upscaler_status upscaler = {0};
     tb_renderer_latency_status latency = {0};
     tb_renderer_generation_status generation = {0};
@@ -515,7 +516,7 @@ static void panel_read_summary(tb_host_context *context, courtyard_panel *panel)
 static void panel_read_passes(tb_host_context *context, courtyard_panel *panel)
 {
     const tb_render_graph *const graph = tb_renderer_graph(tb_host_context_renderer(context));
-    tb_render_graph_timing timings[PANEL_PASSES] = {0};
+    tb_render_graph_timing timings[PANEL_PASSES] = TB_ZERO;
     const size_t count = tb_render_graph_timings(graph, timings, PANEL_PASSES);
     size_t length = 0;
 

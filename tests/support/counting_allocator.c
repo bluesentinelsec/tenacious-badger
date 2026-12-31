@@ -55,9 +55,9 @@ static size_t tb_counting_header_size(size_t alignment)
 /* The alignment the heap is asked for: the block's, and the header's. */
 static size_t tb_counting_heap_alignment(size_t alignment)
 {
-    if (alignment < _Alignof(tb_counting_header))
+    if (alignment < TB_ALIGN_OF(tb_counting_header))
     {
-        return _Alignof(tb_counting_header);
+        return TB_ALIGN_OF(tb_counting_header);
     }
     return alignment;
 }
@@ -88,8 +88,8 @@ static void *tb_counting_new(tb_counting_allocator *counting, size_t size, size_
     {
         return NULL;
     }
-    whole =
-        tb_allocator_try_alloc(&heap, header_size + size, tb_counting_heap_alignment(alignment));
+    whole = (unsigned char *)tb_allocator_try_alloc(&heap, header_size + size,
+                                                    tb_counting_heap_alignment(alignment));
     if (whole == NULL)
     {
         return NULL;
@@ -150,7 +150,7 @@ static void tb_counting_note_bytes(tb_counting_allocator *counting)
 static void *tb_counting_function(void *context, void *memory, size_t old_size, size_t new_size,
                                   size_t alignment)
 {
-    tb_counting_allocator *const counting = context;
+    tb_counting_allocator *const counting = (tb_counting_allocator *)context;
     tb_counting_header header = {0};
     void *replacement = NULL;
     size_t kept_size = 0;

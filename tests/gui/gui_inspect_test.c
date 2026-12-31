@@ -23,7 +23,7 @@ static tb_gui_stats stats_of(const gui_fixture *fixture)
 
 static void count_event(const tb_gui_event *event, void *user)
 {
-    int32_t *const count = user;
+    int32_t *const count = (int32_t *)user;
 
     (void)event;
     (*count)++;
@@ -42,10 +42,11 @@ TB_TEST(gui_inspect, an_expander_shows_and_hides_what_is_under_its_heading)
     int32_t folds = 0;
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget expander = tb_expander(
-        tb_gui_root(fixture.gui),
-        &(tb_expander_desc){.text = "Transform", .command = count_event, .user = &folds});
-    TB_TEST_REQUIRE(tb_grid(expander, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    const tb_widget expander =
+        tb_expander(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_expander_desc, .text = "Transform",
+                                                           .command = count_event, .user = &folds));
+    TB_TEST_REQUIRE(
+        tb_grid(expander, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     const tb_widget content = tb_expander_content(expander);
     const tb_widget box = gui_box(content, 80.0f, 50.0f);
     TB_TEST_REQUIRE(tb_grid(box, NULL));
@@ -59,8 +60,8 @@ TB_TEST(gui_inspect, an_expander_shows_and_hides_what_is_under_its_heading)
     TB_TEST_EXPECT_FLOAT(tb_widget_rect(box).x, >, tb_widget_rect(expander).x);
 
     /* A click on its heading folds it: its content takes no room. */
-    gui_click(&fixture, (tb_vec2){tb_widget_rect(expander).x + 20.0f,
-                                  tb_widget_rect(expander).y + heading * 0.5f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){tb_widget_rect(expander).x + 20.0f,
+                                            tb_widget_rect(expander).y + heading * 0.5f});
     TB_TEST_EXPECT(!tb_expander_open(expander));
     TB_TEST_EXPECT_INT(folds, ==, 1);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(expander).height, heading, 1e-3);
@@ -94,7 +95,7 @@ TB_TEST(gui_inspect, an_expander_shows_and_hides_what_is_under_its_heading)
     TB_TEST_EXPECT(!tb_widget_alive(tb_expander(TB_WIDGET_NONE, NULL)));
     /* Made folded, it starts so. */
     const tb_widget folded =
-        tb_expander(tb_gui_root(fixture.gui), &(tb_expander_desc){.closed = true});
+        tb_expander(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_expander_desc, .closed = true));
     TB_TEST_EXPECT(!tb_expander_open(folded));
     TB_TEST_EXPECT(!tb_widget_visible(tb_expander_content(folded)));
     gui_fixture_close(&fixture);
@@ -114,10 +115,9 @@ TB_TEST(gui_inspect, a_vector_field_is_numbers_edited_together)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget vector = tb_vector(
-        tb_gui_root(fixture.gui), &(tb_vector_desc){.values = (const float[]){1.0f, 2.0f, 3.0f},
-                                                    .increment = 0.5f,
-                                                    .command = count_event,
-                                                    .user = &changes});
+        tb_gui_root(fixture.gui),
+        TB_TEMPORARY(tb_vector_desc, .values = TB_TEMPORARY_ARRAY(float, 1.0f, 2.0f, 3.0f),
+                     .increment = 0.5f, .command = count_event, .user = &changes));
     TB_TEST_REQUIRE(tb_grid(vector, NULL));
     gui_update(&fixture);
     TB_TEST_EXPECT_INT(tb_vector_get(vector, values), ==, 3);
@@ -127,7 +127,7 @@ TB_TEST(gui_inspect, a_vector_field_is_numbers_edited_together)
     TB_TEST_EXPECT_UINT(tb_widget_child_count(vector), ==, 6);
 
     /* Set by the program: no event. */
-    TB_TEST_EXPECT(tb_vector_set(vector, (const float[]){4.0f, 5.0f, 6.0f, 7.0f}, 4));
+    TB_TEST_EXPECT(tb_vector_set(vector, TB_TEMPORARY_ARRAY(float, 4.0f, 5.0f, 6.0f, 7.0f), 4));
     TB_TEST_EXPECT_INT(tb_vector_get(vector, values), ==, 3);
     TB_TEST_EXPECT_FLOAT(values[1], ==, 5.0f);
     TB_TEST_EXPECT_INT(changes, ==, 0);
@@ -147,16 +147,17 @@ TB_TEST(gui_inspect, a_vector_field_is_numbers_edited_together)
 
     /* Two, four, and names of its own; kept within its range. */
     const tb_widget pair = tb_vector(
-        tb_gui_root(fixture.gui),
-        &(tb_vector_desc){
-            .count = 2, .labels = (const char *const[]){"W", ""}, .from = 0.0f, .to = 10.0f});
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_vector_desc, .count = 2,
+                                               .labels = TB_TEMPORARY_ARRAY(const char *, "W", ""),
+                                               .from = 0.0f, .to = 10.0f));
     TB_TEST_EXPECT_INT(tb_vector_get(pair, values), ==, 2);
     TB_TEST_EXPECT_UINT(tb_widget_child_count(pair), ==, 3);
-    TB_TEST_EXPECT(tb_vector_set(pair, (const float[]){50.0f, -3.0f}, 2));
+    TB_TEST_EXPECT(tb_vector_set(pair, TB_TEMPORARY_ARRAY(float, 50.0f, -3.0f), 2));
     TB_TEST_EXPECT_INT(tb_vector_get(pair, values), ==, 2);
     TB_TEST_EXPECT_FLOAT(values[0], ==, 10.0f);
     TB_TEST_EXPECT_FLOAT(values[1], ==, 0.0f);
-    const tb_widget four = tb_vector(tb_gui_root(fixture.gui), &(tb_vector_desc){.count = 9});
+    const tb_widget four =
+        tb_vector(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_vector_desc, .count = 9));
     TB_TEST_EXPECT_INT(tb_vector_get(four, values), ==, 4);
     TB_TEST_EXPECT_INT(tb_vector_get(tb_gui_root(fixture.gui), values), ==, 0);
     TB_TEST_EXPECT(!tb_vector_set(tb_gui_root(fixture.gui), values, 1));
@@ -205,18 +206,18 @@ TB_TEST(gui_inspect, a_color_is_hue_saturation_and_value_and_text)
     /* A hue of 1 is red again; gray has no saturation, and black no value. */
     expect_color(tb_color_from_hsv(1.0f, 1.0f, 1.0f, 0.5f), 1.0f, 0.0f, 0.0f, 0.5f);
     expect_color(tb_color_from_hsv(0.3f, 0.0f, 0.5f, 1.0f), 0.5f, 0.5f, 0.5f, 1.0f);
-    tb_color_to_hsv((tb_vec4){0.4f, 0.4f, 0.4f, 1.0f}, &hue, &saturation, &value);
+    tb_color_to_hsv(TB_LITERAL(tb_vec4){0.4f, 0.4f, 0.4f, 1.0f}, &hue, &saturation, &value);
     TB_TEST_EXPECT_FLOAT(saturation, ==, 0.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(value, 0.4f, 1e-5);
-    tb_color_to_hsv((tb_vec4){0}, &hue, &saturation, &value);
+    tb_color_to_hsv(TB_LITERAL(tb_vec4){0}, &hue, &saturation, &value);
     TB_TEST_EXPECT_FLOAT(value, ==, 0.0f);
     /* There and back, for a color that is none of the corners. */
-    tb_color_to_hsv((tb_vec4){0.2f, 0.6f, 0.9f, 1.0f}, &hue, &saturation, &value);
+    tb_color_to_hsv(TB_LITERAL(tb_vec4){0.2f, 0.6f, 0.9f, 1.0f}, &hue, &saturation, &value);
     expect_color(tb_color_from_hsv(hue, saturation, value, 1.0f), 0.2f, 0.6f, 0.9f, 1.0f);
 
-    tb_color_format((tb_vec4){1.0f, 0.5f, 0.0f, 0.25f}, false, text);
+    tb_color_format(TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.0f, 0.25f}, false, text);
     TB_TEST_EXPECT_STRING(text, ==, "#ff8000");
-    tb_color_format((tb_vec4){1.0f, 0.5f, 0.0f, 0.25f}, true, text);
+    tb_color_format(TB_LITERAL(tb_vec4){1.0f, 0.5f, 0.0f, 0.25f}, true, text);
     TB_TEST_EXPECT_STRING(text, ==, "#ff800040");
     TB_TEST_EXPECT(tb_color_parse("#ff8000", &read));
     expect_color(read, 1.0f, 0.502f, 0.0f, 1.0f);
@@ -224,7 +225,7 @@ TB_TEST(gui_inspect, a_color_is_hue_saturation_and_value_and_text)
     expect_color(read, 1.0f, 0.502f, 0.0f, 0.251f);
     TB_TEST_EXPECT(tb_color_parse(" #f80 ", &read));
     expect_color(read, 1.0f, 0.533f, 0.0f, 1.0f);
-    read = (tb_vec4){0.1f, 0.2f, 0.3f, 0.4f};
+    read = TB_LITERAL(tb_vec4){0.1f, 0.2f, 0.3f, 0.4f};
     TB_TEST_EXPECT(!tb_color_parse("#ff80", &read));
     TB_TEST_EXPECT(!tb_color_parse("#gg8000", &read));
     TB_TEST_EXPECT(!tb_color_parse("", &read));
@@ -242,10 +243,10 @@ TB_TEST(gui_inspect, a_color_picker_is_dragged_and_typed_in)
     gui_fixture_open(&fixture, 1.0f);
     const tb_var held = tb_var_string(fixture.gui, "#336699ff");
     const tb_widget picker = tb_colorpicker(
-        tb_gui_root(fixture.gui),
-        &(tb_color_desc){
-            .alpha = true, .variable = held, .command = count_event, .user = &changes});
-    TB_TEST_REQUIRE(tb_grid(picker, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_color_desc, .alpha = true, .variable = held,
+                                               .command = count_event, .user = &changes));
+    TB_TEST_REQUIRE(
+        tb_grid(picker, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     gui_update(&fixture);
     /* It took its variable's color, and shows its text. */
     expect_color(tb_color_widget_get(picker), 0.2f, 0.4f, 0.6f, 1.0f);
@@ -281,13 +282,14 @@ TB_TEST(gui_inspect, a_color_picker_is_dragged_and_typed_in)
 
     /* The hue bar, beside the square: its top is red. Then the square's
      * corner again is red at its fullest. */
-    gui_click(&fixture, (tb_vec2){left + 168.0f + 8.0f + 7.0f, top + 0.5f});
-    gui_click(&fixture, (tb_vec2){left + 167.5f, top + 0.5f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){left + 168.0f + 8.0f + 7.0f, top + 0.5f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){left + 167.5f, top + 0.5f});
     TB_TEST_EXPECT_FLOAT_NEAR(tb_color_widget_get(picker).x, 1.0f, 0.01);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_color_widget_get(picker).y, 0.0f, 0.03);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_color_widget_get(picker).z, 0.0f, 0.01);
     /* The alpha bar, beside that: half way down is half see-through. */
-    gui_click(&fixture, (tb_vec2){left + 168.0f + 8.0f + 14.0f + 8.0f + 7.0f, top + 84.0f});
+    gui_click(&fixture,
+              TB_LITERAL(tb_vec2){left + 168.0f + 8.0f + 14.0f + 8.0f + 7.0f, top + 84.0f});
     TB_TEST_EXPECT_FLOAT_NEAR(tb_color_widget_get(picker).w, 0.5f, 0.01);
 
     /* Typed in its field: text that is a color is taken as it is typed. */
@@ -303,7 +305,7 @@ TB_TEST(gui_inspect, a_color_picker_is_dragged_and_typed_in)
     expect_color(tb_color_widget_get(picker), 0.0f, 1.0f, 0.0f, 1.0f);
 
     /* Set by the program: no event, and its field follows. */
-    TB_TEST_EXPECT(tb_color_widget_set(picker, (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}));
+    TB_TEST_EXPECT(tb_color_widget_set(picker, TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f}));
     TB_TEST_EXPECT_INT(changes, ==, before + 1);
     TB_TEST_EXPECT(tb_text_equal(tb_widget_text(field), TB_TEXT("#ffffffff")));
     /* Its variable set elsewhere: it follows. */
@@ -312,7 +314,7 @@ TB_TEST(gui_inspect, a_color_picker_is_dragged_and_typed_in)
     /* A variable of another type is refused; another kind has no color. */
     const tb_gui_value number = tb_gui_variable(tb_var_int(fixture.gui, 3));
     TB_TEST_EXPECT(!tb_widget_set(picker, "variable", &number));
-    TB_TEST_EXPECT(!tb_color_widget_set(field, (tb_vec4){0}));
+    TB_TEST_EXPECT(!tb_color_widget_set(field, TB_LITERAL(tb_vec4){0}));
     expect_color(tb_color_widget_get(field), 1.0f, 1.0f, 1.0f, 1.0f);
     gui_fixture_close(&fixture);
 }
@@ -327,11 +329,11 @@ TB_TEST(gui_inspect, a_color_button_opens_a_picker)
     size_t count = 0;
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button =
-        tb_colorbutton(tb_gui_root(fixture.gui), &(tb_color_desc){.color = {0.2f, 0.4f, 0.6f, 0.5f},
-                                                                  .command = count_event,
-                                                                  .user = &changes});
-    TB_TEST_REQUIRE(tb_grid(button, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    const tb_widget button = tb_colorbutton(
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_color_desc, .color = {0.2f, 0.4f, 0.6f, 0.5f},
+                                               .command = count_event, .user = &changes));
+    TB_TEST_REQUIRE(
+        tb_grid(button, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     gui_update(&fixture);
     expect_color(tb_color_widget_get(button), 0.2f, 0.4f, 0.6f, 1.0f);
     /* Its swatch is drawn in its color. */
@@ -355,7 +357,7 @@ TB_TEST(gui_inspect, a_color_button_opens_a_picker)
     /* Its picker's hue bar, at its top: red of the same strength. */
     const tb_canvas_rect entry = tb_widget_rect(tb_widget_first_child(picker));
     const float top = tb_widget_rect(picker).y + (entry.x - tb_widget_rect(picker).x);
-    gui_click(&fixture, (tb_vec2){entry.x + 168.0f + 8.0f + 7.0f, top + 0.5f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){entry.x + 168.0f + 8.0f + 7.0f, top + 0.5f});
     TB_TEST_EXPECT_INT(changes, ==, 1);
     const tb_vec4 picked = tb_color_widget_get(button);
     TB_TEST_EXPECT_FLOAT(picked.x, >, picked.y);
@@ -368,8 +370,8 @@ TB_TEST(gui_inspect, a_color_button_opens_a_picker)
     TB_TEST_EXPECT(tb_widget_equal(stats_of(&fixture).popup, picker));
     gui_key(&fixture, TB_KEY_ESCAPE, 0);
     /* By name. */
-    const tb_gui_value green = tb_gui_color((tb_vec4){0.0f, 1.0f, 0.0f, 1.0f});
-    tb_gui_value read = {0};
+    const tb_gui_value green = tb_gui_color(TB_LITERAL(tb_vec4){0.0f, 1.0f, 0.0f, 1.0f});
+    tb_gui_value read = TB_ZERO;
     TB_TEST_EXPECT(tb_widget_set(button, "color", &green));
     TB_TEST_REQUIRE(tb_widget_get(button, "color", &read));
     expect_color(read.color, 0.0f, 1.0f, 0.0f, 1.0f);
@@ -401,9 +403,9 @@ static const tb_data_member actor_fields[] = {
     {.name = "name",
      .label = "Name",
      .kind = TB_DATA_KIND_STRING,
+     .doc = "What the outliner calls it.",
      .offset = offsetof(actor, name),
-     .size = sizeof(((actor *)0)->name),
-     .doc = "What the outliner calls it."},
+     .size = sizeof(((actor *)0)->name)},
     {.name = "visible",
      .label = "Visible",
      .kind = TB_DATA_KIND_BOOL,
@@ -457,15 +459,15 @@ static const tb_data_member actor_fields[] = {
 
 static actor an_actor(void)
 {
-    return (actor){.name = "Crate",
-                   .visible = true,
-                   .health = 40,
-                   .speed = 2.5f,
-                   .kind = 1,
-                   .position = {1.0f, 2.0f, 3.0f},
-                   .size = {1.0f, 1.0f},
-                   .tint = {1.0f, 0.5f, 0.0f, 1.0f},
-                   .locked = 7.0f};
+    return TB_LITERAL(actor){.name = "Crate",
+                             .visible = true,
+                             .health = 40,
+                             .speed = 2.5f,
+                             .kind = 1,
+                             .position = {1.0f, 2.0f, 3.0f},
+                             .size = {1.0f, 1.0f},
+                             .tint = {1.0f, 0.5f, 0.0f, 1.0f},
+                             .locked = 7.0f};
 }
 
 /* A row for each field, of the kind its type asks for, under a heading
@@ -474,12 +476,13 @@ TB_TEST(gui_inspect, an_inspector_builds_a_row_for_each_field)
 {
     gui_fixture fixture = {0};
     actor crate = an_actor();
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     float vector[TB_VECTOR_MOST] = {0};
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget inspector = tb_inspector(tb_gui_root(fixture.gui), NULL);
-    TB_TEST_REQUIRE(tb_grid(inspector, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(inspector, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     const tb_inspector_source source =
         tb_inspector_struct_source(actor_fields, ACTOR_FIELDS, &crate);
     TB_TEST_REQUIRE(tb_inspector_show(inspector, &source));
@@ -528,7 +531,7 @@ TB_TEST(gui_inspect, an_inspector_builds_a_row_for_each_field)
     TB_TEST_EXPECT(tb_inspector_show(inspector, NULL));
     TB_TEST_EXPECT_UINT(tb_inspector_row_count(inspector), ==, 0);
     TB_TEST_EXPECT_UINT(tb_widget_child_count(inspector), ==, 0);
-    TB_TEST_EXPECT(!tb_inspector_show(inspector, &(tb_inspector_source){.count = 0}));
+    TB_TEST_EXPECT(!tb_inspector_show(inspector, TB_TEMPORARY(tb_inspector_source, .count = 0)));
     TB_TEST_EXPECT(!tb_inspector_show(tb_gui_root(fixture.gui), &source));
     TB_TEST_EXPECT_UINT(tb_inspector_row_count(tb_gui_root(fixture.gui)), ==, 0);
     tb_inspector_refresh(tb_gui_root(fixture.gui));
@@ -543,12 +546,14 @@ TB_TEST(gui_inspect, an_inspector_reads_and_writes_its_object)
     gui_fixture fixture = {0};
     actor crate = an_actor();
     int32_t changes = 0;
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget inspector = tb_inspector(
-        tb_gui_root(fixture.gui), &(tb_inspector_desc){.command = count_event, .user = &changes});
-    TB_TEST_REQUIRE(tb_grid(inspector, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    const tb_widget inspector =
+        tb_inspector(tb_gui_root(fixture.gui),
+                     TB_TEMPORARY(tb_inspector_desc, .command = count_event, .user = &changes));
+    TB_TEST_REQUIRE(
+        tb_grid(inspector, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     const tb_inspector_source source =
         tb_inspector_struct_source(actor_fields, ACTOR_FIELDS, &crate);
     TB_TEST_REQUIRE(tb_inspector_show(inspector, &source));
@@ -600,7 +605,7 @@ TB_TEST(gui_inspect, an_inspector_reads_and_writes_its_object)
         tb_text_equal(tb_widget_text(tb_inspector_editor(inspector, 0)), TB_TEXT("Crates")));
     /* Its size, a pair kept within 0 to 8. */
     TB_TEST_EXPECT(
-        tb_vector_set(tb_inspector_editor(inspector, 6), (const float[]){1.0f, 1.0f}, 2));
+        tb_vector_set(tb_inspector_editor(inspector, 6), TB_TEMPORARY_ARRAY(float, 1.0f, 1.0f), 2));
     const tb_widget width =
         tb_widget_next_sibling(tb_widget_first_child(tb_inspector_editor(inspector, 6)));
     TB_TEST_REQUIRE(tb_widget_focus(width));
@@ -618,12 +623,13 @@ TB_TEST(gui_inspect, an_inspectors_edits_are_taken_back_through_a_history)
     gui_fixture fixture = {0};
     actor crate = an_actor();
     tb_history *const history = tb_history_create(NULL);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget inspector =
-        tb_inspector(tb_gui_root(fixture.gui), &(tb_inspector_desc){.history = history});
-    TB_TEST_REQUIRE(tb_grid(inspector, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+        tb_inspector(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_inspector_desc, .history = history));
+    TB_TEST_REQUIRE(
+        tb_grid(inspector, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     const tb_inspector_source source =
         tb_inspector_struct_source(actor_fields, ACTOR_FIELDS, &crate);
     TB_TEST_REQUIRE(tb_inspector_show(inspector, &source));
@@ -685,10 +691,11 @@ TB_TEST(gui_inspect, an_inspector_shows_a_widgets_own_properties)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget button = tb_button(root, &(tb_button_desc){.text = "Play"});
+    const tb_widget button = tb_button(root, TB_TEMPORARY(tb_button_desc, .text = "Play"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
-    const tb_widget inspector = tb_inspector(root, &(tb_inspector_desc){.history = history});
-    TB_TEST_REQUIRE(tb_grid(inspector, &(tb_grid_options){.row = 1}));
+    const tb_widget inspector =
+        tb_inspector(root, TB_TEMPORARY(tb_inspector_desc, .history = history));
+    TB_TEST_REQUIRE(tb_grid(inspector, TB_TEMPORARY(tb_grid_options, .row = 1)));
     TB_TEST_REQUIRE(tb_inspector_show_widget(inspector, button));
     gui_update(&fixture);
     (void)tb_gui_common_properties(&common);

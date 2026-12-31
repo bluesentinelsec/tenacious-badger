@@ -28,12 +28,12 @@ typedef struct received
     size_t count; /* Reports so far. */
 } received;
 
-static received last = {0};
+static received last = TB_ZERO;
 
 /* Keeps the report and leaves by a trap, as a handler in a test may. */
 static void keep_and_trap(const tb_fatal_report *report, void *context)
 {
-    received *const into = context;
+    received *const into = (received *)context;
 
     into->count++;
     into->frame_count = report->frame_count;
@@ -65,7 +65,7 @@ static void fail_with_arguments(void *context)
 
 static void fail_with_a_string(void *context)
 {
-    tb_fatal_message(context);
+    tb_fatal_message((const char *)context);
 }
 
 TB_TEST(core_fatal, a_fatal_condition_reaches_the_handler_as_it_was_formatted)

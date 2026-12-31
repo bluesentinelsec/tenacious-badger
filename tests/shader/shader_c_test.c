@@ -21,8 +21,8 @@ static tb_shader_result compile_c(const char *text, const char *entry, tb_shader
 
 static bool has(const tb_shader_compiled *compiled, const char *pattern)
 {
-    return tb_text_find(tb_text_make(compiled->code, compiled->code_size), 0, TB_TEXT_END,
-                        tb_text_from_cstr(pattern)) != TB_TEXT_NOT_FOUND;
+    return tb_text_find(tb_text_make((const char *)compiled->code, compiled->code_size), 0,
+                        TB_TEXT_END, tb_text_from_cstr(pattern)) != TB_TEXT_NOT_FOUND;
 }
 
 TB_TEST(shader_c, a_value_the_same_for_every_pixel_is_made_once)
@@ -32,11 +32,11 @@ TB_TEST(shader_c, a_value_the_same_for_every_pixel_is_made_once)
                         "float4 Pixel(float4 at : SV_Position) : SV_Target\n"
                         "{ return at * sqrt(Draw.Scale); }\n";
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
 
     TB_TEST_REQUIRE_UINT(compile_c(text, "Pixel", TB_SHADER_STAGE_PIXEL, arena, &compiled), ==,
                          TB_SHADER_OK);
-    const tb_text code = tb_text_make(compiled.code, compiled.code_size);
+    const tb_text code = tb_text_make((const char *)compiled.code, compiled.code_size);
     const size_t root = tb_text_find(code, 0, TB_TEXT_END, TB_TEXT("tb_lanes_sqrt_f"));
     const size_t loop = tb_text_find(code, 0, TB_TEXT_END, TB_TEXT("for (size_t at"));
     TB_TEST_REQUIRE_UINT(root, !=, TB_TEXT_NOT_FOUND);
@@ -71,7 +71,7 @@ TB_TEST(shader_c, what_it_cannot_write_is_refused_with_a_reason)
     for (size_t index = 0; index < sizeof(refusals) / sizeof(refusals[0]); index++)
     {
         tb_arena *const arena = tb_arena_create(0);
-        tb_shader_compiled compiled = {0};
+        tb_shader_compiled compiled = TB_ZERO;
         TB_TEST_CONTEXT("%s", refusals[index].text);
         TB_TEST_REQUIRE_UINT(
             compile_c(refusals[index].text, "Main", refusals[index].stage, arena, &compiled), ==,

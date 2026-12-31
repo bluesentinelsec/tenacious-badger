@@ -1,3 +1,4 @@
+set(TB_BUILD_AS_CPP OFF)
 # The examples: programs that consume the library as an outside project
 # does (docs/examples.md). Every directory here that has a CMakeLists.txt is
 # one, and is found without being listed. Each also builds alone against an

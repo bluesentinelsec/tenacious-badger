@@ -51,7 +51,7 @@ static tb_vec2 top_left_of(const tb_canvas_sprite *sprite)
 TB_TEST(canvas_frame, a_trimmed_frame_is_placed_by_its_pivot_and_its_trimming)
 {
     const tb_canvas_sprite sprite = tb_canvas_sprite_from_frame(
-        NULL, &jump, &(tb_canvas_frame_placement){.position = {100.0f, 200.0f}});
+        NULL, &jump, TB_TEMPORARY(tb_canvas_frame_placement, .position = {100.0f, 200.0f}));
     const tb_vec2 corner = top_left_of(&sprite);
 
     TB_TEST_EXPECT_INT(sprite.source.x, ==, 36);
@@ -78,21 +78,20 @@ TB_TEST(canvas_frame, a_trimmed_frame_is_placed_by_its_pivot_and_its_trimming)
  * 9 pixels that were 5 left to 4 right of the pivot are 4 left to 5 right. */
 TB_TEST(canvas_frame, a_frame_is_scaled_and_mirrored_about_its_pivot)
 {
-    tb_canvas_sprite sprite = tb_canvas_sprite_from_frame(
-        NULL, &jump,
-        &(tb_canvas_frame_placement){.position = {100.0f, 200.0f}, .scale = {2.0f, 3.0f}});
+    tb_canvas_sprite sprite = tb_canvas_sprite_from_frame(NULL, &jump,
+                                                          TB_TEMPORARY(tb_canvas_frame_placement,
+                                                                       .position = {100.0f, 200.0f},
+                                                                       .scale = {2.0f, 3.0f}));
 
     TB_TEST_EXPECT_FLOAT(sprite.size.x, ==, 18.0f);
     TB_TEST_EXPECT_FLOAT(sprite.size.y, ==, 54.0f);
     TB_TEST_EXPECT_FLOAT_NEAR(top_left_of(&sprite).x, 90.0f, TOLERANCE);
     TB_TEST_EXPECT_FLOAT_NEAR(top_left_of(&sprite).y, 134.0f, TOLERANCE);
 
-    sprite =
-        tb_canvas_sprite_from_frame(NULL, &jump,
-                                    &(tb_canvas_frame_placement){.position = {100.0f, 200.0f},
-                                                                 .flip_x = true,
-                                                                 .rotation = 0.5f,
-                                                                 .tint = {1.0f, 0.0f, 0.0f, 0.5f}});
+    sprite = tb_canvas_sprite_from_frame(
+        NULL, &jump,
+        TB_TEMPORARY(tb_canvas_frame_placement, .position = {100.0f, 200.0f}, .rotation = 0.5f,
+                     .flip_x = true, .tint = {1.0f, 0.0f, 0.0f, 0.5f}));
     /* A negative size is how the canvas mirrors. */
     TB_TEST_EXPECT_FLOAT(sprite.size.x, ==, -9.0f);
     TB_TEST_EXPECT_FLOAT(sprite.size.y, ==, 18.0f);
@@ -104,13 +103,15 @@ TB_TEST(canvas_frame, a_frame_is_scaled_and_mirrored_about_its_pivot)
 
     /* A negative scale mirrors as a flip does, and both together do not. */
     sprite = tb_canvas_sprite_from_frame(
-        NULL, &jump, &(tb_canvas_frame_placement){.scale = {-2.0f, 1.0f}, .flip_y = true});
+        NULL, &jump,
+        TB_TEMPORARY(tb_canvas_frame_placement, .scale = {-2.0f, 1.0f}, .flip_y = true));
     TB_TEST_EXPECT_FLOAT(sprite.size.x, ==, -18.0f);
     TB_TEST_EXPECT_FLOAT(sprite.size.y, ==, -18.0f);
     /* Top to bottom, the 18 pixels 22 above to 4 above the pivot are 4 to 22 below. */
     TB_TEST_EXPECT_FLOAT_NEAR(top_left_of(&sprite).y, 4.0f, TOLERANCE);
     sprite = tb_canvas_sprite_from_frame(
-        NULL, &jump, &(tb_canvas_frame_placement){.scale = {-1.0f, 0.0f}, .flip_x = true});
+        NULL, &jump,
+        TB_TEMPORARY(tb_canvas_frame_placement, .scale = {-1.0f, 0.0f}, .flip_x = true));
     TB_TEST_EXPECT_FLOAT(sprite.size.x, ==, 9.0f);
 }
 
@@ -164,8 +165,9 @@ static const char *write_file(stage *set, const char *name, const void *bytes, s
 {
     const char *const path = file_path(set, name);
 
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, bytes, length),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, bytes, length), ==,
+        TB_FS_OK);
     return path;
 }
 
@@ -180,8 +182,9 @@ static const char *write_png(stage *set, const char *name)
     {
         for (uint32_t x = 0; x < 8; x++)
         {
-            tb_bitmap_set_pixel(bitmap, x, y,
-                                (tb_bitmap_color){(uint8_t)(x * 30), (uint8_t)(y * 60), 128, 255});
+            tb_bitmap_set_pixel(
+                bitmap, x, y,
+                TB_LITERAL(tb_bitmap_color){(uint8_t)(x * 30), (uint8_t)(y * 60), 128, 255});
         }
     }
     tb_stream_open_buffer(NULL, &stream);
@@ -198,19 +201,19 @@ static void open_stage(stage *set)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *set = (stage){0};
+    *set = TB_LITERAL(stage) TB_ZERO;
     if (tb_window_system_open(NULL, &set->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(set->system,
-                         &(tb_window_options){
-                             .title = "images", .width = 160, .height = 120, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "images", .width = 160,
+                                      .height = 120, .fixed_size = true),
                          &set->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = set->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     if (tb_renderer_create(&options, &set->renderer, &error) != TB_RHI_OK)
     {
         tb_window_destroy(set->window);
@@ -218,8 +221,8 @@ static void open_stage(stage *set)
         TB_TEST_SKIP("no renderer: %s", error.message);
     }
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){0}, set->directory, sizeof(set->directory)), ==,
-        TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, set->directory, sizeof(set->directory)),
+        ==, TB_FS_OK);
     set->vfs = tb_vfs_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(set->vfs, "art", 3, set->directory, 0), ==,
                          TB_VFS_OK);
@@ -235,8 +238,9 @@ static void close_stage(stage *set)
         /* A path asked for and never written is not there to remove. */
         (void)tb_fs_remove(path);
     }
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){set->directory, tb_str_length(set->directory)}),
-                        ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_fs_remove(TB_LITERAL(tb_path_view){set->directory, tb_str_length(set->directory)}), ==,
+        TB_FS_OK);
     tb_renderer_destroy(set->renderer);
     tb_window_destroy(set->window);
     tb_window_system_close(set->system);
@@ -246,7 +250,7 @@ static void close_stage(stage *set)
  * and destroy, from the file system and from a VFS alike. */
 TB_TEST(image_load, an_image_from_a_file_is_load_draw_destroy)
 {
-    stage set = {0};
+    stage set = TB_ZERO;
     tb_image *image = NULL;
     tb_image_error error = {.result = TB_IMAGE_INVALID};
     tb_canvas_stats stats = {0};
@@ -259,8 +263,10 @@ TB_TEST(image_load, an_image_from_a_file_is_load_draw_destroy)
     TB_TEST_REQUIRE_UINT(tb_image_load(set.renderer, NULL, path, NULL, &image, &error), ==,
                          TB_IMAGE_OK);
     const tb_camera camera = tb_camera_orthographic(10.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(set.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_canvas_draw_image(set.renderer, image, (tb_vec2){8, 8}, (tb_vec4){1, 1, 1, 1});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(set.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_canvas_draw_image(set.renderer, image, TB_LITERAL(tb_vec2){8, 8},
+                         TB_LITERAL(tb_vec4){1, 1, 1, 1});
     tb_renderer_end_frame(set.renderer);
     tb_image_destroy(set.renderer, image);
 
@@ -270,10 +276,11 @@ TB_TEST(image_load, an_image_from_a_file_is_load_draw_destroy)
     TB_TEST_EXPECT_UINT(error.result, ==, TB_IMAGE_INVALID);
 
     /* Through a VFS, with pixel art's filter. */
-    TB_TEST_REQUIRE_UINT(tb_image_load(set.renderer, set.vfs, "art/hero.png",
-                                       &(tb_image_load_options){.filter = TB_IMAGE_NEAREST}, &image,
-                                       NULL),
-                         ==, TB_IMAGE_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_image_load(set.renderer, set.vfs, "art/hero.png",
+                      TB_TEMPORARY(tb_image_load_options, .filter = TB_IMAGE_NEAREST), &image,
+                      NULL),
+        ==, TB_IMAGE_OK);
     tb_image_size(image, &width, &height);
     TB_TEST_EXPECT_UINT(width, ==, 8);
     TB_TEST_EXPECT_UINT(height, ==, 4);
@@ -285,9 +292,9 @@ TB_TEST(image_load, an_image_from_a_file_is_load_draw_destroy)
  * "false", and leaves no image. */
 TB_TEST(image_load, a_failed_load_names_its_reason_and_its_file)
 {
-    stage set = {0};
+    stage set = TB_ZERO;
     tb_image *image = (tb_image *)&set;
-    tb_image_error error = {0};
+    tb_image_error error = TB_ZERO;
 
     open_stage(&set);
     const char *const png = write_png(&set, "hero.png");
@@ -317,7 +324,8 @@ TB_TEST(image_load, a_failed_load_names_its_reason_and_its_file)
 
     /* An image wider than the caller allows. */
     TB_TEST_EXPECT_UINT(tb_image_load(set.renderer, NULL, png,
-                                      &(tb_image_load_options){.max_side = 4}, &image, &error),
+                                      TB_TEMPORARY(tb_image_load_options, .max_side = 4), &image,
+                                      &error),
                         ==, TB_IMAGE_TOO_LARGE);
     TB_TEST_EXPECT_POINTER(image, ==, NULL);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_IMAGE_TOO_LARGE);
@@ -332,13 +340,13 @@ TB_TEST(image_load, a_failed_load_names_its_reason_and_its_file)
  * and leaves it its caller's. */
 TB_TEST(image_load, an_image_is_made_from_a_bitmap_of_any_format)
 {
-    stage set = {0};
+    stage set = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
 
     open_stage(&set);
     tb_bitmap *const bgra = tb_bitmap_create(6, 5, TB_BITMAP_BGRA8, NULL);
-    tb_bitmap_fill(bgra, (tb_bitmap_color){10, 20, 30, 255});
+    tb_bitmap_fill(bgra, TB_LITERAL(tb_bitmap_color){10, 20, 30, 255});
     tb_image *image = tb_image_create_from_bitmap(set.renderer, bgra, TB_IMAGE_NEAREST, "bgra");
     TB_TEST_REQUIRE_POINTER(image, !=, NULL);
     tb_image_size(image, &width, &height);
@@ -347,7 +355,8 @@ TB_TEST(image_load, an_image_is_made_from_a_bitmap_of_any_format)
     tb_image_destroy(set.renderer, image);
 
     /* A region of a wider bitmap: its rows are its parent's stride apart. */
-    tb_bitmap *const region = tb_bitmap_wrap_region(bgra, (tb_bitmap_rect){1, 1, 3, 2}, NULL);
+    tb_bitmap *const region =
+        tb_bitmap_wrap_region(bgra, TB_LITERAL(tb_bitmap_rect){1, 1, 3, 2}, NULL);
     image = tb_image_create_from_bitmap(set.renderer, region, TB_IMAGE_LINEAR, NULL);
     TB_TEST_REQUIRE_POINTER(image, !=, NULL);
     tb_image_size(image, &width, &height);
@@ -370,10 +379,10 @@ static const char hero_sheet[] =
  * file; then a frame of it drawn. */
 TB_TEST(image_load, a_sheet_loads_with_the_image_it_names)
 {
-    stage set = {0};
+    stage set = TB_ZERO;
     tb_sprite_sheet *sheet = NULL;
     tb_image *image = NULL;
-    tb_image_error error = {0};
+    tb_image_error error = TB_ZERO;
     tb_canvas_stats stats = {0};
     uint32_t width = 0;
     uint32_t height = 0;
@@ -397,9 +406,11 @@ TB_TEST(image_load, a_sheet_loads_with_the_image_it_names)
     (void)tb_sprite_player_advance(&player, 0.15, NULL);
     TB_TEST_EXPECT_STRING(tb_sprite_player_frame(&player)->name, ==, "walk_1");
     const tb_camera camera = tb_camera_orthographic(10.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(set.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-    tb_canvas_draw_sprite_frame(set.renderer, image, tb_sprite_player_frame(&player),
-                                &(tb_canvas_frame_placement){.position = {40, 40}, .flip_x = true});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(set.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_canvas_draw_sprite_frame(
+        set.renderer, image, tb_sprite_player_frame(&player),
+        TB_TEMPORARY(tb_canvas_frame_placement, .position = {40, 40}, .flip_x = true));
     tb_canvas_draw_sprite_frame(set.renderer, image, tb_sprite_sheet_frame(sheet, 0), NULL);
     tb_renderer_end_frame(set.renderer);
     tb_canvas_stats_of(set.renderer, &stats);
@@ -425,10 +436,10 @@ TB_TEST(image_load, a_sheet_that_fails_says_which_file_and_leaves_nothing)
     static const char no_image[] = "{\"format\":\"badger-sprites\",\"version\":1,"
                                    "\"grid\":{\"name\":\"a\",\"imageWidth\":8,\"imageHeight\":4,"
                                    "\"cellWidth\":2,\"cellHeight\":2}}";
-    stage set = {0};
+    stage set = TB_ZERO;
     tb_sprite_sheet *sheet = (tb_sprite_sheet *)&set;
     tb_image *image = (tb_image *)&set;
-    tb_image_error error = {0};
+    tb_image_error error = TB_ZERO;
 
     open_stage(&set);
     const char *const lonely =
@@ -482,10 +493,10 @@ TB_TEST(image_load, a_sheet_that_fails_says_which_file_and_leaves_nothing)
  * from the image's own size. */
 TB_TEST(image_load, an_image_is_cut_into_a_sheet_by_a_grid)
 {
-    stage set = {0};
+    stage set = TB_ZERO;
     tb_sprite_sheet *sheet = NULL;
     tb_image *image = NULL;
-    tb_image_error error = {0};
+    tb_image_error error = TB_ZERO;
 
     open_stage(&set);
     const char *const path = write_png(&set, "tiles.png");
@@ -523,8 +534,8 @@ TB_TEST(image_load, an_image_is_cut_into_a_sheet_by_a_grid)
  * there still gives a widget, and says why it shows nothing. */
 TB_TEST(image_load, an_image_widget_takes_a_path)
 {
-    stage set = {0};
-    tb_image_error error = {0};
+    stage set = TB_ZERO;
+    tb_image_error error = TB_ZERO;
     uint32_t width = 0;
     uint32_t height = 0;
 
@@ -533,9 +544,8 @@ TB_TEST(image_load, an_image_widget_takes_a_path)
     tb_gui *const gui = tb_gui_create(NULL);
 
     const tb_widget picture = tb_image_widget(
-        tb_gui_root(gui),
-        &(tb_image_widget_desc){
-            .path = path, .renderer = set.renderer, .filter = TB_IMAGE_NEAREST, .error = &error});
+        tb_gui_root(gui), TB_TEMPORARY(tb_image_widget_desc, .path = path, .renderer = set.renderer,
+                                       .filter = TB_IMAGE_NEAREST, .error = &error));
     TB_TEST_REQUIRE_POINTER(tb_image_widget_image(picture), !=, NULL);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_IMAGE_OK);
     tb_image_size(tb_image_widget_image(picture), &width, &height);
@@ -543,17 +553,16 @@ TB_TEST(image_load, an_image_widget_takes_a_path)
     TB_TEST_EXPECT_UINT(height, ==, 4);
 
     /* Through a VFS; then given none, which destroys the one it loaded. */
-    const tb_widget other = tb_image_widget(
-        tb_gui_root(gui),
-        &(tb_image_widget_desc){.path = "art/hero.png", .vfs = set.vfs, .renderer = set.renderer});
+    const tb_widget other =
+        tb_image_widget(tb_gui_root(gui), TB_TEMPORARY(tb_image_widget_desc, .path = "art/hero.png",
+                                                       .renderer = set.renderer, .vfs = set.vfs));
     TB_TEST_EXPECT_POINTER(tb_image_widget_image(other), !=, NULL);
     TB_TEST_EXPECT(tb_image_widget_set_image(other, NULL));
     TB_TEST_EXPECT_POINTER(tb_image_widget_image(other), ==, NULL);
 
     const tb_widget empty = tb_image_widget(
-        tb_gui_root(gui),
-        &(tb_image_widget_desc){
-            .path = "art/none.png", .vfs = set.vfs, .renderer = set.renderer, .error = &error});
+        tb_gui_root(gui), TB_TEMPORARY(tb_image_widget_desc, .path = "art/none.png",
+                                       .renderer = set.renderer, .vfs = set.vfs, .error = &error));
     TB_TEST_EXPECT(tb_widget_alive(empty));
     TB_TEST_EXPECT_POINTER(tb_image_widget_image(empty), ==, NULL);
     TB_TEST_EXPECT_UINT(error.result, ==, TB_IMAGE_NOT_FOUND);

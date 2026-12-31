@@ -50,8 +50,8 @@ static size_t round_trip(tb_deflate_format format, int level, const unsigned cha
                          size_t length)
 {
     const size_t bound = tb_deflate_bound(length);
-    unsigned char *const compressed = tb_malloc(bound);
-    unsigned char *const output = tb_malloc(length + 1);
+    unsigned char *const compressed = (unsigned char *)tb_malloc(bound);
+    unsigned char *const output = (unsigned char *)tb_malloc(length + 1);
     size_t compressed_length = 0;
     size_t output_length = 0;
     TB_TEST_REQUIRE_UINT(
@@ -94,7 +94,7 @@ TB_TEST(codec_deflate, every_level_and_format_round_trips)
         {"random, one more than a stored block", 1, 65536},
         {"random, two windows and one", 1, 65537},
     };
-    unsigned char *const input = tb_malloc(LARGEST);
+    unsigned char *const input = (unsigned char *)tb_malloc(LARGEST);
     for (size_t row = 0; row < TB_TEST_COUNT_OF(inputs); row++)
     {
         switch (inputs[row].kind)
@@ -134,7 +134,7 @@ TB_TEST(codec_deflate, sizes_are_what_each_kind_of_data_allows)
     {
         LENGTH = 1 << 20
     };
-    unsigned char *const input = tb_malloc(LENGTH);
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
     size_t fast = 0;
     size_t best = 0;
     memset(input, 0, LENGTH);
@@ -163,7 +163,7 @@ static unsigned char *compress_in_pieces(tb_deflate_format format, int level,
                                          size_t *compressed_length)
 {
     const size_t bound = tb_deflate_bound(length);
-    unsigned char *const output = tb_malloc(bound);
+    unsigned char *const output = (unsigned char *)tb_malloc(bound);
     tb_deflater *const deflater = tb_deflater_create(format, level, NULL);
     size_t taken = 0;
     size_t produced = 0;
@@ -206,8 +206,8 @@ TB_TEST(codec_deflate, the_output_does_not_depend_on_the_split)
         LENGTH = 100000
     };
     static const int levels[] = {0, 1, 4, 6, 9};
-    unsigned char *const input = tb_malloc(LENGTH);
-    unsigned char *const whole = tb_malloc(tb_deflate_bound(LENGTH));
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
+    unsigned char *const whole = (unsigned char *)tb_malloc(tb_deflate_bound(LENGTH));
     text_bytes(input, LENGTH, 3u);
     /* Random bytes in the middle make blocks of every form. */
     random_bytes(input + 40000, 5000, 3u);
@@ -294,9 +294,9 @@ TB_TEST(codec_deflate, the_output_of_every_level_stays_the_same)
         {400175u, 79224u, 77301u, 73336u, 75295u, 73692u, 67894u, 65354u, 65117u, 65117u},
         {400175u, 95977u, 93039u, 85887u, 89395u, 85450u, 82129u, 80905u, 80455u, 80455u}};
     static const char *const kinds[KINDS] = {"text", "random", "records", "mixed"};
-    unsigned char *const input = tb_malloc(LENGTH);
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
     const size_t bound = tb_deflate_bound(LENGTH);
-    unsigned char *const output = tb_malloc(bound);
+    unsigned char *const output = (unsigned char *)tb_malloc(bound);
     for (size_t kind = 0; kind < KINDS; kind++)
     {
         switch (kind)
@@ -341,9 +341,9 @@ TB_TEST(codec_deflate, a_sync_flush_lets_a_reader_decode_what_came_before)
         FIRST = 12345,
         ROOM = 120000
     };
-    unsigned char *const input = tb_malloc(LENGTH);
-    unsigned char *const compressed = tb_malloc(ROOM);
-    unsigned char *const output = tb_malloc(LENGTH);
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
+    unsigned char *const compressed = (unsigned char *)tb_malloc(ROOM);
+    unsigned char *const output = (unsigned char *)tb_malloc(LENGTH);
     tb_deflater *const deflater = tb_deflater_create(TB_DEFLATE_ZLIB, 6, NULL);
     tb_inflater *const inflater = tb_inflater_create(TB_DEFLATE_ZLIB, NULL);
     size_t used = 0;
@@ -412,7 +412,7 @@ TB_TEST(codec_deflate, skewed_data_keeps_codes_within_fifteen_bits)
     {
         length += counts[symbol];
     }
-    input = tb_malloc(length);
+    input = (unsigned char *)tb_malloc(length);
     {
         size_t at = 0;
         for (size_t symbol = 0; symbol < SYMBOLS; symbol++)
@@ -466,9 +466,9 @@ TB_TEST(codec_deflate, a_reset_deflater_makes_the_same_stream_again)
         LENGTH = 40000,
         ROOM = 50000
     };
-    unsigned char *const input = tb_malloc(LENGTH);
-    unsigned char *const first = tb_malloc(ROOM);
-    unsigned char *const second = tb_malloc(ROOM);
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
+    unsigned char *const first = (unsigned char *)tb_malloc(ROOM);
+    unsigned char *const second = (unsigned char *)tb_malloc(ROOM);
     tb_deflater *const deflater = tb_deflater_create(TB_DEFLATE_GZIP, 9, NULL);
     size_t used = 0;
     size_t first_length = 0;
@@ -510,9 +510,9 @@ TB_TEST(codec_deflate, a_stream_compresses_what_is_written_into_its_sink)
     {
         LENGTH = 90000
     };
-    unsigned char *const input = tb_malloc(LENGTH);
-    unsigned char *const whole = tb_malloc(tb_deflate_bound(LENGTH));
-    unsigned char *const output = tb_malloc(LENGTH);
+    unsigned char *const input = (unsigned char *)tb_malloc(LENGTH);
+    unsigned char *const whole = (unsigned char *)tb_malloc(tb_deflate_bound(LENGTH));
+    unsigned char *const output = (unsigned char *)tb_malloc(LENGTH);
     size_t whole_length = 0;
     size_t sink_length = 0;
     size_t decoded = 0;

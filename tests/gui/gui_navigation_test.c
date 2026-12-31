@@ -25,8 +25,8 @@ static void nav(gui_fixture *fixture, tb_gui_nav action)
 static tb_widget cell(tb_widget parent, int32_t row, int32_t column, float width, float height)
 {
     const tb_widget box = gui_box_of(parent, gui_focus_box_class(), width, height);
-    TB_TEST_REQUIRE(tb_grid(
-        box, &(tb_grid_options){.row = row, .column = column, .padx = {4, 4}, .pady = {4, 4}}));
+    TB_TEST_REQUIRE(tb_grid(box, TB_TEMPORARY(tb_grid_options, .row = row, .column = column,
+                                              .padx = {4, 4}, .pady = {4, 4})));
     return box;
 }
 
@@ -55,7 +55,7 @@ static void open_grid(grid_case *made)
 
 TB_TEST(gui_navigation, the_arrows_move_to_the_nearest_widget_in_a_grid)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
 
@@ -104,7 +104,7 @@ TB_TEST(gui_navigation, an_irregular_layout_chooses_the_nearest_then_the_one_in_
     const tb_widget tall = cell(form, 0, 0, 100.0f, 80.0f);
     const tb_widget narrow = cell(form, 0, 1, 40.0f, 20.0f);
     const tb_widget wide = gui_box_of(form, gui_focus_box_class(), 200.0f, 20.0f);
-    TB_TEST_REQUIRE(tb_grid(wide, &(tb_grid_options){.row = 1, .column_span = 2}));
+    TB_TEST_REQUIRE(tb_grid(wide, TB_TEMPORARY(tb_grid_options, .row = 1, .column_span = 2)));
     /* A box off to the lower right, nearer by its edge than in line. */
     const tb_widget corner = cell(form, 2, 2, 20.0f, 20.0f);
     gui_update(&fixture);
@@ -136,7 +136,7 @@ TB_TEST(gui_navigation, a_tie_goes_to_the_one_in_line_then_the_first_in_the_tree
     TB_TEST_REQUIRE(tb_grid(form, NULL));
     /* Two boxes below a wide one: both overlap it, at one distance. */
     const tb_widget top = gui_box_of(form, gui_focus_box_class(), 200.0f, 20.0f);
-    TB_TEST_REQUIRE(tb_grid(top, &(tb_grid_options){.column_span = 2}));
+    TB_TEST_REQUIRE(tb_grid(top, TB_TEMPORARY(tb_grid_options, .column_span = 2)));
     const tb_widget left = cell(form, 1, 0, 60.0f, 20.0f);
     const tb_widget right = cell(form, 1, 1, 60.0f, 20.0f);
     gui_update(&fixture);
@@ -153,7 +153,7 @@ TB_TEST(gui_navigation, a_tie_goes_to_the_one_in_line_then_the_first_in_the_tree
 
 TB_TEST(gui_navigation, neighbours_named_override_the_geometry)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
     tb_widget(*const boxes)[3] = made.boxes;
@@ -198,11 +198,11 @@ TB_TEST(gui_navigation, neighbours_named_override_the_geometry)
 
 TB_TEST(gui_navigation, neighbours_are_named_by_path_as_layout_files_name_them)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
     tb_widget(*const boxes)[3] = made.boxes;
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     tb_widget_set_name(made.form, "form");
     tb_widget_set_name(boxes[2][2], "corner");
@@ -267,7 +267,7 @@ TB_TEST(gui_navigation, a_container_that_wraps_goes_around_its_own_widgets)
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget list = tb_frame(root, NULL);
     TB_TEST_REQUIRE(tb_grid(list, NULL));
-    tb_widget rows[3] = {0};
+    tb_widget rows[3] = TB_ZERO;
     for (int32_t row = 0; row < 3; row++)
     {
         rows[row] = cell(list, row, 0, 80.0f, 20.0f);
@@ -299,7 +299,7 @@ TB_TEST(gui_navigation, a_container_that_wraps_goes_around_its_own_widgets)
     TB_TEST_EXPECT(tb_widget_equal(focused(&fixture), rows[1]));
 
     /* The property reads as set, and refuses bits it has no names for. */
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
     TB_TEST_REQUIRE(tb_widget_get(list, "focus_wrap", &value));
     TB_TEST_EXPECT_UINT(value.flags, ==, TB_GUI_WRAP_VERTICAL);
     TB_TEST_EXPECT(!tb_widget_set(list, "focus_wrap", &unnamed));
@@ -317,10 +317,10 @@ TB_TEST(gui_navigation, a_container_that_wraps_goes_around_its_own_widgets)
 
 TB_TEST(gui_navigation, the_default_focus_starts_a_screen)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(made.boxes[1][2], "default_focus", &value));
     TB_TEST_EXPECT(!value.boolean);
@@ -377,7 +377,7 @@ static void open_engage(engage_case *made)
 
 static void place(engage_case *made, tb_widget widget)
 {
-    TB_TEST_REQUIRE(tb_grid(widget, &(tb_grid_options){.row = 1, .column = 0}));
+    TB_TEST_REQUIRE(tb_grid(widget, TB_TEMPORARY(tb_grid_options, .row = 1, .column = 0)));
     gui_update(&made->fixture);
 }
 
@@ -392,10 +392,11 @@ static void arrive(engage_case *made, tb_widget widget)
 
 TB_TEST(gui_navigation, an_entry_is_engaged_by_accept_or_typing_and_let_go_by_back)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget entry = tb_entry(tb_gui_root(fixture->gui), &(tb_entry_desc){.text = "abc"});
+    const tb_widget entry =
+        tb_entry(tb_gui_root(fixture->gui), TB_TEMPORARY(tb_entry_desc, .text = "abc"));
     place(&made, entry);
     size_t caret = 0;
     size_t anchor = 0;
@@ -453,11 +454,11 @@ TB_TEST(gui_navigation, an_entry_is_engaged_by_accept_or_typing_and_let_go_by_ba
 
 TB_TEST(gui_navigation, a_text_box_has_every_arrow_while_engaged)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget box = tb_text_box(tb_gui_root(fixture->gui),
-                                      &(tb_text_box_desc){.text = "one\ntwo", .height = 2});
+    const tb_widget box = tb_text_box(
+        tb_gui_root(fixture->gui), TB_TEMPORARY(tb_text_box_desc, .text = "one\ntwo", .height = 2));
     place(&made, box);
     size_t caret = 0;
     size_t anchor = 0;
@@ -485,13 +486,14 @@ TB_TEST(gui_navigation, a_text_box_has_every_arrow_while_engaged)
 
 TB_TEST(gui_navigation, a_slider_keeps_the_arrows_along_it_and_leaves_those_across)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
     const tb_widget across =
-        tb_scale(tb_gui_root(fixture->gui), &(tb_scale_desc){.from = 0, .to = 10, .resolution = 1});
+        tb_scale(tb_gui_root(fixture->gui),
+                 TB_TEMPORARY(tb_scale_desc, .from = 0, .to = 10, .resolution = 1));
     place(&made, across);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     arrive(&made, across);
     nav(fixture, TB_GUI_NAV_RIGHT);
@@ -507,8 +509,8 @@ TB_TEST(gui_navigation, a_slider_keeps_the_arrows_along_it_and_leaves_those_acro
     /* Upright, it keeps Up and Down; Left and Right move on. */
     tb_widget_destroy(across);
     const tb_widget upright = tb_scale(
-        tb_gui_root(fixture->gui),
-        &(tb_scale_desc){.from = 0, .to = 10, .resolution = 1, .orient = TB_GUI_ORIENT_VERTICAL});
+        tb_gui_root(fixture->gui), TB_TEMPORARY(tb_scale_desc, .from = 0, .to = 10, .resolution = 1,
+                                                .orient = TB_GUI_ORIENT_VERTICAL));
     place(&made, upright);
     arrive(&made, upright);
     gui_key(fixture, TB_KEY_DOWN, 0);
@@ -522,13 +524,13 @@ TB_TEST(gui_navigation, a_slider_keeps_the_arrows_along_it_and_leaves_those_acro
 
 TB_TEST(gui_navigation, a_spin_box_steps_only_while_engaged)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget spin =
-        tb_spinbox(tb_gui_root(fixture->gui), &(tb_spinbox_desc){.from = 0, .to = 10, .value = 5});
+    const tb_widget spin = tb_spinbox(
+        tb_gui_root(fixture->gui), TB_TEMPORARY(tb_spinbox_desc, .from = 0, .to = 10, .value = 5));
     place(&made, spin);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     arrive(&made, spin);
     nav(fixture, TB_GUI_NAV_UP);
@@ -545,11 +547,11 @@ TB_TEST(gui_navigation, a_spin_box_steps_only_while_engaged)
 TB_TEST(gui_navigation, a_list_is_entered_with_accept_and_left_with_back)
 {
     static const char *const items[] = {"one", "two", "three"};
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget list =
-        tb_listbox(tb_gui_root(fixture->gui), &(tb_listbox_desc){.items = items, .item_count = 3});
+    const tb_widget list = tb_listbox(
+        tb_gui_root(fixture->gui), TB_TEMPORARY(tb_listbox_desc, .items = items, .item_count = 3));
     place(&made, list);
 
     arrive(&made, list);
@@ -574,14 +576,15 @@ TB_TEST(gui_navigation, a_list_is_entered_with_accept_and_left_with_back)
 
 TB_TEST(gui_navigation, a_tree_is_entered_with_accept_and_left_with_back)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget tree = tb_treeview(tb_gui_root(fixture->gui), &(tb_treeview_desc){.height = 3});
-    const tb_tree_item first =
-        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "a"});
-    const tb_tree_item second =
-        tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX, &(tb_tree_item_desc){.text = "b"});
+    const tb_widget tree =
+        tb_treeview(tb_gui_root(fixture->gui), TB_TEMPORARY(tb_treeview_desc, .height = 3));
+    const tb_tree_item first = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                                                  TB_TEMPORARY(tb_tree_item_desc, .text = "a"));
+    const tb_tree_item second = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
+                                                   TB_TEMPORARY(tb_tree_item_desc, .text = "b"));
     place(&made, tree);
     TB_TEST_REQUIRE(tb_treeview_set_focus_item(tree, first));
 
@@ -602,13 +605,14 @@ TB_TEST(gui_navigation, a_tree_is_entered_with_accept_and_left_with_back)
 TB_TEST(gui_navigation, a_combo_box_opens_on_accept_and_its_list_has_the_keys)
 {
     static const char *const values[] = {"low", "medium", "high"};
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
-    const tb_widget combo = tb_combobox(tb_gui_root(fixture->gui),
-                                        &(tb_combobox_desc){.values = values, .value_count = 3});
+    const tb_widget combo =
+        tb_combobox(tb_gui_root(fixture->gui),
+                    TB_TEMPORARY(tb_combobox_desc, .values = values, .value_count = 3));
     place(&made, combo);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     /* Closed and unengaged, its arrows move on, and choose nothing. */
     arrive(&made, combo);
@@ -648,18 +652,18 @@ TB_TEST(gui_navigation, a_combo_box_opens_on_accept_and_its_list_has_the_keys)
 
 TB_TEST(gui_navigation, check_and_radio_buttons_take_accept_and_a_group_lets_go_at_its_ends)
 {
-    engage_case made = {0};
+    engage_case made = TB_ZERO;
     open_engage(&made);
     gui_fixture *const fixture = &made.fixture;
     const tb_widget group = tb_frame(tb_gui_root(fixture->gui), NULL);
     place(&made, group);
     const tb_var choice = tb_var_int(fixture->gui, 0);
     const tb_widget first = tb_radiobutton(
-        group, &(tb_radiobutton_desc){.text = "A", .variable = choice, .value = "0"});
+        group, TB_TEMPORARY(tb_radiobutton_desc, .text = "A", .variable = choice, .value = "0"));
     const tb_widget second = tb_radiobutton(
-        group, &(tb_radiobutton_desc){.text = "B", .variable = choice, .value = "1"});
-    TB_TEST_REQUIRE(tb_grid(first, &(tb_grid_options){.row = 0}));
-    TB_TEST_REQUIRE(tb_grid(second, &(tb_grid_options){.row = 1}));
+        group, TB_TEMPORARY(tb_radiobutton_desc, .text = "B", .variable = choice, .value = "1"));
+    TB_TEST_REQUIRE(tb_grid(first, TB_TEMPORARY(tb_grid_options, .row = 0)));
+    TB_TEST_REQUIRE(tb_grid(second, TB_TEMPORARY(tb_grid_options, .row = 1)));
     gui_update(fixture);
 
     arrive(&made, first);
@@ -675,9 +679,10 @@ TB_TEST(gui_navigation, check_and_radio_buttons_take_accept_and_a_group_lets_go_
     TB_TEST_EXPECT_INT(tb_var_get_int(choice), ==, 0);
 
     const tb_var ticked = tb_var_bool(fixture->gui, false);
-    const tb_widget check = tb_checkbutton(tb_gui_root(fixture->gui),
-                                           &(tb_checkbutton_desc){.text = "C", .variable = ticked});
-    TB_TEST_REQUIRE(tb_grid(check, &(tb_grid_options){.row = 3}));
+    const tb_widget check =
+        tb_checkbutton(tb_gui_root(fixture->gui),
+                       TB_TEMPORARY(tb_checkbutton_desc, .text = "C", .variable = ticked));
+    TB_TEST_REQUIRE(tb_grid(check, TB_TEMPORARY(tb_grid_options, .row = 3)));
     gui_update(fixture);
     TB_TEST_REQUIRE(tb_widget_focus(check));
     nav(fixture, TB_GUI_NAV_ACCEPT);
@@ -693,8 +698,8 @@ TB_TEST(gui_navigation, a_notebook_takes_its_tabs_by_the_shoulders_and_its_page_
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget book = tb_notebook(tb_gui_root(fixture.gui), NULL);
     TB_TEST_REQUIRE(tb_grid(book, NULL));
-    tb_widget pages[2] = {0};
-    tb_widget fields[2] = {0};
+    tb_widget pages[2] = TB_ZERO;
+    tb_widget fields[2] = TB_ZERO;
     for (size_t index = 0; index < 2; index++)
     {
         pages[index] = tb_frame(book, NULL);
@@ -732,7 +737,7 @@ TB_TEST(gui_navigation, a_notebook_takes_its_tabs_by_the_shoulders_and_its_page_
 
 static void count(const tb_gui_event *event, void *user)
 {
-    int *const calls = user;
+    int *const calls = (int *)user;
 
     (void)event;
     (*calls)++;
@@ -753,8 +758,8 @@ TB_TEST(gui_navigation, accept_invokes_and_back_bubbles_up_to_be_bound)
     int pressed = 0;
     int backs = 0;
     int root_backs = 0;
-    const tb_widget button =
-        tb_button(menu, &(tb_button_desc){.text = "Play", .command = count, .user = &pressed});
+    const tb_widget button = tb_button(
+        menu, TB_TEMPORARY(tb_button_desc, .text = "Play", .command = count, .user = &pressed));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_bind(menu, TB_GUI_EVENT_BACK, count, &backs));
@@ -793,8 +798,8 @@ TB_TEST(gui_navigation, back_closes_the_popup_in_front_then_the_modal_widget)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget opener = cell(root, 0, 0, 60.0f, 20.0f);
-    const tb_widget dialog = tb_frame(root, &(tb_frame_desc){.background = true});
-    TB_TEST_REQUIRE(tb_grid(dialog, &(tb_grid_options){.row = 1}));
+    const tb_widget dialog = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .background = true));
+    TB_TEST_REQUIRE(tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row = 1)));
     const tb_widget inside = cell(dialog, 0, 0, 60.0f, 20.0f);
     const tb_widget popup = gui_box(inside, 40.0f, 40.0f);
     gui_update(&fixture);
@@ -802,8 +807,8 @@ TB_TEST(gui_navigation, back_closes_the_popup_in_front_then_the_modal_widget)
     TB_TEST_REQUIRE(tb_widget_focus(opener));
     TB_TEST_REQUIRE(tb_widget_show_modal(dialog));
     TB_TEST_REQUIRE(tb_widget_focus(inside));
-    TB_TEST_REQUIRE(
-        tb_widget_popup(popup, &(tb_gui_popup_options){.anchor = tb_widget_rect(inside)}));
+    TB_TEST_REQUIRE(tb_widget_popup(
+        popup, TB_TEMPORARY(tb_gui_popup_options, .anchor = tb_widget_rect(inside))));
     gui_update(&fixture);
     nav(&fixture, TB_GUI_NAV_BACK);
     TB_TEST_EXPECT(!tb_widget_is_popup(popup));
@@ -821,7 +826,7 @@ TB_TEST(gui_navigation, back_closes_the_popup_in_front_then_the_modal_widget)
 
 static void note_answer(tb_message_result result, void *user)
 {
-    tb_message_result *const answer = user;
+    tb_message_result *const answer = (tb_message_result *)user;
     *answer = result;
 }
 
@@ -832,8 +837,8 @@ TB_TEST(gui_navigation, a_modal_widget_traps_the_focus_and_gives_it_back)
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget opener = cell(root, 0, 0, 60.0f, 20.0f);
     const tb_widget outside = cell(root, 2, 0, 60.0f, 20.0f);
-    const tb_widget dialog = tb_frame(root, &(tb_frame_desc){.background = true});
-    TB_TEST_REQUIRE(tb_grid(dialog, &(tb_grid_options){.row = 1}));
+    const tb_widget dialog = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .background = true));
+    TB_TEST_REQUIRE(tb_grid(dialog, TB_TEMPORARY(tb_grid_options, .row = 1)));
     const tb_widget first = cell(dialog, 0, 0, 60.0f, 20.0f);
     const tb_widget second = cell(dialog, 1, 0, 60.0f, 20.0f);
     const tb_gui_value yes = tb_gui_bool(true);
@@ -883,14 +888,14 @@ TB_TEST(gui_navigation, a_popup_closed_with_the_focus_in_it_gives_it_back)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget opener = cell(root, 0, 0, 60.0f, 20.0f);
-    const tb_widget popup = tb_frame(opener, &(tb_frame_desc){.background = true});
+    const tb_widget popup = tb_frame(opener, TB_TEMPORARY(tb_frame_desc, .background = true));
     const tb_widget field = gui_box_of(popup, gui_typing_box_class(), 50.0f, 20.0f);
     TB_TEST_REQUIRE(tb_grid(field, NULL));
     gui_update(&fixture);
 
     TB_TEST_REQUIRE(tb_widget_focus(opener));
-    TB_TEST_REQUIRE(
-        tb_widget_popup(popup, &(tb_gui_popup_options){.anchor = tb_widget_rect(opener)}));
+    TB_TEST_REQUIRE(tb_widget_popup(
+        popup, TB_TEMPORARY(tb_gui_popup_options, .anchor = tb_widget_rect(opener))));
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(field));
     tb_widget_close_popup(popup);
@@ -907,10 +912,11 @@ TB_TEST(gui_navigation, a_scroll_frame_scrolls_the_focus_into_view)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget frame = tb_scrollframe(
-        tb_gui_root(fixture.gui), &(tb_scrollframe_desc){.height = 100.0f, .no_xscroll = true});
+    const tb_widget frame =
+        tb_scrollframe(tb_gui_root(fixture.gui),
+                       TB_TEMPORARY(tb_scrollframe_desc, .height = 100.0f, .no_xscroll = true));
     TB_TEST_REQUIRE(tb_grid(frame, NULL));
-    tb_widget rows[10] = {0};
+    tb_widget rows[10] = TB_ZERO;
     for (int32_t row = 0; row < 10; row++)
     {
         rows[row] = cell(frame, row, 0, 80.0f, 22.0f);
@@ -938,7 +944,7 @@ TB_TEST(gui_navigation, the_focus_is_shown_after_the_keys_and_hidden_after_the_m
     const tb_widget first = cell(root, 0, 0, 60.0f, 20.0f);
     const tb_widget second = cell(root, 1, 0, 60.0f, 20.0f);
     const tb_widget field = gui_box_of(root, gui_typing_box_class(), 60.0f, 20.0f);
-    TB_TEST_REQUIRE(tb_grid(field, &(tb_grid_options){.row = 2}));
+    TB_TEST_REQUIRE(tb_grid(field, TB_TEMPORARY(tb_grid_options, .row = 2)));
     gui_update(&fixture);
 
     TB_TEST_EXPECT(!tb_gui_focus_visible(fixture.gui));
@@ -970,7 +976,8 @@ TB_TEST(gui_navigation, the_focus_ring_is_drawn_only_while_shown)
 {
     gui_fixture fixture = {0};
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget button = tb_button(tb_gui_root(fixture.gui), &(tb_button_desc){.text = "Go"});
+    const tb_widget button =
+        tb_button(tb_gui_root(fixture.gui), TB_TEMPORARY(tb_button_desc, .text = "Go"));
     TB_TEST_REQUIRE(tb_grid(button, NULL));
     gui_update(&fixture);
     size_t unfocused = 0;
@@ -991,7 +998,7 @@ TB_TEST(gui_navigation, the_focus_ring_is_drawn_only_while_shown)
 
 TB_TEST(gui_navigation, keys_are_rebound_to_actions_as_data)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
     tb_gui *const gui = fixture->gui;
@@ -1049,7 +1056,7 @@ static void feed_down(const tb_gui_event *event, void *user)
 
 TB_TEST(gui_navigation, actions_are_taken_in_their_order_among_the_events)
 {
-    grid_case made = {0};
+    grid_case made = TB_ZERO;
     open_grid(&made);
     gui_fixture *const fixture = &made.fixture;
     tb_gui *const gui = fixture->gui;

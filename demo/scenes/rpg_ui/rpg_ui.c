@@ -190,7 +190,7 @@ static void rpg_scene_happen(rpg_scene *scene)
 
 static bool rpg_scene_create(tb_host_kit *box, void **state)
 {
-    rpg_scene *const scene = tb_calloc(1, sizeof(*scene));
+    rpg_scene *const scene = (rpg_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme palette = tb_ui_theme_dark();
 
     *state = scene;
@@ -205,7 +205,8 @@ static bool rpg_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&palette, &scene->fonts);
-    scene->gui = tb_gui_create(&(tb_gui_options){.theme = &palette, .catalog = box->catalog});
+    scene->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &palette, .catalog = box->catalog));
     scene->ui = rpg_ui_create(scene->gui, &scene->state);
     /* The player's interface scale, over the scale the screens are made at. */
     tb_gui_set_scale(scene->gui, RPG_UI_SCALE * (box->ui_scale > 0.0f ? box->ui_scale : 1.0f));
@@ -214,7 +215,7 @@ static bool rpg_scene_create(tb_host_kit *box, void **state)
 
 static void rpg_scene_destroy(tb_host_kit *box, void *state)
 {
-    rpg_scene *const scene = state;
+    rpg_scene *const scene = (rpg_scene *)state;
 
     if (scene == NULL)
     {
@@ -244,7 +245,7 @@ static void rpg_scene_destroy(tb_host_kit *box, void *state)
 
 static bool rpg_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    rpg_scene *const scene = state;
+    rpg_scene *const scene = (rpg_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -268,14 +269,14 @@ static bool rpg_scene_event(tb_host_kit *box, void *state, const tb_window_event
 
 static void rpg_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    rpg_scene *const scene = state;
+    rpg_scene *const scene = (rpg_scene *)state;
     const double seconds =
         frame->delta_seconds < RPG_LONGEST_STEP ? frame->delta_seconds : RPG_LONGEST_STEP;
     const float around = (float)frame->seconds * 0.08f;
     const tb_vec3 eye = {sinf(around) * 9.0f, 3.4f, cosf(around) * 9.0f};
 
     /* The game: the kit's shapes, seen from a camera that walks round them. */
-    (void)tb_camera_look_at(&box->camera, eye, (tb_vec3){0.0f, 0.9f, 0.0f});
+    (void)tb_camera_look_at(&box->camera, eye, TB_LITERAL(tb_vec3){0.0f, 0.9f, 0.0f});
     if (scene->shapes != NULL)
     {
         tb_host_kit_shapes_draw(box, scene->shapes, frame);
@@ -314,4 +315,4 @@ static const tb_host_kit_scene rpg_ui_kit = {.create = rpg_scene_create,
                                              .own_camera = true,
                                              .no_status = true};
 
-const tb_host_scene demo_scene_rpg_ui = {.kit = &rpg_ui_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_rpg_ui = {.kit = &rpg_ui_kit};

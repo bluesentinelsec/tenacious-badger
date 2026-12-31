@@ -35,28 +35,28 @@ typedef struct fake_vcs
 
 static bool fake_available(void *context)
 {
-    const fake_vcs *const fake = context;
+    const fake_vcs *const fake = (const fake_vcs *)context;
     return fake->available;
 }
 
 static bool fake_inside(void *context, const char *path)
 {
-    const fake_vcs *const fake = context;
+    const fake_vcs *const fake = (const fake_vcs *)context;
     (void)path;
     return fake->inside;
 }
 
 static bool fake_create(void *context, const char *path, char *message, size_t capacity)
 {
-    fake_vcs *const fake = context;
+    fake_vcs *const fake = (fake_vcs *)context;
     fake->creates++;
     (void)tb_fmt_buffer(fake->created_in, sizeof(fake->created_in), "%s", path);
     /* As git does, a directory of its own in the repository's root; a
      * failure may leave it half made. */
     char metadata[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(metadata, sizeof(metadata), "%s/.git", path);
-    const bool made =
-        tb_fs_make_directory((tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
+    const bool made = tb_fs_make_directory(
+                          TB_LITERAL(tb_path_view){metadata, tb_str_length(metadata)}) == TB_FS_OK;
     if (fake->fail_create)
     {
         (void)tb_fmt_buffer(message, capacity, "git init failed: no");
@@ -67,7 +67,7 @@ static bool fake_create(void *context, const char *path, char *message, size_t c
 
 static bool fake_user_name(void *context, char *buffer, size_t capacity)
 {
-    const fake_vcs *const fake = context;
+    const fake_vcs *const fake = (const fake_vcs *)context;
     if (fake->user_name == NULL)
     {
         return false;
@@ -78,7 +78,7 @@ static bool fake_user_name(void *context, char *buffer, size_t capacity)
 
 static bool fake_user_handle(void *context, char *buffer, size_t capacity)
 {
-    const fake_vcs *const fake = context;
+    const fake_vcs *const fake = (const fake_vcs *)context;
     if (fake->user_handle == NULL)
     {
         return false;
@@ -110,8 +110,8 @@ static tb_vcs_registry *fake_registry(fake_vcs *fake)
 /* A fresh temporary directory for a test's projects. */
 static void make_workspace(char *path, size_t capacity)
 {
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){NULL, 0}, path, capacity), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, path, capacity),
+                         ==, TB_FS_OK);
 }
 
 static void remove_tree(const char *path)
@@ -119,7 +119,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = {path, tb_str_length(path)};
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -142,9 +142,9 @@ static void remove_tree(const char *path)
 static bool exists(const char *directory, const char *name)
 {
     char path[TEST_PATH_CAPACITY] = {0};
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", directory, name);
-    return tb_fs_query((tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
+    return tb_fs_query(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &info) == TB_FS_OK;
 }
 
 static size_t entries(const char *path)
@@ -153,7 +153,8 @@ static size_t entries(const char *path)
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
     size_t count = 0;
-    if (tb_directory_open((tb_path_view){path, tb_str_length(path)}, &directory) != TB_FS_OK)
+    if (tb_directory_open(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, &directory) !=
+        TB_FS_OK)
     {
         return 0;
     }
@@ -743,7 +744,7 @@ TB_TEST(project_new, a_directory_with_only_a_repository_is_reused)
     make_workspace(workspace, sizeof(workspace));
     (void)tb_fmt_buffer(repository, sizeof(repository), "%s/weather/.git", workspace);
     TB_TEST_REQUIRE_UINT(
-        tb_fs_make_directories((tb_path_view){repository, tb_str_length(repository)}), ==,
+        tb_fs_make_directories(TB_LITERAL(tb_path_view){repository, tb_str_length(repository)}), ==,
         TB_FS_OK);
     char directory[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(directory, sizeof(directory), "%s/weather", workspace);
@@ -779,10 +780,12 @@ TB_TEST(project_new, a_directory_not_empty_is_refused_and_left_alone)
 
     make_workspace(workspace, sizeof(workspace));
     (void)tb_fmt_buffer(file, sizeof(file), "%s/Weather-Report/notes.txt", workspace);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){file, tb_str_length(file) - 10}), ==,
-                         TB_FS_OK);
-    TB_TEST_REQUIRE_UINT(tb_fs_write_file((tb_path_view){file, tb_str_length(file)}, "x", 1), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_make_directories(TB_LITERAL(tb_path_view){file, tb_str_length(file) - 10}), ==,
+        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_write_file(TB_LITERAL(tb_path_view){file, tb_str_length(file)}, "x", 1), ==,
+        TB_FS_OK);
     tb_project_plan *const plan = make_plan(workspace, registry);
     set(plan, TB_PROJECT_FIELD_NAME, "Weather Report");
     TB_TEST_EXPECT_UINT(tb_project_plan_write(plan, message, sizeof(message)), ==,
@@ -801,7 +804,7 @@ TB_TEST(project_new, a_failed_repository_keeps_the_project_without_one)
     char workspace[TEST_PATH_CAPACITY] = {0};
     char project_directory[TEST_PATH_CAPACITY] = {0};
     char message[TB_PROJECT_MESSAGE_CAPACITY] = {0};
-    fake_vcs fake = {.available = true, .user_name = "M", .fail_create = true};
+    fake_vcs fake = {.available = true, .fail_create = true, .user_name = "M"};
     tb_vcs_registry *const registry = fake_registry(&fake);
 
     /* A repository is a convenience: the project is made without it, with
@@ -873,7 +876,7 @@ typedef struct fake_forge
 
 static bool fake_forge_ready(void *context, bool workflows, char *message, size_t capacity)
 {
-    fake_forge *const fake = context;
+    fake_forge *const fake = (fake_forge *)context;
     fake->workflows = workflows;
     (void)tb_fmt_buffer(message, capacity, "%s", fake->ready ? "" : "Sign in.");
     return fake->ready;
@@ -889,7 +892,7 @@ static bool fake_forge_user(void *context, char *buffer, size_t capacity)
 static bool fake_forge_create(void *context, const tb_forge_repository *repository, char *url,
                               size_t url_capacity, char *message, size_t capacity)
 {
-    fake_forge *const fake = context;
+    fake_forge *const fake = (fake_forge *)context;
     fake->creates++;
     fake->is_public = repository->is_public;
     (void)tb_fmt_buffer(fake->path, sizeof(fake->path), "%s", repository->path);

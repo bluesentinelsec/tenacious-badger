@@ -29,7 +29,7 @@ typedef struct repl_capture
 
 static void repl_capture_write(void *context, const char *bytes, size_t length)
 {
-    repl_capture *const into = context;
+    repl_capture *const into = (repl_capture *)context;
     const size_t room = REPL_CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -49,7 +49,7 @@ typedef struct repl_run
 /* A line of the run's input, as a pipe gives it. */
 static bool repl_read_line(void *context, char *buffer, size_t capacity, size_t *length)
 {
-    repl_run *run = context;
+    repl_run *run = (repl_run *)context;
     const size_t total = tb_str_length(run->input);
     if (run->input_offset >= total)
     {
@@ -119,28 +119,28 @@ typedef struct repl_workspace
 
 static void repl_workspace_make(repl_workspace *workspace)
 {
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace->root, sizeof(workspace->root)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace->root,
+                                              sizeof(workspace->root)),
+                         ==, TB_FS_OK);
     (void)tb_fmt_buffer(workspace->lib, sizeof(workspace->lib), "%s/lib", workspace->root);
     (void)tb_fmt_buffer(workspace->file, sizeof(workspace->file), "%s/lib/greeter.rb",
                         workspace->root);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_make_directories((tb_path_view){workspace->lib, tb_str_length(workspace->lib)}), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directories(TB_LITERAL(tb_path_view){
+                             workspace->lib, tb_str_length(workspace->lib)}),
+                         ==, TB_FS_OK);
     const char source[] = "class Greeter\n  def greet(name)\n    return \"hello, #{name}\"\n"
                           "  end\nend\n";
     TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){workspace->file, tb_str_length(workspace->file)}, source,
-                         sizeof(source) - 1),
+        tb_fs_write_file(TB_LITERAL(tb_path_view){workspace->file, tb_str_length(workspace->file)},
+                         source, sizeof(source) - 1),
         ==, TB_FS_OK);
 }
 
 static void repl_workspace_remove(const repl_workspace *workspace)
 {
-    (void)tb_fs_remove((tb_path_view){workspace->file, tb_str_length(workspace->file)});
-    (void)tb_fs_remove((tb_path_view){workspace->lib, tb_str_length(workspace->lib)});
-    (void)tb_fs_remove((tb_path_view){workspace->root, tb_str_length(workspace->root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){workspace->file, tb_str_length(workspace->file)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){workspace->lib, tb_str_length(workspace->lib)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){workspace->root, tb_str_length(workspace->root)});
 }
 
 /* Keys typed: each entry echoed after its prompt with its value, Tab
@@ -148,7 +148,7 @@ static void repl_workspace_remove(const repl_workspace *workspace)
  * that of `exit`. */
 TB_TEST(host_command_repl, keys_are_typed_and_each_entry_printed)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     static const char keys[] = "require(\"lib/greeter\") Enter g=Greeter.new; Space nil Enter "
                                "g.gre Tab (\"badger\") Enter exit(4) Enter 1 Enter";
@@ -167,7 +167,7 @@ TB_TEST(host_command_repl, keys_are_typed_and_each_entry_printed)
 /* An error goes to the error stream, and the REPL goes on to the next. */
 TB_TEST(host_command_repl, errors_go_to_the_error_stream)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     const char *const arguments[] = {"--no-history", "-k", "nope Enter 2 Enter"};
     repl_run run = {0};
@@ -183,7 +183,7 @@ TB_TEST(host_command_repl, errors_go_to_the_error_stream)
 /* --color always colors what it prints; never, nothing. */
 TB_TEST(host_command_repl, colors_follow_badgers_color_option)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     const char *const arguments[] = {"--no-history", "-k", ":sym Enter"};
     repl_run run = {0};
@@ -197,7 +197,7 @@ TB_TEST(host_command_repl, colors_follow_badgers_color_option)
 /* An option it does not know is a usage error, and runs nothing. */
 TB_TEST(host_command_repl, an_unknown_option_is_a_usage_error)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     const char *const arguments[] = {"--nope"};
     repl_run run = {0};
@@ -213,7 +213,7 @@ TB_TEST(host_command_repl, an_unknown_option_is_a_usage_error)
  * and give is written; `gets` reads the line after its entry. */
 TB_TEST(host_command_repl, a_pipe_is_read_an_entry_at_a_time)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     const char *const arguments[] = {"--no-history"};
     repl_run run = {0};
@@ -230,7 +230,7 @@ TB_TEST(host_command_repl, a_pipe_is_read_an_entry_at_a_time)
 /* Keys that are not UTF-8 are a usage error. */
 TB_TEST(host_command_repl, keys_that_are_not_utf8_are_a_usage_error)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     const char *const arguments[] = {"--no-history", "--keys", "x\xff Enter"};
     repl_run run = {0};
@@ -244,7 +244,7 @@ TB_TEST(host_command_repl, keys_that_are_not_utf8_are_a_usage_error)
  * begins with it: Up recalls the last entry of the run before. */
 TB_TEST(host_command_repl, the_history_is_kept_under_badger_home)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
     char previous[REPL_PATH_CAPACITY] = {0};
     size_t previous_length = 0;
@@ -272,8 +272,8 @@ TB_TEST(host_command_repl, the_history_is_kept_under_badger_home)
     {
         (void)tb_environment_unset("BADGER_HOME");
     }
-    (void)tb_fs_remove((tb_path_view){file, tb_str_length(file)});
-    (void)tb_fs_remove((tb_path_view){home, tb_str_length(home)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){file, tb_str_length(file)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){home, tb_str_length(home)});
     repl_workspace_remove(&workspace);
 }
 
@@ -282,7 +282,7 @@ TB_TEST(host_command_repl, the_history_is_kept_under_badger_home)
  * the terminal's REPL, which it would ignore. */
 TB_TEST(host_command_repl, gui_needs_a_host_and_takes_no_terminal_options)
 {
-    repl_workspace workspace = {0};
+    repl_workspace workspace = TB_ZERO;
     repl_workspace_make(&workspace);
 
     const char *const alone[] = {"--gui"};

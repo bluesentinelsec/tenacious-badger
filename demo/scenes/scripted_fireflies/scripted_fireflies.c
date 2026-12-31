@@ -48,21 +48,21 @@ static bool fireflies_log_write(void *context, const tb_log_record *record, cons
 {
     (void)text;
     (void)text_length;
-    tb_host_context_log(context, "%.*s", (int)record->length, record->message);
+    tb_host_context_log((tb_host_context *)context, "%.*s", (int)record->length, record->message);
     return true;
 }
 
 /* A firefly's :flashed signal: its ring starts. */
 static void fireflies_heard(void *context, tb_script_instance *instance, const char *signal)
 {
-    fireflies_scene *fireflies = context;
+    fireflies_scene *fireflies = (fireflies_scene *)context;
     (void)signal;
     for (size_t index = 0; index < FIREFLIES_MOST; index++)
     {
         fireflies_flash *const flash = &fireflies->flashes[index];
         if (flash->instance == NULL || flash->instance == instance)
         {
-            *flash = (fireflies_flash){instance, fireflies->seconds};
+            *flash = TB_LITERAL(fireflies_flash){instance, fireflies->seconds};
             break;
         }
     }
@@ -111,7 +111,7 @@ static bool fireflies_start(fireflies_scene *fireflies)
                            "/fireflies.scene.json", NULL, &fireflies->scene, diagnostics);
     for (size_t index = 0; index < tb_data_diagnostics_count(diagnostics); index++)
     {
-        tb_data_diagnostic diagnostic = {0};
+        tb_data_diagnostic diagnostic = TB_ZERO;
         tb_data_diagnostics_at(diagnostics, index, &diagnostic);
         tb_host_context_log(context, "%s: %s", diagnostic.path, diagnostic.message);
     }
@@ -138,7 +138,7 @@ static void fireflies_connect(fireflies_scene *fireflies)
          actor = tb_scene_next_sibling(fireflies->scene, actor))
     {
         tb_script_instance *const instance =
-            tb_actor_behavior_state(fireflies->scene, actor, "script");
+            (tb_script_instance *)tb_actor_behavior_state(fireflies->scene, actor, "script");
         if (instance != NULL)
         {
             (void)tb_script_instance_connect(instance, "flashed", fireflies_heard, fireflies);
@@ -148,7 +148,7 @@ static void fireflies_connect(fireflies_scene *fireflies)
 
 static bool fireflies_create(tb_host_context *context, void **state)
 {
-    fireflies_scene *const fireflies = tb_calloc(1, sizeof(fireflies_scene));
+    fireflies_scene *const fireflies = (fireflies_scene *)tb_calloc(1, sizeof(fireflies_scene));
     *state = fireflies;
     fireflies->context = context;
     if (!fireflies_start(fireflies))
@@ -161,18 +161,19 @@ static bool fireflies_create(tb_host_context *context, void **state)
 
 static void fireflies_enter(tb_host_context *context, void *state)
 {
-    const fireflies_scene *const fireflies = state;
+    const fireflies_scene *const fireflies = (const fireflies_scene *)state;
     double background[4] = {0.0, 0.0, 0.0, 1.0};
 
     (void)tb_data_floats(tb_data_find(tb_scene_root(fireflies->scene), "environment.background"),
                          background, 4);
-    tb_host_context_set_clear(context, (tb_vec4){(float)background[0], (float)background[1],
-                                                 (float)background[2], (float)background[3]});
+    tb_host_context_set_clear(context,
+                              TB_LITERAL(tb_vec4){(float)background[0], (float)background[1],
+                                                  (float)background[2], (float)background[3]});
 }
 
 static void fireflies_tick(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    fireflies_scene *const fireflies = state;
+    fireflies_scene *const fireflies = (fireflies_scene *)state;
     (void)context;
     fireflies->seconds = time->seconds;
     tb_scene_fixed_update(fireflies->scene, time->tick_seconds);
@@ -180,7 +181,7 @@ static void fireflies_tick(tb_host_context *context, void *state, const tb_host_
 
 static void fireflies_update(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    fireflies_scene *const fireflies = state;
+    fireflies_scene *const fireflies = (fireflies_scene *)state;
     (void)context;
     tb_scene_update(fireflies->scene, time->frame_seconds);
 }
@@ -202,7 +203,7 @@ static void fireflies_draw_one(fireflies_scene *fireflies, tb_renderer *renderer
     const tb_vec4 tint = {(float)color[0], (float)color[1], (float)color[2], (float)color[3]};
     const float size = FIREFLIES_SIZE * (0.4f + 0.6f * (float)glow);
     tb_canvas_fill_circle(renderer, at, size * 2.5f,
-                          (tb_vec4){tint.x, tint.y, tint.z, 0.15f * (float)glow});
+                          TB_LITERAL(tb_vec4){tint.x, tint.y, tint.z, 0.15f * (float)glow});
     tb_canvas_fill_circle(renderer, at, size, tint);
     for (size_t index = 0; index < FIREFLIES_MOST; index++)
     {
@@ -214,17 +215,17 @@ static void fireflies_draw_one(fireflies_scene *fireflies, tb_renderer *renderer
         }
         const float grown = (float)(since / FIREFLIES_FLASH_SECONDS);
         tb_canvas_stroke_circle(renderer, at, FIREFLIES_SIZE * (1.0f + 4.0f * grown), 2.0f,
-                                (tb_vec4){tint.x, tint.y, tint.z, 1.0f - grown});
+                                TB_LITERAL(tb_vec4){tint.x, tint.y, tint.z, 1.0f - grown});
     }
 }
 
 static void fireflies_draw(tb_host_context *context, void *state, const tb_host_time *time)
 {
-    fireflies_scene *const fireflies = state;
+    fireflies_scene *const fireflies = (fireflies_scene *)state;
     tb_renderer *const renderer = tb_host_context_renderer(context);
     const tb_viewport viewport = tb_renderer_viewport(renderer);
     const tb_canvas_view view = tb_canvas_view_viewport(&viewport);
-    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, (tb_vec2){0.5f, 0.5f});
+    const tb_vec2 middle = tb_viewport_design_anchor(&viewport, TB_LITERAL(tb_vec2){0.5f, 0.5f});
     const tb_actor meadow = tb_scene_find(fireflies->scene, "meadow");
 
     (void)time;
@@ -233,7 +234,7 @@ static void fireflies_draw(tb_host_context *context, void *state, const tb_host_
          actor = tb_scene_next_sibling(fireflies->scene, actor))
     {
         tb_script_instance *const instance =
-            tb_actor_behavior_state(fireflies->scene, actor, "script");
+            (tb_script_instance *)tb_actor_behavior_state(fireflies->scene, actor, "script");
         if (instance != NULL && tb_actor_enabled(fireflies->scene, actor))
         {
             fireflies_draw_one(fireflies, renderer, middle, instance);
@@ -243,7 +244,7 @@ static void fireflies_draw(tb_host_context *context, void *state, const tb_host_
 
 static void fireflies_destroy(tb_host_context *context, void *state)
 {
-    fireflies_scene *const fireflies = state;
+    fireflies_scene *const fireflies = (fireflies_scene *)state;
 
     (void)context;
     if (fireflies == NULL)
@@ -264,9 +265,9 @@ static void fireflies_destroy(tb_host_context *context, void *state)
     tb_free(fireflies);
 }
 
-const tb_host_scene demo_scene_scripted_fireflies = {.create = fireflies_create,
-                                                     .enter = fireflies_enter,
-                                                     .tick = fireflies_tick,
-                                                     .update = fireflies_update,
-                                                     .draw = fireflies_draw,
-                                                     .destroy = fireflies_destroy};
+TB_EXTERN_C const tb_host_scene demo_scene_scripted_fireflies = {.create = fireflies_create,
+                                                                 .enter = fireflies_enter,
+                                                                 .tick = fireflies_tick,
+                                                                 .update = fireflies_update,
+                                                                 .draw = fireflies_draw,
+                                                                 .destroy = fireflies_destroy};

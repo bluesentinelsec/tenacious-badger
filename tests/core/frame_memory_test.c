@@ -52,7 +52,7 @@ static void check_frames_in_flight(size_t asked, size_t expected)
     uint64_t *value = NULL;
 
     empty_remaining = tb_arena_remaining(first_arena);
-    value = tb_frame_memory_alloc(memory, sizeof(uint64_t), _Alignof(uint64_t));
+    value = (uint64_t *)tb_frame_memory_alloc(memory, sizeof(uint64_t), TB_ALIGN_OF(uint64_t));
     *value = UINT64_C(0x1234567890ABCDEF);
     for (size_t frame = 1; frame < expected; frame++)
     {
@@ -103,7 +103,7 @@ TB_TEST(core_frame_memory, frame_memory_made_after_another_is_destroyed_starts_a
     for (size_t round = 0; round < 3; round++)
     {
         tb_frame_memory *const memory = tb_frame_memory_create(NULL);
-        uint32_t *const value = tb_frame_memory_alloc(memory, sizeof(uint32_t), 4);
+        uint32_t *const value = (uint32_t *)tb_frame_memory_alloc(memory, sizeof(uint32_t), 4);
 
         *value = (uint32_t)round;
         TB_TEST_EXPECT_UINT(*value, ==, round);
@@ -131,11 +131,11 @@ typedef struct thread_work
 
 static void allocate_on_a_thread(void *argument)
 {
-    thread_work *const work = argument;
+    thread_work *const work = (thread_work *)argument;
 
     work->arena = tb_frame_memory_arena(work->memory);
-    work->values = tb_frame_memory_alloc(work->memory, VALUES_PER_THREAD * sizeof(uint32_t),
-                                         _Alignof(uint32_t));
+    work->values = (uint32_t *)tb_frame_memory_alloc(
+        work->memory, VALUES_PER_THREAD * sizeof(uint32_t), TB_ALIGN_OF(uint32_t));
     for (size_t index = 0; index < VALUES_PER_THREAD; index++)
     {
         work->values[index] = work->identity * 100000u + (uint32_t)index;
@@ -145,13 +145,13 @@ static void allocate_on_a_thread(void *argument)
 TB_TEST(core_frame_memory, every_thread_has_an_arena_of_its_own)
 {
     tb_frame_memory *const memory = tb_frame_memory_create(NULL);
-    thread_work work[THREAD_COUNT] = {0};
-    tb_thread threads[THREAD_COUNT] = {0};
+    thread_work work[THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[THREAD_COUNT] = TB_ZERO;
     size_t damaged = 0;
 
     for (uint32_t index = 0; index < THREAD_COUNT; index++)
     {
-        work[index] = (thread_work){.memory = memory, .identity = index + 1};
+        work[index] = TB_LITERAL(thread_work){.memory = memory, .identity = index + 1};
         tb_thread_create(&threads[index], allocate_on_a_thread, &work[index]);
     }
     for (size_t index = 0; index < THREAD_COUNT; index++)
@@ -188,9 +188,9 @@ typedef struct frame_loop
 /* A job's share of a frame: a list in frame memory, filled and checked. */
 static void fill_some(void *argument, size_t first, size_t count)
 {
-    frame_loop *const loop = argument;
-    uint64_t *const values =
-        tb_frame_memory_alloc(loop->memory, count * sizeof(uint64_t), _Alignof(uint64_t));
+    frame_loop *const loop = (frame_loop *)argument;
+    uint64_t *const values = (uint64_t *)tb_frame_memory_alloc(
+        loop->memory, count * sizeof(uint64_t), TB_ALIGN_OF(uint64_t));
 
     for (size_t index = 0; index < count; index++)
     {

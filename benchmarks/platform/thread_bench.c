@@ -24,14 +24,14 @@ typedef struct lock_state
 
 static void reset_lock(void *context)
 {
-    lock_state *const state = context;
+    lock_state *const state = (lock_state *)context;
 
     state->count = 0;
 }
 
 static void run_lock(void *context)
 {
-    lock_state *const state = context;
+    lock_state *const state = (lock_state *)context;
 
     for (size_t round = 0; round < state->locks; round++)
     {
@@ -43,7 +43,7 @@ static void run_lock(void *context)
 
 static void keep_lock(void *context)
 {
-    const lock_state *const state = context;
+    const lock_state *const state = (const lock_state *)context;
 
     tb_bench_keep(state->count);
 }
@@ -61,14 +61,14 @@ typedef struct turn_state
 
 static void reset_turn(void *context)
 {
-    turn_state *const state = context;
+    turn_state *const state = (turn_state *)context;
 
     state->turn = 0;
 }
 
 static void run_turns(void *context)
 {
-    turn_state *const state = context;
+    turn_state *const state = (turn_state *)context;
     const size_t own = tb_bench_thread_number();
     const size_t other = 1 - own;
 
@@ -88,9 +88,9 @@ static void run_turns(void *context)
 
 void tb_bench_thread(tb_bench *bench)
 {
-    lock_state alone = {0};
-    lock_state contended = {0};
-    turn_state turns = {0};
+    lock_state alone = TB_ZERO;
+    lock_state contended = TB_ZERO;
+    turn_state turns = TB_ZERO;
     tb_bench_case locks[2] = {
         {.name = "lock and unlock a mutex nobody else wants",
          .variant = "badger",

@@ -16,12 +16,12 @@ static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
  * is made. */
 static tb_rhi_graphics_pipeline_desc describe(const rig *opened, const char *shader)
 {
-    return (tb_rhi_graphics_pipeline_desc){.vertex =
-                                               rig_shader(opened, shader, TB_RHI_STAGE_VERTEX),
-                                           .pixel = rig_shader(opened, shader, TB_RHI_STAGE_PIXEL),
-                                           .colors = {TB_RHI_FORMAT_R8G8B8A8_UNORM},
-                                           .color_count = 1,
-                                           .name = shader};
+    return TB_LITERAL(tb_rhi_graphics_pipeline_desc){
+        .vertex = rig_shader(opened, shader, TB_RHI_STAGE_VERTEX),
+        .pixel = rig_shader(opened, shader, TB_RHI_STAGE_PIXEL),
+        .colors = {TB_RHI_FORMAT_R8G8B8A8_UNORM},
+        .color_count = 1,
+        .name = shader};
 }
 
 /* Make a pipeline, whose shaders may go once it is made. */
@@ -93,17 +93,18 @@ static void copy_buffers(tb_rhi_backend backend)
                         sizeof(written) / 2);
     tb_rhi_command_list_discard(tb_rhi_command_list_begin(opened.device));
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = middle,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list,
+                       TB_TEMPORARY(tb_rhi_barrier, .buffer = middle, .before = TB_RHI_STATE_COMMON,
+                                    .after = TB_RHI_STATE_COPY_DEST));
     tb_rhi_cmd_copy_buffer(list, middle, 0, upload, 0, sizeof(written));
     tb_rhi_cmd_barriers(
         list,
-        (const tb_rhi_barrier[]){
+        TB_TEMPORARY_ARRAY(
+            tb_rhi_barrier,
             {.buffer = middle, .before = TB_RHI_STATE_COPY_DEST, .after = TB_RHI_STATE_COPY_SOURCE},
             {.buffer = readback,
              .before = TB_RHI_STATE_COPY_DEST,
-             .after = TB_RHI_STATE_COPY_DEST}},
+             .after = TB_RHI_STATE_COPY_DEST}),
         2);
     tb_rhi_cmd_copy_buffer(list, readback, 0, middle, 0, sizeof(written));
     rig_run(&opened, list);
@@ -133,24 +134,21 @@ static void copy_a_texture_level(tb_rhi_backend backend)
     }
     const tb_rhi_buffer staging = rig_buffer(&opened, sizeof(texels), 0, TB_RHI_MEMORY_UPLOAD);
     const tb_rhi_buffer readback = rig_buffer(&opened, sizeof(read), 0, TB_RHI_MEMORY_READBACK);
-    const tb_rhi_texture texture =
-        make_texture(&opened, &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = 8,
-                                                     .height = 8,
-                                                     .layers = 2,
-                                                     .mips = 2,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED});
+    const tb_rhi_texture texture = make_texture(
+        &opened,
+        TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 8,
+                     .height = 8, .layers = 2, .mips = 2, .usage = TB_RHI_TEXTURE_SAMPLED));
     tb_rhi_texture_copy copy = {
         .buffer = staging, .row_pitch = RIG_PITCH, .texture = texture, .mip = 1, .layer = 1};
     tb_rhi_buffer_write(opened.device, staging, 0, texels, sizeof(texels));
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
     tb_rhi_cmd_copy_buffer_to_texture(list, &copy);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
     copy.buffer = readback;
     tb_rhi_cmd_copy_texture_to_buffer(list, &copy);
     rig_run(&opened, list);
@@ -224,11 +222,10 @@ static void draw_indexed_with_depth(tb_rhi_backend backend)
 
     rig_open(&opened, backend);
     const rig_target drawn = rig_target_make(&opened, 16, 16);
-    const tb_rhi_texture depth = make_texture(
-        &opened, &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_D32_FLOAT,
-                                        .width = 16,
-                                        .height = 16,
-                                        .usage = TB_RHI_TEXTURE_DEPTH | TB_RHI_TEXTURE_SAMPLED});
+    const tb_rhi_texture depth =
+        make_texture(&opened, TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_D32_FLOAT,
+                                           .width = 16, .height = 16,
+                                           .usage = TB_RHI_TEXTURE_DEPTH | TB_RHI_TEXTURE_SAMPLED));
     const tb_rhi_buffer geometry =
         rig_buffer(&opened, sizeof(vertices), TB_RHI_BUFFER_VERTEX, TB_RHI_MEMORY_UPLOAD);
     const tb_rhi_buffer index_buffer =
@@ -240,7 +237,7 @@ static void draw_indexed_with_depth(tb_rhi_backend backend)
     tb_rhi_graphics_pipeline_desc desc = describe(&opened, "vertex_color");
     desc.attributes = attributes;
     desc.attribute_count = 2;
-    desc.buffers[0] = (tb_rhi_vertex_buffer_layout){.stride = sizeof(vertex)};
+    desc.buffers[0] = TB_LITERAL(tb_rhi_vertex_buffer_layout){.stride = sizeof(vertex)};
     desc.buffer_count = 1;
     desc.cull = TB_RHI_CULL_BACK;
     desc.clockwise_front = true;
@@ -253,30 +250,32 @@ static void draw_indexed_with_depth(tb_rhi_backend backend)
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
     tb_rhi_cmd_barriers(
         list,
-        (const tb_rhi_barrier[]){
+        TB_TEMPORARY_ARRAY(
+            tb_rhi_barrier,
             {.texture = drawn.texture,
              .before = TB_RHI_STATE_COMMON,
              .after = TB_RHI_STATE_RENDER_TARGET},
-            {.texture = depth, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_DEPTH_WRITE}},
+            {.texture = depth, .before = TB_RHI_STATE_COMMON, .after = TB_RHI_STATE_DEPTH_WRITE}),
         2);
-    pass.colors[0] = (tb_rhi_color_target){.texture = drawn.texture, .load = TB_RHI_LOAD_CLEAR};
+    pass.colors[0] =
+        TB_LITERAL(tb_rhi_color_target){.texture = drawn.texture, .load = TB_RHI_LOAD_CLEAR};
     memcpy(pass.colors[0].clear, black, sizeof(black));
-    pass.depth = (tb_rhi_depth_target){.texture = depth, .load = TB_RHI_LOAD_CLEAR, .clear = 0.0f};
+    pass.depth =
+        TB_LITERAL(tb_rhi_depth_target){.texture = depth, .load = TB_RHI_LOAD_CLEAR, .clear = 0.0f};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_viewport(list, 0.0f, 0.0f, 16.0f, 16.0f, 0.0f, 1.0f);
-    tb_rhi_cmd_scissor(list, (tb_rhi_rect){0, 0, 16, 16});
+    tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){0, 0, 16, 16});
     tb_rhi_cmd_pipeline(list, pipeline);
     tb_rhi_cmd_vertex_buffer(list, 0, geometry, 0);
     tb_rhi_cmd_index_buffer(list, index_buffer, 0, TB_RHI_FORMAT_R16_UINT);
     tb_rhi_cmd_draw_indexed(list, 12, 1, 0, 0, 0);
     tb_rhi_cmd_end_pass(list);
     rig_target_copy_back(list, &drawn);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = depth,
-                                               .before = TB_RHI_STATE_DEPTH_WRITE,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list,
-        &(tb_rhi_texture_copy){.buffer = depth_back, .row_pitch = RIG_PITCH, .texture = depth});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = depth,
+                                          .before = TB_RHI_STATE_DEPTH_WRITE,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = depth_back,
+                                                         .row_pitch = RIG_PITCH, .texture = depth));
     rig_run(&opened, list);
     TB_TEST_EXPECT_HEX(rig_target_pixel(&opened, &drawn, 2, 8), ==, 0xFF0000FFu);
     TB_TEST_EXPECT_HEX(rig_target_pixel(&opened, &drawn, 13, 8), ==, 0xFFFF0000u);
@@ -309,19 +308,16 @@ static void sample_by_index(tb_rhi_backend backend)
         TB_TEST_SKIP("this device has no heap indices");
     }
     const rig_target drawn = rig_target_make(&opened, 2, 2);
-    const tb_rhi_texture texture =
-        make_texture(&opened, &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = 2,
-                                                     .height = 2,
-                                                     .usage = TB_RHI_TEXTURE_SAMPLED});
+    const tb_rhi_texture texture = make_texture(
+        &opened, TB_TEMPORARY(tb_rhi_texture_desc, .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                              .width = 2, .height = 2, .usage = TB_RHI_TEXTURE_SAMPLED));
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_sampler_create(opened.device,
-                              &(tb_rhi_sampler_desc){.min_filter = TB_RHI_FILTER_NEAREST,
-                                                     .mag_filter = TB_RHI_FILTER_NEAREST,
-                                                     .mip_filter = TB_RHI_FILTER_NEAREST,
-                                                     .address_u = TB_RHI_ADDRESS_CLAMP,
-                                                     .address_v = TB_RHI_ADDRESS_CLAMP},
-                              &sampler, NULL),
+        tb_rhi_sampler_create(
+            opened.device,
+            TB_TEMPORARY(tb_rhi_sampler_desc, .min_filter = TB_RHI_FILTER_NEAREST,
+                         .mag_filter = TB_RHI_FILTER_NEAREST, .mip_filter = TB_RHI_FILTER_NEAREST,
+                         .address_u = TB_RHI_ADDRESS_CLAMP, .address_v = TB_RHI_ADDRESS_CLAMP),
+            &sampler, NULL),
         ==, TB_RHI_OK);
     const tb_rhi_buffer staging = rig_buffer(&opened, RIG_PITCH * 2, 0, TB_RHI_MEMORY_UPLOAD);
     tb_rhi_buffer_write(opened.device, staging, 0, &texels[0], 8);
@@ -332,15 +328,15 @@ static void sample_by_index(tb_rhi_backend backend)
                               tb_rhi_sampler_index(opened.device, sampler)};
 
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_COPY_DEST});
-    tb_rhi_cmd_copy_buffer_to_texture(
-        list,
-        &(tb_rhi_texture_copy){.buffer = staging, .row_pitch = RIG_PITCH, .texture = texture});
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_COPY_DEST,
-                                               .after = TB_RHI_STATE_SHADER_READ});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_COPY_DEST));
+    tb_rhi_cmd_copy_buffer_to_texture(list,
+                                      TB_TEMPORARY(tb_rhi_texture_copy, .buffer = staging,
+                                                   .row_pitch = RIG_PITCH, .texture = texture));
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_COPY_DEST,
+                                          .after = TB_RHI_STATE_SHADER_READ));
     rig_target_begin(list, &drawn, black);
     tb_rhi_cmd_pipeline(list, pipeline);
     tb_rhi_cmd_push_constants(list, draw, sizeof(draw));
@@ -398,18 +394,19 @@ static void compute_by_index(tb_rhi_backend backend)
     const uint32_t dispatch[2] = {tb_rhi_buffer_storage_index(opened.device, output), WORDS};
 
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(opened.device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.buffer = output,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_STORAGE});
+    tb_rhi_cmd_barrier(list,
+                       TB_TEMPORARY(tb_rhi_barrier, .buffer = output, .before = TB_RHI_STATE_COMMON,
+                                    .after = TB_RHI_STATE_STORAGE));
     tb_rhi_cmd_pipeline(list, pipeline);
     tb_rhi_cmd_push_constants(list, dispatch, sizeof(dispatch));
     tb_rhi_cmd_constant_buffer(list, 0, constants, OFFSET);
     tb_rhi_cmd_dispatch(list, 2, 1, 1);
     tb_rhi_cmd_barriers(
         list,
-        (const tb_rhi_barrier[]){
+        TB_TEMPORARY_ARRAY(
+            tb_rhi_barrier,
             {.buffer = output, .before = TB_RHI_STATE_STORAGE, .after = TB_RHI_STATE_STORAGE},
-            {.buffer = output, .before = TB_RHI_STATE_STORAGE, .after = TB_RHI_STATE_COPY_SOURCE}},
+            {.buffer = output, .before = TB_RHI_STATE_STORAGE, .after = TB_RHI_STATE_COPY_SOURCE}),
         2);
     tb_rhi_cmd_copy_buffer(list, readback, 0, output, 0, sizeof(read));
     rig_run(&opened, list);
@@ -435,12 +432,12 @@ static void refuse_what_is_no_shader(tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
     rig_open(&opened, backend);
-    TB_TEST_EXPECT_UINT(tb_rhi_shader_create(opened.device,
-                                             &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_PIXEL,
-                                                                   .code = bytes,
-                                                                   .size = sizeof(bytes) - 1},
-                                             &shader, &error),
-                        ==, TB_RHI_SYSTEM_ERROR);
+    TB_TEST_EXPECT_UINT(
+        tb_rhi_shader_create(opened.device,
+                             TB_TEMPORARY(tb_rhi_shader_desc, .stage = TB_RHI_STAGE_PIXEL,
+                                          .code = bytes, .size = sizeof(bytes) - 1),
+                             &shader, &error),
+        ==, TB_RHI_SYSTEM_ERROR);
     TB_TEST_EXPECT(error.message[0] != '\0');
     rig_close(&opened);
 }

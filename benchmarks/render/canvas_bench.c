@@ -116,12 +116,13 @@ typedef struct canvas_bench
 
 static void run_canvas_frame(void *context)
 {
-    const canvas_bench *const bench = context;
+    const canvas_bench *const bench = (const canvas_bench *)context;
     const tb_camera camera = tb_camera_orthographic(10.0f);
     const tb_canvas_view view = tb_canvas_view_pixels();
     tb_canvas_stats stats = {0};
 
-    if (!tb_renderer_begin_frame(bench->renderer, &camera, (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}))
+    if (!tb_renderer_begin_frame(bench->renderer, &camera,
+                                 TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}))
     {
         return;
     }
@@ -164,34 +165,32 @@ static bool open_canvas(canvas_bench *bench)
         return false;
     }
     if (tb_window_create(bench->system,
-                         &(tb_window_options){.title = "tb_bench",
-                                              .width = CANVAS_WIDTH,
-                                              .height = CANVAS_HEIGHT,
-                                              .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "tb_bench", .width = CANVAS_WIDTH,
+                                      .height = CANVAS_HEIGHT, .fixed_size = true),
                          &bench->window, NULL) != TB_WINDOW_OK)
     {
         tb_window_system_close(bench->system);
         return false;
     }
     options.window = bench->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     if (tb_renderer_create(&options, &bench->renderer, NULL) != TB_RHI_OK)
     {
         tb_window_destroy(bench->window);
         tb_window_system_close(bench->system);
         return false;
     }
-    pixels = tb_malloc(CANVAS_SHEET_BYTES);
+    pixels = (uint8_t *)tb_malloc(CANVAS_SHEET_BYTES);
     tb_image_fill_checkerboard(pixels, CANVAS_SHEET_BYTES, CANVAS_SHEET_SIZE, CANVAS_SHEET_SIZE,
-                               CANVAS_FRAME_SIZE, (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f},
-                               (tb_vec4){0.2f, 0.4f, 0.8f, 1.0f});
+                               CANVAS_FRAME_SIZE, TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f},
+                               TB_LITERAL(tb_vec4){0.2f, 0.4f, 0.8f, 1.0f});
     for (size_t index = 0; index < CANVAS_IMAGES; index++)
     {
-        bench->sheets[index] = tb_image_create(bench->renderer,
-                                               &(tb_image_desc){.width = CANVAS_SHEET_SIZE,
-                                                                .height = CANVAS_SHEET_SIZE,
-                                                                .filter = TB_IMAGE_NEAREST},
-                                               pixels, CANVAS_SHEET_BYTES);
+        bench->sheets[index] =
+            tb_image_create(bench->renderer,
+                            TB_TEMPORARY(tb_image_desc, .width = CANVAS_SHEET_SIZE,
+                                         .height = CANVAS_SHEET_SIZE, .filter = TB_IMAGE_NEAREST),
+                            pixels, CANVAS_SHEET_BYTES);
     }
     tb_free(pixels);
     return true;
@@ -261,7 +260,7 @@ static void fill_quad(canvas_quad *quad, const canvas_place *place)
 
 static void run_rhi_frame(void *context)
 {
-    const canvas_bench *const bench = context;
+    const canvas_bench *const bench = (const canvas_bench *)context;
     const canvas_constants constants = {.frame = {(float)CANVAS_WIDTH, (float)CANVAS_HEIGHT},
                                         .buffer = tb_rhi_buffer_index(bench->device, bench->upload),
                                         .first = 0};
@@ -275,20 +274,21 @@ static void run_rhi_frame(void *context)
     tb_rhi_buffer_write(bench->device, bench->upload, 0, bench->quads,
                         bench->sprites * sizeof(bench->quads[0]));
     list = tb_rhi_command_list_begin(bench->device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = bench->target,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_RENDER_TARGET});
-    pass.colors[0] = (tb_rhi_color_target){.texture = bench->target, .load = TB_RHI_LOAD_CLEAR};
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = bench->target,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_RENDER_TARGET));
+    pass.colors[0] =
+        TB_LITERAL(tb_rhi_color_target){.texture = bench->target, .load = TB_RHI_LOAD_CLEAR};
     tb_rhi_cmd_begin_pass(list, &pass);
     tb_rhi_cmd_viewport(list, 0.0f, 0.0f, (float)CANVAS_WIDTH, (float)CANVAS_HEIGHT, 0.0f, 1.0f);
-    tb_rhi_cmd_scissor(list, (tb_rhi_rect){0, 0, CANVAS_WIDTH, CANVAS_HEIGHT});
+    tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){0, 0, CANVAS_WIDTH, CANVAS_HEIGHT});
     tb_rhi_cmd_pipeline(list, bench->pipeline);
     tb_rhi_cmd_push_constants(list, &constants, sizeof(constants));
     tb_rhi_cmd_draw(list, CANVAS_QUAD_VERTICES, (uint32_t)bench->sprites, 0, 0);
     tb_rhi_cmd_end_pass(list);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = bench->target,
-                                               .before = TB_RHI_STATE_RENDER_TARGET,
-                                               .after = TB_RHI_STATE_COMMON});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = bench->target,
+                                          .before = TB_RHI_STATE_RENDER_TARGET,
+                                          .after = TB_RHI_STATE_COMMON));
     uint64_t submission = 0;
     tb_bench_keep((uint64_t)tb_rhi_submit(bench->device, &list, 1, &submission));
     tb_bench_keep(submission);
@@ -301,7 +301,7 @@ static bool open_rhi(canvas_bench *bench)
 {
     static const uint8_t code[4] = {0};
     const tb_rhi_device_options options = {.backend = TB_RHI_BACKEND_NULL};
-    tb_rhi_graphics_pipeline_desc pipeline = {0};
+    tb_rhi_graphics_pipeline_desc pipeline = TB_ZERO;
     tb_rhi_shader vertex = {0};
     tb_rhi_shader pixel = {0};
     bool is_open = false;
@@ -310,26 +310,25 @@ static bool open_rhi(canvas_bench *bench)
     {
         return false;
     }
-    is_open =
-        tb_rhi_buffer_create(bench->device,
-                             &(tb_rhi_buffer_desc){.size = bench->sprites * sizeof(canvas_quad),
-                                                   .memory = TB_RHI_MEMORY_UPLOAD,
-                                                   .usage = TB_RHI_BUFFER_STORAGE},
-                             &bench->upload, NULL) == TB_RHI_OK &&
-        tb_rhi_texture_create(bench->device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = CANVAS_WIDTH,
-                                                     .height = CANVAS_HEIGHT,
-                                                     .usage = TB_RHI_TEXTURE_RENDER_TARGET},
-                              &bench->target, NULL) == TB_RHI_OK &&
-        tb_rhi_shader_create(
-            bench->device,
-            &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_VERTEX, .code = code, .size = sizeof(code)},
-            &vertex, NULL) == TB_RHI_OK &&
-        tb_rhi_shader_create(
-            bench->device,
-            &(tb_rhi_shader_desc){.stage = TB_RHI_STAGE_PIXEL, .code = code, .size = sizeof(code)},
-            &pixel, NULL) == TB_RHI_OK;
+    is_open = tb_rhi_buffer_create(
+                  bench->device,
+                  TB_TEMPORARY(tb_rhi_buffer_desc, .size = bench->sprites * sizeof(canvas_quad),
+                               .usage = TB_RHI_BUFFER_STORAGE, .memory = TB_RHI_MEMORY_UPLOAD),
+                  &bench->upload, NULL) == TB_RHI_OK &&
+              tb_rhi_texture_create(bench->device,
+                                    TB_TEMPORARY(tb_rhi_texture_desc,
+                                                 .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                                 .width = CANVAS_WIDTH, .height = CANVAS_HEIGHT,
+                                                 .usage = TB_RHI_TEXTURE_RENDER_TARGET),
+                                    &bench->target, NULL) == TB_RHI_OK &&
+              tb_rhi_shader_create(bench->device,
+                                   TB_TEMPORARY(tb_rhi_shader_desc, .stage = TB_RHI_STAGE_VERTEX,
+                                                .code = code, .size = sizeof(code)),
+                                   &vertex, NULL) == TB_RHI_OK &&
+              tb_rhi_shader_create(bench->device,
+                                   TB_TEMPORARY(tb_rhi_shader_desc, .stage = TB_RHI_STAGE_PIXEL,
+                                                .code = code, .size = sizeof(code)),
+                                   &pixel, NULL) == TB_RHI_OK;
     if (is_open)
     {
         pipeline.vertex = vertex;
@@ -348,7 +347,7 @@ static bool open_rhi(canvas_bench *bench)
     /* A pipeline keeps working without its shaders. */
     tb_rhi_shader_destroy(bench->device, vertex);
     tb_rhi_shader_destroy(bench->device, pixel);
-    bench->quads = tb_calloc(bench->sprites, sizeof(*bench->quads));
+    bench->quads = (canvas_quad *)tb_calloc(bench->sprites, sizeof(*bench->quads));
     return true;
 }
 
@@ -371,7 +370,7 @@ static void place_sprites(canvas_bench *bench, tb_bench *harness)
     uint64_t random = CANVAS_SEED;
 
     bench->sprites = tb_bench_size(harness, CANVAS_SPRITES);
-    bench->places = tb_calloc(bench->sprites, sizeof(*bench->places));
+    bench->places = (canvas_place *)tb_calloc(bench->sprites, sizeof(*bench->places));
     bench->images = 1;
     for (size_t index = 0; index < bench->sprites; index++)
     {

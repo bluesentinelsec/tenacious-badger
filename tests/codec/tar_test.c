@@ -252,7 +252,7 @@ typedef struct trickle
 
 static tb_stream_result trickle_read(void *state, void *bytes, size_t capacity, size_t *transferred)
 {
-    trickle *const source = state;
+    trickle *const source = (trickle *)state;
     size_t count = source->length - source->position;
     if (count > capacity)
     {
@@ -282,7 +282,8 @@ static const tb_stream_functions trickle_functions = {
 static tb_stream open_trickle(trickle *state, const void *bytes, size_t length, size_t step)
 {
     const tb_stream stream = {&trickle_functions, state};
-    *state = (trickle){.bytes = bytes, .length = length, .step = step};
+    *state =
+        TB_LITERAL(trickle){.bytes = (const unsigned char *)bytes, .length = length, .step = step};
     return stream;
 }
 
@@ -300,7 +301,7 @@ typedef struct sink
 static tb_stream_result sink_write(void *state, const void *bytes, size_t length,
                                    size_t *transferred)
 {
-    sink *const output = state;
+    sink *const output = (sink *)state;
     size_t count = length < output->step ? length : output->step;
     *transferred = 0;
     if (output->length >= output->limit)
@@ -327,7 +328,7 @@ static tb_stream open_sink(sink *state, unsigned char *bytes, size_t capacity, s
                            size_t limit)
 {
     const tb_stream stream = {&sink_functions, state};
-    *state = (sink){.bytes = bytes, .capacity = capacity, .step = step, .limit = limit};
+    *state = TB_LITERAL(sink){.bytes = bytes, .capacity = capacity, .step = step, .limit = limit};
     return stream;
 }
 
@@ -337,7 +338,7 @@ static tb_stream open_sink(sink *state, unsigned char *bytes, size_t capacity, s
 
 static tb_tar_entry entry_of(const char *name, tb_tar_type type, uint64_t size)
 {
-    return (tb_tar_entry){
+    return TB_LITERAL(tb_tar_entry){
         .name = name,
         .name_length = tb_str_length(name),
         .link = "",
@@ -1167,12 +1168,13 @@ TB_TEST(codec_tar, gnu_base256_numbers_read_exactly)
 
 TB_TEST(codec_tar, structural_faults_are_reported)
 {
+    static const unsigned char zeros[BLOCK] = {0};
     static archive input;
     tb_tar_options small = {.max_name = 10, .max_extended = 100};
     unsigned char *header = NULL;
     /* A zero block, then a header. */
     input.length = 0;
-    add_data(&input, (const unsigned char[512]){0}, BLOCK);
+    add_data(&input, zeros, BLOCK);
     (void)add_header(&input, "late", '0', 0);
     TB_TEST_EXPECT_UINT(read_archive(&input, NULL), ==, TB_TAR_MALFORMED);
     /* An extended header, then the end. */
@@ -1184,7 +1186,8 @@ TB_TEST(codec_tar, structural_faults_are_reported)
     input.length = 0;
     add_pax(&input, "6 a=b\n");
     TB_TEST_EXPECT_UINT(read_all(input.bytes, input.length,
-                                 &(tb_tar_options){.flags = TB_TAR_ALLOW_MISSING_END}, NULL),
+                                 TB_TEMPORARY(tb_tar_options, .flags = TB_TAR_ALLOW_MISSING_END),
+                                 NULL),
                         ==, TB_TAR_TRUNCATED);
     /* Data longer than the archive. */
     input.length = 0;
@@ -1237,7 +1240,7 @@ TB_TEST(codec_tar, structural_faults_are_reported)
     input.length = 0;
     header = add_header(&input, "pax", 'x', 101);
     (void)header;
-    add_data(&input, (const unsigned char[101]){0}, 101);
+    add_data(&input, zeros, 101);
     TB_TEST_EXPECT_UINT(read_all(input.bytes, input.length, &small, NULL), ==, TB_TAR_TOO_LARGE);
     /* A NUL in a pax path. */
     input.length = 0;
@@ -1359,9 +1362,9 @@ TB_TEST(codec_tar, hostile_names_are_reported_as_they_are_and_refused_by_a_roote
         reader = tb_tar_reader_create(&source, NULL, NULL);
         TB_TEST_REQUIRE_UINT(tb_tar_reader_next(reader, &entry), ==, TB_TAR_OK);
         TB_TEST_EXPECT_STRING(entry.name, ==, names[index].name);
-        joined_result = tb_path_rooted_join(TB_PATH_WINDOWS, (tb_path_view){"C:/out", 6},
-                                            (tb_path_view){entry.name, entry.name_length}, joined,
-                                            sizeof(joined), &required);
+        joined_result = tb_path_rooted_join(TB_PATH_WINDOWS, TB_LITERAL(tb_path_view){"C:/out", 6},
+                                            TB_LITERAL(tb_path_view){entry.name, entry.name_length},
+                                            joined, sizeof(joined), &required);
         TB_TEST_EXPECT((joined_result == TB_PATH_OK) == names[index].safe);
         TB_TEST_REQUIRE_UINT(tb_tar_reader_next(reader, &entry), ==, TB_TAR_OK);
         TB_TEST_EXPECT_STRING(entry.link, ==, names[index].name);
@@ -1434,7 +1437,8 @@ static void tar_contract(void *context)
         reader = tb_tar_reader_create(NULL, NULL, &allocator);
         break;
     case 1:
-        reader = tb_tar_reader_create(&source, &(tb_tar_options){.flags = 2}, &allocator);
+        reader =
+            tb_tar_reader_create(&source, TB_TEMPORARY(tb_tar_options, .flags = 2), &allocator);
         break;
     case 2:
         reader = tb_tar_reader_create(&source, NULL, &allocator);

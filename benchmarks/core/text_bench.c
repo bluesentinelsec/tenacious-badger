@@ -58,29 +58,29 @@ static void find_pattern_strstr(const text_state *state, const char *pattern)
 /* The first byte of this pattern is rare in the text. */
 static void run_find_rare(void *context)
 {
-    find_pattern(context, "needle in");
+    find_pattern((const text_state *)context, "needle in");
 }
 
 static void run_find_rare_strstr(void *context)
 {
-    find_pattern_strstr(context, "needle in");
+    find_pattern_strstr((const text_state *)context, "needle in");
 }
 
 /* The first byte of this pattern is the commonest byte of the text. */
 static void run_find_common(void *context)
 {
-    find_pattern(context, " in a hay");
+    find_pattern((const text_state *)context, " in a hay");
 }
 
 static void run_find_common_strstr(void *context)
 {
-    find_pattern_strstr(context, " in a hay");
+    find_pattern_strstr((const text_state *)context, " in a hay");
 }
 
 /* Every place in this text is nearly a match, and none is one. */
 static void run_find_almost(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
     const tb_text almost = tb_text_make(state->almost, state->almost_length);
     const tb_text wanted = tb_text_make(state->almost_pattern, TEXT_NEAR_RUN);
 
@@ -92,7 +92,7 @@ static void run_find_almost(void *context)
 
 static void run_find_almost_strstr(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
 
     for (size_t search = 0; search < state->almost_searches; search++)
     {
@@ -106,7 +106,7 @@ static void run_find_almost_strstr(void *context)
 
 static void run_rfind_byte(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
     const tb_text prose = tb_text_make(state->prose, state->prose_length);
 
     for (size_t search = 0; search < state->searches; search++)
@@ -118,7 +118,7 @@ static void run_rfind_byte(void *context)
 
 static void run_rfind_byte_strrchr(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
 
     for (size_t search = 0; search < state->searches; search++)
     {
@@ -128,7 +128,7 @@ static void run_rfind_byte_strrchr(void *context)
 
 static void run_find_any(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
     const tb_text prose = tb_text_make(state->prose, state->prose_length);
     const tb_text line_ends = tb_text_from_cstr("\r\n");
 
@@ -141,7 +141,7 @@ static void run_find_any(void *context)
 
 static void run_find_any_strcspn(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
 
     for (size_t search = 0; search < state->searches; search++)
     {
@@ -152,7 +152,7 @@ static void run_find_any_strcspn(void *context)
 /* What a parser of settings or console input does to every line. */
 static void run_trim(void *context)
 {
-    const text_state *const state = context;
+    const text_state *const state = (const text_state *)context;
     const tb_text line = tb_text_make(text_line, sizeof(text_line) - 1);
     const tb_text blanks = tb_text_from_cstr(" \t\r\n");
 
@@ -175,7 +175,7 @@ static void make_texts(const tb_bench *bench, text_state *state)
     const size_t almost_runs = tb_bench_size(bench, TEXT_NEAR_RUNS);
 
     state->prose_length = sentences * sentence_length + sizeof(ending) - 1;
-    state->prose = tb_malloc(state->prose_length + 1);
+    state->prose = (char *)tb_malloc(state->prose_length + 1);
     for (size_t copy = 0; copy < sentences; copy++)
     {
         memcpy(state->prose + copy * sentence_length, sentence, sentence_length);
@@ -183,7 +183,7 @@ static void make_texts(const tb_bench *bench, text_state *state)
     memcpy(state->prose + sentences * sentence_length, ending, sizeof(ending));
 
     state->almost_length = almost_runs * TEXT_NEAR_RUN;
-    state->almost = tb_malloc(state->almost_length + 1);
+    state->almost = (char *)tb_malloc(state->almost_length + 1);
     memset(state->almost, 'a', state->almost_length);
     for (size_t run = 0; run < almost_runs; run++)
     {

@@ -23,7 +23,7 @@ void *tb_test_allocate_zeroed(size_t count, size_t element_size);
 void tb_test_release(void *memory);
 
 /** @brief Report a misuse of the framework to stderr and abort. */
-TB_TEST_PRINTF_FORMAT(1, 2) _Noreturn void tb_test_misuse(const char *format, ...);
+TB_TEST_PRINTF_FORMAT(1, 2) TB_TEST_PRIVATE_NORETURN void tb_test_misuse(const char *format, ...);
 
 /* --- pattern.c ----------------------------------------------------------- */
 

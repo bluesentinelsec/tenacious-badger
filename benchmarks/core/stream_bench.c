@@ -26,7 +26,7 @@ typedef struct stream_state
 
 static void run_stream_read(void *context)
 {
-    const stream_state *const state = context;
+    const stream_state *const state = (const stream_state *)context;
     tb_stream stream = {0};
     uint64_t total = 0;
     tb_stream_open_memory(state->source, state->size, NULL, &stream);
@@ -46,7 +46,7 @@ static void run_stream_read(void *context)
 
 static void run_memcpy(void *context)
 {
-    const stream_state *const state = context;
+    const stream_state *const state = (const stream_state *)context;
     uint64_t total = 0;
     for (size_t offset = 0; offset < state->size; offset += state->piece)
     {
@@ -58,7 +58,7 @@ static void run_memcpy(void *context)
 
 static void run_buffer_write(void *context)
 {
-    const stream_state *const state = context;
+    const stream_state *const state = (const stream_state *)context;
     tb_stream stream = {0};
     size_t length = 0;
     tb_stream_open_buffer(NULL, &stream);
@@ -73,7 +73,7 @@ static void run_buffer_write(void *context)
 
 static void run_range_read_at(void *context)
 {
-    const stream_state *const state = context;
+    const stream_state *const state = (const stream_state *)context;
     tb_stream parent = {0};
     tb_stream range = {0};
     uint64_t random = 1;
@@ -131,8 +131,8 @@ void tb_bench_stream(tb_bench *bench)
         state.size = STREAM_LARGE_PIECE;
     }
     state.size -= state.size % STREAM_LARGE_PIECE;
-    state.source = tb_malloc(state.size);
-    state.output = tb_malloc(STREAM_LARGE_PIECE);
+    state.source = (unsigned char *)tb_malloc(state.size);
+    state.output = (unsigned char *)tb_malloc(STREAM_LARGE_PIECE);
     for (size_t index = 0; index < state.size; index++)
     {
         state.source[index] = (unsigned char)(index * 131u);

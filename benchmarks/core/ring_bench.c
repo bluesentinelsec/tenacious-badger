@@ -22,7 +22,7 @@ typedef struct ring_state
 
 static void set_up(void *context)
 {
-    ring_state *const state = context;
+    ring_state *const state = (ring_state *)context;
 
     state->ring = TB_RING_CREATE(NULL, int);
     for (size_t index = 0; index < state->length; index++)
@@ -33,7 +33,7 @@ static void set_up(void *context)
 
 static void tear_down(void *context)
 {
-    ring_state *const state = context;
+    ring_state *const state = (ring_state *)context;
 
     tb_ring_destroy(state->ring);
     state->ring = NULL;
@@ -41,7 +41,7 @@ static void tear_down(void *context)
 
 static void run_queue(void *context)
 {
-    const ring_state *const state = context;
+    const ring_state *const state = (const ring_state *)context;
     uint64_t sum = 0;
 
     for (size_t step = 0; step < state->steps; step++)
@@ -59,7 +59,7 @@ static void run_queue(void *context)
  * at least a quarter of the ring away. */
 static void run_middle(void *context)
 {
-    const ring_state *const state = context;
+    const ring_state *const state = (const ring_state *)context;
     const size_t quarter = state->length / 4;
     const size_t span = state->length / 2;
     const int value = 7;
@@ -74,7 +74,7 @@ static void run_middle(void *context)
 
 static void run_sum_by_index(void *context)
 {
-    const ring_state *const state = context;
+    const ring_state *const state = (const ring_state *)context;
     uint64_t sum = 0;
 
     for (size_t round = 0; round < state->steps; round++)

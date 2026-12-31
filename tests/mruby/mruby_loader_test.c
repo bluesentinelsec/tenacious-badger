@@ -64,7 +64,7 @@ static size_t tb_loader_program_size(void)
  * reports a read past its end. */
 static uint8_t *tb_loader_copy(const uint8_t *bytes, size_t size)
 {
-    uint8_t *copy = tb_malloc(size == 0 ? 1 : size);
+    uint8_t *copy = (uint8_t *)tb_malloc(size == 0 ? 1 : size);
     if (size > 0)
     {
         memcpy(copy, bytes, size);
@@ -341,7 +341,7 @@ static mrb_value tb_loader_run(mrb_state *mrb, const tb_loader_image *image, siz
 TB_TEST(mruby_loader, each_kind_of_pool_constant_loads)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
 
     static const uint8_t int32[] = {0xff, 0xfe, 0xee, 0x90};
     mrb_value value = tb_loader_run(
@@ -400,7 +400,7 @@ TB_TEST(mruby_loader, a_cut_pool_constant_is_refused)
         {IREP_TT_BIGINT, bigint, sizeof(bigint)},
     };
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     for (size_t index = 0; index < TB_TEST_COUNT_OF(entries); index++)
     {
         TB_TEST_CONTEXT("pool entry of type %u", (unsigned)entries[index].type);
@@ -427,7 +427,7 @@ TB_TEST(mruby_loader, a_cut_pool_constant_is_refused)
 TB_TEST(mruby_loader, a_null_symbol_loads_as_zero)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_begin_image(&image);
     tb_loader_begin_irep_section(&image);
     tb_loader_put_record(&image, 1, 0);
@@ -467,7 +467,7 @@ typedef struct tb_loader_marks
  * no debug section for a type past the last), and a local variable section. */
 static size_t tb_loader_debug_image(tb_loader_image *image, int line_type, tb_loader_marks *marks)
 {
-    *marks = (tb_loader_marks){0};
+    *marks = TB_LITERAL(tb_loader_marks){0};
     tb_loader_begin_image(image);
     tb_loader_begin_irep_section(image);
     marks->irep_section = image->section;
@@ -561,7 +561,7 @@ static size_t tb_loader_debug_image(tb_loader_image *image, int line_type, tb_lo
 TB_TEST(mruby_loader, debug_and_variable_sections_load)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_marks marks = {0};
     for (int line_type = mrb_debug_line_ary; line_type <= mrb_debug_line_packed_map; line_type++)
     {
@@ -593,7 +593,7 @@ TB_TEST(mruby_loader, debug_and_variable_sections_load)
 TB_TEST(mruby_loader, a_null_variable_name_loads_as_zero)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_marks marks = {0};
     size_t size = tb_loader_debug_image(&image, mrb_debug_line_packed_map + 1, &marks);
     image.bytes[marks.lv_index] = 0xff;
@@ -691,7 +691,7 @@ TB_TEST(mruby_loader, damaged_debug_and_variable_sections_are_refused)
         {"two debug sections", tb_loader_debug_twice},
     };
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_marks marks = {0};
     for (size_t index = 0; index < TB_TEST_COUNT_OF(damages); index++)
     {
@@ -709,7 +709,7 @@ TB_TEST(mruby_loader, damaged_debug_and_variable_sections_are_refused)
 TB_TEST(mruby_loader, a_cut_debug_or_variable_section_is_refused)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_marks marks = {0};
     for (int line_type = mrb_debug_line_ary; line_type <= mrb_debug_line_packed_map; line_type++)
     {
@@ -740,7 +740,7 @@ TB_TEST(mruby_loader, a_cut_debug_or_variable_section_is_refused)
 TB_TEST(mruby_loader, an_unknown_section_ends_the_binary)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_marks marks = {0};
     size_t size = tb_loader_debug_image(&image, mrb_debug_line_ary, &marks);
     memcpy(image.bytes + marks.debug_section, "XTRA", 4);
@@ -756,7 +756,7 @@ TB_TEST(mruby_loader, an_unknown_section_ends_the_binary)
 TB_TEST(mruby_loader, an_irep_section_shorter_than_its_header_is_refused)
 {
     mrb_state *mrb = tb_loader_open();
-    tb_loader_image image = {0};
+    tb_loader_image image = TB_ZERO;
     tb_loader_begin_image(&image);
     tb_loader_begin_section(&image, RITE_SECTION_IREP_IDENT);
     tb_loader_put16(&image, 0);
@@ -775,7 +775,7 @@ TB_TEST(mruby_loader, mutated_bytecode_never_reads_out_of_bounds)
 {
     mrb_state *mrb = tb_loader_open();
     size_t size = tb_loader_program_size();
-    uint8_t *mutated = tb_malloc(size);
+    uint8_t *mutated = (uint8_t *)tb_malloc(size);
     for (size_t round = 0; round < TB_LOADER_MUTATION_ROUNDS; round++)
     {
         size_t length = size;

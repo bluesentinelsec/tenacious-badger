@@ -24,7 +24,7 @@ typedef struct cli_capture
 
 static bool cli_write(void *context, tb_script_stream stream, const char *bytes, size_t length)
 {
-    cli_capture *capture = context;
+    cli_capture *capture = (cli_capture *)context;
     char *buffer = stream == TB_SCRIPT_ERROR ? capture->err : capture->out;
     size_t *used = stream == TB_SCRIPT_ERROR ? &capture->err_length : &capture->out_length;
     if (length >= sizeof(capture->out) - *used)

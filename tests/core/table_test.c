@@ -154,7 +154,7 @@ static size_t count_differences(const tb_table *table, const table_model *model)
 
 TB_TEST(core_table, a_new_table_is_empty_and_allocates_only_what_it_was_told_to_expect)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
     tb_table *const sized = tb_table_create(&allocator, 1000, NULL, NULL);
@@ -363,7 +363,7 @@ TB_TEST(core_table, removing_an_entry_leaves_every_other_one_reachable)
         {
             tb_table *const table =
                 tb_table_create(NULL, 0, hashings[row].hash, hashings[row].equal);
-            static table_model model = {0};
+            static table_model model = TB_ZERO;
 
             memset(&model, 0, sizeof(model));
             for (size_t number = 0; number < KEY_COUNT; number++)
@@ -405,7 +405,7 @@ TB_TEST(core_table, a_table_grows_to_hold_many_entries)
         /* Sixteen slots, doubled seventeen times, hold them. */
         GROWTH_LIMIT = 18
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
     size_t capacity = {0};
@@ -443,7 +443,7 @@ TB_TEST(core_table, a_table_grows_to_hold_many_entries)
 
 TB_TEST(core_table, clear_removes_every_entry_and_keeps_the_storage)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
     size_t capacity = {0};
@@ -475,7 +475,7 @@ TB_TEST(core_table, entries_that_come_and_go_at_a_constant_size_leave_nothing_be
         LIVE_COUNT = 1000,
         CYCLE_COUNT = 200000
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, LIVE_COUNT, NULL, NULL);
     size_t requests = {0};
@@ -521,10 +521,10 @@ TB_TEST(core_table, entries_that_come_and_go_at_a_constant_size_leave_nothing_be
 
 TB_TEST(core_table, shrink_to_fit_gives_back_the_slots_the_entries_do_not_need)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
-    static table_model model = {0};
+    static table_model model = TB_ZERO;
     size_t bytes_before = {0};
     size_t requests = {0};
 
@@ -591,7 +591,7 @@ TB_TEST(core_table, shrink_to_fit_gives_back_the_slots_the_entries_do_not_need)
 
 TB_TEST(core_table, reserve_makes_exactly_the_room_that_is_needed)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
     tb_table *const sized = tb_table_create(&allocator, 12, NULL, NULL);
@@ -637,14 +637,14 @@ TB_TEST(core_table, reserve_makes_exactly_the_room_that_is_needed)
 
 TB_TEST(core_table, a_copy_has_the_same_entries_and_a_life_of_its_own)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     for (size_t row = 0; row < TB_TEST_COUNT_OF(hashings); row++)
     {
         tb_table *const table = tb_table_create(NULL, 0, hashings[row].hash, hashings[row].equal);
         tb_table *copy = NULL;
-        static table_model model = {0};
+        static table_model model = TB_ZERO;
 
         memset(&model, 0, sizeof(model));
         for (size_t number = 0; number < 300; number += 3)
@@ -687,7 +687,7 @@ TB_TEST(core_table, a_copy_has_the_same_entries_and_a_life_of_its_own)
 
 TB_TEST(core_table, a_copy_compares_keys_as_the_original_does)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(NULL, 0, tb_table_string_hash, tb_table_string_equal);
     tb_table *const empty_copy = tb_table_copy(table, &allocator);
@@ -725,7 +725,7 @@ typedef struct visit_record
 /* Counts each key, checks its value, and stores the next value in its place. */
 static void record_and_bump(const void *key, void **value, void *context)
 {
-    visit_record *const record = context;
+    visit_record *const record = (visit_record *)context;
     const size_t number = (size_t)(uintptr_t)key;
 
     record->call_count++;
@@ -742,7 +742,7 @@ TB_TEST(core_table, visit_reaches_every_entry_once_and_may_change_its_value)
     for (size_t row = 0; row < TB_TEST_COUNT_OF(hashings); row++)
     {
         tb_table *const table = tb_table_create(NULL, 0, hashings[row].hash, hashings[row].equal);
-        static visit_record record = {0};
+        static visit_record record = TB_ZERO;
         size_t unvisited = {0};
 
         memset(&record, 0, sizeof(record));
@@ -836,7 +836,7 @@ TB_TEST(core_table, to_array_copies_the_entries_that_fit_and_reports_the_length)
     }
     for (size_t row = 0; row < TB_TEST_COUNT_OF(capacities); row++)
     {
-        tb_table_entry entries[21] = {0};
+        tb_table_entry entries[21] = TB_ZERO;
         size_t seen[10] = {0};
         const size_t capacity = capacities[row];
         const size_t copied = capacity < 10 ? capacity : 10;
@@ -869,7 +869,7 @@ static void run_model(const tb_allocator *allocator, const hashing *how)
     {
         OPERATION_COUNT = 30000
     };
-    static table_model model = {0};
+    static table_model model = TB_ZERO;
     tb_table *const table = tb_table_create(allocator, 0, how->hash, how->equal);
     size_t removal_count = {0};
     size_t replacement_count = {0};
@@ -948,7 +948,7 @@ static void run_model(const tb_allocator *allocator, const hashing *how)
 
 TB_TEST(core_table, random_operations_agree_with_a_direct_lookup)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     run_model(&allocator, &hashings[0]);
@@ -984,35 +984,35 @@ TB_TEST(core_table, random_operations_agree_for_a_table_in_an_arena)
 
 static void put_a_new_key(void *context)
 {
-    (void)tb_table_put(context, key_of(100000), value_of(1));
+    (void)tb_table_put((tb_table *)context, key_of(100000), value_of(1));
 }
 
 static void reserve_a_million(void *context)
 {
-    tb_table_reserve(context, 1000000);
+    tb_table_reserve((tb_table *)context, 1000000);
 }
 
 static void reserve_more_than_memory_can_hold(void *context)
 {
-    tb_table_reserve(context, SIZE_MAX);
+    tb_table_reserve((tb_table *)context, SIZE_MAX);
 }
 
 static void create_a_table(void *context)
 {
-    (void)tb_table_create(context, 0, NULL, NULL);
+    (void)tb_table_create((const tb_allocator *)context, 0, NULL, NULL);
 }
 
 static void create_a_table_with_room(void *context)
 {
-    (void)tb_table_create(context, 100, NULL, NULL);
+    (void)tb_table_create((const tb_allocator *)context, 100, NULL, NULL);
 }
 
 TB_TEST(core_table, an_exhausted_allocator_ends_growth_and_leaves_the_table_intact)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_table *const table = tb_table_create(&allocator, 0, NULL, NULL);
-    static table_model model = {0};
+    static table_model model = TB_ZERO;
     size_t requests = {0};
     size_t live_blocks = {0};
 
@@ -1203,7 +1203,7 @@ typedef struct intruder
 
 static void intrude(const void *key, void **value, void *context)
 {
-    const intruder *const visitor = context;
+    const intruder *const visitor = (const intruder *)context;
 
     (void)value;
     switch (visitor->what)
@@ -1238,7 +1238,7 @@ static void intrude(const void *key, void **value, void *context)
 
 static void visit_with_an_intruder(void *context)
 {
-    intruder *const visitor = context;
+    intruder *const visitor = (intruder *)context;
 
     tb_table_visit(visitor->table, intrude, visitor);
 }
@@ -1279,26 +1279,26 @@ static void create_with_only_an_equality(void *context)
 
 static void visit_without_a_visitor(void *context)
 {
-    tb_table_visit(context, NULL, NULL);
+    tb_table_visit((tb_table *)context, NULL, NULL);
 }
 
 static void to_array_without_an_array(void *context)
 {
-    (void)tb_table_to_array(context, NULL, 4);
+    (void)tb_table_to_array((const tb_table *)context, NULL, 4);
 }
 
 static void next_without_a_cursor(void *context)
 {
     tb_table_entry entry = {0};
 
-    (void)tb_table_next(context, NULL, &entry);
+    (void)tb_table_next((const tb_table *)context, NULL, &entry);
 }
 
 static void next_without_an_entry(void *context)
 {
     size_t cursor = {0};
 
-    (void)tb_table_next(context, &cursor, NULL);
+    (void)tb_table_next((const tb_table *)context, &cursor, NULL);
 }
 
 static void compare_a_null_string(void *context)

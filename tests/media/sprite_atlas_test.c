@@ -16,8 +16,8 @@ TB_TEST(media_sprite_atlas, trim_extrudes_the_converted_edges_and_preserves_the_
                                              .power_of_two = true};
     tb_bitmap *atlas = NULL;
     tb_bitmap_info info = {0};
-    tb_bitmap_set_pixel(source, 1, 2, (tb_bitmap_color){255, 0, 0, 128});
-    tb_bitmap_set_pixel(source, 2, 2, (tb_bitmap_color){0, 200, 0, 255});
+    tb_bitmap_set_pixel(source, 1, 2, TB_LITERAL(tb_bitmap_color){255, 0, 0, 128});
+    tb_bitmap_set_pixel(source, 2, 2, TB_LITERAL(tb_bitmap_color){0, 200, 0, 255});
     tb_bitmap_premultiply(source);
 
     TB_TEST_REQUIRE(tb_sprite_atlas_pack(inputs, 2, &options, NULL, sheet, &atlas) == TB_SPRITE_OK);
@@ -76,7 +76,7 @@ TB_TEST(media_sprite_atlas, different_sizes_tile_a_fixed_bin_without_overlap)
     for (size_t i = 0; i < TB_TEST_COUNT_OF(inputs); i++)
     {
         const uint8_t channel = (uint8_t)(i + 1);
-        tb_bitmap_fill(sources[i], (tb_bitmap_color){channel, channel, channel, 255});
+        tb_bitmap_fill(sources[i], TB_LITERAL(tb_bitmap_color){channel, channel, channel, 255});
     }
     TB_TEST_REQUIRE(tb_sprite_atlas_pack(inputs, 3, &options, NULL, sheet, &atlas) == TB_SPRITE_OK);
     for (size_t i = 0; i < TB_TEST_COUNT_OF(inputs); i++)
@@ -111,7 +111,7 @@ TB_TEST(media_sprite_atlas, refuses_invalid_or_unplaceable_inputs_atomically)
     TB_TEST_REQUIRE(tb_sprite_sheet_add_frame(sheet, &existing, NULL) == TB_SPRITE_OK);
     TB_TEST_EXPECT(tb_sprite_atlas_pack(inputs, 1, &options, NULL, sheet, &atlas) ==
                    TB_SPRITE_TOO_LARGE);
-    options = (tb_sprite_atlas_options){.extrude = UINT32_MAX};
+    options = TB_LITERAL(tb_sprite_atlas_options){.extrude = UINT32_MAX};
     TB_TEST_EXPECT(tb_sprite_atlas_pack(inputs, 1, &options, NULL, sheet, &atlas) ==
                    TB_SPRITE_TOO_LARGE);
     TB_TEST_EXPECT(tb_sprite_atlas_pack(inputs, 2, NULL, NULL, sheet, &atlas) ==

@@ -29,7 +29,7 @@ typedef struct handed
 
 static void take_bytes(void *context, const char *bytes, size_t length)
 {
-    handed *into = context;
+    handed *into = (handed *)context;
     if (into->length + length <= sizeof(into->bytes))
     {
         memcpy(into->bytes + into->length, bytes, length);
@@ -39,7 +39,7 @@ static void take_bytes(void *context, const char *bytes, size_t length)
 
 static void take_event(void *context, const tb_terminal_event *event)
 {
-    handed *into = context;
+    handed *into = (handed *)context;
     if (into->count < TB_TEST_COUNT_OF(into->events))
     {
         into->events[into->count] = *event;
@@ -130,7 +130,7 @@ TB_TEST(platform_terminal_win32, alt_is_escape_without_vt_input)
     TB_TEST_REQUIRE_UINT(got.length, ==, 6);
     TB_TEST_EXPECT_BYTES(got.bytes, "\x1bx\xE2\x82\xAC\x1b", 6);
     state.virtual_terminal_input = true;
-    got = (handed){0};
+    got = TB_LITERAL(handed){0};
     translate(&state, records, 1, &got);
     TB_TEST_REQUIRE_UINT(got.length, ==, 1);
     TB_TEST_EXPECT_BYTES(got.bytes, "x", 1);
@@ -262,7 +262,7 @@ typedef struct console_output
 
 static void drain(void *argument)
 {
-    console_output *output = argument;
+    console_output *output = (console_output *)argument;
     char chunk[4096] = {0};
     DWORD got = 0;
     while (ReadFile(output->pipe, chunk, sizeof(chunk), &got, NULL) && got > 0)
@@ -355,7 +355,7 @@ TB_TEST(platform_terminal_win32, the_driver_in_a_pseudoconsole)
     bool ready = false;
     DWORD ended = WAIT_FAILED;
 
-    output = (console_output){0};
+    output = TB_LITERAL(console_output){0};
     char directory[MAX_PATH] = {0};
     const DWORD directory_length = GetTempPathA(MAX_PATH, directory);
     TB_TEST_REQUIRE(directory_length > 0 && directory_length < MAX_PATH - 40);

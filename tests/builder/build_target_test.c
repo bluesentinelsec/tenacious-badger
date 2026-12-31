@@ -31,7 +31,7 @@ typedef struct target_reader
  * what was given. */
 static void read_the_target(void *argument)
 {
-    target_reader *const reader = argument;
+    target_reader *const reader = (target_reader *)argument;
 
     (void)tb_platform_atomic_size_subtract(&reader->race->waiting, 1);
     while (tb_platform_atomic_size_load(&reader->race->waiting) > 0)
@@ -44,8 +44,8 @@ static void read_the_target(void *argument)
 TB_TEST(build_target, threads_that_ask_first_at_once_all_see_the_whole_target)
 {
     target_race race = {0};
-    target_reader readers[TARGET_THREAD_COUNT] = {0};
-    tb_thread threads[TARGET_THREAD_COUNT] = {0};
+    target_reader readers[TARGET_THREAD_COUNT] = TB_ZERO;
+    tb_thread threads[TARGET_THREAD_COUNT] = TB_ZERO;
 
     tb_platform_atomic_size_store(&race.waiting, TARGET_THREAD_COUNT);
     for (size_t index = 0; index < TARGET_THREAD_COUNT; index++)

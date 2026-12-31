@@ -125,7 +125,7 @@ static void fonts_choose(fonts_scene *scene, size_t index)
 /* The tree's selection changed: the style chosen, or a family's first. */
 static void fonts_on_select(const tb_gui_event *event, void *user)
 {
-    fonts_scene *const scene = user;
+    fonts_scene *const scene = (fonts_scene *)user;
     tb_tree_item item = TB_TREE_ROOT;
 
     (void)event;
@@ -153,7 +153,7 @@ static void fonts_on_select(const tb_gui_event *event, void *user)
 
 static void fonts_draw_preview(tb_widget widget, tb_gui_paint *paint, void *user)
 {
-    const fonts_scene *const scene = user;
+    const fonts_scene *const scene = (const fonts_scene *)user;
     const tb_canvas_rect rect = tb_gui_paint_rect(paint);
     const tb_vec4 caption_color = {0.62f, 0.66f, 0.72f, 1.0f};
     const tb_vec4 text_color = {0.92f, 0.94f, 0.97f, 1.0f};
@@ -179,13 +179,15 @@ static void fonts_draw_preview(tb_widget widget, tb_gui_paint *paint, void *user
                                         .face = scene->face};
         const tb_vec2 label_size = tb_widget_measure_text(widget, &label);
         const tb_vec2 line_size = tb_widget_measure_text(widget, &line);
-        tb_gui_paint_text(paint, &label,
-                          (tb_canvas_rect){rect.x + FONTS_GAP, top, rect.width, label_size.y},
-                          caption_color);
+        tb_gui_paint_text(
+            paint, &label,
+            TB_LITERAL(tb_canvas_rect){rect.x + FONTS_GAP, top, rect.width, label_size.y},
+            caption_color);
         top += label_size.y;
-        tb_gui_paint_text(paint, &line,
-                          (tb_canvas_rect){rect.x + FONTS_GAP, top, rect.width, line_size.y},
-                          text_color);
+        tb_gui_paint_text(
+            paint, &line,
+            TB_LITERAL(tb_canvas_rect){rect.x + FONTS_GAP, top, rect.width, line_size.y},
+            text_color);
         top += line_size.y + FONTS_PREVIEW_GAP;
     }
 }
@@ -198,17 +200,16 @@ static void fonts_draw_preview(tb_widget widget, tb_gui_paint *paint, void *user
 static tb_widget fonts_build_tree(fonts_scene *scene, tb_widget parent)
 {
     const tb_font_catalog *const catalog = scene->box->catalog;
-    const tb_widget tree = tb_treeview(parent, &(tb_treeview_desc){.heading = "Family and style",
-                                                                   .tree_width = 240.0f,
-                                                                   .command = fonts_on_select,
-                                                                   .user = scene});
+    const tb_widget tree = tb_treeview(
+        parent, TB_TEMPORARY(tb_treeview_desc, .heading = "Family and style", .tree_width = 240.0f,
+                             .command = fonts_on_select, .user = scene));
     char weight[FONTS_FACT_CAPACITY] = {0};
 
     scene->tree = tree;
-    (void)tb_treeview_add_column(tree,
-                                 &(tb_treeview_column_desc){.heading = "Weight", .width = 70});
+    (void)tb_treeview_add_column(
+        tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Weight", .width = 70));
     scene->count = tb_font_catalog_count(catalog);
-    scene->items = tb_calloc(scene->count, sizeof(*scene->items));
+    scene->items = (tb_tree_item *)tb_calloc(scene->count, sizeof(*scene->items));
     for (size_t index = 0; index < scene->count; index++)
     {
         tb_font_info info = {0};
@@ -225,13 +226,13 @@ static tb_widget fonts_build_tree(fonts_scene *scene, tb_widget parent)
         if (family == TB_TREE_ROOT)
         {
             family = tb_treeview_insert(tree, TB_TREE_ROOT, SIZE_MAX,
-                                        &(tb_tree_item_desc){.text = info.family});
+                                        TB_TEMPORARY(tb_tree_item_desc, .text = info.family));
         }
         (void)tb_fmt_buffer(weight, sizeof(weight), "%u", (unsigned)info.weight);
         const char *const values[] = {weight};
-        scene->items[index] = tb_treeview_insert(
-            tree, family, SIZE_MAX,
-            &(tb_tree_item_desc){.text = info.style, .values = values, .value_count = 1});
+        scene->items[index] = tb_treeview_insert(tree, family, SIZE_MAX,
+                                                 TB_TEMPORARY(tb_tree_item_desc, .text = info.style,
+                                                              .values = values, .value_count = 1));
     }
     return tree;
 }
@@ -243,64 +244,62 @@ static tb_widget fonts_build_facts(fonts_scene *scene, tb_widget parent)
 
     for (size_t fact = 0; fact < FONTS_FACT_COUNT; fact++)
     {
-        const tb_widget name = tb_label(facts, &(tb_label_desc){.text = fonts_fact_names[fact]});
-        scene->facts[fact] = tb_label(facts, &(tb_label_desc){.text = ""});
-        (void)tb_grid(name, &(tb_grid_options){.row = (int32_t)fact,
-                                               .sticky = TB_STICKY_W,
-                                               .padx = {0.0f, FONTS_GAP * 2.0f}});
-        (void)tb_grid(scene->facts[fact],
-                      &(tb_grid_options){.row = (int32_t)fact, .column = 1, .sticky = TB_STICKY_W});
+        const tb_widget name =
+            tb_label(facts, TB_TEMPORARY(tb_label_desc, .text = fonts_fact_names[fact]));
+        scene->facts[fact] = tb_label(facts, TB_TEMPORARY(tb_label_desc, .text = ""));
+        (void)tb_grid(name, TB_TEMPORARY(tb_grid_options, .row = (int32_t)fact,
+                                         .sticky = TB_STICKY_W, .padx = {0.0f, FONTS_GAP * 2.0f}));
+        (void)tb_grid(scene->facts[fact], TB_TEMPORARY(tb_grid_options, .row = (int32_t)fact,
+                                                       .column = 1, .sticky = TB_STICKY_W));
     }
-    (void)tb_grid_column_configure(facts, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid_column_configure(facts, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return facts;
 }
 
 /* The right pane: the sample's entry, the preview, and the facts. */
 static tb_widget fonts_build_details(fonts_scene *scene, tb_widget parent)
 {
-    const tb_widget details = tb_frame(parent, &(tb_frame_desc){.padding = FONTS_GAP});
-    const tb_widget title = tb_label(details, &(tb_label_desc){.text = "Sample"});
+    const tb_widget details = tb_frame(parent, TB_TEMPORARY(tb_frame_desc, .padding = FONTS_GAP));
+    const tb_widget title = tb_label(details, TB_TEMPORARY(tb_label_desc, .text = "Sample"));
     const tb_widget entry =
-        tb_entry(details, &(tb_entry_desc){.variable = scene->sample, .width = 40});
+        tb_entry(details, TB_TEMPORARY(tb_entry_desc, .variable = scene->sample, .width = 40));
     const tb_widget preview =
-        tb_canvas_widget(details, &(tb_canvas_widget_desc){.width = FONTS_PREVIEW_WIDTH,
-                                                           .height = FONTS_PREVIEW_HEIGHT,
-                                                           .background = true,
-                                                           .draw = fonts_draw_preview,
-                                                           .user = scene});
+        tb_canvas_widget(details, TB_TEMPORARY(tb_canvas_widget_desc, .width = FONTS_PREVIEW_WIDTH,
+                                               .height = FONTS_PREVIEW_HEIGHT, .background = true,
+                                               .draw = fonts_draw_preview, .user = scene));
 
-    (void)tb_grid(title, &(tb_grid_options){.sticky = TB_STICKY_W, .padx = {0.0f, FONTS_GAP}});
-    (void)tb_grid(entry, &(tb_grid_options){.column = 1, .sticky = TB_STICKY_EW});
-    (void)tb_grid(preview, &(tb_grid_options){.row = 1,
-                                              .column_span = 2,
-                                              .sticky = TB_STICKY_NSEW,
-                                              .pady = {FONTS_GAP, FONTS_GAP}});
-    (void)tb_grid(fonts_build_facts(scene, details),
-                  &(tb_grid_options){.row = 2, .column_span = 2, .sticky = TB_STICKY_EW});
-    (void)tb_grid_column_configure(details, 1, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(details, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(title,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W, .padx = {0.0f, FONTS_GAP}));
+    (void)tb_grid(entry, TB_TEMPORARY(tb_grid_options, .column = 1, .sticky = TB_STICKY_EW));
+    (void)tb_grid(preview, TB_TEMPORARY(tb_grid_options, .row = 1, .column_span = 2,
+                                        .sticky = TB_STICKY_NSEW, .pady = {FONTS_GAP, FONTS_GAP}));
+    (void)tb_grid(
+        fonts_build_facts(scene, details),
+        TB_TEMPORARY(tb_grid_options, .row = 2, .column_span = 2, .sticky = TB_STICKY_EW));
+    (void)tb_grid_column_configure(details, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(details, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return details;
 }
 
 static void fonts_build(fonts_scene *scene, tb_widget root)
 {
-    const tb_widget window = tb_frame(root, &(tb_frame_desc){.background = true});
-    const tb_widget paned =
-        tb_panedwindow(window, &(tb_panedwindow_desc){.orient = TB_GUI_ORIENT_HORIZONTAL});
+    const tb_widget window = tb_frame(root, TB_TEMPORARY(tb_frame_desc, .background = true));
+    const tb_widget paned = tb_panedwindow(
+        window, TB_TEMPORARY(tb_panedwindow_desc, .orient = TB_GUI_ORIENT_HORIZONTAL));
 
-    (void)tb_grid(
-        window, &(tb_grid_options){.sticky = TB_STICKY_NSEW, .pady = {0.0f, FONTS_BOTTOM_MARGIN}});
-    (void)tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid(paned, &(tb_grid_options){.sticky = TB_STICKY_NSEW,
-                                            .padx = {FONTS_MARGIN, FONTS_MARGIN},
-                                            .pady = {FONTS_MARGIN, FONTS_MARGIN}});
-    (void)tb_grid_column_configure(window, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(window, 0, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(window, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW,
+                                       .pady = {0.0f, FONTS_BOTTOM_MARGIN}));
+    (void)tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid(paned, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW,
+                                      .padx = {FONTS_MARGIN, FONTS_MARGIN},
+                                      .pady = {FONTS_MARGIN, FONTS_MARGIN}));
+    (void)tb_grid_column_configure(window, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(window, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_panedwindow_add(paned, fonts_build_tree(scene, paned),
-                             &(tb_pane_options){.weight = 1.0f, .minsize = 200.0f});
+                             TB_TEMPORARY(tb_pane_options, .weight = 1.0f, .minsize = 200.0f));
     (void)tb_panedwindow_add(paned, fonts_build_details(scene, paned),
-                             &(tb_pane_options){.weight = 2.0f, .minsize = 320.0f});
+                             TB_TEMPORARY(tb_pane_options, .weight = 2.0f, .minsize = 320.0f));
 
     /* The interface's own font chosen first, as if clicked: its family open. */
     size_t first = 0;
@@ -320,7 +319,7 @@ static void fonts_build(fonts_scene *scene, tb_widget root)
 
 static bool gui_fonts_scene_create(tb_host_kit *box, void **state)
 {
-    fonts_scene *const scene = tb_calloc(1, sizeof(*scene));
+    fonts_scene *const scene = (fonts_scene *)tb_calloc(1, sizeof(*scene));
     tb_ui_theme theme = tb_ui_theme_dark();
 
     *state = scene;
@@ -333,8 +332,8 @@ static bool gui_fonts_scene_create(tb_host_kit *box, void **state)
         return true;
     }
     tb_ui_theme_set_fonts(&theme, &scene->fonts);
-    scene->gui = tb_gui_create(
-        &(tb_gui_options){.theme = &theme, .catalog = box->catalog, .scale = box->ui_scale});
+    scene->gui = tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme,
+                                            .catalog = box->catalog, .scale = box->ui_scale));
     scene->sample = tb_var_string(scene->gui, FONTS_SAMPLE);
     fonts_build(scene, tb_gui_root(scene->gui));
     return true;
@@ -342,7 +341,7 @@ static bool gui_fonts_scene_create(tb_host_kit *box, void **state)
 
 static void gui_fonts_scene_destroy(tb_host_kit *box, void *state)
 {
-    fonts_scene *const scene = state;
+    fonts_scene *const scene = (fonts_scene *)state;
 
     if (scene == NULL)
     {
@@ -369,7 +368,7 @@ static void gui_fonts_scene_destroy(tb_host_kit *box, void *state)
 
 static bool gui_fonts_scene_event(tb_host_kit *box, void *state, const tb_window_event *event)
 {
-    fonts_scene *const scene = state;
+    fonts_scene *const scene = (fonts_scene *)state;
     const tb_window_event_type type = event->type;
 
     (void)box;
@@ -392,7 +391,7 @@ static bool gui_fonts_scene_event(tb_host_kit *box, void *state, const tb_window
 
 static void gui_fonts_scene_draw(tb_host_kit *box, void *state, const tb_host_kit_frame *frame)
 {
-    fonts_scene *const scene = state;
+    fonts_scene *const scene = (fonts_scene *)state;
 
     if (scene->gui == NULL)
     {
@@ -416,4 +415,4 @@ static const tb_host_kit_scene gui_fonts_kit = {.create = gui_fonts_scene_create
                                                 .clear = {0.10f, 0.11f, 0.13f, 1},
                                                 .whole_window = true};
 
-const tb_host_scene demo_scene_gui_fonts = {.kit = &gui_fonts_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_gui_fonts = {.kit = &gui_fonts_kit};

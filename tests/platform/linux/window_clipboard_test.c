@@ -5,12 +5,15 @@
  * is what goes wrong between programs: one that stops sending, one that
  * sends too much, and one that goes away before it has read everything,
  * which must not end this program with a signal. */
+#if !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
+#endif
 #include "platform/linux/window_linux.h"
 
 #include "badger/memory.h"
 #include "badger/thread.h"
 
+#include "badger/language.h"
 #include "badger/test.h"
 
 #include <string.h>
@@ -33,7 +36,7 @@ static void fill(char *bytes, size_t size)
 TB_TEST(platform_linux_clipboard, a_pipe_carries_content_to_its_end)
 {
     tb_linux_waker ends = {-1, -1};
-    tb_clipboard_incoming incoming = {0};
+    tb_clipboard_incoming incoming = TB_ZERO;
     size_t length = 0;
     char *bytes = NULL;
 
@@ -43,7 +46,7 @@ TB_TEST(platform_linux_clipboard, a_pipe_carries_content_to_its_end)
     TB_TEST_EXPECT(tb_linux_write_all(ends.write_end, "copied \xE2\x9C\x93", 10, PATIENCE));
     tb_clipboard_incoming_begin(&incoming, TB_CLIPBOARD_TRANSFER_LIMIT);
     TB_TEST_EXPECT(tb_linux_read_all(ends.read_end, -1, NULL, NULL, PATIENCE, &incoming));
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_REQUIRE_POINTER(bytes, !=, NULL);
     TB_TEST_EXPECT_UINT(length, ==, 10);
     TB_TEST_EXPECT_STRING(bytes, ==, "copied \xE2\x9C\x93");
@@ -55,7 +58,7 @@ TB_TEST(platform_linux_clipboard, a_pipe_carries_content_to_its_end)
     TB_TEST_EXPECT(tb_linux_write_all(ends.write_end, NULL, 0, PATIENCE));
     tb_clipboard_incoming_begin(&incoming, TB_CLIPBOARD_TRANSFER_LIMIT);
     TB_TEST_EXPECT(tb_linux_read_all(ends.read_end, -1, NULL, NULL, PATIENCE, &incoming));
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_REQUIRE_POINTER(bytes, !=, NULL);
     TB_TEST_EXPECT_UINT(length, ==, 0);
     tb_free(bytes);
@@ -72,7 +75,7 @@ typedef struct writer
 
 static void write_from_a_thread(void *argument)
 {
-    writer *const writing = argument;
+    writer *const writing = (writer *)argument;
 
     writing->wrote_all =
         tb_linux_write_all(writing->descriptor, writing->bytes, writing->length, PATIENCE);
@@ -87,8 +90,8 @@ TB_TEST(platform_linux_clipboard, content_larger_than_a_pipe_passes_between_thre
         SIZE = 3 * 1024 * 1024 + 17
     };
     tb_linux_waker ends = {-1, -1};
-    tb_clipboard_incoming incoming = {0};
-    char *const content = tb_malloc(SIZE);
+    tb_clipboard_incoming incoming = TB_ZERO;
+    char *const content = (char *)tb_malloc(SIZE);
     writer writing = {.bytes = content, .length = SIZE};
     tb_thread thread = {0};
     size_t length = 0;
@@ -104,7 +107,7 @@ TB_TEST(platform_linux_clipboard, content_larger_than_a_pipe_passes_between_thre
     tb_thread_join(&thread);
     TB_TEST_EXPECT(whole);
     TB_TEST_EXPECT(writing.wrote_all);
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_EXPECT_UINT(length, ==, SIZE);
     if (bytes != NULL && length == SIZE)
     {
@@ -123,7 +126,7 @@ typedef struct pumped
 
 static void count_and_drain(void *context)
 {
-    pumped *const pump = context;
+    pumped *const pump = (pumped *)context;
 
     /* What the window system's pump does: read what woke it. */
     (void)tb_linux_waker_drain(pump->other);
@@ -136,7 +139,7 @@ TB_TEST(platform_linux_clipboard, a_holder_that_stops_sending_is_given_up_on)
 {
     tb_linux_waker ends = {-1, -1};
     tb_linux_waker other = {-1, -1};
-    tb_clipboard_incoming incoming = {0};
+    tb_clipboard_incoming incoming = TB_ZERO;
     pumped pump = {.other = &other};
     size_t length = 0;
 
@@ -160,7 +163,7 @@ TB_TEST(platform_linux_clipboard, a_holder_that_stops_sending_is_given_up_on)
 TB_TEST(platform_linux_clipboard, content_over_the_limit_is_refused)
 {
     tb_linux_waker ends = {-1, -1};
-    tb_clipboard_incoming incoming = {0};
+    tb_clipboard_incoming incoming = TB_ZERO;
     char content[200] = {0};
 
     fill(content, sizeof(content));
@@ -183,7 +186,7 @@ TB_TEST(platform_linux_clipboard, a_reader_that_goes_away_does_not_end_the_progr
         SIZE = 1024 * 1024
     };
     tb_linux_waker ends = {-1, -1};
-    char *const content = tb_malloc(SIZE);
+    char *const content = (char *)tb_malloc(SIZE);
 
     fill(content, SIZE);
     /* Gone before anything was written. */

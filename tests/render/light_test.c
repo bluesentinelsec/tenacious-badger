@@ -20,16 +20,16 @@ static void open_screen(screen *opened)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(
-            opened->system,
-            &(tb_window_options){.title = "lights", .width = 64, .height = 48, .fixed_size = true},
-            &opened->window, NULL),
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "lights", .width = 64,
+                                      .height = 48, .fixed_size = true),
+                         &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device.backend = TB_RHI_BACKEND_NULL;
@@ -54,7 +54,7 @@ TB_TEST(renderer_light, a_handle_names_its_light_until_it_is_removed)
 {
     screen opened = {0};
     tb_light light = TB_LIGHT_INIT;
-    tb_light read = {0};
+    tb_light read = TB_ZERO;
     tb_light_id first = {0};
     tb_light_id second = {0};
 
@@ -75,9 +75,10 @@ TB_TEST(renderer_light, a_handle_names_its_light_until_it_is_removed)
     TB_TEST_EXPECT(!tb_renderer_get_light(opened.renderer, first, &read));
     TB_TEST_EXPECT(!tb_renderer_set_light(opened.renderer, first, &light));
     tb_renderer_remove_light(opened.renderer, first); /* ignored */
-    tb_renderer_remove_light(opened.renderer, (tb_light_id){0});
-    TB_TEST_EXPECT(!tb_renderer_get_light(opened.renderer, (tb_light_id){0}, &read));
-    TB_TEST_EXPECT(!tb_renderer_get_light(opened.renderer, (tb_light_id){0x7FFFu}, &read));
+    tb_renderer_remove_light(opened.renderer, TB_LITERAL(tb_light_id){0});
+    TB_TEST_EXPECT(!tb_renderer_get_light(opened.renderer, TB_LITERAL(tb_light_id){0}, &read));
+    TB_TEST_EXPECT(
+        !tb_renderer_get_light(opened.renderer, TB_LITERAL(tb_light_id){0x7FFFu}, &read));
 
     second = tb_renderer_add_light(opened.renderer, &light);
     TB_TEST_REQUIRE(second.id != 0);
@@ -128,12 +129,14 @@ TB_TEST(renderer_light, frames_run_with_lights_of_every_kind)
         }
         else
         {
-            tb_renderer_set_ambient(opened.renderer, (tb_vec3){0.1f, 0.1f, 0.2f},
-                                    (tb_vec3){0.05f, 0.05f, 0.05f});
+            tb_renderer_set_ambient(opened.renderer, TB_LITERAL(tb_vec3){0.1f, 0.1f, 0.2f},
+                                    TB_LITERAL(tb_vec3){0.05f, 0.05f, 0.05f});
         }
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-        tb_renderer_draw_mesh(opened.renderer, cube, tb_mat4_translation((tb_vec3){0, 0, -3}),
-                              (tb_vec4){1, 1, 1, 1});
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+        tb_renderer_draw_mesh(opened.renderer, cube,
+                              tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -3}),
+                              TB_LITERAL(tb_vec4){1, 1, 1, 1});
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     }
     TB_TEST_EXPECT_UINT(tb_renderer_light_count(opened.renderer), ==, 3);

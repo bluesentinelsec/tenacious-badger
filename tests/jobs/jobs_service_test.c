@@ -40,7 +40,7 @@ static tb_jobs *create_with_workers(size_t worker_count)
 
 static void count_one(void *argument)
 {
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 /* Waits, without running jobs, until a count reaches a value. Returns false
@@ -90,7 +90,7 @@ typedef struct gate
 
 static void wait_at_the_gate(void *argument)
 {
-    gate *const barrier = argument;
+    gate *const barrier = (gate *)argument;
 
     (void)tb_platform_atomic_size_add(&barrier->arrived, 1);
     tb_mutex_lock(&barrier->lock);
@@ -128,9 +128,9 @@ static tb_job hold_the_worker(tb_jobs *jobs, gate *barrier)
 TB_TEST(jobs_cancel, a_job_cancelled_before_it_starts_never_runs)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
-    tb_job_outcome outcome = {0};
+    tb_job_outcome outcome = TB_ZERO;
     tb_jobs_counts counts = {0};
     const tb_job_description description = {
         .function = count_one, .argument = &count, .outcome = &outcome};
@@ -162,7 +162,7 @@ TB_TEST(jobs_cancel, a_job_cancelled_before_it_starts_never_runs)
 TB_TEST(jobs_cancel, a_job_with_no_outcome_is_cancelled_by_its_handle)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
     tb_job held = {0};
     tb_job job = {0};
@@ -211,7 +211,7 @@ typedef struct long_work
 /* Works in steps until it is asked to stop, and says that it stopped. */
 static void work_until_asked_to_stop(void *argument)
 {
-    long_work *const work = argument;
+    long_work *const work = (long_work *)argument;
 
     work->saw_no_request_at_first = !tb_job_is_cancel_requested();
     (void)tb_platform_atomic_size_add(&work->started, 1);
@@ -227,8 +227,8 @@ static void work_until_asked_to_stop(void *argument)
 TB_TEST(jobs_cancel, a_running_job_sees_the_request_and_stops_itself)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    long_work work = {0};
-    tb_job_outcome outcome = {0};
+    long_work work = TB_ZERO;
+    tb_job_outcome outcome = TB_ZERO;
     const tb_job_description description = {
         .function = work_until_asked_to_stop, .argument = &work, .outcome = &outcome};
     tb_job job = {0};
@@ -255,10 +255,10 @@ TB_TEST(jobs_cancel, a_flag_of_the_callers_stops_every_job_that_names_it)
     };
     tb_jobs *const jobs = create_with_workers(1);
     tb_platform_atomic_u32 stop = {0};
-    long_work work = {0};
+    long_work work = TB_ZERO;
     tb_platform_atomic_size count = {0};
-    tb_job_outcome outcomes[WAITING_COUNT] = {{0}};
-    tb_job_outcome running_outcome = {0};
+    tb_job_outcome outcomes[WAITING_COUNT] = {TB_ZERO};
+    tb_job_outcome running_outcome = TB_ZERO;
     const tb_job_description running = {.function = work_until_asked_to_stop,
                                         .argument = &work,
                                         .outcome = &running_outcome,
@@ -294,9 +294,9 @@ TB_TEST(jobs_cancel, a_flag_of_the_callers_stops_every_job_that_names_it)
 TB_TEST(jobs_cancel, a_job_that_depends_on_a_cancelled_job_still_runs)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
-    tb_job_outcome outcome = {0};
+    tb_job_outcome outcome = TB_ZERO;
     tb_job_description description = {
         .function = count_one, .argument = &count, .outcome = &outcome};
     tb_job held = {0};
@@ -331,7 +331,7 @@ TB_TEST(jobs_cancel, a_thread_that_runs_no_job_is_not_asked_to_stop)
 
 static void report_what_the_argument_says(void *argument)
 {
-    const tb_job_outcome *const wanted = argument;
+    const tb_job_outcome *const wanted = (const tb_job_outcome *)argument;
 
     tb_job_report(wanted->status, wanted->value);
 }
@@ -352,9 +352,9 @@ TB_TEST(jobs_outcome, a_job_reports_how_it_ended_to_whoever_waits)
     const tb_job_outcome wanted_failure = {.status = TB_JOB_FAILED, .value = -5};
     const tb_job_outcome wanted_success = {.status = TB_JOB_SUCCEEDED, .value = 1234567890123};
     tb_job_outcome failure = {.status = TB_JOB_SUCCEEDED, .value = 99};
-    tb_job_outcome success = {0};
-    tb_job_outcome silent = {0};
-    tb_job_outcome twice = {0};
+    tb_job_outcome success = TB_ZERO;
+    tb_job_outcome silent = TB_ZERO;
+    tb_job_outcome twice = TB_ZERO;
     tb_job_description description = {.function = report_what_the_argument_says};
     tb_jobs_counts counts = {0};
 
@@ -418,8 +418,8 @@ TB_TEST(jobs_outcome, an_outcome_is_there_as_soon_as_the_job_is_finished)
     };
     tb_jobs *const jobs = create_with_workers(3);
     const tb_job_outcome wanted = {.status = TB_JOB_FAILED, .value = 11};
-    tb_job_outcome *const outcomes = tb_calloc(JOB_COUNT, sizeof(tb_job_outcome));
-    tb_job *const handles = tb_calloc(JOB_COUNT, sizeof(tb_job));
+    tb_job_outcome *const outcomes = (tb_job_outcome *)tb_calloc(JOB_COUNT, sizeof(tb_job_outcome));
+    tb_job *const handles = (tb_job *)tb_calloc(JOB_COUNT, sizeof(tb_job));
     size_t wrong = 0;
 
     for (size_t index = 0; index < JOB_COUNT; index++)
@@ -469,7 +469,7 @@ typedef struct timed_run
 
 static void note_the_time(void *argument)
 {
-    timed_run *const run = argument;
+    timed_run *const run = (timed_run *)argument;
 
     run->ran_at = tb_platform_clock_nanoseconds();
     (void)tb_platform_atomic_size_add(&run->runs, 1);
@@ -485,7 +485,7 @@ TB_TEST(jobs_timers, a_delayed_job_runs_when_its_time_has_come_and_not_before)
     for (size_t round = 0; round < 2; round++)
     {
         tb_jobs *const jobs = create_with_workers(2);
-        timed_run run = {0};
+        timed_run run = TB_ZERO;
         const tb_job_description description = {
             .function = note_the_time, .argument = &run, .delay_nanoseconds = delay};
         const uint64_t submitted_at = tb_platform_clock_nanoseconds();
@@ -519,8 +519,8 @@ TB_TEST(jobs_timers, many_delayed_jobs_each_run_once_at_their_own_times)
         JOB_COUNT = 200
     };
     tb_jobs *const jobs = create_with_workers(3);
-    timed_run *const runs = tb_calloc(JOB_COUNT, sizeof(timed_run));
-    uint64_t *const due = tb_calloc(JOB_COUNT, sizeof(uint64_t));
+    timed_run *const runs = (timed_run *)tb_calloc(JOB_COUNT, sizeof(timed_run));
+    uint64_t *const due = (uint64_t *)tb_calloc(JOB_COUNT, sizeof(uint64_t));
     size_t early = 0;
     size_t wrong = 0;
 
@@ -559,8 +559,8 @@ TB_TEST(jobs_timers, a_delayed_job_also_waits_for_what_it_depends_on)
 {
     const uint64_t delay = UINT64_C(5) * NANOSECONDS_PER_MILLISECOND;
     tb_jobs *const jobs = create_with_workers(2);
-    gate barrier = {0};
-    timed_run run = {0};
+    gate barrier = TB_ZERO;
+    timed_run run = TB_ZERO;
     tb_job_description description = {
         .function = note_the_time, .argument = &run, .delay_nanoseconds = delay};
     tb_job held = {0};
@@ -589,7 +589,7 @@ TB_TEST(jobs_timers, cancelling_a_job_that_waits_for_its_time_ends_it_at_once)
 {
     tb_jobs *const jobs = create_with_workers(2);
     tb_platform_atomic_size count = {0};
-    tb_job_outcome outcome = {0};
+    tb_job_outcome outcome = TB_ZERO;
     const tb_job_description description = {.function = count_one,
                                             .argument = &count,
                                             .delay_nanoseconds = AN_HOUR,
@@ -618,8 +618,8 @@ TB_TEST(jobs_timers, destroying_a_scheduler_cancels_the_jobs_that_wait_for_their
     tb_jobs *const jobs = create_with_workers(2);
     tb_platform_atomic_size count = {0};
     tb_platform_atomic_size beats = {0};
-    tb_job_outcome delayed_outcome = {0};
-    tb_job_outcome repeating_outcome = {0};
+    tb_job_outcome delayed_outcome = TB_ZERO;
+    tb_job_outcome repeating_outcome = TB_ZERO;
     const tb_job_description delayed = {.function = count_one,
                                         .argument = &count,
                                         .delay_nanoseconds = AN_HOUR,
@@ -650,7 +650,7 @@ TB_TEST(jobs_timers, a_repeating_job_runs_until_it_is_cancelled)
 {
     tb_jobs *const jobs = create_with_workers(2);
     tb_platform_atomic_size beats = {0};
-    tb_job_outcome outcome = {0};
+    tb_job_outcome outcome = TB_ZERO;
     const tb_job_description description = {.function = count_one,
                                             .argument = &beats,
                                             .priority = TB_JOB_PRIORITY_BACKGROUND,
@@ -686,7 +686,7 @@ typedef struct slow_beat
  * going on at the same time. */
 static void beat_slowly(void *argument)
 {
-    slow_beat *const beat = argument;
+    slow_beat *const beat = (slow_beat *)argument;
 
     if (tb_platform_atomic_size_add(&beat->running, 1) != 1)
     {
@@ -702,7 +702,7 @@ static void beat_slowly(void *argument)
 TB_TEST(jobs_timers, the_runs_of_a_repeating_job_never_overlap)
 {
     tb_jobs *const jobs = create_with_workers(4);
-    slow_beat beat = {0};
+    slow_beat beat = TB_ZERO;
     const tb_job_description description = {
         .function = beat_slowly, .argument = &beat, .interval_nanoseconds = 1000};
     const tb_job job = tb_jobs_submit(jobs, &description);
@@ -717,7 +717,7 @@ TB_TEST(jobs_timers, the_runs_of_a_repeating_job_never_overlap)
 /* Counts its runs, and ends itself on the third by saying how it ended. */
 static void run_three_times(void *argument)
 {
-    if (tb_platform_atomic_size_add(argument, 1) == 3)
+    if (tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1) == 3)
     {
         tb_job_report(TB_JOB_SUCCEEDED, 3);
     }
@@ -729,7 +729,7 @@ TB_TEST(jobs_timers, a_repeating_job_ends_itself_by_reporting)
 {
     tb_jobs *const jobs = create_with_workers(2);
     tb_platform_atomic_size runs = {0};
-    tb_job_outcome outcome = {0};
+    tb_job_outcome outcome = TB_ZERO;
     const tb_job_description description = {.function = run_three_times,
                                             .argument = &runs,
                                             .delay_nanoseconds = NANOSECONDS_PER_MILLISECOND,
@@ -752,7 +752,7 @@ TB_TEST(jobs_timers, a_repeating_job_ends_itself_by_reporting)
 TB_TEST(jobs_wait, a_wait_with_a_limit_gives_up_and_says_so)
 {
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     const tb_job none = {0};
     tb_job held = {0};
 
@@ -780,7 +780,7 @@ TB_TEST(jobs_wait, a_wait_with_a_limit_runs_jobs_meanwhile)
         JOB_COUNT = 50
     };
     tb_jobs *const jobs = create_with_workers(1);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
     tb_job held = {0};
     tb_job last = {0};
@@ -808,7 +808,7 @@ TB_TEST(jobs_bound, a_full_scheduler_says_so_to_a_caller_that_does_not_wait)
 {
     const tb_jobs_options options = {.worker_count = 1, .pending_limit = 2};
     tb_jobs *const jobs = tb_jobs_create(&options);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size count = {0};
     const tb_job_description description = {.function = count_one, .argument = &count};
     tb_job held = {0};
@@ -843,7 +843,7 @@ typedef struct bounded_load
 /* Notes the most unfinished jobs any job of the load has seen. */
 static void note_the_load(void *argument)
 {
-    bounded_load *const load = argument;
+    bounded_load *const load = (bounded_load *)argument;
     tb_jobs_counts counts = {0};
     size_t most = tb_platform_atomic_size_load(&load->most_unfinished);
 
@@ -883,7 +883,7 @@ TB_TEST(jobs_bound, submitting_waits_for_room_and_loses_nothing)
 static void add_the_range(void *argument, size_t first, size_t count)
 {
     (void)first;
-    (void)tb_platform_atomic_size_add(argument, count);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, count);
 }
 
 /* A loop on a scheduler that is full does not wait for room: it takes
@@ -892,7 +892,7 @@ TB_TEST(jobs_bound, a_loop_runs_on_a_scheduler_that_is_full)
 {
     const tb_jobs_options options = {.worker_count = 1, .pending_limit = 1};
     tb_jobs *const jobs = tb_jobs_create(&options);
-    gate barrier = {0};
+    gate barrier = TB_ZERO;
     tb_platform_atomic_size total = {0};
     tb_job held = {0};
 
@@ -919,7 +919,7 @@ typedef struct service
 /* A piece of work that sometimes fails, and gives way when asked to stop. */
 static void do_a_piece_of_work(void *argument)
 {
-    service *const daemon = argument;
+    service *const daemon = (service *)argument;
     const size_t number = tb_platform_atomic_size_add(&daemon->done, 1);
 
     if (tb_job_is_cancel_requested())
@@ -949,8 +949,9 @@ TB_TEST(jobs_soak, a_service_under_load_ends_clean_and_does_not_grow)
     };
     const tb_jobs_options options = {.worker_count = 3, .pending_limit = LIMIT};
     service daemon = {0};
-    tb_job_outcome heartbeat_outcome = {0};
-    tb_job_outcome *const outcomes = tb_calloc(ROUND_COUNT, sizeof(tb_job_outcome));
+    tb_job_outcome heartbeat_outcome = TB_ZERO;
+    tb_job_outcome *const outcomes =
+        (tb_job_outcome *)tb_calloc(ROUND_COUNT, sizeof(tb_job_outcome));
     tb_job_description heartbeat = {.function = count_one,
                                     .priority = TB_JOB_PRIORITY_BACKGROUND,
                                     .interval_nanoseconds = NANOSECONDS_PER_MILLISECOND,

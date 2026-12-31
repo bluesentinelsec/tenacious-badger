@@ -18,8 +18,8 @@ typedef struct journal
 
 static void note(void *target, const tb_keystroke *keys, size_t count, void *user)
 {
-    journal *record = target;
-    const char *letter = user;
+    journal *record = (journal *)target;
+    const char *letter = (const char *)user;
     (void)keys;
     if (record->count + 1u < sizeof(record->calls))
     {
@@ -48,14 +48,14 @@ static void bind(tb_keymap *keymap, const char *keys, const char *name)
 static tb_keymap_outcome feed_text(const tb_keymap *keymap, tb_keymap_state *state,
                                    const char *text, journal *record)
 {
-    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = {0};
+    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = TB_ZERO;
     size_t count = 0;
     TB_TEST_REQUIRE(
         tb_keystroke_parse(tb_text_from_cstr(text), keys, TB_KEYMAP_SEQUENCE_MAX, &count, NULL));
     tb_keymap_outcome outcome = TB_KEYMAP_UNBOUND;
     for (size_t index = 0; index < count; index++)
     {
-        tb_keymap_match match = {0};
+        tb_keymap_match match = TB_ZERO;
         outcome = tb_keymap_feed(keymap, state, &keys[index], &match);
         TB_TEST_EXPECT_INT(match.outcome, ==, outcome);
         if (outcome == TB_KEYMAP_BOUND)
@@ -72,7 +72,7 @@ static tb_keymap_outcome feed_text(const tb_keymap *keymap, tb_keymap_state *sta
 
 static void expect_round_trip(const char *text)
 {
-    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = {0};
+    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = TB_ZERO;
     size_t count = 0;
     TB_TEST_REQUIRE(
         tb_keystroke_parse(tb_text_from_cstr(text), keys, TB_KEYMAP_SEQUENCE_MAX, &count, NULL));
@@ -84,7 +84,7 @@ static void expect_round_trip(const char *text)
 
 TB_TEST(keymap, keystrokes_as_text)
 {
-    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = {0};
+    tb_keystroke keys[TB_KEYMAP_SEQUENCE_MAX] = TB_ZERO;
     size_t count = 0;
     TB_TEST_REQUIRE(tb_keystroke_parse(TB_TEXT("C-x C-s"), keys, 4, &count, NULL));
     TB_TEST_REQUIRE_UINT(count, ==, 2);
@@ -113,7 +113,7 @@ TB_TEST(keymap, keystrokes_as_text)
 /* What is not keystrokes is refused, and where it goes wrong is said. */
 TB_TEST(keymap, refusing_what_is_not_keystrokes)
 {
-    tb_keystroke keys[2] = {0};
+    tb_keystroke keys[2] = TB_ZERO;
     size_t count = 0;
     size_t offset = 0;
     static const char *const wrong[] = {"",    "C-",    "X-a",  "Nope", "S-a",
@@ -154,7 +154,7 @@ TB_TEST(keymap, sequences)
     bind(keymap, "C-x C-c", "quit");
     bind(keymap, "Escape", "cancel");
     tb_keymap_state state = TB_KEYMAP_STATE_INIT;
-    journal record = {0};
+    journal record = TB_ZERO;
     TB_TEST_EXPECT_INT(feed_text(keymap, &state, "C-x", &record), ==, TB_KEYMAP_PENDING);
     TB_TEST_EXPECT_UINT(state.count, ==, 1);
     TB_TEST_EXPECT_INT(feed_text(keymap, &state, "C-s", &record), ==, TB_KEYMAP_BOUND);
@@ -165,7 +165,7 @@ TB_TEST(keymap, sequences)
     TB_TEST_EXPECT_STRING(record.calls, ==, "scq");
 
     /* A key that ends no sequence gives back every key fed. */
-    tb_keymap_match match = {0};
+    tb_keymap_match match = TB_ZERO;
     const tb_keystroke control_x = TB_KEYSTROKE_CHAR('x', TB_KEYSTROKE_CONTROL);
     const tb_keystroke letter = TB_KEYSTROKE_CHAR('a', 0);
     TB_TEST_EXPECT_INT(tb_keymap_feed(keymap, &state, &control_x, &match), ==, TB_KEYMAP_PENDING);
@@ -190,7 +190,7 @@ TB_TEST(keymap, conflicts_and_prefixes)
     define(keymap, "save", "s");
     define(keymap, "other", "o");
     bind(keymap, "C-x C-s", "save");
-    tb_keymap_error error = {0};
+    tb_keymap_error error = TB_ZERO;
     TB_TEST_EXPECT_INT(tb_keymap_bind_text(keymap, "C-x", "other", &error), ==, TB_KEYMAP_CONFLICT);
     TB_TEST_EXPECT_INT(error.result, ==, TB_KEYMAP_CONFLICT);
     TB_TEST_REQUIRE_UINT(error.conflict_count, ==, 2);
@@ -211,7 +211,7 @@ TB_TEST(keymap, conflicts_and_prefixes)
     /* Rebinding a sequence replaces its action, and keeps its place. */
     bind(keymap, "C-x C-s", "other");
     TB_TEST_EXPECT_UINT(tb_keymap_binding_count(keymap), ==, 1);
-    tb_keymap_binding binding = {0};
+    tb_keymap_binding binding = TB_ZERO;
     tb_keymap_binding_at(keymap, 0, &binding);
     TB_TEST_EXPECT_STRING(binding.action->name, ==, "other");
     TB_TEST_EXPECT(tb_keymap_unbind(keymap, binding.keys, binding.count));
@@ -254,7 +254,7 @@ TB_TEST(keymap, rebinding_while_it_runs)
     define(keymap, "stop", "b");
     bind(keymap, "C-c C-c", "go");
     tb_keymap_state state = TB_KEYMAP_STATE_INIT;
-    journal record = {0};
+    journal record = TB_ZERO;
     TB_TEST_EXPECT_INT(feed_text(keymap, &state, "C-c", &record), ==, TB_KEYMAP_PENDING);
     bind(keymap, "C-c C-c", "stop");
     TB_TEST_EXPECT_INT(feed_text(keymap, &state, "C-c", &record), ==, TB_KEYMAP_BOUND);
@@ -270,11 +270,11 @@ TB_TEST(keymap, rebinding_while_it_runs)
     /* A sequence part way through whose binding goes is given back whole. */
     bind(keymap, "C-c C-c", "go");
     TB_TEST_EXPECT_INT(feed_text(keymap, &state, "C-c", &record), ==, TB_KEYMAP_PENDING);
-    tb_keystroke keys[2] = {0};
+    tb_keystroke keys[2] = TB_ZERO;
     size_t count = 0;
     TB_TEST_REQUIRE(tb_keystroke_parse(TB_TEXT("C-c C-c"), keys, 2, &count, NULL));
     TB_TEST_EXPECT(tb_keymap_unbind(keymap, keys, count));
-    tb_keymap_match match = {0};
+    tb_keymap_match match = TB_ZERO;
     TB_TEST_EXPECT_INT(tb_keymap_feed(keymap, &state, &keys[1], &match), ==, TB_KEYMAP_UNBOUND);
     TB_TEST_EXPECT_UINT(match.count, ==, 2);
     tb_keymap_destroy(keymap);
@@ -297,7 +297,7 @@ static void help_noop(void *target, const tb_keystroke *keys, size_t count, void
  * are not listed. */
 TB_TEST(keymap, a_help_listing)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_keymap_options options = {0};
     options.allocator = &allocator;

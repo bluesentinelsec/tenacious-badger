@@ -31,24 +31,28 @@ static game make_game(void)
     game made = {.input = tb_input_create(&options)};
 
     made.player = tb_input_player_at(made.input, 0);
-    made.jump = tb_input_create_action(
-        made.input, &(tb_input_action_desc){.name = "jump", .type = TB_INPUT_VALUE_BOOL});
-    made.fire = tb_input_create_action(
-        made.input, &(tb_input_action_desc){.name = "fire", .type = TB_INPUT_VALUE_BOOL});
-    made.move = tb_input_create_action(
-        made.input, &(tb_input_action_desc){.name = "move", .type = TB_INPUT_VALUE_AXIS2D});
+    made.jump =
+        tb_input_create_action(made.input, TB_TEMPORARY(tb_input_action_desc, .name = "jump",
+                                                        .type = TB_INPUT_VALUE_BOOL));
+    made.fire =
+        tb_input_create_action(made.input, TB_TEMPORARY(tb_input_action_desc, .name = "fire",
+                                                        .type = TB_INPUT_VALUE_BOOL));
+    made.move =
+        tb_input_create_action(made.input, TB_TEMPORARY(tb_input_action_desc, .name = "move",
+                                                        .type = TB_INPUT_VALUE_AXIS2D));
     made.gameplay = tb_input_create_context(made.input, "gameplay");
+    tb_input_context_map(
+        made.input, made.gameplay,
+        TB_TEMPORARY(tb_input_mapping_desc, .action = made.jump, .key = TB_INPUT_KEY_SPACE));
     tb_input_context_map(made.input, made.gameplay,
-                         &(tb_input_mapping_desc){.action = made.jump, .key = TB_INPUT_KEY_SPACE});
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = made.jump,
+                                      .key = TB_INPUT_KEY_GAMEPAD_FACE_SOUTH));
     tb_input_context_map(
         made.input, made.gameplay,
-        &(tb_input_mapping_desc){.action = made.jump, .key = TB_INPUT_KEY_GAMEPAD_FACE_SOUTH});
-    tb_input_context_map(
-        made.input, made.gameplay,
-        &(tb_input_mapping_desc){.action = made.fire, .key = TB_INPUT_KEY_MOUSE_LEFT});
-    tb_input_context_map(
-        made.input, made.gameplay,
-        &(tb_input_mapping_desc){.action = made.move, .key = TB_INPUT_KEY_GAMEPAD_LEFT_STICK});
+        TB_TEMPORARY(tb_input_mapping_desc, .action = made.fire, .key = TB_INPUT_KEY_MOUSE_LEFT));
+    tb_input_context_map(made.input, made.gameplay,
+                         TB_TEMPORARY(tb_input_mapping_desc, .action = made.move,
+                                      .key = TB_INPUT_KEY_GAMEPAD_LEFT_STICK));
     tb_input_add_context(made.player, made.gameplay, 0);
     tb_input_assign_device(made.input, pad, 0);
     return made;
@@ -67,7 +71,7 @@ static void release(tb_input *input, tb_input_device device, tb_input_key key)
 TB_TEST(input_rebind, mappings_are_listed_as_defined)
 {
     game g = make_game();
-    tb_input_mapping_info info = {0};
+    tb_input_mapping_info info = TB_ZERO;
 
     tb_input_context_mapping_at(g.input, g.gameplay, 2, &info);
     TB_TEST_EXPECT_UINT(info.action.id, ==, g.fire.id);
@@ -114,8 +118,9 @@ TB_TEST(input_rebind, an_unbound_mapping_sees_and_consumes_nothing)
     game g = make_game();
     const tb_input_context menu = tb_input_create_context(g.input, "menu");
 
-    tb_input_context_map(g.input, menu,
-                         &(tb_input_mapping_desc){.action = g.fire, .key = TB_INPUT_KEY_SPACE});
+    tb_input_context_map(
+        g.input, menu,
+        TB_TEMPORARY(tb_input_mapping_desc, .action = g.fire, .key = TB_INPUT_KEY_SPACE));
     tb_input_add_context(g.player, menu, 1);
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_SPACE);
     tb_input_tick(g.input, 0.1);
@@ -282,7 +287,7 @@ TB_TEST(input_rebind, the_last_device_is_the_one_that_gave_a_key)
 
 static tb_input_capture capture_of(const tb_input *input)
 {
-    tb_input_capture capture = {0};
+    tb_input_capture capture = TB_ZERO;
     (void)tb_input_listen_result(input, &capture);
     return capture;
 }
@@ -294,7 +299,7 @@ TB_TEST(input_rebind, listening_captures_the_next_key)
     game g = make_game();
 
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_IDLE);
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
     press(g.input, pad, TB_INPUT_KEY_GAMEPAD_FACE_WEST);
@@ -321,7 +326,7 @@ TB_TEST(input_rebind, a_key_held_when_listening_begins_is_not_captured)
     game g = make_game();
 
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ENTER);
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     tb_input_tick(g.input, 0.1);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
@@ -341,7 +346,7 @@ TB_TEST(input_rebind, cancel_keys_cancel)
     game g = make_game();
     static const tb_input_key backspace = TB_INPUT_KEY_BACKSPACE;
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_A);
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ESCAPE);
     tb_input_tick(g.input, 0.1);
@@ -352,22 +357,22 @@ TB_TEST(input_rebind, cancel_keys_cancel)
     release(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ESCAPE);
     tb_input_tick(g.input, 0.1);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     press(g.input, pad, TB_INPUT_KEY_GAMEPAD_START);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).state, ==, TB_INPUT_LISTEN_CANCELED);
     release(g.input, pad, TB_INPUT_KEY_GAMEPAD_START);
     tb_input_tick(g.input, 0.1);
 
-    tb_input_listen(g.input,
-                    &(tb_input_listen_desc){.cancel_keys = &backspace, .cancel_key_count = 1});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .cancel_keys = &backspace,
+                                          .cancel_key_count = 1));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ESCAPE);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_ESCAPE);
     release(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_ESCAPE);
     tb_input_tick(g.input, 0.1);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){.cancel_keys = &backspace});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .cancel_keys = &backspace));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_BACKSPACE);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_BACKSPACE);
@@ -383,8 +388,8 @@ TB_TEST(input_rebind, listening_takes_only_the_classes_and_player_asked_for)
     const tb_input_device second_pad = TB_INPUT_DEVICE_GAMEPAD(1);
 
     tb_input_assign_device(g.input, second_pad, 1);
-    tb_input_listen(g.input, &(tb_input_listen_desc){.player = other,
-                                                     .classes = TB_INPUT_CLASS_GAMEPAD_BUTTONS});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .player = other,
+                                          .classes = TB_INPUT_CLASS_GAMEPAD_BUTTONS));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_A);
     press(g.input, pad, TB_INPUT_KEY_GAMEPAD_FACE_SOUTH);
     press(g.input, second_pad, TB_INPUT_KEY_GAMEPAD_DPAD_UP);
@@ -407,7 +412,7 @@ TB_TEST(input_rebind, the_key_captured_does_not_act)
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_SPACE);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT(tb_input_action_active(g.player, g.jump));
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT(!tb_input_action_active(g.player, g.jump));
     TB_TEST_EXPECT_UINT(tb_input_action_events(g.player, g.jump), ==, TB_INPUT_EVENT_COMPLETED);
@@ -429,7 +434,7 @@ TB_TEST(input_rebind, the_key_captured_does_not_act)
 
 static void set_axis(tb_input *input, tb_input_key key, float value)
 {
-    tb_input_feed_key(input, pad, key, (tb_input_value){value, 0.0f, 0.0f});
+    tb_input_feed_key(input, pad, key, TB_LITERAL(tb_input_value){value, 0.0f, 0.0f});
 }
 
 /* A bool listener takes a stick pushed as its direction, and a trigger as
@@ -439,20 +444,20 @@ TB_TEST(input_rebind, sticks_and_triggers_are_captured_as_the_listener_needs)
 {
     game g = make_game();
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y, -0.8f);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_DOWN);
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_LEFT_STICK_Y, 0.0f);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER, 0.3f);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER_BUTTON);
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER, 0.0f);
 
-    tb_input_listen(g.input,
-                    &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS1D, .threshold = 0.7f});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS1D,
+                                          .threshold = 0.7f));
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER, 0.6f);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
@@ -461,7 +466,7 @@ TB_TEST(input_rebind, sticks_and_triggers_are_captured_as_the_listener_needs)
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_GAMEPAD_RIGHT_TRIGGER);
 
     /* The trigger is still away from rest: it counts once back. */
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS2D});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS2D));
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
     set_axis(g.input, TB_INPUT_KEY_GAMEPAD_RIGHT_STICK_X, 0.9f);
@@ -476,40 +481,40 @@ TB_TEST(input_rebind, the_mouse_is_captured_by_how_far_it_moves)
 {
     game g = make_game();
 
-    tb_input_listen(g.input,
-                    &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS1D, .distance = 10.0f});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS1D,
+                                          .distance = 10.0f));
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){2.0f, 6.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){2.0f, 6.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){2.0f, -6.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){2.0f, -6.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_MOUSE_Y);
     TB_TEST_EXPECT_UINT(capture_of(g.input).device, ==, TB_INPUT_DEVICE_MOUSE);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS2D});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS2D));
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){40.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){40.0f, 0.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_MOUSE_XY);
 
     /* A bool listener does not take motion; it takes the wheel's buttons. */
-    tb_input_listen(g.input, &(tb_input_listen_desc){0});
+    tb_input_listen(g.input, TB_TEMPORARY_ZERO(tb_input_listen_desc));
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_XY,
-                      (tb_input_value){400.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){400.0f, 0.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(tb_input_listen_result(g.input, NULL), ==, TB_INPUT_LISTEN_WAITING);
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_WHEEL_DOWN, down);
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_WHEEL,
-                      (tb_input_value){-1.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){-1.0f, 0.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_MOUSE_WHEEL_DOWN);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS1D});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS1D));
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_WHEEL_DOWN, down);
     tb_input_feed_key(g.input, TB_INPUT_DEVICE_MOUSE, TB_INPUT_KEY_MOUSE_WHEEL,
-                      (tb_input_value){-1.0f, 0.0f, 0.0f});
+                      TB_LITERAL(tb_input_value){-1.0f, 0.0f, 0.0f});
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_MOUSE_WHEEL);
     tb_input_destroy(g.input);
@@ -523,8 +528,8 @@ TB_TEST(input_rebind, touches_and_buttons_for_axes)
     const tb_input_device screen = TB_INPUT_DEVICE_FIRST_OTHER + 40;
 
     tb_input_assign_device(g.input, screen, 0);
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS2D,
-                                                     .classes = TB_INPUT_CLASS_TOUCH});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .classes = TB_INPUT_CLASS_TOUCH,
+                                          .type = TB_INPUT_VALUE_AXIS2D));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_W);
     tb_input_feed_key(g.input, screen, TB_INPUT_KEY_TOUCH_3, down);
     tb_input_tick(g.input, 0.1);
@@ -534,12 +539,12 @@ TB_TEST(input_rebind, touches_and_buttons_for_axes)
     release(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_W);
     tb_input_tick(g.input, 0.1);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS1D});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS1D));
     press(g.input, TB_INPUT_DEVICE_KEYBOARD, TB_INPUT_KEY_W);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_W);
 
-    tb_input_listen(g.input, &(tb_input_listen_desc){.type = TB_INPUT_VALUE_AXIS1D});
+    tb_input_listen(g.input, TB_TEMPORARY(tb_input_listen_desc, .type = TB_INPUT_VALUE_AXIS1D));
     tb_input_feed_key(g.input, screen, TB_INPUT_KEY_TOUCH_1, down);
     tb_input_tick(g.input, 0.1);
     TB_TEST_EXPECT_UINT(capture_of(g.input).key, ==, TB_INPUT_KEY_TOUCH_1);

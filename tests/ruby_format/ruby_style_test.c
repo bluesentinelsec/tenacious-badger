@@ -144,7 +144,8 @@ static void style_collect_documents(const char *relative, const char *build, tb_
     tb_array *names = TB_ARRAY_CREATE(NULL, char *);
     char name[1024] = {0};
     size_t required = 0;
-    if (tb_directory_open((tb_path_view){full, tb_str_length(full)}, &directory) == TB_FS_OK)
+    if (tb_directory_open(TB_LITERAL(tb_path_view){full, tb_str_length(full)}, &directory) ==
+        TB_FS_OK)
     {
         while (tb_directory_next(&directory, name, sizeof(name), &required) == TB_FS_OK)
         {
@@ -159,10 +160,10 @@ static void style_collect_documents(const char *relative, const char *build, tb_
         char *child = relative[0] == '\0' ? tb_str_dup(NULL, entry)
                                           : tb_fmt_string(NULL, "%s/%s", relative, entry);
         char *child_full = tb_fmt_string(NULL, "%s/%s", full, entry);
-        tb_fs_info info = {0};
-        bool listed =
-            entry[0] != '.' && !style_is_out_of_scope(child, build) &&
-            tb_fs_query((tb_path_view){child_full, tb_str_length(child_full)}, &info) == TB_FS_OK;
+        tb_fs_info info = TB_ZERO;
+        bool listed = entry[0] != '.' && !style_is_out_of_scope(child, build) &&
+                      tb_fs_query(TB_LITERAL(tb_path_view){child_full, tb_str_length(child_full)},
+                                  &info) == TB_FS_OK;
         size_t length = tb_str_length(child);
         bool markdown = length > 3 && tb_str_equal(child + length - 3, ".md");
         bool header = tb_str_starts_with(child, "include/") && length > 2 &&
@@ -294,7 +295,7 @@ static void style_find_blocks(const char *text, size_t length, bool header, tb_a
                 {
                     tb_array_append(open->text, begin, line_length);
                 }
-                tb_array_push(open->text, &(char){'\n'});
+                tb_array_push(open->text, TB_TEMPORARY(char, '\n'));
             }
         }
         at = end + 1;
@@ -314,7 +315,7 @@ TB_TEST(ruby_style, the_ruby_in_documentation_breaks_no_rule)
         const char *relative = *TB_ARRAY_AT(documents, char *, index);
         char *full = tb_fmt_string(NULL, "%s/%s", TB_RUBY_STYLE_ROOT, relative);
         tb_fs_buffer buffer = {0};
-        TB_TEST_REQUIRE(tb_fs_read_file((tb_path_view){full, tb_str_length(full)}, NULL,
+        TB_TEST_REQUIRE(tb_fs_read_file(TB_LITERAL(tb_path_view){full, tb_str_length(full)}, NULL,
                                         STYLE_MAX_DOCUMENT_BYTES, &buffer) == TB_FS_OK);
         size_t length = tb_str_length(relative);
         bool header = tb_str_equal(relative + length - 2, ".h");
@@ -326,7 +327,7 @@ TB_TEST(ruby_style, the_ruby_in_documentation_breaks_no_rule)
             tb_ruby_format_output *output = NULL;
             /* A block is an example, not a file: the rules of a file, one
              * class named after it, are not its. */
-            (void)tb_ruby_format_source(NULL, tb_array_data(block->text),
+            (void)tb_ruby_format_source(NULL, (const char *)tb_array_data(block->text),
                                         tb_array_length(block->text), &output);
             for (size_t number = 0; number < tb_ruby_format_diagnostic_count(output); number++)
             {

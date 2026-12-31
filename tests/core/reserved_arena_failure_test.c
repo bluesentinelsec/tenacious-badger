@@ -12,7 +12,7 @@ static bool refuse_reservation = {0};
 static bool refuse_decommit = {0};
 static tb_vm_result reserve_memory(size_t size, tb_vm_region *region)
 {
-    tb_vm_result result = {0};
+    tb_vm_result result = TB_ZERO;
     if (refuse_reservation)
     {
         return TB_VM_NO_MEMORY;
@@ -26,8 +26,8 @@ static tb_vm_result reserve_memory(size_t size, tb_vm_region *region)
 }
 /* Once armed, the next commit holds its thread until the test lets it go. */
 static tb_platform_atomic_u32 hold_commit = {0};
-static tb_semaphore commit_inside = {0};
-static tb_semaphore commit_release = {0};
+static tb_semaphore commit_inside = TB_ZERO;
+static tb_semaphore commit_release = TB_ZERO;
 static tb_vm_result commit_memory(tb_vm_region *region, size_t offset, size_t size)
 {
     if (tb_platform_atomic_u32_exchange(&hold_commit, 0) != 0)
@@ -52,7 +52,7 @@ static tb_vm_result decommit_memory(tb_vm_region *region, size_t offset, size_t 
 }
 static tb_vm_result release_memory(tb_vm_region *region)
 {
-    tb_vm_result result = {0};
+    tb_vm_result result = TB_ZERO;
     result = tb_vm_release(region);
     if (result == TB_VM_OK)
     {
@@ -91,7 +91,7 @@ TB_TEST(core_reserved_arena_failure, failed_commit_preserves_every_object_mark_a
             before = tb_arena_remaining(arena);
             committed = tb_arena_committed_size(arena);
             mark = tb_arena_get_mark(arena);
-            memory = tb_arena_try_alloc(arena, info.page_size, 1);
+            memory = (unsigned char *)tb_arena_try_alloc(arena, info.page_size, 1);
             if (memory == NULL)
             {
                 tb_arena_mark after = {0};
@@ -105,7 +105,7 @@ TB_TEST(core_reserved_arena_failure, failed_commit_preserves_every_object_mark_a
                     TB_TEST_EXPECT_UINT(objects[previous][info.page_size - 1], ==, previous + 1);
                 }
                 fail_commit = 0;
-                memory = tb_arena_try_alloc(arena, info.page_size, 1);
+                memory = (unsigned char *)tb_arena_try_alloc(arena, info.page_size, 1);
                 TB_TEST_REQUIRE_POINTER(memory, !=, NULL);
                 memset(memory, 42, info.page_size);
                 break;
@@ -137,7 +137,7 @@ TB_TEST(core_reserved_arena_failure, allocator_growth_failure_and_trim_failure_l
     arena = tb_arena_try_create_reserved_with_operations(info.page_size * 32, &operations);
     TB_TEST_REQUIRE_POINTER(arena, !=, NULL);
     allocator = tb_arena_allocator(arena);
-    bytes = tb_allocator_alloc(&allocator, 100, 1);
+    bytes = (unsigned char *)tb_allocator_alloc(&allocator, 100, 1);
     memset(bytes, 42, 100);
     committed = tb_arena_committed_size(arena);
     fail_commit = commit_calls + 1;
@@ -153,7 +153,7 @@ TB_TEST(core_reserved_arena_failure, allocator_growth_failure_and_trim_failure_l
     refuse_decommit = true;
     tb_arena_reset(arena);
     TB_TEST_EXPECT_UINT(tb_arena_committed_size(arena), ==, committed);
-    bytes = tb_arena_alloc(arena, info.page_size * 4, 1);
+    bytes = (unsigned char *)tb_arena_alloc(arena, info.page_size * 4, 1);
     memset(bytes, 12, info.page_size * 4);
     refuse_decommit = false;
     tb_arena_reset(arena);
@@ -163,12 +163,13 @@ TB_TEST(core_reserved_arena_failure, allocator_growth_failure_and_trim_failure_l
 }
 static void grow_the_arena(void *context)
 {
-    unsigned char *const bytes = tb_arena_alloc(context, (size_t)256 * 1024, 1);
+    unsigned char *const bytes =
+        (unsigned char *)tb_arena_alloc((tb_arena *)context, (size_t)256 * 1024, 1);
     bytes[0] = 1;
 }
 static void allocate_from_the_test(void *context)
 {
-    (void)tb_arena_alloc(context, 16, 1);
+    (void)tb_arena_alloc((tb_arena *)context, 16, 1);
 }
 /* While one thread is inside an arena, committing the pages it grows into,
  * another that allocates from it fails the check that one thread at a time
@@ -219,7 +220,7 @@ TB_TEST(core_reserved_arena_failure, growth_commits_in_steps_and_stays_close_to_
     calls = commit_calls;
     for (size_t offset = {0}; offset < used; offset += block)
     {
-        unsigned char *const bytes = tb_arena_alloc(arena, block, 1);
+        unsigned char *const bytes = (unsigned char *)tb_arena_alloc(arena, block, 1);
         bytes[0] = 1;
         TB_TEST_EXPECT(tb_arena_committed_size(arena) <=
                        offset + block + step + info.page_size * 2);
@@ -243,11 +244,11 @@ TB_TEST(core_reserved_arena_failure, growth_stops_at_the_end_of_the_reservation)
     arena = tb_arena_try_create_reserved_with_operations(info.page_size * 3, &operations);
     TB_TEST_REQUIRE_POINTER(arena, !=, NULL);
     capacity = tb_arena_capacity(arena);
-    bytes = tb_arena_alloc(arena, 1, 1);
+    bytes = (unsigned char *)tb_arena_alloc(arena, 1, 1);
     bytes[0] = 1;
     TB_TEST_EXPECT_UINT(tb_arena_committed_size(arena), <=,
                         tb_arena_reserved_size(arena) - info.page_size);
-    bytes = tb_arena_alloc(arena, capacity - 1, 1);
+    bytes = (unsigned char *)tb_arena_alloc(arena, capacity - 1, 1);
     bytes[capacity - 2] = 2;
     TB_TEST_EXPECT_UINT(tb_arena_remaining(arena), ==, 0);
     TB_TEST_EXPECT_UINT(tb_arena_committed_size(arena), ==,

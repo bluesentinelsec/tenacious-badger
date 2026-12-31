@@ -25,7 +25,7 @@ enum
 TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_quality quality = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
@@ -71,7 +71,7 @@ TB_TEST(renderer_quality, the_default_settings_upscale_from_two_thirds)
 TB_TEST(renderer_quality, settings_set_the_render_scale_lights_and_reflections)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_quality quality = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
@@ -159,7 +159,7 @@ TB_TEST(renderer_quality, textures_particles_water_and_brightness_are_their_sett
     static const float shares[] = {0.35f, 0.65f, 1.0f, 1.0f};
     static const uint32_t steps[] = {0u, 12u, 24u, 48u};
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_quality quality = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
@@ -194,7 +194,7 @@ TB_TEST(renderer_quality, textures_particles_water_and_brightness_are_their_sett
 TB_TEST(renderer_quality, hybrid_lighting_asks_for_the_effects_that_are_on)
 {
     tb_settings *const settings = tb_settings_create();
-    tb_engine_settings engine = {0};
+    tb_engine_settings engine = TB_ZERO;
     tb_renderer_quality quality = {0};
 
     tb_engine_settings_add(settings, NULL, &engine);
@@ -238,15 +238,15 @@ static void open_screen(screen *opened, tb_renderer_profile profile)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {0};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
     TB_TEST_REQUIRE_UINT(
         tb_window_create(opened->system,
-                         &(tb_window_options){
-                             .title = "quality", .width = 200, .height = 100, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "quality", .width = 200,
+                                      .height = 100, .fixed_size = true),
                          &opened->window, NULL),
         ==, TB_WINDOW_OK);
     options.window = opened->window;
@@ -271,7 +271,8 @@ static void draw_frame(screen *opened)
 {
     const tb_camera camera = tb_camera_perspective(1.0f);
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
 }
 
@@ -281,7 +282,7 @@ static void draw_frame(screen *opened)
 TB_TEST(renderer_quality, the_full_profile_takes_the_quality_asked_for)
 {
     screen opened = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -296,7 +297,7 @@ TB_TEST(renderer_quality, the_full_profile_takes_the_quality_asked_for)
     quality.render_scale = 0.5f;
     quality.max_lights = 8;
     tb_renderer_set_quality(opened.renderer, &quality);
-    quality = (tb_renderer_quality){0};
+    quality = TB_LITERAL(tb_renderer_quality){0};
     tb_renderer_quality_of(opened.renderer, &quality);
     TB_TEST_EXPECT_FLOAT(quality.render_scale, ==, 0.5f);
     TB_TEST_EXPECT(quality.temporal_aa);
@@ -320,7 +321,7 @@ TB_TEST(renderer_quality, the_full_profile_takes_the_quality_asked_for)
 TB_TEST(renderer_quality, a_frame_rate_is_held_by_drawing_smaller)
 {
     screen opened = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     uint32_t width = 0;
     uint32_t height = 0;
@@ -375,7 +376,7 @@ TB_TEST(renderer_quality, the_render_size_is_the_viewports)
     quality.temporal_aa = false;
     tb_renderer_set_quality(opened.renderer, &quality);
     policy.aspect = TB_VIEWPORT_ASPECT_KEEP;
-    policy.bar_color = (tb_vec4){0.2f, 0.4f, 0.6f, 1.0f};
+    policy.bar_color = TB_LITERAL(tb_vec4){0.2f, 0.4f, 0.6f, 1.0f};
     tb_renderer_set_viewport_policy(opened.renderer, &policy, 0.0f);
     tb_renderer_viewport_policy(opened.renderer, &kept);
     TB_TEST_EXPECT_FLOAT(kept.bar_color.y, ==, 0.4f);
@@ -413,7 +414,7 @@ TB_TEST(renderer_quality, the_render_size_is_the_viewports)
 TB_TEST(renderer_quality, the_low_profile_caps_the_quality)
 {
     screen opened = {0};
-    tb_renderer_capabilities capabilities = {0};
+    tb_renderer_capabilities capabilities = TB_ZERO;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
 
     open_screen(&opened, TB_RENDERER_PROFILE_LOW);

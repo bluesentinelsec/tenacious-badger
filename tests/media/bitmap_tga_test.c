@@ -97,7 +97,7 @@ static void build(const tga_spec *spec, tga_file *file)
 static tb_bitmap *decode_ok(const tga_file *file)
 {
     tb_bitmap *bitmap = NULL;
-    tb_bitmap_error error = {0};
+    tb_bitmap_error error = TB_ZERO;
     const tb_bitmap_result result =
         tb_bitmap_decode(file->bytes, file->length, NULL, NULL, &bitmap, &error);
     TB_TEST_CONTEXT("%s", error.message);
@@ -125,7 +125,7 @@ static void expect_pixels(const tb_bitmap *bitmap, uint32_t width, uint32_t heig
 
 static void expect_decoded(const tga_spec *spec, const uint8_t *expected)
 {
-    tga_file file = {0};
+    tga_file file = TB_ZERO;
     build(spec, &file);
     tb_bitmap *const bitmap = decode_ok(&file);
     expect_pixels(bitmap, spec->width, spec->height, expected);
@@ -258,7 +258,8 @@ TB_TEST(media_bitmap_tga, round_trips_runs_at_the_packet_limit)
         for (uint32_t x = 0; x < 260; x++)
         {
             const uint8_t value = x < 129u ? 42u : (uint8_t)x;
-            tb_bitmap_set_pixel(bitmap, x, y, (tb_bitmap_color){value, 11, (uint8_t)y, value});
+            tb_bitmap_set_pixel(bitmap, x, y,
+                                TB_LITERAL(tb_bitmap_color){value, 11, (uint8_t)y, value});
         }
     }
     for (size_t mode = 0; mode < 2; mode++)
@@ -293,7 +294,7 @@ TB_TEST(media_bitmap_tga, refuses_truncation_bad_packets_and_metadata_overlap)
                      .pixels = pixel,
                      .pixel_bytes = 3,
                      .attributes = -2};
-    tga_file file = {0};
+    tga_file file = TB_ZERO;
     tb_bitmap *bitmap = NULL;
     build(&spec, &file);
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file.bytes, file.length, NULL, NULL, &bitmap, NULL), ==,
@@ -306,13 +307,13 @@ TB_TEST(media_bitmap_tga, refuses_truncation_bad_packets_and_metadata_overlap)
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file.bytes, file.length, NULL, NULL, &bitmap, NULL), ==,
                         TB_BITMAP_MALFORMED);
     const uint8_t packet[] = {0x82, 33};
-    spec = (tga_spec){.type = 11,
-                      .width = 2,
-                      .height = 1,
-                      .bits = 8,
-                      .pixels = packet,
-                      .pixel_bytes = sizeof(packet),
-                      .attributes = -1};
+    spec = TB_LITERAL(tga_spec){.type = 11,
+                                .width = 2,
+                                .height = 1,
+                                .bits = 8,
+                                .pixels = packet,
+                                .pixel_bytes = sizeof(packet),
+                                .attributes = -1};
     build(&spec, &file);
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file.bytes, file.length, NULL, NULL, &bitmap, NULL), ==,
                         TB_BITMAP_MALFORMED);
@@ -320,7 +321,7 @@ TB_TEST(media_bitmap_tga, refuses_truncation_bad_packets_and_metadata_overlap)
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file.bytes, file.length, &limits, NULL, &bitmap, NULL), ==,
                         TB_BITMAP_TOO_LARGE);
     file.bytes[18] = 0x81;
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_test_allocator_fail_after(&tracker, 0);
     TB_TEST_EXPECT_UINT(tb_bitmap_decode(file.bytes, file.length, NULL, &allocator, &bitmap, NULL),
@@ -330,7 +331,7 @@ TB_TEST(media_bitmap_tga, refuses_truncation_bad_packets_and_metadata_overlap)
 
 TB_TEST(media_bitmap_tga, damaged_files_respect_decode_limits)
 {
-    tga_file original = {0};
+    tga_file original = TB_ZERO;
     const tga_spec spec = {.type = 2,
                            .width = 2,
                            .height = 2,

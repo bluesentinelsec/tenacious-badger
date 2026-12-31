@@ -85,7 +85,7 @@ static shipped_package shipped_make(const shipped_file *files, size_t count, con
     tb_package_writer_destroy(writer);
     size_t size = 0;
     const unsigned char *bytes = tb_stream_buffer_bytes(&sink, &size);
-    shipped_package package = {tb_malloc(size), size};
+    shipped_package package = {(uint8_t *)tb_malloc(size), size};
     memcpy(package.bytes, bytes, size);
     (void)tb_stream_close(&sink);
     return package;
@@ -103,7 +103,7 @@ typedef struct shipped_console
 
 static bool shipped_write(void *context, tb_script_stream stream, const char *bytes, size_t length)
 {
-    shipped_console *console = context;
+    shipped_console *console = (shipped_console *)context;
     char **text = stream == TB_SCRIPT_ERROR ? &console->error : &console->output;
     char *longer = tb_fmt_string(NULL, "%s%.*s", *text, (int)length, bytes);
     tb_str_free(NULL, *text);
@@ -397,13 +397,14 @@ TB_TEST(tool_package, a_package_in_a_file_is_read_and_its_absence_reported)
     SHIPPED_REQUIRE_CONSOLE();
     shipped_package package = shipped_make(shipped_greeter, SHIPPED_GREETER_COUNT, NULL);
     char directory[4096] = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     tb_path_result joined = TB_PATH_OK;
     const char file_name[] = "Greet.bpk";
-    char *path = tb_path_join_new(NULL, tb_fs_native_style(),
-                                  (tb_path_view){directory, tb_str_length(directory)},
-                                  (tb_path_view){file_name, sizeof(file_name) - 1}, &joined);
+    char *path = tb_path_join_new(
+        NULL, tb_fs_native_style(), TB_LITERAL(tb_path_view){directory, tb_str_length(directory)},
+        TB_LITERAL(tb_path_view){file_name, sizeof(file_name) - 1}, &joined);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     const tb_path_view view = {path, tb_str_length(path)};
 
@@ -431,8 +432,8 @@ TB_TEST(tool_package, a_package_in_a_file_is_read_and_its_absence_reported)
     shipped_expect("standard error", "is damaged or not a package", console.error);
 
     TB_TEST_EXPECT_UINT(tb_fs_remove(view), ==, TB_FS_OK);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){directory, tb_str_length(directory)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){directory, tb_str_length(directory)}),
+                        ==, TB_FS_OK);
     tb_str_free(NULL, path);
     shipped_release(&console, &package);
 }

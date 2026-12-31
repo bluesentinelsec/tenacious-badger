@@ -219,7 +219,7 @@ typedef struct app_record
 
 static bool record_start(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     record->starts++;
@@ -228,7 +228,7 @@ static bool record_start(tb_app *app, void *user)
 
 static void record_stop(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     record->stops++;
@@ -253,7 +253,7 @@ TB_TEST(app_run, a_stub_is_refused_and_nothing_of_it_is_called)
 
 static int record_main(tb_app *app, int count, char **values, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     record->mains++;
     record->count = count;
@@ -304,7 +304,7 @@ TB_TEST(app_run, a_version_is_answered_without_running)
     char program[] = "tb_app_test";
     char argument[] = "--version";
     char *values[] = {program, argument};
-    tb_app_report report = {0};
+    tb_app_report report = TB_ZERO;
     tb_app_desc desc = {.name = "tb_app_test",
                         .version = "1.2.0",
                         .profile = tb_app_profile_console(),
@@ -326,7 +326,7 @@ TB_TEST(app_run, a_version_is_answered_without_running)
 
 static bool terminal_start(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     record->starts++;
     record->complete = tb_app_terminal(app) != NULL && tb_app_screen(app) != NULL &&
@@ -339,7 +339,7 @@ static bool terminal_start(tb_app *app, void *user)
 
 static void terminal_on_event(tb_app *app, const tb_terminal_event *event, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     record->events++;
     if (event->type == TB_TERMINAL_EVENT_RESIZE)
@@ -366,7 +366,7 @@ static void terminal_on_event(tb_app *app, const tb_terminal_event *event, void 
 
 static void terminal_on_draw(tb_app *app, tb_screen *screen, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
     const tb_screen_window whole = tb_screen_window_of(screen);
 
     TB_TEST_EXPECT_POINTER(screen, ==, tb_app_screen(app));
@@ -569,7 +569,7 @@ static void require_windowing(void)
  * opened. */
 static bool window_start(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
     tb_gui *const gui = tb_app_gui(app);
 
     record->starts++;
@@ -582,7 +582,7 @@ static bool window_start(tb_app *app, void *user)
     if (gui != NULL)
     {
         const tb_widget root = tb_gui_root(gui);
-        const tb_widget hello = tb_label(root, &(tb_label_desc){.text = "Hello"});
+        const tb_widget hello = tb_label(root, TB_TEMPORARY(tb_label_desc, .text = "Hello"));
         const tb_gui_look *const look = tb_gui_look_of(gui);
         const tb_app_profile *const profile = tb_app_profile_of(app);
         (void)tb_grid(hello, NULL);
@@ -594,7 +594,7 @@ static bool window_start(tb_app *app, void *user)
 
 static void window_tick(tb_app *app, const tb_game_time *time, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     (void)time;
@@ -603,7 +603,7 @@ static void window_tick(tb_app *app, const tb_game_time *time, void *user)
 
 static void window_frame(tb_app *app, const tb_game_time *time, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)time;
     if (record->frames == 0)
@@ -620,18 +620,19 @@ static void window_frame(tb_app *app, const tb_game_time *time, void *user)
     if (record->close_from != 0 && record->frames >= record->close_from)
     {
         tb_game_loop_inject(tb_app_loop(app),
-                            &(tb_window_event){.type = TB_WINDOW_EVENT_CLOSE_REQUESTED});
+                            TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_CLOSE_REQUESTED));
     }
     if (record->escape_at != 0 && record->frames == record->escape_at)
     {
-        tb_game_loop_inject(tb_app_loop(app), &(tb_window_event){.type = TB_WINDOW_EVENT_KEY_DOWN,
-                                                                 .key = TB_KEY_ESCAPE});
+        tb_game_loop_inject(
+            tb_app_loop(app),
+            TB_TEMPORARY(tb_window_event, .type = TB_WINDOW_EVENT_KEY_DOWN, .key = TB_KEY_ESCAPE));
     }
 }
 
 static bool window_closing(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     record->closings++;
@@ -640,7 +641,7 @@ static bool window_closing(tb_app *app, void *user)
 
 static void window_draw(tb_app *app, const tb_game_time *time, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     (void)time;
@@ -649,7 +650,7 @@ static void window_draw(tb_app *app, const tb_game_time *time, void *user)
 
 static bool window_event(tb_app *app, const tb_window_event *event, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
 
     (void)app;
     (void)event;
@@ -659,19 +660,19 @@ static bool window_event(tb_app *app, const tb_window_event *event, void *user)
 
 static tb_app_desc window_desc(app_case *made, app_record *record, const tb_app_profile *profile)
 {
-    return (tb_app_desc){.name = "tb_app_test",
-                         .profile = profile != NULL ? profile : tb_app_profile_desktop(),
-                         .callbacks = {.start = window_start,
-                                       .tick = window_tick,
-                                       .frame = window_frame,
-                                       .draw = window_draw,
-                                       .event = window_event,
-                                       .stop = record_stop,
-                                       .user = record},
-                         .frames = 4,
-                         .renderer = "null",
-                         .settings = made != NULL ? made->settings : NULL,
-                         .engine = made != NULL ? &made->engine : NULL};
+    return TB_LITERAL(tb_app_desc){.name = "tb_app_test",
+                                   .profile = profile != NULL ? profile : tb_app_profile_desktop(),
+                                   .callbacks = {.start = window_start,
+                                                 .tick = window_tick,
+                                                 .frame = window_frame,
+                                                 .draw = window_draw,
+                                                 .event = window_event,
+                                                 .stop = record_stop,
+                                                 .user = record},
+                                   .frames = 4,
+                                   .renderer = "null",
+                                   .settings = made != NULL ? made->settings : NULL,
+                                   .engine = made != NULL ? &made->engine : NULL};
 }
 
 /* A desktop application's run: a window, a renderer, a GUI in the
@@ -904,7 +905,7 @@ TB_TEST(app_run, a_simulated_phone_turns_its_design_only_where_permitted)
 
 static bool look_start(tb_app *app, void *user)
 {
-    app_record *const record = user;
+    app_record *const record = (app_record *)user;
     tb_gui *const gui = tb_app_gui(app);
     const tb_engine_settings *const engine = tb_app_engine_settings(app);
     const tb_camera camera = tb_camera_orthographic(10.0f);
@@ -913,7 +914,7 @@ static bool look_start(tb_app *app, void *user)
     record->starts++;
     record->has_gui = gui != NULL;
     tb_app_set_camera(app, &camera);
-    tb_app_set_clear(app, (tb_vec4){0.1f, 0.2f, 0.3f, 1.0f});
+    tb_app_set_clear(app, TB_LITERAL(tb_vec4){0.1f, 0.2f, 0.3f, 1.0f});
     if (gui == NULL)
     {
         /* Without fonts there is no GUI, and no look to set. */

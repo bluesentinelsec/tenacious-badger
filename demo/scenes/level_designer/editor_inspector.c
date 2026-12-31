@@ -138,7 +138,7 @@ static const tb_data_member inspect_group[] = {INSPECT_COMMON};
 /* The actor a subject is of; NULL when it is no longer in the level. */
 static level_actor *inspect_actor(void *object)
 {
-    const editor_subject *const subject = object;
+    const editor_subject *const subject = (const editor_subject *)object;
 
     return level_find_actor(&subject->editor->world, subject->id);
 }
@@ -234,7 +234,7 @@ static void inspect_place(level_world *world, level_actor *actor, const float *p
 
 static bool inspect_set(void *object, const tb_data_member *field, const tb_data_value *value)
 {
-    const editor_subject *const subject = object;
+    const editor_subject *const subject = (const editor_subject *)object;
     level_world *const world = &subject->editor->world;
     level_actor *const actor = inspect_actor(object);
 
@@ -266,8 +266,8 @@ static bool inspect_set(void *object, const tb_data_member *field, const tb_data
         actor->size = inspect_within(field, value->number);
         break;
     case INSPECT_COLOR:
-        actor->color =
-            (tb_vec4){value->vector[0], value->vector[1], value->vector[2], value->vector[3]};
+        actor->color = TB_LITERAL(tb_vec4){value->vector[0], value->vector[1], value->vector[2],
+                                           value->vector[3]};
         break;
     case INSPECT_SPEED:
         actor->speed = inspect_within(field, value->number);
@@ -310,10 +310,10 @@ static editor_subject *inspect_subject(level_editor *editor, uint32_t id)
     {
         editor->subject_capacity =
             editor->subject_capacity == 0 ? 16u : editor->subject_capacity * 2;
-        editor->subjects =
-            tb_realloc_array(editor->subjects, editor->subject_capacity, sizeof(*editor->subjects));
+        editor->subjects = (editor_subject **)tb_realloc_array(
+            editor->subjects, editor->subject_capacity, sizeof(*editor->subjects));
     }
-    editor_subject *const subject = tb_calloc(1, sizeof(*subject));
+    editor_subject *const subject = (editor_subject *)tb_calloc(1, sizeof(*subject));
     subject->editor = editor;
     subject->id = id;
     editor->subjects[editor->subject_count] = subject;
@@ -359,11 +359,9 @@ static void inspect_show(level_editor *editor, const level_actor *actor)
         break;
     }
     (void)tb_inspector_show(editor->widgets.inspector,
-                            &(tb_inspector_source){.fields = fields,
-                                                   .count = count,
-                                                   .get = inspect_get,
-                                                   .set = inspect_set,
-                                                   .object = inspect_subject(editor, actor->id)});
+                            TB_TEMPORARY(tb_inspector_source, .fields = fields, .count = count,
+                                         .get = inspect_get, .set = inspect_set,
+                                         .object = inspect_subject(editor, actor->id)));
 }
 
 void editor_inspector_tick(level_editor *editor)
@@ -409,25 +407,26 @@ void editor_inspector_free(level_editor *editor)
 
 tb_widget editor_build_inspector(level_editor *editor, tb_widget parent)
 {
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
-    const tb_widget title = tb_label(page, &(tb_label_desc){.text = "Nothing selected"});
-    const tb_widget scroll = tb_scrollframe(page, &(tb_scrollframe_desc){.no_xscroll = true});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget title = tb_label(page, TB_TEMPORARY(tb_label_desc, .text = "Nothing selected"));
+    const tb_widget scroll =
+        tb_scrollframe(page, TB_TEMPORARY(tb_scrollframe_desc, .no_xscroll = true));
     const tb_widget inspector =
-        tb_inspector(scroll, &(tb_inspector_desc){.history = editor->edit.history,
-                                                  .label_width = INSPECT_LABELS});
+        tb_inspector(scroll, TB_TEMPORARY(tb_inspector_desc, .history = editor->edit.history,
+                                          .label_width = INSPECT_LABELS));
 
     editor->widgets.inspector = inspector;
     editor->widgets.inspector_title = title;
     tb_widget_set_style(title, "Title.Label");
-    (void)tb_grid(title, &(tb_grid_options){.sticky = TB_STICKY_W,
-                                            .padx = {EDITOR_PAD, EDITOR_PAD},
-                                            .pady = {EDITOR_PAD, EDITOR_GAP}});
-    (void)tb_grid(scroll, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid(inspector, &(tb_grid_options){.sticky = TB_STICKY_EW,
-                                                .padx = {EDITOR_PAD, EDITOR_PAD},
-                                                .pady = {0.0f, EDITOR_PAD}});
-    (void)tb_grid_column_configure(scroll, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(title,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_W,
+                               .padx = {EDITOR_PAD, EDITOR_PAD}, .pady = {EDITOR_PAD, EDITOR_GAP}));
+    (void)tb_grid(scroll, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid(inspector,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW,
+                               .padx = {EDITOR_PAD, EDITOR_PAD}, .pady = {0.0f, EDITOR_PAD}));
+    (void)tb_grid_column_configure(scroll, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     return page;
 }

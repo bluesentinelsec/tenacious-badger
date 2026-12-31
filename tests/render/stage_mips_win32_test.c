@@ -34,16 +34,16 @@ static void read_second_level(tb_rhi_device *device, tb_rhi_texture texture,
                               uint8_t level[LEVEL_BYTES])
 {
     tb_rhi_buffer readback = {0};
-    const tb_rhi_buffer_desc desc = {.memory = TB_RHI_MEMORY_READBACK,
-                                     .size = ROW_PITCH * LEVEL_SIDE};
+    const tb_rhi_buffer_desc desc = {.size = ROW_PITCH * LEVEL_SIDE,
+                                     .memory = TB_RHI_MEMORY_READBACK};
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device, &desc, &readback, NULL), ==, TB_RHI_OK);
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = texture,
-                                               .before = TB_RHI_STATE_SHADER_READ,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){
-                  .texture = texture, .mip = 1, .buffer = readback, .row_pitch = ROW_PITCH});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = texture,
+                                          .before = TB_RHI_STATE_SHADER_READ,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .row_pitch = ROW_PITCH, .texture = texture,
+                                                         .mip = 1));
     uint64_t submission = 0;
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
@@ -61,9 +61,9 @@ static tb_renderer *open_renderer(tb_window *window, tb_vfs *vfs, tb_rhi_backend
 {
     const tb_renderer_options options = {
         .window = window,
+        .device = {.backend = backend, .adapter = adapter, .validation = true},
         .shader_vfs = vfs,
-        .shader_library_only = true,
-        .device = {.backend = backend, .adapter = adapter, .validation = true}};
+        .shader_library_only = true};
     tb_renderer *renderer = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     if (tb_renderer_create(&options, &renderer, &error) != TB_RHI_OK)
@@ -73,7 +73,8 @@ static tb_renderer *open_renderer(tb_window *window, tb_vfs *vfs, tb_rhi_backend
     uint8_t pixels[SIDE * SIDE * 4] = {0};
     fill_noise(pixels);
     *texture = tb_texture_create(
-        renderer, &(tb_texture_desc){.width = SIDE, .height = SIDE, .content = TB_TEXTURE_COLOR},
+        renderer,
+        TB_TEMPORARY(tb_texture_desc, .width = SIDE, .height = SIDE, .content = TB_TEXTURE_COLOR),
         pixels, sizeof(pixels));
     *handle = TB_LIST_ENTRY(tb_list_last(&renderer->sources), tb_renderer_source, link)->texture;
     return renderer;
@@ -91,7 +92,8 @@ TB_TEST(renderer_staging, direct3d_staged_from_opengl_makes_the_mips_it_makes_it
                          TB_VFS_OK);
     tb_window *window = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.width = 64, .height = 48}, &window, NULL),
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 64, .height = 48),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     tb_texture *texture = NULL;
     tb_rhi_texture handle = {0};

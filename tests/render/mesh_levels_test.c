@@ -41,8 +41,8 @@ static triangles make_field(uint32_t side, float (*height)(float x, float z), bo
                       .index_count = (size_t)side * side * 6u};
     size_t used = 0;
 
-    made.vertices = tb_calloc(made.vertex_count, sizeof(*made.vertices));
-    made.indices = tb_calloc(made.index_count, sizeof(*made.indices));
+    made.vertices = (tb_mesh_vertex *)tb_calloc(made.vertex_count, sizeof(*made.vertices));
+    made.indices = (uint32_t *)tb_calloc(made.index_count, sizeof(*made.indices));
     for (uint32_t row = 0; row <= side; row++)
     {
         for (uint32_t column = 0; column < across; column++)
@@ -50,10 +50,10 @@ static triangles make_field(uint32_t side, float (*height)(float x, float z), bo
             const bool right = split && column > side / 2u;
             const float x = (float)(right ? column - 1u : column);
             const float z = (float)row;
-            made.vertices[row * across + column] =
-                (tb_mesh_vertex){.position = {x, height == NULL ? 0.0f : height(x, z), z},
-                                 .normal = {0, 1, 0},
-                                 .uv = {x / (float)side + (right ? 5.0f : 0.0f), z / (float)side}};
+            made.vertices[row * across + column] = TB_LITERAL(tb_mesh_vertex){
+                .position = {x, height == NULL ? 0.0f : height(x, z), z},
+                .normal = {0, 1, 0},
+                .uv = {x / (float)side + (right ? 5.0f : 0.0f), z / (float)side}};
         }
     }
     for (uint32_t row = 0; row < side; row++)
@@ -75,7 +75,7 @@ static void free_triangles(triangles *made)
 {
     tb_free(made->vertices);
     tb_free(made->indices);
-    *made = (triangles){0};
+    *made = TB_LITERAL(triangles){0};
 }
 
 static tb_vec3 between(tb_vec3 a, tb_vec3 b, tb_vec3 c, float of_b, float of_c)
@@ -188,7 +188,7 @@ static size_t without_area(const tb_mesh_vertex *vertices, const uint32_t *indic
 TB_TEST(mesh_levels, a_flat_field_comes_down_to_two_triangles)
 {
     triangles field = make_field(16, NULL, false);
-    uint32_t *const simple = tb_calloc(field.index_count, sizeof(*simple));
+    uint32_t *const simple = (uint32_t *)tb_calloc(field.index_count, sizeof(*simple));
     float error = -1.0f;
     float area = 0.0f;
     const size_t count = tb_mesh_simplify(field.vertices, field.vertex_count, field.indices,
@@ -211,7 +211,7 @@ TB_TEST(mesh_levels, a_flat_field_comes_down_to_two_triangles)
 TB_TEST(mesh_levels, a_seam_moves_only_along_itself)
 {
     triangles field = make_field(16, NULL, true);
-    uint32_t *const simple = tb_calloc(field.index_count, sizeof(*simple));
+    uint32_t *const simple = (uint32_t *)tb_calloc(field.index_count, sizeof(*simple));
     float error = -1.0f;
     const size_t count = tb_mesh_simplify(field.vertices, field.vertex_count, field.indices,
                                           field.index_count, 12, simple, &error);
@@ -244,7 +244,7 @@ static float ridge(float x, float z)
 TB_TEST(mesh_levels, what_is_lost_is_told)
 {
     triangles field = make_field(16, ridge, false);
-    uint32_t *const simple = tb_calloc(field.index_count, sizeof(*simple));
+    uint32_t *const simple = (uint32_t *)tb_calloc(field.index_count, sizeof(*simple));
     float kept = -1.0f;
     float lost = -1.0f;
 
@@ -313,16 +313,16 @@ TB_TEST(mesh_levels, levels_are_whole_and_as_near_as_they_say)
 TB_TEST(mesh_levels, wrong_light_and_a_slid_texture_are_errors)
 {
     triangles field = make_field(8, NULL, false);
-    uint32_t *const simple = tb_calloc(field.index_count, sizeof(*simple));
+    uint32_t *const simple = (uint32_t *)tb_calloc(field.index_count, sizeof(*simple));
     const size_t middle = 4 * 9 + 4;
     float error = -1.0f;
 
-    field.vertices[middle].normal = (tb_vec3){1, 0, 0};
+    field.vertices[middle].normal = TB_LITERAL(tb_vec3){1, 0, 0};
     (void)tb_mesh_simplify(field.vertices, field.vertex_count, field.indices, field.index_count, 6,
                            simple, &error);
     TB_TEST_EXPECT_FLOAT(error, >, 0.5f);
 
-    field.vertices[middle].normal = (tb_vec3){0, 1, 0};
+    field.vertices[middle].normal = TB_LITERAL(tb_vec3){0, 1, 0};
     field.vertices[middle].uv.x += 0.125f; /* a cell */
     (void)tb_mesh_simplify(field.vertices, field.vertex_count, field.indices, field.index_count, 6,
                            simple, &error);
@@ -379,18 +379,17 @@ static void open_screen(screen *opened)
         {indices, 12, 0.0f}, {indices, 9, 0.01f}, {indices, 6, 0.1f}, {&indices[6], 3, 1.0f}};
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    *opened = (screen){0};
+    *opened = TB_LITERAL(screen){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
-                                          &(tb_window_options){.title = "levels",
-                                                               .width = 160,
-                                                               .height = SCREEN_HEIGHT,
-                                                               .fixed_size = true},
-                                          &opened->window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(opened->system,
+                         TB_TEMPORARY(tb_window_options, .title = "levels", .width = 160,
+                                      .height = SCREEN_HEIGHT, .fixed_size = true),
+                         &opened->window, NULL),
+        ==, TB_WINDOW_OK);
     options.window = opened->window;
     options.device.backend = TB_RHI_BACKEND_NULL;
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, NULL), ==, TB_RHI_OK);
@@ -417,12 +416,13 @@ static tb_camera square_camera(void)
 /* The level that the mesh is drawn in, `away` meters from the camera and `scale` as large. */
 static uint32_t level_at(const screen *opened, const tb_camera *camera, float away, float scale)
 {
-    const tb_mat4 at = tb_mat4_mul(tb_mat4_translation((tb_vec3){0, 0, -away}),
-                                   tb_mat4_scaling((tb_vec3){scale, scale, scale}));
+    const tb_mat4 at = tb_mat4_mul(tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, -away}),
+                                   tb_mat4_scaling(TB_LITERAL(tb_vec3){scale, scale, scale}));
     uint32_t level = 0;
 
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, camera, (tb_vec4){0, 0, 0, 1}));
-    tb_renderer_draw_mesh(opened->renderer, opened->mesh, at, (tb_vec4){1, 1, 1, 1});
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened->renderer, camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+    tb_renderer_draw_mesh(opened->renderer, opened->mesh, at, TB_LITERAL(tb_vec4){1, 1, 1, 1});
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     level = opened->renderer->draws[0].level;
     TB_TEST_EXPECT_UINT(tb_renderer_draw_part(&opened->renderer->draws[0]).index_count, ==,
@@ -499,12 +499,14 @@ TB_TEST(mesh_levels, levels_part_a_batch)
 
     open_screen(&opened);
     allow(&opened, 1.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     for (int index = 0; index < 6; index++)
     {
-        tb_renderer_draw_mesh(opened.renderer, opened.mesh,
-                              tb_mat4_translation((tb_vec3){0, 0, index < 4 ? -0.8f : -3000.0f}),
-                              (tb_vec4){1, 1, 1, 1});
+        tb_renderer_draw_mesh(
+            opened.renderer, opened.mesh,
+            tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, index < 4 ? -0.8f : -3000.0f}),
+            TB_LITERAL(tb_vec4){1, 1, 1, 1});
     }
     TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(opened.renderer->batches.count, ==, 2u);
@@ -521,12 +523,14 @@ TB_TEST(mesh_levels, rays_meet_a_surface_near_the_one_drawn)
 
     open_screen(&opened);
     allow(&opened, 1000.0f);
-    TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+    TB_TEST_REQUIRE(
+        tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
     for (int index = 0; index < 2; index++)
     {
-        tb_renderer_draw_mesh(opened.renderer, opened.mesh,
-                              tb_mat4_translation((tb_vec3){0, 0, index == 0 ? -10.0f : -100.0f}),
-                              (tb_vec4){1, 1, 1, 1});
+        tb_renderer_draw_mesh(
+            opened.renderer, opened.mesh,
+            tb_mat4_translation(TB_LITERAL(tb_vec3){0, 0, index == 0 ? -10.0f : -100.0f}),
+            TB_LITERAL(tb_vec4){1, 1, 1, 1});
     }
     tb_renderer_choose_levels(opened.renderer);
     TB_TEST_EXPECT_UINT(opened.renderer->draws[0].level, ==, 3u);
@@ -595,10 +599,10 @@ TB_TEST(mesh_levels, a_model_has_them_unless_told)
         TB_TEST_REQUIRE_UINT(
             tb_render_model_create(opened.renderer, source, &options, &model, NULL), ==,
             TB_MODEL_OK);
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera, (tb_vec4){0, 0, 0, 1}));
-        tb_renderer_draw_model(
-            opened.renderer,
-            &(tb_render_model_draw){.model = model, .transform = tb_mat4_identity()});
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened.renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
+        tb_renderer_draw_model(opened.renderer, TB_TEMPORARY(tb_render_model_draw, .model = model,
+                                                             .transform = tb_mat4_identity()));
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(opened.renderer->draw_count, ==, 1u);
         const size_t count = tb_mesh_level_count(opened.renderer->draws[0].mesh);

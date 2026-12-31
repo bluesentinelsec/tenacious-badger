@@ -60,7 +60,7 @@ static void tb_mruby_output_append(tb_mruby_output *output, const char *bytes, s
             TB_ASSERT(capacity <= SIZE_MAX / 2);
             capacity *= 2;
         }
-        output->bytes = tb_realloc(output->bytes, capacity);
+        output->bytes = (char *)tb_realloc(output->bytes, capacity);
         output->capacity = capacity;
     }
     memcpy(output->bytes + output->length, bytes, length);
@@ -74,7 +74,7 @@ static mrb_value tb_mruby_t_print(mrb_state *mrb, mrb_value self)
     const mrb_value *values = NULL;
     mrb_int count = 0;
     mrb_get_args(mrb, "*!", &values, &count);
-    tb_mruby_output *output = mrb->ud;
+    tb_mruby_output *output = (tb_mruby_output *)mrb->ud;
     int arena = mrb_gc_arena_save(mrb);
     for (mrb_int index = 0; index < count; index++)
     {
@@ -194,6 +194,10 @@ static void tb_mruby_report_exception(mrb_state *mrb, const char *name)
 static bool tb_mruby_run_suite_file(const char *suite, tb_mruby_suite_state state,
                                     const tb_test_file *file)
 {
+    mrb_value activity = TB_ZERO;
+    mrb_int failed = 0;
+    mrb_int passed_count = 0;
+    const tb_test_file *const assert_rb = &tb_mruby_support_files[0];
     bool passed = false;
     tb_mruby_output output = {0};
     char *name = tb_fmt_string(NULL, "%s/%s", suite, file->name);
@@ -207,7 +211,6 @@ static bool tb_mruby_run_suite_file(const char *suite, tb_mruby_suite_state stat
         tb_mruby_test_define_fiber(mrb);
         tb_mruby_test_define_gem_helpers(mrb);
     }
-    const tb_test_file *assert_rb = &tb_mruby_support_files[0];
     if (!tb_mruby_run(mrb, "support/assert.rb", assert_rb))
     {
         tb_mruby_report_exception(mrb, "support/assert.rb");
@@ -218,10 +221,10 @@ static bool tb_mruby_run_suite_file(const char *suite, tb_mruby_suite_state stat
         tb_mruby_report_exception(mrb, name);
         goto cleanup;
     }
-    mrb_int failed = tb_mruby_counter(mrb, "$ko_test") + tb_mruby_counter(mrb, "$kill_test");
-    mrb_int passed_count = tb_mruby_counter(mrb, "$ok_test");
+    failed = tb_mruby_counter(mrb, "$ko_test") + tb_mruby_counter(mrb, "$kill_test");
+    passed_count = tb_mruby_counter(mrb, "$ok_test");
     /* The fiber suite's record of a fiber left running when it should not be. */
-    mrb_value activity = mrb_gv_get(mrb, mrb_intern_lit(mrb, "$fiber_test_activity"));
+    activity = mrb_gv_get(mrb, mrb_intern_lit(mrb, "$fiber_test_activity"));
     if (mrb_test(activity))
     {
         failed += 1;

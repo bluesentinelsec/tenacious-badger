@@ -19,7 +19,7 @@ typedef struct pressed
 
 static void key_down(tb_window_keys *keys, pressed *out, tb_key key, uint32_t modifiers)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     event.type = TB_WINDOW_EVENT_KEY_DOWN;
     event.key = key;
     event.modifiers = modifiers;
@@ -29,7 +29,7 @@ static void key_down(tb_window_keys *keys, pressed *out, tb_key key, uint32_t mo
 
 static void typed(tb_window_keys *keys, pressed *out, const char *text)
 {
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
     event.type = TB_WINDOW_EVENT_TEXT_INPUT;
     const size_t length = tb_str_length(text);
     TB_TEST_REQUIRE(length < sizeof(event.text));
@@ -51,7 +51,7 @@ TB_TEST(window_keys, typed_text_is_characters_once_each)
     /* A letter, shifted or not, is a key down with no keystroke, then its
      * text: the character, with the case the layout gave it. */
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_H, 0);
     typed(&keys, &out, "h");
     key_down(&keys, &out, TB_KEY_I, TB_MODIFIER_SHIFT);
@@ -68,7 +68,7 @@ TB_TEST(window_keys, typed_text_is_characters_once_each)
 TB_TEST(window_keys, named_keys_keep_every_modifier)
 {
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_ENTER, 0);
     key_down(&keys, &out, TB_KEY_ENTER, TB_MODIFIER_SHIFT);
     key_down(&keys, &out, TB_KEY_ENTER, TB_MODIFIER_ALT);
@@ -79,7 +79,7 @@ TB_TEST(window_keys, named_keys_keep_every_modifier)
     key_down(&keys, &out, TB_KEY_DELETE, TB_MODIFIER_SUPER);
     expect_keys(&out, "Enter S-Enter M-Enter C-Left M-Backspace Tab F12 s-Delete");
     /* A modifier alone is no keystroke. */
-    pressed alone = {0};
+    pressed alone = TB_ZERO;
     key_down(&keys, &alone, TB_KEY_LEFT_SHIFT, TB_MODIFIER_SHIFT);
     key_down(&keys, &alone, TB_KEY_LEFT_CONTROL, TB_MODIFIER_CONTROL);
     TB_TEST_EXPECT_UINT(alone.count, ==, 0);
@@ -91,7 +91,7 @@ TB_TEST(window_keys, control_alt_and_super_with_a_character)
      * keeps Shift's case; and what the system typed for the press, as a Mac
      * types "ƒ" for Option+F, is not typed too. */
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_A, TB_MODIFIER_CONTROL);
     key_down(&keys, &out, TB_KEY_A, TB_MODIFIER_CONTROL | TB_MODIFIER_SHIFT);
     key_down(&keys, &out, TB_KEY_F, TB_MODIFIER_ALT);
@@ -113,7 +113,7 @@ TB_TEST(window_keys, alt_graph_types_its_character)
     /* Control with Alt is AltGr, which types "@" on a German keyboard: the
      * text, and no keystroke of the key. */
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_Q, TB_MODIFIER_CONTROL | TB_MODIFIER_ALT);
     typed(&keys, &out, "@");
     expect_keys(&out, "@");
@@ -124,7 +124,7 @@ TB_TEST(window_keys, alt_as_meta_goes_with_a_punctuation_keys_text)
     /* A key #tb_key does not name, with Alt as Meta: X11 and Wayland type
      * "<" for Alt+Shift+comma, which is M-<, the start of the entry. */
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_UNKNOWN, TB_MODIFIER_ALT | TB_MODIFIER_SHIFT);
     typed(&keys, &out, "<");
     typed(&keys, &out, "a");
@@ -137,7 +137,7 @@ TB_TEST(window_keys, alt_that_types_is_no_meta)
      * Alt is a modifier only of a key with a name of its own. */
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
     keys.alt_types = true;
-    pressed out = {0};
+    pressed out = TB_ZERO;
     key_down(&keys, &out, TB_KEY_F, TB_MODIFIER_ALT);
     typed(&keys, &out, "ƒ");
     key_down(&keys, &out, TB_KEY_BACKSPACE, TB_MODIFIER_ALT);
@@ -148,7 +148,7 @@ TB_TEST(window_keys, alt_that_types_is_no_meta)
 TB_TEST(window_keys, text_beyond_the_capacity_and_lost_focus)
 {
     tb_window_keys keys = TB_WINDOW_KEYS_INIT;
-    tb_keystroke two[2] = {0};
+    tb_keystroke two[2] = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_window_keys_text(&keys, TB_TEXT("abc"), two, 2), ==, 2);
     TB_TEST_EXPECT_UINT(two[1].scalar, ==, 'b');
     /* A byte that begins no character is skipped. */
@@ -160,14 +160,14 @@ TB_TEST(window_keys, text_beyond_the_capacity_and_lost_focus)
     TB_TEST_EXPECT_UINT(two[0].scalar, ==, 'd');
     /* A press that was a keystroke, then the focus lost before its text:
      * the next window's text is typed. */
-    tb_keystroke one = {0};
+    tb_keystroke one = TB_ZERO;
     TB_TEST_REQUIRE(tb_window_keys_down(&keys, TB_KEY_K, TB_MODIFIER_CONTROL, &one));
-    tb_window_event lost = {0};
+    tb_window_event lost = TB_ZERO;
     lost.type = TB_WINDOW_EVENT_FOCUS_LOST;
     TB_TEST_EXPECT_UINT(tb_window_keys_feed(&keys, &lost, two, 2), ==, 0);
     TB_TEST_EXPECT_UINT(tb_window_keys_text(&keys, TB_TEXT("k"), two, 2), ==, 1);
     /* Other events give nothing. */
-    tb_window_event moved = {0};
+    tb_window_event moved = TB_ZERO;
     moved.type = TB_WINDOW_EVENT_MOUSE_MOVED;
     TB_TEST_EXPECT_UINT(tb_window_keys_feed(&keys, &moved, two, 2), ==, 0);
 }

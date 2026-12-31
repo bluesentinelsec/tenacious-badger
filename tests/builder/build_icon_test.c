@@ -33,12 +33,13 @@ static uint32_t icon_read32(const uint8_t *at)
 TB_TEST(build_icon, a_png_becomes_an_icon_of_every_size)
 {
     char directory[4096] = {0};
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     char *png_path = tb_build_join(directory, "icon.png");
     char *ico_path = tb_build_join(directory, "icon.ico");
     tb_bitmap *square = tb_bitmap_create(512, 512, TB_BITMAP_RGBA8, NULL);
-    tb_bitmap_fill(square, (tb_bitmap_color){200, 80, 20, 255});
+    tb_bitmap_fill(square, TB_LITERAL(tb_bitmap_color){200, 80, 20, 255});
     tb_stream sink = {0};
     tb_stream_open_buffer(NULL, &sink);
     TB_TEST_REQUIRE_UINT(tb_bitmap_write_png(square, NULL, &sink, NULL), ==, TB_BITMAP_OK);

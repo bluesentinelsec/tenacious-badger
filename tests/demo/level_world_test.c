@@ -72,27 +72,29 @@ TB_TEST(level_world, a_ray_meets_the_ground)
     tb_vec3 hit = {0};
 
     open_flat(&world);
-    TB_TEST_REQUIRE(
-        level_ray_terrain(&world, (tb_ray){{2.0f, 10.0f, 3.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
+    TB_TEST_REQUIRE(level_ray_terrain(
+        &world, TB_LITERAL(tb_ray){{2.0f, 10.0f, 3.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.x, 2.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(hit.y, 0.0f, 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(hit.z, 3.0f, 1e-3f);
     /* Slanting: down one for each one across. */
     TB_TEST_REQUIRE(level_ray_terrain(
-        &world, (tb_ray){{0.0f, 5.0f, 0.0f}, tb_vec3_normalize((tb_vec3){1.0f, -1.0f, 0.0f})},
+        &world,
+        TB_LITERAL(tb_ray){{0.0f, 5.0f, 0.0f},
+                           tb_vec3_normalize(TB_LITERAL(tb_vec3){1.0f, -1.0f, 0.0f})},
         &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.x, 5.0f, 0.01f);
     TB_TEST_EXPECT_FLOAT_NEAR(hit.y, 0.0f, 1e-3f);
     /* Onto a hill: where the ray reaches the hill's height. */
     level_sculpt(&world, 5.0f, 0.0f, 6.0f, 4.0f, LEVEL_BRUSH_RAISE, 1.0f);
-    TB_TEST_REQUIRE(
-        level_ray_terrain(&world, (tb_ray){{5.0f, 20.0f, 0.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
+    TB_TEST_REQUIRE(level_ray_terrain(
+        &world, TB_LITERAL(tb_ray){{5.0f, 20.0f, 0.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
     TB_TEST_EXPECT_FLOAT_NEAR(hit.y, level_height_at(&world, 5.0f, 0.0f), 1e-3f);
     TB_TEST_EXPECT(hit.y > 3.0f);
-    TB_TEST_EXPECT(
-        !level_ray_terrain(&world, (tb_ray){{0.0f, 5.0f, 0.0f}, {0.0f, 1.0f, 0.0f}}, &hit));
-    TB_TEST_EXPECT(
-        !level_ray_terrain(&world, (tb_ray){{LEVEL_SIZE, 5.0f, 0.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
+    TB_TEST_EXPECT(!level_ray_terrain(
+        &world, TB_LITERAL(tb_ray){{0.0f, 5.0f, 0.0f}, {0.0f, 1.0f, 0.0f}}, &hit));
+    TB_TEST_EXPECT(!level_ray_terrain(
+        &world, TB_LITERAL(tb_ray){{LEVEL_SIZE, 5.0f, 0.0f}, {0.0f, -1.0f, 0.0f}}, &hit));
     level_world_free(&world);
 }
 
@@ -334,8 +336,8 @@ TB_TEST(level_world, a_level_is_played_to_its_finish)
     TB_TEST_EXPECT(pickup->taken);
     TB_TEST_EXPECT_UINT(level_play_step(&world, 0.0f, 0.0f, 0.01f), ==, LEVEL_PLAY_NOTHING);
     /* A pickup taken is no longer there to pick. */
-    TB_TEST_EXPECT(level_pick_actor(&world, (tb_ray){{4.0f, 10.0f, 0.0f}, {0.0f, -1.0f, 0.0f}}) !=
-                   pickup);
+    TB_TEST_EXPECT(level_pick_actor(&world, TB_LITERAL(tb_ray){{4.0f, 10.0f, 0.0f},
+                                                               {0.0f, -1.0f, 0.0f}}) != pickup);
 
     /* An enemy near gives chase, and sends the player back when it touches. */
     level_move_actor(&world, player, -2.0f, 0.0f);
@@ -492,12 +494,12 @@ TB_TEST(level_world, keys_move_an_actor_over_time)
 
     TB_TEST_EXPECT(!level_sample(&world, crate, 1.0f, &x, &z));
     /* Put out of order, and kept in the order of their times. */
-    const uint32_t late =
-        level_put_key(&world, &(level_key){.actor = crate, .time = 2.0f, .x = 4.0f, .z = 0.0f});
-    const uint32_t early =
-        level_put_key(&world, &(level_key){.actor = crate, .time = 1.0f, .x = 0.0f, .z = 2.0f});
+    const uint32_t late = level_put_key(
+        &world, TB_TEMPORARY(level_key, .actor = crate, .time = 2.0f, .x = 4.0f, .z = 0.0f));
+    const uint32_t early = level_put_key(
+        &world, TB_TEMPORARY(level_key, .actor = crate, .time = 1.0f, .x = 0.0f, .z = 2.0f));
     TB_TEST_REQUIRE(late != 0 && early != 0 && late != early);
-    TB_TEST_EXPECT_UINT(level_put_key(&world, &(level_key){.actor = 999}), ==, 0);
+    TB_TEST_EXPECT_UINT(level_put_key(&world, TB_TEMPORARY(level_key, .actor = 999)), ==, 0);
     TB_TEST_EXPECT_UINT(level_keys_of(&world, crate, &first), ==, 2);
     TB_TEST_EXPECT_UINT(world.keys[first].id, ==, early);
     TB_TEST_EXPECT_UINT(level_keys_of(&world, other, &first), ==, 0);
@@ -517,16 +519,15 @@ TB_TEST(level_world, keys_move_an_actor_over_time)
     /* A key put again with its id is the same key, changed: here, later
      * than the other, so it comes after it. */
     const uint64_t version = world.keys_version;
-    TB_TEST_EXPECT_UINT(
-        level_put_key(
-            &world, &(level_key){.id = early, .actor = crate, .time = 3.0f, .x = 8.0f, .z = 0.0f}),
-        ==, early);
+    TB_TEST_EXPECT_UINT(level_put_key(&world, TB_TEMPORARY(level_key, .id = early, .actor = crate,
+                                                           .time = 3.0f, .x = 8.0f, .z = 0.0f)),
+                        ==, early);
     TB_TEST_EXPECT(world.keys_version > version);
     TB_TEST_EXPECT_UINT(level_keys_of(&world, crate, &first), ==, 2);
     TB_TEST_EXPECT_UINT(world.keys[first].id, ==, late);
     /* A key past the animation's end makes it longer. */
     TB_TEST_EXPECT_FLOAT(world.length, >=, 3.0f);
-    (void)level_put_key(&world, &(level_key){.actor = crate, .time = 30.0f});
+    (void)level_put_key(&world, TB_TEMPORARY(level_key, .actor = crate, .time = 30.0f));
     TB_TEST_EXPECT_FLOAT(world.length, ==, 30.0f);
     /* A copy of an actor has copies of its keys. */
     const level_actor *const copy = level_duplicate(&world, crate);
@@ -553,8 +554,8 @@ TB_TEST(level_world, a_generated_level_has_ten_thousand_actors_in_groups)
     TB_TEST_EXPECT_UINT(level_count_of(&world, LEVEL_GROUP), ==, 400 + 16);
     TB_TEST_EXPECT_UINT(world.actor_count, ==, 10000 + 400 + 16);
     TB_TEST_EXPECT_UINT(level_count_of(&world, LEVEL_PLAYER), ==, 0);
-    size_t *const first = tb_calloc(world.actor_count + 1u, sizeof(*first));
-    size_t *const next = tb_calloc(world.actor_count, sizeof(*next));
+    size_t *const first = (size_t *)tb_calloc(world.actor_count + 1u, sizeof(*first));
+    size_t *const next = (size_t *)tb_calloc(world.actor_count, sizeof(*next));
     size_t regions = 0;
     level_children(&world, first, next);
     for (size_t at = first[world.actor_count]; at != SIZE_MAX; at = next[at])

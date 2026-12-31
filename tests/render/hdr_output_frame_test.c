@@ -59,7 +59,7 @@ static void bright_display(void *state, struct tb_window *window, tb_rhi_display
 {
     (void)state;
     (void)window;
-    *display = (tb_rhi_display){.hdr = true, .peak = PEAK, .sdr_white = WHITE};
+    *display = TB_LITERAL(tb_rhi_display){.hdr = true, .peak = PEAK, .sdr_white = WHITE};
 }
 
 /* The frame is recorded with the interface's white, and its capture, which is
@@ -97,12 +97,12 @@ static void take_device(void)
 
 static tb_rhi_device_options device_options(tb_rhi_backend backend)
 {
-    return (tb_rhi_device_options){.backend = backend,
-                                   .adapter = backend == TB_RHI_BACKEND_D3D12 ||
-                                                      backend == TB_RHI_BACKEND_D3D11
-                                                  ? TB_RHI_ADAPTER_SOFTWARE
-                                                  : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
-                                   .validation = true};
+    return TB_LITERAL(tb_rhi_device_options){.backend = backend,
+                                             .adapter = backend == TB_RHI_BACKEND_D3D12 ||
+                                                                backend == TB_RHI_BACKEND_D3D11
+                                                            ? TB_RHI_ADAPTER_SOFTWARE
+                                                            : TB_RHI_ADAPTER_HIGH_PERFORMANCE,
+                                             .validation = true};
 }
 
 static void open_screen(tb_rhi_backend backend)
@@ -110,19 +110,18 @@ static void open_screen(tb_rhi_backend backend)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_renderer_options options = {.profile = TB_RENDERER_PROFILE_FULL};
 
-    opened = (screen){0};
+    opened = TB_LITERAL(screen){0};
     if (!tb_rhi_backend_implemented(backend))
     {
         TB_TEST_SKIP("the platform has no such backend");
     }
     TB_TEST_REQUIRE_UINT(tb_window_system_open(NULL, &opened.system, NULL), ==, TB_WINDOW_OK);
-    TB_TEST_REQUIRE_UINT(tb_window_create(opened.system,
-                                          &(tb_window_options){.title = "range",
-                                                               .width = WIDTH,
-                                                               .height = HEIGHT,
-                                                               .fixed_size = true},
-                                          &opened.window, NULL),
-                         ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(opened.system,
+                         TB_TEMPORARY(tb_window_options, .title = "range", .width = WIDTH,
+                                      .height = HEIGHT, .fixed_size = true),
+                         &opened.window, NULL),
+        ==, TB_WINDOW_OK);
     opened.log = tb_engine_test_log("test.hdr", hear, NULL);
     opened.vfs = tb_vfs_create(NULL);
     TB_TEST_REQUIRE_UINT(tb_vfs_mount_directory(opened.vfs, "", 0, TB_TEST_SHADER_DIRECTORY, 0), ==,
@@ -138,8 +137,8 @@ static void open_screen(tb_rhi_backend backend)
         close_screen();
         TB_TEST_SKIP("no renderer of the raster lighting mode: %s", error.message);
     }
-    tb_renderer_set_quality(opened.renderer,
-                            &(tb_renderer_quality){.render_scale = 1.0f, .max_lights = 16});
+    tb_renderer_set_quality(
+        opened.renderer, TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f, .max_lights = 16));
     take_device();
 }
 
@@ -157,12 +156,14 @@ static void draw(bool hdr, float light, float interface_gray, float white, int *
     for (int frame = 0; frame < 2; frame++)
     {
         opened.capture_white = frame == 0 ? WHITE : white;
-        tb_renderer_set_hdr_output(opened.renderer, &(tb_renderer_hdr_output){.enabled = hdr});
+        tb_renderer_set_hdr_output(opened.renderer,
+                                   TB_TEMPORARY(tb_renderer_hdr_output, .enabled = hdr));
         tb_renderer_capture_next_frame(opened.renderer);
         TB_TEST_REQUIRE(tb_renderer_begin_frame(opened.renderer, &camera,
-                                                (tb_vec4){light, light, light, 1.0f}));
-        tb_canvas_fill_rect(opened.renderer, (tb_canvas_rect){0, 0, COVERED, COVERED},
-                            (tb_vec4){interface_gray, interface_gray, interface_gray, 1.0f});
+                                                TB_LITERAL(tb_vec4){light, light, light, 1.0f}));
+        tb_canvas_fill_rect(
+            opened.renderer, TB_LITERAL(tb_canvas_rect){0, 0, COVERED, COVERED},
+            TB_LITERAL(tb_vec4){interface_gray, interface_gray, interface_gray, 1.0f});
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened.renderer), ==, TB_RHI_OK);
     }
     if (hdr)
@@ -197,9 +198,8 @@ static void both_ranges_agree_up_to_half_of_white(tb_rhi_backend backend)
 
         TB_TEST_CONTEXT("light %f", (double)lights[index]);
         tb_renderer_set_quality(opened.renderer,
-                                &(tb_renderer_quality){.render_scale = 1.0f,
-                                                       .max_lights = 16,
-                                                       .brightness = brightness[index]});
+                                TB_TEMPORARY(tb_renderer_quality, .render_scale = 1.0f,
+                                             .brightness = brightness[index], .max_lights = 16));
         draw(false, lights[index], grays[index], WHITE, &standard_scene, &standard_interface);
         draw(true, lights[index], grays[index], WHITE, &scene, &interface);
         TB_TEST_EXPECT_FLOAT_NEAR(scene, standard_scene, ROUNDING);

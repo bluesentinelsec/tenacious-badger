@@ -40,7 +40,7 @@ static void drag_close(tb_window_system *system)
  * before each, as a drag of its border does. */
 static void drag_pump(tb_window_system *system, uint64_t nanoseconds)
 {
-    drag *const state = system->native;
+    drag *const state = (drag *)system->native;
     const size_t held = state->held_refreshes;
 
     (void)nanoseconds;
@@ -66,9 +66,9 @@ static const tb_window_ops drag_ops = {.close = drag_close, .pump = drag_pump, .
 
 static drag *open_drag(void)
 {
-    drag *const state = tb_calloc(1, sizeof(drag));
-    tb_window_system *const system = tb_calloc(1, sizeof(tb_window_system));
-    tb_window *const window = tb_calloc(1, sizeof(tb_window));
+    drag *const state = (drag *)tb_calloc(1, sizeof(drag));
+    tb_window_system *const system = (tb_window_system *)tb_calloc(1, sizeof(tb_window_system));
+    tb_window *const window = (tb_window *)tb_calloc(1, sizeof(tb_window));
 
     system->backend = TB_WINDOW_BACKEND_AUTOMATIC;
     system->ops = &drag_ops;
@@ -78,12 +78,12 @@ static drag *open_drag(void)
     system->windows = TB_ARRAY_CREATE(NULL, tb_window *);
     tb_window_set_displays(system, NULL, 0);
     window->system = system;
-    window->state = (tb_window_state){.width = 320,
-                                      .height = 180,
-                                      .pixel_width = 320,
-                                      .pixel_height = 180,
-                                      .content_scale = 1.0,
-                                      .focused = true};
+    window->state = TB_LITERAL(tb_window_state){.width = 320,
+                                                .height = 180,
+                                                .pixel_width = 320,
+                                                .pixel_height = 180,
+                                                .content_scale = 1.0,
+                                                .focused = true};
     state->system = system;
     state->window = window;
     state->dragged_width = 400;
@@ -113,8 +113,8 @@ typedef struct seen
 
 static void on_refresh(void *context)
 {
-    seen *const record = context;
-    tb_window_event event = {0};
+    seen *const record = (seen *)context;
+    tb_window_event event = TB_ZERO;
 
     record->refreshes++;
     if (!record->nest)
@@ -139,7 +139,7 @@ TB_TEST(window_refresh, is_called_from_inside_the_systems_loop)
 {
     drag *const state = open_drag();
     seen record = {.state = state};
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     /* None set: a drag calls nothing. */
     state->held_refreshes = 2;
@@ -164,7 +164,7 @@ TB_TEST(window_refresh, inside_a_refresh_no_messages_are_read_and_calls_do_not_n
 {
     drag *const state = open_drag();
     seen record = {.state = state, .nest = true};
-    tb_window_event event = {0};
+    tb_window_event event = TB_ZERO;
 
     tb_window_system_set_refresh(state->system, on_refresh, &record);
     state->held_refreshes = 3;
@@ -199,13 +199,13 @@ typedef struct game
 
 static uint64_t game_now(void *context)
 {
-    const game *const played = context;
+    const game *const played = (const game *)context;
     return played->now;
 }
 
 static void game_wait_until(void *context, uint64_t nanoseconds)
 {
-    game *const played = context;
+    game *const played = (game *)context;
     played->waits++;
     if (nanoseconds > played->now)
     {
@@ -215,15 +215,15 @@ static void game_wait_until(void *context, uint64_t nanoseconds)
 
 static void on_tick(void *context, const tb_game_time *time)
 {
-    game *const played = context;
+    game *const played = (game *)context;
     (void)time;
     played->ticks++;
 }
 
 static void on_frame(void *context, const tb_game_time *time)
 {
-    game *const played = context;
-    tb_window_state window_state = {0};
+    game *const played = (game *)context;
+    tb_window_state window_state = TB_ZERO;
 
     (void)time;
     tb_window_state_of(played->state->window, &window_state);
@@ -242,7 +242,7 @@ static void on_frame(void *context, const tb_game_time *time)
 
 static bool on_event(void *context, const tb_window_event *event)
 {
-    game *const played = context;
+    game *const played = (game *)context;
     if (event->type == TB_WINDOW_EVENT_RESIZED)
     {
         played->resized_width = event->state.pixel_width;
@@ -265,19 +265,19 @@ static fixture make_loop(game *played, const char *values)
     fixture made = {0};
 
     made.settings = tb_settings_create();
-    made.engine = tb_calloc(1, sizeof(tb_engine_settings));
-    tb_engine_settings_add(made.settings, &(tb_engine_settings_options){.developer = true},
-                           made.engine);
+    made.engine = (tb_engine_settings *)tb_calloc(1, sizeof(tb_engine_settings));
+    tb_engine_settings_add(
+        made.settings, TB_TEMPORARY(tb_engine_settings_options, .developer = true), made.engine);
     TB_TEST_REQUIRE_UINT(tb_settings_load_text(made.settings, TB_SETTING_LAYER_COMMAND_LINE, values,
                                                tb_str_length(values), NULL, NULL),
                          ==, 0);
-    made.clock = (tb_game_clock){.now = game_now, .wait_until = game_wait_until, .context = played};
-    made.loop = tb_game_loop_create(&(tb_game_loop_options){
-        .system = played->state->system,
-        .window = played->state->window,
+    made.clock = TB_LITERAL(tb_game_clock){
+        .now = game_now, .wait_until = game_wait_until, .context = played};
+    made.loop = tb_game_loop_create(TB_TEMPORARY(
+        tb_game_loop_options, .system = played->state->system, .window = played->state->window,
         .settings = made.engine,
-        .clock = &made.clock,
-        .callbacks = {.tick = on_tick, .frame = on_frame, .event = on_event, .context = played}});
+        .callbacks = {.tick = on_tick, .frame = on_frame, .event = on_event, .context = played},
+        .clock = &made.clock));
     return made;
 }
 
@@ -345,7 +345,7 @@ TB_TEST(game_loop_refresh, quitting_during_a_drag_stops_its_frames)
     release_loop(&made);
     close_drag(played.state);
 
-    played = (game){.state = open_drag()};
+    played = TB_LITERAL(game){.state = open_drag()};
     made = make_loop(&played, "display.frame_limit = 0\n");
     played.state->press_escape = true;
     played.state->held_refreshes = 3;
@@ -365,14 +365,14 @@ typedef struct waited
 
 static void on_waited_begin(void *context)
 {
-    waited *const order = context;
+    waited *const order = (waited *)context;
 
     order->begun++;
 }
 
 static bool on_waited_event(void *context, const tb_window_event *event)
 {
-    waited *const order = context;
+    waited *const order = (waited *)context;
 
     (void)event;
     order->events++;
@@ -382,7 +382,7 @@ static bool on_waited_event(void *context, const tb_window_event *event)
 
 static void on_waited_frame(void *context, const tb_game_time *time)
 {
-    waited *const order = context;
+    waited *const order = (waited *)context;
 
     (void)time;
     TB_TEST_EXPECT_INT(order->begun, >, order->frames);
@@ -399,14 +399,14 @@ TB_TEST(game_loop_refresh, a_frame_begins_before_its_events_are_read)
     fixture made = make_loop(&played, "display.frame_limit = 0\n");
 
     tb_game_loop_destroy(made.loop);
-    made.loop = tb_game_loop_create(&(tb_game_loop_options){.system = played.state->system,
-                                                            .window = played.state->window,
-                                                            .settings = made.engine,
-                                                            .clock = &made.clock,
-                                                            .callbacks = {.begin = on_waited_begin,
-                                                                          .event = on_waited_event,
-                                                                          .frame = on_waited_frame,
-                                                                          .context = &order}});
+    made.loop =
+        tb_game_loop_create(TB_TEMPORARY(tb_game_loop_options, .system = played.state->system,
+                                         .window = played.state->window, .settings = made.engine,
+                                         .callbacks = {.begin = on_waited_begin,
+                                                       .frame = on_waited_frame,
+                                                       .event = on_waited_event,
+                                                       .context = &order},
+                                         .clock = &made.clock));
     played.state->held_refreshes = 2;
     TB_TEST_EXPECT(tb_game_loop_step(made.loop));
     TB_TEST_EXPECT_INT(order.begun, ==, 3);

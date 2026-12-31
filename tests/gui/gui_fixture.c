@@ -34,14 +34,15 @@ void gui_fixture_open(gui_fixture *fixture, float scale)
 {
     tb_ui_theme theme = tb_ui_theme_dark();
 
-    *fixture = (gui_fixture){.mouse = {-100.0f, -100.0f}};
+    *fixture = TB_LITERAL(gui_fixture){.mouse = {-100.0f, -100.0f}};
     fixture->font = open_roboto();
     theme.fonts[TB_UI_FONT_REGULAR] = fixture->font;
     /* A size of the cases' own, so they do not follow the UI role's size,
      * which the author tunes. */
     theme.font_size = GUI_FONT_SIZE;
     const tb_allocator allocator = tb_counting_allocator_start(&fixture->memory);
-    fixture->gui = tb_gui_create(&(tb_gui_options){.theme = &theme, .allocator = &allocator});
+    fixture->gui =
+        tb_gui_create(TB_TEMPORARY(tb_gui_options, .theme = &theme, .allocator = &allocator));
     gui_resize(fixture, (uint32_t)(GUI_WIDTH * scale), (uint32_t)(GUI_HEIGHT * scale), scale);
     gui_update(fixture);
 }
@@ -52,7 +53,7 @@ void gui_fixture_close(gui_fixture *fixture)
     tb_font_close(fixture->font);
     TB_TEST_EXPECT_STRING(tb_counting_allocator_violation(&fixture->memory), ==, "none");
     TB_TEST_EXPECT_UINT(tb_counting_allocator_live(&fixture->memory), ==, 0);
-    *fixture = (gui_fixture){0};
+    *fixture = TB_LITERAL(gui_fixture){0};
 }
 
 void gui_resize(gui_fixture *fixture, uint32_t width, uint32_t height, float scale)
@@ -77,7 +78,7 @@ typedef struct gui_box_data
 
 static tb_vec2 gui_box_measure(tb_widget widget, const void *data)
 {
-    const gui_box_data *const box = data;
+    const gui_box_data *const box = (const gui_box_data *)data;
 
     (void)widget;
     return box->size;
@@ -87,7 +88,8 @@ static void gui_box_draw(tb_widget widget, const void *data, tb_gui_paint *paint
 {
     (void)widget;
     (void)data;
-    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f, (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
+    tb_gui_paint_fill(paint, tb_gui_paint_rect(paint), 0.0f,
+                      TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f});
 }
 
 static const tb_gui_property gui_box_properties[] = {
@@ -142,7 +144,7 @@ const tb_widget_class *gui_typing_box_class(void)
 tb_widget gui_box_of(tb_widget parent, const tb_widget_class *kind, float width, float height)
 {
     const tb_widget widget = tb_widget_create(parent, kind);
-    const tb_gui_value size = tb_gui_vec2((tb_vec2){width, height});
+    const tb_gui_value size = tb_gui_vec2(TB_LITERAL(tb_vec2){width, height});
 
     TB_TEST_REQUIRE(tb_widget_set(widget, "size", &size));
     return widget;
@@ -174,7 +176,7 @@ void gui_move(gui_fixture *fixture, float x, float y)
 {
     const tb_window_event event = gui_mouse_event(fixture, TB_WINDOW_EVENT_MOUSE_MOVED, x, y);
 
-    fixture->mouse = (tb_vec2){x, y};
+    fixture->mouse = TB_LITERAL(tb_vec2){x, y};
     tb_gui_feed_event(fixture->gui, &event);
     gui_update(fixture);
 }
@@ -247,7 +249,7 @@ void gui_leave(gui_fixture *fixture)
 
 tb_vec2 gui_middle(tb_canvas_rect rect)
 {
-    return (tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
+    return TB_LITERAL(tb_vec2){rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f};
 }
 
 /* ---------------------------------------------------------------------------
@@ -256,7 +258,7 @@ tb_vec2 gui_middle(tb_canvas_rect rect)
 
 void gui_record(const tb_gui_event *event, void *user)
 {
-    gui_log *const log = user;
+    gui_log *const log = (gui_log *)user;
 
     if (log->count == GUI_LOG_CAPACITY)
     {

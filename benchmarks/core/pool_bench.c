@@ -25,7 +25,7 @@ typedef struct pool_state
 
 static void run_pool(void *context)
 {
-    pool_state *const state = context;
+    pool_state *const state = (pool_state *)context;
     uint64_t sum = 0;
 
     for (size_t step = 0; step < state->steps; step++)
@@ -41,7 +41,7 @@ static void run_pool(void *context)
 
 static void run_heap(void *context)
 {
-    pool_state *const state = context;
+    pool_state *const state = (pool_state *)context;
     uint64_t sum = 0;
 
     for (size_t step = 0; step < state->steps; step++)
@@ -57,7 +57,7 @@ static void run_heap(void *context)
 
 static void run_c_library(void *context)
 {
-    pool_state *const state = context;
+    pool_state *const state = (pool_state *)context;
     uint64_t sum = 0;
 
     for (size_t step = 0; step < state->steps; step++)
@@ -90,11 +90,11 @@ void tb_bench_pool(tb_bench *bench)
     {
         return;
     }
-    victims = tb_malloc(POOL_LIVE * sizeof(uint32_t));
+    victims = (uint32_t *)tb_malloc(POOL_LIVE * sizeof(uint32_t));
     pool.pool = tb_pool_create(&options);
-    pool.live = tb_malloc(POOL_LIVE * sizeof(void *));
-    heap.live = tb_malloc(POOL_LIVE * sizeof(void *));
-    c_library.live = tb_malloc(POOL_LIVE * sizeof(void *));
+    pool.live = (void **)tb_malloc(POOL_LIVE * sizeof(void *));
+    heap.live = (void **)tb_malloc(POOL_LIVE * sizeof(void *));
+    c_library.live = (void **)tb_malloc(POOL_LIVE * sizeof(void *));
     for (size_t index = 0; index < POOL_LIVE; index++)
     {
         victims[index] = (uint32_t)(tb_bench_random(&random_state) % POOL_LIVE);

@@ -109,7 +109,7 @@ TB_TEST(core_bit, a_new_vector_has_every_bit_clear)
 {
     for (size_t row = 0; row < TB_TEST_COUNT_OF(lengths); row++)
     {
-        tb_test_allocator tracker = {0};
+        tb_test_allocator tracker = TB_ZERO;
         const tb_allocator allocator = tb_test_allocator_start(&tracker);
         tb_bit *const bits = tb_bit_create(&allocator, lengths[row]);
 
@@ -135,7 +135,7 @@ TB_TEST(core_bit, a_new_vector_has_every_bit_clear)
 /* Bytes a vector of a length takes from its allocator. */
 static size_t bytes_for_length(size_t length)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_bit *const bits = tb_bit_create(&allocator, length);
     const size_t bytes = tracker.live_byte_count;
@@ -168,9 +168,9 @@ TB_TEST(core_bit, copy_makes_an_independent_vector_in_any_allocator)
 {
     for (size_t row = 0; row < TB_TEST_COUNT_OF(lengths); row++)
     {
-        tb_test_allocator tracker = {0};
+        tb_test_allocator tracker = TB_ZERO;
         const tb_allocator allocator = tb_test_allocator_start(&tracker);
-        bit_model model = {0};
+        bit_model model = TB_ZERO;
         tb_bit *original = NULL;
         tb_bit *copy = NULL;
 
@@ -247,7 +247,7 @@ static void check_every_range(range_function *function, bool sets, bool clears)
         /* Two full words and a part of a third. */
         LENGTH = 150
     };
-    bit_model base = {0};
+    bit_model base = TB_ZERO;
     tb_bit *original = NULL;
 
     randomize_model(&base, LENGTH);
@@ -353,7 +353,7 @@ TB_TEST(core_bit, find_returns_the_first_matching_bit_from_every_position)
     {
         for (size_t round = 0; round < ROUND_COUNT; round++)
         {
-            bit_model model = {0};
+            bit_model model = TB_ZERO;
             tb_bit *bits = NULL;
 
             randomize_model(&model, lengths[row]);
@@ -373,7 +373,7 @@ TB_TEST(core_bit, find_returns_the_first_matching_bit_from_every_position)
 
 TB_TEST(core_bit, a_search_loop_visits_every_set_bit_once)
 {
-    bit_model model = {0};
+    bit_model model = TB_ZERO;
     tb_bit *bits = NULL;
     size_t visited = {0};
     size_t previous = {0};
@@ -454,7 +454,7 @@ TB_TEST(core_bit, a_cursor_steps_through_exactly_the_set_bits_in_order)
                 continue;
             }
             TB_TEST_CONTEXT("%zu bits, only bit %zu set", length, place);
-            model = (bit_model){.length = length};
+            model = TB_LITERAL(bit_model){.length = length};
             model.values[place] = true;
             bits = create_from_model(NULL, &model);
             expect_cursor_walk(bits, &model);
@@ -475,7 +475,7 @@ TB_TEST(core_bit, a_cursor_steps_through_exactly_the_set_bits_in_order)
 /* The two ways to visit the set bits return the same bits. */
 TB_TEST(core_bit, a_cursor_and_a_search_loop_visit_the_same_bits)
 {
-    bit_model model = {0};
+    bit_model model = TB_ZERO;
     tb_bit *bits = NULL;
     tb_bit_cursor cursor = {0};
     size_t stepped = {0};
@@ -502,7 +502,7 @@ typedef struct visit_record
 
 static void record_visit(size_t index, bool value, void *context)
 {
-    visit_record *const record = context;
+    visit_record *const record = (visit_record *)context;
 
     if (index != record->call_count)
     {
@@ -573,10 +573,10 @@ static void check_combination(combine_function *function, combination kind)
     {
         for (size_t round = 0; round < ROUND_COUNT; round++)
         {
-            bit_model left_model = {0};
-            bit_model right_model = {0};
-            bit_model expected = {0};
-            bit_model with_itself = {0};
+            bit_model left_model = TB_ZERO;
+            bit_model right_model = TB_ZERO;
+            bit_model expected = TB_ZERO;
+            bit_model with_itself = TB_ZERO;
             tb_bit *left = NULL;
             tb_bit *right = NULL;
 
@@ -637,8 +637,8 @@ TB_TEST(core_bit, comparisons_agree_with_the_model_on_related_vectors)
         for (size_t round = 0; round < ROUND_COUNT; round++)
         {
             const size_t length = lengths[row];
-            bit_model left_model = {0};
-            bit_model right_model = {0};
+            bit_model left_model = TB_ZERO;
+            bit_model right_model = TB_ZERO;
             tb_bit *left = NULL;
             tb_bit *right = NULL;
             bool is_equal = true;
@@ -697,10 +697,10 @@ TB_TEST(core_bit, random_operations_agree_with_one_bool_per_bit)
         OPERATION_COUNT = 20000,
         LENGTH = 200
     };
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     bit_model model = {.length = LENGTH};
-    bit_model other_model = {0};
+    bit_model other_model = TB_ZERO;
     tb_bit *const bits = tb_bit_create(&allocator, LENGTH);
     tb_bit *other = NULL;
 
@@ -779,12 +779,12 @@ TB_TEST(core_bit, random_operations_agree_with_one_bool_per_bit)
 
 static void create_a_vector(void *context)
 {
-    (void)tb_bit_create(context, 1000);
+    (void)tb_bit_create((const tb_allocator *)context, 1000);
 }
 
 TB_TEST(core_bit, an_exhausted_allocator_ends_creation)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     tb_test_allocator_fail_after(&tracker, 0);
@@ -903,49 +903,49 @@ typedef struct pair_request
 
 static void equal_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     (void)tb_bit_equal(request->left, request->right);
 }
 
 static void subset_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     (void)tb_bit_is_subset(request->left, request->right);
 }
 
 static void proper_subset_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     (void)tb_bit_is_proper_subset(request->left, request->right);
 }
 
 static void union_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     tb_bit_union(request->left, request->right);
 }
 
 static void intersection_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     tb_bit_intersection(request->left, request->right);
 }
 
 static void difference_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     tb_bit_difference(request->left, request->right);
 }
 
 static void symmetric_difference_pair(void *context)
 {
-    const pair_request *const request = context;
+    const pair_request *const request = (const pair_request *)context;
 
     tb_bit_symmetric_difference(request->left, request->right);
 }
@@ -989,70 +989,70 @@ typedef struct range_request
 
 static void get_at(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_bit_get(request->bits, request->begin);
 }
 
 static void put_at(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_bit_put(request->bits, request->begin, true);
 }
 
 static void set_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     tb_bit_set(request->bits, request->begin, request->end);
 }
 
 static void clear_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     tb_bit_clear(request->bits, request->begin, request->end);
 }
 
 static void flip_range(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     tb_bit_flip(request->bits, request->begin, request->end);
 }
 
 static void find_set_from(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_bit_find_set(request->bits, request->begin);
 }
 
 static void find_clear_from(void *context)
 {
-    const range_request *const request = context;
+    const range_request *const request = (const range_request *)context;
 
     (void)tb_bit_find_clear(request->bits, request->begin);
 }
 
 static void visit_without_a_visitor(void *context)
 {
-    tb_bit_visit(context, NULL, NULL);
+    tb_bit_visit((const tb_bit *)context, NULL, NULL);
 }
 
 static void next_set_without_a_cursor(void *context)
 {
     size_t index = {0};
 
-    (void)tb_bit_next_set(context, NULL, &index);
+    (void)tb_bit_next_set((const tb_bit *)context, NULL, &index);
 }
 
 static void next_set_without_an_index(void *context)
 {
     tb_bit_cursor cursor = {0};
 
-    (void)tb_bit_next_set(context, &cursor, NULL);
+    (void)tb_bit_next_set((const tb_bit *)context, &cursor, NULL);
 }
 
 TB_TEST(core_bit, positions_outside_the_vector_violate_the_contract)

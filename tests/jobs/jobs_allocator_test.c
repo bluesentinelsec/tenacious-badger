@@ -28,15 +28,15 @@ typedef struct family
 
 static void count_one(void *argument)
 {
-    (void)tb_platform_atomic_size_add(argument, 1);
+    (void)tb_platform_atomic_size_add((tb_platform_atomic_size *)argument, 1);
 }
 
 /* A job that submits jobs and waits for them: a worker allocates for the
  * scheduler while other threads do. */
 static void have_children(void *argument)
 {
-    const family *const given = argument;
-    tb_job children[CHILDREN] = {0};
+    const family *const given = (const family *)argument;
+    tb_job children[CHILDREN] = TB_ZERO;
 
     for (size_t index = 0; index < CHILDREN; index++)
     {
@@ -58,8 +58,8 @@ static void have_children(void *argument)
  * the heap gave nothing. */
 TB_TEST(jobs_allocator, a_scheduler_takes_its_memory_from_its_allocator)
 {
-    static tb_job waited[MANY_JOBS] = {0};
-    tb_counting_allocator counting = {0};
+    static tb_job waited[MANY_JOBS] = TB_ZERO;
+    tb_counting_allocator counting = TB_ZERO;
     const tb_allocator allocator = tb_counting_allocator_start(&counting);
     tb_platform_atomic_size ran = {0};
     family given = {.ran = &ran};
@@ -67,7 +67,7 @@ TB_TEST(jobs_allocator, a_scheduler_takes_its_memory_from_its_allocator)
 
     const size_t heap_before = tb_memory_allocations_made();
     tb_jobs *const jobs =
-        tb_jobs_create(&(tb_jobs_options){.worker_count = 3, .allocator = &allocator});
+        tb_jobs_create(TB_TEMPORARY(tb_jobs_options, .worker_count = 3, .allocator = &allocator));
     TB_TEST_REQUIRE_POINTER(jobs, !=, NULL);
     given.jobs = jobs;
     const size_t live_at_rest = tb_counting_allocator_live(&counting);
@@ -75,32 +75,27 @@ TB_TEST(jobs_allocator, a_scheduler_takes_its_memory_from_its_allocator)
     /* A job that waits for its time, and thousands that wait for it: they
      * are all unfinished at once, each with a dependency. */
     gate = tb_jobs_submit(jobs,
-                          &(tb_job_description){.function = count_one,
-                                                .argument = &ran,
-                                                .delay_nanoseconds = NANOSECONDS_PER_MILLISECOND});
+                          TB_TEMPORARY(tb_job_description, .function = count_one, .argument = &ran,
+                                       .delay_nanoseconds = NANOSECONDS_PER_MILLISECOND));
     for (size_t index = 0; index < MANY_JOBS; index++)
     {
-        waited[index] = tb_jobs_submit(jobs, &(tb_job_description){.function = count_one,
-                                                                   .argument = &ran,
-                                                                   .dependencies = &gate,
-                                                                   .dependency_count = 1});
+        waited[index] = tb_jobs_submit(jobs, TB_TEMPORARY(tb_job_description, .function = count_one,
+                                                          .argument = &ran, .dependencies = &gate,
+                                                          .dependency_count = 1));
     }
     for (size_t index = 0; index < PARENTS; index++)
     {
         (void)tb_jobs_run(jobs, have_children, &given);
     }
     /* One that repeats until the scheduler is destroyed, and many timers. */
-    (void)tb_jobs_submit(
-        jobs, &(tb_job_description){.function = count_one,
-                                    .argument = &ran,
-                                    .interval_nanoseconds = NANOSECONDS_PER_MILLISECOND});
+    (void)tb_jobs_submit(jobs,
+                         TB_TEMPORARY(tb_job_description, .function = count_one, .argument = &ran,
+                                      .interval_nanoseconds = NANOSECONDS_PER_MILLISECOND));
     for (size_t index = 0; index < 100; index++)
     {
         (void)tb_jobs_submit(
-            jobs,
-            &(tb_job_description){.function = count_one,
-                                  .argument = &ran,
-                                  .delay_nanoseconds = 3600 * 1000 * NANOSECONDS_PER_MILLISECOND});
+            jobs, TB_TEMPORARY(tb_job_description, .function = count_one, .argument = &ran,
+                               .delay_nanoseconds = 3600 * 1000 * NANOSECONDS_PER_MILLISECOND));
     }
     for (size_t index = 0; index < MANY_JOBS; index++)
     {
@@ -126,16 +121,16 @@ TB_TEST(jobs_allocator, a_scheduler_takes_its_memory_from_its_allocator)
  * of one leaves the other's count as it was. */
 TB_TEST(jobs_allocator, two_schedulers_keep_their_memory_apart)
 {
-    tb_counting_allocator busy_counting = {0};
-    tb_counting_allocator idle_counting = {0};
+    tb_counting_allocator busy_counting = TB_ZERO;
+    tb_counting_allocator idle_counting = TB_ZERO;
     const tb_allocator busy_allocator = tb_counting_allocator_start(&busy_counting);
     const tb_allocator idle_allocator = tb_counting_allocator_start(&idle_counting);
     tb_platform_atomic_size ran = {0};
 
-    tb_jobs *const busy =
-        tb_jobs_create(&(tb_jobs_options){.worker_count = 2, .allocator = &busy_allocator});
-    tb_jobs *const idle =
-        tb_jobs_create(&(tb_jobs_options){.worker_count = 2, .allocator = &idle_allocator});
+    tb_jobs *const busy = tb_jobs_create(
+        TB_TEMPORARY(tb_jobs_options, .worker_count = 2, .allocator = &busy_allocator));
+    tb_jobs *const idle = tb_jobs_create(
+        TB_TEMPORARY(tb_jobs_options, .worker_count = 2, .allocator = &idle_allocator));
     const size_t idle_made = tb_counting_allocator_made(&idle_counting);
     const size_t busy_at_rest = tb_counting_allocator_live(&busy_counting);
 

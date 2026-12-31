@@ -101,7 +101,7 @@ TB_TEST(platform_clipboard_transfer, the_store_answers_for_what_it_holds)
 
     TB_TEST_REQUIRE_UINT(tb_clipboard_store_read(&store, TB_CLIPBOARD_TEXT, &bytes, &length), ==,
                          TB_CLIPBOARD_OK);
-    TB_TEST_EXPECT_STRING(bytes, ==, "na\xC3\xAFve");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "na\xC3\xAFve");
     TB_TEST_EXPECT_UINT(length, ==, 6);
     tb_free(bytes);
     TB_TEST_EXPECT_UINT(tb_clipboard_store_read(&store, "text/html", &bytes, &length), ==,
@@ -110,11 +110,11 @@ TB_TEST(platform_clipboard_transfer, the_store_answers_for_what_it_holds)
     /* UTF-8 for the names that mean it, Latin-1 for the one that is. */
     bytes = tb_clipboard_store_serve(&store, "UTF8_STRING", &length);
     TB_TEST_EXPECT_UINT(length, ==, 6);
-    TB_TEST_EXPECT_STRING(bytes, ==, "na\xC3\xAFve");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "na\xC3\xAFve");
     tb_free(bytes);
     bytes = tb_clipboard_store_serve(&store, "STRING", &length);
     TB_TEST_EXPECT_UINT(length, ==, 5);
-    TB_TEST_EXPECT_STRING(bytes, ==, "na\xEFve");
+    TB_TEST_EXPECT_STRING((const char *)bytes, ==, "na\xEFve");
     tb_free(bytes);
     bytes = tb_clipboard_store_serve(&store, "application/x-test", &length);
     TB_TEST_EXPECT_UINT(length, ==, 3);
@@ -136,7 +136,7 @@ TB_TEST(platform_clipboard_transfer, the_store_answers_for_what_it_holds)
 /* Content that fits in one answer is all there at once. */
 TB_TEST(platform_clipboard_transfer, a_whole_answer_is_the_content)
 {
-    tb_clipboard_incoming incoming = {0};
+    tb_clipboard_incoming incoming = TB_ZERO;
     size_t length = 0;
     char *bytes = NULL;
 
@@ -146,7 +146,7 @@ TB_TEST(platform_clipboard_transfer, a_whole_answer_is_the_content)
     tb_clipboard_incoming_answer(&incoming, false, false, "whole", 5);
     TB_TEST_EXPECT(tb_clipboard_incoming_finished(&incoming));
     TB_TEST_EXPECT_UINT(incoming.state, ==, TB_CLIPBOARD_INCOMING_DONE);
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_EXPECT_UINT(length, ==, 5);
     TB_TEST_EXPECT_STRING(bytes, ==, "whole");
     tb_free(bytes);
@@ -156,7 +156,7 @@ TB_TEST(platform_clipboard_transfer, a_whole_answer_is_the_content)
     /* Content of no bytes is content. */
     tb_clipboard_incoming_begin(&incoming, TB_CLIPBOARD_TRANSFER_LIMIT);
     tb_clipboard_incoming_answer(&incoming, false, false, NULL, 0);
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_REQUIRE_POINTER(bytes, !=, NULL);
     TB_TEST_EXPECT_UINT(length, ==, 0);
     TB_TEST_EXPECT_STRING(bytes, ==, "");
@@ -181,8 +181,8 @@ TB_TEST(platform_clipboard_transfer, parts_are_joined_until_an_empty_one)
         PARTS = 37,
         PART_SIZE = 5000
     };
-    tb_clipboard_incoming incoming = {0};
-    char *const part = tb_malloc(PART_SIZE);
+    tb_clipboard_incoming incoming = TB_ZERO;
+    char *const part = (char *)tb_malloc(PART_SIZE);
     size_t length = 0;
     char *bytes = NULL;
     bool in_order = true;
@@ -207,7 +207,7 @@ TB_TEST(platform_clipboard_transfer, parts_are_joined_until_an_empty_one)
     TB_TEST_EXPECT_UINT(incoming.state, ==, TB_CLIPBOARD_INCOMING_DONE);
     /* A part after the end is not this transfer's either. */
     tb_clipboard_incoming_part(&incoming, "late", 4);
-    bytes = tb_clipboard_incoming_take(&incoming, &length);
+    bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
     TB_TEST_REQUIRE_POINTER(bytes, !=, NULL);
     TB_TEST_REQUIRE_UINT(length, ==, (size_t)(PARTS - 1) * PART_SIZE + 17u);
     for (size_t index = 0; index < length; index++)
@@ -223,7 +223,7 @@ TB_TEST(platform_clipboard_transfer, parts_are_joined_until_an_empty_one)
 /* More than the limit is refused as too large, and what came is let go. */
 TB_TEST(platform_clipboard_transfer, content_over_the_limit_is_too_large)
 {
-    tb_clipboard_incoming incoming = {0};
+    tb_clipboard_incoming incoming = TB_ZERO;
     size_t length = 0;
 
     tb_clipboard_incoming_begin(&incoming, 10);
@@ -251,7 +251,7 @@ TB_TEST(platform_clipboard_transfer, content_over_the_limit_is_too_large)
     TB_TEST_EXPECT_UINT(incoming.state, ==, TB_CLIPBOARD_INCOMING_DONE);
     tb_clipboard_incoming_append(&incoming, "more", 4);
     {
-        char *const bytes = tb_clipboard_incoming_take(&incoming, &length);
+        char *const bytes = (char *)tb_clipboard_incoming_take(&incoming, &length);
         TB_TEST_EXPECT_STRING(bytes, ==, "piped");
         tb_free(bytes);
     }

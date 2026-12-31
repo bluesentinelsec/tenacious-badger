@@ -105,7 +105,7 @@ typedef struct ran
 
 static void run_add(void *user, const tb_text *words, size_t count)
 {
-    ran *const seen = user;
+    ran *const seen = (ran *)user;
 
     seen->calls++;
     seen->words = count;
@@ -127,7 +127,7 @@ TB_TEST(level_console, a_command_is_run_remembered_and_completed)
         {.name = "close", .usage = "close", .help = "Close.", .run = run_add},
     };
     level_console console = {0};
-    tb_text words[LEVEL_CONSOLE_WORDS] = {0};
+    tb_text words[LEVEL_CONSOLE_WORDS] = TB_ZERO;
     ran seen = {0};
 
     level_console_init(&console);
@@ -234,7 +234,7 @@ TB_TEST(level_assets, the_catalog_is_shown_through_a_filter)
 TB_TEST(level_assets, thumbnails_are_drawn_as_they_are_wanted)
 {
     level_assets assets = {0};
-    uint8_t *const pixels = tb_calloc(1, LEVEL_THUMBNAIL_BYTES);
+    uint8_t *const pixels = (uint8_t *)tb_calloc(1, LEVEL_THUMBNAIL_BYTES);
     const size_t middle =
         ((size_t)LEVEL_THUMBNAIL_SIDE / 2u * LEVEL_THUMBNAIL_SIDE + LEVEL_THUMBNAIL_SIDE / 2u) * 4u;
 
@@ -291,7 +291,7 @@ TB_TEST(level_timeline, a_time_and_its_place_are_each_others_inverse)
 {
     static const float zooms[] = {0.05f, 0.3f, 1.0f, 4.0f, 17.0f, 40.0f};
     const tb_canvas_rect rect = {40.0f, 300.0f, 900.0f, 200.0f};
-    level_timeline timeline = {0};
+    level_timeline timeline = TB_ZERO;
 
     level_timeline_init(&timeline);
     const tb_canvas_rect keys = level_timeline_keys_rect(&timeline, rect);
@@ -358,8 +358,8 @@ TB_TEST(level_timeline, a_key_is_found_under_the_mouse_among_thousands)
     static const float zooms[] = {0.2f, 1.0f, 6.0f, 30.0f};
     static level_world world;
     const tb_canvas_rect rect = {0.0f, 0.0f, 1000.0f, 400.0f};
-    level_timeline timeline = {0};
-    level_track tracks[ACTORS * LEVEL_CHANNEL_COUNT] = {0};
+    level_timeline timeline = TB_ZERO;
+    level_track tracks[(size_t)ACTORS * (size_t)LEVEL_CHANNEL_COUNT] = TB_ZERO;
     uint32_t actors[ACTORS] = {0};
 
     level_world_init_empty(&world);
@@ -377,9 +377,9 @@ TB_TEST(level_timeline, a_key_is_found_under_the_mouse_among_thousands)
     {
         for (size_t key = 0; key < KEYS_EACH; key++)
         {
-            (void)level_put_key(&world, &(level_key){.actor = actors[actor],
-                                                     .time = (float)key * 0.25f,
-                                                     .x = (float)key * 0.1f});
+            (void)level_put_key(&world,
+                                TB_TEMPORARY(level_key, .actor = actors[actor],
+                                             .time = (float)key * 0.25f, .x = (float)key * 0.1f));
         }
     }
     TB_TEST_EXPECT_UINT(world.key_count, ==, ACTORS / 2 * KEYS_EACH);
@@ -414,18 +414,18 @@ TB_TEST(level_timeline, a_key_is_found_under_the_mouse_among_thousands)
         const float x = level_timeline_x(&timeline, rect, 7.25f);
         const float y = level_timeline_row_y(&timeline, rect, 4) + timeline.row * 0.5f;
         TB_TEST_EXPECT_UINT(level_timeline_row_at(&timeline, rect, y), ==, 4);
-        const uint32_t found =
-            level_timeline_key_at(&timeline, rect, &world, tracks, count, (tb_vec2){x, y});
+        const uint32_t found = level_timeline_key_at(&timeline, rect, &world, tracks, count,
+                                                     TB_LITERAL(tb_vec2){x, y});
         const float gap = level_timeline_x(&timeline, rect, 7.5f) - x;
         if (gap > 2.0f * LEVEL_TIMELINE_REACH)
         {
             TB_TEST_EXPECT_UINT(found, ==, wanted);
             TB_TEST_EXPECT_UINT(level_timeline_key_at(&timeline, rect, &world, tracks, count,
-                                                      (tb_vec2){x + gap * 0.5f, y}),
+                                                      TB_LITERAL(tb_vec2){x + gap * 0.5f, y}),
                                 ==, 0);
             /* A little off it is still it. */
             TB_TEST_EXPECT_UINT(level_timeline_key_at(&timeline, rect, &world, tracks, count,
-                                                      (tb_vec2){x + 3.0f, y}),
+                                                      TB_LITERAL(tb_vec2){x + 3.0f, y}),
                                 ==, wanted);
         }
         else
@@ -436,14 +436,15 @@ TB_TEST(level_timeline, a_key_is_found_under_the_mouse_among_thousands)
         /* The row of an actor without keys has none; nor has the ruler,
          * the names, or a row past the last. */
         TB_TEST_EXPECT_UINT(level_timeline_key_at(&timeline, rect, &world, tracks, count,
-                                                  (tb_vec2){x, rect.y + 4.0f}),
+                                                  TB_LITERAL(tb_vec2){x, rect.y + 4.0f}),
                             ==, 0);
         TB_TEST_EXPECT_UINT(level_timeline_key_at(&timeline, rect, &world, tracks, count,
-                                                  (tb_vec2){rect.x + 10.0f, y}),
+                                                  TB_LITERAL(tb_vec2){rect.x + 10.0f, y}),
                             ==, 0);
         TB_TEST_EXPECT_UINT(
-            level_timeline_key_at(&timeline, rect, &world, tracks, count,
-                                  (tb_vec2){x, level_timeline_row_y(&timeline, rect, count + 3u)}),
+            level_timeline_key_at(
+                &timeline, rect, &world, tracks, count,
+                TB_LITERAL(tb_vec2){x, level_timeline_row_y(&timeline, rect, count + 3u)}),
             ==, 0);
     }
     TB_TEST_EXPECT(level_timeline_row_at(&timeline, rect, rect.y + 2.0f) == SIZE_MAX);

@@ -72,7 +72,8 @@ static void draw_arcs(tb_widget widget, tb_gui_paint *paint, void *user)
 
     (void)user;
     tb_gui_paint_arc(paint, center, 50.0f, 0.0f, 0.25f, 4.0f, red);
-    tb_gui_paint_arc(paint, (tb_vec2){rect.x - 500.0f, rect.y}, 20.0f, 0.0f, 1.0f, 4.0f, green);
+    tb_gui_paint_arc(paint, TB_LITERAL(tb_vec2){rect.x - 500.0f, rect.y}, 20.0f, 0.0f, 1.0f, 4.0f,
+                     green);
     tb_gui_paint_arc(paint, center, 50.0f, 0.5f, 0.5f, 4.0f, green);
     tb_gui_paint_arc(paint, center, 0.0f, 0.0f, 1.0f, 4.0f, green);
 }
@@ -87,8 +88,9 @@ TB_TEST(gui_hud, an_arc_turns_clockwise_from_the_top)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget canvas = tb_canvas_widget(
         tb_gui_root(fixture.gui),
-        &(tb_canvas_widget_desc){.width = 200.0f, .height = 200.0f, .draw = draw_arcs});
-    TB_TEST_REQUIRE(tb_grid(canvas, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+        TB_TEMPORARY(tb_canvas_widget_desc, .width = 200.0f, .height = 200.0f, .draw = draw_arcs));
+    TB_TEST_REQUIRE(
+        tb_grid(canvas, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     gui_update(&fixture);
 
     const tb_canvas_rect rect = tb_widget_rect(canvas);
@@ -114,8 +116,9 @@ TB_TEST(gui_hud, a_radial_indicator_fills_as_far_as_its_value)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget radial = tb_radial(
-        tb_gui_root(fixture.gui), &(tb_radial_desc){.maximum = 8.0f, .value = 0.0f, .size = 80.0f});
+    const tb_widget radial =
+        tb_radial(tb_gui_root(fixture.gui),
+                  TB_TEMPORARY(tb_radial_desc, .maximum = 8.0f, .value = 0.0f, .size = 80.0f));
     TB_TEST_REQUIRE(tb_grid(radial, NULL));
     gui_update(&fixture);
     TB_TEST_EXPECT_FLOAT_NEAR(tb_widget_rect(radial).width, 80.0f, 1e-3);
@@ -146,13 +149,14 @@ TB_TEST(gui_hud, a_radial_indicator_that_drains_ends_at_the_top)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
-    const tb_widget fills = tb_radial(root, &(tb_radial_desc){.value = 0.25f, .size = 100.0f});
-    const tb_widget drains =
-        tb_radial(root, &(tb_radial_desc){.value = 0.25f, .size = 100.0f, .drains = true});
+    const tb_widget fills =
+        tb_radial(root, TB_TEMPORARY(tb_radial_desc, .value = 0.25f, .size = 100.0f));
+    const tb_widget drains = tb_radial(
+        root, TB_TEMPORARY(tb_radial_desc, .value = 0.25f, .size = 100.0f, .drains = true));
     tb_theme *const theme = tb_theme_create();
     TB_TEST_REQUIRE(tb_theme_set_color(theme, "Radial", "fill_color", 0, red));
     tb_gui_set_style_theme(fixture.gui, theme);
-    TB_TEST_REQUIRE(tb_grid(fills, &(tb_grid_options){.column = 0}));
+    TB_TEST_REQUIRE(tb_grid(fills, TB_TEMPORARY(tb_grid_options, .column = 0)));
     gui_update(&fixture);
     const tb_canvas_rect rect = tb_widget_rect(fills);
     const lines filled = lines_of(&fixture, red);
@@ -162,7 +166,7 @@ TB_TEST(gui_hud, a_radial_indicator_that_drains_ends_at_the_top)
     TB_TEST_EXPECT_FLOAT_NEAR(filled.last.y, rect.y + 50.0f, 1e-2);
 
     tb_grid_forget(fills);
-    TB_TEST_REQUIRE(tb_grid(drains, &(tb_grid_options){.column = 0}));
+    TB_TEST_REQUIRE(tb_grid(drains, TB_TEMPORARY(tb_grid_options, .column = 0)));
     gui_update(&fixture);
     const tb_canvas_rect place = tb_widget_rect(drains);
     const lines left = lines_of(&fixture, red);
@@ -182,17 +186,17 @@ TB_TEST(gui_hud, a_radial_indicator_that_drains_ends_at_the_top)
 TB_TEST(gui_hud, a_radial_indicator_shows_a_variable_and_lets_the_mouse_through)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_var left = tb_var_float(fixture.gui, 2.0);
     const tb_widget under = gui_box(root, 60.0f, 60.0f);
-    const tb_widget radial = tb_radial(
-        root,
-        &(tb_radial_desc){.variable = left, .maximum = 4.0f, .size = 60.0f, .thickness = 6.0f});
+    const tb_widget radial =
+        tb_radial(root, TB_TEMPORARY(tb_radial_desc, .variable = left, .maximum = 4.0f,
+                                     .size = 60.0f, .thickness = 6.0f));
     const tb_widget inside = gui_box(radial, 10.0f, 10.0f);
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_grid(under, NULL));
     TB_TEST_REQUIRE(tb_grid(radial, NULL));
@@ -211,7 +215,7 @@ TB_TEST(gui_hud, a_radial_indicator_shows_a_variable_and_lets_the_mouse_through)
     TB_TEST_EXPECT(held.x + held.width <= ring.x + ring.width - 6.0f + 1e-3f);
     TB_TEST_EXPECT_FLOAT_NEAR(held.x + held.width * 0.5f, ring.x + ring.width * 0.5f, 0.5);
 
-    gui_click(&fixture, (tb_vec2){ring.x + 3.0f, ring.y + ring.height * 0.5f});
+    gui_click(&fixture, TB_LITERAL(tb_vec2){ring.x + 3.0f, ring.y + ring.height * 0.5f});
     TB_TEST_EXPECT_UINT(gui_log_count(&log, TB_GUI_EVENT_CLICK, under), ==, 1);
     gui_fixture_close(&fixture);
 }
@@ -230,7 +234,7 @@ static void run(gui_fixture *fixture, double seconds, double step)
 
 static float opacity_of(tb_widget widget)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, "opacity", &value));
     return value.number;
@@ -243,9 +247,10 @@ TB_TEST(gui_hud, a_toast_comes_stays_and_goes_by_itself)
     gui_fixture fixture = {0};
 
     gui_fixture_open(&fixture, 1.0f);
-    const tb_widget toasts =
-        tb_toasts(tb_gui_root(fixture.gui), &(tb_toasts_desc){.seconds = 1.0, .width = 200.0f});
-    TB_TEST_REQUIRE(tb_grid(toasts, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_E}));
+    const tb_widget toasts = tb_toasts(
+        tb_gui_root(fixture.gui), TB_TEMPORARY(tb_toasts_desc, .seconds = 1.0, .width = 200.0f));
+    TB_TEST_REQUIRE(
+        tb_grid(toasts, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_E)));
     TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
 
     const tb_widget toast = tb_toast(toasts, "Quest updated");
@@ -266,7 +271,7 @@ TB_TEST(gui_hud, a_toast_comes_stays_and_goes_by_itself)
     TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
     /* A widget of the application's in the place is no toast, and is not
      * counted as one. */
-    const tb_widget other = tb_label(toasts, &(tb_label_desc){.text = "Mine"});
+    const tb_widget other = tb_label(toasts, TB_TEMPORARY(tb_label_desc, .text = "Mine"));
     TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
     tb_widget_destroy(other);
     TB_TEST_EXPECT_UINT(tb_gui_animation_count(fixture.gui), ==, 0);
@@ -284,9 +289,10 @@ TB_TEST(gui_hud, toasts_stack_and_the_oldest_makes_room)
     {
         gui_fixture fixture = {0};
         gui_fixture_open(&fixture, 1.0f);
-        const tb_widget toasts =
-            tb_toasts(tb_gui_root(fixture.gui), &(tb_toasts_desc){.seconds = 2.0, .most = 2});
-        TB_TEST_REQUIRE(tb_grid(toasts, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_E}));
+        const tb_widget toasts = tb_toasts(tb_gui_root(fixture.gui),
+                                           TB_TEMPORARY(tb_toasts_desc, .seconds = 2.0, .most = 2));
+        TB_TEST_REQUIRE(
+            tb_grid(toasts, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_E)));
 
         const tb_widget first = tb_toast(toasts, "One");
         const tb_widget second = tb_toast(toasts, "Two");
@@ -327,7 +333,7 @@ TB_TEST(gui_hud, toasts_stack_and_the_oldest_makes_room)
 TB_TEST(gui_hud, a_toast_is_dismissed_and_lets_the_mouse_through)
 {
     gui_fixture fixture = {0};
-    gui_log log = {0};
+    gui_log log = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
@@ -362,10 +368,11 @@ TB_TEST(gui_hud, a_heads_up_display_at_rest_allocates_nothing)
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_var left = tb_var_float(fixture.gui, 0.0);
-    const tb_widget radial = tb_radial(root, &(tb_radial_desc){.variable = left, .drains = true});
+    const tb_widget radial =
+        tb_radial(root, TB_TEMPORARY(tb_radial_desc, .variable = left, .drains = true));
     const tb_widget toasts = tb_toasts(root, NULL);
     TB_TEST_REQUIRE(tb_grid(radial, NULL));
-    TB_TEST_REQUIRE(tb_grid(toasts, &(tb_grid_options){.column = 1}));
+    TB_TEST_REQUIRE(tb_grid(toasts, TB_TEMPORARY(tb_grid_options, .column = 1)));
     (void)tb_toast(toasts, "Warm up");
     run(&fixture, 5.0, 1.0 / 30.0);
     TB_TEST_EXPECT_UINT(tb_toasts_count(toasts), ==, 0);
@@ -395,14 +402,12 @@ TB_TEST(gui_hud, an_animation_that_waits_does_not_replace_the_one_it_waits_for)
     const tb_widget box = gui_box(tb_gui_root(fixture.gui), 50.0f, 50.0f);
     TB_TEST_REQUIRE(tb_grid(box, NULL));
     TB_TEST_REQUIRE(tb_widget_set_opacity(box, 0.0f));
-    const tb_animation in = tb_widget_animate(
-        box,
-        &(tb_animation_desc){.property = "opacity", .to = tb_gui_float(1.0f), .duration = 0.2});
-    const tb_animation out = tb_widget_animate(box, &(tb_animation_desc){.property = "opacity",
-                                                                         .to = tb_gui_float(0.0f),
-                                                                         .duration = 0.2,
-                                                                         .delay = 0.3,
-                                                                         .after = in});
+    const tb_animation in =
+        tb_widget_animate(box, TB_TEMPORARY(tb_animation_desc, .property = "opacity",
+                                            .to = tb_gui_float(1.0f), .duration = 0.2));
+    const tb_animation out = tb_widget_animate(
+        box, TB_TEMPORARY(tb_animation_desc, .property = "opacity", .to = tb_gui_float(0.0f),
+                          .duration = 0.2, .delay = 0.3, .after = in));
     TB_TEST_EXPECT(tb_animation_running(in));
     TB_TEST_EXPECT(tb_animation_running(out));
     run(&fixture, 0.3, 1.0 / 60.0);
@@ -429,7 +434,7 @@ TB_TEST(gui_hud, a_widget_made_visible_takes_the_focus_at_once)
     tb_gui_stats stats = {0};
 
     TB_TEST_REQUIRE(tb_grid(shown, NULL));
-    TB_TEST_REQUIRE(tb_grid(hidden, &(tb_grid_options){.column = 1}));
+    TB_TEST_REQUIRE(tb_grid(hidden, TB_TEMPORARY(tb_grid_options, .column = 1)));
     tb_widget_set_visible(hidden, false);
     gui_update(&fixture);
     TB_TEST_REQUIRE(tb_widget_focus(shown));
@@ -462,7 +467,7 @@ typedef struct row
 
 static void row_drop(const tb_gui_event *event, void *user)
 {
-    row *const made = user;
+    row *const made = (row *)user;
 
     for (int slot = 0; slot < 3; slot++)
     {
@@ -483,7 +488,7 @@ static void row_drop(const tb_gui_event *event, void *user)
 
 static void row_end(const tb_gui_event *event, void *user)
 {
-    row *const made = user;
+    row *const made = (row *)user;
 
     made->ended++;
     made->took = event->dropped;
@@ -492,7 +497,7 @@ static void row_end(const tb_gui_event *event, void *user)
 static void row_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_gui_drag *drag,
                         void *user)
 {
-    row *const made = user;
+    row *const made = (row *)user;
 
     made->pictures++;
     made->pictured = rect;
@@ -502,13 +507,13 @@ static void row_picture(tb_gui_paint *paint, tb_canvas_rect rect, const tb_gui_d
 
 static void open_row(row *made)
 {
-    *made = (row){.dropped_on = -1};
+    *made = TB_LITERAL(row){.dropped_on = -1};
     gui_fixture_open(&made->fixture, 1.0f);
     const tb_widget root = tb_gui_root(made->fixture.gui);
     for (int slot = 0; slot < 3; slot++)
     {
         made->slots[slot] = gui_box_of(root, gui_focus_box_class(), 60.0f, 60.0f);
-        TB_TEST_REQUIRE(tb_grid(made->slots[slot], &(tb_grid_options){.column = slot}));
+        TB_TEST_REQUIRE(tb_grid(made->slots[slot], TB_TEMPORARY(tb_grid_options, .column = slot)));
         TB_TEST_REQUIRE(tb_bind(made->slots[slot], TB_GUI_EVENT_DROP, row_drop, made));
         TB_TEST_REQUIRE(tb_bind(made->slots[slot], TB_GUI_EVENT_DRAG_END, row_end, made));
     }
@@ -519,13 +524,11 @@ static bool row_carry(row *made, int from)
 {
     const int number = 41;
 
-    return tb_widget_carry(made->slots[from], &(tb_gui_drag_desc){.type = "item",
-                                                                  .data = &number,
-                                                                  .size = sizeof(number),
-                                                                  .text = "Tonic",
-                                                                  .picture = row_picture,
-                                                                  .picture_size = {32.0f, 32.0f},
-                                                                  .user = made});
+    return tb_widget_carry(made->slots[from],
+                           TB_TEMPORARY(tb_gui_drag_desc, .type = "item", .data = &number,
+                                        .size = sizeof(number), .text = "Tonic",
+                                        .picture = row_picture, .picture_size = {32.0f, 32.0f},
+                                        .user = made));
 }
 
 /* What is picked up is over the widget with the focus: it follows the focus
@@ -533,8 +536,8 @@ static bool row_carry(row *made, int from)
  * puts it down on the one it is over. */
 TB_TEST(gui_carry, what_is_carried_follows_the_focus_and_accept_puts_it_down)
 {
-    row made = {0};
-    gui_log logs[3] = {0};
+    row made = TB_ZERO;
+    gui_log logs[3] = TB_ZERO;
 
     open_row(&made);
     for (int slot = 0; slot < 3; slot++)
@@ -579,7 +582,7 @@ TB_TEST(gui_carry, what_is_carried_follows_the_focus_and_accept_puts_it_down)
  * lets go of what is carried, with nothing dropped anywhere. */
 TB_TEST(gui_carry, a_drop_refused_and_back_both_end_with_nothing_taken)
 {
-    row made = {0};
+    row made = TB_ZERO;
 
     open_row(&made);
     made.refuse = true;
@@ -601,7 +604,8 @@ TB_TEST(gui_carry, a_drop_refused_and_back_both_end_with_nothing_taken)
     TB_TEST_EXPECT(!made.took);
     TB_TEST_EXPECT(tb_gui_dragging(made.fixture.gui) == NULL);
     /* A stale source carries nothing. */
-    TB_TEST_EXPECT(!tb_widget_carry(TB_WIDGET_NONE, &(tb_gui_drag_desc){.type = "item"}));
+    TB_TEST_EXPECT(
+        !tb_widget_carry(TB_WIDGET_NONE, TB_TEMPORARY(tb_gui_drag_desc, .type = "item")));
     gui_fixture_close(&made.fixture);
 }
 
@@ -610,7 +614,7 @@ TB_TEST(gui_carry, a_drop_refused_and_back_both_end_with_nothing_taken)
  * keys carry it. */
 TB_TEST(gui_carry, what_is_dragged_is_drawn_as_its_picture)
 {
-    row made = {0};
+    row made = TB_ZERO;
     const int number = 3;
 
     open_row(&made);
@@ -626,13 +630,10 @@ TB_TEST(gui_carry, what_is_dragged_is_drawn_as_its_picture)
     tb_gui_cancel_drag(made.fixture.gui);
 
     /* By the mouse, from a drag source. */
-    TB_TEST_REQUIRE(
-        tb_drag_source(made.slots[0], &(tb_gui_drag_desc){.type = "item",
-                                                          .data = &number,
-                                                          .size = sizeof(number),
-                                                          .picture = row_picture,
-                                                          .picture_size = {24.0f, 20.0f},
-                                                          .user = &made}));
+    TB_TEST_REQUIRE(tb_drag_source(made.slots[0],
+                                   TB_TEMPORARY(tb_gui_drag_desc, .type = "item", .data = &number,
+                                                .size = sizeof(number), .picture = row_picture,
+                                                .picture_size = {24.0f, 20.0f}, .user = &made)));
     const tb_vec2 from = gui_middle(tb_widget_rect(made.slots[0]));
     gui_move(&made.fixture, from.x, from.y);
     gui_press(&made.fixture, TB_MOUSE_BUTTON_LEFT);
@@ -664,7 +665,7 @@ typedef struct card
 
 static void fill_card(const tb_gui_event *event, void *user)
 {
-    card *const shown = user;
+    card *const shown = (card *)user;
 
     shown->filled++;
     (void)tb_widget_set_text(shown->label, tb_widget_equal(event->target, shown->slots[0])
@@ -675,7 +676,7 @@ static void fill_card(const tb_gui_event *event, void *user)
 /* Whether a widget's text is this. */
 static bool says(tb_widget widget, const char *text)
 {
-    tb_gui_value value = {0};
+    tb_gui_value value = TB_ZERO;
 
     TB_TEST_REQUIRE(tb_widget_get(widget, "text", &value));
     return value.text.length == tb_str_length(text) &&
@@ -689,21 +690,22 @@ static bool says(tb_widget widget, const char *text)
 TB_TEST(gui_card, a_tooltip_of_widgets_is_filled_for_the_widget_it_is_shown_for)
 {
     gui_fixture fixture = {0};
-    card shown = {0};
-    gui_log log = {0};
+    card shown = TB_ZERO;
+    gui_log log = TB_ZERO;
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget root = tb_gui_root(fixture.gui);
     const tb_widget bag = tb_frame(root, NULL);
-    TB_TEST_REQUIRE(tb_grid(bag, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(bag, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     for (int slot = 0; slot < 2; slot++)
     {
         shown.slots[slot] = gui_box(bag, 60.0f, 60.0f);
-        TB_TEST_REQUIRE(tb_grid(shown.slots[slot], &(tb_grid_options){.column = slot}));
+        TB_TEST_REQUIRE(tb_grid(shown.slots[slot], TB_TEMPORARY(tb_grid_options, .column = slot)));
     }
-    const tb_widget tip =
-        tb_tooltip(bag, &(tb_tooltip_desc){.delay = 0.1f, .command = fill_card, .user = &shown});
-    shown.label = tb_label(tip, &(tb_label_desc){.text = ""});
+    const tb_widget tip = tb_tooltip(
+        bag, TB_TEMPORARY(tb_tooltip_desc, .delay = 0.1f, .command = fill_card, .user = &shown));
+    shown.label = tb_label(tip, TB_TEMPORARY(tb_label_desc, .text = ""));
     TB_TEST_REQUIRE(tb_grid(shown.label, NULL));
     gui_record_all(shown.slots[0], &log);
     gui_update(&fixture);
@@ -755,9 +757,10 @@ TB_TEST(gui_card, a_card_is_placed_under_its_tooltip_s_text)
 
     gui_fixture_open(&fixture, 1.0f);
     const tb_widget box = gui_box(tb_gui_root(fixture.gui), 60.0f, 60.0f);
-    TB_TEST_REQUIRE(tb_grid(box, &(tb_grid_options){.sticky = TB_STICKY_N | TB_STICKY_W}));
+    TB_TEST_REQUIRE(
+        tb_grid(box, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_N | TB_STICKY_W)));
     const tb_widget tip =
-        tb_tooltip(box, &(tb_tooltip_desc){.text = "Heron Spear", .delay = 0.05f});
+        tb_tooltip(box, TB_TEMPORARY(tb_tooltip_desc, .text = "Heron Spear", .delay = 0.05f));
     const tb_widget body = gui_box(tip, 180.0f, 40.0f);
     TB_TEST_REQUIRE(tb_grid(body, NULL));
     const tb_vec2 middle = gui_middle(tb_widget_rect(box));

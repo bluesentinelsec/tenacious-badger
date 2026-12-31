@@ -42,18 +42,18 @@ static void open_yard(yard *opened)
     tb_light light = TB_LIGHT_INIT;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
 
-    *opened = (yard){0};
+    *opened = TB_LITERAL(yard){0};
     if (tb_window_system_open(NULL, &opened->system, NULL) != TB_WINDOW_OK)
     {
         TB_TEST_SKIP("no windowing here");
     }
-    TB_TEST_REQUIRE_UINT(
-        tb_window_create(opened->system,
-                         &(tb_window_options){.title = "rays", .width = 160, .height = 120},
-                         &opened->window, NULL),
-        ==, TB_WINDOW_OK);
+    TB_TEST_REQUIRE_UINT(tb_window_create(opened->system,
+                                          TB_TEMPORARY(tb_window_options, .title = "rays",
+                                                       .width = 160, .height = 120),
+                                          &opened->window, NULL),
+                         ==, TB_WINDOW_OK);
     options.window = opened->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     TB_TEST_REQUIRE_UINT(tb_renderer_create(&options, &opened->renderer, &error), ==, TB_RHI_OK);
     opened->quad = tb_mesh_create(opened->renderer, vertices, 3, indices, 3);
     opened->skinned = tb_skinned_mesh_create(opened->renderer, bent, 3, indices, 3);
@@ -61,7 +61,7 @@ static void open_yard(yard *opened)
     desc.alpha_cutoff = 0.5f;
     opened->cut = tb_material_create(opened->renderer, &desc);
     light.kind = TB_LIGHT_DIRECTIONAL;
-    light.direction = (tb_vec3){0, -1, -1};
+    light.direction = TB_LITERAL(tb_vec3){0, -1, -1};
     TB_TEST_REQUIRE(tb_renderer_add_light(opened->renderer, &light).id != 0);
 }
 
@@ -96,18 +96,19 @@ static void draw_things(yard *opened, int things, int frames)
 
     for (int frame = 0; frame < frames; frame++)
     {
-        TB_TEST_REQUIRE(tb_renderer_begin_frame(opened->renderer, &camera, (tb_vec4){0, 0, 0, 1}));
+        TB_TEST_REQUIRE(
+            tb_renderer_begin_frame(opened->renderer, &camera, TB_LITERAL(tb_vec4){0, 0, 0, 1}));
         for (int thing = 0; thing < things; thing++)
         {
-            const tb_mat4 place = tb_mat4_from_trs((tb_vec3){(float)thing, 0, -5.0f},
-                                                   tb_quat_identity(), (tb_vec3){1, 1, 1});
+            const tb_mat4 place =
+                tb_mat4_from_trs(TB_LITERAL(tb_vec3){(float)thing, 0, -5.0f}, tb_quat_identity(),
+                                 TB_LITERAL(tb_vec3){1, 1, 1});
             tb_renderer_draw_mesh_material(opened->renderer, opened->quad, place, opened->solid);
             tb_renderer_draw_mesh_material(opened->renderer, opened->quad, place, opened->cut);
-            tb_renderer_draw_skinned(opened->renderer, &(tb_skinned_draw){.mesh = opened->skinned,
-                                                                          .transform = place,
-                                                                          .joints = &joint,
-                                                                          .joint_count = 1,
-                                                                          .color = {1, 1, 1, 1}});
+            tb_renderer_draw_skinned(opened->renderer,
+                                     TB_TEMPORARY(tb_skinned_draw, .mesh = opened->skinned,
+                                                  .transform = place, .joints = &joint,
+                                                  .joint_count = 1, .color = {1, 1, 1, 1}));
         }
         TB_TEST_REQUIRE_UINT(tb_renderer_end_frame(opened->renderer), ==, TB_RHI_OK);
     }
@@ -250,8 +251,8 @@ TB_TEST(rays, an_upscaler_that_denoises_stands_in_for_the_denoisers)
                                          .create = denoiser_create,
                                          .destroy = denoiser_destroy,
                                          .render_size = denoiser_render_size,
-                                         .denoises = denoiser_denoises,
-                                         .record = denoiser_record};
+                                         .record = denoiser_record,
+                                         .denoises = denoiser_denoises};
     static yard opened;
 
     open_yard(&opened);
@@ -288,8 +289,8 @@ TB_TEST(rays, what_is_behind_glass_is_settled_before_an_upscaler_denoises)
                                          .create = denoiser_create,
                                          .destroy = denoiser_destroy,
                                          .render_size = denoiser_render_size,
-                                         .denoises = denoiser_denoises,
-                                         .record = denoiser_record};
+                                         .record = denoiser_record,
+                                         .denoises = denoiser_denoises};
     static yard opened;
     tb_renderer_quality quality = TB_RENDERER_QUALITY_INIT;
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;

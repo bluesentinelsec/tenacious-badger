@@ -35,7 +35,7 @@ typedef struct file_case
 
 static void count_command(const tb_gui_event *event, void *user)
 {
-    file_case *const made = user;
+    file_case *const made = (file_case *)user;
 
     (void)event;
     made->commands++;
@@ -46,23 +46,22 @@ static void add_panel(file_case *made, const char *id, const char *beside, tb_do
 {
     const tb_widget panel = gui_box(made->dock, 20.0f, 20.0f);
 
-    TB_TEST_REQUIRE(tb_dock_add(
-        made->dock, panel,
-        &(tb_dock_panel_desc){
-            .id = id, .closable = true, .beside = beside, .side = side, .share = share}));
+    TB_TEST_REQUIRE(tb_dock_add(made->dock, panel,
+                                TB_TEMPORARY(tb_dock_panel_desc, .id = id, .closable = true,
+                                             .beside = beside, .side = side, .share = share)));
 }
 
 /* A dock over the whole GUI with an editor's panels: an outliner, a scene
  * over a console and its log, and an inspector. */
 static void open_editor(file_case *made)
 {
-    *made = (file_case){0};
+    *made = TB_LITERAL(file_case) TB_ZERO;
     gui_fixture_open(&made->fixture, 1.0f);
     const tb_widget root = tb_gui_root(made->fixture.gui);
-    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, &(tb_grid_track){.weight = 1.0f}));
-    made->dock = tb_dock(root, &(tb_dock_desc){.command = count_command, .user = made});
-    TB_TEST_REQUIRE(tb_grid(made->dock, &(tb_grid_options){.sticky = TB_STICKY_NSEW}));
+    TB_TEST_REQUIRE(tb_grid_row_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    TB_TEST_REQUIRE(tb_grid_column_configure(root, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f)));
+    made->dock = tb_dock(root, TB_TEMPORARY(tb_dock_desc, .command = count_command, .user = made));
+    TB_TEST_REQUIRE(tb_grid(made->dock, TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_NSEW)));
     add_panel(made, "scene", NULL, TB_DOCK_TAB, 0.0f);
     add_panel(made, "outliner", NULL, TB_DOCK_LEFT, 0.25f);
     add_panel(made, "inspector", NULL, TB_DOCK_RIGHT, 0.25f);
@@ -156,7 +155,7 @@ static const char small_workspace[] = "{\n"
 
 TB_TEST(gui_dock_file, a_workspace_is_written_as_the_format_says)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     char text[TEXT_CAPACITY] = {0};
 
     gui_fixture_open(&made.fixture, 1.0f);
@@ -170,8 +169,8 @@ TB_TEST(gui_dock_file, a_workspace_is_written_as_the_format_says)
     add_panel(&made, "inspector", NULL, TB_DOCK_RIGHT, 0.25f);
     add_panel(&made, "palette", NULL, TB_DOCK_FLOAT, 0.0f);
     add_panel(&made, "console", NULL, TB_DOCK_BOTTOM, 0.0f);
-    TB_TEST_REQUIRE(
-        tb_dock_float(made.dock, "palette", (tb_canvas_rect){40.0f, 60.5f, 300.0f, 200.0f}));
+    TB_TEST_REQUIRE(tb_dock_float(made.dock, "palette",
+                                  TB_LITERAL(tb_canvas_rect){40.0f, 60.5f, 300.0f, 200.0f}));
     TB_TEST_REQUIRE(tb_dock_close(made.dock, "console"));
     save_text(made.dock, text, sizeof(text));
     TB_TEST_EXPECT_STRING(text, ==, small_workspace);
@@ -188,7 +187,7 @@ TB_TEST(gui_dock_file, a_workspace_is_written_as_the_format_says)
  * saved: the text of it is the same, and so is where each panel is. */
 TB_TEST(gui_dock_file, a_workspace_saved_is_loaded_back_the_same)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     char saved[TEXT_CAPACITY] = {0};
     char again[TEXT_CAPACITY] = {0};
 
@@ -247,7 +246,7 @@ TB_TEST(gui_dock_file, a_workspace_arranges_the_panels_the_dock_has)
         " \"floating\": [{\"rect\": [10, 20, 300, 200], \"tabs\": [\"absent\"]},"
         "               {\"rect\": [50, 60, 320, 240], \"tabs\": [\"outliner\"]}],"
         " \"closed\": [\"log\", \"unknown\"]}";
-    file_case made = {0};
+    file_case made = TB_ZERO;
 
     open_editor(&made);
     add_panel(&made, "new", NULL, TB_DOCK_FLOAT, 0.0f);
@@ -401,7 +400,7 @@ static const tb_stream_functions refusing_functions = {.write_bytes = refusing_w
  * as it was. */
 TB_TEST(gui_dock_file, a_faulty_workspace_is_refused_and_changes_nothing)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     char before[TEXT_CAPACITY] = {0};
     char after[TEXT_CAPACITY] = {0};
 
@@ -410,7 +409,7 @@ TB_TEST(gui_dock_file, a_faulty_workspace_is_refused_and_changes_nothing)
     for (size_t index = 0; index < TB_TEST_COUNT_OF(refusals); index++)
     {
         const refusal *const fault = &refusals[index];
-        tb_gui_file_error error = {0};
+        tb_gui_file_error error = TB_ZERO;
 
         TB_TEST_CONTEXT("%s", fault->text);
         TB_TEST_EXPECT_UINT(load_text(made.dock, fault->text, &error), ==, fault->result);
@@ -426,7 +425,7 @@ TB_TEST(gui_dock_file, a_faulty_workspace_is_refused_and_changes_nothing)
     TB_TEST_EXPECT_UINT(tb_dock_load(made.dock, "[", 1, NULL, NULL), ==, TB_GUI_FILE_MALFORMED);
     TB_TEST_EXPECT_UINT(tb_dock_load(made.dock, NULL, 0, NULL, NULL), ==, TB_GUI_FILE_MALFORMED);
     /* Another kind of widget is no dock, and neither is a stale handle. */
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
     tb_stream sink = {0};
     const tb_widget scene = info_of(&made, "scene").widget;
     TB_TEST_EXPECT_UINT(load_text(scene, before, &error), ==, TB_GUI_FILE_INVALID);
@@ -449,11 +448,11 @@ TB_TEST(gui_dock_file, a_faulty_workspace_is_refused_and_changes_nothing)
  * than one is split, is refused. */
 TB_TEST(gui_dock_file, a_workspace_past_its_limits_is_refused)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     const size_t capacity = 96u * 1024u;
-    char *const text = tb_malloc(capacity);
+    char *const text = (char *)tb_malloc(capacity);
     size_t used = 0;
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
     open_editor(&made);
     used = tb_fmt_buffer(text, capacity, "%s\"closed\": [", HEAD);
@@ -485,7 +484,7 @@ TB_TEST(gui_dock_file, a_workspace_past_its_limits_is_refused)
 TB_TEST(gui_dock_file, damaged_workspaces_neither_crash_nor_change_the_dock)
 {
     static const char bytes[] = {'{', '}', '[', ']', '"', ',', ':', '0', 'x', ' ', '\0', '\n'};
-    file_case made = {0};
+    file_case made = TB_ZERO;
     char valid[TEXT_CAPACITY] = {0};
     char damaged[TEXT_CAPACITY] = {0};
     char after[TEXT_CAPACITY] = {0};
@@ -554,7 +553,7 @@ static bool memory_is_workspace(const char *name, size_t length)
 static tb_vfs_result memory_open(void *state, const char *name, size_t length,
                                  const tb_allocator *allocator, tb_stream *stream)
 {
-    memory_file *const file = state;
+    memory_file *const file = (memory_file *)state;
 
     if (file->missing || !memory_is_workspace(name, length))
     {
@@ -570,13 +569,13 @@ static tb_vfs_result memory_open(void *state, const char *name, size_t length,
 
 static tb_vfs_result memory_query(void *state, const char *name, size_t length, tb_vfs_info *info)
 {
-    const memory_file *const file = state;
+    const memory_file *const file = (const memory_file *)state;
 
     if (file->missing || !memory_is_workspace(name, length))
     {
         return TB_VFS_NOT_FOUND;
     }
-    *info = (tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
+    *info = TB_LITERAL(tb_vfs_info){.kind = TB_VFS_FILE, .size = file->length};
     return TB_VFS_OK;
 }
 
@@ -602,13 +601,14 @@ static const tb_vfs_source_functions memory_functions = {memory_open, memory_que
 /* A workspace is read through a VFS; one missing, or that fails, says so. */
 TB_TEST(gui_dock_file, a_workspace_loads_through_a_vfs)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     memory_file file = {.bytes = small_workspace, .length = sizeof(small_workspace) - 1};
     tb_vfs *const vfs = tb_vfs_create(NULL);
-    tb_gui_file_error error = {0};
+    tb_gui_file_error error = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_vfs_mount(vfs, "", 0, (tb_vfs_source){&memory_functions, &file}, 0), ==,
-                         TB_VFS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_vfs_mount(vfs, "", 0, TB_LITERAL(tb_vfs_source){&memory_functions, &file}, 0), ==,
+        TB_VFS_OK);
     open_editor(&made);
     TB_TEST_EXPECT_UINT(tb_dock_load_file(made.dock, vfs, WORKSPACE_PATH, &error), ==,
                         TB_GUI_FILE_OK);
@@ -640,7 +640,7 @@ TB_TEST(gui_dock_file, a_workspace_loads_through_a_vfs)
 /* A dock goes back to the arrangement it was told to remember. */
 TB_TEST(gui_dock_file, a_dock_goes_back_to_its_default)
 {
-    file_case made = {0};
+    file_case made = TB_ZERO;
     char remembered[TEXT_CAPACITY] = {0};
     char now[TEXT_CAPACITY] = {0};
 
@@ -668,7 +668,7 @@ TB_TEST(gui_dock_file, a_dock_goes_back_to_its_default)
 
 static tb_path_view view_of(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* The bytes of a file, terminated; false when there is none. */
@@ -711,12 +711,13 @@ TB_TEST(gui_dock_file, a_workspace_is_kept_in_a_file_between_runs)
     char written[TEXT_CAPACITY] = {0};
     char text[TEXT_CAPACITY] = {0};
     char original[TEXT_CAPACITY] = {0};
-    tb_gui_file_error error = {0};
-    file_case first = {0};
-    file_case second = {0};
+    tb_gui_file_error error = TB_ZERO;
+    file_case first = TB_ZERO;
+    file_case second = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     workspace_in(directory, folder, path, sizeof(path));
 
     open_editor(&first);
@@ -728,8 +729,9 @@ TB_TEST(gui_dock_file, a_workspace_is_kept_in_a_file_between_runs)
     TB_TEST_REQUIRE(tb_dock_place(first.dock, "inspector", "outliner", TB_DOCK_BOTTOM, 0.4f));
     gui_update(&first.fixture);
     TB_TEST_EXPECT(!read_file(path, written, sizeof(written)));
-    gui_click(&first.fixture, (tb_vec2){info_of(&first, "console").tab_rect.x + 6.0f,
-                                        gui_middle(info_of(&first, "console").tab_rect).y});
+    gui_click(&first.fixture,
+              TB_LITERAL(tb_vec2){info_of(&first, "console").tab_rect.x + 6.0f,
+                                  gui_middle(info_of(&first, "console").tab_rect).y});
     TB_TEST_EXPECT(info_of(&first, "console").selected);
     TB_TEST_REQUIRE(read_file(path, written, sizeof(written)));
     save_text(first.dock, text, sizeof(text));
@@ -777,11 +779,12 @@ TB_TEST(gui_dock_file, a_kept_file_at_fault_is_reported_and_written_over)
     char written[TEXT_CAPACITY] = {0};
     char text[TEXT_CAPACITY] = {0};
     char original[TEXT_CAPACITY] = {0};
-    tb_gui_file_error error = {0};
-    file_case made = {0};
+    tb_gui_file_error error = TB_ZERO;
+    file_case made = TB_ZERO;
 
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, directory, sizeof(directory)), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, directory, sizeof(directory)), ==,
+        TB_FS_OK);
     workspace_in(directory, folder, path, sizeof(path));
     TB_TEST_REQUIRE_UINT(tb_fs_make_directories(view_of(folder)), ==, TB_FS_OK);
     TB_TEST_REQUIRE_UINT(tb_fs_write_file(view_of(path), broken, sizeof(broken) - 1), ==, TB_FS_OK);

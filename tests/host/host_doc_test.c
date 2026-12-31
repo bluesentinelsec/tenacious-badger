@@ -36,7 +36,7 @@ typedef struct doc_run
 
 static void doc_capture_write(void *context, const char *bytes, size_t length)
 {
-    doc_capture *const into = context;
+    doc_capture *const into = (doc_capture *)context;
     const size_t room = DOC_CAPTURE_CAPACITY - 1 - into->length;
     const size_t taken = length < room ? length : room;
     memcpy(into->text + into->length, bytes, taken);
@@ -85,16 +85,17 @@ static void doc_write(const char *root, const char *name, const char *text)
 {
     char path[DOC_PATH_CAPACITY] = {0};
     doc_path(path, root, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
 }
 
 static void doc_remove(const char *root, const char *name)
 {
     char path[DOC_PATH_CAPACITY] = {0};
     doc_path(path, root, name);
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){path, tb_str_length(path)}), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)}), ==,
+                        TB_FS_OK);
 }
 
 /* Runs `badger doc` with its arguments in the test's project. */
@@ -119,12 +120,13 @@ static void doc_run_in_project(doc_run *result, const char *const *arguments, si
         line[index + 2u] = arguments[index];
     }
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
     doc_write(workspace, "project.json", doc_manifest);
     doc_write(workspace, "main.rb", "# Runs it.\ndef main(args)\nend\n");
     doc_path(lib, workspace, "lib");
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directory((tb_path_view){lib, tb_str_length(lib)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_make_directory(TB_LITERAL(tb_path_view){lib, tb_str_length(lib)}),
+                         ==, TB_FS_OK);
     doc_write(workspace, "lib/greeting.rb", doc_greeting);
     doc_write(workspace, "lib/report.rb", doc_report);
     doc_write(workspace, "lib/broken.rb", "class Broken\n  def x(\nend\n");
@@ -137,11 +139,12 @@ static void doc_run_in_project(doc_run *result, const char *const *arguments, si
     doc_remove(workspace, "lib/broken.rb");
     doc_remove(workspace, "lib/report.rb");
     doc_remove(workspace, "lib/greeting.rb");
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){lib, tb_str_length(lib)}), ==, TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){lib, tb_str_length(lib)}), ==,
+                        TB_FS_OK);
     doc_remove(workspace, "main.rb");
     doc_remove(workspace, "project.json");
-    TB_TEST_EXPECT_UINT(tb_fs_remove((tb_path_view){workspace, tb_str_length(workspace)}), ==,
-                        TB_FS_OK);
+    TB_TEST_EXPECT_UINT(tb_fs_remove(TB_LITERAL(tb_path_view){workspace, tb_str_length(workspace)}),
+                        ==, TB_FS_OK);
 }
 
 static bool doc_said(const doc_capture *capture, const char *expected)

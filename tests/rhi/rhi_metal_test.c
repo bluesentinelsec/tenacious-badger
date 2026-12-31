@@ -1,4 +1,5 @@
 #include "badger/arena.h"
+#include "badger/language.h"
 #include "badger/platform.h"
 #include "badger/rhi_native.h"
 #include "badger/shader.h"
@@ -29,7 +30,7 @@ TB_TEST(rhi_metal, fixed_bindings_are_read_within_the_shader_payload)
         "// tb_bind 1 3 0 1"};
     for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++)
     {
-        bindings = (tb_metal_bindings){0};
+        bindings = TB_LITERAL(tb_metal_bindings){0};
         shader.code = invalid[i];
         shader.size = tb_str_length(invalid[i]);
         TB_TEST_EXPECT(!tb_metal_read_bindings(&shader, &bindings));
@@ -63,11 +64,11 @@ static tb_rhi_shader compile(tb_rhi_device *device, const tb_shader_file *source
 {
     const tb_shader_compile_request request = {
         .source = {.path = source->path, .files = source, .file_count = 1},
-        .target = TB_SHADER_TARGET_MSL,
+        .entry_point = vertex ? "MainVS" : "MainPS",
         .stage = vertex ? TB_SHADER_STAGE_VERTEX : TB_SHADER_STAGE_PIXEL,
-        .entry_point = vertex ? "MainVS" : "MainPS"};
+        .target = TB_SHADER_TARGET_MSL};
     tb_arena *const arena = tb_arena_create(0);
-    tb_shader_compiled compiled = {0};
+    tb_shader_compiled compiled = TB_ZERO;
     const tb_shader_result made = tb_shader_compile(&request, arena, &compiled);
     TB_TEST_CONTEXT("%s", compiled.diagnostic_count > 0 ? compiled.diagnostics[0].message : "");
     TB_TEST_REQUIRE_UINT(made, ==, TB_SHADER_OK);
@@ -75,9 +76,8 @@ static tb_rhi_shader compile(tb_rhi_device *device, const tb_shader_file *source
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result result = tb_rhi_shader_create(
         device,
-        &(tb_rhi_shader_desc){.stage = vertex ? TB_RHI_STAGE_VERTEX : TB_RHI_STAGE_PIXEL,
-                              .code = compiled.code,
-                              .size = compiled.code_size},
+        TB_TEMPORARY(tb_rhi_shader_desc, .stage = vertex ? TB_RHI_STAGE_VERTEX : TB_RHI_STAGE_PIXEL,
+                     .code = compiled.code, .size = compiled.code_size),
         &shader, &error);
     tb_arena_destroy(arena);
     TB_TEST_CONTEXT("%s", error.message);
@@ -105,7 +105,7 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result result = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, &error);
     if (result == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -115,17 +115,16 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
     tb_rhi_buffer readback = {0};
     const tb_rhi_format format = TB_RHI_FORMAT_R8G8B8A8_UNORM;
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_texture_create(
-            device,
-            &(tb_rhi_texture_desc){
-                .format = format, .width = 16, .height = 16, .usage = TB_RHI_TEXTURE_RENDER_TARGET},
-            &target, &error),
+        tb_rhi_texture_create(device,
+                              TB_TEMPORARY(tb_rhi_texture_desc, .format = format, .width = 16,
+                                           .height = 16, .usage = TB_RHI_TEXTURE_RENDER_TARGET),
+                              &target, &error),
         ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            device, &(tb_rhi_buffer_desc){.size = 16 * 256, .memory = TB_RHI_MEMORY_READBACK},
-            &readback, &error),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 16 * 256,
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, &error),
+                         ==, TB_RHI_OK);
     tb_rhi_graphics_pipeline_desc desc = {.colors = {format}, .color_count = 1};
     desc.vertex = triangle(device, true);
     desc.pixel = triangle(device, false);
@@ -146,26 +145,28 @@ TB_TEST(rhi_metal, raster_triangle_reads_each_draws_constants)
             TB_TEST_EXPECT_HEX(pixel, ==, 0xff0000ffu);
         }
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
-                                                   .before = frame == 0 ? TB_RHI_STATE_COMMON
-                                                                        : TB_RHI_STATE_COPY_SOURCE,
-                                                   .after = TB_RHI_STATE_RENDER_TARGET});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target,
+                                              .before = frame == 0 ? TB_RHI_STATE_COMMON
+                                                                   : TB_RHI_STATE_COPY_SOURCE,
+                                              .after = TB_RHI_STATE_RENDER_TARGET));
         tb_rhi_cmd_begin_pass(
-            list, &(tb_rhi_pass){.colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
-                                 .color_count = 1});
+            list,
+            TB_TEMPORARY(tb_rhi_pass, .colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
+                         .color_count = 1));
         tb_rhi_cmd_viewport(list, 0, 0, 16, 16, 0, 1);
-        tb_rhi_cmd_scissor(list, (tb_rhi_rect){.width = 16, .height = 16});
+        tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){.width = 16, .height = 16});
         tb_rhi_cmd_begin_marker(list, "triangle");
         tb_rhi_cmd_pipeline(list, pipeline);
         tb_rhi_cmd_push_constants(list, colors[frame], sizeof(colors[frame]));
         tb_rhi_cmd_draw(list, 3, 1, 0, 0);
         tb_rhi_cmd_end_marker(list);
         tb_rhi_cmd_end_pass(list);
-        tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
-                                                   .before = TB_RHI_STATE_RENDER_TARGET,
-                                                   .after = TB_RHI_STATE_COPY_SOURCE});
-        tb_rhi_cmd_copy_texture_to_buffer(
-            list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = 256, .texture = target});
+        tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target,
+                                              .before = TB_RHI_STATE_RENDER_TARGET,
+                                              .after = TB_RHI_STATE_COPY_SOURCE));
+        tb_rhi_cmd_copy_texture_to_buffer(list,
+                                          TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                       .row_pitch = 256, .texture = target));
         uint64_t submission = 0;
         TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
@@ -208,29 +209,28 @@ TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_rhi_texture target = {0};
     tb_rhi_buffer readback = {0};
-    tb_rhi_buffer buffers[TB_TEST_COUNT_OF(colors)] = {0};
+    tb_rhi_buffer buffers[TB_TEST_COUNT_OF(colors)] = TB_ZERO;
     tb_rhi_pipeline pipeline = {0};
     uint64_t submission = 0;
     uint32_t pixel = 0;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
     }
     TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_texture_create(
-            device,
-            &(tb_rhi_texture_desc){
-                .format = format, .width = 4, .height = 4, .usage = TB_RHI_TEXTURE_RENDER_TARGET},
-            &target, &error),
+        tb_rhi_texture_create(device,
+                              TB_TEMPORARY(tb_rhi_texture_desc, .format = format, .width = 4,
+                                           .height = 4, .usage = TB_RHI_TEXTURE_RENDER_TARGET),
+                              &target, &error),
         ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(
-            device, &(tb_rhi_buffer_desc){.size = 4 * 256, .memory = TB_RHI_MEMORY_READBACK},
-            &readback, &error),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 4 * 256,
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, &error),
+                         ==, TB_RHI_OK);
     tb_rhi_graphics_pipeline_desc desc = {.colors = {format}, .color_count = 1};
     desc.vertex = compile(device, &source, true);
     desc.pixel = compile(device, &source, false);
@@ -240,22 +240,22 @@ TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
     tb_rhi_shader_destroy(device, desc.pixel);
 
     tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
-                                               .before = TB_RHI_STATE_COMMON,
-                                               .after = TB_RHI_STATE_RENDER_TARGET});
-    tb_rhi_cmd_begin_pass(list,
-                          &(tb_rhi_pass){.colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
-                                         .color_count = 1});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target,
+                                          .before = TB_RHI_STATE_COMMON,
+                                          .after = TB_RHI_STATE_RENDER_TARGET));
+    tb_rhi_cmd_begin_pass(
+        list, TB_TEMPORARY(tb_rhi_pass, .colors = {{.texture = target, .load = TB_RHI_LOAD_CLEAR}},
+                           .color_count = 1));
     tb_rhi_cmd_viewport(list, 0, 0, 4, 4, 0, 1);
-    tb_rhi_cmd_scissor(list, (tb_rhi_rect){.width = 4, .height = 4});
+    tb_rhi_cmd_scissor(list, TB_LITERAL(tb_rhi_rect){.width = 4, .height = 4});
     tb_rhi_cmd_pipeline(list, pipeline);
     for (size_t i = 0; i < TB_TEST_COUNT_OF(colors); i++)
     {
         TB_TEST_REQUIRE_UINT(
             tb_rhi_buffer_create(device,
-                                 &(tb_rhi_buffer_desc){.size = sizeof(colors[i]),
-                                                       .usage = TB_RHI_BUFFER_SHADER_READ,
-                                                       .memory = TB_RHI_MEMORY_UPLOAD},
+                                 TB_TEMPORARY(tb_rhi_buffer_desc, .size = sizeof(colors[i]),
+                                              .usage = TB_RHI_BUFFER_SHADER_READ,
+                                              .memory = TB_RHI_MEMORY_UPLOAD),
                                  &buffers[i], &error),
             ==, TB_RHI_OK);
         tb_rhi_buffer_write(device, buffers[i], 0, colors[i], sizeof(colors[i]));
@@ -264,11 +264,11 @@ TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
         tb_rhi_cmd_draw(list, 3, 1, 0, 0);
     }
     tb_rhi_cmd_end_pass(list);
-    tb_rhi_cmd_barrier(list, &(tb_rhi_barrier){.texture = target,
-                                               .before = TB_RHI_STATE_RENDER_TARGET,
-                                               .after = TB_RHI_STATE_COPY_SOURCE});
-    tb_rhi_cmd_copy_texture_to_buffer(
-        list, &(tb_rhi_texture_copy){.buffer = readback, .row_pitch = 256, .texture = target});
+    tb_rhi_cmd_barrier(list, TB_TEMPORARY(tb_rhi_barrier, .texture = target,
+                                          .before = TB_RHI_STATE_RENDER_TARGET,
+                                          .after = TB_RHI_STATE_COPY_SOURCE));
+    tb_rhi_cmd_copy_texture_to_buffer(list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = readback,
+                                                         .row_pitch = 256, .texture = target));
     TB_TEST_REQUIRE_UINT(tb_rhi_submit(device, &list, 1, &submission), ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(tb_rhi_wait(device, submission), ==, TB_RHI_OK);
     tb_rhi_buffer_read(device, readback, 0, &pixel, sizeof(pixel));
@@ -281,16 +281,16 @@ TB_TEST(rhi_metal, a_buffer_made_during_a_pass_is_read_by_its_next_draw)
 TB_TEST(rhi_metal, a_submission_returns_before_the_gpu_is_done_with_it)
 {
     void *state = NULL;
-    tb_rhi_device_info info = {0};
+    tb_rhi_device_info info = TB_ZERO;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const tb_rhi_result opened =
-        tb_metal_device_create(NULL, &(tb_rhi_device_options){0}, &state, &info, &error);
+    const tb_rhi_result opened = tb_metal_device_create(
+        NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &state, &info, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
     }
     TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
-    tb_metal_device *const d = state;
+    tb_metal_device *const d = (tb_metal_device *)state;
     void *const pool = d->pool_push();
     void *const event = tb_metal_get(d, d->gpu, "newSharedEvent");
     TB_TEST_REQUIRE_POINTER(event, !=, NULL);
@@ -329,8 +329,9 @@ typedef struct timed_gpu
 static void open_timed(timed_gpu *gpu)
 {
     tb_rhi_error error = TB_RHI_ERROR_INIT;
-    const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &gpu->device, &error);
+    const tb_rhi_result opened =
+        tb_rhi_device_create_on(&tb_rhi_metal_backend, NULL,
+                                TB_TEMPORARY_ZERO(tb_rhi_device_options), &gpu->device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -345,30 +346,31 @@ static void open_timed(timed_gpu *gpu)
     TB_TEST_REQUIRE_UINT(gpu->info.timestamp_frequency, >, 0);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(gpu->device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = TIMED_SIZE,
-                                                     .height = TIMED_SIZE,
-                                                     .usage = TB_RHI_TEXTURE_RENDER_TARGET},
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
+                                           .width = TIMED_SIZE, .height = TIMED_SIZE,
+                                           .usage = TB_RHI_TEXTURE_RENDER_TARGET),
                               &gpu->target, &error),
         ==, TB_RHI_OK);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(gpu->device,
-                             &(tb_rhi_buffer_desc){.size = (uint64_t)TIMED_SIZE * TIMED_SIZE * 4u,
-                                                   .memory = TB_RHI_MEMORY_READBACK},
+                             TB_TEMPORARY(tb_rhi_buffer_desc,
+                                          .size = (uint64_t)TIMED_SIZE * TIMED_SIZE * 4u,
+                                          .memory = TB_RHI_MEMORY_READBACK),
                              &gpu->copied, &error),
         ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(gpu->device,
-                             &(tb_rhi_buffer_desc){.size = TIMED_STAMPS * sizeof(uint64_t),
-                                                   .memory = TB_RHI_MEMORY_READBACK},
-                             &gpu->stamps, &error),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(gpu->device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc,
+                                                           .size = TIMED_STAMPS * sizeof(uint64_t),
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &gpu->stamps, &error),
+                         ==, TB_RHI_OK);
 }
 
 static void clear_timed(tb_rhi_command_list *list, const timed_gpu *gpu)
 {
-    const tb_rhi_pass pass = {.color_count = 1,
-                              .colors[0] = {.texture = gpu->target, .load = TB_RHI_LOAD_CLEAR}};
+    const tb_rhi_pass pass = {.colors = {{.texture = gpu->target, .load = TB_RHI_LOAD_CLEAR}},
+                              .color_count = 1};
     tb_rhi_cmd_begin_pass(list, &pass);
 }
 
@@ -389,9 +391,9 @@ TB_TEST(rhi_metal, timestamps_are_written_in_order_and_in_the_devices_ticks)
         tb_rhi_cmd_timestamp(list, gpu.stamps, 8);
         tb_rhi_cmd_end_pass(list);
         tb_rhi_cmd_timestamp(list, gpu.stamps, 16);
-        tb_rhi_cmd_copy_texture_to_buffer(list, &(tb_rhi_texture_copy){.buffer = gpu.copied,
-                                                                       .row_pitch = TIMED_SIZE * 4u,
-                                                                       .texture = gpu.target});
+        tb_rhi_cmd_copy_texture_to_buffer(
+            list, TB_TEMPORARY(tb_rhi_texture_copy, .buffer = gpu.copied,
+                               .row_pitch = TIMED_SIZE * 4u, .texture = gpu.target));
         tb_rhi_cmd_timestamp(list, gpu.stamps, 32);
         const uint64_t begun = tb_platform_clock_nanoseconds();
         TB_TEST_REQUIRE_UINT(tb_rhi_submit(gpu.device, &list, 1, &submission), ==, TB_RHI_OK);
@@ -423,8 +425,9 @@ TB_TEST(rhi_metal, more_lists_than_can_be_sampled_still_run_and_never_go_back)
     open_timed(&gpu);
     TB_TEST_REQUIRE_UINT(
         tb_rhi_buffer_create(gpu.device,
-                             &(tb_rhi_buffer_desc){.size = TIMED_LISTS * 2u * sizeof(uint64_t),
-                                                   .memory = TB_RHI_MEMORY_READBACK},
+                             TB_TEMPORARY(tb_rhi_buffer_desc,
+                                          .size = TIMED_LISTS * 2u * sizeof(uint64_t),
+                                          .memory = TB_RHI_MEMORY_READBACK),
                              &stamps, NULL),
         ==, TB_RHI_OK);
     uint64_t before = 0;
@@ -467,21 +470,19 @@ TB_TEST(rhi_metal, its_own_objects_are_given)
     tb_rhi_texture texture = {0};
     uint64_t submission = 0;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
     }
     TB_TEST_REQUIRE_UINT(opened, ==, TB_RHI_OK);
-    TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device,
-                                               &(tb_rhi_texture_desc){
-                                                   .format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                   .width = 4,
-                                                   .height = 4,
-                                                   .usage = TB_RHI_TEXTURE_SAMPLED,
-                                               },
-                                               &texture, &error),
-                         ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_rhi_texture_create(device,
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 4,
+                                           .height = 4, .usage = TB_RHI_TEXTURE_SAMPLED),
+                              &texture, &error),
+        ==, TB_RHI_OK);
     TB_TEST_REQUIRE(tb_rhi_native_device_of(device, &native));
     TB_TEST_EXPECT(native.device != NULL);
     TB_TEST_EXPECT(native.queue != NULL);
@@ -502,7 +503,7 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -513,8 +514,8 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     const tb_rhi_texture_desc desc = {.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
                                       .width = 2,
                                       .height = 2,
-                                      .mips = 2,
                                       .layers = 2,
+                                      .mips = 2,
                                       .usage = TB_RHI_TEXTURE_STORAGE};
     TB_TEST_REQUIRE_UINT(tb_rhi_texture_create(device, &desc, &texture, &error), ==, TB_RHI_OK);
     tb_rhi_buffer_desc staging = {.size = TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT,
@@ -524,15 +525,16 @@ TB_TEST(rhi_metal, recreation_copies_nonzero_texture_levels_and_slices)
     TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device, &staging, &readback, &error), ==, TB_RHI_OK);
     const uint32_t color = 0xffe37b14u;
     tb_rhi_buffer_write(device, upload, 0, &color, sizeof(color));
-    tb_rhi_texture_copy copy = {.texture = texture,
-                                .buffer = upload,
+    tb_rhi_texture_copy copy = {.buffer = upload,
                                 .row_pitch = TB_RHI_TEXTURE_COPY_PITCH_ALIGNMENT,
+                                .texture = texture,
                                 .mip = 1,
                                 .layer = 1};
     const uint32_t index = tb_rhi_texture_storage_mip_index(device, texture, 1);
     tb_rhi_command_list *list = tb_rhi_command_list_begin(device);
     tb_rhi_cmd_copy_buffer_to_texture(list, &copy);
-    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                        TB_RHI_OK);
     tb_rhi_buffer_destroy(device, upload);
     TB_TEST_REQUIRE_UINT(tb_rhi_device_recreate(device, &error), ==, TB_RHI_OK);
     TB_TEST_EXPECT_UINT(tb_rhi_texture_storage_mip_index(device, texture, 1), ==, index);
@@ -556,11 +558,12 @@ TB_TEST(rhi_metal, hdr10_is_shown_where_the_display_has_room_above_white)
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     tb_window_system *system = NULL;
     tb_window *window = NULL;
-    tb_window_native native = {0};
+    tb_window_native native = TB_ZERO;
     tb_rhi_display display = {0};
     tb_rhi_swap_chain *chain = NULL;
 
-    if (tb_rhi_device_create_on(&tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device,
+    if (tb_rhi_device_create_on(&tb_rhi_metal_backend, NULL,
+                                TB_TEMPORARY_ZERO(tb_rhi_device_options), &device,
                                 &error) != TB_RHI_OK)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -571,16 +574,18 @@ TB_TEST(rhi_metal, hdr10_is_shown_where_the_display_has_room_above_white)
         TB_TEST_SKIP("no window system");
     }
     TB_TEST_REQUIRE_UINT(
-        tb_window_create(system, &(tb_window_options){.width = 160, .height = 90}, &window, NULL),
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 160, .height = 90),
+                         &window, NULL),
         ==, TB_WINDOW_OK);
     tb_window_native_of(window, &native);
     TB_TEST_REQUIRE(tb_rhi_display_of(device, window, &display));
     const tb_rhi_result made = tb_rhi_swap_chain_create(
-        device, window, &(tb_rhi_swap_chain_desc){.color_space = TB_RHI_COLOR_SPACE_HDR10}, &chain,
+        device, window,
+        TB_TEMPORARY(tb_rhi_swap_chain_desc, .color_space = TB_RHI_COLOR_SPACE_HDR10), &chain,
         &error);
     if (display.hdr)
     {
-        tb_metal_device *const d = device->state;
+        tb_metal_device *const d = (tb_metal_device *)device->state;
         void *const layer = tb_metal_get(d, native.system, "layer");
 
         TB_TEST_REQUIRE_UINT(made, ==, TB_RHI_OK);
@@ -593,12 +598,14 @@ TB_TEST(rhi_metal, hdr10_is_shown_where_the_display_has_room_above_white)
         {
             tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
             tb_rhi_cmd_begin_pass(
-                list, &(tb_rhi_pass){.color_count = 1,
-                                     .colors = {{.texture = tb_rhi_swap_chain_current(chain),
-                                                 .load = TB_RHI_LOAD_CLEAR,
-                                                 .clear = {0.5f, 0.5f, 0.5f, 1}}}});
+                list, TB_TEMPORARY(tb_rhi_pass,
+                                   .colors = {{.texture = tb_rhi_swap_chain_current(chain),
+                                               .load = TB_RHI_LOAD_CLEAR,
+                                               .clear = {0.5f, 0.5f, 0.5f, 1}}},
+                                   .color_count = 1));
             tb_rhi_cmd_end_pass(list);
-            TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+            TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                                TB_RHI_OK);
             TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         }
         tb_rhi_swap_chain_destroy(chain);
@@ -619,7 +626,7 @@ TB_TEST(rhi_metal, swap_chain_tracks_backing_pixels_and_presents_after_resize)
     tb_rhi_device *device = NULL;
     tb_rhi_error error = TB_RHI_ERROR_INIT;
     const tb_rhi_result opened = tb_rhi_device_create_on(
-        &tb_rhi_metal_backend, NULL, &(tb_rhi_device_options){0}, &device, &error);
+        &tb_rhi_metal_backend, NULL, TB_TEMPORARY_ZERO(tb_rhi_device_options), &device, &error);
     if (opened == TB_RHI_UNAVAILABLE)
     {
         TB_TEST_SKIP("%s", error.message);
@@ -633,15 +640,16 @@ TB_TEST(rhi_metal, swap_chain_tracks_backing_pixels_and_presents_after_resize)
         TB_TEST_SKIP("%s", window_error.message);
     }
     tb_window *window = NULL;
-    TB_TEST_REQUIRE_UINT(tb_window_create(system, &(tb_window_options){.width = 160, .height = 90},
-                                          &window, &window_error),
-                         ==, TB_WINDOW_OK);
-    tb_window_state size = {0};
+    TB_TEST_REQUIRE_UINT(
+        tb_window_create(system, TB_TEMPORARY(tb_window_options, .width = 160, .height = 90),
+                         &window, &window_error),
+        ==, TB_WINDOW_OK);
+    tb_window_state size = TB_ZERO;
     tb_window_state_of(window, &size);
     tb_rhi_swap_chain *chain = NULL;
     TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_create(device, window,
-                                                  &(tb_rhi_swap_chain_desc){.images = 2}, &chain,
-                                                  &error),
+                                                  TB_TEMPORARY(tb_rhi_swap_chain_desc, .images = 2),
+                                                  &chain, &error),
                          ==, TB_RHI_OK);
     for (size_t frame = 0; frame < 3; frame++)
     {
@@ -655,17 +663,19 @@ TB_TEST(rhi_metal, swap_chain_tracks_backing_pixels_and_presents_after_resize)
                                  ==, TB_RHI_OK);
         }
         tb_rhi_texture target = tb_rhi_swap_chain_current(chain);
-        tb_rhi_texture_desc desc = {0};
+        tb_rhi_texture_desc desc = TB_ZERO;
         tb_rhi_texture_desc_of(device, target, &desc);
         TB_TEST_EXPECT_UINT(desc.width, ==, width);
         TB_TEST_EXPECT_UINT(desc.height, ==, height);
         tb_rhi_command_list *const list = tb_rhi_command_list_begin(device);
-        tb_rhi_cmd_begin_pass(list, &(tb_rhi_pass){.color_count = 1,
-                                                   .colors = {{.texture = target,
-                                                               .load = TB_RHI_LOAD_CLEAR,
-                                                               .clear = {0, 1, 0, 1}}}});
+        tb_rhi_cmd_begin_pass(list, TB_TEMPORARY(tb_rhi_pass,
+                                                 .colors = {{.texture = target,
+                                                             .load = TB_RHI_LOAD_CLEAR,
+                                                             .clear = {0, 1, 0, 1}}},
+                                                 .color_count = 1));
         tb_rhi_cmd_end_pass(list);
-        TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, &(uint64_t){0}), ==, TB_RHI_OK);
+        TB_TEST_EXPECT_UINT(tb_rhi_submit(device, &list, 1, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                            TB_RHI_OK);
         TB_TEST_REQUIRE_UINT(tb_rhi_swap_chain_present(chain), ==, TB_RHI_OK);
         TB_TEST_EXPECT_UINT(tb_rhi_swap_chain_current(chain).index, !=, target.index);
     }

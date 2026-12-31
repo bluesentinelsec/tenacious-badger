@@ -61,7 +61,7 @@ static void station_initialize(tb_script_call *call, void *context)
         tb_script_call_raise(call, "Weather::Error", "a station's name is 1 to 31 bytes");
         return;
     }
-    station *made = tb_calloc(1, sizeof(*made));
+    station *made = (station *)tb_calloc(1, sizeof(*made));
     for (size_t index = 0; index < length; index++)
     {
         made->name[index] = name[index];
@@ -75,7 +75,7 @@ static void station_initialize(tb_script_call *call, void *context)
 /* station.reading → Float. */
 static void station_reading(tb_script_call *call, void *context)
 {
-    const station *self = tb_script_call_object(call);
+    const station *self = (const station *)tb_script_call_object(call);
 
     (void)context;
     tb_script_return_float(call, self->reading);
@@ -84,7 +84,7 @@ static void station_reading(tb_script_call *call, void *context)
 /* station.name → String. */
 static void station_name(tb_script_call *call, void *context)
 {
-    const station *self = tb_script_call_object(call);
+    const station *self = (const station *)tb_script_call_object(call);
 
     (void)context;
     tb_script_return_string(call, self->name, tb_str_length(self->name));
@@ -147,7 +147,7 @@ static void station_fail(tb_script_call *call, void *context)
 /* Weather::Station.version → Integer: the library's. */
 static void station_version(tb_script_call *call, void *context)
 {
-    const weather_counts *counts = context;
+    const weather_counts *counts = (const weather_counts *)context;
 
     tb_script_return_integer(call, counts->version);
 }
@@ -161,7 +161,7 @@ static void station_has_object(tb_script_call *call, void *context)
 
 static void station_release(void *object, void *context)
 {
-    weather_counts *counts = context;
+    weather_counts *counts = (weather_counts *)context;
 
     counts->releases++;
     tb_free(object);
@@ -180,7 +180,7 @@ static const tb_script_method station_methods[] = {
 
 static tb_script_result weather_define(tb_script *script, void *context)
 {
-    weather_counts *counts = context;
+    weather_counts *counts = (weather_counts *)context;
 
     counts->defines++;
     const tb_script_result result = tb_script_define_error(script, "Weather::Error");
@@ -188,12 +188,11 @@ static tb_script_result weather_define(tb_script *script, void *context)
     {
         return result;
     }
-    return tb_script_define_class(
-        script, &(tb_script_class){.name = "Weather::Station",
-                                   .methods = station_methods,
-                                   .method_count = TB_TEST_COUNT_OF(station_methods),
-                                   .release = station_release,
-                                   .context = counts});
+    return tb_script_define_class(script,
+                                  TB_TEMPORARY(tb_script_class, .name = "Weather::Station",
+                                               .methods = station_methods,
+                                               .method_count = TB_TEST_COUNT_OF(station_methods),
+                                               .release = station_release, .context = counts));
 }
 
 /* ---------------------------------------------------------------------------
@@ -209,12 +208,13 @@ typedef struct native_case
 
 static void open_case(native_case *made)
 {
-    *made = (native_case){.vfs = tb_vfs_create(NULL), .libraries = tb_script_libraries_create()};
+    *made = TB_LITERAL(native_case){.vfs = tb_vfs_create(NULL),
+                                    .libraries = tb_script_libraries_create()};
     made->counts.version = 1;
     TB_TEST_REQUIRE_UINT(
-        tb_script_libraries_add(made->libraries, &(tb_script_library){.name = WEATHER,
-                                                                      .define = weather_define,
-                                                                      .context = &made->counts}),
+        tb_script_libraries_add(made->libraries,
+                                TB_TEMPORARY(tb_script_library, .name = WEATHER,
+                                             .define = weather_define, .context = &made->counts)),
         ==, TB_SCRIPT_OK);
 }
 
@@ -327,10 +327,10 @@ TB_TEST(script_native, a_state_that_does_not_require_a_library_does_not_have_it)
 {
     native_case made = {0};
     open_case(&made);
-    tb_script *requires = open_state(&made, true);
+    tb_script *requiring = open_state(&made, true);
     tb_script *other = open_state(&made, true);
 
-    TB_TEST_EXPECT_UINT(tb_script_require(requires, WEATHER), ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(tb_script_require(requiring, WEATHER), ==, TB_SCRIPT_OK);
     expect_ruby(other, "if Object.const_defined?(:Weather)\n"
                        "  raise(Badger::Error, \"Weather is defined\")\n"
                        "end\n");
@@ -341,7 +341,7 @@ TB_TEST(script_native, a_state_that_does_not_require_a_library_does_not_have_it)
     TB_TEST_EXPECT_INT(made.counts.defines, ==, 2);
     TB_TEST_EXPECT_UINT(tb_script_libraries_users(made.libraries, WEATHER), ==, 2);
     tb_script_destroy(other);
-    tb_script_destroy(requires);
+    tb_script_destroy(requiring);
     close_case(&made);
 }
 
@@ -408,9 +408,9 @@ TB_TEST(script_native, a_library_is_removed_once_no_state_holds_it_and_added_aga
     /* Added again, as a module reloaded adds it: a new version. */
     made.counts.version = 2;
     TB_TEST_REQUIRE_UINT(
-        tb_script_libraries_add(made.libraries, &(tb_script_library){.name = WEATHER,
-                                                                     .define = weather_define,
-                                                                     .context = &made.counts}),
+        tb_script_libraries_add(made.libraries,
+                                TB_TEMPORARY(tb_script_library, .name = WEATHER,
+                                             .define = weather_define, .context = &made.counts)),
         ==, TB_SCRIPT_OK);
     tb_script *after = open_state(&made, true);
     expect_ruby(after, "require(\"" WEATHER "\")\n"
@@ -518,7 +518,7 @@ TB_TEST(script_native, an_object_is_released_when_its_instance_is_collected)
 static tb_script_result define_badly(tb_script *script, void *context)
 {
     (void)context;
-    return tb_script_define_class(script, &(tb_script_class){.name = "weather"});
+    return tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "weather"));
 }
 
 /* A library whose definitions fail is a LoadError that says why; the state
@@ -528,8 +528,8 @@ TB_TEST(script_native, a_library_whose_definitions_fail_is_a_load_error)
     native_case made = {0};
     open_case(&made);
     TB_TEST_REQUIRE_UINT(
-        tb_script_libraries_add(made.libraries,
-                                &(tb_script_library){.name = "bad", .define = define_badly}),
+        tb_script_libraries_add(
+            made.libraries, TB_TEMPORARY(tb_script_library, .name = "bad", .define = define_badly)),
         ==, TB_SCRIPT_OK);
     tb_script *script = open_state(&made, true);
 
@@ -569,40 +569,42 @@ TB_TEST(script_native, a_class_is_defined_in_a_state_and_refused_with_a_reason)
     static const tb_script_method too_many[] = {
         {.name = "ping", .function = nothing, .arguments = TB_SCRIPT_MOST_ARGUMENTS + 1}};
 
-    TB_TEST_EXPECT_UINT(tb_script_define_class(script, &(tb_script_class){.name = "Deep::Er::Probe",
-                                                                          .methods = good,
-                                                                          .method_count = 1}),
-                        ==, TB_SCRIPT_OK);
+    TB_TEST_EXPECT_UINT(
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Deep::Er::Probe",
+                                                    .methods = good, .method_count = 1)),
+        ==, TB_SCRIPT_OK);
     expect_ruby(script, "if Deep::Er::Probe.new.ping != nil\n"
                         "  raise(Badger::Error, \"a method that gives nothing returns nil\")\n"
                         "end\n");
     TB_TEST_EXPECT_UINT(
-        tb_script_define_class(script, &(tb_script_class){.name = "Deep::Er::Probe"}), ==,
-        TB_SCRIPT_DUPLICATE);
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Deep::Er::Probe")),
+        ==, TB_SCRIPT_DUPLICATE);
     TB_TEST_EXPECT(mentions(tb_script_last_error(script)->message, "defined already"));
     TB_TEST_EXPECT_UINT(tb_script_define_error(script, "Deep::Er::Probe"), ==, TB_SCRIPT_DUPLICATE);
     TB_TEST_EXPECT_UINT(
-        tb_script_define_class(script, &(tb_script_class){.name = "Deep::Er::Probe::"}), ==,
-        TB_SCRIPT_INVALID);
-    TB_TEST_EXPECT_UINT(tb_script_define_class(script, &(tb_script_class){.name = "Two Words"}), ==,
-                        TB_SCRIPT_INVALID);
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Deep::Er::Probe::")),
+        ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_script_define_class(
-            script, &(tb_script_class){.name = "Named", .methods = bad_name, .method_count = 1}),
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Two Words")), ==,
+        TB_SCRIPT_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Named",
+                                                    .methods = bad_name, .method_count = 1)),
         ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT(mentions(tb_script_last_error(script)->message, "no Ruby method's"));
     TB_TEST_EXPECT_UINT(
-        tb_script_define_class(
-            script, &(tb_script_class){.name = "Named", .methods = no_function, .method_count = 1}),
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Named",
+                                                    .methods = no_function, .method_count = 1)),
         ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_script_define_class(
-            script, &(tb_script_class){.name = "Named", .methods = too_many, .method_count = 1}),
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "Named",
+                                                    .methods = too_many, .method_count = 1)),
         ==, TB_SCRIPT_INVALID);
     /* A constant on the path that is no module. */
     expect_ruby(script, "LIMIT = 3\n");
-    TB_TEST_EXPECT_UINT(tb_script_define_class(script, &(tb_script_class){.name = "LIMIT::Probe"}),
-                        ==, TB_SCRIPT_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_script_define_class(script, TB_TEMPORARY(tb_script_class, .name = "LIMIT::Probe")), ==,
+        TB_SCRIPT_INVALID);
     TB_TEST_EXPECT(mentions(tb_script_last_error(script)->message, "no module or class"));
     /* Refused, none of them was defined. */
     expect_ruby(script, "if Object.const_defined?(:Named)\n"
@@ -630,22 +632,23 @@ TB_TEST(script_native, a_registry_lists_its_libraries_and_refuses_bad_ones)
     TB_TEST_EXPECT_POINTER(tb_script_libraries_find(made.libraries, "elsewhere"), ==, NULL);
     TB_TEST_EXPECT_UINT(tb_script_libraries_users(made.libraries, "elsewhere"), ==, 0);
     TB_TEST_EXPECT_UINT(
-        tb_script_libraries_add(made.libraries,
-                                &(tb_script_library){.name = WEATHER, .define = weather_define}),
+        tb_script_libraries_add(made.libraries, TB_TEMPORARY(tb_script_library, .name = WEATHER,
+                                                             .define = weather_define)),
         ==, TB_SCRIPT_DUPLICATE);
     TB_TEST_EXPECT_UINT(
-        tb_script_libraries_add(made.libraries, &(tb_script_library){.define = weather_define}), ==,
-        TB_SCRIPT_INVALID);
-    TB_TEST_EXPECT_UINT(
-        tb_script_libraries_add(made.libraries, &(tb_script_library){.name = "other"}), ==,
-        TB_SCRIPT_INVALID);
-    TB_TEST_EXPECT_UINT(
         tb_script_libraries_add(made.libraries,
-                                &(tb_script_library){.name = "other.rb", .define = weather_define}),
+                                TB_TEMPORARY(tb_script_library, .define = weather_define)),
         ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT_UINT(
-        tb_script_libraries_add(made.libraries,
-                                &(tb_script_library){.name = "../other", .define = weather_define}),
+        tb_script_libraries_add(made.libraries, TB_TEMPORARY(tb_script_library, .name = "other")),
+        ==, TB_SCRIPT_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_script_libraries_add(made.libraries, TB_TEMPORARY(tb_script_library, .name = "other.rb",
+                                                             .define = weather_define)),
+        ==, TB_SCRIPT_INVALID);
+    TB_TEST_EXPECT_UINT(
+        tb_script_libraries_add(made.libraries, TB_TEMPORARY(tb_script_library, .name = "../other",
+                                                             .define = weather_define)),
         ==, TB_SCRIPT_INVALID);
     TB_TEST_EXPECT_UINT(tb_script_libraries_count(made.libraries), ==, 1);
     tb_script_libraries_destroy(NULL);

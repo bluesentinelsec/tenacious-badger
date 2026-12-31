@@ -71,7 +71,7 @@ typedef struct draw
 
 static void draw_bytes(void *context)
 {
-    draw *const result = context;
+    draw *const result = (draw *)context;
     result->filled = tb_random_bytes(result->bytes, sizeof(result->bytes));
 }
 
@@ -82,8 +82,8 @@ TB_TEST(platform_random, threads_draw_at_once)
     {
         THREADS = 8
     };
-    tb_thread threads[THREADS] = {0};
-    draw draws[THREADS] = {0};
+    tb_thread threads[THREADS] = TB_ZERO;
+    draw draws[THREADS] = TB_ZERO;
     for (size_t index = 0; index < THREADS; index++)
     {
         tb_thread_create(&threads[index], draw_bytes, &draws[index]);

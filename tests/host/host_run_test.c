@@ -37,9 +37,9 @@ static void write_file(const char *root, const char *name, const char *text)
 {
     char path[TEST_PATH_CAPACITY] = {0};
     (void)tb_fmt_buffer(path, sizeof(path), "%s/%s", root, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
 }
 
 static void remove_tree(const char *path)
@@ -47,7 +47,7 @@ static void remove_tree(const char *path)
     tb_directory directory = {0};
     char name[TEST_PATH_CAPACITY] = {0};
     size_t required = 0;
-    tb_fs_info info = {0};
+    tb_fs_info info = TB_ZERO;
     const tb_path_view view = {path, tb_str_length(path)};
 
     if (tb_fs_query(view, &info) != TB_FS_OK)
@@ -83,7 +83,8 @@ static int run_counter(const char *const *arguments, size_t count)
         line[index + 2u] = arguments[index];
     }
     TB_TEST_REQUIRE_UINT(
-        tb_fs_temp_directory((tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==, TB_FS_OK);
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){NULL, 0}, workspace, sizeof(workspace)), ==,
+        TB_FS_OK);
     write_file(workspace, "project.json", run_test_manifest);
     write_file(workspace, "main.rb", run_test_main);
     TB_TEST_REQUIRE_UINT(tb_process_current_directory(previous, sizeof(previous)), >, 0);

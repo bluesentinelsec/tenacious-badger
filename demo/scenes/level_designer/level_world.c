@@ -60,7 +60,7 @@ const char *level_mood_name(level_mood mood)
 tb_vec4 level_kind_color(level_kind kind)
 {
     return (size_t)kind < LEVEL_KIND_COUNT ? level_kind_colors[kind]
-                                           : (tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
+                                           : TB_LITERAL(tb_vec4){1.0f, 1.0f, 1.0f, 1.0f};
 }
 
 /* ---------------------------------------------------------------------------
@@ -278,11 +278,11 @@ void level_build_mesh(const level_world *world, tb_mesh_vertex *vertices, uint32
                 (level_height(world, column, front) - level_height(world, column, back)) /
                 ((float)(front - back) * LEVEL_CELL);
             tb_mesh_vertex *const vertex = &vertices[(size_t)row * LEVEL_GRID + column];
-            vertex->position =
-                (tb_vec3){(float)column * LEVEL_CELL - LEVEL_HALF, level_height(world, column, row),
-                          (float)row * LEVEL_CELL - LEVEL_HALF};
-            vertex->normal = tb_vec3_normalize((tb_vec3){-slope_x, 1.0f, -slope_z});
-            vertex->uv = (tb_vec2){(float)column, (float)row};
+            vertex->position = TB_LITERAL(tb_vec3){(float)column * LEVEL_CELL - LEVEL_HALF,
+                                                   level_height(world, column, row),
+                                                   (float)row * LEVEL_CELL - LEVEL_HALF};
+            vertex->normal = tb_vec3_normalize(TB_LITERAL(tb_vec3){-slope_x, 1.0f, -slope_z});
+            vertex->uv = TB_LITERAL(tb_vec2){(float)column, (float)row};
         }
     }
     for (uint32_t row = 0; row + 1u < LEVEL_GRID; row++)
@@ -318,7 +318,7 @@ static void level_slots_fit(level_world *world, uint32_t id)
     {
         grown *= 2;
     }
-    world->slots = tb_realloc_array(world->slots, grown, sizeof(*world->slots));
+    world->slots = (uint32_t *)tb_realloc_array(world->slots, grown, sizeof(*world->slots));
     memset(world->slots + world->slot_capacity, 0,
            (grown - world->slot_capacity) * sizeof(*world->slots));
     world->slot_capacity = grown;
@@ -446,8 +446,8 @@ static level_actor *level_open_slot(level_world *world, size_t index)
     {
         world->actor_capacity =
             world->actor_capacity == 0 ? LEVEL_FIRST_ACTORS : world->actor_capacity * 2;
-        world->actors =
-            tb_realloc_array(world->actors, world->actor_capacity, sizeof(*world->actors));
+        world->actors = (level_actor *)tb_realloc_array(world->actors, world->actor_capacity,
+                                                        sizeof(*world->actors));
     }
     memmove(world->actors + index + 1, world->actors + index,
             (world->actor_count - index) * sizeof(*world->actors));
@@ -585,7 +585,7 @@ bool level_remove_actor(level_world *world, uint32_t id)
     }
     /* Which go is decided before any goes: the walk to an actor's parents
      * reads them all. */
-    bool *const doomed = tb_calloc(world->actor_count, sizeof(*doomed));
+    bool *const doomed = (bool *)tb_calloc(world->actor_count, sizeof(*doomed));
     for (size_t index = 0; index < world->actor_count; index++)
     {
         doomed[index] = level_is_inside(world, world->actors[index].id, id);
@@ -630,10 +630,10 @@ float level_actor_radius(const level_actor *actor)
 tb_vec3 level_actor_center(const level_world *world, const level_actor *actor)
 {
     TB_ASSERT(world != NULL && actor != NULL);
-    return (tb_vec3){actor->x,
-                     level_height_at(world, actor->x, actor->z) + actor->lift +
-                         level_actor_radius(actor),
-                     actor->z};
+    return TB_LITERAL(tb_vec3){actor->x,
+                               level_height_at(world, actor->x, actor->z) + actor->lift +
+                                   level_actor_radius(actor),
+                               actor->z};
 }
 
 bool level_actor_shown(const level_world *world, const level_actor *actor)
@@ -703,7 +703,7 @@ void level_children(const level_world *world, size_t *first, size_t *next)
 {
     const size_t count = world->actor_count;
     /* Each parent's last child so far, the top's at the end. */
-    size_t *const last = tb_malloc((count + 1u) * sizeof(*last));
+    size_t *const last = (size_t *)tb_malloc((count + 1u) * sizeof(*last));
 
     TB_ASSERT(world != NULL && first != NULL);
     TB_ASSERT(next != NULL || count == 0);
@@ -807,7 +807,7 @@ level_actor *level_duplicate(level_world *world, uint32_t id)
     {
         return NULL;
     }
-    uint32_t *const ids = tb_malloc(count * sizeof(*ids));
+    uint32_t *const ids = (uint32_t *)tb_malloc(count * sizeof(*ids));
     /* The copy of the `index`th actor has the id `first_copy + index`. */
     const uint32_t first_copy = world->next_id + 1u;
     (void)level_subtree(world, id, ids, count);
@@ -938,7 +938,8 @@ uint32_t level_put_key(level_world *world, const level_key *key)
     if (world->key_count == world->key_capacity)
     {
         world->key_capacity = world->key_capacity == 0 ? LEVEL_FIRST_KEYS : world->key_capacity * 2;
-        world->keys = tb_realloc_array(world->keys, world->key_capacity, sizeof(*world->keys));
+        world->keys =
+            (level_key *)tb_realloc_array(world->keys, world->key_capacity, sizeof(*world->keys));
     }
     const size_t at = level_key_lower(world, made.actor, made.time);
     memmove(world->keys + at + 1, world->keys + at, (world->key_count - at) * sizeof(*world->keys));
@@ -1202,7 +1203,7 @@ level_play_event level_play_step(level_world *world, float right, float forward,
 void level_world_init_empty(level_world *world)
 {
     TB_ASSERT(world != NULL);
-    *world = (level_world){.length = LEVEL_FIRST_LENGTH};
+    *world = TB_LITERAL(level_world){.length = LEVEL_FIRST_LENGTH};
     world->terrain_version = 1;
 }
 
@@ -1212,7 +1213,7 @@ void level_world_free(level_world *world)
     tb_free(world->actors);
     tb_free(world->slots);
     tb_free(world->keys);
-    *world = (level_world){0};
+    *world = TB_LITERAL(level_world) TB_ZERO;
 }
 
 void level_world_init(level_world *world)

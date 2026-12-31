@@ -25,7 +25,7 @@ typedef struct item
     int owner;               /* For the model: 0 in no list, else 1 or 2. */
 } item;
 
-static item items[ITEM_COUNT] = {0};
+static item items[ITEM_COUNT] = TB_ZERO;
 
 /* Puts every item back in no list, with its index as its id. */
 static void reset_items(void)
@@ -127,7 +127,7 @@ static void fill_list(tb_list *list, list_model *model, size_t length)
 TB_TEST(core_list, a_new_list_is_empty_however_it_is_initialized)
 {
     tb_list by_initializer = TB_LIST_INIT(by_initializer);
-    tb_list by_function = {0};
+    tb_list by_function = TB_ZERO;
     tb_list *const lists[] = {&by_initializer, &by_function};
 
     tb_list_init(&by_function);
@@ -151,7 +151,7 @@ TB_TEST(core_list, a_new_list_is_empty_however_it_is_initialized)
 TB_TEST(core_list, push_back_and_push_front_add_at_their_ends)
 {
     tb_list list = TB_LIST_INIT(list);
-    list_model model = {0};
+    list_model model = TB_ZERO;
 
     reset_items();
     for (int index = 0; index < ITEM_COUNT; index++)
@@ -198,8 +198,8 @@ TB_TEST(core_list, insert_before_and_after_place_an_element_next_to_another)
     {
         for (size_t side = 0; side < 2; side++)
         {
-            tb_list list = {0};
-            list_model model = {0};
+            tb_list list = TB_ZERO;
+            list_model model = TB_ZERO;
             item *const added = &items[LENGTH];
 
             fill_list(&list, &model, LENGTH);
@@ -228,8 +228,8 @@ TB_TEST(core_list, remove_takes_out_any_element_and_frees_its_link)
 
     for (size_t position = 0; position < LENGTH; position++)
     {
-        tb_list list = {0};
-        list_model model = {0};
+        tb_list list = TB_ZERO;
+        list_model model = TB_ZERO;
 
         fill_list(&list, &model, LENGTH);
         TB_TEST_CONTEXT("position %zu", position);
@@ -246,8 +246,8 @@ TB_TEST(core_list, remove_takes_out_any_element_and_frees_its_link)
 
 TB_TEST(core_list, the_only_element_can_be_removed_and_leaves_an_empty_list)
 {
-    tb_list list = {0};
-    list_model model = {0};
+    tb_list list = TB_ZERO;
+    list_model model = TB_ZERO;
 
     fill_list(&list, &model, 1);
     TB_TEST_EXPECT_POINTER(tb_list_first(&list), ==, tb_list_last(&list));
@@ -260,8 +260,8 @@ TB_TEST(core_list, the_only_element_can_be_removed_and_leaves_an_empty_list)
 
 TB_TEST(core_list, pop_removes_from_either_end_in_order)
 {
-    tb_list list = {0};
-    list_model model = {0};
+    tb_list list = TB_ZERO;
+    list_model model = TB_ZERO;
 
     fill_list(&list, &model, ITEM_COUNT);
     for (int expected = 0; expected < ITEM_COUNT / 2; expected++)
@@ -282,8 +282,8 @@ TB_TEST(core_list, pop_removes_from_either_end_in_order)
 
 TB_TEST(core_list, elements_can_be_removed_while_the_list_is_walked)
 {
-    tb_list list = {0};
-    list_model model = {0};
+    tb_list list = TB_ZERO;
+    list_model model = TB_ZERO;
     tb_list_link *link = NULL;
 
     fill_list(&list, &model, ITEM_COUNT);
@@ -335,8 +335,8 @@ TB_TEST(core_list, an_element_with_two_links_is_in_two_lists_at_once)
 TB_TEST(core_list, to_array_copies_the_links_that_fit_and_reports_the_length)
 {
     static const size_t capacities[] = {0, 1, 5, 9, 10, 11, 20};
-    tb_list list = {0};
-    list_model model = {0};
+    tb_list list = TB_ZERO;
+    list_model model = TB_ZERO;
 
     fill_list(&list, &model, 10);
     for (size_t row = 0; row < TB_TEST_COUNT_OF(capacities); row++)
@@ -368,8 +368,8 @@ TB_TEST(core_list, append_moves_every_element_and_empties_the_other_list)
             const size_t second_length = lengths[second_row];
             tb_list first = TB_LIST_INIT(first);
             tb_list second = TB_LIST_INIT(second);
-            list_model model = {0};
-            list_model empty = {0};
+            list_model model = TB_ZERO;
+            list_model empty = TB_ZERO;
 
             reset_items();
             for (size_t index = 0; index < first_length + second_length; index++)
@@ -394,9 +394,9 @@ TB_TEST(core_list, reverse_turns_the_order_around)
 
     for (size_t row = 0; row < TB_TEST_COUNT_OF(lengths); row++)
     {
-        tb_list list = {0};
-        list_model model = {0};
-        list_model reversed = {0};
+        tb_list list = TB_ZERO;
+        list_model model = TB_ZERO;
+        list_model reversed = TB_ZERO;
 
         fill_list(&list, &model, lengths[row]);
         for (size_t index = 0; index < lengths[row]; index++)
@@ -420,7 +420,7 @@ TB_TEST(core_list, random_operations_on_two_lists_agree_with_plain_arrays)
         OPERATION_COUNT = 30000
     };
     tb_list lists[2] = {TB_LIST_INIT(lists[0]), TB_LIST_INIT(lists[1])};
-    list_model models[2] = {0};
+    list_model models[2] = TB_ZERO;
     size_t removal_count = {0};
     size_t append_count = {0};
 
@@ -540,112 +540,112 @@ typedef struct list_request
 
 static void push_front_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_push_front(request->list, request->link);
 }
 
 static void push_back_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_push_back(request->list, request->link);
 }
 
 static void insert_before_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_insert_before(request->position, request->link);
 }
 
 static void insert_after_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_insert_after(request->position, request->link);
 }
 
 static void remove_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_remove(request->link);
 }
 
 static void next_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_next(request->list, request->link);
 }
 
 static void previous_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_previous(request->list, request->link);
 }
 
 static void append_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_append(request->list, request->other);
 }
 
 static void is_empty_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_is_empty(request->list);
 }
 
 static void first_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_first(request->list);
 }
 
 static void last_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_last(request->list);
 }
 
 static void length_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_length(request->list);
 }
 
 static void pop_front_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_pop_front(request->list);
 }
 
 static void pop_back_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_pop_back(request->list);
 }
 
 static void reverse_request(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     tb_list_reverse(request->list);
 }
 
 static void to_array_without_an_array(void *context)
 {
-    const list_request *const request = context;
+    const list_request *const request = (const list_request *)context;
 
     (void)tb_list_to_array(request->list, NULL, 4);
 }
@@ -664,9 +664,9 @@ static void is_linked_null(void *context)
 
 TB_TEST(core_list, a_link_used_twice_or_not_at_all_violates_the_contract)
 {
-    tb_list list = {0};
+    tb_list list = TB_ZERO;
     tb_list other = TB_LIST_INIT(other);
-    list_model model = {0};
+    list_model model = TB_ZERO;
     list_request request = {.list = &other};
 
     if (!tb_assert_library_enabled())
@@ -708,7 +708,7 @@ TB_TEST(core_list, a_list_that_was_never_initialized_violates_the_contract)
         push_front_request, push_back_request, is_empty_request, first_request,   last_request,
         length_request,     pop_front_request, pop_back_request, reverse_request, append_request,
     };
-    tb_list zeroed = {0};
+    tb_list zeroed = TB_ZERO;
     tb_list other = TB_LIST_INIT(other);
     list_request request = {.list = &zeroed, .other = &other};
 
@@ -733,9 +733,9 @@ TB_TEST(core_list, missing_lists_and_links_violate_the_contract)
         last_request,       length_request,    pop_front_request, pop_back_request,
         reverse_request,    append_request,    next_request,      previous_request,
     };
-    tb_list list = {0};
+    tb_list list = TB_ZERO;
     tb_list other = TB_LIST_INIT(other);
-    list_model model = {0};
+    list_model model = TB_ZERO;
     list_request request = {.other = &other};
 
     if (!tb_assert_library_enabled())

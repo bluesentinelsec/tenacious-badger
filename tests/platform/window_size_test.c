@@ -28,16 +28,16 @@ TB_TEST(platform_window_size, the_least_size_is_the_minimum_or_the_smallest)
     uint32_t width = 0;
     uint32_t height = 0;
 
-    tb_window_least_size(&(tb_window_options){0}, &width, &height);
+    tb_window_least_size(TB_TEMPORARY_ZERO(tb_window_options), &width, &height);
     TB_TEST_EXPECT_UINT(width, ==, TB_WINDOW_SMALLEST);
     TB_TEST_EXPECT_UINT(height, ==, TB_WINDOW_SMALLEST);
-    tb_window_least_size(&(tb_window_options){.min_width = 640, .min_height = 360}, &width,
-                         &height);
+    tb_window_least_size(TB_TEMPORARY(tb_window_options, .min_width = 640, .min_height = 360),
+                         &width, &height);
     TB_TEST_EXPECT_UINT(width, ==, 640);
     TB_TEST_EXPECT_UINT(height, ==, 360);
     /* A minimum under the smallest is the smallest. */
-    tb_window_least_size(&(tb_window_options){.min_width = 10, .min_height = 1000}, &width,
-                         &height);
+    tb_window_least_size(TB_TEMPORARY(tb_window_options, .min_width = 10, .min_height = 1000),
+                         &width, &height);
     TB_TEST_EXPECT_UINT(width, ==, TB_WINDOW_SMALLEST);
     TB_TEST_EXPECT_UINT(height, ==, 1000);
 }
@@ -46,15 +46,16 @@ TB_TEST(platform_window_size, the_least_size_is_the_minimum_or_the_smallest)
  * given whole. */
 TB_TEST(platform_window_size, only_a_resizable_window_keeps_an_aspect)
 {
+    TB_TEST_EXPECT(tb_window_wants_aspect(
+        TB_TEMPORARY(tb_window_options, .aspect_width = 16, .aspect_height = 9)));
+    TB_TEST_EXPECT(!tb_window_wants_aspect(TB_TEMPORARY_ZERO(tb_window_options)));
+    TB_TEST_EXPECT(!tb_window_wants_aspect(TB_TEMPORARY(tb_window_options, .aspect_width = 16)));
+    TB_TEST_EXPECT(!tb_window_wants_aspect(TB_TEMPORARY(tb_window_options, .aspect_height = 9)));
+    TB_TEST_EXPECT(!tb_window_wants_aspect(TB_TEMPORARY(tb_window_options, .fixed_size = true,
+                                                        .aspect_width = 16, .aspect_height = 9)));
     TB_TEST_EXPECT(
-        tb_window_wants_aspect(&(tb_window_options){.aspect_width = 16, .aspect_height = 9}));
-    TB_TEST_EXPECT(!tb_window_wants_aspect(&(tb_window_options){0}));
-    TB_TEST_EXPECT(!tb_window_wants_aspect(&(tb_window_options){.aspect_width = 16}));
-    TB_TEST_EXPECT(!tb_window_wants_aspect(&(tb_window_options){.aspect_height = 9}));
-    TB_TEST_EXPECT(!tb_window_wants_aspect(
-        &(tb_window_options){.aspect_width = 16, .aspect_height = 9, .fixed_size = true}));
-    TB_TEST_EXPECT(!tb_window_wants_aspect(&(tb_window_options){
-        .mode = TB_WINDOW_MODE_BORDERLESS, .aspect_width = 16, .aspect_height = 9}));
+        !tb_window_wants_aspect(TB_TEMPORARY(tb_window_options, .mode = TB_WINDOW_MODE_BORDERLESS,
+                                             .aspect_width = 16, .aspect_height = 9)));
 }
 
 /* A size under the minimum is raised to it, one over the room is lowered to
@@ -69,7 +70,8 @@ TB_TEST(platform_window_size, a_size_is_raised_to_its_minimum_within_the_room)
     fit(&options, 1000, 500, 2000, 2000, 1000, 500);
     fit(&options, 600, 300, 320, 180, 600, 300);
     /* Without a minimum, the smallest. */
-    fit(&(tb_window_options){0}, ROOMY, ROOMY, 1, 1, TB_WINDOW_SMALLEST, TB_WINDOW_SMALLEST);
+    fit(TB_TEMPORARY_ZERO(tb_window_options), ROOMY, ROOMY, 1, 1, TB_WINDOW_SMALLEST,
+        TB_WINDOW_SMALLEST);
 }
 
 /* With an aspect, the width decides the height; a height under the least
@@ -86,21 +88,21 @@ TB_TEST(platform_window_size, a_size_is_fitted_to_its_aspect)
     /* 640 wide is 360 high: the least size is of the aspect. */
     fit(&options, ROOMY, ROOMY, 100, 100, 640, 360);
     /* A taller least size widens the window. */
-    fit(&(tb_window_options){.min_height = 450, .aspect_width = 16, .aspect_height = 9}, ROOMY,
-        ROOMY, 320, 180, 800, 450);
+    fit(TB_TEMPORARY(tb_window_options, .min_height = 450, .aspect_width = 16, .aspect_height = 9),
+        ROOMY, ROOMY, 320, 180, 800, 450);
     /* A display too narrow or too short for the size. */
     fit(&options, 1000, ROOMY, 1600, 900, 1000, 563);
     fit(&options, ROOMY, 540, 1600, 900, 960, 540);
     /* A display too small for the least size keeps the aspect within it. */
     fit(&options, 500, 500, 100, 100, 500, 281);
     /* Any aspect, such as 4:3 and a portrait 9:16. */
-    fit(&(tb_window_options){.aspect_width = 4, .aspect_height = 3}, ROOMY, ROOMY, 800, 800, 800,
-        600);
-    fit(&(tb_window_options){.aspect_width = 9, .aspect_height = 16}, ROOMY, ROOMY, 450, 450, 450,
-        800);
+    fit(TB_TEMPORARY(tb_window_options, .aspect_width = 4, .aspect_height = 3), ROOMY, ROOMY, 800,
+        800, 800, 600);
+    fit(TB_TEMPORARY(tb_window_options, .aspect_width = 9, .aspect_height = 16), ROOMY, ROOMY, 450,
+        450, 450, 800);
     /* A fixed size keeps the size it asked for. */
-    fit(&(tb_window_options){.aspect_width = 16, .aspect_height = 9, .fixed_size = true}, ROOMY,
-        ROOMY, 800, 800, 800, 800);
+    fit(TB_TEMPORARY(tb_window_options, .fixed_size = true, .aspect_width = 16, .aspect_height = 9),
+        ROOMY, ROOMY, 800, 800, 800, 800);
 }
 
 typedef struct drag_case
@@ -167,14 +169,14 @@ TB_TEST(platform_window_size, a_dragged_frame_stops_at_its_least_size)
 
     /* A least size taller than the aspect raises the height, and the width
      * with it. */
-    frame = (tb_window_rect){100, 100, 216, 139};
+    frame = TB_LITERAL(tb_window_rect){100, 100, 216, 139};
     tb_window_drag_to_aspect(&frame, TB_WINDOW_EDGE_TOP_LEFT, 16, 39, 16, 9, 64, 450);
     TB_TEST_EXPECT_INT(frame.right, ==, 216);
     TB_TEST_EXPECT_INT(frame.bottom, ==, 139);
     TB_TEST_EXPECT_INT(frame.left, ==, 216 - 800 - 16);
     TB_TEST_EXPECT_INT(frame.top, ==, 139 - 450 - 39);
 
-    frame = (tb_window_rect){500, 500, 100, 100};
+    frame = TB_LITERAL(tb_window_rect){500, 500, 100, 100};
     tb_window_drag_to_aspect(&frame, TB_WINDOW_EDGE_BOTTOM_RIGHT, 16, 39, 4, 3, 64, 48);
     TB_TEST_EXPECT_INT(frame.left, ==, 500);
     TB_TEST_EXPECT_INT(frame.top, ==, 500);
@@ -192,7 +194,7 @@ TB_TEST(platform_window_size, a_dragged_frame_stays_within_the_coordinates)
     TB_TEST_EXPECT_INT(frame.right, ==, INT32_MAX);
     TB_TEST_EXPECT_INT(frame.bottom, ==, INT32_MAX);
 
-    frame = (tb_window_rect){INT32_MIN, INT32_MIN + 10, INT32_MIN + 100, INT32_MIN + 20};
+    frame = TB_LITERAL(tb_window_rect){INT32_MIN, INT32_MIN + 10, INT32_MIN + 100, INT32_MIN + 20};
     tb_window_drag_to_aspect(&frame, TB_WINDOW_EDGE_TOP_LEFT, 0, 0, 1000, 1, 1, 1);
     TB_TEST_EXPECT_INT(frame.left, ==, INT32_MIN);
     TB_TEST_EXPECT_INT(frame.top, ==, INT32_MIN + 10);

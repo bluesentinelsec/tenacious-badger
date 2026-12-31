@@ -8,6 +8,7 @@
 
 #include "badger/arena.h"
 #include "badger/assert.h"
+#include "badger/language.h"
 #include "badger/str.h"
 #include "badger/test.h"
 #include "test_allocator.h"
@@ -30,7 +31,7 @@ static const char *format_text(const char *format, ...)
 {
     static char text[TEXT_CAPACITY] = {0};
     char *allocated = NULL;
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t length = {0};
     size_t measured = {0};
 
@@ -466,7 +467,7 @@ TB_TEST(core_fmt, a_buffer_is_filled_as_far_as_it_goes_and_always_terminated)
 
 TB_TEST(core_fmt, a_new_string_is_exactly_as_long_as_its_text)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_arena *const arena = tb_arena_create(TB_ARENA_DEFAULT_CHUNK_SIZE);
     const tb_allocator in_arena = tb_arena_allocator(arena);
@@ -508,7 +509,7 @@ typedef struct sink_record
 
 static void record_output(void *context, const char *bytes, size_t length)
 {
-    sink_record *const record = context;
+    sink_record *const record = (sink_record *)context;
 
     record->call_count++;
     if (length == 0)
@@ -524,7 +525,7 @@ static void record_output(void *context, const char *bytes, size_t length)
 
 TB_TEST(core_fmt, a_sink_receives_the_output_in_order)
 {
-    sink_record record = {0};
+    sink_record record = TB_ZERO;
     size_t length = {0};
 
     length = tb_fmt_write(record_output, &record, "%s=%d, %s=%#x; %200s|", "width", 640, "flags",
@@ -545,7 +546,7 @@ TB_TEST(core_fmt, a_sink_receives_the_output_in_order)
 
 static size_t write_with_list(sink_record *record, const char *format, ...)
 {
-    va_list arguments = {0};
+    va_list arguments = TB_ZERO;
     size_t first = {0};
     size_t second = {0};
 
@@ -559,7 +560,7 @@ static size_t write_with_list(sink_record *record, const char *format, ...)
 
 TB_TEST(core_fmt, the_list_forms_leave_their_argument_list_usable)
 {
-    sink_record record = {0};
+    sink_record record = TB_ZERO;
 
     TB_TEST_EXPECT_UINT(write_with_list(&record, "%d-%s;", 7, "x"), ==, 8);
     TB_TEST_EXPECT_STRING(record.text, ==, "7-x;7-x;");
@@ -611,7 +612,7 @@ static void format_ratio(tb_fmt_output *output, const tb_fmt_spec *spec, va_list
 TB_TEST(core_fmt, a_registered_conversion_formats_a_type_of_the_caller)
 {
     const vector position = {.x = 3, .y = -4};
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     char *text = NULL;
 
@@ -696,7 +697,7 @@ static void format_invalid(void *context)
 {
     char buffer[64] = {0};
 
-    (void)tb_fmt_buffer(buffer, sizeof(buffer), context, 1, 2, 3);
+    (void)tb_fmt_buffer(buffer, sizeof(buffer), (const char *)context, 1, 2, 3);
 }
 
 TB_TEST(core_fmt, an_invalid_conversion_violates_the_contract)
@@ -774,7 +775,7 @@ static void write_without_a_format(void *context)
 
 static void buffer_without_a_format(void *context)
 {
-    (void)tb_fmt_buffer(context, 8, NULL);
+    (void)tb_fmt_buffer((char *)context, 8, NULL);
 }
 
 static void buffer_without_a_buffer(void *context)
@@ -791,7 +792,7 @@ static void string_without_a_format(void *context)
 
 static void register_a_character(void *context)
 {
-    const char *const character = context;
+    const char *const character = (const char *)context;
 
     (void)tb_fmt_register(*character, format_vector);
 }
@@ -846,12 +847,12 @@ TB_TEST(core_fmt, only_free_letters_can_be_registered)
 
 static void format_a_string(void *context)
 {
-    (void)tb_fmt_string(context, "%s #%d", "badger", 7);
+    (void)tb_fmt_string((const tb_allocator *)context, "%s #%d", "badger", 7);
 }
 
 TB_TEST(core_fmt, a_string_that_cannot_be_allocated_ends_the_process)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     tb_allocator allocator = tb_test_allocator_start(&tracker);
 
     tb_test_allocator_fail_after(&tracker, 0);

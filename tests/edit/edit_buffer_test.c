@@ -556,7 +556,7 @@ typedef struct canned
 static size_t give_canned(tb_text text, size_t begin, size_t end, tb_edit_span *spans,
                           size_t capacity, void *user)
 {
-    canned *source = user;
+    canned *source = (canned *)user;
     (void)text;
     (void)begin;
     (void)end;
@@ -572,15 +572,15 @@ static size_t give_canned(tb_text text, size_t begin, size_t end, tb_edit_span *
 TB_TEST(edit_buffer, a_highlighters_ranges_are_checked)
 {
     tb_edit_buffer *buffer = holding("ab" NICHI "cd");
-    canned source = {0};
-    tb_edit_span out[8] = {0};
+    canned source = TB_ZERO;
+    tb_edit_span out[8] = TB_ZERO;
     TB_TEST_EXPECT_UINT(tb_edit_buffer_styles(buffer, 0, 7, out, 8), ==, 0);
-    source.spans[0] = (tb_edit_span){0, 2, 1};
-    source.spans[1] = (tb_edit_span){1, 3, 2}; /* overlaps the one before */
-    source.spans[2] = (tb_edit_span){2, 4, 3}; /* ends inside the wide character */
-    source.spans[3] = (tb_edit_span){2, 5, 4};
-    source.spans[4] = (tb_edit_span){5, 9, 5}; /* past the end: cut */
-    source.spans[5] = (tb_edit_span){6, 7, 6}; /* inside the one before, once cut */
+    source.spans[0] = TB_LITERAL(tb_edit_span){0, 2, 1};
+    source.spans[1] = TB_LITERAL(tb_edit_span){1, 3, 2}; /* overlaps the one before */
+    source.spans[2] = TB_LITERAL(tb_edit_span){2, 4, 3}; /* ends inside the wide character */
+    source.spans[3] = TB_LITERAL(tb_edit_span){2, 5, 4};
+    source.spans[4] = TB_LITERAL(tb_edit_span){5, 9, 5}; /* past the end: cut */
+    source.spans[5] = TB_LITERAL(tb_edit_span){6, 7, 6}; /* inside the one before, once cut */
     source.count = 6;
     tb_edit_buffer_set_highlighter(buffer, give_canned, &source);
     const size_t count = tb_edit_buffer_styles(buffer, 1, 7, out, 8);
@@ -715,7 +715,7 @@ static void expect_sound(const tb_edit_buffer *buffer)
  * block goes back to the allocator. */
 TB_TEST(edit_buffer, thousands_of_random_edits)
 {
-    tb_test_allocator tracker = {0};
+    tb_test_allocator tracker = TB_ZERO;
     const tb_allocator allocator = tb_test_allocator_start(&tracker);
     tb_edit_buffer_options options = {0};
     options.allocator = &allocator;

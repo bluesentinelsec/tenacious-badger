@@ -54,17 +54,17 @@ typedef struct skinning_scene
 static tb_skeleton *skinning_skeleton(void)
 {
     static const char *const names[TENTACLE_JOINTS] = {"root", "j1", "j2", "j3", "j4", "j5", "tip"};
-    tb_skeleton_joint joints[TENTACLE_JOINTS] = {0};
+    tb_skeleton_joint joints[TENTACLE_JOINTS] = TB_ZERO;
 
     for (uint32_t joint = 0; joint < TENTACLE_JOINTS; joint++)
     {
         joints[joint] =
-            (tb_skeleton_joint){.name = names[joint],
-                                .parent = joint == 0 ? TB_SKELETON_NO_PARENT : joint - 1u,
-                                .rest = TB_ANIM_TRANSFORM_INIT};
-        joints[joint].rest.translation = (tb_vec3){0, joint == 0 ? 0.0f : BONE_LENGTH, 0};
+            TB_LITERAL(tb_skeleton_joint){.name = names[joint],
+                                          .parent = joint == 0 ? TB_SKELETON_NO_PARENT : joint - 1u,
+                                          .rest = TB_ANIM_TRANSFORM_INIT};
+        joints[joint].rest.translation = TB_LITERAL(tb_vec3){0, joint == 0 ? 0.0f : BONE_LENGTH, 0};
     }
-    return tb_skeleton_create(&(tb_skeleton_desc){joints, TENTACLE_JOINTS, NULL});
+    return tb_skeleton_create(TB_TEMPORARY(tb_skeleton_desc, joints, TENTACLE_JOINTS, NULL));
 }
 
 /* A clip of every joint but the root turning about an axis, by an angle
@@ -74,8 +74,8 @@ static tb_anim_clip *skinning_clip(const char *name, float duration, tb_vec3 axi
                                    float (*angle)(uint32_t joint, float phase))
 {
     float times[CLIP_KEYS] = {0};
-    float values[TENTACLE_JOINTS][CLIP_KEYS * 4u] = {0};
-    tb_anim_channel channels[TENTACLE_JOINTS] = {0};
+    float values[TENTACLE_JOINTS][CLIP_KEYS * 4u] = TB_ZERO;
+    tb_anim_channel channels[TENTACLE_JOINTS] = TB_ZERO;
 
     for (uint32_t key = 0; key < CLIP_KEYS; key++)
     {
@@ -92,14 +92,14 @@ static tb_anim_clip *skinning_clip(const char *name, float duration, tb_vec3 axi
             values[joint][key * 4u + 2u] = turn.z;
             values[joint][key * 4u + 3u] = turn.w;
         }
-        channels[joint - 1u] = (tb_anim_channel){.joint = joint,
-                                                 .path = TB_ANIM_ROTATION,
-                                                 .times = times,
-                                                 .values = values[joint],
-                                                 .key_count = CLIP_KEYS};
+        channels[joint - 1u] = TB_LITERAL(tb_anim_channel){.joint = joint,
+                                                           .path = TB_ANIM_ROTATION,
+                                                           .times = times,
+                                                           .values = values[joint],
+                                                           .key_count = CLIP_KEYS};
     }
-    return tb_anim_clip_create(&(tb_anim_clip_desc){
-        .channels = channels, .channel_count = TENTACLE_JOINTS - 1u, .name = name});
+    return tb_anim_clip_create(TB_TEMPORARY(tb_anim_clip_desc, .channels = channels,
+                                            .channel_count = TENTACLE_JOINTS - 1u, .name = name));
 }
 
 /* A wave that runs up the tentacle: each joint a little behind the one
@@ -127,8 +127,9 @@ static tb_skinned_mesh *skinning_mesh(tb_renderer *renderer)
         VERTEX_COUNT = RINGS * RING_VERTICES + 1u,
         INDEX_COUNT = (RINGS - 1u) * SEGMENTS * 6u + SEGMENTS * 3u
     };
-    tb_skinned_vertex *const vertices = tb_calloc(VERTEX_COUNT, sizeof(*vertices));
-    uint32_t *const indices = tb_calloc(INDEX_COUNT, sizeof(*indices));
+    tb_skinned_vertex *const vertices =
+        (tb_skinned_vertex *)tb_calloc(VERTEX_COUNT, sizeof(*vertices));
+    uint32_t *const indices = (uint32_t *)tb_calloc(INDEX_COUNT, sizeof(*indices));
     const uint32_t tip = VERTEX_COUNT - 1u;
     const float length = BONE_LENGTH * (float)(TENTACLE_JOINTS - 1u);
     size_t index_count = 0;
@@ -144,20 +145,20 @@ static tb_skinned_mesh *skinning_mesh(tb_renderer *renderer)
         {
             const float angle = TB_TAU * (float)segment / (float)SEGMENTS;
             tb_skinned_vertex *const vertex = &vertices[ring * RING_VERTICES + segment];
-            vertex->position = (tb_vec3){radius * sinf(angle), y, radius * cosf(angle)};
-            vertex->normal = (tb_vec3){sinf(angle), 0, cosf(angle)};
-            vertex->uv = (tb_vec2){(float)segment / (float)SEGMENTS, y / length * 4.0f};
+            vertex->position = TB_LITERAL(tb_vec3){radius * sinf(angle), y, radius * cosf(angle)};
+            vertex->normal = TB_LITERAL(tb_vec3){sinf(angle), 0, cosf(angle)};
+            vertex->uv = TB_LITERAL(tb_vec2){(float)segment / (float)SEGMENTS, y / length * 4.0f};
             vertex->joints[0] = (uint16_t)bone;
             vertex->joints[1] = (uint16_t)(bone + 1u < TENTACLE_JOINTS ? bone + 1u : bone);
             vertex->weights[0] = 1.0f - along;
             vertex->weights[1] = along;
         }
     }
-    vertices[tip] = (tb_skinned_vertex){.position = {0, length + TIP_RADIUS, 0},
-                                        .normal = {0, 1, 0},
-                                        .uv = {0.5f, 4.0f},
-                                        .joints = {TENTACLE_JOINTS - 1u},
-                                        .weights = {1.0f}};
+    vertices[tip] = TB_LITERAL(tb_skinned_vertex){.position = {0, length + TIP_RADIUS, 0},
+                                                  .normal = {0, 1, 0},
+                                                  .uv = {0.5f, 4.0f},
+                                                  .joints = {TENTACLE_JOINTS - 1u},
+                                                  .weights = {1.0f}};
     for (uint32_t ring = 0; ring + 1u < RINGS; ring++)
     {
         for (uint32_t segment = 0; segment < SEGMENTS; segment++)
@@ -184,36 +185,39 @@ static tb_skinned_mesh *skinning_mesh(tb_renderer *renderer)
 
 static bool skinning_create(tb_host_kit *box, void **state)
 {
-    skinning_scene *const scene = tb_calloc(1, sizeof(*scene));
-    uint8_t *const pixels = tb_malloc((size_t)CHECKER_SIZE * CHECKER_SIZE * 4u);
+    skinning_scene *const scene = (skinning_scene *)tb_calloc(1, sizeof(*scene));
+    uint8_t *const pixels = (uint8_t *)tb_malloc((size_t)CHECKER_SIZE * CHECKER_SIZE * 4u);
     tb_material_desc desc = TB_MATERIAL_DESC_INIT;
 
     *state = scene;
     scene->jobs = tb_jobs_create(NULL);
     scene->skeleton = skinning_skeleton();
-    scene->wave = skinning_clip("wave", WAVE_SECONDS, (tb_vec3){0, 0, 1}, skinning_wave_angle);
-    scene->curl = skinning_clip("curl", CURL_SECONDS, (tb_vec3){1, 0, 0.6f}, skinning_curl_angle);
+    scene->wave =
+        skinning_clip("wave", WAVE_SECONDS, TB_LITERAL(tb_vec3){0, 0, 1}, skinning_wave_angle);
+    scene->curl =
+        skinning_clip("curl", CURL_SECONDS, TB_LITERAL(tb_vec3){1, 0, 0.6f}, skinning_curl_angle);
     scene->mesh = skinning_mesh(box->renderer);
     scene->floor = tb_mesh_create_shape(box->renderer, TB_MESH_PLANE, 0);
     tb_image_fill_checkerboard(pixels, (size_t)CHECKER_SIZE * CHECKER_SIZE * 4u, CHECKER_SIZE,
-                               CHECKER_SIZE, 8, (tb_vec4){0.95f, 0.85f, 0.4f, 1},
-                               (tb_vec4){0.3f, 0.15f, 0.1f, 1});
-    scene->checker = tb_texture_create(
-        box->renderer,
-        &(tb_texture_desc){.width = CHECKER_SIZE, .height = CHECKER_SIZE, .name = "tentacle"},
-        pixels, (size_t)CHECKER_SIZE * CHECKER_SIZE * 4u);
+                               CHECKER_SIZE, 8, TB_LITERAL(tb_vec4){0.95f, 0.85f, 0.4f, 1},
+                               TB_LITERAL(tb_vec4){0.3f, 0.15f, 0.1f, 1});
+    scene->checker = tb_texture_create(box->renderer,
+                                       TB_TEMPORARY(tb_texture_desc, .width = CHECKER_SIZE,
+                                                    .height = CHECKER_SIZE, .name = "tentacle"),
+                                       pixels, (size_t)CHECKER_SIZE * CHECKER_SIZE * 4u);
     tb_free(pixels);
     desc.base_color = scene->checker;
     desc.roughness = 0.5f;
     scene->checkered = tb_material_create(box->renderer, &desc);
     for (uint32_t tentacle = 0; tentacle < TENTACLES; tentacle++)
     {
-        scene->instances[tentacle] = (tb_anim_instance){.skeleton = scene->skeleton,
-                                                        .layers = scene->layers[tentacle],
-                                                        .layer_count = 2,
-                                                        .local = scene->local[tentacle],
-                                                        .model = scene->model[tentacle],
-                                                        .skinning = scene->skinning[tentacle]};
+        scene->instances[tentacle] =
+            TB_LITERAL(tb_anim_instance){.skeleton = scene->skeleton,
+                                         .layers = scene->layers[tentacle],
+                                         .layer_count = 2,
+                                         .local = scene->local[tentacle],
+                                         .model = scene->model[tentacle],
+                                         .skinning = scene->skinning[tentacle]};
     }
     return scene->skeleton != NULL && scene->wave != NULL && scene->curl != NULL;
 }
@@ -223,7 +227,7 @@ static tb_mat4 skinning_place(uint32_t tentacle)
 {
     const float x = ((float)tentacle - (float)(TENTACLES - 1u) * 0.5f) * 1.9f;
 
-    return tb_mat4_translation((tb_vec3){x, 0, 0});
+    return tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0, 0});
 }
 
 /* Each bone as a line from its joint to the next, the last to the tip, and
@@ -235,11 +239,12 @@ static void skinning_draw_bones(tb_host_kit *box, const tb_mat4 *model, tb_mat4 
     for (uint32_t joint = 0; joint < TENTACLE_JOINTS; joint++)
     {
         const tb_mat4 world = tb_mat4_mul(place, model[joint]);
-        const tb_vec3 at = tb_mat4_transform_point(world, (tb_vec3){0, 0, 0});
+        const tb_vec3 at = tb_mat4_transform_point(world, TB_LITERAL(tb_vec3){0, 0, 0});
         const tb_vec3 next =
             joint + 1u < TENTACLE_JOINTS
-                ? tb_mat4_transform_point(tb_mat4_mul(place, model[joint + 1u]), (tb_vec3){0, 0, 0})
-                : tb_mat4_transform_point(world, (tb_vec3){0, BONE_LENGTH * 0.6f, 0});
+                ? tb_mat4_transform_point(tb_mat4_mul(place, model[joint + 1u]),
+                                          TB_LITERAL(tb_vec3){0, 0, 0})
+                : tb_mat4_transform_point(world, TB_LITERAL(tb_vec3){0, BONE_LENGTH * 0.6f, 0});
         tb_debug_line(box->renderer, at, next, bone_color, TB_DEBUG_ON_TOP);
         tb_debug_sphere(box->renderer, at, 0.035f, bone_color, TB_DEBUG_ON_TOP);
     }
@@ -252,7 +257,7 @@ static void skinning_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
                                               {1, 1, 1, 1},
                                               {0.55f, 0.80f, 0.40f, 1},
                                               {0.80f, 0.50f, 0.90f, 1}};
-    skinning_scene *const scene = state;
+    skinning_scene *const scene = (skinning_scene *)state;
     const float seconds = (float)frame->seconds;
 
     for (uint32_t tentacle = 0; tentacle < TENTACLES; tentacle++)
@@ -261,15 +266,15 @@ static void skinning_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
         const float curl = 0.5f + 0.5f * sinf(0.9f * seconds - 0.9f * (float)tentacle);
         const float offset = 0.37f * (float)tentacle;
         scene->layers[tentacle][0] =
-            (tb_anim_layer){scene->wave, seconds + offset, TB_ANIM_LOOP, 1.0f - curl};
+            TB_LITERAL(tb_anim_layer){scene->wave, seconds + offset, TB_ANIM_LOOP, 1.0f - curl};
         scene->layers[tentacle][1] =
-            (tb_anim_layer){scene->curl, seconds + offset, TB_ANIM_LOOP, curl};
+            TB_LITERAL(tb_anim_layer){scene->curl, seconds + offset, TB_ANIM_LOOP, curl};
     }
     tb_anim_evaluate_many(scene->jobs, scene->instances, TENTACLES);
-    tb_renderer_draw_mesh(
-        box->renderer, scene->floor,
-        tb_mat4_from_trs((tb_vec3){0, -0.01f, 0}, tb_quat_identity(), (tb_vec3){24, 1, 24}),
-        (tb_vec4){0.22f, 0.23f, 0.25f, 1});
+    tb_renderer_draw_mesh(box->renderer, scene->floor,
+                          tb_mat4_from_trs(TB_LITERAL(tb_vec3){0, -0.01f, 0}, tb_quat_identity(),
+                                           TB_LITERAL(tb_vec3){24, 1, 24}),
+                          TB_LITERAL(tb_vec4){0.22f, 0.23f, 0.25f, 1});
     for (uint32_t tentacle = 0; tentacle < TENTACLES; tentacle++)
     {
         const tb_mat4 place = skinning_place(tentacle);
@@ -280,24 +285,23 @@ static void skinning_draw(tb_host_kit *box, void *state, const tb_host_kit_frame
                                             (int)lroundf(curl * 100.0f));
         tb_renderer_draw_skinned(
             box->renderer,
-            &(tb_skinned_draw){.mesh = scene->mesh,
-                               .transform = place,
-                               .joints = scene->skinning[tentacle],
-                               .joint_count = TENTACLE_JOINTS,
-                               .material = tentacle == TENTACLES / 2u ? scene->checkered : NULL,
-                               .color = colors[tentacle]});
+            TB_TEMPORARY(tb_skinned_draw, .mesh = scene->mesh, .transform = place,
+                         .joints = scene->skinning[tentacle], .joint_count = TENTACLE_JOINTS,
+                         .material = tentacle == TENTACLES / 2u ? scene->checkered : NULL,
+                         .color = colors[tentacle]));
         skinning_draw_bones(box, scene->model[tentacle], place);
-        tb_debug_text(box->renderer, tb_mat4_transform_point(place, (tb_vec3){0, -0.2f, 0.6f}),
+        tb_debug_text(box->renderer,
+                      tb_mat4_transform_point(place, TB_LITERAL(tb_vec3){0, -0.2f, 0.6f}),
                       tb_text_make(label, length < sizeof(label) ? length : sizeof(label) - 1u),
-                      (tb_vec4){0.9f, 0.9f, 0.9f, 1});
+                      TB_LITERAL(tb_vec4){0.9f, 0.9f, 0.9f, 1});
     }
-    tb_debug_grid(box->renderer, (tb_vec3){0, 0, 0}, 24.0f, 24, (tb_vec4){0.35f, 0.36f, 0.4f, 1},
-                  0);
+    tb_debug_grid(box->renderer, TB_LITERAL(tb_vec3){0, 0, 0}, 24.0f, 24,
+                  TB_LITERAL(tb_vec4){0.35f, 0.36f, 0.4f, 1}, 0);
 }
 
 static void skinning_destroy(tb_host_kit *box, void *state)
 {
-    skinning_scene *const scene = state;
+    skinning_scene *const scene = (skinning_scene *)state;
 
     tb_material_destroy(box->renderer, scene->checkered);
     tb_texture_destroy(box->renderer, scene->checker);
@@ -319,4 +323,4 @@ static const tb_host_kit_scene skinning_kit = {.create = skinning_create,
                                                .destroy = skinning_destroy,
                                                .clear = {0.10f, 0.11f, 0.13f, 1}};
 
-const tb_host_scene demo_scene_skinning = {.kit = &skinning_kit};
+TB_EXTERN_C const tb_host_scene demo_scene_skinning = {.kit = &skinning_kit};

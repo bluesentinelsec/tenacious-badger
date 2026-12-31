@@ -11,11 +11,11 @@
 static bool verbose = false;
 
 static const tb_cli_option options[] = {
-    {.short_name = 'v', .long_name = "verbose", .flag = &verbose, .help = "Say more."},
+    {.short_name = 'v', .long_name = "verbose", .help = "Say more.", .flag = &verbose},
 };
 
 static const tb_cli_option deploy_options[] = {
-    {.long_name = "dry-run", .flag = &verbose, .help = "Only say what would be done."},
+    {.long_name = "dry-run", .help = "Only say what would be done.", .flag = &verbose},
 };
 
 static const tb_cli_command commands[] = {

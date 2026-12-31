@@ -28,9 +28,10 @@ typedef struct links_place
 static char *links_path(const links_place *place, const char *name)
 {
     tb_path_result result = TB_PATH_OK;
-    char *path = tb_path_rooted_join_new(NULL, tb_fs_native_style(),
-                                         (tb_path_view){place->root, tb_str_length(place->root)},
-                                         (tb_path_view){name, tb_str_length(name)}, &result);
+    char *path =
+        tb_path_rooted_join_new(NULL, tb_fs_native_style(),
+                                TB_LITERAL(tb_path_view){place->root, tb_str_length(place->root)},
+                                TB_LITERAL(tb_path_view){name, tb_str_length(name)}, &result);
     TB_TEST_REQUIRE_POINTER(path, !=, NULL);
     return path;
 }
@@ -39,13 +40,14 @@ static void links_write(const links_place *place, const char *directory, const c
                         const char *text)
 {
     char *folder = links_path(place, directory);
-    TB_TEST_REQUIRE_UINT(tb_fs_make_directories((tb_path_view){folder, tb_str_length(folder)}), ==,
-                         TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_make_directories(TB_LITERAL(tb_path_view){folder, tb_str_length(folder)}), ==,
+        TB_FS_OK);
     tb_str_free(NULL, folder);
     char *path = links_path(place, name);
-    TB_TEST_REQUIRE_UINT(
-        tb_fs_write_file((tb_path_view){path, tb_str_length(path)}, text, tb_str_length(text)), ==,
-        TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(tb_fs_write_file(TB_LITERAL(tb_path_view){path, tb_str_length(path)}, text,
+                                          tb_str_length(text)),
+                         ==, TB_FS_OK);
     tb_str_free(NULL, path);
 }
 
@@ -61,7 +63,7 @@ static void links_link(const links_place *place, const char *target, const char 
 static void links_remove(const links_place *place, const char *name)
 {
     char *path = links_path(place, name);
-    (void)tb_fs_remove((tb_path_view){path, tb_str_length(path)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){path, tb_str_length(path)});
     tb_str_free(NULL, path);
 }
 
@@ -70,8 +72,9 @@ static void links_remove(const links_place *place, const char *name)
 TB_TEST(script_links, links_out_of_a_mounted_root_are_not_followed)
 {
     static links_place place;
-    TB_TEST_REQUIRE_UINT(tb_fs_temp_directory((tb_path_view){0}, place.root, sizeof(place.root)),
-                         ==, TB_FS_OK);
+    TB_TEST_REQUIRE_UINT(
+        tb_fs_temp_directory(TB_LITERAL(tb_path_view){0}, place.root, sizeof(place.root)), ==,
+        TB_FS_OK);
     links_write(&place, "game/scripts", "game/scripts/main.rb", "$main = true\n");
     links_write(&place, "outside", "outside/secret.rb", "$secret = true\n");
     links_link(&place, "outside/secret.rb", "game/scripts/linked.rb");
@@ -110,5 +113,5 @@ TB_TEST(script_links, links_out_of_a_mounted_root_are_not_followed)
     {
         links_remove(&place, made[index]);
     }
-    (void)tb_fs_remove((tb_path_view){place.root, tb_str_length(place.root)});
+    (void)tb_fs_remove(TB_LITERAL(tb_path_view){place.root, tb_str_length(place.root)});
 }

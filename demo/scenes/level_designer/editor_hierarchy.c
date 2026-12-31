@@ -47,8 +47,9 @@ static void hierarchy_pair(level_editor *editor, uint32_t id, tb_tree_item item)
     if ((size_t)id >= editor->item_capacity)
     {
         const size_t grown = ((size_t)id + 1u) * 2u;
-        editor->item_of = tb_realloc_array(editor->item_of, grown, sizeof(*editor->item_of));
-        editor->listed_hidden = tb_realloc(editor->listed_hidden, grown);
+        editor->item_of =
+            (tb_tree_item *)tb_realloc_array(editor->item_of, grown, sizeof(*editor->item_of));
+        editor->listed_hidden = (uint8_t *)tb_realloc(editor->listed_hidden, grown);
         memset(editor->item_of + editor->item_capacity, 0,
                (grown - editor->item_capacity) * sizeof(*editor->item_of));
         memset(editor->listed_hidden + editor->item_capacity, 0, grown - editor->item_capacity);
@@ -57,7 +58,8 @@ static void hierarchy_pair(level_editor *editor, uint32_t id, tb_tree_item item)
     if ((size_t)item >= editor->actor_capacity)
     {
         const size_t grown = ((size_t)item + 1u) * 2u;
-        editor->actor_of = tb_realloc_array(editor->actor_of, grown, sizeof(*editor->actor_of));
+        editor->actor_of =
+            (uint32_t *)tb_realloc_array(editor->actor_of, grown, sizeof(*editor->actor_of));
         memset(editor->actor_of + editor->actor_capacity, 0,
                (grown - editor->actor_capacity) * sizeof(*editor->actor_of));
         editor->actor_capacity = grown;
@@ -71,8 +73,8 @@ static void hierarchy_list(level_editor *editor, uint32_t id)
     if (editor->listed_count == editor->listed_capacity)
     {
         editor->listed_capacity = editor->listed_capacity == 0 ? 64u : editor->listed_capacity * 2;
-        editor->listed =
-            tb_realloc_array(editor->listed, editor->listed_capacity, sizeof(*editor->listed));
+        editor->listed = (uint32_t *)tb_realloc_array(editor->listed, editor->listed_capacity,
+                                                      sizeof(*editor->listed));
     }
     editor->listed[editor->listed_count] = id;
     editor->listed_count++;
@@ -115,7 +117,7 @@ static bool hierarchy_matches(const char *name, tb_text search)
 static uint8_t *hierarchy_search(const level_editor *editor, tb_text search)
 {
     const level_world *const world = &editor->world;
-    uint8_t *const visible = tb_calloc(world->actor_count + 1u, sizeof(*visible));
+    uint8_t *const visible = (uint8_t *)tb_calloc(world->actor_count + 1u, sizeof(*visible));
 
     for (size_t index = 0; index < world->actor_count; index++)
     {
@@ -161,10 +163,8 @@ static void hierarchy_place(const hierarchy_walk *walk, size_t parent, tb_tree_i
              * siblings. The top of the hierarchy opens; a search opens all. */
             item = tb_treeview_insert(
                 tree, parent_item, cursor == TB_TREE_ROOT ? SIZE_MAX : position,
-                &(tb_tree_item_desc){.text = actor->name,
-                                     .values = values,
-                                     .value_count = 1,
-                                     .open = depth == 0 || walk->visible != NULL});
+                TB_TEMPORARY(tb_tree_item_desc, .text = actor->name, .values = values,
+                             .value_count = 1, .open = depth == 0 || walk->visible != NULL));
             hierarchy_pair(editor, actor->id, item);
             editor->listed_hidden[actor->id] = 0;
         }
@@ -199,8 +199,8 @@ static void hierarchy_sync(level_editor *editor)
     const tb_text search = tb_var_get_text(editor->search);
     hierarchy_walk walk = {.editor = editor};
 
-    walk.first = tb_malloc((world->actor_count + 1u) * sizeof(*walk.first));
-    walk.next = tb_malloc((world->actor_count + 1u) * sizeof(*walk.next));
+    walk.first = (size_t *)tb_malloc((world->actor_count + 1u) * sizeof(*walk.first));
+    walk.next = (size_t *)tb_malloc((world->actor_count + 1u) * sizeof(*walk.next));
     level_children(world, walk.first, walk.next);
     walk.visible = search.length > 0 ? hierarchy_search(editor, search) : NULL;
     /* The items of actors that are gone, or that the search hides, go
@@ -282,7 +282,7 @@ void editor_hierarchy_free(level_editor *editor)
 /* The tree's selection changed: it is the editor's. */
 static void hierarchy_on_select(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_widget tree = editor->widgets.hierarchy;
 
     (void)event;
@@ -291,8 +291,8 @@ static void hierarchy_on_select(const tb_gui_event *event, void *user)
         return;
     }
     const size_t count = tb_treeview_selection(tree, NULL, 0);
-    tb_tree_item *const items = tb_calloc(count + 1u, sizeof(*items));
-    uint32_t *const ids = tb_calloc(count + 1u, sizeof(*ids));
+    tb_tree_item *const items = (tb_tree_item *)tb_calloc(count + 1u, sizeof(*items));
+    uint32_t *const ids = (uint32_t *)tb_calloc(count + 1u, sizeof(*ids));
     const tb_tree_item focus = tb_treeview_focus_item(tree);
     size_t chosen = 0;
     (void)tb_treeview_selection(tree, items, count);
@@ -324,7 +324,7 @@ static void hierarchy_on_select(const tb_gui_event *event, void *user)
  * a step; an empty name is refused. */
 static void hierarchy_on_rename(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_widget tree = editor->widgets.hierarchy;
     const uint32_t id = hierarchy_actor(editor, tb_treeview_editing(tree));
     const char *const name = event->text != NULL ? event->text : "";
@@ -376,7 +376,7 @@ static size_t hierarchy_place_before(const level_editor *editor, uint32_t parent
  * the item dragged, every other chosen actor goes too. */
 static void hierarchy_on_move(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_widget tree = editor->widgets.hierarchy;
     tb_tree_move move = {0};
 
@@ -400,7 +400,7 @@ static void hierarchy_on_move(const tb_gui_event *event, void *user)
         before = tb_treeview_next_sibling(tree, before);
     }
     before = before == move.item ? tb_treeview_next_sibling(tree, before) : before;
-    uint32_t *const ids = tb_calloc(editor->selected_count + 1u, sizeof(*ids));
+    uint32_t *const ids = (uint32_t *)tb_calloc(editor->selected_count + 1u, sizeof(*ids));
     size_t count = 1;
     ids[0] = dragged;
     if (editor_is_selected(editor, dragged))
@@ -418,7 +418,7 @@ static void hierarchy_on_move(const tb_gui_event *event, void *user)
 
 static void hierarchy_on_search(tb_var var, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
 
     (void)var;
     /* The tree is brought into step at the next update. */
@@ -429,7 +429,7 @@ static void hierarchy_on_search(tb_var var, void *user)
  * chosen already, and opens the menu there. */
 static void hierarchy_on_press(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_widget tree = editor->widgets.hierarchy;
 
     if (event->button != TB_MOUSE_BUTTON_RIGHT)
@@ -447,7 +447,7 @@ static void hierarchy_on_press(const tb_gui_event *event, void *user)
 
 static void hierarchy_on_menu_rename(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     const tb_tree_item item = hierarchy_item(editor, level_editor_primary(editor));
 
     (void)event;
@@ -461,26 +461,26 @@ static void hierarchy_on_menu_rename(const tb_gui_event *event, void *user)
 static void hierarchy_on_menu_duplicate(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_duplicate(user);
+    level_editor_duplicate((level_editor *)user);
 }
 
 static void hierarchy_on_menu_delete(const tb_gui_event *event, void *user)
 {
     (void)event;
-    level_editor_delete(user);
+    level_editor_delete((level_editor *)user);
 }
 
 static void hierarchy_on_menu_frame(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_frame_selection(user);
+    editor_frame_selection((level_editor *)user);
 }
 
 /* Hide the chosen actors, or show them when the primary one is hidden: a
  * step for each, and one step together. */
 static void hierarchy_on_menu_hide(const tb_gui_event *event, void *user)
 {
-    level_editor *const editor = user;
+    level_editor *const editor = (level_editor *)user;
     level_world *const world = &editor->world;
     const level_actor *const primary = level_find_actor(world, level_editor_primary(editor));
 
@@ -509,26 +509,21 @@ static void hierarchy_on_menu_hide(const tb_gui_event *event, void *user)
 static void hierarchy_on_menu_group(const tb_gui_event *event, void *user)
 {
     (void)event;
-    editor_group(user);
+    editor_group((level_editor *)user);
 }
 
 tb_widget editor_build_hierarchy(level_editor *editor, tb_widget parent)
 {
-    const tb_widget page = tb_frame(parent, &(tb_frame_desc){0});
-    const tb_widget search = tb_entry(
-        page,
-        &(tb_entry_desc){.variable = editor->search, .placeholder = "Search actors", .width = 8});
-    const tb_widget tree =
-        tb_treeview(page, &(tb_treeview_desc){.selectmode = TB_LISTBOX_EXTENDED,
-                                              .heading = "Actor",
-                                              .tree_width = HIERARCHY_NAME_WIDTH,
-                                              .height = 6,
-                                              .command = hierarchy_on_select,
-                                              .user = editor,
-                                              .editable = true,
-                                              .reorderable = true,
-                                              .edit_command = hierarchy_on_rename,
-                                              .move_command = hierarchy_on_move});
+    const tb_widget page = tb_frame(parent, TB_TEMPORARY_ZERO(tb_frame_desc));
+    const tb_widget search =
+        tb_entry(page, TB_TEMPORARY(tb_entry_desc, .variable = editor->search,
+                                    .placeholder = "Search actors", .width = 8));
+    const tb_widget tree = tb_treeview(
+        page, TB_TEMPORARY(tb_treeview_desc, .selectmode = TB_LISTBOX_EXTENDED, .height = 6,
+                           .heading = "Actor", .tree_width = HIERARCHY_NAME_WIDTH,
+                           .command = hierarchy_on_select, .user = editor, .editable = true,
+                           .reorderable = true, .edit_command = hierarchy_on_rename,
+                           .move_command = hierarchy_on_move));
     const tb_widget menu = tb_menu(tree);
     const struct
     {
@@ -546,24 +541,23 @@ tb_widget editor_build_hierarchy(level_editor *editor, tb_widget parent)
     editor->widgets.hierarchy = tree;
     editor->widgets.hierarchy_search = search;
     editor->widgets.hierarchy_menu = menu;
-    (void)tb_treeview_add_column(
-        tree, &(tb_treeview_column_desc){.heading = "Kind", .width = HIERARCHY_KIND_WIDTH});
+    (void)tb_treeview_add_column(tree, TB_TEMPORARY(tb_treeview_column_desc, .heading = "Kind",
+                                                    .width = HIERARCHY_KIND_WIDTH));
     for (size_t index = 0; index < EDITOR_COUNT_OF(items); index++)
     {
-        (void)tb_menu_add(menu, &(tb_menu_item_desc){.kind = items[index].label != NULL
-                                                                 ? TB_MENU_ITEM_COMMAND
-                                                                 : TB_MENU_ITEM_SEPARATOR,
-                                                     .label = items[index].label,
-                                                     .accelerator = items[index].accelerator,
-                                                     .command = items[index].command,
-                                                     .user = editor});
+        (void)tb_menu_add(
+            menu, TB_TEMPORARY(tb_menu_item_desc,
+                               .kind = items[index].label != NULL ? TB_MENU_ITEM_COMMAND
+                                                                  : TB_MENU_ITEM_SEPARATOR,
+                               .label = items[index].label, .accelerator = items[index].accelerator,
+                               .command = items[index].command, .user = editor));
     }
-    (void)tb_grid(search, &(tb_grid_options){.sticky = TB_STICKY_EW,
-                                             .padx = {EDITOR_GAP, EDITOR_GAP},
-                                             .pady = {EDITOR_GAP, EDITOR_GAP}});
-    (void)tb_grid(tree, &(tb_grid_options){.row = 1, .sticky = TB_STICKY_NSEW});
-    (void)tb_grid_column_configure(page, 0, &(tb_grid_track){.weight = 1.0f});
-    (void)tb_grid_row_configure(page, 1, &(tb_grid_track){.weight = 1.0f});
+    (void)tb_grid(search,
+                  TB_TEMPORARY(tb_grid_options, .sticky = TB_STICKY_EW,
+                               .padx = {EDITOR_GAP, EDITOR_GAP}, .pady = {EDITOR_GAP, EDITOR_GAP}));
+    (void)tb_grid(tree, TB_TEMPORARY(tb_grid_options, .row = 1, .sticky = TB_STICKY_NSEW));
+    (void)tb_grid_column_configure(page, 0, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
+    (void)tb_grid_row_configure(page, 1, TB_TEMPORARY(tb_grid_track, .weight = 1.0f));
     (void)tb_bind(tree, TB_GUI_EVENT_PRESS, hierarchy_on_press, editor);
     (void)tb_var_trace(editor->search, hierarchy_on_search, editor);
     return page;

@@ -14,7 +14,7 @@ typedef struct ran
 
 static void record(const tb_render_graph_pass_context *pass)
 {
-    ran *const log = pass->context;
+    ran *const log = (ran *)pass->context;
     const size_t length = tb_str_length(log->order);
     TB_TEST_REQUIRE(pass->list != NULL);
     log->order[length] = (char)('a' + (char)(length % 26));
@@ -24,8 +24,8 @@ static tb_rhi_device *open_null(void)
 {
     tb_rhi_device *device = NULL;
     TB_TEST_REQUIRE_UINT(
-        tb_rhi_device_create(&(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL}, &device,
-                             NULL),
+        tb_rhi_device_create(TB_TEMPORARY(tb_rhi_device_options, .backend = TB_RHI_BACKEND_NULL),
+                             &device, NULL),
         ==, TB_RHI_OK);
     return device;
 }
@@ -35,10 +35,9 @@ static tb_rhi_texture make_target(tb_rhi_device *device)
     tb_rhi_texture texture = {0};
     TB_TEST_REQUIRE_UINT(
         tb_rhi_texture_create(device,
-                              &(tb_rhi_texture_desc){.format = TB_RHI_FORMAT_R8G8B8A8_UNORM,
-                                                     .width = 8,
-                                                     .height = 8,
-                                                     .usage = TB_RHI_TEXTURE_RENDER_TARGET},
+                              TB_TEMPORARY(tb_rhi_texture_desc,
+                                           .format = TB_RHI_FORMAT_R8G8B8A8_UNORM, .width = 8,
+                                           .height = 8, .usage = TB_RHI_TEXTURE_RENDER_TARGET),
                               &texture, NULL),
         ==, TB_RHI_OK);
     return texture;
@@ -74,21 +73,24 @@ TB_TEST(render_graph, unused_work_is_culled_and_barriers_follow_the_states)
     scene = tb_render_graph_create_texture(graph, &color_desc, "scene");
     unused = tb_render_graph_create_texture(graph, &color_desc, "unused");
 
-    pass = (tb_render_graph_pass){.name = "draw scene", .execute = record, .context = &log};
-    pass.colors[0] = (tb_render_graph_color){.texture = scene, .load = TB_RHI_LOAD_CLEAR};
+    pass =
+        TB_LITERAL(tb_render_graph_pass){.name = "draw scene", .execute = record, .context = &log};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = scene, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_render_graph_add_pass(graph, &pass);
 
-    pass = (tb_render_graph_pass){.name = "draw nothing used", .execute = record, .context = &log};
-    pass.colors[0] = (tb_render_graph_color){.texture = unused, .load = TB_RHI_LOAD_CLEAR};
+    pass = TB_LITERAL(tb_render_graph_pass){
+        .name = "draw nothing used", .execute = record, .context = &log};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = unused, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
     tb_render_graph_add_pass(graph, &pass);
 
-    pass = (tb_render_graph_pass){.name = "tonemap", .execute = record, .context = &log};
+    pass = TB_LITERAL(tb_render_graph_pass){.name = "tonemap", .execute = record, .context = &log};
     pass.accesses[0] =
-        (tb_render_graph_access){.texture = scene, .state = TB_RHI_STATE_SHADER_READ};
+        TB_LITERAL(tb_render_graph_access){.texture = scene, .state = TB_RHI_STATE_SHADER_READ};
     pass.access_count = 1;
-    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
+    pass.colors[0] = TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_ANY};
     pass.color_count = 1;
     tb_render_graph_add_pass(graph, &pass);
 
@@ -133,33 +135,42 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
         first = tb_render_graph_create_texture(graph, &color_desc, "first");
         second = tb_render_graph_create_texture(graph, &color_desc, "second");
 
-        pass = (tb_render_graph_pass){.name = "make first", .execute = record, .context = &log};
-        pass.colors[0] = (tb_render_graph_color){.texture = first, .load = TB_RHI_LOAD_CLEAR};
+        pass = TB_LITERAL(tb_render_graph_pass){
+            .name = "make first", .execute = record, .context = &log};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = first, .load = TB_RHI_LOAD_CLEAR};
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        pass = (tb_render_graph_pass){.name = "use first", .execute = record, .context = &log};
+        pass = TB_LITERAL(tb_render_graph_pass){
+            .name = "use first", .execute = record, .context = &log};
         pass.accesses[0] =
-            (tb_render_graph_access){.texture = first, .state = TB_RHI_STATE_SHADER_READ};
+            TB_LITERAL(tb_render_graph_access){.texture = first, .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count = 1;
-        pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_CLEAR};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_CLEAR};
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        pass = (tb_render_graph_pass){.name = "make second", .execute = record, .context = &log};
-        pass.colors[0] = (tb_render_graph_color){.texture = second, .load = TB_RHI_LOAD_CLEAR};
+        pass = TB_LITERAL(tb_render_graph_pass){
+            .name = "make second", .execute = record, .context = &log};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = second, .load = TB_RHI_LOAD_CLEAR};
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        pass = (tb_render_graph_pass){.name = "use second", .execute = record, .context = &log};
-        pass.accesses[0] =
-            (tb_render_graph_access){.texture = second, .state = TB_RHI_STATE_SHADER_READ};
+        pass = TB_LITERAL(tb_render_graph_pass){
+            .name = "use second", .execute = record, .context = &log};
+        pass.accesses[0] = TB_LITERAL(tb_render_graph_access){.texture = second,
+                                                              .state = TB_RHI_STATE_SHADER_READ};
         pass.access_count = 1;
-        pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_KEEP};
+        pass.colors[0] =
+            TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_KEEP};
         pass.color_count = 1;
         tb_render_graph_add_pass(graph, &pass);
 
-        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
+        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                            TB_RHI_OK);
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for first\n"));
         TB_TEST_EXPECT(dumped(graph, "  memory 0 for second\n"));
         TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 1);
@@ -171,7 +182,8 @@ TB_TEST(render_graph, transient_textures_share_memory_within_and_across_frames)
     for (int frame = 0; frame < 5; frame++)
     {
         tb_render_graph_begin(graph);
-        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
+        TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, TB_TEMPORARY_ZERO(uint64_t)), ==,
+                            TB_RHI_OK);
     }
     TB_TEST_EXPECT_UINT(tb_render_graph_pooled(graph), ==, 0);
 
@@ -188,7 +200,7 @@ typedef struct compute_use
 
 static void look_up_buffer(const tb_render_graph_pass_context *pass)
 {
-    compute_use *const use = pass->context;
+    compute_use *const use = (compute_use *)pass->context;
     use->seen = tb_render_graph_rhi_buffer(pass->graph, use->buffer);
 }
 
@@ -200,38 +212,40 @@ TB_TEST(render_graph, storage_writes_are_ordered_and_readbacks_are_kept)
     tb_rhi_device *const device = open_null();
     tb_render_graph *const graph = tb_render_graph_create(device);
     tb_rhi_buffer readback = {0};
-    compute_use use = {0};
+    compute_use use = TB_ZERO;
     tb_render_graph_buffer out = {0};
     tb_render_graph_pass pass = {0};
 
-    TB_TEST_REQUIRE_UINT(
-        tb_rhi_buffer_create(device,
-                             &(tb_rhi_buffer_desc){.size = 64, .memory = TB_RHI_MEMORY_READBACK},
-                             &readback, NULL),
-        ==, TB_RHI_OK);
+    TB_TEST_REQUIRE_UINT(tb_rhi_buffer_create(device,
+                                              TB_TEMPORARY(tb_rhi_buffer_desc, .size = 64,
+                                                           .memory = TB_RHI_MEMORY_READBACK),
+                                              &readback, NULL),
+                         ==, TB_RHI_OK);
     tb_render_graph_begin(graph);
     use.buffer = tb_render_graph_create_buffer(
-        graph, &(tb_rhi_buffer_desc){.size = 64, .usage = TB_RHI_BUFFER_STORAGE}, "particles");
+        graph, TB_TEMPORARY(tb_rhi_buffer_desc, .size = 64, .usage = TB_RHI_BUFFER_STORAGE),
+        "particles");
     out = tb_render_graph_import_buffer(graph, readback, TB_RHI_STATE_COPY_DEST,
                                         TB_RHI_STATE_COPY_DEST, "readback");
     for (int step = 0; step < 2; step++)
     {
-        pass = (tb_render_graph_pass){
+        pass = TB_LITERAL(tb_render_graph_pass){
             .name = step == 0 ? "spawn" : "simulate", .execute = look_up_buffer, .context = &use};
         pass.accesses[0] =
-            (tb_render_graph_access){.buffer = use.buffer, .state = TB_RHI_STATE_STORAGE};
+            TB_LITERAL(tb_render_graph_access){.buffer = use.buffer, .state = TB_RHI_STATE_STORAGE};
         pass.access_count = 1;
         tb_render_graph_add_pass(graph, &pass);
     }
-    pass = (tb_render_graph_pass){
-        .name = "read back", .execute = look_up_buffer, .context = &use, .never_cull = true};
+    pass = TB_LITERAL(tb_render_graph_pass){
+        .name = "read back", .never_cull = true, .execute = look_up_buffer, .context = &use};
     pass.accesses[0] =
-        (tb_render_graph_access){.buffer = use.buffer, .state = TB_RHI_STATE_COPY_SOURCE};
-    pass.accesses[1] = (tb_render_graph_access){.buffer = out, .state = TB_RHI_STATE_COPY_DEST};
+        TB_LITERAL(tb_render_graph_access){.buffer = use.buffer, .state = TB_RHI_STATE_COPY_SOURCE};
+    pass.accesses[1] =
+        TB_LITERAL(tb_render_graph_access){.buffer = out, .state = TB_RHI_STATE_COPY_DEST};
     pass.access_count = 2;
     tb_render_graph_add_pass(graph, &pass);
 
-    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, TB_TEMPORARY_ZERO(uint64_t)), ==, TB_RHI_OK);
     TB_TEST_EXPECT(dumped(
         graph, "pass spawn\n  memory 0 for particles\n  barrier particles common -> storage\n"));
     TB_TEST_EXPECT(dumped(graph, "pass simulate\n  barrier particles storage -> storage\n"));
@@ -262,15 +276,16 @@ TB_TEST(render_graph, read_only_depth_keeps_its_producer)
     output = tb_render_graph_import_texture(graph, back, TB_RHI_STATE_PRESENT, TB_RHI_STATE_PRESENT,
                                             "back");
     depth = tb_render_graph_create_texture(graph, &depth_desc, "depth");
-    pass = (tb_render_graph_pass){.name = "prepass", .execute = record, .context = &log};
-    pass.depth = (tb_render_graph_depth){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
+    pass = TB_LITERAL(tb_render_graph_pass){.name = "prepass", .execute = record, .context = &log};
+    pass.depth = TB_LITERAL(tb_render_graph_depth){.texture = depth, .load = TB_RHI_LOAD_CLEAR};
     tb_render_graph_add_pass(graph, &pass);
-    pass = (tb_render_graph_pass){.name = "shade", .execute = record, .context = &log};
-    pass.colors[0] = (tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_CLEAR};
+    pass = TB_LITERAL(tb_render_graph_pass){.name = "shade", .execute = record, .context = &log};
+    pass.colors[0] =
+        TB_LITERAL(tb_render_graph_color){.texture = output, .load = TB_RHI_LOAD_CLEAR};
     pass.color_count = 1;
-    pass.depth = (tb_render_graph_depth){.texture = depth, .read_only = true};
+    pass.depth = TB_LITERAL(tb_render_graph_depth){.texture = depth, .read_only = true};
     tb_render_graph_add_pass(graph, &pass);
-    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, &(uint64_t){0}), ==, TB_RHI_OK);
+    TB_TEST_EXPECT_UINT(tb_render_graph_execute(graph, TB_TEMPORARY_ZERO(uint64_t)), ==, TB_RHI_OK);
     TB_TEST_EXPECT_STRING(log.order, ==, "ab");
     TB_TEST_EXPECT(dumped(graph, "  barrier depth depth_write -> depth_read\n"));
     TB_TEST_EXPECT_UINT(tb_render_graph_dump(graph, NULL, 0), >, 0);
@@ -293,7 +308,7 @@ TB_TEST(render_graph, passes_are_timed_once_their_frame_is_finished)
     tb_rhi_device *const device = open_null();
     const tb_rhi_texture back = make_target(device);
     tb_render_graph *const graph = tb_render_graph_create(device);
-    tb_render_graph_timing timings[4] = {0};
+    tb_render_graph_timing timings[4] = TB_ZERO;
     ran log = {0};
 
     TB_TEST_EXPECT_UINT(tb_render_graph_timings(graph, NULL, 0), ==, 0);
@@ -310,9 +325,9 @@ TB_TEST(render_graph, passes_are_timed_once_their_frame_is_finished)
         for (size_t index = 0; index < TB_TEST_COUNT_OF(names); index++)
         {
             tb_render_graph_pass pass = {
-                .name = names[index], .execute = record, .context = &log, .color_count = 1};
-            pass.colors[0] = (tb_render_graph_color){.texture = index == 1 ? unused : target,
-                                                     .load = TB_RHI_LOAD_KEEP};
+                .name = names[index], .color_count = 1, .execute = record, .context = &log};
+            pass.colors[0] = TB_LITERAL(tb_render_graph_color){
+                .texture = index == 1 ? unused : target, .load = TB_RHI_LOAD_KEEP};
             tb_render_graph_add_pass(graph, &pass);
         }
         TB_TEST_REQUIRE_UINT(tb_render_graph_execute(graph, &submission), ==, TB_RHI_OK);

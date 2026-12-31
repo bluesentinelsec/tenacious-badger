@@ -50,11 +50,12 @@ typedef struct draws_bench
 
 static void run_draws_frame(void *context)
 {
-    const draws_bench *const bench = context;
+    const draws_bench *const bench = (const draws_bench *)context;
     tb_camera camera = tb_camera_perspective(1.0f);
 
-    camera.position = (tb_vec3){0.0f, 2.0f, 0.0f};
-    if (!tb_renderer_begin_frame(bench->renderer, &camera, (tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}))
+    camera.position = TB_LITERAL(tb_vec3){0.0f, 2.0f, 0.0f};
+    if (!tb_renderer_begin_frame(bench->renderer, &camera,
+                                 TB_LITERAL(tb_vec4){0.0f, 0.0f, 0.0f, 1.0f}))
     {
         return;
     }
@@ -66,7 +67,7 @@ static void run_draws_frame(void *context)
         {
             const float shade = (float)index / (float)bench->count;
             tb_renderer_draw_mesh(bench->renderer, bench->meshes[place->mesh], place->transform,
-                                  (tb_vec4){shade, 1.0f - shade, 0.5f, 1.0f});
+                                  TB_LITERAL(tb_vec4){shade, 1.0f - shade, 0.5f, 1.0f});
         }
         else
         {
@@ -90,15 +91,15 @@ static bool open_draws(draws_bench *bench)
         return false;
     }
     if (tb_window_create(bench->system,
-                         &(tb_window_options){
-                             .title = "tb_bench", .width = 1280, .height = 720, .fixed_size = true},
+                         TB_TEMPORARY(tb_window_options, .title = "tb_bench", .width = 1280,
+                                      .height = 720, .fixed_size = true),
                          &bench->window, NULL) != TB_WINDOW_OK)
     {
         tb_window_system_close(bench->system);
         return false;
     }
     options.window = bench->window;
-    options.device = (tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
+    options.device = TB_LITERAL(tb_rhi_device_options){.backend = TB_RHI_BACKEND_NULL};
     if (tb_renderer_create(&options, &bench->renderer, NULL) != TB_RHI_OK)
     {
         tb_window_destroy(bench->window);
@@ -138,7 +139,7 @@ static void place_draws(draws_bench *bench, tb_bench *harness)
     uint64_t random = DRAWS_SEED;
 
     bench->count = tb_bench_size(harness, DRAWS);
-    bench->places = tb_calloc(bench->count, sizeof(*bench->places));
+    bench->places = (draws_place *)tb_calloc(bench->count, sizeof(*bench->places));
     for (size_t index = 0; index < bench->count; index++)
     {
         const uint64_t value = tb_bench_random(&random);
@@ -146,10 +147,10 @@ static void place_draws(draws_bench *bench, tb_bench *harness)
         const float x = (float)(value % (DRAWS_FIELD * 16u)) / 16.0f - half;
         const float z = (float)((value >> 16) % (DRAWS_FIELD * 16u)) / 16.0f - half;
 
-        bench->places[index] =
-            (draws_place){.transform = tb_mat4_translation((tb_vec3){x, 0.0f, z}),
-                          .mesh = (uint32_t)((value >> 32) % DRAWS_MESHES),
-                          .material = (uint32_t)((value >> 40) % DRAWS_MATERIALS)};
+        bench->places[index] = TB_LITERAL(draws_place){
+            .transform = tb_mat4_translation(TB_LITERAL(tb_vec3){x, 0.0f, z}),
+            .mesh = (uint32_t)((value >> 32) % DRAWS_MESHES),
+            .material = (uint32_t)((value >> 40) % DRAWS_MATERIALS)};
     }
 }
 

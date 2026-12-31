@@ -71,7 +71,7 @@ static tb_gamepad_system *fake_system(void)
         .get_capabilities = fake_get_capabilities,
     };
 
-    fake = (fake_xinput){0};
+    fake = TB_LITERAL(fake_xinput){0};
     fake.subtype = XINPUT_DEVSUBTYPE_GAMEPAD;
     fake.motors = true;
     fake_now = 0;
@@ -119,12 +119,12 @@ TB_TEST(platform_win32_gamepad, xinput_buttons_and_ranges)
     tb_xinput_state(&gamepad, &state);
     TB_TEST_EXPECT_HEX(state.buttons, ==, 0);
 
-    gamepad = (XINPUT_GAMEPAD){.sThumbLX = INT16_MAX,
-                               .sThumbLY = INT16_MIN,
-                               .sThumbRX = 0,
-                               .sThumbRY = 16384,
-                               .bLeftTrigger = 255,
-                               .bRightTrigger = 0};
+    gamepad = TB_LITERAL(XINPUT_GAMEPAD){.bLeftTrigger = 255,
+                                         .bRightTrigger = 0,
+                                         .sThumbLX = INT16_MAX,
+                                         .sThumbLY = INT16_MIN,
+                                         .sThumbRX = 0,
+                                         .sThumbRY = 16384};
     tb_xinput_state(&gamepad, &state);
     TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_X], ==, 1.0f);
     TB_TEST_EXPECT_FLOAT(state.axes[TB_GAMEPAD_AXIS_LEFT_Y], ==, -1.0f);
@@ -140,7 +140,7 @@ TB_TEST(platform_win32_gamepad, xinput_buttons_and_ranges)
 TB_TEST(platform_win32_gamepad, xinput_users_come_and_go)
 {
     tb_gamepad_system *const system = fake_system();
-    tb_gamepad_event event = {0};
+    tb_gamepad_event event = TB_ZERO;
     tb_gamepad_state state = {0};
     tb_gamepad_info info = {0};
 
@@ -194,7 +194,8 @@ TB_TEST(platform_win32_gamepad, xinput_names_and_motors)
     tb_gamepad_get_info(system, 0, &info);
     TB_TEST_EXPECT_STRING(info.name, ==, "XInput controller");
     TB_TEST_EXPECT_HEX(info.capabilities, ==, 0);
-    TB_TEST_EXPECT(!tb_gamepad_rumble(system, 0, &(tb_gamepad_rumble_desc){1.0f, 1.0f, 0.1}));
+    TB_TEST_EXPECT(
+        !tb_gamepad_rumble(system, 0, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 1.0f, 0.1)));
 
     fake.capabilities_fail = true;
     fake.connected[2] = true;
@@ -214,7 +215,8 @@ TB_TEST(platform_win32_gamepad, xinput_motors)
 
     fake.connected[3] = true;
     tb_gamepad_system_poll(system);
-    TB_TEST_EXPECT(tb_gamepad_rumble(system, 3, &(tb_gamepad_rumble_desc){1.0f, 0.5f, 0.1}));
+    TB_TEST_EXPECT(
+        tb_gamepad_rumble(system, 3, TB_TEMPORARY(tb_gamepad_rumble_desc, 1.0f, 0.5f, 0.1)));
     TB_TEST_EXPECT_UINT(fake.sets, ==, 1);
     TB_TEST_EXPECT_UINT(fake.set_user, ==, 3);
     TB_TEST_EXPECT_UINT(fake.vibration.wLeftMotorSpeed, ==, 65535);

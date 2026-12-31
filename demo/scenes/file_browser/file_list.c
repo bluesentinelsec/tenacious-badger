@@ -24,7 +24,7 @@ const char *file_column_name(file_column column)
 void file_list_free(file_list *list)
 {
     tb_free(list->entries);
-    *list = (file_list){0};
+    *list = TB_LITERAL(file_list){0};
 }
 
 static file_entry *file_list_push(file_list *list)
@@ -32,10 +32,11 @@ static file_entry *file_list_push(file_list *list)
     if (list->count == list->capacity)
     {
         list->capacity = list->capacity > 0 ? list->capacity * 2 : 64;
-        list->entries = tb_realloc_array(list->entries, list->capacity, sizeof(*list->entries));
+        list->entries =
+            (file_entry *)tb_realloc_array(list->entries, list->capacity, sizeof(*list->entries));
     }
     file_entry *const entry = &list->entries[list->count];
-    *entry = (file_entry){0};
+    *entry = TB_LITERAL(file_entry) TB_ZERO;
     list->count++;
     return entry;
 }
@@ -75,7 +76,7 @@ static int file_compare_entries(const file_entry *left, const file_entry *right)
 static int file_compare_sort(const void *left, const void *right, void *user)
 {
     (void)user;
-    return file_compare_entries(left, right);
+    return file_compare_entries((const file_entry *)left, (const file_entry *)right);
 }
 
 static int file_compare_numbers(uint64_t left, uint64_t right)
@@ -119,7 +120,7 @@ static bool file_refuse(const char **reason, const char *why)
 
 static tb_path_view file_view(const char *path)
 {
-    return (tb_path_view){path, tb_str_length(path)};
+    return TB_LITERAL(tb_path_view){path, tb_str_length(path)};
 }
 
 /* A directory's path and a name in it, joined; false when it does not fit. */
@@ -153,7 +154,7 @@ bool file_list_read(file_list *list, const char *path, const char **reason)
     (void)tb_fmt_buffer(read.path, sizeof(read.path), "%s", path);
     for (;;)
     {
-        tb_fs_info info = {0};
+        tb_fs_info info = TB_ZERO;
 
         result = tb_directory_next(&directory, name, sizeof(name), &required);
         if (result == TB_FS_END)
@@ -163,7 +164,7 @@ bool file_list_read(file_list *list, const char *path, const char **reason)
         if (result == TB_FS_BUFFER_TOO_SMALL)
         {
             /* A name no buffer here holds: read past it, and count it. */
-            char *const long_name = tb_malloc(required);
+            char *const long_name = (char *)tb_malloc(required);
             (void)tb_directory_next(&directory, long_name, required, &required);
             tb_free(long_name);
             read.skipped++;
